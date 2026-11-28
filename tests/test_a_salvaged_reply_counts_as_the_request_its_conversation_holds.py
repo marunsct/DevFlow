@@ -4,7 +4,7 @@ Measured live: a re-planning technical lead on a server giving each request 93,1
 had a request of about 42,000 tokens; its reply was cut off at the cap while reasoning and salvaged - the request sent
 again with the kept reasoning after it. The two calls' usage was summed onto the answer (88,548 input tokens), every
 trigger that reads the last reply's usage took that for the next request, and the stage was summarised at the next
-call with 15,000 tokens of room left: 5 of its 8 summaries came straight after a salvaged reply, each dropping the
+call with 15,000 tokens of room left: 5 of its 7 summaries came straight after a salvaged reply, each dropping the
 files it had just read, which it read again. Over 14 runs 22 of 112 summaries came straight after one.
 """
 from __future__ import annotations

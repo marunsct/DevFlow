@@ -689,7 +689,7 @@ def held_usage(cut: Any, answer: Any) -> Any:
     (`_without_the_reasoning_it_was_given`), so its input is not the conversation's. Measured on one run: the two calls
     summed read as 88,548-119,319 input tokens of requests that held 41,000-53,000, and every summary trigger that
     reads the last reply's usage - LF.1606's past the measured opening, the request-fit guard, the summariser's own
-    reported-tokens trigger - summarised the stage at the next call: 5 of a re-planning lead's 8 summaries."""
+    reported-tokens trigger - summarised the stage at the next call: 5 of a re-planning lead's 7 summaries."""
     if not answer:
         return answer
     try:

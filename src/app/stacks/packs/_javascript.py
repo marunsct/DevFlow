@@ -2437,11 +2437,19 @@ NODE_TEST_KNOWN_ERRORS = {
     # Measured on a held-out run: every unit test file imported the product with `../../src/...` from `test/`, one
     # directory too far up, so Node looked outside the project; the fixers read the error as a missing file, edited
     # the manifest and the product, and the tests shipped failing.
-    "err_module_not_found": (
+    # Only a module, named by its path: Node says "Cannot find package 'x'" for a package it cannot find, under the same
+    # code, and that was told its relative import climbed too far (LF.1695; measured: a unit test importing an
+    # uninstalled `supertest`).
+    "err_module_not_found]: cannot find module": (
         "a relative import in a unit test climbs one directory too far, or too few, so Node looks outside the file's "
         "real place: count the directories from the test file to the file it imports (a test in `test/` reaches "
         "`src/` with `../src/`, not `../../src/`), and correct that import in every test file in one rewrite of each. "
         "The product's files and the manifest are in the right place; do not move or edit them for this."
+    ),
+    "cannot find package": (
+        "a file imports a package this project does not install: install it (`npm install <name>`, with `--save-dev` "
+        "when only tests use it; either adds it to the manifest) or reach for what is installed instead. The "
+        "relative imports are not at fault; do not move files or rewrite their paths for this."
     ),
 }
 

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const publicDir = fileURLToPath(new URL('../public', import.meta.url));
 
 // Builds the service: the JSON interface under /api, and the page from public/.
-// `src/index.js` starts it; unit tests call it directly.
+// `src/index.js` starts it; unit tests call it through `tests/http.js`.
 export function createApp() {
   const app = express();
   app.use(express.json());
@@ -89,6 +89,7 @@ as a module). The page reaches the service with `fetch('/api/...')`. Data the
 service stores lives under the directory in `DATA_DIR` (default `data/`). Unit
 tests cover the service's modules and the page's modules that do not touch the
 page; the page itself is covered by the acceptance suite.
+""" + api.calls_the_service("/api/items") + """
 Show text a person typed with `textContent` (or a text node), never `innerHTML`, and do not escape it first:
 `textContent` already shows markup as plain text, and a string escaped before it reads `&lt;b&gt;` on the page."""
 
@@ -128,6 +129,7 @@ PACK = StackPack(
         "public/main.js": PAGE_MAIN,
         "public/styles.css": STYLES,
         "start.sh": api.START,
+        api.HTTP_HELPER_PATH: api.HTTP_HELPER,
         ".gitignore": js.GITIGNORE,
     },
     install=js.INSTALL,
@@ -140,7 +142,9 @@ PACK = StackPack(
     acceptance_dir="acceptance",
     acceptance_pattern="*.spec.js",
     unit_pattern="*.test.js",
-    kept_files=("playwright.config.js", "playwright.setup.mjs"),
+    # And the request helper unit tests call the service through (LF.1693): the guide gave no way to reach the
+    # service at all, and 5 of 11 runs' unit tests failed on plumbing of their own.
+    kept_files=("playwright.config.js", "playwright.setup.mjs", api.HTTP_HELPER_PATH),
     kept_scripts=api.PACK.kept_scripts,
     smoke_files={
         "tests/scaffold-smoke.test.js": SMOKE_UNIT,
@@ -148,6 +152,7 @@ PACK = StackPack(
     },
     guide=GUIDE,
     acceptance_guide=ACCEPTANCE_GUIDE,
+    known_errors=api.EXPRESS_KNOWN_ERRORS,
     stack={
         "language": "JavaScript",
         "framework": "Express",

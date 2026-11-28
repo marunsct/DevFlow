@@ -28,7 +28,7 @@ PACKAGE_JSON = """{
 
 APP = """import express from 'express';
 
-// Builds the service. `src/index.js` starts it; unit tests call it directly.
+// Builds the service. `src/index.js` starts it; unit tests call it through `tests/http.js`.
 export function createApp() {
   const app = express();
   app.use(express.json());
@@ -61,20 +61,121 @@ START = f"""#!/bin/sh
 cd "$(dirname "$0")" && exec {SERVE_COMMAND}
 """
 
-SMOKE_UNIT = """import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import { createApp } from '../src/app.js';
+#: Where the kept request helper lives, beside the unit tests that import it (its name is no unit test file's name).
+HTTP_HELPER_PATH = "tests/http.js"
 
-test('the service reports its health', async () => {
-  const server = createApp().listen(0, '127.0.0.1');
-  await new Promise((resolve) => server.once('listening', resolve));
+#: The harness's own way for a unit test to call an Express service (LF.1693). Express, unlike Hono (`app.request`) or
+#: Nest (`supertest` in its template), ships no in-process request, so each unit test wrote its own HTTP plumbing.
+#: Measured over 23 Express runs: 6 runs' unit tests failed on that plumbing alone - `http.request({ port: 0 })`
+#: (port 80, ECONNREFUSED), `app.handle({ method, url })` with plain objects ("reading 'setHeader'"), `app.request(...)`
+#: ("is not a function"), an `options.body` `http.request` never sends, an uninstalled `supertest` - against 1 of 58
+#: Hono runs; two of the six shipped with every unit test set aside. It answers in supertest's shape.
+HTTP_HELPER = """// Kept by the harness: how a unit test calls the service. `call` starts the app on a free port, sends one request with
+// `fetch` and stops the app again, so the test meets the service through real HTTP:
+//   const response = await call(createApp(), 'POST', '/items', { body: { title: 'A' } });
+// It answers `{ status, headers, body, text }`: `body` is the answer read as JSON (undefined when it is not JSON),
+// `text` the answer as written, `headers` its headers by lower-case name. A body is sent as JSON; a string is sent
+// exactly as written, so `{ body: '{"title": ' }` sends JSON that does not parse. Headers go in `headers`.
+import http from 'node:http';
+import { once } from 'node:events';
+
+export async function call(app, method, path, { body, headers = {} } = {}) {
+  const handler = await app;
+  const server = typeof handler.listen === 'function'
+    ? handler.listen(0, '127.0.0.1')
+    : http.createServer(handler).listen(0, '127.0.0.1');
+  if (!server.listening) await once(server, 'listening');
   try {
     const { port } = server.address();
-    const response = await fetch(`http://127.0.0.1:${port}/health`);
-    assert.deepEqual(await response.json(), { status: 'ok' });
+    const sent = { ...headers };
+    let payload;
+    if (body !== undefined) {
+      payload = typeof body === 'string' ? body : JSON.stringify(body);
+      if (!Object.keys(sent).some((name) => name.toLowerCase() === 'content-type')) {
+        sent['Content-Type'] = 'application/json';
+      }
+    }
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: sent, body: payload });
+    const text = await response.text();
+    let parsed;
+    try {
+      parsed = text ? JSON.parse(text) : undefined;
+    } catch {
+      parsed = undefined;
+    }
+    return { status: response.status, headers: Object.fromEntries(response.headers), body: parsed, text };
   } finally {
-    server.close();
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
   }
+}
+"""
+
+
+def calls_the_service(example_path: str) -> str:
+    """How a unit test of an Express service reaches it: through the kept helper, with `example_path` as the route."""
+    return (
+        f"A unit test calls the service through `{HTTP_HELPER_PATH}`, which the harness keeps: "
+        "`import { call } from './http.js'`, then "
+        f"`const response = await call(createApp(), 'POST', '{example_path}', {{ body: {{ title: 'A' }} }})` starts "
+        "the app on a free port, sends the request and stops the app, and answers `{ status, headers, body, text }` - "
+        "`body` is the answer read as JSON, `text` as written, `headers` by lower-case name. A body is sent as JSON; "
+        "a string body is sent exactly as written, so `{ body: '{\"title\": ' }` sends JSON that does not parse. "
+        "Calls on one app share its state. Express has no in-process request of its own: `app.handle(...)` or "
+        "`app(req, res)` with plain objects, `app.request(...)` and `http.request({ port: 0 })` all fail before the "
+        "product answers, so never write a request helper of your own, and do not change this one."
+    )
+
+
+#: The errors an Express unit test's own HTTP plumbing raises, each with its cause (LF.1694), by a phrase of the
+#: runner's message. Each was reproduced on Express 5.3; the fixers shown only the message rewrote the plumbing into
+#: another broken form (measured: port 0, then plain objects) and the unit tests were set aside at release.
+_THE_HELPER = (f"Call the service through the kept `{HTTP_HELPER_PATH}` instead: "
+               "`const response = await call(createApp(), 'GET', '/path')`, which starts it on a free port and answers "
+               "`{ status, headers, body, text }`.")
+EXPRESS_KNOWN_ERRORS = {
+    "(reading 'setheader')": (
+        "when a unit test fails with this, it handed the Express app objects of its own in place of a real request "
+        "and response (`app.handle({ method, url })`, `app(req, res)` with plain objects); Express writes its answer "
+        "through Node's own response, so the test fails before the product answers and the product's code is not "
+        "what to change. " + _THE_HELPER
+    ),
+    **{
+        phrase: (
+            "Express has no in-process request call: `app.request` is its request prototype, not a function, and "
+            "`app.inject` belongs to another framework. " + _THE_HELPER
+        )
+        for phrase in ("app.request is not a function", "app.inject is not a function")
+    },
+    **{
+        phrase: (
+            "the request went to a port nothing listens on: `http.request({ port: 0 })`, or a URL with no port, goes "
+            "to port 80 - port 0 means a free port only to `listen`. " + _THE_HELPER
+        )
+        for phrase in ("econnrefused 127.0.0.1:80", "econnrefused ::1:80")
+    },
+}
+
+SMOKE_UNIT = """import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { createApp } from '../src/app.js';
+import { call } from './http.js';
+
+test('the service reports its health', async () => {
+  const response = await call(createApp(), 'GET', '/health');
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { status: 'ok' });
+});
+
+test('the helper sends a body and reads the answer', async () => {
+  const echo = express();
+  echo.use(express.json());
+  echo.post('/echo', (request, response) => response.status(201).json(request.body));
+  const response = await call(echo, 'POST', '/echo', { body: { title: 'A' } });
+  assert.equal(response.status, 201);
+  assert.deepEqual(response.body, { title: 'A' });
+  assert.equal((await call(echo, 'POST', '/echo', { body: '{"title": ' })).status, 400);
 });
 """
 
@@ -91,8 +192,7 @@ GUIDE = js.UNIT_GUIDE + """
 The service is built by `createApp()` in `src/app.js` and started by
 `src/index.js` on the port in `PORT`. A service that stores data keeps it under
 the directory in the `DATA_DIR` environment variable (default `data/`), never in
-memory only. A unit test starts `createApp()` on port 0 and calls it with
-`fetch`."""
+memory only. """ + calls_the_service("/items")
 
 ACCEPTANCE_GUIDE = """Acceptance tests go in `acceptance/`, named `<feature>.spec.js`, using
 `@playwright/test` (`import { test, expect } from '@playwright/test'`) and its
@@ -120,6 +220,7 @@ PACK = StackPack(
         "src/index.js": INDEX,
         "start.sh": START,
         "acceptance/service.cjs": SERVICE_HELPER,
+        HTTP_HELPER_PATH: HTTP_HELPER,
         ".gitignore": js.GITIGNORE,
     },
     install=js.INSTALL,
@@ -133,8 +234,8 @@ PACK = StackPack(
     acceptance_pattern="*.spec.js",
     unit_pattern="*.test.js",
     # The start script is the harness's (the suite runs it when the project has one) and so is the restart helper QA tests
-    # persistence with (see `_service`).
-    kept_files=("playwright.config.js", "start.sh", "acceptance/service.cjs"),
+    # persistence with (see `_service`), and the request helper unit tests call the service through (LF.1693).
+    kept_files=("playwright.config.js", "start.sh", "acceptance/service.cjs", HTTP_HELPER_PATH),
     kept_scripts={"start": SERVE_COMMAND, "test": js.UNIT_SCRIPT, "test:acceptance": "playwright test"},
     smoke_files={
         "tests/scaffold-smoke.test.js": SMOKE_UNIT,
@@ -143,6 +244,7 @@ PACK = StackPack(
     guide=f"{GUIDE}\n{FACTORY_GUIDE}",
     acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{RESTART_GUIDE}",
     data_dir_env="DATA_DIR",
+    known_errors=EXPRESS_KNOWN_ERRORS,
     stack={
         "language": "JavaScript",
         "framework": "Express",

@@ -70,3 +70,15 @@ def test_a_test_importing_one_directory_too_far_up_is_given_its_cause(tmp_path):
     found = with_known_causes(tmp_path, [_defect(text)])
     assert KNOWN_CAUSE in found[0].actual_behavior and "`../src/`, not `../../src/`" in found[0].actual_behavior
     assert not BANNED.search(found[0].actual_behavior)
+
+
+def test_a_package_the_project_does_not_install_is_not_called_a_relative_import(tmp_path):
+    """Measured on one run: a unit test importing an uninstalled `supertest` failed "ERR_MODULE_NOT_FOUND: Cannot find
+    package", and its fixer was told the test's relative import climbed one directory too far."""
+    contract.write(tmp_path, pack_named("fullstack-node"), "bookmarks", "Bookmarks")
+    text = ("Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'supertest' imported from "
+            "bookmarks/tests/api-validation.test.js")
+    (found,) = with_known_causes(tmp_path, [_defect(text)])
+    assert "`../src/`, not `../../src/`" not in found.actual_behavior
+    assert KNOWN_CAUSE in found.actual_behavior and "npm install <name>" in found.actual_behavior
+    assert not BANNED.search(found.actual_behavior)

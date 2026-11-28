@@ -50,12 +50,17 @@ def regressions(earlier: list[dict], row: dict) -> list[str]:
     flagged = []
     recent = earlier[-WINDOW:]
     for key in WORSE_WHEN_LOWER:
-        values = [float(r[key]) for r in recent if str(r.get(key, "")).strip() not in ("", "None")]
-        if not values or row.get(key) in (None, ""):
+        # A mutation score over a handful of conclusive changes is left out on both sides (review item 5): a 0.0 or a
+        # 1.0 from 2 changes says nothing about the suite.
+        thin = _a_thin_mutation_score if key == "mutation_score" else (lambda r: False)
+        values = [float(r[key]) for r in recent if str(r.get(key, "")).strip() not in ("", "None") and not thin(r)]
+        if not values or row.get(key) in (None, "") or thin(row):
             continue
         mean = sum(values) / len(values)
         if float(row[key]) < mean - DROP:
-            flagged.append(f"{key}: {float(row[key]):g} against a {len(values)}-run mean of {mean:.3g}")
+            over = (f" over {row['mutation_conclusive']} conclusive change(s)"
+                    if key == "mutation_score" and row.get("mutation_conclusive") not in (None, "") else "")
+            flagged.append(f"{key}: {float(row[key]):g}{over} against a {len(values)}-run mean of {mean:.3g}")
     for key in WORSE_WHEN_HIGHER:
         values = [float(r[key]) for r in recent if str(r.get(key, "")).strip() not in ("", "None")]
         if not values or key not in row:
@@ -194,9 +199,36 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
     try:
         mutated = json.loads((bench / "mutation" / f"{run}.json").read_text())
         row["mutation_score"] = mutated.get("score")
-    except (OSError, ValueError):
+        # What the score rests on (review item 5). A result written before the count was kept: tried less broken.
+        tried = mutated.get("tried")
+        if isinstance(tried, int):
+            row["mutation_tried"] = tried
+            row["mutation_conclusive"] = mutated.get("conclusive", tried - int(mutated.get("inconclusive") or 0))
+    except (OSError, ValueError, TypeError):
         pass
     return row
+
+
+#: A mutation score over fewer conclusive changes than this is thin: kept, said, never compared (review item 5).
+FEWEST_CONCLUSIVE_MUTANTS = 6
+
+
+def _a_thin_mutation_score(row: dict) -> bool:
+    try:
+        return int(float(row.get("mutation_conclusive"))) < FEWEST_CONCLUSIVE_MUTANTS
+    except (TypeError, ValueError):
+        return False  # not recorded: a row from before the count was kept
+
+
+def mutation_base(row: dict) -> str:
+    """The run's mutation score with what it rests on, or "" when it has none."""
+    if str(row.get("mutation_score", "")).strip() in ("", "None"):
+        return ""
+    said = f"mutation_score {float(row['mutation_score']):g}"
+    if str(row.get("mutation_conclusive", "")).strip() in ("", "None"):
+        return said + " (its base was not recorded)"
+    thin = " - thin, not compared" if _a_thin_mutation_score(row) else ""
+    return f"{said} over {row['mutation_conclusive']} conclusive change(s) of {row.get('mutation_tried')} tried{thin}"
 
 
 def main(path: str, ledger: str = "data/kpi/ledger.csv", benchmark: str = "") -> int:
@@ -205,6 +237,8 @@ def main(path: str, ledger: str = "data/kpi/ledger.csv", benchmark: str = "") ->
         row["benchmark"] = benchmark
     earlier = append(Path(ledger), row)
     flagged = regressions(earlier, row)
+    if mutation_base(row):
+        print(mutation_base(row))
     for line in flagged:
         print("REGRESSION " + line)
     if not flagged:

@@ -16,11 +16,15 @@ Every change is textual and works on any language whose source uses these
 operators; a site inside a comment or a string literal is left alone. A change
 can also be equivalent (behaves the same) - those survive by right, so the
 score is a floor on suite strength, never a ceiling. A change that makes every
-test fail usually broke the program outright; it counts as caught, and is
-marked so the reader can discount it.
+test fail usually broke the program outright; it counts as caught, is
+marked, and is left out of the score.
+
+A change that turns every test red is replaced by another draw, at most three times `mutants` more (enough when 3 of
+4 break everything), until `mutants` changes are conclusive (review item 5).
 
 The result: the baseline (tests that pass unmutated), each change with the
-tests it turned red, and the score (changes caught / changes tried).
+tests it turned red, the score (changes caught by a specific test / conclusive changes) and `base`, what the score
+rests on (`0.62 over 8 conclusive change(s) of 13 tried`), to be quoted with it wherever the score is.
 """
 
 from __future__ import annotations
@@ -42,7 +46,12 @@ from app.acceptance.mutation import (  # noqa: E402 - run inside the worker, whe
     source_files,
     sites,
     spread,
+    the_base,
+    until_conclusive,
 )
+
+#: Changes drawn at most past the wanted number, per change wanted: enough when 3 of 4 break everything.
+REDRAWS_PER_WANTED = 3
 
 
 def _neither_a_file_nor_a_folder(directory: str, names: list[str]) -> set[str]:
@@ -65,19 +74,21 @@ def _neither_a_file_nor_a_folder(directory: str, names: list[str]) -> set[str]:
     return left
 
 
-def mutate(workspace: Path, out: Path, count: int = 12) -> dict:
+def mutate(workspace: Path, out: Path, count: int = 12, redraws: int | None = None) -> dict:
+    """The run's mutation result, written to `out`: `count` conclusive changes wanted, at most `redraws` (default three
+    `count`) drawn past them in place of changes that broke everything."""
     # Beside the workspace, on the data volume: in container mode the suite runs in a sibling container that can mount
     # only that volume. Measured: a copy under the worker's /tmp could not be mounted, every container-mode run read
     # "no test passes on the unchanged product", and its mutation score went unrecorded.
     copy = workspace.parent / f".mutate-{workspace.name}-{int(time.time())}"
     shutil.copytree(workspace, copy, symlinks=True, ignore=_neither_a_file_nor_a_folder)
     try:
-        return _mutate_the_copy(workspace, copy, out, count)
+        return _mutate_the_copy(workspace, copy, out, count, redraws)
     finally:
         shutil.rmtree(copy, ignore_errors=True)
 
 
-def _mutate_the_copy(workspace: Path, copy: Path, out: Path, count: int) -> dict:
+def _mutate_the_copy(workspace: Path, copy: Path, out: Path, count: int, redraws: int | None) -> dict:
     from app.acceptance import suite
     from app.stacks import contract
 
@@ -99,7 +110,8 @@ def _mutate_the_copy(workspace: Path, copy: Path, out: Path, count: int) -> dict
 
     unit_held = mutation_guided._passing(mutation_guided._run_the_unit_tests(copy)) or set()
     kept = set(found[0].kept_files) if found else set()
-    for site in spread(sites(source_files(project, kept), project), count):
+
+    def measure(site: dict) -> dict:
         original = apply(project, site)
         try:
             after = suite.run(copy, save=False)
@@ -108,13 +120,19 @@ def _mutate_the_copy(workspace: Path, copy: Path, out: Path, count: int) -> dict
             (project / site["file"]).write_bytes(original)
         turned_red = sorted(held - _passing(after))
         unit_red = sorted(unit_held - unit_after) if unit_after is not None else []
-        result["mutants"].append({
+        return {
             **site,
             "caught": bool(turned_red),
             "everything_failed": bool(turned_red) and len(turned_red) == len(held),
             "turned_red": turned_red,
             "unit_tests_turned_red": unit_red,
-        })
+        }
+
+    # A change that turns every test red measured nothing: another is drawn in its place, at most `redraws` more,
+    # until `count` are conclusive (review item 5: Rust's scores rested on 13 conclusive changes of 59 tried).
+    redraws = REDRAWS_PER_WANTED * count if redraws is None else redraws
+    result["mutants"] = until_conclusive(sites(source_files(project, kept), project), count, redraws, measure)
+    result["wanted"], result["redraw_bound"] = count, redraws
     result.update(scored(result["mutants"]))
     out.write_text(json.dumps(result, indent=2))
     return result
@@ -133,11 +151,16 @@ def scored(mutants: list) -> dict:
     specific = sum(m["caught"] and not m.get("everything_failed") for m in mutants)
     with_unit = sum(m["caught"] or bool(m.get("unit_tests_turned_red")) for m in mutants)
     conclusive = tried - broke
+    score = round(specific / conclusive, 3) if conclusive else None
     return {
         "tried": tried,
         "caught": caught,
         "inconclusive": broke,
-        "score": round(specific / conclusive, 3) if conclusive else None,
+        # What the score rests on, always said beside it (review item 5): a 1.0 from 2 conclusive changes of 11 read
+        # the same as one from 12 of 12.
+        "conclusive": conclusive,
+        "base": the_base(conclusive, tried, score),
+        "score": score,
         "score_with_breaks": round(caught / tried, 3) if tried else None,
         "caught_by_a_specific_test": specific,
         "caught_with_unit_tests": with_unit,
@@ -152,6 +175,10 @@ if __name__ == "__main__":
     if "problem" in result:
         print(result["problem"])
         raise SystemExit(1)
+    print(
+        f"mutation score {result['base']} ({result['inconclusive']} broke everything; {result['wanted']} conclusive "
+        f"wanted, at most {result['redraw_bound']} redrawn)"
+    )
     print(
         f"locked suite caught {result['caught']} of {result['tried']} changes "
         f"(score {result['score']}); {result['caught_by_a_specific_test']} by a specific test "

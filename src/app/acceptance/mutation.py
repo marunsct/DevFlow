@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -152,21 +153,44 @@ def _lines_that_are_not_code(lines: list[str], suffix: str) -> set[int]:
     return inside
 
 
-#: Languages where `<` and `>` also open and close markup tags or type arguments.
 #: Languages whose `<` also opens a tag or a type's parameters (`Vec<Note>`): changing that one only stops the build.
 _ANGLE_BRACKET_SUFFIXES = {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".rs", ".cs", ".java"}
 _TAG_OR_TYPE_OPENED = re.compile(r"<[A-Za-z/>]")
 
+#: Per language: what else a type's opening `<` may be followed by, when it follows a name with no space between
+#: (`Result<(`, `::<_`). A comparison is written with a space, or against a number.
+#: Measured over 115 stored Rust changes: 88 broke everything, and 80 of those were a `<` or `>` of `::<_, i64>`,
+#: `Formatter<'_>`, `Option<&str>`, `Result<(), E>` or a nested type's closing `>`; Java's 46 of 47 were
+#: `ResponseEntity<?>` and `new HashMap<>()`.
+_TYPE_OPENED_ALSO_BY = {
+    ".rs": "_'&([*",
+    ".java": "?",
+    ".cs": "(",
+    ".ts": "_'\"{([",
+    ".tsx": "_'\"{([",
+}
+_A_NAME_ENDS = re.compile(r"[\w:]$")
 
-def _a_tag_or_type_bracket(line: str, match: re.Match) -> bool:
+
+def _opens_a_bracket(line: str, at: int, suffix: str) -> bool:
+    """Whether the `<` at `at` opens a tag or a type's parameters."""
+    if _TAG_OR_TYPE_OPENED.match(line, at):
+        return True
+    following = line[at + 1:at + 2]
+    return bool(following) and following in _TYPE_OPENED_ALSO_BY.get(suffix, "") and bool(_A_NAME_ENDS.search(line[:at]))
+
+
+def _a_tag_or_type_bracket(line: str, match: re.Match, suffix: str = "") -> bool:
     """Whether a matched `<` or `>` is a markup tag's or a type argument's bracket, not a comparison.
 
     Measured on a React release: 7 of 12 changes turned `<h1`, `</div>` or a tag's closing `>` into a comparison; the
     build broke, every test failed and each change was inconclusive - the probe measured nothing there.
+    A `>` closes a bracket when one is open before it on the line, counted in pairs, so a nested type's
+    (`Json<Note>)>`) and a tag's after an arrow (`onClick={() => f()}>`) are brackets too.
     """
     text, at = match.group(0), match.start()
     if text == "<":
-        return bool(_TAG_OR_TYPE_OPENED.match(line, at))
+        return _opens_a_bracket(line, at, suffix)
     if text != ">":
         return False
     if line[:at].strip() in ("", "/"):
@@ -174,8 +198,40 @@ def _a_tag_or_type_bracket(line: str, match: re.Match) -> bool:
     after = line[at + 1:].strip()
     if line[:at].rstrip().endswith(("}", '"', "'")) and (not after or after.startswith(("<", "{"))):
         return True  # `style={{ ... }}>` or `className="x">` ending a tag that began on an earlier line
-    opened = max((m.start() for m in _TAG_OR_TYPE_OPENED.finditer(line, 0, at)), default=-1)
-    return opened != -1 and ">" not in line[opened + 1:at]
+    open_brackets = 0
+    for position in range(at):
+        character = line[position]
+        if character == "<" and _opens_a_bracket(line, position, suffix):
+            open_brackets += 1
+        elif character == ">" and open_brackets and line[position - 1:position] not in ("-", "="):
+            open_brackets -= 1
+    return open_brackets > 0
+
+
+#: Per language: an operator's text that is not that operator, or whose change cannot build, so the change measures
+#: nothing (every test fails). Each: (the text, a pattern the line before it ends with, one the line after it starts
+#: with); either may be None. Python's `if __name__ == "__main__"` is left in: over 35 stored changes it broke
+#: everything 10 times and was conclusive 25 times (a product started another way).
+_NOT_A_CHANGE_THAT_RUNS: dict[str, list[tuple[str, str | None, str | None]]] = {
+    ".rs": [
+        ("||", r"(?:[(,={]|\bmove)\s*$", None),  # a closure with no parameters: `move || store.list()`, `f(|| x)`
+        ("true", None, r"^[\s)]*=>"),  # a match arm's pattern (`Ok(true) =>`): the match would miss a case
+        ("false", None, r"^[\s)]*=>"),
+    ],
+    ".go": [("<", None, r"^-")],  # the channel receive `<-done`
+    ".php": [("<", None, r"^\?"), (">", r"\?$", None)],  # `<?php` and `?>`
+    ".rb": [("<", r"^\s*class\s+[\w:]+\s*$", None)],  # a superclass: `class App < Sinatra::Base`
+}
+
+
+def _not_a_change_that_runs(line: str, match: re.Match, suffix: str) -> bool:
+    for text, before, after in _NOT_A_CHANGE_THAT_RUNS.get(suffix, ()):
+        if match.group(0) != text:
+            continue
+        if (before is None or re.search(before, line[:match.start()])) and (
+                after is None or re.match(after, line[match.end():])):
+            return True
+    return False
 
 
 def sites(files: list[Path], project: Path) -> list[dict]:
@@ -194,7 +250,9 @@ def sites(files: list[Path], project: Path) -> list[dict]:
                 for match in re.finditer(pattern, line):
                     if _in_comment_or_string(line, match.start()):
                         continue
-                    if path.suffix in _ANGLE_BRACKET_SUFFIXES and _a_tag_or_type_bracket(line, match):
+                    if path.suffix in _ANGLE_BRACKET_SUFFIXES and _a_tag_or_type_bracket(line, match, path.suffix):
+                        continue
+                    if _not_a_change_that_runs(line, match, path.suffix):
                         continue
                     found.append({
                         "file": str(path.relative_to(project)), "line": number, "column": match.start(),
@@ -209,6 +267,38 @@ def spread(candidates: list[dict], count: int) -> list[dict]:
         return candidates
     step = len(candidates) / count
     return [candidates[int(i * step)] for i in range(count)]
+
+
+#: At most this many more changes are drawn at release, one for each that broke everything (review item 5).
+REDRAWS_AT_RELEASE = 3
+
+
+def until_conclusive(candidates: list[dict], wanted: int, redraws: int,
+                     measure: Callable[[dict], dict | None]) -> list[dict]:
+    """Each change measured, drawn until `wanted` are conclusive, with at most `redraws` drawn past the first `wanted`.
+
+    `measure` returns a change's record, with `everything_failed` true when every test that passed failed with it -
+    the product no longer built or started, so the change says nothing about any test - or None when it could not
+    be measured. Either is replaced by another draw while the bound allows. Measured over 115 stored Rust changes: 88
+    broke everything, and a run's score rested on 2 conclusive changes of 11.
+    """
+    first = spread(candidates, wanted)
+    chosen = {id(site) for site in first}
+    spare = spread([site for site in candidates if id(site) not in chosen], redraws) if redraws > 0 else []
+    queue, measured = list(first), []
+    while queue:
+        record = measure(queue.pop(0))
+        if record is not None:
+            measured.append(record)
+        if (record is None or record.get("everything_failed")) and spare:
+            queue.append(spare.pop(0))
+    return measured
+
+
+def the_base(conclusive: int, tried: int, score: float | None = None) -> str:
+    """What a mutation score rests on, said beside it: `0.62 over 8 conclusive of 13 tried`."""
+    said = "no score" if score is None else f"{score:g}"
+    return f"{said} over {conclusive} conclusive change(s) of {tried} tried"
 
 
 def apply(project: Path, site: dict) -> bytes:
@@ -310,12 +400,15 @@ def passing(result: Any) -> set[str]:
     return {getattr(t, "name", str(t)) for t in tests if getattr(t, "outcome", "") == "passed"}
 
 
-def what_the_suite_does_not_notice(repo_root: str | Path, count: int = CHANGES_AT_RELEASE, *, run: Any = None) -> list[str]:
+def what_the_suite_does_not_notice(repo_root: str | Path, count: int = CHANGES_AT_RELEASE, *, run: Any = None,
+                                   redraws: int = REDRAWS_AT_RELEASE) -> list[str]:
     """A completion gap for each deliberate change no locked test noticed; [] when none, or it cannot run.
 
     Changes the workspace in place, one at a time, and puts each file back
     before the next - the release is the run's last step, with nothing else
     writing. `run` is the suite runner, `app.acceptance.suite.run` by default.
+    A change that turns every passing test red measured nothing; another is drawn in its place, at most `redraws`
+    more (`until_conclusive`), and each gap says how many conclusive changes it is one of.
     """
     try:
         from app.acceptance import suite
@@ -331,25 +424,33 @@ def what_the_suite_does_not_notice(repo_root: str | Path, count: int = CHANGES_A
         held = passing(run())
         if not held:
             return []
-        chosen = spread(sites(source_files(project, set(found[0].kept_files)), project), count)
+        candidates = sites(source_files(project, set(found[0].kept_files)), project)
     except Exception:  # noqa: BLE001 - the release says nothing it cannot measure
         logger.debug("Could not probe the suite's strength", exc_info=True)
         return []
-    gaps = []
-    for site in chosen:
+
+    def measure(site: dict) -> dict | None:
         original = _journal_before_changing(root, project, site)
         try:
             noticed = held - passing(run())
         except Exception:  # noqa: BLE001 - an unmeasured change is no finding
             logger.debug("A probe of the suite failed to run", exc_info=True)
-            continue
+            return None
         finally:
             _restore_and_close_the_journal(root, project / site["file"], original)
-        if not noticed:
-            gaps.append(
-                f"The locked suite did not notice the product changed: `{site['file']}` line {site['line']}, "
-                f"`{site['original']}` made `{site['replacement']}`, and every test that passed still passed. "
-                "No test holds the product to that behaviour (or the change behaves the same)."
-            )
-    logger.info("Suite strength at release: %d of %d deliberate change(s) went unnoticed", len(gaps), len(chosen))
+        return {**site, "noticed": bool(noticed), "everything_failed": noticed == held}
+
+    measured = until_conclusive(candidates, count, redraws, measure)
+    conclusive = [m for m in measured if not m["everything_failed"]]
+    survived = [m for m in conclusive if not m["noticed"]]
+    base = f"one of {len(conclusive)} conclusive change(s) of {len(measured)} tried"
+    gaps = [
+        f"The locked suite did not notice the product changed: `{m['file']}` line {m['line']}, "
+        f"`{m['original']}` made `{m['replacement']}`, and every test that passed still passed ({base}). "
+        "No test holds the product to that behaviour (or the change behaves the same)."
+        for m in survived
+    ]
+    logger.info("Suite strength at release: %d of %d conclusive deliberate change(s) went unnoticed; %d of %d tried "
+                "broke everything and measured nothing", len(survived), len(conclusive),
+                len(measured) - len(conclusive), len(measured))
     return gaps

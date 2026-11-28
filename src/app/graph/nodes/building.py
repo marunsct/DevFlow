@@ -373,7 +373,7 @@ def technical_lead_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
         from app.analysis.work_orders import with_a_testing_work_order
 
         plan, added_testing = with_a_testing_work_order(
-            plan, state["repository"].root_path
+            plan, state["repository"].root_path, state.get("technical_specification")
         )
         if added_testing:
             logger.info("The plan had code and no testing work order; the harness added one")

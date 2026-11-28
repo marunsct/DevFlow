@@ -362,6 +362,47 @@ def _an_empty_store_of_its_own(path: str) -> str:
     return FOR_TEST_WRITERS + how
 
 
+#: What a unit test file's name adds to the name of the file it tests: `test_x.py`, `x_test.go`, `x.test.ts`,
+#: `x.spec.js`, `XTest.java`, `x_spec.rb`, `XTests.cs`.
+_TEST_AFFIXES = re.compile(r"^(?:test[-_])|(?:[-_.](?:test|spec)s?|Tests?)$")
+
+
+def the_code_a_test_is_named_for(test: str, code: Collection[str]) -> str:
+    """The one file of `code` whose name the unit test `test` is named after, or "" when none or more than one is."""
+    stem = PurePosixPath(str(test)).name.split(".")[0]
+    full = PurePosixPath(str(test)).name.rsplit(".", 1)[0]
+    names = {_TEST_AFFIXES.sub("", stem).lower(), _TEST_AFFIXES.sub("", full).lower()} - {""}
+    found = [c for c in code if PurePosixPath(str(c)).name.split(".")[0].lower() in names]
+    return found[0] if len(found) == 1 else ""
+
+
+#: Told to a unit test drafted beside the tests of the other files of its work (LF.1718), with the file it tests and
+#: those tests named after it. Measured on one run: `test_auth.py` was drafted as the route tests, beside
+#: `test_main.py` and a third copy, and tested none of `auth.py`'s own functions.
+ITS_OWN_FILE = (
+    "This file is the unit test of `{own}`: test what `{own}` itself defines, by its own names. The other files of "
+    "this work have unit tests of their own ({others}); a function, route or record that only another file defines "
+    "is tested in that file's test, not here, unless the specification puts the test in this file."
+)
+
+
+def _its_own_file(path: str, task: Any, code_under_test: Collection[str]) -> str:
+    """The rule naming the file a unit test tests, when the work order also writes the tests of other files; else ""."""
+    from app.analysis.file_kinds import classify_file
+
+    if not code_under_test or classify_file(path) != "test":
+        return ""
+    own = the_code_a_test_is_named_for(path, code_under_test)
+    if not own:
+        return ""
+    others = [str(f) for f in getattr(task, "files", None) or []
+              if str(f) != path and classify_file(str(f)) == "test"
+              and the_code_a_test_is_named_for(str(f), code_under_test) not in ("", own)]
+    if not others:
+        return ""
+    return ITS_OWN_FILE.format(own=own, others=", ".join(f"`{o}`" for o in others))
+
+
 def draft_request(root: Path, path: str, task: Any, specification: Any, stack: Any,
                   diagnostics: list[str] | None = None, code_under_test: Collection[str] = (),
                   written_before: Collection[str] = (), advice: dict[str, list[str]] | None = None) -> str:
@@ -400,6 +441,8 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
          "signatures, expect its real messages, and set up its data the way it stores it: where the code and "
          "the specification differ, test what the specification asks with the code's own names.")
         if code_under_test else "",
+        # A unit test drafted beside the other files' tests is told which file is its own (LF.1718).
+        _its_own_file(path, task, code_under_test),
         # A test file is told what a test with a stand-in can check (LF.1312).
         _what_a_stand_in_leaves_out(path),
         # A test file is told that a test that stores data starts from an empty store of its own (LF.1316).

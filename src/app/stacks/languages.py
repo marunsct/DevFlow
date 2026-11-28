@@ -200,6 +200,11 @@ class LanguageSupport:
     #: response; the statuses they name are not read (LF.1592). Measured: `Err(DatabaseError::NotFound(id))` and
     #: `.map_err(|e| AppError::BadRequest(...))` were read as error responses in shapes of their own.
     error_values: tuple[str, ...] | Gap = Gap("no status is spelled as an error value's variant in this language")
+    #: File names that make a folder a package, or run a package by its name, and hold no code of their own unless
+    #: they define it there (`app.analysis.package_markers`, LF.1717). The harness's testing work order gives such a
+    #: file no unit test of its own: measured, `tasks_api/__init__.py` (a docstring) was given
+    #: `tests/test___init__.py`, drafted as a second copy of the route tests, failing all run.
+    package_markers: tuple[str, ...] | Gap = Gap("no file of its own marks a package; every file is declared code")
 
 
 _NODE_INSTALLED = ("node_modules",)
@@ -673,6 +678,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
         fresh_store=_JS_FRESH_STORE,
         file_prints=_JS_FILE_PRINTS,
         type_declarations=Gap("its source declares no types"),
+        package_markers=Gap("an `index` file is as often the product's code as a list of re-exports"),
     )
     typescript = replace(
         javascript, name="typescript", suffixes=(".ts", ".tsx", ".mts", ".cts"),
@@ -735,6 +741,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             assertion_failed=_PYTHON_ASSERTION,
             type_declarations=_PYTHON_TYPES,
             text_blocks=(('"""', '"""'), ("'''", "'''")),
+            package_markers=("__init__.py", "__main__.py"),
             fresh_store=(
                 "With pytest, a fixture gives each test its own folder (`tmp_path`), sets the setting the store reads "
                 "to it (`monkeypatch.setenv(\"DATA_DIR\", str(tmp_path))`, or the store's own path argument) and only "
@@ -855,6 +862,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             assertion_failed=_JVM_ASSERTION,
             type_declarations=_JVM_TYPES,
             fresh_store=_JVM_FRESH_STORE,
+            package_markers=("package-info.java", "module-info.java"),
         ),
         LanguageSupport(
             name="kotlin",

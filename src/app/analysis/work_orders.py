@@ -184,7 +184,21 @@ def _the_mirrored_folder(pack: Any, path: str, project: str) -> str:
     return tests if below == "." else f"{tests}/{below}"
 
 
-def with_a_testing_work_order(milestone: Any, repo_root: str | Path | None) -> tuple[Any, bool]:
+def _noted_left_out(paths: list[str]) -> None:
+    """One transcript record of the package markers the harness's testing work order gave no test (LF.1717). Never raises."""
+    try:
+        from app.observability.log_context import _TASK_RUN, _from_the_graph
+        from app.observability.transcript import record
+
+        logger.info("Package markers with no code of their own, given no unit test: %s", ", ".join(paths))
+        run, _ = _from_the_graph()
+        record(str(run or _TASK_RUN.get() or "") or None, "technical_lead", "no_test_of_its_own", files=list(paths))
+    except Exception:  # noqa: BLE001 - a record never costs the plan
+        logger.debug("Could not record the markers left out", exc_info=True)
+
+
+def with_a_testing_work_order(milestone: Any, repo_root: str | Path | None,
+                              specification: Any = None) -> tuple[Any, bool]:
     """The plan with a testing work order built from its code work orders when it has none; and whether one was added.
 
     "No `testing` work order" is the readiness problem that recurs identically:
@@ -225,20 +239,27 @@ def with_a_testing_work_order(milestone: Any, repo_root: str | Path | None) -> t
         # pack with a page and a Python service named `config.py`'s test
         # `tests/config.test.tsx`, the page's pattern.
         patterns = [p for p in (*(getattr(pack, "unit_test_names", None) or ()), pattern) if "*" in str(p)]
-        for task in behaviour:
-            for path in getattr(task, "files", None) or []:
-                if classify_file(str(path)) != "application":
-                    continue
-                name = PurePosixPath(str(path)).name
-                stem, suffix = name.split(".", 1)[0], PurePosixPath(name).suffix
-                # Code only: measured on one Java run, the manifest `pom.xml` was given a test, `pomTest.java`.
-                if suffix.lower() not in BEHAVIOUR_SUFFIXES | SCRIPTED_MARKUP_SUFFIXES:
-                    continue
-                mine = next((p for p in patterns if suffix and str(p).endswith(suffix)), pattern)
-                folder = _the_mirrored_folder(pack, str(path), project) or unit_dir
-                test = "/".join(part for part in (project, folder, mine.replace("*", stem, 1)) if part and part != ".")
-                if test not in files:
-                    files.append(test)
+        code = [
+            str(path) for task in behaviour for path in getattr(task, "files", None) or []
+            if classify_file(str(path)) == "application"
+            # Code only: measured on one Java run, the manifest `pom.xml` was given a test, `pomTest.java`.
+            and PurePosixPath(str(path)).suffix.lower() in BEHAVIOUR_SUFFIXES | SCRIPTED_MARKUP_SUFFIXES
+        ]
+        # A package marker with no code of its own is given no test of its own (LF.1717): measured, `__init__.py`'s
+        # `tests/test___init__.py` was drafted as a second copy of another file's tests.
+        from app.analysis.package_markers import without_markers
+
+        code, left_out = without_markers(code, repo_root, specification)
+        if left_out:
+            _noted_left_out(left_out)
+        for path in code:
+            name = PurePosixPath(path).name
+            stem, suffix = name.split(".", 1)[0], PurePosixPath(name).suffix
+            mine = next((p for p in patterns if suffix and str(p).endswith(suffix)), pattern)
+            folder = _the_mirrored_folder(pack, path, project) or unit_dir
+            test = "/".join(part for part in (project, folder, mine.replace("*", stem, 1)) if part and part != ".")
+            if test not in files:
+                files.append(test)
         if not files:
             return milestone, False
 

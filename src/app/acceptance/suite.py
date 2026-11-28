@@ -1112,6 +1112,8 @@ class AcceptanceResult:
     #: At a phone's width: controls drawn over each other, and ones under 24x24px (Initiative B).
     overlaps: list[str] = field(default_factory=list)
     small_targets: list[str] = field(default_factory=list)
+    #: Controls whose inner part (a count, an icon) does nothing when pressed, though the control acts (LF.1690).
+    inert_parts: list[str] = field(default_factory=list)
     #: The serious and critical rules an accessibility engine found broken on
     #: the page as it loads - id, impact, help, count, where - from the same
     #: report; [] when none, or when it could not run.
@@ -1205,6 +1207,7 @@ class AcceptanceResult:
             "phone_overflow": self.phone_overflow,
             "overlaps": self.overlaps,
             "small_targets": self.small_targets,
+            "inert_parts": self.inert_parts,
             "accessibility": self.accessibility,
             "unmeasured": self.unmeasured,
         }
@@ -1618,6 +1621,7 @@ def _run_once(repo_root: str | Path, runner: Runner | None, save: bool) -> Accep
     result.runtime_problems, result.shows = _read_runtime_report(runtime_file)
     result.phone_overflow = _read_phone_overflow(runtime_file)
     result.overlaps, result.small_targets = _read_layout_findings(runtime_file)
+    result.inert_parts = _read_inert_parts(runtime_file)
     result.accessibility = _read_accessibility(runtime_file)
     _with_what_may_hide_it(result)
     _with_the_pages_they_failed_on(repo_root, project, result)
@@ -1862,6 +1866,17 @@ def _read_layout_findings(path: Path | None) -> tuple[list[str], list[str]]:
         return [str(item)[:160] for item in (found if isinstance(found, list) else [])[:5]]
 
     return kept("overlaps"), kept("smallTargets")
+
+
+def _read_inert_parts(path: Path | None) -> list[str]:
+    """The controls whose inner part does nothing when pressed, from the page check's report (`INERT_PARTS`)."""
+    if path is None:
+        return []
+    try:
+        found = (json.loads(path.read_text(encoding="utf-8")).get("layout") or {}).get("inertParts")
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [str(item)[:200] for item in (found if isinstance(found, list) else [])[:3] if str(item).strip()]
 
 
 def _read_accessibility(path: Path | None) -> list[dict[str, Any]]:

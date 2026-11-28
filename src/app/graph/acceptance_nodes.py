@@ -844,6 +844,31 @@ DISABLED_CONTROL_UNIT_TESTS = (
 )
 
 
+#: The page check's finding of a control whose inner part does nothing when pressed (`_javascript.INERT_PARTS`), less
+#: what it measured. Measured on one run: a listener on the filters' container acted only when the element pressed was
+#: the control itself, so a press on the count shown inside each did nothing; the run's own browser happened to press
+#: the label and passed every test, the scorer's pressed the count and a hidden test failed.
+INERT_PARTS_DEFECT = {
+    "description": (
+        "A part of a control does nothing when pressed, though the control itself acts: a press on the count, icon "
+        "or wrapper inside it is ignored."
+    ),
+    "severity": "major",
+    "reproduction_steps": (
+        "Load the page and press the part named, at its centre, with the pointer; then activate the control itself. "
+        "The harness's page check does both on a page of its own before every run of the acceptance suite."
+    ),
+    "expected_behavior": (
+        "A press anywhere on a control acts as the control. A listener that reads which element was pressed finds "
+        "the control around it - the nearest enclosing control of the event's target - rather than comparing the "
+        "pressed element itself; or the listener is on the control, not on a container around several."
+    ),
+    "owner": "ui_ux",
+    # The check itself is the test: it runs on every round.
+    "regression_test_required": False,
+}
+
+
 #: The change that settles each accessibility rule without moving what the tests read. Measured on three runs: the
 #: message shown when a list is empty was put inside the list as a plain element, breaking the `list` rule, and a fix
 #: that turned it into a list item was reverted for breaking the tests that count the list's items.
@@ -2229,6 +2254,9 @@ def interface_defects(state: Any) -> list[Any]:
             owner="ui_ux",
             regression_test_required=False,
         ))
+    inert = [str(item) for item in saved.get("inert_parts") or [] if str(item).strip()]
+    if inert:
+        defects.append(ReportedDefect(**INERT_PARTS_DEFECT, actual_behavior="; ".join(inert) + "."))
     overflow = int(saved.get("phone_overflow") or 0)
     if overflow > 0 and interface_checks.asks_for_small_screens(brief):
         defects.append(ReportedDefect(

@@ -12,7 +12,8 @@ from app.acceptance import measured_once, suite, unstable
 
 REPORT = '<testsuites><testsuite name="all" tests="1"><testcase name="[AC-1] a"/></testsuite></testsuites>'
 PAGE = {"runtime_problems": ["TypeError at load"], "shows": "an empty list", "phone_overflow": 10,
-        "overlaps": ["header over list"], "small_targets": ["#save"], "accessibility": [{"id": "list"}]}
+        "overlaps": ["header over list"], "small_targets": ["#save"], "accessibility": [{"id": "list"}],
+        "inert_parts": ['"All": a press on its "(0)" does nothing']}
 
 
 def test_each_field_the_page_check_saved_comes_back_with_the_kept_run(tmp_path, monkeypatch):

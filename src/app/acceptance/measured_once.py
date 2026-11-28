@@ -64,6 +64,7 @@ def saved_run_if_unchanged(repo_root: str | Path, command: str, report_file: Pat
             phone_overflow=int(saved.get("phone_overflow") or 0),
             overlaps=list(saved.get("overlaps") or []),
             small_targets=list(saved.get("small_targets") or []),
+            inert_parts=list(saved.get("inert_parts") or []),
             accessibility=list(saved.get("accessibility") or []),
         )
     except Exception:  # noqa: BLE001 - when in doubt, measure

@@ -78,7 +78,7 @@ where = ["src"]
 "app.doc_templates" = ["templates/*.md.j2"]
 "app.acceptance" = ["*.cjs"]
 "app.server" = ["*.js"]
-"app.stacks.packs" = ["*.css"]
+"app.stacks.packs" = ["*.css", "*.js"]
 # The diagnosis's replayed stage requests (`app.models.replay_set`).
 "app.models" = ["replays/*.json.gz"]
 

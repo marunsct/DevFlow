@@ -260,7 +260,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # Where the time of a fix round and a reading stage goes (plan PF.2-PF.4): a stuck defect's candidate fixes sized to
     # the server's idle slots and held to the regression set, the tests a write reaches run before the defect's own,
     # and a reading stage past its room opened on the lines one short call chose. Each its own measurement.
-    "Fix and reading speed": ("CANDIDATE_FIXES_WHEN_STUCK", "TESTS_REACHED_FIRST", "RANGES_CHOSEN_BEFORE_A_READING_STAGE"),
+    # And two candidate fixes on a first try, in idle slots (deep review 2026-11-29 item 3): off until measured.
+    "Fix and reading speed": ("CANDIDATE_FIXES_WHEN_STUCK", "TESTS_REACHED_FIRST", "RANGES_CHOSEN_BEFORE_A_READING_STAGE",
+                              "FIRST_TRY_CANDIDATES"),
 }
 #: Every grouped switch, in the admin page's order.
 EXPERIMENTS = tuple(name for members in GROUPS.values() for name in members)

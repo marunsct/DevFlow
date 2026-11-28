@@ -178,6 +178,7 @@ def effects(records: list[dict], decisions: str = "") -> list[str]:
         # their files first, and reading stages opened on the lines chosen for them.
         ("PF.2", "app.graph.candidate_fixes_when_stuck", lambda m: m.effects_lines(records)),
         ("PF.3", "app.graph.tests_reached_first", lambda m: m.effects_lines(records)),
+        ("FIRST_TRY_CANDIDATES", "app.graph.first_try_candidates", lambda m: m.effects_lines(records)),
         ("PF.4", "app.agents.ranges_chosen_first", lambda m: m.effects_lines(records)),
         # PA.15: first fixes of a failing unit test sent to the product by their failure; PA.4: suites past their
         # author's room written a file at a time.

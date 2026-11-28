@@ -101,6 +101,8 @@ SIGNALS: dict[str, str] = {
     # and the heading of a reading stage's chosen lines in its memory.
     "CANDIDATE_FIXES_WHEN_STUCK": "Candidate fixes for a stuck defect, each measured against its own tests and the regression set",
     "TESTS_REACHED_FIRST": "The tests that reach the files you changed ran first",
+    # Deep review 2026-11-29 item 3: the harness's record of a first try's two candidates.
+    "FIRST_TRY_CANDIDATES": "Two candidate fixes on a first try, each measured against its own tests and the regression set",
     # Deep review 2026-11-29 item 2: the harness's record of a defect sent no further fixer for want of anything new.
     "THIRD_ATTEMPT_NEEDS_SOMETHING_NEW": "Not sent a further fixer: its fixes failed and nothing is new since the last one",
     # PA.15: the heading of a fixer's section when its failing unit test is sent to the product by its failure.
@@ -132,6 +134,8 @@ HARNESS_RECORDS: dict[str, str] = {"repository_delivery": "message", "prompt_sha
                                    "candidate_fixes": "message",
                                    # A defect sent no further fixer for want of anything new (`app.graph.third_attempt`).
                                    "third_attempt": "message",
+                                   # A first try's candidate fixes (`app.graph.first_try_candidates`).
+                                   "first_try_candidates": "message",
                                    # A reasoning budget sent (`app.models.reasoning_budget`, IK.3).
                                    "reasoning_budget": "message",
                                    # A step's reasoning budget sent (`app.models.step_budget`, LF.1593).

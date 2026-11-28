@@ -472,6 +472,32 @@ def _fixed_by_rewriting(
     # The fix's own model, else the one its stage builds when the run names none: in a local run both the run's
     # model and its judgement model are None, and no candidate was ever asked (`context.a_model_to_call`).
     candidate_model = the_candidate_model(ctx.judgement_model, ctx.model, ctx.a_model_to_call(fix_model))
+    from app.graph import first_try_candidates
+
+    if failed_tries == 0 and candidate_model is not None and not after_a_surrender and first_try_candidates.enabled():
+        # A first try whose files the failure places: two candidates in idle slots, each held to the regression set.
+        try:
+            from app.graph import candidate_fixes_when_stuck
+
+            failure = what_failed(defect, root, last_failure)
+            placed = files_to_fix(defect, failure, root, may_write)
+            count = first_try_candidates.width(placed)
+            if count:
+                located = placed
+                judged = candidate_fixes_when_stuck.Stuck(root, defect, stage, count, kind=first_try_candidates.RECORD_KIND,
+                                                          said=first_try_candidates.SAID)
+                kept = fix_by_candidates(
+                    defect, root, candidate_model, lambda: _the_defect_s_tests_pass(root, defect),
+                    specification=state.get("technical_specification"),
+                    stack=getattr(state.get("stack_selection"), "technology_stack", None),
+                    last_failure=last_failure, may_write=may_write, files=placed, co_defects=co_defects,
+                    kept=_the_fixes_to_keep_for(state, defect), candidates=count, holds=judged.holds, seed_base=0,
+                )
+                judged.note(kept is not None)
+                if kept is not None:
+                    return kept
+        except Exception as swallowed:  # noqa: BLE001 - the fixer takes the defect, as before
+            degraded("fix.first_try_candidates", swallowed)
     if failed_tries >= 1 and candidate_model is not None and not after_a_surrender:
         try:
             from app.graph.localisation import localised

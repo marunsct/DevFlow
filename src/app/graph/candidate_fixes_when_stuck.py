@@ -113,12 +113,15 @@ def lost_now(root: str | Path, label: str) -> list[str] | None:
 
 
 class Stuck:
-    """One stuck attempt's candidates: `holds` judges each against the regression set, `note` records them all."""
+    """One stuck attempt's candidates: `holds` judges each against the regression set, `note` records them all.
+    `kind` and `said` name the record, for another attempt's candidates held the same way (`first_try_candidates`)."""
 
-    def __init__(self, root: str | Path, defect: Any, stage: str, count: int, measure: Any = None) -> None:
+    def __init__(self, root: str | Path, defect: Any, stage: str, count: int, measure: Any = None, *,
+                 kind: str = RECORD_KIND, said: str = SAID) -> None:
         self.root, self.defect, self.stage, self.count = Path(root), defect, stage, count
         self.measure = measure or (lambda: lost_now(self.root, f"a candidate fix of {stage}"))
         self.judged: list[str] = []
+        self.kind, self.said = kind, said
 
     def holds(self, changed: list[str]) -> bool:
         """Whether the candidate now in the workspace, whose own tests pass, broke nothing that passed before; one
@@ -146,17 +149,17 @@ class Stuck:
         try:
             from app.observability.transcript import _run_id_from_config, record
 
-            record(_run_id_from_config(), self.stage, RECORD_KIND, message=SAID, candidates=self.count,
+            record(_run_id_from_config(), self.stage, self.kind, message=self.said, candidates=self.count,
                    judged=self.judged, kept=bool(answered))
         except Exception:  # noqa: BLE001 - the attempt goes on unrecorded
             logger.debug("Could not record a stuck defect's candidate fixes", exc_info=True)
 
 
-def effects_lines(records: Iterable[Any]) -> list[str]:
+def effects_lines(records: Iterable[Any], kind: str = RECORD_KIND,
+                  head: str = "PF.2 stuck defects given candidate fixes held to the regression set") -> list[str]:
     """`loop.sh effects` (PF.2): stuck attempts given candidates, candidates asked, those kept, those that broke the
-    regression set and so were not kept."""
-    seen = [r for r in records if isinstance(r, dict) and r.get("kind") == RECORD_KIND]
-    head = "PF.2 stuck defects given candidate fixes held to the regression set"
+    regression set and so were not kept; `kind` and `head` for another attempt's candidates recorded the same way."""
+    seen = [r for r in records if isinstance(r, dict) and r.get("kind") == kind]
     if not seen:
         return [f"     -  {head}: not reached"]
     asked = sum(int(r.get("candidates") or 0) for r in seen)

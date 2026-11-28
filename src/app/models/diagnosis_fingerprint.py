@@ -25,7 +25,7 @@ from typing import Any
 #: or probe changes, so a profile made with the old set is shown as such.
 PROBE_SET_VERSION = "2026-11-27.1"
 #: The version of the rules that turn answers into settings (passes, tiers, guides kept, budgets, caps).
-RULES_VERSION = "dx-2026-11-27.1"
+RULES_VERSION = "dx-2026-11-29.1"
 
 #: What the model's behaviour depends on: a change in any makes a record of its tools, reasoning and steering stale.
 MODEL_KEYS = ("model", "quantisation", "template", "build")

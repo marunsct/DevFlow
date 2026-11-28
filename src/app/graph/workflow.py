@@ -1293,12 +1293,12 @@ def concurrent_requests() -> int:
     except Exception:  # noqa: BLE001
         slots = None
     wave = max(1, min(max_parallel(), slots)) if slots else max_parallel()
-    # Fewer, where the model's concurrency probe found no gain past them (DX.6), behind `PROFILE_FROM_DIAGNOSIS`,
-    # or where the owner set the cap on the settings page.
+    # Fewer, where the model's concurrency probe found no gain past them (DX.6), behind `PROFILE_FROM_DIAGNOSIS`, its
+    # cap shared by the runs live now, or where the owner set the cap on the settings page.
     try:
-        from app.models.diagnosis_profile import applied
+        from app.models.speed_profile import cap_for_this_run
 
-        cap = applied("parallel_cap")
+        cap = cap_for_this_run()
         if isinstance(cap, int) and 1 <= cap < wave:
             wave = cap
             from app.models.diagnosis_profile import from_the_diagnosis, note

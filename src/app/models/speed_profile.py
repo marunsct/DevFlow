@@ -12,7 +12,9 @@ idle, and the parallel cap was the slots, whatever they gave.
   under one session: the cache works when the second's prompt took under `CACHE_WORKS_BELOW` of the first's
   (`cache_works`).
 - **Concurrency (P2)**, self-hosted servers with two slots or more: k = 1 up to the slots requests at once, each its
-  own session; the cap is the largest k whose total throughput is at least `GAIN` times k-1's (`cap_from`). Then,
+  own session; the cap is the largest k whose total throughput is at least `GAIN` times that of the last k taken,
+  every step read (`cap_from`). The cap is the whole server's: a run's fan-out takes its share of it, the cap over
+  the runs live now (`cap_for_this_run`). Then,
   at k = the slots, `ROUNDS` rounds with each lane's session kept across them - each lane's conversation begun on its
   own, as two runs' are - against `ROUNDS` rounds with a fresh session per request: per-request sessions when they give
   `GAIN` times the throughput (`scope_from`), else conversation sessions (the cache is kept).
@@ -61,17 +63,55 @@ def cache_works(first_prompt_seconds: float | None, second_prompt_seconds: float
     return second_prompt_seconds < CACHE_WORKS_BELOW * first_prompt_seconds
 
 
-def cap_from(throughput: dict[int, float]) -> int | None:
-    """The largest k reached by steps that each raised the total throughput `GAIN` times; None without k = 1."""
-    if not throughput.get(1):
+def cap_from(throughput: dict) -> int | None:
+    """The largest k whose total throughput is at least `GAIN` times that of the last k taken, every step read; None
+    without k = 1. A step that gains less does not end the reading: measured 138, 276, 319 and 406 tokens a second at
+    1 to 4 at once, 3 gains 1.16 times over 2 but 4 gains 1.47 times, so the cap is 4, not 2. Keys may be numbers or,
+    from a kept profile, their text."""
+    steps: dict[int, float] = {}
+    for k, value in (throughput or {}).items():
+        try:
+            steps[int(k)] = float(value or 0)
+        except (TypeError, ValueError):
+            continue
+    if not steps.get(1):
         return None
     cap = 1
-    for k in sorted(k for k in throughput if k > 1):
-        if throughput.get(k, 0) >= GAIN * throughput[cap] and k == cap + 1:
+    for k in sorted(k for k in steps if k > 1):
+        if steps[k] >= GAIN * steps[cap]:
             cap = k
-        else:
-            break
     return cap
+
+
+def share(cap: int, live: int) -> int:
+    """One run's part of a cap measured for the whole server, with `live` runs on it: never more than its even share,
+    never fewer than one."""
+    return max(1, int(cap) // max(1, int(live or 1)))
+
+
+def live_runs() -> int:
+    """How many runs are executing now (the runs table), at least one; one where it cannot be read."""
+    try:
+        from app.server.run_store import RunStore
+
+        return max(1, RunStore.shared().count_in_flight())
+    except Exception:  # noqa: BLE001 - an unreadable table leaves the measured cap whole
+        return 1
+
+
+def cap_for_this_run() -> int | None:
+    """How many requests one run's fan-out may send at once by the profile: the owner's value on the settings page
+    as set; else the measured cap (behind `PROFILE_FROM_DIAGNOSIS`), which is the whole server's, shared by the runs
+    live now; None where neither applies. Only how many requests the harness sends changes, never a model setting."""
+    from app.models.diagnosis_profile import applied, owner
+
+    mine = owner("parallel_cap")
+    if mine is not None:
+        return mine
+    measured = applied("parallel_cap")
+    if not isinstance(measured, int) or measured < 1:
+        return None
+    return share(measured, live_runs())
 
 
 def scope_from(conversation: float | None, request: float | None) -> str | None:
@@ -236,11 +276,38 @@ def measure_if_new(model: Any) -> None:
         stale = diagnosis_fingerprint.stale(profile.get("fingerprint"), diagnosis_fingerprint.current(),
                                             diagnosis_fingerprint.SERVER_KEYS)
         if (raw.get("speed") or {}).get("floor") and not stale:
+            rederive_cap(name)
             return
         measure(model, name)
     except Exception:  # noqa: BLE001
         logger.debug("Could not measure the model's speed", exc_info=True)
 
 
+def rederive_cap(name: str) -> int | None:
+    """The kept concurrency numbers read again by today's `cap_from`, and the profile's cap set to what they give
+    where it differs - no model call: a profile measured under the rule that stopped at the first small step keeps the
+    cap it gave until the server changes. The fingerprint and the measured time stay. Never raises."""
+    try:
+        from app.models import diagnosis_profile
+        from app.models.registry import merge_into_fitness
+
+        profile = diagnosis_profile.recorded(name)
+        found = (((profile.get(RAW_KEY) or {}).get("concurrency")) or {})
+        throughput = found.get("throughput")
+        cap = cap_from(throughput) if isinstance(throughput, dict) else None
+        fields = dict(profile.get("fields") or {})
+        kept = fields.get("parallel_cap") or {}
+        if cap is None or kept.get("value") in (None, cap):
+            return None
+        fields["parallel_cap"] = {**kept, "value": cap}
+        merge_into_fitness(name, {diagnosis_profile.RECORD_KEY: {**profile, "fields": fields}})
+        logger.info("Parallel cap of %s read again from its measured steps: %s -> %s", name, kept.get("value"), cap)
+        return cap
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not read the kept concurrency again", exc_info=True)
+        return None
+
+
 __all__ = ["CACHE_WORKS_BELOW", "GAIN", "RAW_KEY", "ROUNDS", "SHORT_TRIES", "cache_works", "cap_from",
-           "concurrency", "floor_from", "measure", "measure_if_new", "scope_from", "speed"]
+           "cap_for_this_run", "concurrency", "floor_from", "live_runs", "measure", "measure_if_new", "rederive_cap",
+           "scope_from", "share", "speed"]

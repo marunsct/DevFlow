@@ -20,7 +20,8 @@ NAME = "a-model.gguf"
 
 
 @pytest.fixture(autouse=True)
-def _a_fresh_deployment(tmp_path, monkeypatch):
+def _a_fresh_deployment(tmp_path, monkeypatch, run_store):
+    # `run_store` empties the runs table: a measured cap is shared by the runs live.
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("MODEL_CALL_GATE_DIR", str(tmp_path / "gate"))
     monkeypatch.setenv("OPENAI_BASE_URL", ADDRESS)
@@ -124,3 +125,73 @@ def test_a_run_using_the_server_leaves_the_speed_not_measured(monkeypatch):
 
     assert fields == {}
     assert "a run was using" in diagnosis_profile.recorded(NAME)["speed"]["speed"]["not_measured"]
+
+
+def test_the_cap_reads_every_step_not_only_up_to_the_first_small_one():
+    """Measured: 138, 276, 319 and 406 tokens a second at 1 to 4 at once. 3 gains 1.16 times over 2; 4 gains 1.47."""
+    from app.models.speed_profile import cap_from
+
+    assert cap_from({1: 138.0, 2: 276.0, 3: 319.0, 4: 406.0}) == 4
+    assert cap_from({1: 138.0, 2: 276.0, 3: 290.0, 4: 300.0}) == 2
+
+
+def _kept_with_the_old_cap(slots: int = 4) -> None:
+    """A profile the concurrency probe kept on a four-slot server, its cap set by the rule that stopped at 3."""
+    from app.models import diagnosis_profile, speed_profile
+
+    server_profile._RECORDED = server_profile.ServerProfile(slots=slots, model=NAME)
+    diagnosis_profile.keep(NAME, {"parallel_cap": {"value": 2, "confidence": "likely", "evidence": "measured"},
+                                  "timeout_floor": {"value": 60.0, "confidence": "likely", "evidence": "measured"}},
+                           {speed_profile.RAW_KEY: {"speed": {"floor": 60.0},
+                                                    "concurrency": {"throughput": {1: 138.0, 2: 276.0, 3: 319.0,
+                                                                                   4: 406.0}, "slots": slots}}})
+
+
+def _running(store, *names: str) -> None:
+    from app.server.runner import RunRecord
+
+    for name in names:
+        store.save(RunRecord(run_id=name, thread_id=f"t-{name}", document_names=[], document_paths=[],
+                             status="running"))
+
+
+def _started_a_run() -> None:
+    """What a run's start does with a kept speed profile: read again, then applied (`tasks`)."""
+    from app.models import diagnostics, speed_profile
+
+    served = model(None, name=NAME, base=ADDRESS)
+    speed_profile.measure_if_new(served)
+    diagnostics.apply(served, diagnostics.recorded(NAME))
+
+
+def test_one_live_run_sends_all_four_and_two_live_runs_two_each(monkeypatch, run_store):
+    monkeypatch.setenv("PROFILE_FROM_DIAGNOSIS", "on")
+    _kept_with_the_old_cap()
+    _running(run_store, "run-one")
+    _started_a_run()
+
+    assert concurrent_requests() == 4
+
+    _running(run_store, "run-two")
+    assert concurrent_requests() == 2
+
+
+def test_the_owner_s_cap_is_not_shared_out_by_the_live_runs(monkeypatch, run_store):
+    from app.models import diagnosis_profile
+
+    monkeypatch.setenv("PROFILE_FROM_DIAGNOSIS", "on")
+    _kept_with_the_old_cap()
+    diagnosis_profile.set_override(NAME, "parallel_cap", 3)
+    _running(run_store, "run-one", "run-two")
+    _started_a_run()
+
+    assert concurrent_requests() == 3
+
+
+def test_with_the_switch_off_live_runs_leave_the_slots_wave(monkeypatch, run_store):
+    monkeypatch.setenv("PROFILE_FROM_DIAGNOSIS", "off")
+    _kept_with_the_old_cap()
+    _running(run_store, "run-one", "run-two")
+    _started_a_run()
+
+    assert concurrent_requests() == 4

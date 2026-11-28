@@ -10687,6 +10687,14 @@ def _snapshotting(name: str, action: Any) -> Any:
     takes_config = len(parameters) >= 2
 
     def node(state: Any, config: RunnableConfig) -> Any:
+        # Every stage names itself on the run's row as it starts (LF.1715), not
+        # only the ones that run a role agent (`_run_gated_agent`): the CI gate,
+        # the test rounds and the fix dispatch left the row naming
+        # the last gate the runner turned - `awaiting_approval:...` for tens of
+        # minutes after a resume. A review gate is left to the runner, which
+        # names its pause.
+        if not name.startswith("user_review_"):
+            _name_the_stage_on_the_run(((config or {}).get("configurable") or {}).get(APP_RUN_ID_KEY), name)
         root = _repository_root(state) if isinstance(state, dict) else None
         if root:
             try:

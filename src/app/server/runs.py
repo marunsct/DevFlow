@@ -87,7 +87,8 @@ from app.server.runner import (
     _api_status,
     _max_run_cost_usd,
     _max_run_tokens,
-    _stage_meaning,
+    stage_meaning_shown,
+    the_row_is_newer,
 )
 from app.server.object_store import archive_directory, archive_file, ensure_local
 from app.server.seeding import SeedError, seed_workspace
@@ -2003,7 +2004,7 @@ def _derive_stages(events: list[Any], current_stage: str | None) -> list[dict[st
     return ordered
 
 
-def _stage_in_flight(record: RunRecord, stages: list[dict[str, Any]]) -> str:
+def _stage_in_flight(record: RunRecord, stages: list[dict[str, Any]], last_event_at: str = "") -> str:
     """What this run is actually doing, not what it last paused on.
 
     `current_stage` is written by the runner's gate loop, and that loop only
@@ -2014,10 +2015,15 @@ def _stage_in_flight(record: RunRecord, stages: list[dict[str, Any]]) -> str:
     stage on the screen the whole time.
 
     The event history knows: the last event carries the stage that produced it.
-    The record still wins for a terminal run, whose last event is the ending.
+    The record still wins for a terminal run, whose last event is the ending,
+    and for one whose row was written after its last event: every stage names
+    itself on the row as it starts, and a stage that calls no model - the CI
+    gate, a test round - publishes no event (LF.1715).
     """
     if record.status in ("completed", "failed", "cancelled"):
         return record.current_stage or ""
+    if record.current_stage and the_row_is_newer(getattr(record, "updated_at", ""), last_event_at):
+        return record.current_stage
     if stages:
         return stages[-1]["name"]
     return record.current_stage or ""
@@ -2654,10 +2660,12 @@ async def _build_status_response(record: RunRecord, runner: WorkflowRunner) -> R
     try:
         history = await runner.event_bus.get_history(record.run_id)
         stages = _derive_stages(history, record.current_stage)
+        last_event_at = str(history[-1].timestamp or "") if history else ""
     except Exception:  # noqa: BLE001 - a timeline is never worth failing a status call for
         stages = []
+        last_event_at = ""
 
-    in_flight = _stage_in_flight(record, stages)
+    in_flight = _stage_in_flight(record, stages, last_event_at)
 
     state = record.graph_state(runner.checkpointer)
 
@@ -2693,7 +2701,7 @@ async def _build_status_response(record: RunRecord, runner: WorkflowRunner) -> R
         thread_id=record.thread_id,
         status=record.status,
         current_stage=in_flight,
-        stage_meaning=record.stage_meaning or _stage_meaning(in_flight),
+        stage_meaning=stage_meaning_shown(record, in_flight),
         created_at=record.created_at,
         updated_at=record.updated_at,
         stages=stages,

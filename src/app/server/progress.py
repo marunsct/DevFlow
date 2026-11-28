@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 
 from app.server.auth import UserInDB, get_current_active_user
 from app.server.events import EventBus, RunEvent
-from app.server.runner import WorkflowRunner, _stage_meaning
+from app.server.runner import WorkflowRunner, stage_meaning_shown, the_row_is_newer
 
 logger = logging.getLogger(__name__)
 
@@ -194,20 +194,23 @@ def create_progress_router(runner: WorkflowRunner, event_bus: EventBus) -> APIRo
         # The spinner shows what the run is doing now. `current_stage` is
         # written only when the gate loop turns, so a run between gates reports
         # what it last paused on - or nothing, before its first gate.
+        # Every stage now names itself on the row as it starts, so a row
+        # written after the last event is the newer of the two (LF.1715).
         stage = record.current_stage or ""
         if record.status not in ("completed", "failed", "cancelled"):
             try:
                 history = await event_bus.get_history(run_id)
                 for event in reversed(history):
                     if event.stage:
-                        stage = event.stage
+                        if not (stage and the_row_is_newer(record.updated_at, event.timestamp)):
+                            stage = event.stage
                         break
             except Exception:  # noqa: BLE001 - a spinner is not worth failing
                 pass
 
         return {
             "stage": stage,
-            "stage_meaning": record.stage_meaning or _stage_meaning(stage),
+            "stage_meaning": stage_meaning_shown(record, stage),
             "last_updated": record.updated_at,
             "is_terminal": record.status in ("completed", "failed", "cancelled"),
             "status": record.status,

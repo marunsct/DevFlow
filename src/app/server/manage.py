@@ -177,7 +177,10 @@ def reconcile_runs(dry_run: bool = False) -> int:
         expected_meaning, expected = _stage_narration(
             stage, auto_approve=bool(record.auto_approve)
         )
-        if record.status == expected or record.status in ("cancelled", "completed"):
+        # A paused run, or one waiting for its budget, was stopped on purpose and waits to be resumed. An unattended
+        # one whose row still named a gate - a stop wrote the worker's old copy of its stage back (LF.1716) - was set
+        # `running` here with no worker to run it.
+        if record.status == expected or record.status in ("cancelled", "completed", "paused", "waiting_for_budget"):
             continue
 
         # A run repaired out of the F-0 damage was deliberately marked `failed`

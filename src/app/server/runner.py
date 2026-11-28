@@ -124,6 +124,24 @@ _STAGE_MEANINGS: dict[str, str] = {
     "defect_remediation": "Routing defects to their owners for fixing.",
     "milestone_review": "The milestone reviewer is checking the completed work.",
     "user_review_sprint": "Waiting for your review of the completed sprint.",
+    # Every stage names itself on the run's row as it starts (LF.1715), so each
+    # has its meaning here rather than its bare name.
+    "stack_selector": "Choosing the technology the product is built on.",
+    "specialist_consultation": "Asking the specialists how to build on the chosen technology.",
+    "scaffold": "Setting the project up on the chosen technology.",
+    "acceptance_author": "Writing the acceptance tests from the criteria.",
+    "acceptance_review": "Checking the acceptance tests against the criteria.",
+    "ci_gate": "Committing the milestone's work and running the checks on it.",
+    "code_review": "Reviewing the code the milestone wrote.",
+    "security_review": "Reviewing the milestone's code for security problems.",
+    "advice_review": "Checking the specialists' adopted advice against this sprint.",
+    "acceptance_dispute": "Judging whether the locked acceptance tests that still fail are right.",
+    "sprint_advance": "Recording the finished sprint and moving to the next.",
+    "change_request": "Turning a requested change into its own acceptance test.",
+    "release": "Checking every criterion passes before the run completes.",
+    "escalation": "Deciding how stuck work goes on.",
+    "escalation_accept": "Going on past stuck work as decided.",
+    "escalation_retry": "Trying stuck work another way as decided.",
     "complete": "The run finished successfully.",
     "failed": "The run stopped and needs a human decision.",
 }
@@ -157,6 +175,30 @@ def _stage_meaning(stage: str) -> str:
         if stage.startswith(prefix):
             return meaning
     return stage
+
+
+def the_row_is_newer(updated_at: str | None, event_at: str | None) -> bool:
+    """Whether a run's row was written after its last event; False when either time is missing or unreadable.
+
+    The run pages read the stage off the last event, because the row used to be
+    written only when the runner's gate loop turned. Every stage now names
+    itself on the row as it starts (LF.1715), and a stage that calls no model -
+    the CI gate, a test round - publishes no event, so the newer of the two is
+    what the run is doing.
+    """
+    if not updated_at or not event_at:
+        return False
+    try:
+        return datetime.fromisoformat(str(updated_at)) > datetime.fromisoformat(str(event_at))
+    except (TypeError, ValueError):
+        return False
+
+
+def stage_meaning_shown(record: Any, stage: str) -> str:
+    """The meaning shown beside `stage`: the row's own when the row names that stage, else the stage's."""
+    if stage == (getattr(record, "current_stage", "") or "") and getattr(record, "stage_meaning", None):
+        return str(record.stage_meaning)
+    return _stage_meaning(stage)
 
 
 def _api_status(stage: str) -> str:
@@ -1549,6 +1591,7 @@ class WorkflowRunner:
         overrides = _applicable_overrides(
             model_overrides if model_overrides is not None else record.model_overrides
         )
+        graph: Any = None
 
         try:
             if self.run_store.is_cancel_requested(run_id):
@@ -1651,6 +1694,7 @@ class WorkflowRunner:
                 logger.warning("Run %s is waiting: its model provider is out of quota", run_id)
             else:
                 logger.exception("Run %s failed", run_id)
+            self._settle_the_stage_after_a_raise(record, graph)
             record.status = BUDGET_PAUSE_STATUS if parked else self._status_after_failure(record)
             record.error = _explain_failure(exc)
             record.updated_at = datetime.now(timezone.utc).isoformat()
@@ -2147,6 +2191,7 @@ class WorkflowRunner:
                 ),
             )
             return True
+        self._take_the_stage_the_graph_named(record)
         record.status = "paused"
         record.error = (
             f"Paused for a person: the workflow stopped on its limit of {DEFAULT_RECURSION_LIMIT} steps "
@@ -2185,23 +2230,21 @@ class WorkflowRunner:
         time it reaches one. Doing it here too is not a special case so much as
         the absence of one.
 
-        Read from `current_stage` or the checkpoint state if current_stage
-        was updated to a non-prefixed stage name before the restart.
+        Decided by the checkpoint, which is where the run is, and by
+        `current_stage` only when the checkpoint cannot be read. The row is a
+        display: it named a stage the graph had since entered (the check on the
+        checkpoint was added for that), and it named a gate long answered when
+        a stop wrote the worker's old copy back over it (LF.1716). Answering a
+        gate the run is not parked on hands the graph a decision as new input,
+        which drops the superstep that was in flight - every side-by-side
+        worker of it - and routes the run again from its stage.
         """
         if not record.auto_approve:
             return False
-        if (record.current_stage or "").startswith(APPROVAL_PAUSE_PREFIX):
-            return True
-        if graph is not None:
-            try:
-                from app.graph.workflow import _run_config
-
-                snap = graph.get_state(_run_config(record.thread_id, 100))
-                if snap and str(snap.values.get("stage", "")).startswith(APPROVAL_PAUSE_PREFIX):
-                    return True
-            except Exception:
-                pass
-        return False
+        parked = self._checkpoint_stage(record, graph)
+        if parked is not None:
+            return parked.startswith(APPROVAL_PAUSE_PREFIX)
+        return (record.current_stage or "").startswith(APPROVAL_PAUSE_PREFIX)
 
     def _status_after_failure(self, record: RunRecord) -> str:
         """The status to record when an invoke raised.
@@ -2235,6 +2278,7 @@ class WorkflowRunner:
         return "failed"
 
     async def _finish_cancelled(self, record: RunRecord) -> None:
+        self._take_the_stage_the_graph_named(record)
         if self.run_store.stop_reason(record.run_id) == "pause":
             await self._finish_paused(record)
             return
@@ -2265,6 +2309,60 @@ class WorkflowRunner:
         self._persist(record)
         _remember_the_stop(record.run_id)
         logger.info("Run %s paused", record.run_id)
+
+    def _take_the_stage_the_graph_named(self, record: RunRecord) -> None:
+        """Bring `record`'s stage up to the one the graph last named on the run's row, before `record` is saved.
+
+        `record` is this worker's copy, and its stage is the one the graph last
+        returned at: the last gate this loop turned. The graph names every stage
+        it enters on the row itself (`workflow._name_the_stage_on_the_run`), so
+        between gates the row is ahead of the copy. A save made after the graph
+        was cut off mid-invoke - a pause, a cancel, a failure, a step-limit stop
+        - wrote the copy's old gate back over it (LF.1715). Measured: a run
+        paused for a deploy while fixing a defect said
+        `awaiting_approval:<a specialist>` - the gate of a stage that had ended
+        twelve minutes before - until its next role stage started, and its
+        resume answered that gate (LF.1716). Never raises; the copy stands when
+        the row cannot be read.
+        """
+        try:
+            stored = self.run_store.load(record.run_id) if self.run_store is not None else None
+        except Exception:  # noqa: BLE001 - the copy's stage is the fallback
+            logger.debug("Could not read the stage named on run %s", record.run_id, exc_info=True)
+            return
+        if stored is not None and stored.current_stage:
+            record.current_stage = stored.current_stage
+            record.stage_meaning = stored.stage_meaning
+
+    def _settle_the_stage_after_a_raise(self, record: RunRecord, graph: Any) -> None:
+        """Where a run is after its invoke raised: the gate its checkpoint is parked on, else the stage last named.
+
+        A raising node is not checkpointed. When the raise was the answered gate's own stage, the checkpoint is still
+        parked on that gate and the gate is what `_status_after_failure` must see; when it was a later stage, the
+        worker's copy still named the gate it answered on the way in, and a supervised run was offered an approval
+        nobody was waiting for (LF.1716).
+        """
+        self._take_the_stage_the_graph_named(record)
+        parked = self._checkpoint_stage(record, graph)
+        if parked and parked.startswith((APPROVAL_PAUSE_PREFIX, REVIEW_PAUSE_PREFIX)):
+            record.current_stage = parked
+            record.stage_meaning = _stage_narration(parked, auto_approve=bool(record.auto_approve))[0]
+
+    def _checkpoint_stage(self, record: RunRecord, graph: Any) -> str | None:
+        """The stage the run's checkpoint holds, or None when it cannot be read."""
+        if graph is None:
+            return None
+        try:
+            from app.graph.workflow import _run_config
+
+            snapshot = graph.get_state(_run_config(record.thread_id, 100))
+            values = getattr(snapshot, "values", None)
+            if not isinstance(values, dict):
+                return None
+            return str(values.get("stage") or "")
+        except Exception:  # noqa: BLE001 - unknown, not parked
+            logger.debug("Could not read the checkpoint of run %s", record.run_id, exc_info=True)
+            return None
 
     def _update_record(self, record: RunRecord, state: dict[str, Any]) -> None:
         """Sync the run record with the latest graph state."""

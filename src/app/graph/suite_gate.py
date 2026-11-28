@@ -94,13 +94,23 @@ REPAIRED_BEFORE_THE_LOCK = "correct_product_repaired_once"
 
 def fails_a_correct_product(findings: Iterable[Any], graded: dict[str, str] | None) -> list[str]:
     """The QA lead's findings that say a test fails on a correct product: graded blocking (its rule's "no product
-    could pass the test"), or of a gating severity in those words."""
+    could pass the test"), or of a gating severity in those words.
+
+    A finding graded blocking whose words say only that a test checks too little ("never checks", "does not verify",
+    "would pass even if") is not one, whatever its grade: the repair it would be sent for changes nothing a test checks
+    (LF.1712). Measured on one run, such a finding spent the one repair before the lock, its writer made the start
+    test assert what start.sh holds, and the suite locked with that test named as one that "will always fail".
+    """
     if graded is None:
         return []
+    from app.graph.acceptance_nodes import _TOO_WEAK
+
     found = []
     for finding in dict.fromkeys(str(item) for item in findings):
         severity = str(graded.get(finding) or "minor")
-        if severity == "blocking" or (_gates(severity) and _FAILS_A_CORRECT_PRODUCT.search(finding)):
+        says_so = bool(_FAILS_A_CORRECT_PRODUCT.search(finding))
+        only_too_weak = not says_so and bool(_TOO_WEAK.search(finding))
+        if (severity == "blocking" and not only_too_weak) or (_gates(severity) and says_so):
             found.append(finding)
     return found
 

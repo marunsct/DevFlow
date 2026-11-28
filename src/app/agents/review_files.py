@@ -53,6 +53,8 @@ HELD_MARK = "--- Held whole in the project memory for this review, with their li
 #: The same line in the request of another reading stage (`READING_STAGES`).
 HELD_TO_READ_MARK = "--- Held whole in the project memory for this work, with their line numbers: "
 _HELD_END = " ---"
+#: How `held_section`'s claim that the files named are held ends.
+_HELD_SAYS_END = " Reading one of them again returns nothing new.\n"
 #: The request's sentence on the files its memory outlines rather than holds (LF.1287).
 OUTLINED = ("The project's other files are outlined in the project memory, each definition and test with its first "
             "and last line: read only the lines you need, by range (`offset` and `limit`), not the whole file.\n")
@@ -239,7 +241,7 @@ def held_section(held: Sequence[str], stage: str = "") -> str:
         (HELD_MARK if review else HELD_TO_READ_MARK) + ", ".join(f"`{name}`" for name in held) + _HELD_END + "\n"
         "Each of these is in the project memory at the start of this message, whole and current, every line "
         + ("numbered: judge it there and cite its lines." if review else "numbered: work from it there.")
-        + " Reading one of them again returns nothing new.\n" + OUTLINED
+        + _HELD_SAYS_END + OUTLINED
     )
 
 
@@ -280,6 +282,13 @@ def with_the_held_line(text: str, held: Sequence[str]) -> str:
         end = text.find(_HELD_END, start)
         if end < 0:
             return text
+        if not held:
+            # None held (LF.1702): the line and its "each of these is in the project memory, whole" go, the outline's
+            # sentence stays. Measured on one run: a lead's memory held the lines chosen for it, its request named no
+            # file as held and still said each was there whole and that reading one returns nothing new.
+            said = text.find(_HELD_SAYS_END, end)
+            cut_to = said + len(_HELD_SAYS_END) if said >= 0 and "\n---" not in text[end:said] else end + len(_HELD_END)
+            return text[:start - len(mark)] + text[cut_to:].lstrip("\n")
         return text[:start] + ", ".join(f"`{name}`" for name in held) + text[end:]
     return text
 

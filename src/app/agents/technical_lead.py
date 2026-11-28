@@ -12,6 +12,7 @@ explicit blockers instead of silent assumptions).
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 import re
 from typing import Any, Literal
@@ -25,6 +26,8 @@ from app.agents.scope_discipline import SCOPE_DISCIPLINE
 from app.agents.project_layout import PLANNED_PROJECT_DIRECTORY
 from app.agents.structured_response import STRUCTURED_RESPONSE_RULE
 from app.agents.role_agent import create_role_agent
+
+logger = logging.getLogger(__name__)
 
 _STAGE = "implementation"
 _NAME = "technical_lead"
@@ -623,7 +626,7 @@ def _what_the_last_attempt_left(attempt: Any) -> str:
         return last is not None and isinstance(found, int) and found < last
 
     lines = [
-        "--- This sprint has already been attempted and was not accepted ---",
+        ATTEMPTED_MARK,
         f"Attempt {attempt.get('number', '?')} ended: {reason or 'not accepted'}.",
     ]
     current = [d for d in still_open if not earlier(d)]
@@ -654,6 +657,80 @@ def _what_the_last_attempt_left(attempt: Any) -> str:
         "the same defects."
     )
     return "\n".join(lines) + "\n\n"
+
+
+#: How a re-plan's request heads what the sprint's last attempt left (`_what_the_last_attempt_left`).
+ATTEMPTED_MARK = "--- This sprint has already been attempted and was not accepted ---"
+#: How the request heads the failing tests the harness ran alone and saw pass (`what_the_suite_measured`, LF.1701).
+MEASURED_ALONE_MARK = "--- What the harness measured about these failures ---"
+#: The sentence after the evidence that the request goes on to the planning with.
+_PLANNING_LEAD = "You are now planning the milestone for this sprint"
+#: Tests named as passing alone, at most.
+MOST_NAMED_ALONE = 8
+
+
+def _open_defect_texts(attempt: Any) -> list[str]:
+    if not isinstance(attempt, dict):
+        return []
+    return [" ".join(f"{d.get('description') or ''} {d.get('actual_behavior') or ''}".split())
+            for d in attempt.get("defects") or []
+            if isinstance(d, dict) and str(d.get("status") or "open") == "open"]
+
+
+def what_the_suite_measured(repository_root: Any, attempt: Any) -> str:
+    """On a re-plan, the section naming the attempt's still-failing locked tests that the harness ran alone and saw pass,
+    or "" (LF.1701). Never raises.
+
+    The suite dispute runs each test it is asked to reclassify on its own against the product as it stands; one that
+    passes alone stays locked, and the record of it (`dispute_outcomes.OUTCOMES_FILE`) went nowhere else. Measured on
+    one run: a Go service's re-planning lead was told only that six tests expected id 1 and saw 6 or 14, spent 17 and
+    more minutes and 67 reads - the suite's three spec files, its configuration and its service script 4-6 times each -
+    working out that notes from earlier spec files persist in one database, which the dispute had measured 18 minutes
+    before: all six passed alone."""
+    try:
+        import json
+
+        from app.graph.dispute_outcomes import OUTCOMES_FILE
+
+        texts = _open_defect_texts(attempt)
+        path = Path(str(repository_root or "")) / OUTCOMES_FILE
+        if not texts or not path.is_file():
+            return ""
+        named: list[str] = []
+        for line in reversed(path.read_text(encoding="utf-8", errors="replace").splitlines()):
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            alone = [str(name) for name in row.get("passed_alone") or () if str(name).strip()]
+            named = [name for name in alone if any(" ".join(name.split()) in text for text in texts)]
+            if named:
+                break
+        if not named:
+            return ""
+        return (
+            MEASURED_ALONE_MARK + "\n"
+            "The harness ran each of these locked tests on its own against the product as it stands, and each "
+            "passed; they fail only when the whole suite runs:\n"
+            + "\n".join(f"- {name}" for name in named[:MOST_NAMED_ALONE])
+            + "\nSo the behaviour each one checks works when it runs alone. What fails them is what ran before them: "
+            "data an earlier test left in the product's store, an id or a count that went on growing, one service "
+            "shared by the whole suite. The tests stay locked: plan from this, not from the behaviour each checks.\n\n"
+        )
+    except Exception:  # noqa: BLE001 - the request as before
+        logger.debug("Could not read what the suite dispute measured", exc_info=True)
+        return ""
+
+
+def failing_evidence(opening: str) -> str:
+    """The part of a lead's re-plan request that says what failed - the last attempt's open defects and what the harness
+    measured about them - or "" for a request without it (LF.1702)."""
+    text = str(opening or "")
+    start = text.find(ATTEMPTED_MARK)
+    if start < 0:
+        return ""
+    end = text.find(_PLANNING_LEAD, start)
+    return text[start:end if end > start else len(text)].strip()
 
 
 def _the_sprint_s_own_files(attempt: Any) -> str:
@@ -728,8 +805,9 @@ def build_milestone_planning_request(
             if learned else ""
         )
         + _what_the_last_attempt_left(last_attempt)
+        + what_the_suite_measured(repository_root, last_attempt)
         + _the_sprint_s_own_files(last_attempt)
-        + f"You are now planning the milestone for this sprint: '{selected_sprint_goal}'.\n"
+        + f"{_PLANNING_LEAD}: '{selected_sprint_goal}'.\n"
         "Draft the specialized tasks necessary to complete this specific sprint.\n\n"
         + PLANNED_PROJECT_DIRECTORY
     )

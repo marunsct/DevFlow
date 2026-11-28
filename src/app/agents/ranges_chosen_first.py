@@ -44,6 +44,8 @@ MOST_LINES = 160
 MOST_OUTPUT_TOKENS = 600
 #: Characters of the stage's request and of the outline the call is given, at most.
 MOST_ASK_CHARACTERS = 6_000
+#: Characters of what a re-plan's request says failed, given before its opening (LF.1702).
+MOST_EVIDENCE_CHARACTERS = 4_000
 MOST_OUTLINE_CHARACTERS = 16_000
 #: How the memory heads the lines chosen; the switch's firing signal.
 SAID = "lines chosen for this work before it opened"
@@ -105,11 +107,30 @@ def ranges_in(text: str, files: dict[str, str]) -> dict[str, list[tuple[int, int
     return found
 
 
+def _what_failed(opening: str) -> str:
+    """What a lead's re-plan request says failed - the last attempt's open defects and what the harness measured about
+    them - at most `MOST_EVIDENCE_CHARACTERS`; "" for any other request. Never raises.
+
+    Measured on one run: a re-planning lead's request opens with the sprint plan and the specification's contracts, and
+    its defects - unit tests that do not compile at `store_test.go:113`, `note_test.go:440` - came 25,000 characters in,
+    past the 6,000 this call is given. The ranges chosen named the product's code and the suite, none of the unit test
+    files the defects named; the lead read one of them 12 times (LF.1702)."""
+    try:
+        from app.agents.technical_lead import failing_evidence
+
+        return failing_evidence(opening)[:MOST_EVIDENCE_CHARACTERS]
+    except Exception:  # noqa: BLE001 - the request's opening alone, as before
+        return ""
+
+
 def _prompt(opening: str, outline_text: str) -> str:
+    failed = _what_failed(opening)
     return (
         "A stage of the build is about to start on the request below. The project is too large to hold whole, so its "
         "memory will hold only the lines you name.\n\n"
-        f"The request:\n{str(opening)[:MOST_ASK_CHARACTERS]}\n\n"
+        + (f"What failed, which this work plans around - name first the lines it points at:\n{failed}\n\n"
+           if failed else "")
+        + f"The request:\n{str(opening)[:MOST_ASK_CHARACTERS]}\n\n"
         f"An outline of the project's code, each definition and test with its first and last line:\n{outline_text}\n\n"
         f"Name at most {MOST_RANGES} ranges of lines this work needs to read, most needed first, each as "
         "`file: lines a-b` with the file's path as the outline writes it. Answer with one JSON object with the field "

@@ -160,7 +160,8 @@ json={...})`), checking status codes and JSON bodies exactly as a client would.
 To prove data survives a restart, take the `service` fixture and call
 `service.restart()` between the write and the read. The service keeps its data
 for the whole session, so a test must not assume it starts empty: create what it
-reads, and look for its own records rather than counting all of them.
+reads, and look for its own records rather than counting all of them. A record's
+id is the one the service's answer gives it, never one the test counts for itself.
 """ + _python.NAMING + _python.SHARED_HELPERS
 
 PACK = StackPack(

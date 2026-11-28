@@ -15,7 +15,8 @@ import json
 import sys
 from pathlib import Path
 
-KEYS = ("shown", "called_wrong", "refused", "passed_alone", "service_stopped", "past_the_cap", "missing", "reopened_tests")
+KEYS = ("shown", "called_wrong", "refused", "passed_alone", "isolation_faults", "product_faults", "service_stopped",
+        "past_the_cap", "missing", "reopened_tests")
 
 
 def per_run(workspaces: Path) -> list[dict]:

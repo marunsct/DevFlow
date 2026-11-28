@@ -39,6 +39,8 @@ def outcome(
     missing: Iterable[str] = (),
     reopened: bool = False,
     confirmed: Iterable[str] = (),
+    isolation_faults: Iterable[str] = (),
+    product_faults: Iterable[str] = (),
 ) -> dict[str, Any]:
     """One dispute's decision: what the QA lead was shown, what its ruling named, and what the harness kept locked."""
     refused = [(str(name), str(why)) for name, why in refused]
@@ -53,8 +55,13 @@ def outcome(
         "missing": names_in(missing),
         # Past the cap, and confirmed by the harness running the repair the ruling quotes (CONTESTED_TESTS_CONFIRMED).
         "confirmed_past_the_cap": names_in(confirmed),
+        # Of those that passed alone on the product the suite measured: sent to repair as the suite's fault, or kept
+        # as the product's (it failed under the whole suite) and told to the fixers (LF.1708-1709).
+        "isolation_faults": names_in(isolation_faults),
+        "product_faults": names_in(product_faults),
     }
-    kept = {*record["passed_alone"], *record["service_stopped"], *record["past_the_cap"]}
+    repaired = set(record["isolation_faults"])
+    kept = {*(set(record["passed_alone"]) - repaired), *record["service_stopped"], *record["past_the_cap"]}
     record["reopened"] = bool(reopened)
     record["reopened_tests"] = (
         [name for name in record["called_wrong"] if name not in kept] + record["missing"] if reopened else []
@@ -74,7 +81,9 @@ def summary(record: dict[str, Any]) -> str:
         f"{len(record[key])} {label}"
         for key, label in (
             ("shown", "shown"), ("called_wrong", "called wrong"), ("refused", "refused for the quote"),
-            ("passed_alone", "passed alone"), ("service_stopped", "service stopped"), ("past_the_cap", "past the cap"),
+            ("passed_alone", "passed alone"), ("isolation_faults", "at fault in the suite's isolation"),
+            ("product_faults", "at fault in the product beside the suite"), ("service_stopped", "service stopped"),
+            ("past_the_cap", "past the cap"),
             ("confirmed_past_the_cap", "confirmed past the cap"), ("missing", "missing from the suite"),
         )
         if record.get(key)

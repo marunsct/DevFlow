@@ -40,7 +40,8 @@ def criteria_text(criteria: Sequence[Criterion], deferred: dict[str, str] | None
 SHARED_STORE = (
     "The service keeps its data for the whole run of the suite, shared by every test, so a test "
     "must not assume it starts empty: create what it reads under names no other test uses (a "
-    "username of its own, say), and look for its own records rather than counting all of them."
+    "username of its own, say), and look for its own records rather than counting all of them. A record's id is the "
+    "one the service's answer gives it: an id a test counts for itself matches only a store nothing else wrote to."
 )
 #: Said to the writer of a suite that drives a page. Measured on runs: a test saved an entry and typed the next one
 #: at once; the page emptied its form when the save finished and erased what the test had typed, and the test failed

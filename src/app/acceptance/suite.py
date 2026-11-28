@@ -5154,6 +5154,115 @@ def page_tests_that_count_a_shared_list(repo_root: str | Path, result: Acceptanc
     return problems[:6]
 
 
+#: A number a file keeps for itself at its top: `let nextId = 0;`.
+_A_FILE_S_COUNTER = re.compile(r"(?m)^[ \t]*(?:let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(\d+)\s*;?[ \t]*$")
+#: A write anywhere in a file: another file that makes records.
+_ANY_WRITE = re.compile(r"""\.(?:post|put)\s*\(|method\s*:\s*['"`](?:post|put)['"`]""", re.I)
+#: A field that holds a record's id, as a test reads it.
+_AN_ID_FIELD = r"(?:id|_id|[A-Za-z_$][\w$]*Id|[A-Za-z_$][\w$]*_id)"
+_A_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+
+
+def _the_counted(value: str, counter: str, makers: set[str]) -> bool:
+    """Whether a declaration's value takes the next number of `counter`: `++n`, `n++`, `n += 1` or a maker of it."""
+    value = value.strip().removeprefix("await ").strip()
+    c = re.escape(counter)
+    return bool(re.fullmatch(rf"\+\+\s*{c}|{c}\s*\+\+|\(?\s*{c}\s*\+=\s*1\s*\)?", value)
+                or any(re.fullmatch(rf"{re.escape(maker)}\s*\(\s*\)", value) for maker in makers))
+
+
+def _where_it_is_taken_as_an_id(block: str, name: str) -> re.Match | None:
+    """Where a test uses `name` as the id the service gave a record: compared with a record's id, or put in a path."""
+    v = re.escape(name)
+    return re.search(
+        rf"\.{_AN_ID_FIELD}\s*\)\s*\.\s*(?:toBe|toEqual|toStrictEqual)\s*\(\s*{v}\s*\)"
+        rf"|toHaveProperty\s*\(\s*['\"`]{_AN_ID_FIELD}['\"`]\s*,\s*{v}\s*\)"
+        rf"|\.{_AN_ID_FIELD}\s*===?\s*{v}(?![\w$])|(?<![\w$.]){v}\s*===?\s*[A-Za-z_$][\w$]*\s*\.\s*{_AN_ID_FIELD}(?![\w$])"
+        rf"|['\"][^'\"\n]*/['\"]\s*\+\s*{v}(?![\w$])|`[^`\n]*/\$\{{\s*{v}\s*\}}",
+        block,
+    )
+
+
+def tests_that_expect_the_ids_they_counted(repo_root: str | Path, result: AcceptanceResult | None = None) -> list[str]:
+    """Tests that take a number their own file counts as the id the service gives a record, on a suite whose files
+    share one service and one store and other files make records in it (LF.1710).
+
+    Measured on one run (a Go service, three spec files): each file kept `let nextId = 0` and asserted that the service
+    gave its notes ids 1, 2, 3...; the notes of the file before it were already in the one store, six tests saw 6 or 14,
+    each passed when its file ran alone, and the sprint was fixed and planned again for an hour against a right product.
+    A test on a service of its own (`startService`) is left alone, and so is a name the test sets again (from the
+    service's answer). Once results are known, only a failing test is named.
+    """
+    from app.acceptance.requests import shares_one_service  # noqa: PLC0415 - requests imports this module
+
+    if not shares_one_service(repo_root):
+        return []
+    root = Path(repo_root)
+    texts: dict[Path, str] = {}
+    for path in suite_files(repo_root):
+        if path.suffix.lower() not in (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"):
+            continue
+        try:
+            read = _A_COMMENT_LINE.sub("", path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        # A block comment says nothing a test does (a note above the next test naming `startService`), lines kept.
+        texts[path] = _A_BLOCK_COMMENT.sub(lambda found: re.sub(r"[^\n]", " ", found.group(0)), read)
+    known = result is not None and result.ran and bool(result.report.tests)
+    failing = [t.name for t in result.report.tests if t.outcome == "failed"] if known else []
+    problems: list[str] = []
+    for path, text in texts.items():
+        counters = dict(_A_FILE_S_COUNTER.findall(text))
+        if not counters or not any(_ANY_WRITE.search(other) for elsewhere, other in texts.items() if elsewhere != path):
+            continue
+        starts = [m.start() for m in _A_TEST_DECLARED.finditer(text)]
+        if not starts:
+            continue
+        helpers = _the_helpers_in(text[:starts[0]])
+        taken: list[tuple[int, str, str, str, str, str]] = []
+        for counter, first in counters.items():
+            c = re.escape(counter)
+            makers = {name for name, body in helpers.items()
+                      if re.search(rf"\+\+\s*{c}(?![\w$])|(?<![\w$.]){c}\s*\+\+|(?<![\w$.]){c}\s*\+=\s*1\b", body)}
+            for at, start in enumerate(starts):
+                block = text[start:starts[at + 1] if at + 1 < len(starts) else len(text)]
+                if re.search(r"\bstartService\s*\(", block):
+                    continue
+                titled = _A_DECLARED_TITLE.match(block)
+                title = titled.group(1).strip() if titled else ""
+                if known and not (title and any(title in name for name in failing)):
+                    continue
+                for declared in re.finditer(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([^;\n]+)", block):
+                    name, value = declared.groups()
+                    if not _the_counted(value, counter, makers):
+                        continue
+                    rest = block[declared.end():]
+                    if re.search(rf"(?<![\w$.]){re.escape(name)}\s*=(?![=>])", rest):
+                        continue
+                    used = _where_it_is_taken_as_an_id(rest, name)
+                    if used is None:
+                        continue
+                    line = text.count("\n", 0, start + declared.end() + used.start()) + 1
+                    taken.append((line, title, name, counter, first, " ".join(used.group(0).split())))
+                    break
+        if not taken:
+            continue
+        taken.sort()
+        _, _, name, counter, first, how = taken[0]
+        lines = ", ".join(str(line) for line, *_ in taken)
+        titles = ", ".join(f"`{title}`" for _, title, *_ in taken[:8])
+        problems.append(
+            f"`{path.relative_to(root).as_posix()}` line(s) {lines}: {titles} take a number this file counts for "
+            f"itself from `{counter}` (starting again at {first} in every file) as the id the service gives their "
+            f"record (`{how}`, with `{name}`). The suite runs every file against one service and one store, started "
+            "once, and other files make records in it too, so the ids the service gives depend on what ran before "
+            "this file and no product can match the count. Read the id from the service's own answer - the response "
+            "to the create - and use that throughout each test; keep every assertion its criterion makes. This is "
+            "about the tests, not the product."
+        )
+    return problems[:6]
+
+
 def tests_that_count_a_list_other_tests_write_to(repo_root: str | Path, result: AcceptanceResult | None = None) -> list[str]:
     """Tests that assert an exact length or an empty list on a route other tests of the suite also write to.
 
@@ -6505,6 +6614,7 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
         *_by(checks, "tests_with_module_system_mismatch", tests_with_module_system_mismatch(repo_root)),
         *_by(checks, "tests_with_unawaited_async_helpers", tests_with_unawaited_async_helpers(repo_root)),
         *_by(checks, "tests_whose_value_and_length_disagree", tests_whose_value_and_length_disagree(repo_root)),
+        *_by(checks, "tests_that_expect_the_ids_they_counted", tests_that_expect_the_ids_they_counted(repo_root, result)),
     ]
     return _CannotPass([*measured, *read_from_text], read_from_text, checks)
 
@@ -6626,8 +6736,10 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
 #: another, one ruled a test right twice whose pick of its own records missed one it made. A count of every record a
 #: page lists, on a service every test shares, holds for no product either; nor does one element found by a text two of
 #: the test's own records hold (LF.1614): a dispute named such a test wrong and the repair it asked for kept the locator.
+#: Nor an id a file counted for itself on a store other files write to (LF.1710).
 _SETTLE_A_DISPUTE = (absences_a_longer_text_also_meets, picks_of_their_own_records_that_miss_one,
-                     counts_of_every_record_on_a_shared_page, filters_that_also_match_another_of_their_own_records)
+                     counts_of_every_record_on_a_shared_page, filters_that_also_match_another_of_their_own_records,
+                     tests_that_expect_the_ids_they_counted)
 
 
 #: The characters of the suite's code a dispute is shown.

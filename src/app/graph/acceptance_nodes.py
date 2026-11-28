@@ -2620,8 +2620,12 @@ def failing_due_defects(state: Any, reported: list[Any]) -> list[Any]:
         failed = [t for t in failed if id(t) not in stopped] or failed
         # A locked test that matched nothing through an item found by a text it may have lost to its own action: said
         # once, on the defect the round wrote itself for this criterion or on the one raised below.
-        hint = suite.what_a_text_lost_to_an_action_tells_the_fixer(
-            _root(state), [(str(t.get("name") or ""), str(t.get("message") or "")) for t in failed])
+        named_failures = [(str(t.get("name") or ""), str(t.get("message") or "")) for t in failed]
+        hint = suite.what_a_text_lost_to_an_action_tells_the_fixer(_root(state), named_failures)
+        # A right test the dispute measured passing alone while the product failed under the whole suite (LF.1709).
+        from app.acceptance import order_dependence
+
+        hint = "\n".join(filter(None, (hint, order_dependence.what_it_tells_the_fixer(_root(state), named_failures))))
         if entry.get("id") in mentioned:
             for item in reported if hint else ():
                 actual = str(getattr(item, "actual_behavior", "") or "")

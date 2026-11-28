@@ -518,13 +518,34 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             named.append(f"`{name}` cannot pass for any product that does what its criterion says: {finding} "
                          "Fix the test so that it checks what the criterion says.")
     passed_alone: list[str] = []
+    isolation_faults: list[str] = []
+    product_faults: list[tuple[str, str]] = []
     # The executable leg before a reclassification (Initiative J.2): each
     # named test is run alone against the delivered surface in the
     # project's own runner. One that passes alone is not unpassable - the
-    # suite run failed it for order or shared state - and stays locked.
+    # suite run failed it for order or shared state.
     if named and not state.get("pending_inner_thread_id"):
+        from app.acceptance import order_dependence, unstable
+        from app.graph import dispute_outcomes
+
+        # Taken before the runs alone: a product that keeps its store in a tracked file is rewritten by them.
+        unchanged = unstable.unchanged_since_the_suite_measured(root)
         named, passed_alone = acceptance_nodes.tests_that_fail_alone(root, named)
-        if passed_alone:
+        if passed_alone and unchanged:
+            # Passing alone and failing beside the rest, on the product the suite measured, is order dependence: the
+            # suite's when the product answered, the product's when it failed there (LF.1708-1709). Measured on one
+            # run: six tests ruled wrong for ids each file counted for itself on one shared store passed alone, stayed
+            # locked, and fix stages and re-plans went at a right product.
+            isolation_faults, product_faults = order_dependence.judged(passed_alone, failing)
+            order_dependence.record_product_faults(root, product_faults)
+            if product_faults:
+                logger.warning("Disputed test(s) %s pass alone and the product failed under the whole suite; they stay "
+                               "locked and the fixers are told", ", ".join(name for name, _ in product_faults))
+            if isolation_faults:
+                logger.warning("Disputed test(s) %s pass alone and fail beside the rest of the suite on the same "
+                               "product; the suite goes to repair for them",
+                               ", ".join(dispute_outcomes.names_in(isolation_faults)))
+        elif passed_alone:
             logger.warning(
                 "Disputed test(s) %s pass when run alone; they stay locked",
                 ", ".join(passed_alone),
@@ -544,6 +565,9 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     contesting = contested_tests.enabled()
     repairs = contested_tests.proposed_repairs(answer) if contesting else []
     groups = acceptance_nodes.by_shared_cause(named, code)
+    if isolation_faults:
+        # One cause - what the files before them left in the one store - and one place under the cap.
+        groups = [list(isolation_faults), *groups]
     if contesting:
         # And rulings quoting the same code at fault, written inline in several tests (CONTESTED_TESTS_CONFIRMED).
         groups = contested_tests.by_shared_expression(groups, repairs, root)
@@ -586,6 +610,10 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             shown=[name for name, _, _ in failing], called_wrong=called_wrong, refused=refused,
             passed_alone=passed_alone, service_stopped=service_stopped, past_the_cap=past_the_cap,
             missing=missing, reopened=reopened, confirmed=confirmed,
+            # By the rulings themselves, so each is the name `passed_alone` records for it.
+            isolation_faults=[ruling for ruling in passed_alone
+                              if any(line.startswith(str(ruling).rstrip()) for line in isolation_faults)],
+            product_faults=[name for name, _ in product_faults],
         )
         dispute_outcomes.write(root, record, sprint=_this_attempt(state))
         record_decision(

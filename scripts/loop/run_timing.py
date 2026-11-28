@@ -5,7 +5,12 @@ output tokens and the share that was reasoning, reasoning spirals, and how far
 model calls overlapped. Written for the speed review of 2026-10-01 (handover
 section 0.9), which found the model busy 98% of a 163-minute run and 91% of
 its output reasoning. Run inside the worker, where the transcripts are.
+
+The time with neither a model call nor a tool in flight is split by what held it (LF.1671): the innermost
+`harness_step` record open at each moment (`app.observability.harness_steps`: the harness's own commands, named steps,
+model calls no stage recorded); where none is, the record that ended the gap, which is all an older transcript holds.
 """
+import bisect
 import collections
 import glob
 import json
@@ -61,6 +66,92 @@ def paused_seconds_of(records):
         return float(RunStore().paused_seconds([run_id]).get(run_id, 0.0)) if run_id else 0.0
     except Exception:  # noqa: BLE001 - the report as it was
         return 0.0
+
+
+#: The transcript kind of a step the harness took itself (`app.observability.harness_steps.KIND`).
+HARNESS_STEP = "harness_step"
+#: The step of a model call's own record (`harness_steps.MODEL_CALL`): idle under it is a call no stage recorded.
+MODEL_CALL = "model call"
+
+
+def step_label(entry):
+    """`within > step`, as `harness_steps.label` names it (kept here so a worker without it still reads)."""
+    within, own = str(entry.get("within") or ""), str(entry.get("step") or "")
+    return " > ".join(part for part in (within, own) if part) or "harness step"
+
+
+def idle_spans(recs, busy):
+    """The spans of the run with no model call and no tool in flight, oldest first."""
+    times = [ts(r["at"]) for r in recs if r.get("at")]
+    if not times:
+        return []
+    spans, cursor = [], min(times)
+    for a, b in sorted(busy):
+        if a > cursor:
+            spans.append((cursor, a))
+        cursor = max(cursor, b)
+    if max(times) > cursor:
+        spans.append((cursor, max(times)))
+    return spans
+
+
+def idle_by_step(recs, busy):
+    """Idle seconds by what held them (LF.1671): the innermost harness step open at each moment; where none was
+    recorded, the record that ended the span ("not recorded: before ..."), which is all an older transcript can say."""
+    steps = []
+    for r in recs:
+        if r.get("kind") == HARNESS_STEP and r.get("at") and r.get("started"):
+            try:
+                steps.append((ts(r["started"]), ts(r["at"]), step_label(r)))
+            except (TypeError, ValueError):
+                continue
+    marks = sorted(
+        (ts(r["at"]), r) for r in recs
+        if r.get("at") and r.get("kind") != HARNESS_STEP
+    )
+    mark_times = [t for t, _ in marks]
+    held = collections.Counter()
+    for a, b in idle_spans(recs, busy):
+        cuts = {a, b}
+        cuts.update(t for s, e, _ in steps for t in (s, e) if a < t < b)
+        cuts.update(t for t in mark_times[bisect.bisect_right(mark_times, a):bisect.bisect_left(mark_times, b)])
+        edges = sorted(cuts)
+        for lo, hi in zip(edges, edges[1:]):
+            covering = [(s, -(e - s), name) for s, e, name in steps if s <= lo and e >= hi]
+            if covering:
+                name = max(covering)[2]  # the latest begun: the innermost step
+            else:
+                at = bisect.bisect_left(mark_times, hi)
+                ended_by = marks[at][1] if at < len(marks) else {}
+                what = ended_by.get("kind") or "the end"
+                if ended_by.get("event"):
+                    what += f" {ended_by['event']}"
+                name = f"not recorded: before {family(ended_by.get('stage') or '') or '-'} {what}"
+            held[name] += hi - lo
+    return held, steps
+
+
+def idle_report(recs, busy):
+    held, steps = idle_by_step(recs, busy)
+    idle = sum(held.values())
+    if idle <= 0:
+        return
+    recorded = sum(v for k, v in held.items() if not k.startswith("not recorded"))
+    print(f"idle (neither) {idle/60:.0f} min by what held it: {recorded/max(idle,1):.0%} in recorded harness steps")
+    for name, seconds in held.most_common(12):
+        print(f"  {name[:70]:<70} {seconds/60:6.1f} min  {seconds/idle:4.0%}")
+    if steps:
+        total = collections.defaultdict(lambda: [0, 0.0, 0.0])
+        for s, e, name in steps:
+            if name.endswith(MODEL_CALL):
+                continue  # every model call has one; only the ones nothing else recorded matter, in the idle table
+            row = total[name]
+            row[0] += 1
+            row[1] += e - s
+            row[2] = max(row[2], e - s)
+        print("harness steps (all time, nested steps inside their parents)   count   total_min   longest_s")
+        for name, (n, seconds, longest) in sorted(total.items(), key=lambda kv: -kv[1][1])[:12]:
+            print(f"  {name[:60]:<60} {n:5}  {seconds/60:9.1f}  {longest:9.0f}")
 
 
 def analyse(prefix):
@@ -181,6 +272,7 @@ def analyse(prefix):
     print("stage family       calls  model_min  out_tok   reas%  tools  tool_min  cmd_min  spirals")
     for f, c in sorted(per.items(), key=lambda kv: -kv[1]["model_s"]):
         print(f"  {f:<18} {c['calls']:5}  {c['model_s']/60:8.0f}  {c['out']:8,}  {c['reasoning']/max(c['out'],1):4.0%}  {c['tools']:5}  {c['tool_s']/60:7.1f}  {c['cmd_s']/60:6.1f}  {c['spirals']:3}")
+    idle_report(recs, model_iv + tool_iv)
     counts = collections.Counter(family(s) for s in stages_seen)
     arch = sum(1 for s in stages_seen if s == "architecture_review")
     print(f"rework: architecture reviews {arch}, milestone reviews {sum(1 for s in stages_seen if s=='milestone_review')}, "

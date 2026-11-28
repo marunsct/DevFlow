@@ -212,6 +212,11 @@ def a_model_call(server: str = "") -> Iterator[None]:
         if run:
             shared |= _runs_on(key, run)
             took = time.perf_counter() - started
+            # Every model call's span, so a call no stage's transcript callback records - a history summary - is not
+            # read as idle time (LF.1672).
+            from app.observability import harness_steps
+
+            harness_steps.model_call(took)
             if shared and took >= SHARED_NOTICE_SECONDS:
                 others = sorted(r[:12] for r in shared if r != UNCLAIMED)
                 parts = ([f"{len(others)} other run(s) ({', '.join(others)})"] if others else []) + (

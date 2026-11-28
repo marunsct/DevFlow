@@ -24,7 +24,7 @@
 #   scripts/loop/loop.sh impact [N]          whether the runs after each of the last N changes got worse, each against its own family (impact.py)
 #   scripts/loop/loop.sh suite-checks       per suite check: findings settled or raised again (harness review Q1)
 #   scripts/loop/loop.sh stack-misses       runs that went to the custom setup: fixed misses and open ones (SF.0c)
-#   scripts/loop/loop.sh timing [run-id..]   where the wall-clock time went: model vs tools, phases, reasoning share (run_timing.py)
+#   scripts/loop/loop.sh timing [run-id..]   where the wall-clock time went: model vs tools, phases, reasoning share, idle time by harness step (run_timing.py)
 #   scripts/loop/loop.sh kpi [run-id]        the run's KPIs as JSON (data/kpi/<run>.json), a row of data/kpi/ledger.csv,
 #                                            and any KPI past 1.5x its 5-run mean (kpi.py, kpi_ledger.py); score runs it too
 #   scripts/loop/loop.sh product [run-id]    audit the generated product: files, code lines, the

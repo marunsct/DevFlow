@@ -5770,13 +5770,22 @@ class SandboxExecutor:
             from app.tools.repository import what_a_command_may_not_change
 
             held = what_a_command_may_not_change(repo_root)
+        asked = time.monotonic()
+        waited = 0.0
+        outcome: Any = None
         try:
             with _the_lock_for(repo_root):
+                waited = time.monotonic() - asked
                 outcome = cls._execute_serialised(
                     command, repo_root, role_name, category, extra_env, working_directory, started
                 )
         finally:
             _FOR_THE_HARNESS.reset(token)
+            if for_the_harness:
+                # One transcript record per command the harness runs itself, with its seconds (LF.1670).
+                from app.observability import harness_steps
+
+                harness_steps.command(command, category, time.monotonic() - asked, outcome, waited=waited)
         # A service a test started with the restart helper and never stopped is stopped now (see `stray_services`).
         from app.acceptance.stray_services import stop_strays
 

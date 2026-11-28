@@ -1498,8 +1498,13 @@ def run(repo_root: str | Path, *, runner: Runner | None = None, save: bool = Tru
     taken, it is recorded for the operator, and the last measurement stands: it is not saved over it (A1).
     """
     from app.acceptance import unmeasured
+    from app.observability import harness_steps
 
-    result = unmeasured.once_more(lambda: _run_once(repo_root, runner, save), lambda measured: measured.unmeasured)
+    # Its whole span, with what it found, in the run's transcript (LF.1670).
+    with harness_steps.step("acceptance run") as said:
+        result = unmeasured.once_more(lambda: _run_once(repo_root, runner, save), lambda measured: measured.unmeasured)
+        said.update(ran=bool(result.ran), exit=result.exit_code, criteria_failing=len(result.failing()),
+                    **({"unmeasured": str(result.unmeasured)[:200]} if result.unmeasured else {}))
     if save:
         if result.unmeasured:
             unmeasured.record(repo_root, "acceptance suite", result.unmeasured)

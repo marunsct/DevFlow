@@ -85,7 +85,10 @@ def once_more(measure: Callable[[], T], reason: Callable[[T], str], wait: float 
     if not said:
         return first
     logger.warning("The harness could not measure the product (%s); trying once more", said[:200])
-    time.sleep(RETRY_AFTER_SECONDS if wait is None else wait)
+    from app.observability import harness_steps
+
+    with harness_steps.step("wait before measuring again"):  # LF.1670
+        time.sleep(RETRY_AFTER_SECONDS if wait is None else wait)
     return measure()
 
 

@@ -11,7 +11,10 @@ in front of it. On the other, a fix of two files broke one criterion's tests, an
   files its failures name first). Kept in `FILE` by the defect's cause key, else its wording, so a re-planned sprint's
   defect reads it too.
 - `told`: what a fixer's request carries after a revert - the one-shot rewrite's and the tool-using fixer's alike: the
-  tests that broke, what each said, the change that broke them, and the instruction to keep them passing.
+  tests that broke, what each said, the change that broke them, and the instruction to keep them passing - unless a
+  unit test asserts the very behaviour the defect replaces, which is then out of date and changed under its own name
+  (LF.1706). A test the change renamed or removed is said to be gone, never given another file's same-named test's
+  error.
 - `repeated`: a defect whose one-shot rewrites were reverted twice for breaking the same test is not rewritten a third
   time. It goes to the tool-using fixer, both failures in front of it: that fixer can run the test, read it and change
   a test that is out of date, which the rewrite of the product's files cannot. The forward repair (LF.1271) is not a
@@ -48,6 +51,15 @@ MOST_OTHER = 600
 HEADING = "--- What earlier changes for this defect broke, measured by the harness and put back ---"
 SAID = ("Each change below was put back because tests that passed before it failed after it. Keep each of those "
         "tests passing: make the change this defect needs without the part that made them fail.")
+#: Said after `SAID` (LF.1706). Measured on one run: unit tests written from the specification asserted a length limit
+#: that the defect - a probe of the brief - said to take out. Each fixer was told only to keep them passing, which no
+#: fix of the defect can; four changes were put back for them, across two plans of the sprint, until it went to a
+#: person. A unit test is the build's own, written from the same specification the defect found wrong.
+OUT_OF_DATE = ("The one exception: a unit test that asserts the very behaviour this defect's expected behaviour "
+               "replaces - a limit, a status or a value the defect says is wrong - is out of date, not the product. "
+               "Change what it asserts to the behaviour the defect expects, keep its name (a test renamed or removed "
+               "is counted as broken), change every test that asserts the same thing, and say in your answer which "
+               "tests were out of date. A locked acceptance test is never out of date this way.")
 #: The ledger detail of a rewrite not asked a third time; the effects report counts it.
 STOPPED = "not rewritten a third time"
 #: The reason a doubtful schema finding is accepted as a risk; the effects report counts it.
@@ -128,7 +140,8 @@ def _bare(key: str) -> str:
 
 
 def _what_the_unit_report_says(root: Path) -> dict[str, str]:
-    """{a unit test's key, as the fix guard names it: its message} from the stack pack's unit report on disk."""
+    """{a unit test's key, as the fix guard names it: its message, "" for one that passed} from the stack pack's unit
+    report on disk."""
     from app import ci
     from app.acceptance import junit
     from app.stacks import contract
@@ -140,11 +153,15 @@ def _what_the_unit_report_says(root: Path) -> dict[str, str]:
     report = junit.read(root / str(record.get("project") or "") / pack.unit_report)
     said: dict[str, str] = {}
     for test in report.tests:
-        if test.outcome == "passed":
-            continue
         for key in ci.outcomes_of([test]):
-            said[key] = str(test.message or "")
+            said[key] = "" if test.outcome == "passed" else str(test.message or "")
     return said
+
+
+#: What a fixer reads of a test the reverted change renamed or removed (LF.1706).
+GONE = ("it did not run after the change: the change renamed or removed it, and a test that passed before and is "
+        "renamed or removed is counted as broken. Keep its name, and change what it asserts only where it is out of "
+        "date")
 
 
 def _what_the_suite_says(root: Path) -> dict[str, str]:
@@ -173,9 +190,16 @@ def _what_each_said(root: Path, broken: Sequence[str]) -> list[dict[str, str]]:
     found = []
     for item in tests:
         kind, key = item.split(": ", 1)
-        # By the whole key, else by the test's own name: a measurement taken before keys carried where a test lives.
-        message = (unit.get(key) or next((said for other, said in unit.items() if _bare(other) == _bare(key)), "")
-                   if kind == "unit" else acceptance.get(_bare(key), ""))
+        if kind == "unit":
+            # The test itself, by its whole key or as `ci.the_same_test` finds it - never another file's test of the
+            # same name (LF.1706): measured, a renamed test was said to fail with another file's error.
+            same = ci.the_same_test(unit, key)
+            if unit and not same:
+                found.append({"name": item, "said": GONE})
+                continue
+            message = next((unit[other] for other in same if unit[other].strip()), "")
+        else:
+            message = acceptance.get(_bare(key), "")
         found.append({"name": item, "said": ci._what_it_says(message) if message.strip() else ""})
     return found
 
@@ -260,7 +284,10 @@ def told(root: str | Path, defect: Any) -> str:
         reverts = _reverts(root, defect)[-MOST_SHOWN:]
         if not reverts:
             return ""
-        return "\n".join([HEADING, SAID, *(_shown(entry) for entry in reverts)]) + "\n"
+        unit = any(str(test.get("name") or "").startswith("unit: ")
+                   for entry in reverts for test in entry.get("tests") or [])
+        said = f"{SAID} {OUT_OF_DATE}" if unit else SAID
+        return "\n".join([HEADING, said, *(_shown(entry) for entry in reverts)]) + "\n"
     except Exception:  # noqa: BLE001 - the request goes as before
         return ""
 
@@ -409,5 +436,5 @@ def effects_lines(records: Sequence[dict]) -> list[str]:
     ]
 
 
-__all__ = ["CHECK", "DOUBTFUL", "FILE", "HEADING", "SAME_BREAK_TWICE", "STOPPED", "doubtful", "effects_lines", "record",
-           "repeated", "set_aside_if_doubtful", "the_same_break_twice", "told"]
+__all__ = ["CHECK", "DOUBTFUL", "FILE", "GONE", "HEADING", "OUT_OF_DATE", "SAME_BREAK_TWICE", "STOPPED", "doubtful",
+           "effects_lines", "record", "repeated", "set_aside_if_doubtful", "the_same_break_twice", "told"]

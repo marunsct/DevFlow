@@ -17,6 +17,8 @@ before a fixer or a rewrite is sent, the candidates are replayed (`replayed`):
   measurement, at the price of a measurement and no model call;
 - a candidate is replayed once: nothing is kept from a replay that is reverted again, and a patch that no longer
   applies to the workspace is dropped.
+- a candidate is not replayed on the product it was reverted on: with no file changed since, the measurement would
+  be the one already taken (LF.1707). It waits, unspent, until the workspace moves on, and a fixer is sent instead.
 
 The candidates live in `.harness/kept_candidates.json` of the workspace, so a restarted worker has them.
 
@@ -122,7 +124,8 @@ def keep(
             return False  # a replay reverted again is not kept again
         ci.commit(root, f"{stage_name} as written, kept as a candidate")
         patches = _patches_since(root, base)
-        if not patches or passes() is not True or not _store_candidate(root, defect, stage_name, patches, broke):
+        if not patches or passes() is not True or not _store_candidate(root, defect, stage_name, patches, broke,
+                                                                       reverted_to=base):
             return False
         logger.warning("Kept %s as a candidate for its defect: its tests pass, and it broke %d test(s) that passed before",
                        stage_name, len(broke))
@@ -132,8 +135,10 @@ def keep(
         return False
 
 
-def _store_candidate(root: str | Path, defect: Any, stage_name: str, patches: dict[str, str], broke: list[str]) -> bool:
-    """Add one candidate of `patches` for `defect`; False when it is one kept or spent already."""
+def _store_candidate(root: str | Path, defect: Any, stage_name: str, patches: dict[str, str], broke: list[str],
+                     reverted_to: str = "") -> bool:
+    """Add one candidate of `patches` for `defect`; False when it is one kept or spent already. `reverted_to`: the
+    commit the workspace was put back to when it was measured and reverted (`replayed` reads it)."""
     store = _read(root)
     mine = store.get(defect_key(defect)) or {"candidates": [], "spent": []}
     text = "".join(patches[p] for p in sorted(patches))
@@ -143,6 +148,7 @@ def _store_candidate(root: str | Path, defect: Any, stage_name: str, patches: di
     mine["candidates"].append({
         "digest": digest, "stage": stage_name, "files": patches,
         "size": sum(_lines_changed(t) for t in patches.values()), "broke": [str(item)[:200] for item in broke[:3]],
+        **({"reverted_to": reverted_to} if reverted_to else {}),
     })
     mine["candidates"] = sorted(mine["candidates"], key=lambda c: c["size"])[:MOST_KEPT]
     store[defect_key(defect)] = mine
@@ -171,7 +177,9 @@ def keep_from_the_tree(root: str | Path, defect: Any, stage_name: str, paths: li
             if "GIT binary patch" in text or "Binary files" in text or len(text) > MOST_PATCH_CHARACTERS:
                 return False
             patches[path] = text
-        if not patches or not _store_candidate(root, defect, stage_name, patches, broke):
+        from app import ci
+
+        if not patches or not _store_candidate(root, defect, stage_name, patches, broke, reverted_to=ci.head(root)):
             return False
         logger.warning("Kept a candidate rewrite of %s for its defect: its tests pass, and it broke %d test(s) that "
                        "passed before", ", ".join(sorted(patches)), len(broke))
@@ -194,10 +202,26 @@ def _applies(root: str | Path, patch: str, *, check_only: bool) -> bool:
         file.unlink(missing_ok=True)
 
 
+def _measured_on_this_product(root: str | Path, candidate: dict[str, Any]) -> bool:
+    """Whether the product is exactly as it was when `candidate` was measured and reverted, so a replay would measure
+    the same change on the same product again (LF.1707). Kept for when the workspace moves on, not spent.
+
+    Measured on one run: a fix reverted for breaking two unit tests was replayed at its defect's next attempt with
+    nothing changed in between, and was reverted for the same two tests - an attempt of the defect's spent on a
+    measurement already taken, in each of two plans of the sprint.
+    """
+    from app import ci
+
+    reverted_to = str(candidate.get("reverted_to") or "")
+    return bool(reverted_to) and ci.unchanged_since(root, reverted_to) is True
+
+
 def held_for(root: str | Path, defect: Any) -> bool:
-    """Whether a kept candidate waits to be replayed for `defect`; False when off. Never raises."""
+    """Whether a kept candidate waits to be replayed for `defect` - one not measured on the product as it is now; False
+    when off. Never raises."""
     try:
-        return enabled() and bool((_read(root).get(defect_key(defect)) or {}).get("candidates"))
+        candidates = (_read(root).get(defect_key(defect)) or {}).get("candidates") or [] if enabled() else []
+        return any(not _measured_on_this_product(root, candidate) for candidate in candidates)
     except Exception:  # noqa: BLE001
         return False
 
@@ -220,7 +244,7 @@ def replayed(root: str | Path, defect: Any, stage_name: str) -> Any | None:
         remaining = []
         for candidate in sorted(mine["candidates"], key=lambda c: c.get("size", 0)):
             files = candidate.get("files") or {}
-            if set(files) & set(applied_files):
+            if set(files) & set(applied_files) or _measured_on_this_product(root, candidate):
                 remaining.append(candidate)
                 continue
             # One that does not apply is dropped: the workspace has moved on from what it was written for.

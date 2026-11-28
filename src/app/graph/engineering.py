@@ -846,11 +846,23 @@ def before_a_fix(root: str, stage_name: str) -> str:
 
 
 def _broken_tests(lost: list[str], before: ci.Snapshot | None, after: ci.Snapshot) -> list[str]:
-    """Tests in `lost` that genuinely broke, rather than unit tests replaced on purpose."""
+    """Tests in `lost` that genuinely broke, rather than unit tests replaced on purpose.
+
+    Replaced on purpose: every unit test lost is gone - it did not run at all - and none fails that did not fail
+    before, with no fewer passing. Unit tests that failed before the fix and still fail do not stop that (LF.1705):
+    measured on one run, 23 unit tests failed before a fix (17 in a second copy of the tests, the rest of later
+    sprints' routes) that replaced two unit tests of a length limit its defect said to take out with tests of the new
+    behaviour, and the two were counted as broken because any unit test failed after it - four reverts of one change.
+    """
     if not lost:
         return []
     broken_acceptance = [item for item in lost if item.startswith("acceptance:")]
-    if not after.unit_ran or any(outcome != "passed" for outcome in after.unit.values()):
+    if not after.unit_ran:
+        return lost
+    if any(item.startswith("unit:") and not _gone(after, item) for item in lost):
+        return lost
+    failed_before = {name for name, outcome in (before.unit if before else {}).items() if outcome != "passed"}
+    if any(outcome != "passed" and name not in failed_before for name, outcome in after.unit.items()):
         return lost
     passing_before = sum(1 for outcome in (before.unit.values() if before else ()) if outcome == "passed")
     passing_after = sum(1 for outcome in after.unit.values() if outcome == "passed")

@@ -25,7 +25,7 @@ import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from app.acceptance import junit, suite
 from app.stacks import contract
@@ -161,17 +161,39 @@ def _bare(key: str) -> str:
     return key.rsplit(WHERE, 1)[-1] if WHERE in key else key
 
 
-def _outcome_now(now: dict[str, str], key: str) -> str | None:
-    """The outcome `key` has in `now`, by its full key or - for a snapshot taken
-    before keys carried where a test lives - by name, passing only if every test
-    of that name passes."""
-    if key in now:
-        return now[key]
+def _where(key: str) -> str:
+    """Where the test lives, as its key says: everything before its name; "" for a key of a name alone."""
+    return key.rsplit(WHERE, 1)[0] if WHERE in key else ""
+
+
+def the_same_test(now: Iterable[str], key: str) -> list[str]:
+    """The keys of `now` that are the test `key` names: its full key, or - for a snapshot taken before keys carried
+    where a test lives (or before they were made stable) - every key of its name. [] when it is not there: removed or
+    renamed.
+
+    By name only when nothing in `now` lives where `key` says its test lives (LF.1704). Measured on one run: a fix
+    renamed `tests.test_auth.TestItems › test_create_item_title_too_long` to the name of the behaviour its defect asked
+    for, and the test of that name in another file, failing since an earlier sprint, was read as the renamed test
+    failing now. The fix was reverted as having broken it, four times across two plans of the sprint, and each next
+    fixer was told it had failed with that other test's error.
+    """
+    keys = list(now)
+    if key in keys:
+        return [key]
     key = stable(key)  # a snapshot taken before keys were made stable
-    if key in now:
-        return now[key]
+    if key in keys:
+        return [key]
+    where = _where(key)
+    if where and any(_where(other) == where for other in keys):
+        return []  # its file still reports tests, and it is not among them
     name = _bare(key)
-    same = [outcome for other, outcome in now.items() if _bare(other) == name]
+    return [other for other in keys if _bare(other) == name]
+
+
+def _outcome_now(now: dict[str, str], key: str) -> str | None:
+    """The outcome `key` has in `now` (`the_same_test`), passing only if every test it is there passes; None when it
+    is not there."""
+    same = [now[other] for other in the_same_test(now, key)]
     if not same:
         return None
     return "passed" if all(outcome == "passed" for outcome in same) else "failed"

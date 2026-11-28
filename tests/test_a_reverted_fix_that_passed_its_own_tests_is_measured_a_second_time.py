@@ -36,6 +36,14 @@ def _fix(root, **files):
         (root / f"{name}.py").write_text(text)
 
 
+def _another_fix_lands(root):
+    """The workspace moves on between the defect's attempts: a candidate is not replayed on the product it was reverted
+    on (LF.1707)."""
+    landed = root / "elsewhere.py"
+    landed.write_text((landed.read_text() if landed.exists() else "") + "x = 1\n")
+    return ci.commit(root, "another fix landed")
+
+
 def _revert_after_keeping(root, base, stage, *, passes=True, broke=("unit: other test",)):
     kept = kept_fix_candidates.keep(root, base, DEFECT, stage, lambda: passes, list(broke))
     assert ci.revert_to(root, base)
@@ -49,7 +57,7 @@ def test_a_reverted_fix_whose_own_tests_pass_is_kept_and_replayed_at_the_next_at
     assert _revert_after_keeping(workspace, base, "defect_fix_1_0") is True
     assert (workspace / "a.py").read_text() == "one = 1\ntwo = 2\nthree = 3\n", "the fix is still reverted"
 
-    ci.commit(workspace, "the next attempt starts")
+    _another_fix_lands(workspace)
     answer = kept_fix_candidates.replayed(workspace, DEFECT, "defect_fix_2_0")
 
     assert answer.changed_files == ["a.py"]
@@ -81,6 +89,7 @@ def test_the_smallest_diff_is_applied_first_and_a_candidate_on_the_same_file_wai
     _revert_after_keeping(workspace, base, "defect_fix_1_0")
     _fix(workspace, a="one = 1\ntwo = 2\nthree = 33\n")
     _revert_after_keeping(workspace, base, "defect_fix_2_0")
+    _another_fix_lands(workspace)
 
     first = kept_fix_candidates.replayed(workspace, DEFECT, "defect_fix_3_0")
 
@@ -95,6 +104,7 @@ def test_candidates_on_different_files_from_different_attempts_are_composed(work
     _revert_after_keeping(workspace, base, "defect_fix_1_0")
     _fix(workspace, b="b = 100\nextra = 1\n")
     _revert_after_keeping(workspace, base, "defect_fix_2_0")
+    _another_fix_lands(workspace)
 
     answer = kept_fix_candidates.replayed(workspace, DEFECT, "defect_fix_3_0")
 
@@ -108,7 +118,7 @@ def test_a_candidate_is_replayed_once_and_a_replay_reverted_again_is_not_kept_ag
     _fix(workspace, a="one = 1\ntwo = 22\nthree = 3\n")
     _revert_after_keeping(workspace, base, "defect_fix_1_0")
 
-    base = ci.commit(workspace, "the next attempt starts")
+    base = _another_fix_lands(workspace)
     assert kept_fix_candidates.replayed(workspace, DEFECT, "defect_fix_2_0") is not None
     # The replay is measured, breaks a test again and is reverted: nothing is kept from it.
     assert _revert_after_keeping(workspace, base, "defect_fix_2_0") is False
@@ -134,6 +144,7 @@ def test_a_new_file_is_kept_as_part_of_a_candidate(workspace):
     _fix(workspace, a="one = 1\ntwo = 22\nthree = 3\n")
     _revert_after_keeping(workspace, base, "defect_fix_1_0")
     assert not (workspace / "new_module.py").exists()
+    _another_fix_lands(workspace)
 
     answer = kept_fix_candidates.replayed(workspace, DEFECT, "defect_fix_2_0")
 

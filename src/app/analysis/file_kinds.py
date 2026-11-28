@@ -250,11 +250,42 @@ def names_a_file(token: str, also: "set[str] | frozenset[str]" = frozenset()) ->
     return extension in FILE_EXTENSIONS or extension in {str(e).lower().lstrip(".") for e in also}
 
 
+#: How the harness's tools name a file that holds no text (LF.1703).
+BINARY_SAID = ("a binary file, not text - a compiled program or other data, not source; no tool reads it and the "
+               "work does not need it read: work from the source it was built from")
+#: Bytes of a file looked at to tell whether it is text.
+_SNIFFED = 8_192
+
+
+def holds_binary(path: str | Path) -> bool:
+    """Whether the file at `path` holds no text: a NUL byte in its first 8 KiB, or bytes that are not UTF-8 there. A
+    missing or unreadable file is not called binary. Never raises.
+
+    Measured on one run: a re-planning lead saw a Go build's output beside the source listed as
+    `notes-api/notes_api (large)`, took it for a stray directory and spent 12 calls on it - `ls` (told "it is a file,
+    so it exists; read_file reads it"), `grep`, and a read answered with "'utf-8' codec can't decode byte 0xb9"."""
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(_SNIFFED)
+    except OSError:
+        return False
+    if b"\x00" in head:
+        return True
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError as error:
+        # A character cut by the 8 KiB boundary is still text.
+        return error.start < len(head) - 4
+    return False
+
+
 __all__ = [
+    "BINARY_SAID",
     "FILE_EXTENSIONS",
     "FileKind",
     "SCRATCH_NAME",
     "classify_file",
+    "holds_binary",
     "is_application",
     "is_scratch",
     "is_test",

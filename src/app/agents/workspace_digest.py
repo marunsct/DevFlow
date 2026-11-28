@@ -383,6 +383,7 @@ def render_workspace_digest(
     """
     try:
         from app.tools.repository import is_command_line_code, list_repository_files
+        from app.analysis.file_kinds import BINARY_SAID, holds_binary
 
         root = Path(repo_root)
         # Not the harness's copies of command-line code: it removes them itself, and listed they were deleted by hand.
@@ -414,6 +415,10 @@ def render_workspace_digest(
     for name in _in_reading_order(root, names)[:max_files]:
         path = root / name
         try:
+            if holds_binary(path):
+                # Said, not "large": a build's output listed so was taken for a stray folder (LF.1703).
+                lines.append(f"  {name} ({BINARY_SAID})")
+                continue
             if path.stat().st_size > 512 * 1024:
                 lines.append(f"  {name} (large)")
                 continue

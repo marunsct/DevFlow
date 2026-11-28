@@ -1316,6 +1316,16 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
             logger.debug("Could not size a whole read to the room", exc_info=True)
             return None
 
+    def _binary_said(self, file_path: str) -> str:
+        """For a file that holds no text, what it is and that no tool reads it (LF.1703); "" otherwise. Never raises."""
+        try:
+            from app.analysis.file_kinds import BINARY_SAID, holds_binary
+
+            path = self._resolve_path(file_path)
+            return f"'{file_path}' is {BINARY_SAID}." if path.is_file() and holds_binary(path) else ""
+        except Exception:  # noqa: BLE001 - the error as the tool gave it
+            return ""
+
     def read(self, file_path: str, *args: Any, **kwargs: Any) -> Any:
         _HELD.note = ""
         if not args and "limit" in kwargs:
@@ -1337,7 +1347,8 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
         error = getattr(result, "error", None)
         if error:
             if "not found" not in error:
-                return result
+                binary = self._binary_said(file_path)
+                return replace(result, error=binary) if binary else result
             # Before explaining where the file is: read it. The explanation was
             # already correct and already cost a model call to act on. See
             # `_the_one_path_it_meant` for what makes this unambiguous.
@@ -1450,10 +1461,11 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
             return replace(result, error=error + hint) if hint else result
         if error and "not_a_directory" in error:
             # The token stays: deepagents reads it as "this is a plain file".
+            binary = self._binary_said(path)
             return replace(
                 result,
-                error=error + f". '{path}' is a file, so it exists; read_file "
-                "reads it, and ls lists the directory that holds it.",
+                error=error + (f". {binary}" if binary else f". '{path}' is a file, so it exists; read_file "
+                               "reads it, and ls lists the directory that holds it."),
             )
         entries = getattr(result, "entries", None)
         if not entries:

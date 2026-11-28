@@ -212,7 +212,7 @@ def related_block(specification: Any, names: Iterable[str], left_out: Iterable[s
 # --- opposite statements --------------------------------------------------------------------------------------------
 
 _NEGATOR = (r"(?:no|not|never|without|cannot|can't|doesn't|don't|isn't|aren't|won't|nor|excludes?|excluded|"
-            r"out\s+of\s+scope:?)")
+            r"disables|disabling|out\s+of\s+scope:?)")
 _BETWEEN = (r"(?:(?:support|implement|handle|provide|use|read|need|require|include|offer|perform|expose|log|emit|"
             r"apply|enable|accept|do|does|is|are|be)(?:s|d|ed|es)?|any|a|an|the)")
 _DENIED_AFTER = (r"(?:is|are|was|will\s+be)?\s*(?:not\s+(?:supported|implemented|handled|provided|used|read|needed|"
@@ -241,6 +241,21 @@ _AN_ACT_ON_IT = re.compile(
     r"supported|implemented|provided|available|included|offered|added|shipped|planned|built|installed|configured|"
     r"bundled|present|allowed|enabled|exposed)\b)(?:\w+ed|written|sent|shown|kept|given|taken|done|seen|read|"
     r"thrown|returned)|occurs?|happens?|exists?|takes\s+place|here|in\s+this\s+(?:file|module|class|component|layer))\b")
+#: The same with no "is" before the act, when the act ends the clause or a list of outcomes (LF.1680): "No database
+#: access performed or note unaffected", the outcome of a case. "No authentication required" stays a denial.
+_AN_ACT_RIGHT_AFTER = re.compile(
+    r"(?i)^\s+(?!(?:required|needed|used|supported|implemented|provided|available|included|offered|shipped|planned|"
+    r"built|installed|configured|bundled|allowed|enabled|exposed)\b)(?:[a-z]{3,}ed|written|sent|shown|kept|given|taken|"
+    r"done|seen|thrown)(?=\s*(?:$|[.,;]|\bor\b|\band\b))")
+#: After "no X": a bound on X, not X - "No request body size limit" says nothing against a request body (LF.1680).
+_A_BOUND_ON_IT = re.compile(r"(?i)^\s+(?:size|length|limits?|maximum|cap|quota)\b")
+#: After the subject: a condition the denial holds under - "do not persist across test suites unless explicitly tested".
+_UNLESS = re.compile(r"(?i)\b(?:unless|except\s+(?:when|if|for))\b")
+#: What a log or its output leaves out is an act on what the product writes, not a part it lacks: "Logs exclude DATA_DIR
+#: paths", "the logger is configured to exclude request/response bodies" (LF.1680).
+_A_LOG_LEAVES_OUT = re.compile(r"(?i)\blog(?:s|ger|gers|ging)?\b[^.;]*?\b(?:exclud(?:e|es|ed|ing)|omit(?:s|ted|ting)?)\b")
+#: "X is a constraint, not an environment variable": what kind of thing X is, not what the product leaves out.
+_A_CONTRAST = re.compile(r"(?i)not\s+an?\b")
 #: A list's first item opening with one of these is a rule on a value or an act on something the product has, not a
 #: list of what it leaves out: "must not be null, empty string ...", "does not log request bodies, titles ...".
 _NOT_A_LIST_OF_PARTS = frozenset("""
@@ -260,7 +275,7 @@ _WORDS = re.compile(r"[\w'/{}<>-]+|[()]")
 _A_CASE = frozenset("""
 if when whenever unless where while once after before until upon during on for with given returns return returned
 responds respond answers answer gives sends send then else otherwise ensure ensures assert asserts verify verifies
-expect expects check checks test tests even only except
+expect expects check checks test tests even only except condition conditions
 """.split())
 #: Words opening a clause that lists what the product leaves out.
 _LEFT_OUT = re.compile(
@@ -271,8 +286,10 @@ _LEFT_OUT = re.compile(
 _NOT_A_STATEMENT_OF_IT = re.compile(
     r"(?i)\b(?:no|not|never|without|cannot|nor|neither|none|zero|lack(?:s|ing)?|absent|absence|n't|"
     r"defer(?:s|red)?|exclud(?:e|es|ed|ing)|out\s+of\s+scope|reject(?:s|ed)?|declined?|avoid(?:s|ed)?|"
-    r"instead\s+of|rather\s+than|beyond|disabled?|omit(?:s|ted)?|unsupported|unused|would|could|might|optional(?:ly)?|"
-    r"alternatives?)\b")
+    r"instead\s+of|rather\s+than|beyond|disabl(?:e|es|ed|ing)|prevent(?:s|ed|ing)?|omit(?:s|ted)?|unsupported|unused|"
+    r"would|could|might|optional(?:ly)?|alternatives?)\b")
+#: Right after the subject: it is empty or there is none - "Lists runtime dependencies (empty; stdlib only)".
+_NONE_OF_IT = re.compile(r"(?i)\s*(?:\(\s*|:\s*)(?:empty|none)\b")
 #: Words that may stand between a denying word and the subject it denies: "does not support any X".
 _MOST_WORDS_BETWEEN = 3
 #: Words a clause may say before its denying word and still deny of the product: "The service does not ...".
@@ -292,11 +309,48 @@ def claims(value: Any) -> list[str]:
     if isinstance(value, dict) and "decision" in value:
         said = [str(value.get(field) or "").strip() for field in DECIDED_FIELDS]
         return [": ".join(part for part in said if part)] if any(said) else []
+    if isinstance(value, str):
+        return _under_their_heading(value)
     return statements(value)
 
 
-def _clauses(statement: str) -> list[str]:
-    return [clause for clause in _CLAUSES.split(statement or "") if clause.strip()]
+_A_HEADING_LINE = re.compile(r"^(?:#{1,6}\s*(.+?)\s*:?|(.{1,80}?):)$")
+_A_LIST_ITEM = re.compile(r"^(?:[-*•]|\d{1,2}[.)])\s+")
+
+
+def _under_their_heading(text: str) -> list[str]:
+    """A text's lines as statements, less the items of a list headed as leaving things out: under "## Deferred scope",
+    "- Note body length limits" says nothing the product does (LF.1680). Not a denial either: such an item is often a
+    longer thing that only names the subject ("- Export/import of task data"), measured to pair falsely."""
+    found: list[str] = []
+    left_out = False
+    for line in statements(text):
+        title = _A_HEADING_LINE.match(line)
+        if title:
+            left_out = _LEFT_OUT.match((title.group(1) or title.group(2) or "").strip()) is not None
+            found.append(line)
+        elif _A_LIST_ITEM.match(line):
+            if not left_out:
+                found.append(line)
+        else:
+            left_out = False
+            found.append(line)
+    return found
+
+
+def _clauses(statement: str, *, lists_kept: bool = False) -> list[str]:
+    """A statement's clauses. With `lists_kept`, a list of what is left out keeps its items after a semicolon ("This
+    release defers: X; Y; and Z" is one clause, LF.1680): read so, an item says nothing of the product. Not for finding
+    a denial: such a list is often a run of decisions ("BE-2 tokens declined; BE-4 start.sh kept as harness file")."""
+    found: list[str] = []
+    for clause in _CLAUSES.split(statement or ""):
+        if not clause.strip():
+            continue
+        if lists_kept and found and found[-1].rstrip().endswith(";") and _LEFT_OUT.match(found[-1]):
+            found[-1] = f"{found[-1]} {clause}"
+        else:
+            found.append(clause)
+    return found
 
 
 def _a_denial_of_the_product(clause: str, start: int, end: int) -> bool:
@@ -305,7 +359,24 @@ def _a_denial_of_the_product(clause: str, start: int, end: int) -> bool:
     before = _WORDS.findall(clause[:start])
     if len(before) > _MOST_WORDS_BEFORE or before.count("(") > before.count(")"):
         return False
+    if _a_quoted_message(clause, start):  # a message the product shows: "Active: 'No active tasks'" (LF.1680)
+        return False
     return not any(word.lower() in _A_CASE for word in before)
+
+
+_CLOSING_QUOTE = {"'": "'", '"': '"', "‘": "’", "“": "”"}
+#: Words a message the product shows may hold: "'No tasks yet — add one above'".
+_MOST_WORDS_QUOTED = 10
+
+
+def _a_quoted_message(clause: str, start: int) -> bool:
+    """Whether the words at `clause[start:]` open a short quoted text - a message the product shows - and not the value
+    of a field written as JSON (`"notes": "No authentication"`)."""
+    opening = re.search(r"(['\"‘“])\s*$", clause[:start])
+    if not opening or re.search(r"\"[\w -]+\"\s*:\s*\"\s*$", clause[:start]):
+        return False
+    end = clause.find(_CLOSING_QUOTE[opening.group(1)], start)
+    return end != -1 and len(_WORDS.findall(clause[start:end])) <= _MOST_WORDS_QUOTED
 
 
 #: What follows a condition: an arrow to its outcome, a status code, a reply. "Without the header -> 401" and "No note
@@ -333,18 +404,46 @@ def _left_out_item(clause: str, subject: str) -> int:
     return -1 if _KEPT_IN_A_LIST.search(item) else named.end()
 
 
+def _a_contrast(clause: str, start: int) -> bool:
+    """", not an X" after what something is: "This is a dependency constraint, not an environment variable"."""
+    return re.search(r",\s*$", clause[:start]) is not None and _A_CONTRAST.match(clause, start) is not None
+
+
+#: Words of what follows "Without X," that make it a condition and its outcome rather than one more item of a list.
+_MOST_WORDS_OF_AN_ITEM = 2
+
+
+def _a_condition_without(clause: str, start: int, rest: str) -> bool:
+    """"Without X, <what happens>" opening a clause: a condition - "Without --json, counts are formatted as three
+    lines" - not a denial of X; "Without authentication, search or rate limiting" stays a list of what is left out."""
+    opening = clause[:start].strip()
+    if (re.search(r"\w", opening) and not opening.endswith(":")) or not re.match(r"(?i)without\b", clause[start:]):
+        return False
+    after = re.match(r"\s*,\s*(.*)", rest)
+    if not after:
+        return False
+    return len(_WORDS.findall(_LIST_SEPARATOR.split(after.group(1))[0])) > _MOST_WORDS_OF_AN_ITEM
+
+
 def _denial_end(clause: str, subject: str) -> int:
     """Where a denial of `subject` of the whole product ends in `clause`, or -1 when the clause denies it of no more
     than one case."""
     pattern = _mentioning(subject)
+    log = _A_LOG_LEAVES_OUT.search(clause)
+    if log and pattern.search(clause, log.end()):
+        return -1
     if _LEFT_OUT.match(clause):
         return _left_out_item(clause, subject)
     before, after = _denying(subject)
     for found in before.finditer(clause):
-        if _a_denial_of_the_product(clause, found.start(), found.end()) and not _AN_ACT_ON_IT.match(clause[found.end():]):
+        rest = clause[found.end():]
+        if (_a_denial_of_the_product(clause, found.start(), found.end()) and not _AN_ACT_ON_IT.match(rest)
+                and not _AN_ACT_RIGHT_AFTER.match(rest) and not _A_BOUND_ON_IT.match(rest)
+                and not _UNLESS.search(rest) and not _a_contrast(clause, found.start())
+                and not _a_condition_without(clause, found.start(), rest)):
             return found.end()
     for found in after.finditer(clause):
-        if _a_denial_of_the_product(clause, found.start(), found.start()):
+        if _a_denial_of_the_product(clause, found.start(), found.start()) and not _UNLESS.search(clause[found.end():]):
             return found.end()
     # A list after the denying word: "does not implement authentication, search, rate limiting", "no TLS, no X".
     for word in re.finditer(r"(?i)\b(?:no|not|never|without|nor)\b", clause):
@@ -359,7 +458,8 @@ def _denial_end(clause: str, subject: str) -> int:
         if opening and opening[0].lower() in _NOT_A_LIST_OF_PARTS:
             continue
         if (len(items) > 1 and _BEFORE_AN_ITEM.match(items[-1])
-                and all(len(_WORDS.findall(item)) <= _MOST_WORDS_BETWEEN for item in items[:-1])):
+                and all(len(_WORDS.findall(item)) <= _MOST_WORDS_BETWEEN for item in items[:-1])
+                and not _AN_ACT_ON_IT.match(rest[named.end():])):  # "No data mutation or localStorage write occurs"
             return word.end() + named.end()
     return -1
 
@@ -380,7 +480,11 @@ def states(statement: str, subject: str) -> bool:
     """Whether `statement` says `subject` is part of the product: it names it in a clause with nothing that denies,
     defers or only weighs it."""
     pattern = _mentioning(subject)
-    return any(pattern.search(clause) and not _NOT_A_STATEMENT_OF_IT.search(clause) for clause in _clauses(statement))
+    for clause in _clauses(statement, lists_kept=True):
+        named = pattern.search(clause)
+        if named and not _NOT_A_STATEMENT_OF_IT.search(clause) and not _NONE_OF_IT.match(clause, named.end()):
+            return True
+    return False
 
 
 #: A route as a statement names it, with its method when it has one: `DELETE /notes/{id}`, `/health`.
@@ -393,7 +497,12 @@ def _routes(text: str) -> set[str]:
         # A colon after the route ends a heading ("DELETE /notes/{id}: ..."); one inside it names a parameter.
         route = re.sub(r"\{[^}]*\}|<[^>]*>|:[\w-]+", "{}", route.rstrip(":")).rstrip("/.,;:)")
         found.add(f"{method} {route}".strip())
+    # The root, which only its method makes a route: "GET /: Returns 200 with the HTML page" (LF.1680).
+    found.update(f"{method} /" for method in _THE_ROOT.findall(text or ""))
     return found
+
+
+_THE_ROOT = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+/(?=[\s:,;.)]|$)")
 
 
 def _same_route(denied: set[str], stated: set[str]) -> bool:
@@ -418,7 +527,27 @@ def _named_in_the_heading(statement: str) -> set[str]:
     heading = _A_HEADING.match(statement or "")
     if not heading or len(_WORDS.findall(heading.group(1))) > _MOST_HEADING_WORDS:
         return set()
-    return {name for name in identifiers(heading.group(1)) if not _A_PLAIN_WORD.fullmatch(name)}
+    named = {name for name in identifiers(heading.group(1)) if not _A_PLAIN_WORD.fullmatch(name)}
+    # A type's name (LF.1680): "NoteResponse: ...", or "Note — app.notes_api.Note. JPA entity ..." where the statement
+    # names the heading's one word as code. A heading of one plain capitalised word is a topic ("Logging: ...").
+    word = heading.group(1).strip("`* ")
+    if _A_TYPE_NAME.fullmatch(word) or (re.fullmatch(r"[A-Z][a-z0-9]+", word) and re.search(
+            rf"(?:\.|`|\bclass\s+|\bstruct\s+|\binterface\s+){re.escape(word)}\b", statement[heading.end():])):
+        named.add(word)
+    return named
+
+
+#: A name of two or more capitalised words run together: `NoteResponse`, `TaskStore`.
+_A_TYPE_NAME = re.compile(r"[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+")
+
+
+def _parts_named(statement: str) -> set[str]:
+    """The parts a statement names as code: its heading's part, files with their extension and type names in quotes
+    (`Store`)."""
+    named = set(_named_in_the_heading(statement))
+    named.update(match.group(1) for match in _IDENTIFIERS[2].finditer(statement or ""))
+    named.update(re.findall(r"`([A-Z][A-Za-z0-9]+)`", statement or ""))
+    return named
 
 
 def _opposite(statement: str, their: str, subject: str) -> bool:
@@ -433,6 +562,11 @@ def _opposite(statement: str, their: str, subject: str) -> bool:
             part, their_part = _named_in_the_heading(denying), _named_in_the_heading(stating)
             if part and their_part and not part & their_part:
                 continue
+            # A part's own denial against a statement about other parts (LF.1680): "public/index.php: ... No business
+            # logic" against "The `Store` class is the primary unit of testing for business logic".
+            others = _parts_named(stating) if part and not their_part else set()
+            if others and not part & others and not any(mentions(stating, name) for name in part):
+                continue
             return True
     return False
 
@@ -442,9 +576,14 @@ def _opposite(statement: str, their: str, subject: str) -> bool:
 _A_PLAIN_WORD = re.compile(r"[a-z]+")
 
 
+#: A phrase whose second word is an act or an event names what happens, not a part of the product: "task added",
+#: "exception raised", "task appears" (LF.1680).
+_AN_EVENT_PHRASE = re.compile(r"[a-z-]+ (?:(?![a-z]*eed$)[a-z]{3,}ed|appears?|occurs?|happens?|exists?)")
+
+
 def _subjects(statement: str, sections: list[str]) -> list[str]:
     return sorted(subject for subject in identifiers(statement) | phrases(statement, section_names=sections)
-                  if not _A_PLAIN_WORD.fullmatch(subject))
+                  if not _A_PLAIN_WORD.fullmatch(subject) and not _AN_EVENT_PHRASE.fullmatch(subject))
 
 
 def opposite_statements(

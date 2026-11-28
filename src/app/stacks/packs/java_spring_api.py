@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.stacks import ReleaseFamily, ReleaseLine
-from app.stacks.packs._service import service_pack
+from app.stacks.packs._service import runs_what_it_built, service_pack
 from app.stacks.packs import _sandbox as sandbox
 
 JAVA_VERSION = "21"
@@ -523,7 +523,10 @@ PACK = service_pack(
     # build or test that needs it, not by an install a compile error stopped early.
     fetches_while_building=True,
     unit_pattern="*Test.java",
-    start="mvn -q -B -Dmaven.test.skip=true package && exec java -jar target/app.jar",
+    # The jar is removed first, so a start never runs one an earlier build left (a `<finalName>` dropped between the
+    # rounds that hold it makes the build write another name).
+    start=runs_what_it_built("mvn -q -B -Dmaven.test.skip=true package", "target/app.jar", "java -jar target/app.jar",
+                             where="the jar name is pom.xml's <finalName>app</finalName>"),
     server_timeout_ms=300_000,
     smoke_unit=(SMOKE_UNIT_PATH, SMOKE_UNIT),
     guide=GUIDE,

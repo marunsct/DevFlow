@@ -6,7 +6,7 @@ import re
 
 from app.stacks import ReleaseFamily
 from app.stacks.packs import _javascript as js
-from app.stacks.packs._service import service_pack
+from app.stacks.packs._service import runs_what_it_built, service_pack
 from app.stacks.packs import _sandbox as sandbox
 
 UNIT_SCRIPT = "jest --ci --forceExit --reporters=default --reporters=jest-junit"
@@ -200,7 +200,10 @@ PACK = service_pack(
     unit_report="test-results/unit.xml",
     unit_dir="test",
     unit_pattern="*.spec.ts",
-    start="npm run build && exec node dist/main.js",
+    # The build's output is cleared first, so a start never runs what an earlier build left in `dist/` (an entry file
+    # renamed, or an `outDir` or `rootDir` changed, makes `tsc` write elsewhere and leave the old `dist/main.js`).
+    start=runs_what_it_built("npm run build", "dist/main.js", "node dist/main.js", clears="dist",
+                             where="the entry file is src/main.ts, built into dist/ by tsconfig.build.json"),
     server_timeout_ms=120_000,
     smoke_unit=("test/scaffold-smoke.spec.ts", SMOKE_UNIT),
     guide=GUIDE,

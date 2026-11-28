@@ -202,6 +202,22 @@ cd "$(dirname "$0")" && %s
 """
 
 
+def runs_what_it_built(build: str, output: str, run: str, *, clears: str = "", where: str = "") -> str:
+    """A start command that runs only what `build` has just made at the fixed path `output`.
+
+    `clears` (default `output`: a directory holding it, where the build may skip writing into one it finds) is removed
+    before the build, so an output an earlier build left is never run: measured on a Rust run, a renamed package made
+    the build write another file and the start ran the one an earlier build had left, every request answered by code
+    the sources no longer held, and the smoke, the suite, every fixer and the hidden tests measured it. A build that
+    finishes without writing `output` stops the start with that reason, `where` saying what decides the path. One line,
+    no backtick and no backslash: it is the kept `start.sh` and the suite's server command."""
+    gone = clears or output
+    why = f"start.sh: the build finished without writing {output}, the file this start runs" + (
+        f"; {where}" if where else "")
+    return (f"rm -rf {gone} && {build} && {{ [ -f {output} ] || {{ echo \"{why}\" >&2; exit 1; }}; }} "
+            f"&& exec {run}")
+
+
 def service_pack(
     *,
     name: str,

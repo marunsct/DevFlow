@@ -97,11 +97,15 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock* ./
 RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo fetch && rm -r src
 COPY . .
-RUN cargo build --release
+# The binary this build made, whatever the manifest now calls the package: cargo names it in its build messages.
+RUN cargo build --release --message-format=json-render-diagnostics > /tmp/build.json \\
+ && built="$(grep -o '"executable":"[^"]*"' /tmp/build.json | cut -d '"' -f 4 | head -n 1)" \\
+ && { [ -n "$built" ] || { echo "cargo built no binary: src/main.rs starts the service" >&2; exit 1; }; } \\
+ && cp "$built" /service
 
 FROM debian:trixie-slim
 ENV HOST=0.0.0.0 PORT=3000 DATA_DIR=/data
-COPY --from=build /src/target/release/{{package}} /usr/local/bin/service
+COPY --from=build /service /usr/local/bin/service
 RUN useradd --create-home --uid 10001 app && mkdir -p /data && chown app:app /data
 USER app
 EXPOSE 3000

@@ -194,6 +194,14 @@ def _applies(root: str | Path, patch: str, *, check_only: bool) -> bool:
         file.unlink(missing_ok=True)
 
 
+def held_for(root: str | Path, defect: Any) -> bool:
+    """Whether a kept candidate waits to be replayed for `defect`; False when off. Never raises."""
+    try:
+        return enabled() and bool((_read(root).get(defect_key(defect)) or {}).get("candidates"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def replayed(root: str | Path, defect: Any, stage_name: str) -> Any | None:
     """The fix stage's answer for `defect` put together from its kept candidates and applied; None when there is none.
 
@@ -240,4 +248,4 @@ def replayed(root: str | Path, defect: Any, stage_name: str) -> Any | None:
         return None
 
 
-__all__ = ["MOST_KEPT", "ON_BY_DEFAULT", "defect_key", "enabled", "keep", "keep_from_the_tree", "replayed"]
+__all__ = ["MOST_KEPT", "ON_BY_DEFAULT", "defect_key", "enabled", "held_for", "keep", "keep_from_the_tree", "replayed"]

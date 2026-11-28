@@ -215,6 +215,19 @@ def _criteria_named(text: str) -> set[str]:
     return set(_A_CRITERION.findall(text))
 
 
+def diagnosed_since_the_last_failure(root: str | Path | None, defect: Any) -> bool:
+    """Whether the journal holds a diagnosis of this defect's cause made after its last failed fix. Never raises."""
+    try:
+        for entry in reversed(_entries(root, defect)):
+            if "hypothesis" in entry:
+                return True
+            if _failed(entry):
+                return False
+    except Exception:  # noqa: BLE001
+        pass
+    return False
+
+
 def needs_a_diagnosis(root: str | Path | None, defect: Any) -> bool:
     """Whether the cause has failed `DIAGNOSE_AFTER` times with no diagnosis since its last failure."""
     entries = _entries(root, defect)
@@ -307,7 +320,7 @@ def diagnosed(root: str | Path | None, defect: Any, failure: str, model: Any, *,
 
 __all__ = [
     "DIAGNOSE_AFTER", "DIAGNOSIS", "FILE", "HEADING", "LEAD_HEADING", "ON_BY_DEFAULT", "add_hypothesis",
-    "calls_on_the_problem", "diagnosed",
+    "calls_on_the_problem", "diagnosed", "diagnosed_since_the_last_failure",
     "diagnosis_enabled", "failed_fixes_in_the_run", "failures_on", "for_a_replan", "key_of", "needs_a_diagnosis",
     "problem_of", "record", "tried_before",
 ]

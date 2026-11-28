@@ -209,7 +209,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
     # The order the product's files are first written in: what each is shown of the files it depends on.
     "Drafting order": ("DRAFTING_IN_WAVES",),
     # How a cause the fixes keep missing is worked: one diagnosis call before its third fix (deep review 1.4).
-    "Recurring causes": ("DIAGNOSE_A_RECURRING_CAUSE",),
+    # A defect two fixes failed is sent a third fixer only with something new in hand (deep review 2026-11-29 item 2).
+    "Recurring causes": ("DIAGNOSE_A_RECURRING_CAUSE", "THIRD_ATTEMPT_NEEDS_SOMETHING_NEW"),
     # A stuck fixer is shown what others found for its error, looked up by the harness (plan WL.4): off until measured.
     # The web tools offered to the stages that read documentation (plan WL.3). Each run's "Internet lookups" choice
     # sets both for that run (`app.internet_lookups`).

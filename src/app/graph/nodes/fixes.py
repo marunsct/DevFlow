@@ -674,6 +674,15 @@ def _fix_one(state: Any, config: RunnableConfig, defect_index: int, ctx: GraphCo
             sprint=state.get("current_sprint_index", 0), detail=spent_out,
         )
         return {"defect_cursor": defect_index + 1}
+    # Two fixes failed and nothing is new since the last one: no third fixer (`THIRD_ATTEMPT_NEEDS_SOMETHING_NEW`).
+    from app.graph import third_attempt
+
+    nothing_new = "" if state.get("pending_inner_thread_id") else third_attempt.held(
+        state["repository"].root_path, cycle, defect_index)
+    if nothing_new:
+        return third_attempt.left_open(state, cycle, defect_index, stage_name, nothing_new)
+    if not state.get("pending_inner_thread_id"):
+        third_attempt.sent(state["repository"].root_path, cycle, defect_index)
     # A mutation finding whose file's last two fixes this sprint broke the same thing is a completion gap (LF.1622).
     from app.graph import what_a_revert_broke
 
@@ -1085,6 +1094,14 @@ def _the_next_fix_batch(state: Any, config: RunnableConfig, ctx: GraphContext) -
                 index=index, sprint=state.get("current_sprint_index", 0), detail=spent_out,
             )
             return _with_tried(state, {}, name(index))
+    # Two fixes failed and nothing is new since the last one: no third fixer (`THIRD_ATTEMPT_NEEDS_SOMETHING_NEW`).
+    from app.graph import third_attempt
+
+    for index in list(candidates):
+        nothing_new = third_attempt.held(state["repository"].root_path, cycle, index)
+        if nothing_new:
+            return _with_tried(state, third_attempt.left_open(state, cycle, index, name(index), nothing_new),
+                               name(index))
     if not candidates:
         return {"stage": "test_and_triage", "defect_cursor": 0, "fixes_tried": [], "fixes_one_at_a_time": []}
     for index in candidates:
@@ -1126,6 +1143,8 @@ def _the_next_fix_batch(state: Any, config: RunnableConfig, ctx: GraphContext) -
     for index in chosen:
         # Where each defect's tests fail as its batch finds them (LF.1272).
         judged_fixes.remember_before(state["repository"].root_path, name(index), cycle.defects[index])
+    for index in chosen:
+        third_attempt.sent(state["repository"].root_path, cycle, index)
     logger.info("Fixing %d defects side by side: %s", len(chosen), ", ".join(map(name, chosen)))
     return {"stage": "defect_fix_parallel", "fix_batch": chosen, "fix_base_commit": base,
             "fix_batch_started": defect_budget.now()}

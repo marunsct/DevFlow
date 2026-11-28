@@ -101,6 +101,7 @@ SWITCHES: dict[str, str] = {
     "USES_NAMED_AT_THE_WRITE": "app.tools.uses_named_at_the_write",
     "REVIEWS_HOLD_THE_CHANGE_AND_ITS_USES": "app.agents.reviews_hold_the_change",
     "CANDIDATE_FIXES_WHEN_STUCK": "app.graph.candidate_fixes_when_stuck",
+    "THIRD_ATTEMPT_NEEDS_SOMETHING_NEW": "app.graph.third_attempt",
     "TESTS_REACHED_FIRST": "app.graph.tests_reached_first",
     "RANGES_CHOSEN_BEFORE_A_READING_STAGE": "app.agents.ranges_chosen_first",
     "FIX_STAGES_STUB_OLD_READS": "app.agents.old_reads_stubbed",

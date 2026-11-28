@@ -143,6 +143,53 @@ def in_flight_on(server: str) -> int:
     return sum(1 for name in in_flight() if name.partition("__")[2].startswith(f"{key}__"))
 
 
+def in_flight_by_run(server: str | None = None) -> dict[str, int]:
+    """The model calls in flight now, by run, on `server` (its address), or on every server when None; a call no run
+    claims is counted under `UNCLAIMED`."""
+    key = _server_key(server) if server is not None else ""
+    counts: dict[str, int] = {}
+    for name in in_flight():
+        run, _, rest = name.partition("__")
+        if key and not rest.startswith(f"{key}__"):
+            continue
+        run = UNCLAIMED if run in ("", "none") else run
+        counts[run] = counts.get(run, 0) + 1
+    return counts
+
+
+def other_live_runs(run: str) -> int:
+    """How many runs besides `run` are executing now, from the run store; 0 outside a run or when it cannot be read.
+
+    A live run between two model calls - measuring its product, say - has no marker in flight, and is live all the
+    same: the slots it will ask for next are its own."""
+    if not run:
+        return 0
+    try:
+        from app.server.run_store import RunStore
+
+        return max(0, int(RunStore.shared().count_in_flight(excluding=run)))
+    except Exception:  # noqa: BLE001 - only the runs with a call in flight are seen
+        return 0
+
+
+def room_on(server: str | None, slots: int, run: str, cap: int, others_live: int = 0) -> int:
+    """The requests `run` may add on `server` now without taking another live run's share of it.
+
+    The server's `slots` (behind a balancer, the sum over its endpoints), less every call in flight on it, less what
+    each other live run is not using now of its share: its cap (`cap`, one run's wave), never more than the slots
+    divided among the live runs. A live run with nothing in flight (`others_live` counts them all) is held its whole
+    share, so a run between two calls finds its slots free when it asks again. Never below 0."""
+    by_run = in_flight_by_run(server)
+    busy = sum(by_run.values())
+    others = {name: count for name, count in by_run.items() if name not in (run, UNCLAIMED)}
+    live = max(len(others), int(others_live or 0))
+    if not live:
+        return max(0, int(slots) - busy)
+    share = max(1, min(int(cap), int(slots) // (live + 1)))
+    unused = sum(max(0, share - count) for count in others.values()) + share * (live - len(others))
+    return max(0, int(slots) - busy - unused)
+
+
 def _tell_the_run(run: str, stage: str, text: str) -> None:
     try:
         from app.server.agent_stream import AgentActivityStream

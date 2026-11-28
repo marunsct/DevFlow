@@ -10,8 +10,9 @@ suite only after, and reverted when it broke a test that passed, with the other 
 With the switch on, from a defect's second failed attempt:
 
 - **as many candidates as the model server has room for now**, at most `MOST_CANDIDATES`: the slots the server serves
-  at once (`workflow.concurrent_requests`) less the model calls in flight on it (`call_gate.in_flight`), each candidate
-  taking one call per file; fewer than `LEAST_CANDIDATES` fit and the harness asks as before;
+  at once (`server_profile`) less the model calls in flight on it, less the share each other live run is not using
+  now (`idle_slots`, `call_gate.room_on`), each candidate taking one call per file; fewer than `LEAST_CANDIDATES` fit
+  and the harness asks as before;
 - **each with its own seed** where the server takes one (an OpenAI-compatible self-hosted server), so the candidates
   differ by more than the server's sampling;
 - **each kept only when it passes the defect's own tests and the regression set**: written into the workspace from
@@ -52,12 +53,24 @@ def enabled() -> bool:
 
 
 def idle_slots() -> int:
-    """The model server's requests it can serve at once less the model calls in flight on it now; 0 when unknown."""
+    """The requests this run may add on the model server now without taking another live run's share; 0 when unknown.
+
+    The server's slots (`server_profile`; behind a balancer, the sum over its endpoints) less the calls in flight,
+    less what each other live run is not using of its share (`call_gate.room_on`). Measured before it: the room was
+    this run's own cap (2) less every run's calls in flight, so with a second run live - a call in flight 80% of the
+    time - it was 1, and the switch fired in none of 18 runs while 2 of a 4-slot server sat idle. Calls are counted on
+    every server, the safe side: an address written two ways must not hide a call. A server that reports no slots:
+    this run's cap less its own calls in flight, the share it may always use."""
     try:
         from app.graph.workflow import concurrent_requests
-        from app.models.call_gate import in_flight
+        from app.models import call_gate, server_profile
 
-        return max(0, concurrent_requests() - len(in_flight()))
+        run, _ = call_gate._this_run()
+        cap = concurrent_requests()
+        slots = getattr(server_profile.current(), "slots", None)
+        if not isinstance(slots, int) or slots < 1:
+            return max(0, cap - call_gate.in_flight_by_run().get(run or call_gate.UNCLAIMED, 0))
+        return call_gate.room_on(None, slots, run, cap, call_gate.other_live_runs(run))
     except Exception:  # noqa: BLE001 - no room known is no room
         return 0
 

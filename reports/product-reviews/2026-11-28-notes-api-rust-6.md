@@ -16,12 +16,12 @@ execution, a second run live beside it. 05:55 to 07:31 JST. Mixed versions: depl
 | Model | 219 calls, 429k output tokens (50% reasoning), 7.05M input (66% from cache) |
 
 ## What went wrong or cost time
-- The release ships `tests/integration_test.rs`, which does not parse: the testing builder's writes were refused
-  three times for unbalanced brackets and a broken file remains. The release says so, and still reads "delivered".
+- Correction (11-29): the release gap saying `tests/integration_test.rs` does not parse was false. cargo built and
+  ran the file; a bracket count read the `'` of a lifetime as an opening quote and overruled the grammar check
+  (fixed by LF.1685). Three earlier writes of that file were refused for unbalanced brackets.
 - Before the dependency fix, a stage spent about 9 minutes on build commands that could not fetch a crate
   (LF.1650-1652).
 - The toolchain's Rust 1.85 is past its end of support.
 
 ## To add or improve
-1. A test file that does not parse should be removed or repaired before the release, not listed as a gap.
-2. Move the Rust toolchain to a supported line (an image change).
+1. Move the Rust toolchain to a supported line (an image change).

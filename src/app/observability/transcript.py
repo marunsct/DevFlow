@@ -722,7 +722,9 @@ def build_transcript_callback(run_id: str | None, stage: str) -> Any:
                                 for c in (getattr(message, "invalid_tool_calls", None) or [])
                                 if isinstance(c, dict)
                             ],
-                            usage=getattr(message, "usage_metadata", None),
+                            # A salvaged reply's both calls, as spent (LF.1700); its own usage is the request held.
+                            usage=((getattr(message, "response_metadata", None) or {}).get("harness_salvage_spent")
+                                   or getattr(message, "usage_metadata", None)),
                             # Which model answered: a run's judgement calls may go to another provider than its
                             # default, and a total rebuilt from the transcript prices each call by it (LF.1115).
                             answered_by=str((getattr(response, "llm_output", None) or {}).get("model_name")

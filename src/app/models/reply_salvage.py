@@ -67,6 +67,9 @@ PROBE_REPLY_TOKENS = 256
 PROBE_MOST_REASONING_CHARACTERS = 400
 #: Where a reply salvaged says so, on its response metadata and in the transcript.
 SALVAGED = "harness_salvaged"
+#: Where a salvaged reply keeps the tokens both its calls spent, for the transcript and the cost records (LF.1700): its
+#: usage is the request and answer its conversation holds (`held_usage`).
+SPENT = "harness_salvage_spent"
 #: The mark on a reply whose salvage reasoned to the cap again: counted as lost to reasoning.
 FAILED = "failed"
 #: The key a model's measurement is kept under in its fitness file.
@@ -638,8 +641,10 @@ def _with_the_salvage(original: Any, fresh: Any, kind: str) -> Any:
     old, new = original.generations[0].message, fresh.generations[0].message
     new.additional_kwargs = {**(old.additional_kwargs or {}), **(new.additional_kwargs or {})}
     new.response_metadata = {**(new.response_metadata or {}), SALVAGED: kind,
-                             "reasoning_chars": (old.response_metadata or {}).get("reasoning_chars", 0)}
-    new.usage_metadata = _summed(old.usage_metadata, new.usage_metadata)
+                             "reasoning_chars": (old.response_metadata or {}).get("reasoning_chars", 0),
+                             SPENT: _summed(old.usage_metadata, new.usage_metadata)}
+    # The reply as the conversation holds it (LF.1700): the request it answered and the answer kept, not both calls.
+    new.usage_metadata = held_usage(old.usage_metadata, new.usage_metadata)
     fresh.generations[0].generation_info = {**(fresh.generations[0].generation_info or {}), SALVAGED: kind}
     logger.info("A reply cut off while reasoning was salvaged from its own reasoning")
     return fresh
@@ -676,6 +681,28 @@ def _summed(one: Any, two: Any) -> Any:
         return two
 
 
-__all__ = ["ENOUGH", "MOST_CONTINUATIONS", "MOST_REASONING_CHARACTERS", "ON_BY_DEFAULT", "RECORD_KEY", "SALVAGED",
-           "SHAPES", "Support", "before_the_repetition", "begun_reply", "describe", "enabled", "forget", "keep", "measure", "measure_if_new",
+def held_usage(cut: Any, answer: Any) -> Any:
+    """A salvaged reply's usage as its conversation holds it: the cut-off call's input - the request the conversation
+    sent - and the answer's output; the answer's own usage when the cut-off call reported none. Never raises.
+
+    The salvage's own call was sent the request again with the kept reasoning after it, which no later request carries
+    (`_without_the_reasoning_it_was_given`), so its input is not the conversation's. Measured on one run: the two calls
+    summed read as 88,548-119,319 input tokens of requests that held 41,000-53,000, and every summary trigger that
+    reads the last reply's usage - LF.1606's past the measured opening, the request-fit guard, the summariser's own
+    reported-tokens trigger - summarised the stage at the next call: 5 of a re-planning lead's 8 summaries."""
+    if not answer:
+        return answer
+    try:
+        reported = int((cut or {}).get("input_tokens") or 0)
+        if reported <= 0:
+            return answer
+        output = int(answer.get("output_tokens") or 0)
+        return {**answer, "input_tokens": reported, "output_tokens": output, "total_tokens": reported + output}
+    except Exception:  # noqa: BLE001
+        return answer
+
+
+
+__all__ = ["ENOUGH", "MOST_CONTINUATIONS", "MOST_REASONING_CHARACTERS", "ON_BY_DEFAULT", "RECORD_KEY", "SALVAGED", "SPENT",
+           "SHAPES", "Support", "before_the_repetition", "begun_reply", "describe", "enabled", "forget", "held_usage", "keep", "measure", "measure_if_new",
            "recorded", "remember_reasoning", "repeating", "salvaged", "served_name"]

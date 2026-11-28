@@ -384,7 +384,10 @@ class CostTrackingCallbackHandler(BaseCallbackHandler):
         found = False
         for generations in response.generations:
             for generation in generations:
-                metadata = getattr(getattr(generation, "message", None), "usage_metadata", None)
+                message = getattr(generation, "message", None)
+                # A salvaged reply's both calls, as spent (LF.1700); its own usage is the request its conversation holds.
+                metadata = ((getattr(message, "response_metadata", None) or {}).get("harness_salvage_spent")
+                            or getattr(message, "usage_metadata", None))
                 if not metadata:
                     continue
                 found = True

@@ -522,11 +522,16 @@ def structural_problem(relative_path: str, content: str) -> str | None:
     # A language with a parser of its own here is read by that - a grammar
     # sees the missing comma a bracket count cannot. See `grammar_parse` for
     # which languages those are, and why the rest stay with the count below.
-    from app.analysis.grammar_parse import parse_problem
+    from app.analysis.grammar_parse import is_certain, parse_problem
 
     parsed = parse_problem(relative_path, content)
     if parsed:
         return parsed
+    if is_certain(relative_path):
+        # The grammar read it and found nothing: the count, which is cruder, does not overrule it. Measured on a Rust
+        # release: `body: &'static str` read as a quote opened at the lifetime, so the count called a test file the
+        # compiler had just built (and the grammar parsed) one whose '(' is never closed.
+        return None
 
     if suffix not in _BRACED:
         return None

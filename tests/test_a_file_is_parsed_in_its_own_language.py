@@ -71,6 +71,21 @@ def test_a_sound_file_is_left_alone(name: str) -> None:
     assert parse_problem(name, SOUND[name]) is None
 
 
+def test_a_file_its_grammar_reads_is_not_called_unbalanced_by_the_count() -> None:
+    """A Rust release listed a test file the compiler had built as one that "does not parse": the bracket count read
+    the lifetime in `&'static str` as a quote opened, and its '(' as never closed. The grammar read it clean."""
+    test_file = (
+        "fn post_json(uri: &str, body: &'static str) -> Request<Body> {\n"
+        "    Request::post(uri)\n"
+        "        .header(\"content-type\", \"application/json\")\n"
+        "        .body(Body::from(body))\n"
+        "        .unwrap()\n"
+        "}\n"
+    )
+
+    assert structural_problem("notes-api/tests/integration_test.rs", test_file) is None
+
+
 @pytest.mark.parametrize("name", sorted(BROKEN))
 def test_the_write_is_refused(tmp_path: Path, name: str) -> None:
     with pytest.raises(RepositoryToolError) as refused:

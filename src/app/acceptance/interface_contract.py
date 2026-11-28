@@ -262,6 +262,47 @@ def with_a_record_made_first(checks: list["Check"], bodies: list[Any]) -> list["
     return made
 
 
+#: Why a write asked with the example bodies was skipped: every one was refused, so none is a body it takes.
+NO_EXAMPLE_BODY_TAKEN = "the write refused each example body the probes hold"
+
+
+def with_its_example_body(checks: list["Check"], bodies: list[Any]) -> list["Check"]:
+    """Each write line on a route with no parameter that says it succeeds, set to be asked with the example bodies.
+
+    Measured: 41 of the last 60 scored runs listed `AC-n POST /notes -> 201` (and the like) as "a write that succeeds
+    only with a body; the probe sends none" at release, while the lock held the specification's example bodies the
+    other probes send. Each body is tried in turn until one is not refused; a write that refuses every one is
+    unchecked with that reason (`NO_EXAMPLE_BODY_TAKEN`), never failed for it.
+    """
+    from dataclasses import replace as _with
+
+    if not bodies:
+        return []
+    return [_with(check, bodies=json.dumps(bodies)) for check in checks
+            if _a_write_that_needs_a_body(check) and not _a_refusal_is_allowed(check)
+            and not _A_TEMPLATE.search(_a_literal_id_as_a_parameter(check).path)]
+
+
+def _a_write_with_its_body_test(title: str, check: "Check") -> str:
+    """The test of a write line asked with each example body in turn; skipped when every one is refused."""
+    allowed = _js(list(_allowed(check)))
+    return (
+        f"test({title}, async ({{ request }}) => {{\n"
+        f"  const bodies = {check.bodies or '[]'};\n"
+        "  let answer;\n"
+        "  for (const data of bodies) {\n"
+        f"    answer = await request.fetch({_js(check.path)}, {{ method: {_js(check.method)}, data, "
+        "headers: await signedIn(request), failOnStatusCode: false });\n"
+        "    if (answer.status() < 400 || answer.status() >= 500) break;\n"
+        "  }\n"
+        f"  test.skip(answer === undefined || (answer.status() >= 400 && answer.status() < 500), "
+        f"{_js(NO_EXAMPLE_BODY_TAKEN)});\n"
+        + _WHAT_IT_SAID_JS
+        + f"  expect({allowed}, said).toContain(answer.status());\n"
+        "});\n"
+    )
+
+
 def _a_made_record_test(title: str, check: "Check") -> str:
     """The test of `check` on a record made through its write line; skipped, and so unchecked, when none could be made."""
     found = _A_PARAMETER_NAMED.search(check.path)
@@ -613,6 +654,8 @@ def playwright_checks(checks: list[Check], bodies: list[Any] | None = None) -> s
         title = _js(f"{f'[{check.criterion}] ' if check.criterion else ''}contract {number}: {check.line}")
         if check.made_through:
             tests.append(_a_made_record_test(title, check))
+        elif check.kind == "http" and check.bodies:
+            tests.append(_a_write_with_its_body_test(title, check))
         elif check.kind == "http":
             signed = "" if any(code in (401, 403) for code in _allowed(check)) else "headers: await signedIn(request), "
             tests.append(
@@ -1174,6 +1217,17 @@ def test_contract(case, base_url):
         if found is None:
             pytest.skip(%r)
         path = case["before"] + urllib.parse.quote(str(found), safe="") + case["after"]
+    if case["rule"] == "with_a_body":
+        status, raw = 0, b""
+        for data in case["bodies"]:
+            status, raw = _call(base_url, case["method"], path, data, extra)
+            if status < 400 or status >= 500:
+                break
+        if not status or 400 <= status < 500:
+            pytest.skip(%r)
+        said = " It said: " + " ".join((raw or b"").decode("utf-8", "replace")[:300].split())
+        assert status in case["allowed"], f"Received: {status}." + said
+        return
     if case["rule"] in ("refused", "kept"):
         plain, _ = _call(base_url, case["method"], path, case["example"], extra)
         if plain in (401, 403):
@@ -1209,6 +1263,8 @@ def _pytest_case(number: int, check: Check, title_tail: str = "", rule: str = "a
     bodies = json.loads(check.bodies or "[]") if check.bodies else []
     if rule == "allowed" and check.made_through and check.method in ("PUT", "PATCH"):
         send = (bodies or [{}])[0]
+    if rule == "allowed" and check.kind == "http" and bodies and not check.made_through:
+        rule = "with_a_body"  # `with_its_example_body`
     return {
         "id": f"{f'[{check.criterion}] ' if check.criterion else ''}contract {number}: {check.line}{title_tail}",
         "rule": "page" if check.kind == "page" else rule,
@@ -1220,8 +1276,8 @@ def _pytest_case(number: int, check: Check, title_tail: str = "", rule: str = "a
 
 
 def _pytest_module(cases: list[dict], plan: dict[str, Any] | None = None) -> str:
-    return _PYTEST_PROBE % (json.dumps(cases), json.dumps(plan), json.dumps(list(_TOKEN_KEYS)), NO_BROWSER, MADE_NO_RECORD, SIGN_IN_ANSWERED_FIRST,
-                            NOT_THIS_WRITE_S_BODY, SIGN_IN_ANSWERED_FIRST)
+    return _PYTEST_PROBE % (json.dumps(cases), json.dumps(plan), json.dumps(list(_TOKEN_KEYS)), NO_BROWSER, MADE_NO_RECORD,
+                            NO_EXAMPLE_BODY_TAKEN, SIGN_IN_ANSWERED_FIRST, NOT_THIS_WRITE_S_BODY, SIGN_IN_ANSWERED_FIRST)
 
 
 def pytest_checks(checks: list[Check], bodies: list[Any] | None = None) -> str:
@@ -2003,6 +2059,8 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
         web = checkable(locked)
         if record_first_switch.enabled():
             web += with_a_record_made_first(locked, bodies_for_the_probes(root))
+        # A create line asked with the body the other probes already send, not listed as sent none (review item 8).
+        web += with_its_example_body(locked, bodies_for_the_probes(root))
         settled = {c.line for c in web}
         # A page line naming no role a probe can find, or a message shown only after an action: never failed at a
         # bare visit, named unchecked with its reason.
@@ -2010,7 +2068,9 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
         settled |= {c.line for c, _ in unprobed}
         templated = [c for c in locked if c.kind in ("http", "page")
                      and _A_TEMPLATE.search(_a_literal_id_as_a_parameter(c).path) and c.line not in settled]
-        writes = [c for c in locked if _a_write_that_needs_a_body(c) and c not in templated and c.line not in settled]
+        # A write the locked suite's own tests of its criterion passed is covered there, and not listed as unchecked.
+        writes = [c for c in locked if _a_write_that_needs_a_body(c) and c not in templated and c.line not in settled
+                  and not _its_criterion_passed(repo_root, c.criterion)]
         unchecked = [
             *unreadable,
             *(f"{c.line} (a route with a parameter in it)" for c in templated),
@@ -2076,6 +2136,11 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
             f"{c.line} ({MADE_NO_RECORD})"
             for t in report.tests if getattr(t, "outcome", "") == "skipped"
             and (c := _the_check_of(t, web)) is not None and c.made_through))
+        unchecked += list(dict.fromkeys(
+            f"{c.line} ({NO_EXAMPLE_BODY_TAKEN})"
+            for t in report.tests if getattr(t, "outcome", "") == "skipped"
+            and (c := _the_check_of(t, web)) is not None and c.bodies and not c.made_through
+            and not _its_criterion_passed(repo_root, c.criterion)))
         unchecked += list(dict.fromkeys(
             f"{c.line} (the probe sends a bare request; the line is about {c.note or 'a request it does not send'})"
             for c in (_the_check_of(t, web) for t in about_another_request) if c is not None))

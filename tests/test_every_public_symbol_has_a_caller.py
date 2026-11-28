@@ -57,9 +57,11 @@ SRC = Path(__file__).resolve().parent.parent / "src" / "app"
 
 # Modules outside `src/app` that legitimately reference `app.*` symbols. The test
 # walks only `src/app`, so a reference from here is real but invisible to it.
-# `evaluation/evaluate.py` imports the evaluators by name and drives them.
+# `evaluation/evaluate.py` imports the evaluators by name and drives them;
+# `scripts/bench/mutate.py` prints a mutation score with the base it rests on.
 EXTERNAL_REFERENCERS = {
     "evaluation/evaluate.py",
+    "scripts/bench/mutate.py",
 }
 
 # Public symbols with no caller, recorded rather than fixed. Empty since the

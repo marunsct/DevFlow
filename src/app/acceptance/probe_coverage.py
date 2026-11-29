@@ -72,6 +72,8 @@ def reason_a_line_is_not_probed(check: Any) -> str:
         return "page line"
     if kind == "command":
         return "command line"
+    if kind == "call":
+        return "call line"
     return "a route with a parameter or a write that needs a body, and the line allows no refusal"
 
 

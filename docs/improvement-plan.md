@@ -102,11 +102,6 @@ Sources: `reports/product-reviews/` of those days and `reports/audits/2026-11-29
 each claim first and drops one the evidence does not support. A finished row leaves this table.
 | Item | From | Build group |
 |---|---|---|
-| OR.4 A contract form for library calls, so a library's interface lines are checked | textkit-lib 10 | B checks |
-| OR.5 A library's readme check asks how to use it, not how to start it | textkit-lib 11 | B checks |
-| OR.6 Split or refuse an interface line naming several controls when the contract is written | web-todo-react 11 | B checks |
-| OR.7 The inner-control probe also sees controls that appear after the page loads | web-todo 8 | B checks |
-| OR.8 Judge equivalent mutations of one repeated setting together | tasks-api 26 | B checks |
 | OR.14 Deep review I (one declaration per switch) | deep review | alone, after A-D merge |
 
 ### 3.1 Internet lookups (Appendix 10, WL). WL.1, WL.2 and WL.4's trigger T1 are built.

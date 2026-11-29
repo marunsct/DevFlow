@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 11-29 14:30 JST (written by `loop.sh state`). Harness 5622e026 committed; 60dda0dc deployed (not the same).
-**Live, and stopped in the last day:** run-50f90464 running at test_and_triage; run-f1e41abf running at acceptance_author_1
-**Last scored:** run-3dc0bf80 wordstats-cli 8/8 (completed, mixed, 53 active min, handoff 1.0; scored 11-29 13:43 JST); run-f7a1eebb notes-api-go 9/9 (completed, mixed, 55 active min, handoff 1.0; scored 11-29 13:41 JST); run-c19ff62c fullstack-bookmarks 8/8 (completed, 81 active min, handoff 0.875; scored 11-29 12:43 JST).
+**As of:** 11-29 16:25 JST (written by `loop.sh state`). Harness 7e9f4968 committed; 60dda0dc deployed (not the same).
+**Live, and stopped in the last day:** run-4d9eae68 running at tools_models; run-f1e41abf running at acceptance_author_1
+**Last scored:** run-50f90464 notes-api-rust 9/9 (completed, handoff 1.0; scored 11-29 16:25 JST); run-3dc0bf80 wordstats-cli 8/8 (completed, mixed, 53 active min, handoff 1.0; scored 11-29 13:43 JST); run-f7a1eebb notes-api-go 9/9 (completed, mixed, 55 active min, handoff 1.0; scored 11-29 13:41 JST).
 <!-- /state:generated -->
 
 ## Live now

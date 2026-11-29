@@ -36,7 +36,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from app.acceptance import what_went_wrong
+from app.acceptance import contract_calls, what_went_wrong
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +92,10 @@ _ELEMENT_ROLES = {"input": "textbox", "textarea": "textbox", "select": "combobox
 _ROLES_SHOWN_AFTER_AN_ACTION = frozenset({"alert", "status"})
 
 
+#: Why a page line naming its control by a word that is no ARIA role is never probed.
+NAMES_NO_ROLE = "names no role a probe can find"
+
+
 def why_a_bare_visit_cannot_check(check: "Check") -> str:
     """Why a page line is never probed at a bare visit, or "" when it is.
 
@@ -103,7 +107,7 @@ def why_a_bare_visit_cannot_check(check: "Check") -> str:
         return ""
     role = _ELEMENT_ROLES.get(check.role, check.role)
     if role not in _ARIA_ROLES:
-        return "names no role a probe can find"
+        return NAMES_NO_ROLE
     if role in _ROLES_SHOWN_AFTER_AN_ACTION:
         return "a message shown after an action; a bare visit cannot provoke it"
     return ""
@@ -495,6 +499,13 @@ class Check:
     emptied: str = ""
     #: With `emptied`: the value sent is only spaces, not "" (HR2.PR.8: 12 of 49 products took a title of "   ").
     blank: bool = False
+    #: A library's call line (`kind` "call", `app.acceptance.contract_calls`): the imports written before the call,
+    #: the call, the result it gives as written, and the error it raises; neither a result nor an error asks only that
+    #: it works.
+    imports: str = ""
+    call: str = ""
+    returns: str = ""
+    raises: str = ""
 
 
 def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
@@ -525,7 +536,7 @@ def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
             line = _IDS_THAT_ARE_NOT_NUMBERS.sub("", line)
         # A page or command line with no criterion before it: its id was taken off for naming an unrelated criterion
         # (`app.acceptance.contract_ids`). Read with a stand-in id and checked all the same; it charges no criterion.
-        without_its_criterion = bool(re.match(r"(?:page|command)\s", line))
+        without_its_criterion = bool(re.match(r"(?:page|command|call)\s", line))
         if without_its_criterion:
             before = len(checks)
             read, _ = parse([f"AC-0 {line}"])
@@ -561,11 +572,38 @@ def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
         elif match := _COMMAND_WITH_OUTPUT.match(line):
             checks.append(Check(match[1], "command", line, command=match[2], exit_code=int(match[6]),
                                 stdout=match[4] or "", note=(match[5] or "").strip()))
+        elif several := _several_controls(line):
+            checks.extend(several)
         elif (lenient := _lenient_page(line)) is not None:
             checks.append(lenient)
+        elif (called := contract_calls.read(line)) is not None:
+            checks.append(Check(called["criterion"], "call", line, imports=called["imports"], call=called["call"],
+                                returns=called["returns"], raises=called["raises"]))
         else:
             unreadable.append(line)
     return checks, unreadable
+
+
+#: A page line naming several controls: `AC-1 page / textbox "Title" textbox "Description" button "Add"`.
+_SEVERAL_CONTROLS = re.compile(
+    _CRITERION + r"\s+page\s+(/\S*)\s+(?:[\w-]+\s+)*?((?:[a-z][\w-]*\s+\"[^\"]+\"\s*,?\s*(?:and\s+)?){2,})$")
+_ONE_CONTROL = re.compile(r"([a-z][\w-]*)\s+\"([^\"]+)\"")
+
+
+def _several_controls(line: str) -> list[Check]:
+    """One page check per control a line names, each with a line of its own in the page form; [] for any other line.
+
+    Measured on one browser run: four lines named two or three controls each (`page / button "All" button "Active"
+    button "Completed"`), followed none of the forms and went unchecked at release, though the design review had asked
+    for a rewrite. Each control is the line it would have been written as alone; a word that is no role is kept as
+    written, and the release and the design review name it as no probe can find it.
+    """
+    match = _SEVERAL_CONTROLS.match(line)
+    if not match:
+        return []
+    return [Check(match[1], "page", f"{match[1]} page {match[2]} {word} \"{name}\"", path=match[2],
+                  role=_ELEMENT_ROLES.get(word, word), name=name)
+            for word, name in _ONE_CONTROL.findall(match[3])]
 
 
 #: A criterion stating a route and its answer: `POST /items with {"title": ...} answers 201 with the item`.
@@ -2195,6 +2233,11 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
         ) if web else None
         failures, not_run = _the_commands_kept([c for c in locked if c.kind == "command"], root, project_name, run)
         unchecked += not_run
+        # A library's calls, made the way its caller makes them (`contract_calls`).
+        called_otherwise, not_called = contract_calls.kept(
+            [c for c in locked if c.kind == "call"], root, project_name, found[0] if found else None, record, run)
+        failures += called_otherwise
+        unchecked += not_called
     except Exception:  # noqa: BLE001 - the release says nothing it cannot measure
         logger.debug("Could not run the interface contract's checks", exc_info=True)
         return []
@@ -2405,14 +2448,31 @@ def commands_that_differ_only_in_order(text: str) -> list[tuple[str, str]]:
     return pairs[:4]
 
 
-def unread_lines_finding(lines: list[str] | tuple[str, ...]) -> str:
-    """What the architect's review is told about contract lines that follow none of the forms; "" when all are read."""
-    unread = parse(lines)[1]
-    if not unread:
-        return ""
-    return (
-        f"{len(unread)} line(s) of the interface contract follow none of its forms, so nothing can check them: "
-        + "; ".join(f"`{line}`" for line in unread[:8])
-        + (f"; and {len(unread) - 8} more" if len(unread) > 8 else "")
-        + "."
-    )
+def unread_lines_finding(lines: list[str] | tuple[str, ...], *, library: bool = False) -> str:
+    """What the architect's review is told about contract lines nothing can check; "" when every line can be.
+
+    The lines that follow none of the forms - a call line too, unless the product is a library - and the page lines
+    naming a control by a word that is no ARIA role: a line naming several controls is read as one line each, and a
+    part written so (`task-item display "title"`) is refused here, while the specification can still be rewritten,
+    rather than named unchecked at release.
+    """
+    checks, unread = parse(lines)
+    if not library:
+        unread = [*unread, *dict.fromkeys(c.line for c in checks if c.kind == "call")]
+    no_role = list(dict.fromkeys(c.line for c in checks if c.kind == "page" and why_a_bare_visit_cannot_check(c) == NAMES_NO_ROLE))
+    said = []
+    if unread:
+        said.append(
+            f"{len(unread)} line(s) of the interface contract follow none of its forms, so nothing can check them: "
+            + "; ".join(f"`{line}`" for line in unread[:8])
+            + (f"; and {len(unread) - 8} more" if len(unread) > 8 else "")
+            + "."
+        )
+    if no_role:
+        said.append(
+            f"{len(no_role)} page line(s) name a control by a word that is no ARIA role, so no check can find it: "
+            + "; ".join(f"`{line}`" for line in no_role[:8])
+            + (f"; and {len(no_role) - 8} more" if len(no_role) > 8 else "")
+            + "."
+        )
+    return " ".join(said)

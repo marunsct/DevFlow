@@ -198,7 +198,24 @@ def _it_has_configuration(product: Path) -> bool:
     return False
 
 
-def handoff(product: Path) -> dict:
+#: A block of a README that uses a library by a name: imports it, or calls through it (`{name}` is filled in).
+_USES_IT = r"\b(?:import|from|use|require|using)\b[^\n]*\b{name}\b|\b{name}(?:\.|::)\w+\s*\("
+_A_BLOCK = re.compile(r"^```[^\n]*\n(.*?)^```|^(?: {4}|\t)(\S.*)$", re.M | re.S)
+
+
+def _says_how_to_use_a_library(text: str, product: Path, module: str) -> bool:
+    """Whether a block of the README uses the library: imports it by its name or calls through it (OR.5).
+
+    A library is not started. Asked how to start it, one README passed on install commands under "Running it" while
+    another failed for want of the word "run", and neither said how to call the library.
+    """
+    blocks = "\n".join(a or b for a, b in _A_BLOCK.findall(text))
+    names = {module, product.name, product.name.replace("-", "_")} - {""}
+    names |= {p.name for p in product.iterdir() if p.is_dir() and (p / "__init__.py").is_file()} if product.is_dir() else set()
+    return any(re.search(_USES_IT.format(name=re.escape(name.lower())), blocks) for name in names)
+
+
+def handoff(product: Path, kind: str = "", module: str = "") -> dict:
     """Whether a stranger could take the product over, read from its files alone (harness review HR2.PR.10).
 
     Nothing recorded whether a product was usable by someone else; a sweep found 41 runs with no README. Each check is
@@ -212,7 +229,11 @@ def handoff(product: Path) -> dict:
     files = list(_files_of(product))
     checks = {
         "readme": readme is not None,
-        "readme_says_how_to_start": ("```" in text or "    " in text) and bool(re.search(r"\b(start|run|using it|usage|use)\b", text)) if readme else False,
+        # For a library, how to use it: it is not started (OR.5).
+        "readme_says_how_to_start": (
+            _says_how_to_use_a_library(text, product, module) if kind == "library"
+            else ("```" in text or "    " in text) and bool(re.search(r"\b(start|run|using it|usage|use)\b", text))
+        ) if readme else False,
         "readme_says_how_to_test": bool(re.search(r"\btests?\b", text)) if readme else False,
         "readme_names_its_configuration": None if not _it_has_configuration(product) else bool(
             re.search(r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\bPORT\b", readme.read_text(encoding="utf-8", errors="replace"))
@@ -405,7 +426,7 @@ def score(
         result["quality_tests"] = quality
     result["harness"] = harness_verdict(product, status, completion_gaps)
     try:
-        result.update(handoff(product))
+        result.update(handoff(product, kind, str(spec.get("module", ""))))
     except OSError:
         pass
     result.update(brief_pairing(own_brief))

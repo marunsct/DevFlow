@@ -130,6 +130,17 @@ def _a_block_runs_something(text: str, root: Path) -> bool:
                for line in lines)
 
 
+def _shows_how_to_use_it(text: str, *names: str) -> bool:
+    """Whether a block of the README uses the library by one of its names: imports it, or calls through it."""
+    blocks = "\n".join([*_A_FENCED_BLOCK.findall(text), *_AN_INDENTED_LINE.findall(_A_FENCED_BLOCK.sub("", text))])
+    for name in {n for n in names if n}:
+        named = re.escape(name)
+        if re.search(rf"\b(?:import|from|use|require|using|extern\s+crate)\b[^\n]*['\"]?\b{named}\b|\b{named}(?:\.|::)\w+\s*\(",
+                     blocks):
+            return True
+    return False
+
+
 def _shape(path: str) -> str:
     return _A_PARAMETER.sub("{}", path.rstrip("/") or "/")
 
@@ -167,6 +178,15 @@ def what_the_handoff_lacks(repo_root: str | Path) -> list[str]:
         lacks = []
         text = readme.read_text(encoding="utf-8", errors="replace")
         ways = _ways_to_run(root, project, pack)
+        if getattr(pack, "kind", "") == "library":
+            # A library is not started: its user imports it, so its README says how - an example that uses it by name
+            # (OR.5). Measured on one release: the README held only how to install and test it.
+            from app.stacks import python_package_name
+
+            if not _shows_how_to_use_it(text, str((record or {}).get("package") or ""), project,
+                                        python_package_name(project) if project else ""):
+                lacks.append(f"`{readme.relative_to(root).as_posix()}` says nowhere how to use the library: show an "
+                             "example that imports it by its name and calls its public interface.")
         if not any(way in text for way in ways) and not (pack is None and _a_block_runs_something(text, root)):
             # With no pack `start.sh` is only what a README may name: not offered as the product's when it has none.
             shown = [w for w in ways if pack is not None or w != "start.sh" or (root / project / w).is_file()]
@@ -253,11 +273,28 @@ def _the_using_section(text: str, locked: list, root: Path | None = None) -> str
     are not locked as commands, so its README said nothing of how to call it (measured on one release): those come
     from the specification's own Interface Contract.
     """
-    commands = [c.command for c in locked if c.kind == "command" and c.command] or _the_specified_commands(root)
+    calls = [_a_call_as_an_example(c) for c in locked if c.kind == "call"]
+    commands = ([c.command for c in locked if c.kind == "command" and c.command] + calls
+                or _the_specified_commands(root))
     commands = [c for c in dict.fromkeys(commands) if c.split("  # ->")[0] not in text][:MOST_COMMANDS_SHOWN]
     if not commands:
         return ""
-    return "\n## Using it\n\nExamples of each way it is used:\n\n```sh\n" + "\n".join(commands) + "\n```\n"
+    # A library's calls are code of its language, not a shell's.
+    fence = "```" if calls else "```sh"
+    return f"\n## Using it\n\nExamples of each way it is used:\n\n{fence}\n" + "\n".join(commands) + "\n```\n"
+
+
+def _a_call_as_an_example(check: Any) -> str:
+    """A library's call line as the README shows it: its import, the call, and what it gives.
+
+    Measured on one library release: its contract was written `AC-1 import textkit; textkit.slugify('Hello, World!')
+    -> 'hello-world'`, no example was read from it, and its README said how to install and test it, never how to call
+    it (OR.5). The locked contract reads such lines as calls (`app.acceptance.contract_calls`).
+    """
+    gives = (f"raises {check.raises}" if check.raises else check.returns) or "works"
+    if not check.call:
+        return f"{check.imports}  # -> {gives}"
+    return (f"{check.imports}; " if check.imports else "") + f"{check.call}  # -> {gives}"
 
 
 #: A Configuration entry of the specification: `- variable: PORT; type: ...; default: 8000; description: ...`.

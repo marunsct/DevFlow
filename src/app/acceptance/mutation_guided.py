@@ -198,6 +198,8 @@ def probe(
         # Without the changes already judged equivalent, so the few a sprint tries are changes worth asking about
         # (`EQUIVALENT_MUTANTS_REMEMBERED`).
         candidates = mutation_equivalents.without_the_known(root, project, mutation.sites(files, project))
+        # One change of a setting its file repeats, its finding naming the others (OR.8).
+        candidates = mutation_equivalents.one_per_setting(project, candidates)
         chosen = changes_to_try(candidates, count or changes_per_sprint())
     except Exception:  # noqa: BLE001 - a probe that cannot run finds nothing
         logger.debug("Could not probe what the tests notice", exc_info=True)
@@ -245,6 +247,19 @@ def _where(site: dict) -> str:
             f"`{site['original']}` made `{site['replacement']}`")
 
 
+def _the_same_setting_repeated(site: dict) -> str:
+    """The lines where the file makes the same change to the same setting, for one judgement of all; "" for none."""
+    repeats = sorted({int(n) for n in site.get("repeats") or ()} - {int(site["line"])})
+    if not repeats:
+        return ""
+    said = ", ".join(str(n) for n in repeats[:-1]) + (" and " if len(repeats) > 1 else "") + str(repeats[-1])
+    return (
+        f"\nThe same change to the same setting is made at line{'s' if len(repeats) > 1 else ''} {said} of this file "
+        "too; they were not raised apart. Judge them together: a verdict that this change behaves the same holds for "
+        "each of them, and a test that notices this change may notice theirs."
+    )
+
+
 def defect(site: dict, sprint_goal: str = "") -> Any:
     """One finding for the testing role, as the controller tracks it."""
     from app.sprint import Defect
@@ -261,6 +276,7 @@ def defect(site: dict, sprint_goal: str = "") -> Any:
             f"`{site['replacement']}` and run the product's unit tests: every one still passes. "
             "The harness put the line back as it was.\n"
             f"The line reads: {site.get('text', '')}"
+            + _the_same_setting_repeated(site)
         ),
         expected_behavior=(
             "A unit test that fails with that change and passes without it - one that checks "

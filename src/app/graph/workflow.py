@@ -6137,13 +6137,12 @@ def _contract_lines_nothing_can_read(state: Any) -> Any:
         return None
     from app.stacks import product_kind
 
-    # A library's interface is its public functions: its contract lines are calls, the three forms the reader knows
-    # (a request, a page control, a command line) do not apply to it, and the finding asked for a rewrite no product of
-    # that kind can use (measured on a library run: ten calls written `AC-1 command textkit.slugify(...) -> ...`).
-    if product_kind(getattr(state.get("stack_selection"), "technology_stack", None)) == "library":
-        return None
+    # A library's interface is its public functions: its lines are calls (`app.acceptance.contract_calls`), and a
+    # rewrite into a request, a page control or a command line is one no product of that kind can use (measured on a
+    # library run: ten calls written `AC-1 command textkit.slugify(...) -> ...`, before the call form existed).
+    library = product_kind(getattr(state.get("stack_selection"), "technology_stack", None)) == "library"
     lines = getattr(state.get("technical_specification"), "interface_contract", None) or ()
-    text = interface_contract.unread_lines_finding(lines)
+    text = interface_contract.unread_lines_finding(lines, library=library)
     if not text:
         return None
     from app.agents.architecture_reviewer import ArchitectureReviewFinding
@@ -6153,8 +6152,13 @@ def _contract_lines_nothing_can_read(state: Any) -> Any:
         description=text,
         evidence="Read by the workflow with the same reader the suite's lock and the release use.",
         required_remediation=(
+            "Rewrite each as a call of the library's public interface and what it gives: `AC-2 call ledger.total([1, 2]) "
+            "-> 3`, or `AC-4 call ledger.parse(\"\") raises ValueError`, written in the library's language."
+            if library else
             "Rewrite each in one of the three forms: `AC-3 GET /api/orders -> 200`, `AC-1 page /login textbox \"Email\"`, "
-            "`AC-5 command ledger add 12.50 -> exit 0`. What a line is for goes before its arrow or in the other sections."
+            "`AC-5 command ledger add 12.50 -> exit 0`, one control a line. A control the page check cannot find by an "
+            "ARIA role (`textbox`, `link`, `list`, `heading`, ...) is named by its role. What a line is for goes before "
+            "its arrow or in the other sections."
         ),
     )
 

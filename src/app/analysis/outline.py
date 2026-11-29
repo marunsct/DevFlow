@@ -108,10 +108,54 @@ def entries(path: str, text: str) -> list[tuple[int, int, str]]:
     return result
 
 
-def block(path: str, text: str) -> str:
-    """One file's part of an outline: `path (N lines)`, then one entry a line as `first-last  text`."""
+#: A run of lines no entry covers is named in an outline that asks for it (`code_outside`) from this many lines of code.
+LEAST_LINES_OUTSIDE = 10
+#: How such a run is named; what follows is its first line of code.
+OUTSIDE_SAID = "lines of code in no definition listed here, from"
+
+
+def code_outside(text: str, found: Sequence[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
+    """The runs of `text`'s lines that no entry of `found` covers, each holding at least `LEAST_LINES_OUTSIDE` lines
+    of code (not blank, a comment or punctuation alone), as entries (first, last, what they are) from its first such
+    line to its last; none for a file with no entry, whose outline already says to read it whole (LF.1721).
+
+    Measured on a C# service: its `Program.cs` was 135 lines, the first 130 of them the service's startup and its six
+    routes as calls (`app.MapPost("/notes", ...)`), which no pattern reads as a definition; its outline showed the two
+    request records and the class at lines 131-135. The call that chooses a re-planning lead's lines from the outline
+    chose 131-135 twice, and the lead read the file whole at the start of each of its three conversations."""
+    lines = str(text or "").splitlines()
+    if not found or not lines:
+        return []
+    covered = [False] * (len(lines) + 1)
+    for first, last, _ in found:
+        for number in range(max(1, first), min(len(lines), last) + 1):
+            covered[number] = True
+    runs: list[tuple[int, int, str]] = []
+    number = 1
+    while number <= len(lines):
+        if covered[number]:
+            number += 1
+            continue
+        start = number
+        while number <= len(lines) and not covered[number]:
+            number += 1
+        # Code, not comments or lines of punctuation alone (a rule of `=`, a closing brace).
+        code = [n for n in range(start, number) if any(c.isalnum() for c in lines[n - 1])
+                and not _a_comment(lines[n - 1])]
+        if len(code) >= LEAST_LINES_OUTSIDE:
+            said = f"{len(code)} {OUTSIDE_SAID}: {_shown(lines[code[0] - 1])}"
+            runs.append((code[0], code[-1], said[:MOST_ENTRY_CHARACTERS]))
+    return runs
+
+
+def block(path: str, text: str, outside: bool = False) -> str:
+    """One file's part of an outline: `path (N lines)`, then one entry a line as `first-last  text`; with `outside`,
+    the runs of code in no entry too (`code_outside`), in file order."""
     count = len(str(text or "").splitlines())
-    return f"{path} ({count} lines)\n" + "".join(f"  {a}-{b}  {said}\n" for a, b, said in entries(path, text))
+    found = entries(path, text)
+    if outside:
+        found = sorted([*found, *code_outside(text, found)], key=lambda entry: entry[0])
+    return f"{path} ({count} lines)\n" + "".join(f"  {a}-{b}  {said}\n" for a, b, said in found)
 
 
 def shown_of(blocks: Mapping[str, str], most_characters: int, order: Sequence[str] = ()) -> list[str]:
@@ -129,10 +173,10 @@ def shown_of(blocks: Mapping[str, str], most_characters: int, order: Sequence[st
     return sorted(chosen)
 
 
-def rendered(files: Mapping[str, str], most_characters: int, order: Sequence[str] = ()) -> str:
+def rendered(files: Mapping[str, str], most_characters: int, order: Sequence[str] = (), outside: bool = False) -> str:
     """The outline of `files` (path -> text) within `most_characters`: no cap per file; past the size, the files are
-    taken in `order` and the rest counted. "" for no file."""
-    blocks = {path: block(path, text) for path, text in files.items()}
+    taken in `order` and the rest counted. "" for no file. `outside`: as `block`."""
+    blocks = {path: block(path, text, outside) for path, text in files.items()}
     return rendered_blocks(blocks, most_characters, order)
 
 
@@ -149,4 +193,4 @@ def texts_of(paths: Iterable[str], files: Mapping[str, str]) -> dict[str, list[s
     return {path: [said for _, _, said in entries(path, files[path])] for path in paths if path in files}
 
 
-__all__ = ["block", "entries", "rendered", "rendered_blocks", "shown_of", "texts_of"]
+__all__ = ["LEAST_LINES_OUTSIDE", "OUTSIDE_SAID", "block", "code_outside", "entries", "rendered", "rendered_blocks", "shown_of", "texts_of"]

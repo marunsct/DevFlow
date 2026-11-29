@@ -259,9 +259,34 @@ def room_tokens(reply_tokens: int | None = None, server: Any = None, window: int
     return slot - reserve
 
 
+def reply_tokens_resent(message: Any) -> int:
+    """The tokens a reply puts in the next request: its reported output, or - when the server returned its reasoning
+    apart from its text - its text, calls and carried reasoning at the calibrated rate, if fewer (LF.1720).
+
+    Measured on a re-planning technical lead (a 93,184-token slot, room 62,123): replies of 6,963 and 16,447 output
+    tokens, nearly all reasoning, were counted whole into the next request, which carries only their text, their calls
+    and the 800 characters of reasoning `with_the_reasoning_carried` puts back. The next requests were estimated at
+    57,448 and 64,551 tokens against 50,798 and 48,376 real, past the trigger of 55,295 and the room's margin, and the
+    stage was summarised twice with about 6,000 tokens of room left before its trigger; after each it read again
+    the files it had just read. A reply with no reasoning returned apart (its text is all the server counted, or its
+    thinking is in its content) counts as before."""
+    usage = getattr(message, "usage_metadata", None) or {}
+    output = int(usage.get("output_tokens") or 0)
+    try:
+        from app.models import REASONING_CHARS
+
+        reasoning = int((getattr(message, "response_metadata", None) or {}).get(REASONING_CHARS) or 0)
+    except Exception:  # noqa: BLE001 - counted as before
+        reasoning = 0
+    if reasoning <= 0 or output <= 0:
+        return output
+    return min(output, int(message_chars(message) / chars_per_token()) + 1)
+
+
 def next_request_tokens(messages: list[Any]) -> int | None:
-    """What the next request of this conversation will hold, in tokens: the last reply's server-reported input and
-    output, and the messages since it at the calibrated rate; None when no reply reported its usage."""
+    """What the next request of this conversation will hold, in tokens: the last reply's server-reported input, what
+    the reply itself puts in the request (`reply_tokens_resent`), and the messages since it at the calibrated rate;
+    None when no reply reported its usage."""
     for index in range(len(messages) - 1, -1, -1):
         message = messages[index]
         if getattr(message, "type", None) != "ai":
@@ -271,7 +296,7 @@ def next_request_tokens(messages: list[Any]) -> int | None:
         if reported <= 0:
             return None
         since = sum(message_chars(m) for m in messages[index + 1:])
-        return reported + int(usage.get("output_tokens") or 0) + int(since / chars_per_token())
+        return reported + reply_tokens_resent(message) + int(since / chars_per_token())
     return None
 
 
@@ -456,4 +481,4 @@ def forget() -> None:
 __all__ = ["DEFAULT_CHARS_PER_TOKEN", "MOST_RETRIES", "RECORD_KIND", "after_a_refusal", "after_reply", "as_overflow",
            "before_sending", "bounded_result", "calibrate", "chars_per_token", "fitted", "forget", "head_and_tail",
            "last_input_tokens", "learn_limit", "message_chars", "next_request_tokens", "refused_for_size",
-           "request_chars", "room_tokens", "slot_tokens", "tools_chars"]
+           "reply_tokens_resent", "request_chars", "room_tokens", "slot_tokens", "tools_chars"]

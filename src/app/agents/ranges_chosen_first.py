@@ -147,9 +147,10 @@ def _ask(model: Any, opening: str, code: dict[str, str]) -> str:
     from app.models.reply_text import reply_text
     from app.observability.direct_calls import config_for_this_run
 
+    # With the runs of code in no definition (LF.1721): a file of top-level code showed only its last few lines.
     reply = without_reasoning(model).invoke([
         SystemMessage(content=_SYSTEM),
-        HumanMessage(content=_prompt(opening, outline.rendered(code, MOST_OUTLINE_CHARACTERS))),
+        HumanMessage(content=_prompt(opening, outline.rendered(code, MOST_OUTLINE_CHARACTERS, outside=True))),
     ], max_tokens=MOST_OUTPUT_TOKENS, **config_for_this_run("ranges_chosen"))
     return reply_text(reply)
 

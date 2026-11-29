@@ -54,6 +54,9 @@ SIGNALS: list[tuple[str, str, str]] = [
     # Its words are `app.analysis.shared_store_tests.HEADING`.
     ("LF.1316 unit tests shown sharing one store, with the records that leaked", "request",
      "--- These unit tests share stored data ---"),
+    # Its words are `app.analysis.setting_read_at_load.HEADING`.
+    ("LF.1728 unit tests shown that the product reads their data folder as a module loads", "request",
+     "--- The product reads its data folder once, when a module is first loaded ---"),
 ]
 
 

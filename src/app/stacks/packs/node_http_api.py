@@ -188,11 +188,32 @@ test('the running service answers', async ({ request }) => {
 });
 """
 
+#: Where an Express service reads its data folder (LF.1728). Measured: a store read `DATA_DIR` in a statement at its
+#: module's top level and loaded its records there; the unit tests set a fresh folder for each test, none reached the
+#: store, and 28 of them shipped failing. Two of three other runs' stores on this stack read it the same way.
+READS_ITS_DATA_FOLDER_WHEN_OPENED = (
+    "Read `DATA_DIR` where the store opens its file - in `createApp()`, or at each read and write - and keep no "
+    "records only in a module's variables. A statement at a module's top level runs once, when a test file first "
+    "imports it and before any test sets `DATA_DIR`; read where the store opens, a unit test that sets a fresh "
+    "`DATA_DIR` before `createApp()` meets an empty store of its own."
+)
+
+#: What `express.json()` hands a route (LF.1729), each reproduced on Express 5.3. Measured: a route read `title` of an
+#: undefined body and a request with no body was answered 500, and another product's catch-all error handler answered
+#: 500 for a body that does not parse; the release probe and the unit tests both found it.
+A_BODY_EXPRESS_REFUSES = (
+    "With `express.json()`, `request.body` is `undefined` when a request carries no JSON (no body, or another "
+    "`Content-Type`), and a body that does not parse, or is not an object or an array, reaches the error handlers "
+    "as an error whose `status` is 400: check that `request.body` is an object before reading a field of it, and "
+    "let an error handler answer an error's own `status` where it has one, so such a request is refused and never "
+    "answered with 500."
+)
+
 GUIDE = js.UNIT_GUIDE + """
 The service is built by `createApp()` in `src/app.js` and started by
 `src/index.js` on the port in `PORT`. A service that stores data keeps it under
 the directory in the `DATA_DIR` environment variable (default `data/`), never in
-memory only. """ + calls_the_service("/items")
+memory only. """ + READS_ITS_DATA_FOLDER_WHEN_OPENED + " " + A_BODY_EXPRESS_REFUSES + " " + calls_the_service("/items")
 
 ACCEPTANCE_GUIDE = """Acceptance tests go in `acceptance/`, named `<feature>.spec.js`, using
 `@playwright/test` (`import { test, expect } from '@playwright/test'`) and its

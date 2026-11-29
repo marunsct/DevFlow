@@ -85,6 +85,21 @@ def test_a_product_file_that_does_not_compile_is_the_product_s_to_fix(tmp_path) 
     assert found == ["notes-api/src/App/Program.cs"]
 
 
+def test_an_es_module_that_throws_as_it_is_imported_lets_the_first_attempt_change_the_product(monkeypatch, tmp_path) -> None:
+    """LF.1727, node:test on ES modules: `src/storage.js` threw "DATA_DIR environment variable must be set" while both
+    test files imported it, before any test ran. Node writes an ES module's frames as `file:///workspace/...` URLs, which
+    were read as files outside the workspace, so the first attempt was held to the tests and could not make the change
+    the product needed."""
+    root = _workspace(tmp_path, "bookmarks/src/storage.js", "bookmarks/src/app.js", "bookmarks/tests/routes.test.js",
+                      "bookmarks/tests/storage.test.js")
+
+    notes = _begin(monkeypatch, root, _captured("unit-failure-node-esm-a-module-throws-as-it-is-imported.txt"))
+
+    assert not tests_only_writes.holds(RUN, STAGE)
+    assert notes[0][2].startswith("product code allowed at once")
+    assert "`bookmarks/src/storage.js`" in _briefing()
+
+
 @pytest.mark.parametrize("name, files", [
     # `server_test.go:64: expected status 200, got 404`: the test's own check was reached and reported.
     ("unit-failure-go-test-a-test-reports-a-wrong-status.txt", ("notes-api/main.go", "notes-api/server_test.go")),

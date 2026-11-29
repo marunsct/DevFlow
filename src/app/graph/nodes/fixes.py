@@ -244,15 +244,16 @@ def _framing_of(agent: Any) -> int:
 
 
 def _what_the_failing_unit_tests_show(root: Any, defect: Any) -> str:
-    """`stand_in_tests` and `shared_store_tests` for a defect about the project's own failing unit tests; "" for any
-    other."""
+    """`stand_in_tests`, `shared_store_tests` and `setting_read_at_load` for a defect about the project's own failing
+    unit tests; "" for any other."""
     try:
-        from app.analysis import shared_store_tests, stand_in_tests
+        from app.analysis import setting_read_at_load, shared_store_tests, stand_in_tests
         from app.graph import settle_when_green
 
         if not settle_when_green._a_unit_test_failure(defect, settle_when_green.the_acceptance_command(root)):
             return ""
-        return stand_in_tests.for_a_fixer(root, defect) + shared_store_tests.for_a_fixer(root, defect)
+        return (stand_in_tests.for_a_fixer(root, defect) + shared_store_tests.for_a_fixer(root, defect)
+                + setting_read_at_load.for_a_fixer(root, defect))
     except Exception:  # noqa: BLE001 - the request goes without it
         return ""
 
@@ -431,6 +432,9 @@ def _fixed_by_rewriting(
     from app.graph.bounded_fixes import the_candidate_model
 
     root = Path(state["repository"].root_path)
+    # What the fixes before this one changed, and what the failing unit tests' own files show, as the agent loop's
+    # request has it (LF.1728: a tests-only rewrite was never told the product reads its data folder as it loads).
+    kept_and_shown = _the_fixes_to_keep_for(state, defect) + _what_the_failing_unit_tests_show(root, defect)
     # The rule that refused each file this stage may not write, for a decline to name (LF.1402).
     not_writable: dict[str, str] = {}
 
@@ -491,7 +495,7 @@ def _fixed_by_rewriting(
                     specification=state.get("technical_specification"),
                     stack=getattr(state.get("stack_selection"), "technology_stack", None),
                     last_failure=last_failure, may_write=may_write, files=placed, co_defects=co_defects,
-                    kept=_the_fixes_to_keep_for(state, defect), candidates=count, holds=judged.holds, seed_base=0,
+                    kept=kept_and_shown, candidates=count, holds=judged.holds, seed_base=0,
                 )
                 judged.note(kept is not None)
                 if kept is not None:
@@ -517,7 +521,7 @@ def _fixed_by_rewriting(
                 specification=state.get("technical_specification"),
                 stack=getattr(state.get("stack_selection"), "technology_stack", None),
                 last_failure=last_failure, may_write=may_write, files=located, co_defects=co_defects,
-                kept=_the_fixes_to_keep_for(state, defect),
+                kept=kept_and_shown,
                 **({"candidates": count, "holds": stuck.holds, "seed_base": failed_tries * 10} if stuck else {}),
             )
             if stuck is not None:
@@ -572,7 +576,7 @@ def _fixed_by_rewriting(
             specification=state.get("technical_specification"),
             stack=getattr(state.get("stack_selection"), "technology_stack", None),
             last_failure=last_failure, may_write=may_write, files=located, co_defects=co_defects,
-            kept=_the_fixes_to_keep_for(state, defect), why=told,
+            kept=kept_and_shown, why=told,
             diagnose=lambda files: _diagnostics_in_files_touched(
                 state, {"messages": []}, SimpleNamespace(changed_files=files), most=MOST_DIAGNOSTICS_FOR_A_PASS,
             ),

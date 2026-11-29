@@ -1,0 +1,71 @@
+The unit tests fail. It says:
+Distinct causes, most failing first:
+- 2 failing, e.g. `tests/routes.test.js`, `tests/storage.test.js`: [Error: test failed] { code: 'ERR_TEST_FAILURE', failureType: 'testCodeFailure', cause: 'test failed', exitCode: 1, signal: null }
+ The runner's output ends:
+s (file:///workspace/bookmarks/src/storage.js:35:3)
+    at file:///workspace/bookmarks/src/storage.js:185:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.21.0
+✖ tests/routes.test.js (62.804498ms)
+file:///workspace/bookmarks/src/storage.js:15
+    throw new Error('DATA_DIR environment variable must be set');
+          ^
+
+Error: DATA_DIR environment variable must be set
+    at ensureDataDir (file:///workspace/bookmarks/src/storage.js:15:11)
+    at loadBookmarks (file:///workspace/bookmarks/src/storage.js:35:3)
+    at file:///workspace/bookmarks/src/storage.js:185:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.21.0
+✖ tests/storage.test.js (21.145337ms)
+▶ validateTitle
+  ✔ returns valid for a non-empty trimmed string (0.980449ms)
+  ✔ returns invalid for null (0.361974ms)
+  ✔ returns invalid for undefined (0.083247ms)
+  ✔ returns invalid for empty string (0.095688ms)
+  ✔ returns invalid for whitespace-only string (0.084045ms)
+✔ validateTitle (2.185223ms)
+▶ validateUrl
+  ✔ returns valid for http URL (0.14907ms)
+  ✔ returns valid for https URL (0.074432ms)
+  ✔ returns invalid for null (0.084313ms)
+  ✔ returns invalid for undefined (0.100405ms)
+  ✔ returns invalid for ftp URL (0.128394ms)
+  ✔ returns invalid for empty string (0.097067ms)
+✔ validateUrl (0.856854ms)
+▶ validateBookmark
+  ✔ returns empty array for valid title and url (0.13057ms)
+  ✔ returns error for missing title (0.083657ms)
+  ✔ returns error for empty title (0.081325ms)
+  ✔ returns error for invalid url (0.06971ms)
+  ✔ returns both errors for invalid title and url (0.090336ms)
+  ✔ returns error for null title (0.052476ms)
+  ✔ returns error for undefined url (0.044456ms)
+✔ validateBookmark (1.159294ms)
+ℹ tests 20
+ℹ suites 3
+ℹ pass 18
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 121.348734
+
+✖ failing tests:
+
+test at tests/routes.test.js:1:1
+✖ tests/routes.test.js (62.804498ms)
+  'test failed'
+
+test at tests/storage.test.js:1:1
+✖ tests/storage.test.js (21.145337ms)
+  'test failed'
+Failing tests, from the runner's report:
+- tests/routes.test.js (/workspace/bookmarks/tests/routes.test.js): [Error: test failed] { code: 'ERR_TEST_FAILURE', failureType: 'testCodeFailure', cause: 'test failed', exitCode: 1, signal: null }
+- tests/storage.test.js (/workspace/bookmarks/tests/storage.test.js): [Error: test failed] { code: 'ERR_TEST_FAILURE', failureType: 'testCodeFailure', cause: 'test failed', exitCode: 1, signal: null }

@@ -89,8 +89,11 @@ def assertion_reached(text: str) -> bool:
 
 
 def _workspace_relative(path: str, root: str | Path | None) -> str:
-    """`path` relative to the workspace, or "" when it lies outside it (a runtime's or a system's file)."""
-    shown = str(path or "").replace("\\", "/")
+    """`path` relative to the workspace, or "" when it lies outside it (a runtime's or a system's file).
+
+    A frame written as a file URL (`file:///workspace/src/store.js:15`, as Node writes an ES module's) is read past
+    its scheme as `///workspace/...`: its path is the one after the scheme's two slashes (LF.1727)."""
+    shown = re.sub(r"^/{3,}", "/", str(path or "").replace("\\", "/"))
     if shown.startswith(_MOUNT):
         return shown[len(_MOUNT):]
     if root is not None:

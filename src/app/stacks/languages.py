@@ -160,6 +160,11 @@ class LanguageSupport:
     #: How a unit test in this language starts from an empty store of its own, in one sentence for a test's writer or
     #: fixer (LF.1316).
     fresh_store: str | Gap = Gap("no wording for an empty store per test in this language")
+    #: Patterns over one line of a source file of a statement at the module's top level that reads an environment
+    #: setting: run once, when the module is first loaded (`app.analysis.setting_read_at_load`, LF.1728). Measured: a
+    #: store read `DATA_DIR` so, its unit tests set a fresh folder for each test, and 28 of them shipped failing. A
+    #: language whose top-level reads sit inside a class (a static field) is a gap: an indented line says nothing.
+    setting_read_at_load: tuple[str, ...] | Gap = Gap("no top-level read of a setting is told by a line's shape")
     #: The reader of `app.analysis.development_packages` that tells the packages its manifests declare for development
     #: only from those the product runs with, and the packages a source file imports (PQ.10).
     development_only: str | Gap = Gap("no reader tells its development-only packages apart")
@@ -296,12 +301,18 @@ _JS_MORE_THAN_EXPECTED = (
     r"Expected: \[\]\s+Received: \[",
     *_COUNT_EXPECTED_GOT,
 )
+#: LF.1728: measured, a file set `DATA_DIR` on a line above its static `import` - which ES modules load before any other
+#: line runs - and the store, reading it as it loaded, never saw it.
 _JS_FRESH_STORE = (
-    "With `node:test`, Jest or Vitest, point the store at a fresh folder before its module is first loaded "
-    "(`process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'data-'))` above the `require`, or an `await "
-    "import(...)` after it for ES modules) and empty that folder in `beforeEach` (`fs.rmSync(dir, { recursive: true, "
-    "force: true })`, then create it again), building any store that also keeps records in memory again there."
+    "With `node:test`, Jest or Vitest, set a fresh folder in `beforeEach` (`process.env.DATA_DIR = "
+    "fs.mkdtempSync(path.join(os.tmpdir(), 'data-'))`) before the test builds the app or calls the store, and remove "
+    "it in `afterEach` (`fs.rmSync(dir, { recursive: true, force: true })`). That reaches a store that reads "
+    "`DATA_DIR` when it opens its file; a store that reads it once, as its module loads, never sees it - an ES "
+    "module's static `import` is loaded before any line above it runs - so such a store is the product's to change."
 )
+#: A statement at a JavaScript module's top level that reads an environment setting (LF.1728): `const dir =
+#: process.env.DATA_DIR`, `let DATA_DIR = process.env.DATA_DIR || 'data'`, `export const path = join(process.env...)`.
+_JS_READ_AT_LOAD = (r"^(?:export\s+)?(?:const|let|var)\b[^\n]*\b(?:process\.env|import\.meta\.env)\b",)
 _JVM_TEST_STARTS = (
     r"@(?:Test|ParameterizedTest|RepeatedTest)\b(?:\s*\([^)]*\))?(?:\s*@\w+(?:\([^)]*\))?)*\s+"
     r"(?:(?:public|protected|private|static|final|suspend|internal)\s+)*(?:void\s+|fun\s+)?"
@@ -676,6 +687,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
         more_than_expected=_JS_MORE_THAN_EXPECTED,
         assertion_failed=_JS_ASSERTION,
         fresh_store=_JS_FRESH_STORE,
+        setting_read_at_load=_JS_READ_AT_LOAD,
         file_prints=_JS_FILE_PRINTS,
         type_declarations=Gap("its source declares no types"),
         package_markers=Gap("an `index` file is as often the product's code as a list of re-exports"),
@@ -747,6 +759,9 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 "to it (`monkeypatch.setenv(\"DATA_DIR\", str(tmp_path))`, or the store's own path argument) and only "
                 "then builds the store or the app, so no test reads another's records."
             ),
+            setting_read_at_load=(
+                r"^[A-Za-z_][\w.]*(?:\s*:\s*[^=\n]+)?\s*=(?!=)[^\n]*\bos\.(?:environ|getenv)\b",
+            ),
         ),
         LanguageSupport(
             name="go",
@@ -791,6 +806,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 "In Go, each test makes its own folder with `t.TempDir()` and builds its store on it (or sets the "
                 "setting the store reads with `t.Setenv(\"DATA_DIR\", dir)` before building it)."
             ),
+            setting_read_at_load=(r"^var\s+\w+[^\n]*\bos\.(?:Getenv|LookupEnv)\b",),
         ),
         LanguageSupport(
             name="rust",
@@ -1001,6 +1017,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 "store at it (`ENV[\"DATA_DIR\"]` set before the store is built), and `after` (or `teardown`) "
                 "removes it."
             ),
+            setting_read_at_load=(r"^[A-Za-z_]\w*\s*=(?!=)[^\n]*\bENV\b",),
         ),
         LanguageSupport(
             name="php",
@@ -1052,6 +1069,10 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 "With PHPUnit, `setUp()` builds the store on a fresh folder under `sys_get_temp_dir()` "
                 "(`putenv(\"DATA_DIR=...\")` before it is built) and `tearDown()` removes it; with Laravel, the "
                 "`RefreshDatabase` trait gives each test an empty database."
+            ),
+            setting_read_at_load=(
+                r"^\$\w+\s*=(?!=)[^\n]*(?:\bgetenv\s*\(|\$_ENV\b|\$_SERVER\b)",
+                r"^(?:define\s*\(|const\s+\w+\s*=)[^\n]*(?:\bgetenv\s*\(|\$_ENV\b|\$_SERVER\b)",
             ),
         ),
     )

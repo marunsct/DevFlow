@@ -89,7 +89,8 @@ as a module). The page reaches the service with `fetch('/api/...')`. Data the
 service stores lives under the directory in `DATA_DIR` (default `data/`). Unit
 tests cover the service's modules and the page's modules that do not touch the
 page; the page itself is covered by the acceptance suite.
-""" + api.calls_the_service("/api/items") + """
+""" + api.READS_ITS_DATA_FOLDER_WHEN_OPENED + " " + api.A_BODY_EXPRESS_REFUSES + " " + api.calls_the_service(
+    "/api/items") + """
 Show text a person typed with `textContent` (or a text node), never `innerHTML`, and do not escape it first:
 `textContent` already shows markup as plain text, and a string escaped before it reads `&lt;b&gt;` on the page."""
 

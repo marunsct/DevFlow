@@ -1470,7 +1470,10 @@ def _a_tool_refused_identically(messages: list[Any]) -> tuple[str, int] | None:
         if pair is None:
             continue
         content = str(getattr(message, "content", "") or "")
-        if not _REFUSED.match(content):
+        # A guard's result marked failed is a refusal whatever its opening words (LF.1796). The QA lead's read of the
+        # product's code is refused "Not read: ..." with an error status; no opening here matched it, and one review
+        # sent that refused read 19 times in two minutes with nothing escalating.
+        if not _REFUSED.match(content) and getattr(message, "status", None) != "error":
             continue
         key = (pair[0], "invalid_tool") if "is not a valid tool" in content else pair
         failures[key] = failures.get(key, 0) + 1

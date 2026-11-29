@@ -41,13 +41,15 @@ FIT_CAUSE = "Toolchain fit:"
 def lock_state(directory: str | Path) -> tuple:
     """What the lock files and resolution records in `directory` are now (name, size, modification), to tell
     whether a command resolved again."""
-    from app.analysis.resolved_packages import RESOLUTION_FILES
+    from app.analysis.resolved_packages import BUILT_ARCHIVES, RESOLUTION_FILES
     from app.stacks.languages import LOCKFILES
 
     directory = Path(directory)
     state = []
     candidates = [directory / name for name in LOCKFILES]
     candidates += [project.parent / relative for project in directory.glob("*.csproj") for relative in RESOLUTION_FILES]
+    # Maven and Gradle keep no lock file: what a build packed is what it resolved (LF.1736).
+    candidates += [archive for pattern in BUILT_ARCHIVES for archive in directory.glob(pattern)]
     for path in candidates:
         try:
             stat = path.stat()

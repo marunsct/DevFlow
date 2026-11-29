@@ -4,7 +4,7 @@ Runs INSIDE the worker (or a container of a candidate image), piped in on stdin:
 
     docker compose exec -T worker python - [pack ...] < scripts/loop/verify_packs.py
 
-With no names, every pack. `<pack>@<line>` (`java-spring-api@4`) checks the pack on a release line its families
+With no names, every pack. `<pack>@<line>` (`java-spring-api@3`) checks the pack on a release line its families
 declare, as a brief asking for that line gets it: the newest release of the line the toolchain here runs, read from
 the registry (`app.stacks.stated_releases`, LF.1311). Each is scaffolded into a throwaway workspace under
 `/app/data/workspaces/default/pack-check/`, with the run's toolchain marker set

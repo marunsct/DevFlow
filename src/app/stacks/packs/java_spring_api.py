@@ -7,7 +7,15 @@ from app.stacks.packs._service import runs_what_it_built, service_pack
 from app.stacks.packs import _sandbox as sandbox
 
 JAVA_VERSION = "21"
-SPRING_BOOT = "3.4.5"
+#: Spring Boot, the pack's own line (LF.1739): every Spring Boot 3 release Maven Central has carries Spring Framework
+#: 6.2, whose last open release (6.2.19) has two critical advisories with no fixed 6.2 release, and the 3.5 line's
+#: support ended on 2026-06-30 (endoflife.date). Built and tested in the Java sandbox image and read against OSV on
+#: 2026-11-29: 4.1.3's shipped libraries (33 for the scaffold, 71 with validation, JPA, H2 and sqlite-jdbc) carry no
+#: known advisory; 3.4.5's carried critical ones in Tomcat 10.1.40 and Spring Framework 6.2.6, and 3.5.16's in
+#: Tomcat 10.1.55, Jackson 2.21.4 and Spring Framework 6.2.19.
+SPRING_BOOT = "4.1.3"
+#: The Spring Boot 3 line, for a brief that asks for it: its newest release is written in by the release family.
+SPRING_BOOT_3 = "3.5.16"
 
 POM_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -49,14 +57,15 @@ POM_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
   </build>
 </project>
 """
-POM = POM_TEMPLATE % {"boot": SPRING_BOOT, "java": JAVA_VERSION, "web": "spring-boot-starter-web",
-                      "test": "spring-boot-starter-test"}
 #: On the Spring Boot 4 line (LF.1311): `spring-boot-starter-web` is deprecated for `spring-boot-starter-webmvc`, and
 #: each technology has its own test starter - `@WebMvcTest` comes with `spring-boot-starter-webmvc-test`, which brings
 #: `spring-boot-starter-test` (the 4.0 migration guide; read from the 4.2.0 POMs and jars on Maven Central). The
 #: parent's version is the family's place, so the release chosen is written into it.
-POM_4 = POM_TEMPLATE % {"boot": "4.0.0", "java": JAVA_VERSION, "web": "spring-boot-starter-webmvc",
-                        "test": "spring-boot-starter-webmvc-test"}
+POM = POM_TEMPLATE % {"boot": SPRING_BOOT, "java": JAVA_VERSION, "web": "spring-boot-starter-webmvc",
+                      "test": "spring-boot-starter-webmvc-test"}
+#: On the Spring Boot 3 line: the web starter and the one test starter.
+POM_3 = POM_TEMPLATE % {"boot": SPRING_BOOT_3, "java": JAVA_VERSION, "web": "spring-boot-starter-web",
+                        "test": "spring-boot-starter-test"}
 
 APPLICATION = """package app.{{package}};
 
@@ -113,9 +122,10 @@ class ScaffoldSmokeTest {
     }
 }
 """
-SMOKE_UNIT = SMOKE_UNIT_TEMPLATE % {"web_mvc_test": "org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest"}
 #: `@WebMvcTest` moved in Spring Boot 4 (read from the 4.2.0 `spring-boot-webmvc-test` jar).
-SMOKE_UNIT_4 = SMOKE_UNIT_TEMPLATE % {"web_mvc_test": "org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest"}
+SMOKE_UNIT = SMOKE_UNIT_TEMPLATE % {"web_mvc_test": "org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest"}
+SMOKE_UNIT_3 = SMOKE_UNIT_TEMPLATE % {
+    "web_mvc_test": "org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest"}
 SMOKE_UNIT_PATH = "src/test/java/app/{{package}}/ScaffoldSmokeTest.java"
 
 GUIDE = """The service is Java on Spring Boot, built with Maven: code in
@@ -152,10 +162,6 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 #: (`app.stacks.known_errors`). Measured on one run: a controller test imported `org.springframework.boot.test.mock.bean.
 #: MockBean`, a package that does not exist, and the first fix left it so.
 SPRING_KNOWN_ERRORS = {
-    "package jakarta.validation does not exist": (
-        "`jakarta.validation` (`@Valid`, `@NotBlank`) comes with the `spring-boot-starter-validation` dependency, "
-        "which `pom.xml` must declare beside `spring-boot-starter-web`; the version is the parent's."
-    ),
     # Measured on one run: the stack was chosen as "SQLite via H2's SQLite compatibility mode" - H2 has no such mode -
     # and the SQLite advice (WAL, a busy timeout) went into H2's URL; the service exited at start for two attempts.
     "Unsupported connection setting": (
@@ -185,9 +191,10 @@ SPRING_KNOWN_ERRORS = {
         "`SpringApplication.run`) and create the table there too."
     ),
     "package org.springframework.boot.test.mock.bean does not exist": (
-        "`@MockBean` is `org.springframework.boot.test.mock.mockito.MockBean` (deprecated since Spring Boot 3.4); "
-        "its replacement is `@MockitoBean` from `org.springframework.test.context.bean.override.mockito`, which "
-        "exists only from Spring Boot 3.4 on (the parent's version in `pom.xml`)."
+        "The package `org.springframework.boot.test.mock.bean` does not exist. From Spring Boot 3.4 on (4 included) "
+        "a test's stand-in bean is `@MockitoBean` from `org.springframework.test.context.bean.override.mockito`; "
+        "`@MockBean` from `org.springframework.boot.test.mock.mockito` is Spring Boot 3's (deprecated from 3.4, "
+        "removed in 4) - the parent's version in `pom.xml` says which line this is."
     ),
     # LF.1613, measured on one Java run: the specification set the parent to Spring Boot 3.2.5, a controller test used
     # `@MockitoBean` (Spring Framework 6.2, which Boot 3.4 brings; read from the 3.2.5 and 3.4.5 jars), and each fix
@@ -216,10 +223,9 @@ SPRING_KNOWN_ERRORS = {
     ),
 }
 
-#: The pack's golden example (`StackPack.golden_example`), in Spring Boot 3.4: a store bean given to the controller
-#: through its constructor, `DATA_DIR` read through `@Value` (the environment is a property source), `ResponseEntity`
-#: for 201, 400 and 404, Jackson (in the web starter) for the file, and a plain JUnit test over a standalone `MockMvc`.
-GOLDEN_STORE = r"""package app.{{package}};
+#: The golden example's store on the Spring Boot 3 line: Jackson 2 under `com.fasterxml.jackson.*`, from the web
+#: starter.
+GOLDEN_STORE_3 = r"""package app.{{package}};
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -280,9 +286,12 @@ public class ItemStore {
 }
 """
 
-#: The golden example's store on the Spring Boot 4 line (LF.1311): Jackson 3 under `tools.jackson.*`, whose exceptions are
-#: unchecked, so the file is read and written by `Files` (what throws `IOException` here) and the JSON is a string.
-GOLDEN_STORE_4 = r"""package app.{{package}};
+#: The pack's golden example (`StackPack.golden_example`), in Spring Boot 4: a store bean given to the controller
+#: through its constructor, `DATA_DIR` read through `@Value` (the environment is a property source), `ResponseEntity`
+#: for 201, 400 and 404, Jackson 3 (in the web starter, under `tools.jackson.*`, whose exceptions are unchecked, so the
+#: file is read and written by `Files` - what throws `IOException` here - and the JSON is a string) for the file, and a
+#: plain JUnit test over a standalone `MockMvc` (LF.1311).
+GOLDEN_STORE = r"""package app.{{package}};
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -432,7 +441,7 @@ class ItemControllerTest {
 """
 
 #: Errors a Spring Boot 4 service is known to raise (LF.1311), from the 4.0 migration guide and the 4.2.0 jars: code
-#: written from memory of the 3.x line meets these first.
+#: written from memory of the 3.x line meets these first. The pack's own line, so they are the pack's (LF.1739).
 SPRING_4_KNOWN_ERRORS = {
     "package jakarta.validation does not exist": (
         "`jakarta.validation` (`@Valid`, `@NotBlank`) comes with the `spring-boot-starter-validation` dependency, "
@@ -464,10 +473,40 @@ SPRING_4_KNOWN_ERRORS = {
     ),
 }
 
-#: Spring Boot, the release this pack pins (LF.1311): a brief asking for another line has the parent's version - which
-#: sets the starters', plugins' and BOM's - written at the newest release of that line the toolchain runs. Maven
-#: Central's `spring-boot-starter-parent` leads the line; the 4 line gets its own starters, smoke test, golden store and
-#: known errors.
+#: Errors a Spring Boot 3 service is known to raise where Spring Boot 4's words would mislead: on the 3 line Jackson 2
+#: and the test packages come with the web and test starters.
+SPRING_3_KNOWN_ERRORS = {
+    "package jakarta.validation does not exist": (
+        "`jakarta.validation` (`@Valid`, `@NotBlank`) comes with the `spring-boot-starter-validation` dependency, "
+        "which `pom.xml` must declare beside `spring-boot-starter-web`; the version is the parent's."
+    ),
+    "package com.fasterxml.jackson.databind does not exist": (
+        "On Spring Boot 3, Jackson 2 (`com.fasterxml.jackson.databind.ObjectMapper`) comes with "
+        "`spring-boot-starter-web`, which `pom.xml` must declare; the version is the parent's."
+    ),
+    "package com.fasterxml.jackson.core": (
+        "On Spring Boot 3, Jackson 2 (`com.fasterxml.jackson.core.type.TypeReference`) comes with "
+        "`spring-boot-starter-web`, which `pom.xml` must declare; the version is the parent's."
+    ),
+    "package org.springframework.boot.test.autoconfigure.web.servlet does not exist": (
+        "On Spring Boot 3, `@WebMvcTest` is in `org.springframework.boot.test.autoconfigure.web.servlet`, from the "
+        "`spring-boot-starter-test` dependency (test scope)."
+    ),
+    "package org.springframework.boot.test.web.client does not exist": (
+        "On Spring Boot 3, `TestRestTemplate` is in `org.springframework.boot.test.web.client`, from the "
+        "`spring-boot-starter-test` dependency (test scope)."
+    ),
+    "package org.springframework.boot.test.mock.mockito does not exist": (
+        "On Spring Boot 3, `@MockBean` is in `org.springframework.boot.test.mock.mockito`, from the "
+        "`spring-boot-starter-test` dependency (test scope); from 3.4 on prefer `@MockitoBean` from "
+        "`org.springframework.test.context.bean.override.mockito`."
+    ),
+}
+
+#: Spring Boot, the release this pack pins (LF.1311, on the 4 line since LF.1739): a brief asking for another line has
+#: the parent's version - which sets the starters', plugins' and BOM's - written at the newest release of that line the
+#: toolchain runs. Maven Central's `spring-boot-starter-parent` leads the line; the 3 line gets its own starters, smoke
+#: test, golden store and known errors.
 SPRING_BOOT_RELEASES = ReleaseFamily(
     title="Spring Boot",
     names=("spring boot", "springboot", "spring-boot-starter-parent"),
@@ -475,11 +514,11 @@ SPRING_BOOT_RELEASES = ReleaseFamily(
     package="org.springframework.boot:spring-boot-starter-parent",
     places=(("org.springframework.boot:spring-boot-starter-parent", "pom.xml",
              r"<artifactId>spring-boot-starter-parent</artifactId>\s*<version>(?P<version>[^<\s]+)</version>"),),
-    lines={"4": ReleaseLine(
-        files={"pom.xml": POM_4},
-        smoke_files={SMOKE_UNIT_PATH: SMOKE_UNIT_4},
-        golden_example={"src/main/java/app/{{package}}/ItemStore.java": GOLDEN_STORE_4},
-        known_errors=SPRING_4_KNOWN_ERRORS,
+    lines={"3": ReleaseLine(
+        files={"pom.xml": POM_3},
+        smoke_files={SMOKE_UNIT_PATH: SMOKE_UNIT_3},
+        golden_example={"src/main/java/app/{{package}}/ItemStore.java": GOLDEN_STORE_3},
+        known_errors=SPRING_3_KNOWN_ERRORS,
     )},
 )
 
@@ -495,7 +534,7 @@ PACK = service_pack(
         "src/main/java/app/{{package}}/ItemController.java": GOLDEN_CONTROLLER,
         "src/test/java/app/{{package}}/ItemControllerTest.java": GOLDEN_TEST,
     },
-    known_errors=SPRING_KNOWN_ERRORS,
+    known_errors={**SPRING_KNOWN_ERRORS, **SPRING_4_KNOWN_ERRORS},
     required_signatures=JAR_NAME,
     sandbox_image=sandbox.JAVA,
     name="java-spring-api",

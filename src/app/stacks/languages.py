@@ -232,8 +232,6 @@ _NO_DOCS_REGISTRY = "the docs tool reads READMEs from npm, PyPI, crates.io and G
 _NO_RUNTIME_PIN = "runtimes pins node, go, java and python; the pack's sandbox image carries this toolchain's version"
 _NO_IMPORT_GRAPH = ("unreached modules are found for Python and JavaScript/TypeScript only; the code graph follows its "
                     "imports through its `tree` resolver")
-_NO_RESOLVED_SET = Gap("Maven and Gradle resolve while they build and keep no lock file read here, and Maven Central "
-                       "states no runtime a release needs")
 _INSTALLS_INTO_THE_PROJECT = "its packages are installed into the project, which the delivered copy carries"
 
 #: A status the client is refused with, and one it is served with, as numbers (LF.1312).
@@ -870,7 +868,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             tree=_JAVA_TREE,
             development_server=Gap("`spring-boot:run` is a build command, read in no source"),
             package_cache=Gap("the Java pack fetches while it builds and tests, with a network (`fetches_while_building`)"),
-            resolved=_NO_RESOLVED_SET,
+            resolved="maven",
             stand_ins=_JVM_STAND_INS,
             refusal_not_given=_JVM_REFUSAL,
             test_starts=_JVM_TEST_STARTS,
@@ -899,7 +897,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             import_graph=Gap(_NO_IMPORT_GRAPH),
             tree=_KOTLIN_TREE,
             development_server=Gap("no pack is in Kotlin; its servers are production servers"),
-            resolved=_NO_RESOLVED_SET,
+            resolved="maven",
             stand_ins=_JVM_STAND_INS,
             refusal_not_given=_JVM_REFUSAL,
             test_starts=_JVM_TEST_STARTS,

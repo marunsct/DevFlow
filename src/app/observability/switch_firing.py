@@ -119,6 +119,8 @@ SIGNALS: dict[str, str] = {
     "STEP_SIZED_REASONING_BUDGET": "reasoning held to a step budget of",
     # Recorded by the harness once per stage visit and field the model's diagnosis set (`app.models.diagnosis_profile`).
     "PROFILE_FROM_DIAGNOSIS": "set from the model's diagnosis:",
+    # OR.15: the harness's record of a product's own start answered from its last check on unchanged code.
+    "OWN_START_REUSED_ON_UNCHANGED_CODE": "The product's own start was not run again: its code is unchanged",
 }
 #: Transcript records the harness writes of what it did itself, with no model reading it: kind -> the field whose
 #: text a switch's signal is looked for in.
@@ -142,6 +144,8 @@ HARNESS_RECORDS: dict[str, str] = {"repository_delivery": "message", "prompt_sha
                                    "step_reasoning_budget": "message",
                                    # A field the model's diagnosis set (`app.models.diagnosis_profile`, DX.6/DX.7).
                                    "diagnosis_profile": "message",
+                                   # A product's own start not run again (`app.acceptance.own_start_reused`).
+                                   "own_start_reused": "message",
                                    # Each decision the run took, with its rationale (`app.decisions.record_decision`):
                                    # switches whose acts are decisions say so only there.
                                    "decision": "text"}

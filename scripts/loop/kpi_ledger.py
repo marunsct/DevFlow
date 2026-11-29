@@ -193,6 +193,10 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
             row["false_acceptance"] = 1 if scored.get("false_acceptance") else 0
         if scored.get("handoff_score") is not None:
             row["handoff_score"] = scored["handoff_score"]
+        # The run's own delivery verdict (deep review 2026-11-29 item 12): 9 of 38 full-hidden runs were not plainly
+        # delivered and nothing tracked it; `gap_precision.py` reports it per week.
+        if scored.get("verdict"):
+            row["verdict"] = scored["verdict"]
         if scored.get("quality_total"):
             row["quality_score"] = round(scored["quality_passed"] / scored["quality_total"], 3)
     except (OSError, ValueError, TypeError, ZeroDivisionError):

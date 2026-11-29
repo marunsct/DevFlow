@@ -29,10 +29,23 @@ DOCKERFILES = "deploy/sandbox-images"
 #: The prefix of every image the build script tags.
 IMAGE_PREFIX = "harness-sandbox-"
 
+#: The Rust release of the Rust image and of the worker's image (`deploy/sandbox-images/rust/Dockerfile`,
+#: `Dockerfile`), passed to the build as `TOOLCHAIN_RELEASE`. Rust supports only its newest stable release: the
+#: images carried Debian's 1.85 past its end of support, and a crate needing a newer Rust was one a run could not use.
+#: The worker's image carries the same release, so what the harness reads of the toolchain (the stack facts, the
+#: release a package lookup offers) is what the commands run.
+RUST_RELEASE = "1.100.1"
+
+#: The toolchains whose image tag also names the release it holds: a new release is a new tag, built beside the
+#: image a live run still uses rather than over it. One line per toolchain, `<TOOLCHAIN>_RELEASE = "x.y.z"`,
+#: which `build_sandbox_images.sh` reads.
+RELEASES: dict[str, str] = {"rust": RUST_RELEASE}
+
 
 def built_image(toolchain: str) -> str:
     """The tag `build_sandbox_images.sh` gives the image built from `DOCKERFILES/<toolchain>/Dockerfile`."""
-    return f"{IMAGE_PREFIX}{toolchain}:pw{PLAYWRIGHT}"
+    release = RELEASES.get(toolchain)
+    return f"{IMAGE_PREFIX}{toolchain}:pw{PLAYWRIGHT}" + (f"-{toolchain}{release}" if release else "")
 
 
 NODE = PLAYWRIGHT_IMAGE

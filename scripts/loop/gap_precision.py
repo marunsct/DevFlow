@@ -7,6 +7,10 @@ interface contract"). Over every scored run in `data/bench`, each kind's precisi
 it and lost at least one hidden test, beside the share of all scored runs that lost one. Given a run's own result
 file, it prints that run's gap kinds with their precision instead of the whole table: `loop.sh score` does, so a
 reader of a score sees what each of its gaps has meant before. Report only.
+
+The whole table ends with the verdict's precision (deep review 2026-11-29 item 12): per week a run was scored, the
+runs that passed every hidden test by the verdict the run gave itself, and the gap kinds behind each such run that was
+not plainly delivered. Measured: 9 of 38 full-hidden runs were not plainly delivered, and nothing tracked it.
 """
 from __future__ import annotations
 
@@ -14,7 +18,9 @@ import collections
 import json
 import re
 import sys
+from datetime import date, timedelta
 from pathlib import Path
+from typing import Iterable
 
 LEAST_RUNS = 3
 
@@ -61,6 +67,58 @@ def lines_for(gaps: list[str], precision: dict[str, tuple[int, int]], base: floa
     return out
 
 
+#: The verdict of a run delivered with nothing held back (`completion_verdict`).
+PLAINLY_DELIVERED = "delivered"
+#: Gap kinds named for each week's runs not plainly delivered.
+MOST_KINDS = 5
+
+
+def week_of(day: date) -> str:
+    """The Monday that starts `day`'s week, as a period name."""
+    return (day - timedelta(days=day.weekday())).isoformat()
+
+
+def verdicts_by_week(scored: Iterable[tuple[date, float, str, list[str]]]) -> list[dict]:
+    """Per week, oldest first, of runs (scored on, hidden score, verdict, gaps) that passed every hidden test and
+    recorded a verdict: {"week", "full", "plain", "verdicts": {verdict: runs}, "kinds": {gap kind: runs not plainly
+    delivered that carried it}}. A run with no verdict recorded (scored before verdicts were kept) is left out."""
+    weeks: dict[str, dict] = {}
+    for day, score, verdict, gaps in scored:
+        if score < 1 or not verdict:
+            continue
+        week = weeks.setdefault(week_of(day), {"week": week_of(day), "full": 0, "plain": 0,
+                                                "verdicts": collections.Counter(), "kinds": collections.Counter()})
+        week["full"] += 1
+        week["verdicts"][verdict] += 1
+        if verdict == PLAINLY_DELIVERED:
+            week["plain"] += 1
+        else:
+            week["kinds"].update({kind_of(gap) for gap in gaps})
+    return [weeks[name] for name in sorted(weeks)]
+
+
+def verdict_lines(weeks: list[dict]) -> list[str]:
+    out = ["verdict precision: runs with every hidden test passed, by the verdict they gave themselves, per week"]
+    for week in weeks:
+        others = ", ".join(f"{verdict} {n}" for verdict, n in week["verdicts"].most_common() if verdict != PLAINLY_DELIVERED)
+        out.append(f"  {week['week']}  {week['plain']}/{week['full']} plainly delivered ({week['plain'] / week['full']:.0%})"
+                   + (f"; {others}" if others else ""))
+        for kind, n in week["kinds"].most_common(MOST_KINDS):
+            out.append(f"      {n:>3}  {kind}")
+    return out
+
+
+def _scored_with_day(path: Path) -> tuple[date, float, str, list[str]] | None:
+    found = _scored(path)
+    if found is None:
+        return None
+    try:
+        verdict = str(json.loads(path.read_text(encoding="utf-8")).get("verdict") or "")
+        return date.fromtimestamp(path.stat().st_mtime), found[0], verdict, found[1]
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def main(argv: list[str]) -> int:
     bench = Path(argv[1]) if len(argv) > 1 else Path("data/bench")
     precision, base, runs = table(bench)
@@ -72,6 +130,8 @@ def main(argv: list[str]) -> int:
     for kind, (lost, n) in sorted(precision.items(), key=lambda item: -item[1][1]):
         if n >= LEAST_RUNS:
             print(f"{lost:>4}/{n:<4} {lost / n:>4.0%}  {kind}")
+    scored = [found for path in sorted(bench.glob("run-*.json")) if (found := _scored_with_day(path))]
+    print("\n".join(verdict_lines(verdicts_by_week(scored))))
     return 0
 
 

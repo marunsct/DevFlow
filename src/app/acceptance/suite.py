@@ -1641,16 +1641,21 @@ def _the_product_s_own_start(repo_root: str | Path, result: AcceptanceResult) ->
     A suite's runner may start the product its own way. Measured on one run: `start.sh` passed the server an option it
     does not have, the suite passed 33 of 33, and no test of the benchmark's hidden suite could run.
     """
-    from app.acceptance import start_output
+    from app.acceptance import own_start_reused, start_output
 
     report = result.report
     if result.problem or not report.tests or report.failed or not is_locked(repo_root):
         return
-    unusable = start_output.how_it_is_used_fails(repo_root)
+
+    def check() -> tuple[str, str]:
+        unusable = start_output.how_it_is_used_fails(repo_root)
+        return unusable, "" if unusable else start_output.what_it_wrote(repo_root)
+
+    # On code unchanged since the last check, what it said then (`own_start_reused`, behind its switch).
+    unusable, wrote = own_start_reused.checked(repo_root, check)
     if unusable:
         result.problem = f"{PRODUCT_DID_NOT_START}: {unusable}"
         return
-    wrote = start_output.what_it_wrote(repo_root)
     stopped = re.search(r"it stopped by itself with exit code (\d+)", wrote)
     if stopped and int(stopped.group(1)) != 0:
         result.problem = (

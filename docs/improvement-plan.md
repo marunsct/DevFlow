@@ -113,10 +113,7 @@ each claim first and drops one the evidence does not support. A finished row lea
 | OR.9 Adopted advice that contradicts the brief is dropped, not shipped as unbuilt | notes-api-php 9 | C planning |
 | OR.10 Adopted advice left unbuilt after one send-back: a second route or fewer items adopted | notes-api-java 14 | C planning |
 | OR.11 Why the planning lead re-reads the same files after the fixes meant to stop it | csharp 18, deep review | C planning |
-| OR.12 Move the Rust toolchain to a supported line (sandbox image) | notes-api-rust 6 | D |
-| OR.13 Deep review H (suite parts side by side) and J (verdict precision) | deep review | D |
 | OR.14 Deep review I (one declaration per switch) | deep review | alone, after A-D merge |
-| OR.15 Reuse a started product between acceptance runs on unchanged code: only if step times keep showing it | web-todo-react 11 | measure first (D) |
 
 ### 3.1 Internet lookups (Appendix 10, WL). WL.1, WL.2 and WL.4's trigger T1 are built.
 | Item | Value | Size | Needs | Proof | Verified |

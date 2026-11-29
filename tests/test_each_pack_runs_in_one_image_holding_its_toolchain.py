@@ -30,8 +30,8 @@ IN_THE_PLAYWRIGHT_IMAGE = {"npm", "npx", "node"}
 
 
 def _dockerfile(image: str) -> Path:
-    match = re.fullmatch(re.escape(_sandbox.IMAGE_PREFIX) + r"([a-z0-9-]+):pw" + re.escape(js.PLAYWRIGHT), image)
-    assert match, f"{image} is not an image the build script tags"
+    match = re.fullmatch(re.escape(_sandbox.IMAGE_PREFIX) + r"([a-z0-9]+):pw" + re.escape(js.PLAYWRIGHT) + r"(-.+)?", image)
+    assert match and _sandbox.built_image(match.group(1)) == image, f"{image} is not an image the build script tags"
     return ROOT / _sandbox.DOCKERFILES / match.group(1) / "Dockerfile"
 
 

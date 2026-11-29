@@ -48,7 +48,51 @@ def _behind(pinned: str, latest: str) -> bool:
     return now[0] > have[0]
 
 
+#: Where each toolchain whose release the sandbox images pin (`_sandbox.RELEASES`) says its current stable release, and
+#: how to read it. Rust supports only its newest stable release, so an image a release behind is out of support.
+STABLE_RELEASE = {
+    "rust": ("https://static.rust-lang.org/dist/channel-rust-stable.toml",
+             re.compile(r'^\[pkg\.rustc\]\s*\nversion = "(\d+\.\d+\.\d+)', re.M)),
+}
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", version))
+
+
+def toolchains_behind(pinned: dict[str, str], fetch) -> list[str]:
+    """A line for each pinned toolchain release older than its current stable one; `fetch(url) -> text`. One whose
+    source cannot be read is said so, never counted as current."""
+    lines = []
+    for toolchain, release in sorted(pinned.items()):
+        if toolchain not in STABLE_RELEASE:
+            continue
+        url, pattern = STABLE_RELEASE[toolchain]
+        try:
+            found = pattern.search(fetch(url))
+        except Exception as error:  # noqa: BLE001 - a report line, not a failure
+            lines.append(f"{toolchain} image {release}: its current release could not be read ({error})")
+            continue
+        if found is None:
+            lines.append(f"{toolchain} image {release}: its current release could not be read from {url}")
+        elif _numbers(found.group(1)) > _numbers(release):
+            lines.append(f"{toolchain} image {release}, current stable {found.group(1)}: move "
+                         f"`_sandbox.{toolchain.upper()}_RELEASE`, build the images, run verify_packs")
+    return lines
+
+
+def _fetch(url: str) -> str:
+    import urllib.request
+
+    with urllib.request.urlopen(url, timeout=30) as answer:  # noqa: S310 - a fixed https address
+        return answer.read().decode("utf-8", "replace")
+
+
 def main() -> int:
+    from app.stacks.packs._sandbox import RELEASES
+
+    for line in toolchains_behind(RELEASES, _fetch):
+        print(line)
     behind = 0
     checked = 0
     for pack in ALL_PACKS:

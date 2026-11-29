@@ -189,7 +189,8 @@ GROUPS: dict[str, tuple[str, ...]] = {
                    "SPRINT_TIME_BUDGET", "MUTATION_GAPS_BUNDLED", "FIX_ORDER_CRITERIA_FIRST",
                    "SUMMARISE_LATER_WITH_HEADROOM", "REPLY_ROOM_SIZED_PER_ROLE", "LONG_REASONING_BEFORE_A_READ",
                    "MEASURED_ROUND_WHEN_RED", "FIXERS_HOLD_WHAT_THEY_READ", "FIX_STAGES_STUB_OLD_READS",
-                   "REASONING_BUDGET", "STEP_SIZED_REASONING_BUDGET"),
+                   "REASONING_BUDGET", "STEP_SIZED_REASONING_BUDGET",
+                   "OWN_START_REUSED_ON_UNCHANGED_CODE"),
     # What a stack's setup stage may write (docs/measuring.md M6): measured off and on before it is kept.
     "Setup scope": ("SETUP_SCOPE_GUARD",),
     # Which review findings may send a sprint back (docs/measuring.md M7).

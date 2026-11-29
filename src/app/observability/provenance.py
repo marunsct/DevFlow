@@ -146,6 +146,7 @@ SWITCHES: dict[str, str] = {
     "MUTANT_CHECK_IN_THE_FIX_STAGE": "app.acceptance.mutant_check_in_stage",
     "MUTATION_TEST_RETENTION": "app.acceptance.mutation_retention",
     "MUTATION_GAPS_BUNDLED": "app.graph.mutation_gaps_bundled",
+    "OWN_START_REUSED_ON_UNCHANGED_CODE": "app.acceptance.own_start_reused",
     "FIX_ORDER_CRITERIA_FIRST": "app.graph.order_of_fixes",
     "SUMMARISE_LATER_WITH_HEADROOM": "app.agents.summarise_later",
     "REPLY_ROOM_SIZED_PER_ROLE": "app.agents.reply_room",

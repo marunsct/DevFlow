@@ -177,15 +177,15 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # (`app.stacks.packs`), and a stage asked to build it can run what it writes.
 # System-wide - from Debian's packages where Debian's are current, Go from its
 # own release (Debian's 1.24 is older than modules like Gin now require, and Go
-# fetched a newer toolchain into every run's workspace) - since the sandbox gives
-# every command a home inside its run's workspace, so a toolchain installed
-# under a user's home (rustup, sdkman) would not be found. Before anything a
-# deploy changes, so a deploy keeps them. The test reporters each language
-# lacks - gotestsum for Go, cargo-nextest for Rust - are pinned.
+# fetched a newer toolchain into every run's workspace), Rust from its own
+# installer below - since the sandbox gives every command a home inside its
+# run's workspace, so a toolchain installed under a user's home (rustup, sdkman)
+# would not be found. Before anything a deploy changes, so a deploy keeps them.
+# The test reporters each language lacks - gotestsum for Go, cargo-nextest for
+# Rust - are pinned.
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
         openjdk-21-jdk-headless maven \
-        rustc cargo \
         ruby ruby-dev ruby-bundler build-essential \
         php-cli php-xml php-mbstring php-curl php-sqlite3 composer unzip \
         libicu76 \
@@ -194,14 +194,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && ln -sf /usr/local/go/bin/go /usr/local/bin/go && ln -sf /usr/local/go/bin/gofmt /usr/local/bin/gofmt \
     && GOBIN=/usr/local/bin GOPATH=/tmp/gopath GOCACHE=/tmp/gocache GOTOOLCHAIN=local go install gotest.tools/gotestsum@v1.12.3 \
     && rm -rf /tmp/gopath /tmp/gocache \
-    && curl -fsSL https://get.nexte.st/0.9.104/linux | tar -xz -C /usr/local/bin \
     && curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
     && bash /tmp/dotnet-install.sh --channel 8.0 --install-dir /usr/share/dotnet \
     && ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
     && rm /tmp/dotnet-install.sh \
-    && go version && java -version && mvn -v && cargo --version && cargo nextest --version \
+    && go version && java -version && mvn -v \
     && ruby --version && bundle --version && php --version && composer --version && dotnet --version
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_ROOT=/usr/share/dotnet
+# Rust: the release the Rust sandbox image carries (`app.stacks.packs._sandbox.RUST_RELEASE`, held equal by a test),
+# so what the harness reads here of the toolchain - the stack facts, the release a package lookup offers - is what the
+# commands run there. Debian's 1.85 was past Rust's support (Rust supports only its newest stable). Rust's own
+# standalone installer, checked against its published checksum, into /usr/local: real `rustc` and `cargo`, not
+# rustup's proxies, so a command finds them with nothing but PATH. A layer of its own, so a new release rebuilds
+# only this.
+ARG RUST_RELEASE=1.100.1
+RUN target="$(uname -m)-unknown-linux-gnu" && name="rust-${RUST_RELEASE}-${target}" \
+    && curl --proto '=https' --tlsv1.2 -fsSL "https://static.rust-lang.org/dist/${name}.tar.gz" -o /tmp/rust.tar.gz \
+    && echo "$(curl --proto '=https' --tlsv1.2 -fsSL "https://static.rust-lang.org/dist/${name}.tar.gz.sha256" | cut -d' ' -f1)  /tmp/rust.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/rust.tar.gz -C /tmp \
+    && "/tmp/${name}/install.sh" --prefix=/usr/local --components="rustc,cargo,rust-std-${target}" --disable-ldconfig \
+    && rm -rf /tmp/rust.tar.gz "/tmp/${name}" \
+    && curl -fsSL https://get.nexte.st/0.9.104/linux | tar -xz -C /usr/local/bin \
+    && rustc --version && cargo --version && cargo nextest --version
 
 ARG PLAYWRIGHT_VERSION=1.64.0
 USER appuser

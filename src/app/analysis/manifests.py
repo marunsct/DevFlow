@@ -68,6 +68,51 @@ def pins(files: dict[str, str]) -> list[tuple[str, str, str, str]]:
     return [(f, e, p, v) for f, e, p, v in found if v]
 
 
+#: Where one package's version is written in each manifest, by its name (a .NET project file by its suffix): a pattern
+#: whose `{name}` is the package's name as that manifest writes it and whose `spec` group is its version as written
+#: (`^5.1.0`, `>=0.115`, `~> 4.1`, `v1.10.0`). A Maven package (`group:artifact`) is found by its artifact.
+_A_PYTHON_SPEC = r"(?:===?|~=|!=|[<>]=?)\s*\d[^\s;#,\"']*"
+_ENTRY_OF = {
+    "package.json": r'"{name}"\s*:\s*"(?P<spec>[^"]*)"',
+    "composer.json": r'"{name}"\s*:\s*"(?P<spec>[^"]*)"',
+    "pyproject.toml": rf"(?im)(?<![\w.-]){{name}}(?:\[[^\]]*\])?\s*(?P<spec>{_A_PYTHON_SPEC}(?:\s*,\s*{_A_PYTHON_SPEC})*)",
+    "go.mod": r"(?m)^\s*(?:require\s+)?{name}\s+(?P<spec>v\d\S*)",
+    "Cargo.toml": r'(?m)^\s*{name}\s*=\s*(?:\{[^}\n]*?\bversion\s*=\s*)?"(?P<spec>[^"]+)"',
+    "pom.xml": r"(?s)<artifactId>\s*{name}\s*</artifactId>(?:(?!</(?:parent|dependency|plugin)>).)*?"
+               r"<version>\s*(?P<spec>[^<\s]+)\s*</version>",
+    "Gemfile": r"""(?m)^\s*gem\s+["']{name}["']\s*,\s*["'](?P<spec>[^"']+)["']""",
+    ".csproj": r'<PackageReference\s+Include="{name}"\s+Version="(?P<spec>[^"]+)"',
+}
+_ENTRY_OF["requirements.txt"] = _ENTRY_OF["requirements-dev.txt"] = _ENTRY_OF["pyproject.toml"]
+
+
+def _the_entry(name: str, package: str) -> re.Pattern[str] | None:
+    base = name.rsplit("/", 1)[-1]
+    pattern = _ENTRY_OF.get(".csproj" if base.endswith(".csproj") else base)
+    if pattern is None or not package:
+        return None
+    written = package.rsplit(":", 1)[-1] if base == "pom.xml" else package
+    return re.compile(pattern.replace("{name}", re.escape(written)))
+
+
+def version_written(name: str, text: str, package: str) -> str:
+    """The version `package` is written at in the manifest `name` whose text is `text`, as written (`^5.1.0`,
+    `>=0.115`); "" when the manifest does not write one for it."""
+    entry = _the_entry(name, package)
+    found = entry.search(str(text or "")) if entry else None
+    return found.group("spec").strip() if found else ""
+
+
+def with_version(name: str, text: str, package: str, spec: str) -> str:
+    """`text` of the manifest `name` with `package`'s first written version set to `spec`; `text` itself when the
+    manifest writes no version for it."""
+    entry = _the_entry(name, package)
+    found = entry.search(str(text or "")) if entry else None
+    if not found:
+        return text
+    return text[: found.start("spec")] + spec + text[found.end("spec"):]
+
+
 def in_the_project(root: str | Path, *, most_files: int = 40) -> list[tuple[str, str, str, str]]:
     """`pins` of the manifests under `root`, skipping the folders a tool fills."""
     import os
@@ -130,4 +175,5 @@ def not_the_product_s(name: str, pack: Any) -> bool:
     return True
 
 
-__all__ = ["MANIFEST_NAMES", "ecosystem_of", "in_the_project", "not_the_product_s", "pins"]
+__all__ = ["MANIFEST_NAMES", "ecosystem_of", "in_the_project", "not_the_product_s", "pins", "version_written",
+           "with_version"]

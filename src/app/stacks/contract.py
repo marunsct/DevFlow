@@ -640,6 +640,10 @@ def enforce(repo_root: str | Path) -> list[str]:
         repairs.extend(_put_back_the_scripts(root, project, pack))
     repairs.extend(_put_back_the_lines(root, project, pack))
     repairs.extend(_put_back_the_toolchain(root, project, pack, rendered))
+    # A release the scaffold pinned, named older by a stage since (LF.1782).
+    from app.stacks import scaffold_pins
+
+    repairs.extend(scaffold_pins.put_back(repo_root))
     if repairs:
         logger.warning("Project contract repaired: %s", "; ".join(repairs))
     return repairs
@@ -872,6 +876,10 @@ def describe(repo_root: str | Path | None, *, with_reference_code: bool = True) 
 
     kept = ", ".join(f"`{project}/{name}`" for name in pack.kept_files)
     scripts = ", ".join(f"`{name}`" for name in pack.kept_scripts)
+    # The releases the setup pinned, which a manifest keeps (LF.1781).
+    from app.stacks import scaffold_pins
+
+    pinned = scaffold_pins.section(repo_root)
     return (
         "--- Project setup (already done; the harness owns it) ---\n"
         f"`{project}/` was scaffolded as: {pack.title}. Its tests already run.\n"
@@ -891,7 +899,8 @@ def describe(repo_root: str | Path | None, *, with_reference_code: bool = True) 
            + ", as they are. " if scripts else "")
         + _where_dependencies_go(project, record)
         + " Everything else in the project is yours.\n"
-        f"{pack.filled(pack.guide, project, record.get('title') or project, record.get('package'))}\n"
+        + (f"{pinned}\n" if pinned else "")
+        + f"{pack.filled(pack.guide, project, record.get('title') or project, record.get('package'))}\n"
         + (f"{WRITES_AT_ONCE}\n" if pack.kind in KINDS_THAT_SERVE else "")
         + (f"{reference}\n" if reference else "")
         + "\n"

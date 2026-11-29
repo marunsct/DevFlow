@@ -304,6 +304,17 @@ def _the_registry_s_releases(root: Path, path: str, specification: Any, stack: A
         return ""
 
 
+def _the_pinned_releases(root: Path) -> str:
+    """The releases the setup pinned, for every drafted file (LF.1781): measured, a drafted `pom.xml` shown the
+    scaffold's own "as it is now" came back on an older Spring Boot line from memory, and its code with it."""
+    try:
+        from app.stacks import scaffold_pins
+
+        return scaffold_pins.section(root)
+    except Exception:  # noqa: BLE001 - the request as it was
+        return ""
+
+
 def _the_naming_standard(stack: Any) -> str:
     try:
         from app.stacks.naming import standard_for
@@ -481,6 +492,7 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
         _the_builder_s_facts(root, path),
         _the_naming_standard(stack),
         _where_dependencies_go(root),
+        _the_pinned_releases(root),
         # The registry's current releases, before a dependency manifest is written (plan WL.4 T4).
         _the_registry_s_releases(root, path, specification, stack),
         # The installed API of libraries newer than the model, when this file uses one (plan HK.7).
@@ -729,6 +741,25 @@ def remember_drafted(repo_root: str | Path, paths: list[str]) -> None:
         logger.debug("Could not record the drafted files", exc_info=True)
 
 
+def _holding_the_pinned_releases(write: Write) -> Write:
+    """`write`, and after a manifest is written, any release the setup pinned that it names older put back
+    (`scaffold_pins.put_back`, LF.1782), so the files drafted and compiled after it are on the pinned release."""
+
+    def written(root: str, path: str, content: str) -> Any:
+        result = write(root, path, content)
+        from app.analysis.manifests import MANIFEST_NAMES
+
+        name = PurePosixPath(str(path)).name
+        if name in MANIFEST_NAMES or name.endswith(".csproj"):
+            from app.stacks import scaffold_pins
+
+            for repair in scaffold_pins.put_back(root):
+                logger.info("Drafted manifest repaired: %s", repair)
+        return result
+
+    return written
+
+
 def draft_work_orders(
     tasks: list[Any],
     specification: Any,
@@ -759,6 +790,7 @@ def draft_work_orders(
         def write(root: str, path: str, content: str) -> Any:
             return write_approved_artifact(root, path, content)
 
+    write = _holding_the_pinned_releases(write)
     root = Path(repo_root)
     from app.tools.repository import is_secret_path
 

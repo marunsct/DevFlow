@@ -327,6 +327,10 @@ def scaffold(state: Any, config: RunnableConfig, ctx: Context) -> dict[str, Any]
             }
             if result.ok:
                 logger.info("Scaffolded %s into %s/; its smoke tests passed", pack.title, project)
+                # The releases it installed are held from here on, but one the brief asks for on another line (LF.1780).
+                from app.stacks import scaffold_pins
+
+                scaffold_pins.keep(root, brief)
                 _decide(
                     state, update, point="scaffold",
                     question="How is the project set up?",

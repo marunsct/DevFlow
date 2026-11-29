@@ -128,8 +128,10 @@ def after_resolving(root: str | Path, directory: str | Path) -> str:
         return ""
     try:
         root, directory = Path(root), Path(directory)
-        mismatches = check(root, directory)
         where = str(directory.relative_to(root)) if directory != root and directory.is_relative_to(root) else "."
+        if stack_facts.is_the_harness_s_own(where):
+            return ""  # the harness's copy of the product, started as delivered: the product's own was checked
+        mismatches = check(root, directory)
         stack_facts.write(root, mismatches={where: mismatches})
         # The advisories and support dates of what it resolved (HK.6, `app.stacks.advisories`).
         from app.stacks import advisories
@@ -148,7 +150,10 @@ def before_a_command(root: str | Path, working_directory: str | None) -> tuple[P
     if not stack_facts.enabled():
         return None
     try:
-        directory = Path(root) / str(working_directory or "").strip().strip("/")
+        folder = str(working_directory or "").strip().strip("/")
+        if stack_facts.is_the_harness_s_own(folder):
+            return None  # a command in the harness's own folders resolves nothing the product ships (LF.1800)
+        directory = Path(root) / folder
         return directory, lock_state(directory)
     except Exception:  # noqa: BLE001 - not checked
         return None

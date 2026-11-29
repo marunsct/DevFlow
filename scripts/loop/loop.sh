@@ -615,7 +615,12 @@ deploy)
     # And only markers whose process still runs: a pause or cancel stops its
     # task with SIGTERM mid-call, the marker stays, and the worker that would
     # forget it at its start is not restarted (2026-10-20: 13 minutes held).
-    n=$(docker compose exec -T worker sh -c "for f in \$(find $gate/inflight -type f -mmin -40 2>/dev/null); do p=\${f##*__}; p=\${p%%-*}; [ -d /proc/\$p ] && echo \$f; done | wc -l" | tr -d '[:space:]')
+    # And only a live run's (LF.1801): a paused stage's call keeps its marker in a pool process that stays alive, and
+    # ship-live's deploy waited on it while both runs sat paused. A run store that cannot be read waits for them all.
+    live_runs=$("${DB[@]}" "select run_id from runs where status in ('running','queued','pending')" 2>/dev/null) || live_runs="--all"
+    say=""; [ "$waited" = 0 ] && say="--say"
+    # shellcheck disable=SC2086 # one run id per word
+    n=$(in_worker gate_waits.py "$gate" $say $live_runs | tail -1 | tr -d '[:space:]' || true)
     [ "${n:-0}" = 0 ] && break
     [ "$waited" -ge "${GATE_WAIT:-1800}" ] && { echo "still $n model call(s) in flight after ${waited}s; deploying anyway"; break; }
     [ "$waited" = 0 ] && echo "waiting for $n model call(s) in flight to finish ($(jst '+%H:%M JST'))"
@@ -765,6 +770,13 @@ nightly)
   if [ -d "$logs" ]; then
     freed=$(find "$logs" -type f -name '*.log' \( -mtime +"${LMSTUDIO_LOG_DAYS:-2}" -o -size +2G \) -print -delete | wc -l)
     echo "$(jst '+%F %H:%M JST') nightly: removed $freed model-server log file(s) from $logs" | tee -a "$STATE/nightly.log"
+  fi
+  # Docker's build cache not used for a week (LF.1803): Docker Desktop's own disk reached 99% and Redis could not
+  # write; 129 GB of it was build cache. Only cache unused for BUILD_CACHE_KEEP_HOURS (default 168; 0 = never) goes:
+  # recent layers keep the next build fast, and nothing else - images, containers, volumes - is touched.
+  if [ "${BUILD_CACHE_KEEP_HOURS:-168}" != 0 ]; then
+    pruned=$(timeout 600 docker builder prune -f --filter "until=${BUILD_CACHE_KEEP_HOURS:-168}h" 2>&1 | tail -1 || true)
+    echo "$(jst '+%F %H:%M JST') nightly: build cache unused for ${BUILD_CACHE_KEEP_HOURS:-168} h removed (${pruned:-nothing said})" | tee -a "$STATE/nightly.log"
   fi
   "$PY" "$HERE/disk_ready.py" | tee -a "$STATE/nightly.log" || true
   # The backup next, live run or not: it reads the database and touches nothing else; then the restore check, which

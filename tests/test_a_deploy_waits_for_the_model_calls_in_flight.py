@@ -73,7 +73,7 @@ def test_the_deploy_holds_waits_and_lifts():
     script = (Path(__file__).resolve().parents[1] / "scripts" / "loop" / "loop.sh").read_text()
     deploy = script[script.index("\ndeploy)"):script.index("\nfreshness)")]
     assert deploy.index("touch $gate/hold") < deploy.index("compose_up.sh\" app worker")
-    assert "find $gate/inflight -type f -mmin -40" in deploy and "rm -f $gate/inflight/* $gate/hold" in deploy
+    assert "in_worker gate_waits.py" in deploy and "rm -f $gate/inflight/* $gate/hold" in deploy
 
 
 def test_a_long_call_on_a_server_another_run_uses_is_reported_to_the_run(tmp_path, monkeypatch):
@@ -115,13 +115,7 @@ def test_a_call_a_dead_worker_left_is_forgotten_when_the_next_one_starts(tmp_pat
     assert call_gate.in_flight() == ["run-x__key__17-live"]
 
 
-def test_the_deploy_counts_only_calls_whose_process_still_runs():
-    """A paused run's task is stopped with SIGTERM mid-call and leaves its marker; the worker is not restarted."""
-    text = (Path(__file__).resolve().parents[1] / "scripts" / "loop" / "loop.sh").read_text()
-    deploy = text[text.index("\ndeploy)"):text.index("\nfreshness)")]
-
-    assert "[ -d /proc/\\$p ]" in deploy
-
+# A dead process's marker and one older than any call runs: `test_a_deploy_waits_only_for_the_calls_of_live_runs.py`.
 
 
 def test_a_call_no_run_claims_is_not_called_another_run(tmp_path, monkeypatch):

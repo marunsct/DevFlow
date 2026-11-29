@@ -168,6 +168,47 @@ def test_a_runtime_past_its_end_of_support_is_named_at_release_as_a_note(tmp_pat
     assert not completion_verdict.is_blocking(past[0])
 
 
+def test_the_harness_s_own_copy_of_the_product_is_not_checked_so_each_gap_is_named_once(tmp_path, services,
+                                                                                          monkeypatch):
+    """Measured on a Java run: the start as delivered runs from a copy under `.harness/as-delivered/product`, its
+    restore counted as an install there, and every advisory and the framework's support were named twice at release."""
+    import shutil
+
+    monkeypatch.setattr(pr, "_RUNTIMES", {e: "not installed" for e in pr._ECOSYSTEMS} | {"npm": "v12.22.0"})  # noqa: SLF001
+    root, app = _an_install(tmp_path)
+    toolchain_fit.after_resolving(root, app)
+    shutil.copytree(app, root / ".harness" / "as-delivered" / "product")
+    started_as_delivered = toolchain_fit.before_a_command(root, ".harness/as-delivered/product")
+
+    toolchain_fit.after_a_command(root, started_as_delivered, "install")
+
+    gaps = _gaps(root)
+    assert [g for g in gaps if "quickserve" in g] == [g for g in gaps if "quickserve" in g and "in `app`" in g]
+    assert len([g for g in gaps if "quickserve" in g]) == 1
+    assert len([g for g in gaps if g.startswith("What the product runs on is past its end of support:")]) == 1
+    assert not any(".harness" in g for g in gaps + stack_facts.release_gaps(root))
+
+
+def test_a_sheet_that_holds_the_harness_s_own_copy_already_names_only_the_product(tmp_path, services):
+    """A run that checked the copy before this fix keeps its entries in the sheet; release reads the product's only."""
+    root, app = _an_install(tmp_path)
+    toolchain_fit.after_resolving(root, app)
+    sheet = stack_facts.read(root)
+    copy = ".harness/as-delivered/product"
+    sheet["advisories"][copy] = sheet["advisories"]["app"]
+    sheet["mismatches"] = {copy: [{"package": "quickserve", "version": "5.5.1", "needs": "node >=30",
+                                   "toolchain": "v24.11.1"}]}
+    sheet["support"] = {"QuickServe 5": {"product": "quickserve", "cycle": "5", "ended": True, "kind": "framework",
+                                         "where": copy}}
+    (root / stack_facts.SHEET).write_text(json.dumps(sheet))
+
+    gaps = _gaps(root) + stack_facts.release_gaps(root)
+
+    assert not any(".harness" in g for g in gaps)
+    assert len([g for g in gaps if "quickserve" in g]) == 1
+    assert "as-delivered" not in build_security_review_request([], "", str(root))["messages"][-1]["content"]
+
+
 def test_when_osv_cannot_be_reached_the_advisories_are_not_known_and_nothing_blocks(tmp_path, services, monkeypatch):
     tried: list[str] = []
 

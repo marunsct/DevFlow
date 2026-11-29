@@ -67,15 +67,39 @@ def enabled() -> bool:
     return is_on(SWITCH, ON_BY_DEFAULT) and package_registry.enabled()
 
 
+def is_the_harness_s_own(where: str | Path) -> bool:
+    """Whether a folder (from the workspace root) is under the harness's own `.harness/`, never the product's.
+
+    Measured on a Java run (LF.1800): the product is started as delivered from a copy under
+    `.harness/as-delivered/product` (`app.acceptance.start_output`); its restore was checked as an install of that
+    folder, and the release named every advisory and the framework's end of support twice."""
+    from app.stacks.contract import HARNESS_DIR
+
+    parts = Path(str(where)).parts
+    return bool(parts) and parts[0] == HARNESS_DIR
+
+
+def _the_product_s_own(sheet: dict[str, Any]) -> dict[str, Any]:
+    """`sheet` without what a check found in a folder of the harness's own (a sheet written before LF.1800)."""
+    out = dict(sheet)
+    for part in ("advisories", "mismatches"):
+        if isinstance(out.get(part), dict):
+            out[part] = {k: v for k, v in out[part].items() if not is_the_harness_s_own(k)}
+    if isinstance(out.get("support"), dict):
+        out["support"] = {k: v for k, v in out["support"].items()
+                          if not (isinstance(v, dict) and is_the_harness_s_own(str(v.get("where") or "")))}
+    return out
+
+
 def read(root: str | Path | None) -> dict[str, Any]:
-    """The sheet as kept; {} when there is none."""
+    """The sheet as kept, without anything found in the harness's own folders; {} when there is none."""
     if not root:
         return {}
     try:
         data = json.loads((Path(root) / SHEET).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return data if isinstance(data, dict) else {}
+    return _the_product_s_own(data) if isinstance(data, dict) else {}
 
 
 def _save(root: str | Path, sheet: dict[str, Any]) -> None:
@@ -355,7 +379,7 @@ def release_gaps(root: str | Path | None) -> list[str]:
 
 
 __all__ = ["MISFIT_GAP", "SHEET", "SWITCH", "TOOLCHAINS_HEADING", "TOOLCHAIN_LINE", "VERSIONS_LINE", "WITHDRAWN_GAP",
-           "amend", "enabled", "fact",
+           "amend", "enabled", "fact", "is_the_harness_s_own",
            "for_a_fixer", "library_lines", "read", "release_gaps", "toolchain_line", "toolchains", "toolchains_section",
            "write"]
 

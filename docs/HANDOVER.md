@@ -314,8 +314,11 @@ deploy wipes the worker's `/tmp` and `docker logs`.
   compose leaves it empty.
 - **Never grow the Celery pool** (`pool_grow`): two slots serve one run per port; growing it made workers fork and be
   killed every few seconds.
-- **Disk full:** `loop.sh ready`/`audit` print the disk line; `ready` fails under 50 GB / 5% free (`DISK_MIN_FREE_GB`,
-  `DISK_MIN_FREE_PERCENT`). A full `/home` crashes Postgres. `nightly` clears LM Studio server logs (older than
+- **Disk full:** `loop.sh ready`/`audit` print a line for the host's data disk and one for the disk the containers
+  write to (Docker Desktop's own disk, read with `df` inside Redis and the worker, LF.1802); `ready` fails when either
+  is under 50 GB / 5% free (`DISK_MIN_FREE_GB`, `DISK_MIN_FREE_PERCENT`). A full `/home` crashes Postgres; a full
+  Docker disk stops Redis writing. Safe to prune there: the build cache (`docker builder prune -f --filter
+  until=168h`), never the volumes; `nightly` does that for cache unused for `BUILD_CACHE_KEEP_HOURS` (168, LF.1803). `nightly` clears LM Studio server logs (older than
   `LMSTUDIO_LOG_DAYS`=2 days, or over 2 GB; logs only, never models or settings); do the same by hand, restart
   app and worker, resume the runs. Reclaim also with `python -m app.server.manage workspaces|checkpoints`
   (report; `--delete` only with the owner's retention say-so; transcripts are the evidence base, keep them).

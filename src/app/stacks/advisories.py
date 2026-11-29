@@ -138,6 +138,8 @@ def after_resolving(root: str | Path, directory: str | Path) -> dict[str, Any]:
     try:
         root, directory = Path(root), Path(directory)
         where = _where(root, directory)
+        if stack_facts.is_the_harness_s_own(where):
+            return {}  # the harness's copy of the product (LF.1800): its findings are the product's, named once
         before = (stack_facts.read(root).get("advisories") or {}).get(where) or {}
         from app.analysis.resolved_packages import resolved_in
 

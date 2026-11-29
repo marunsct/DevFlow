@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 11-29 12:49 JST (written by `loop.sh state`). Harness f93b9b03 committed; e5cd9158 deployed (not the same).
-**Live, and stopped in the last day:** run-f7a1eebb running at principal_architect; run-3dc0bf80 running at architecture_review
+**As of:** 11-29 13:35 JST (written by `loop.sh state`). Harness 9d64d518 committed; 9d64d518 deployed.
+**Live, and stopped in the last day:** run-3dc0bf80 running at milestone_review; run-f7a1eebb running at release
 **Last scored:** run-c19ff62c fullstack-bookmarks 8/8 (completed, 81 active min, handoff 0.875; scored 11-29 12:43 JST); run-9467eea2 notes-api-ruby 9/9 (completed, mixed, 108 active min, handoff 1.0; scored 11-29 12:42 JST); run-90a5e2b0 web-todo-react 10/10 (completed, mixed, 107 active min, handoff 1.0; scored 11-29 11:14 JST).
 <!-- /state:generated -->
 
@@ -15,10 +15,10 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | **Learning runs, fixes deployed at once** (deep-review plan, owner 11-18: implement all; frozen-version measuring for Measure batches). The release-candidate count starts only when a full audit cycle finds nothing to fix. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | e5cd915 deployed 11-29 11:05 JST: LF.1503-1729 (details `docs/archive/plans/fix-log.md`); LF.1593 step-sized reasoning budget on. **Runs resumed 16:48 JST** on Qwen 3.6, 2 in parallel mode: Scores to 11-28: the product reviews. notes-api-rust 6 9/9, 8/8 and notes-api-java 14 9/9, 8/8, delivered. Idle 11-28 07:10 to 11-29 01:25. tasks-api 27 10/10, 7/7, delivered. notes-api-csharp 18 9/9, 8/8, delivered. notes-api-php 9 9/9, 8/8, delivered. fullstack-bookmarks 19 8/8, not deliverable (unit tests; fixed by LF.1727-1729). web-todo-react 11 10/10. Live: run-f7a1eebb `notes-api-go 18`, run-3dc0bf80 `wordstats-cli 19` (12:40); notes-api-ruby 8 9/9 not deliverable (pack server advisory), fullstack-bookmarks 20 8/8; their faults in building (LF.1731-1736); LF.1730 deploys with them. run-970c2cb6 (inkling) stays paused. Open: the plan. |
+| Harness | 9d64d51 deployed 11-29 13:35 JST: LF.1503-1735 (details `docs/archive/plans/fix-log.md`); LF.1593 step-sized reasoning budget on. **Runs resumed 16:48 JST** on Qwen 3.6, 2 in parallel mode: Scores to 11-28: the product reviews. notes-api-rust 6 9/9, 8/8 and notes-api-java 14 9/9, 8/8, delivered. Idle 11-28 07:10 to 11-29 01:25. tasks-api 27 10/10, 7/7, delivered. notes-api-csharp 18 9/9, 8/8, delivered. notes-api-php 9 9/9, 8/8, delivered. fullstack-bookmarks 19 8/8, not deliverable (unit tests; fixed by LF.1727-1729). web-todo-react 11 10/10. Live: run-f7a1eebb `notes-api-go 18`, run-3dc0bf80 `wordstats-cli 19` (12:40); notes-api-ruby 8 9/9 not deliverable (pack server advisory), fullstack-bookmarks 20 8/8; their faults fixed (LF.1731-1735, deployed; Java dependencies are still not checked for advisories). run-970c2cb6 (inkling) stays paused. Open: the plan. |
 | Switches | 53 fixes built in (always on). 29 optional switches (9 groups, `docs/measuring.md`); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 23,451 passed on e5cd915 (11-29), at SUITE_WORKERS=2. |
+| Suites | both green at 23,474 passed on 9d64d51 (11-29), at SUITE_WORKERS=2. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

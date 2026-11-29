@@ -104,7 +104,6 @@ each claim first and drops one the evidence does not support. A finished row lea
 |---|---|---|
 | OR.16 A unit test file that does not compile or start is repaired or set aside by name before release | notes-api-rust 7 | building |
 | OR.17 Acceptance starts wait on the compile (13 idle minutes): build before the start wait or reuse the build | notes-api-rust 7 | building |
-| OR.18 A drafted manifest does not replace the scaffold's pinned framework release with an older one the brief never asked for | notes-api-java 15 | building |
 
 ### 3.1 Internet lookups (Appendix 10, WL). WL.1, WL.2 and WL.4's trigger T1 are built.
 | Item | Value | Size | Needs | Proof | Verified |

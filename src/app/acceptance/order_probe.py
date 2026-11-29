@@ -19,7 +19,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -123,3 +123,9 @@ def _digest(files: list[Path]) -> str:
 
 
 __all__ = ["FILE", "ON_BY_DEFAULT", "at_a_green_round", "enabled", "probe"]
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("ORDER_PROBE", BUILT)

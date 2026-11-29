@@ -31,6 +31,8 @@ import re
 import threading
 from typing import Any, Iterable
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 NAME = "STEP_SIZED_REASONING_BUDGET"
@@ -252,3 +254,19 @@ def effects_lines(records: Any) -> list[str]:
 
 __all__ = ["CUT_SHARE", "MOST_RAISES", "NAME", "RECORD_KIND", "SAID", "STEP_BUDGET", "budget_for_the_step",
            "effects_lines", "sized_to_the_step", "step_sized_switch"]
+
+
+declare_switch(
+    "STEP_SIZED_REASONING_BUDGET", "Efficiency",
+    reader="step_sized_switch",
+    on=(
+        "measured live 2026-11-27 (LF.1593): with a 20,000-token reasoning budget an acceptance-suite author's "
+        "replies reasoned 17,427-20,755 tokens (4-5 minutes each) before one small call such as a listing; over "
+        "every captured transcript 96.8% of 55,056 steps of working stages reasoned within 8,000; acts only where a "
+        "budget is enforced; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's "
+        "5-run active minutes, or a step's budget hits rise without its stage's reasoning minutes falling "
+        "(docs/measuring.md M-LF.1593)"
+    ),
+    signal=SAID,
+    record=RECORD_KIND,
+)

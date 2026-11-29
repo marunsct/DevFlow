@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 NAME = "FIRST_TRY_CANDIDATES"
 #: `FIRST_TRY_CANDIDATES` set to on or off overrides this.
@@ -70,3 +70,6 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 
 __all__ = ["CANDIDATES", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "effects_lines", "enabled", "width"]
+
+
+declare_switch("FIRST_TRY_CANDIDATES", "Fix and reading speed", signal=SAID, record=RECORD_KIND)

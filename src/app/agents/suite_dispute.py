@@ -31,6 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.role_agent import create_role_agent
 from app.agents.structured_response import STRUCTURED_RESPONSE_RULE
+from app.switches import BUILT, declare_switch
 
 #: The failing tests shown, and the characters of each one's failure.
 MOST_TESTS = 6
@@ -530,3 +531,12 @@ __all__ = [
     "judged_by_the_code",
     "tests_it_names",
 ]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("STRUCTURED_DISPUTE_VERDICT", BUILT, reader="structured_verdict_switch")
+#: A right ruling in the judge's own words is held to its test's criterion: on 11-13 three rulings on a name signed up
+#: in 40 calls, and one on a lookup by text of only spaces (a false acceptance followed), were refused without it.
+#: Measured so far: hidden 1.00 on (2 runs), 0.94 off (4); watch its minutes.
+declare_switch("DISPUTE_QUOTES_THE_CRITERION", BUILT, reader="criterion_quoted_switch")

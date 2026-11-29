@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -200,3 +200,6 @@ __all__: list[Any] = [
     "FILE", "ON_BY_DEFAULT", "enabled", "is_known", "key_of", "one_per_setting", "record", "remember", "says_equivalent",
     "setting_of", "why_known", "without_the_known",
 ]
+
+
+declare_switch("EQUIVALENT_MUTANTS_REMEMBERED", "Efficiency", on=BUILT_SWITCHES_GO_ON)

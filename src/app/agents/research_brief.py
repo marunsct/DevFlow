@@ -22,6 +22,8 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: Documentation pages read before the architect writes.
@@ -308,3 +310,10 @@ def _safely(function: Any, *args: Any) -> Any:
         return function(*args)
     except Exception as error:  # noqa: BLE001 - one page that cannot be read leaves the rest
         return {"error": str(error)}
+
+
+declare_switch(
+    "DOCUMENTATION_EXCERPTS_BOUNDED", "Context and cost",
+    reader="bounded_excerpts_switch",
+    signal=BOUNDED_SAID,
+)

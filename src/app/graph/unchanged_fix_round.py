@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -126,3 +126,6 @@ def ends_the_attempt(root: str | Path, cycle: Any, *, attempt: str, test_round: 
 
 __all__ = ["CLOSED", "ON_BY_DEFAULT", "RECORD", "SAID", "closed", "closed_nothing", "enabled", "ends_the_attempt",
            "written"]
+
+
+declare_switch("FIX_STAGES_THAT_CLOSE_NOTHING", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID)

@@ -25,7 +25,7 @@ import json
 import re
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `AGENT_LOOP_FIX_LIMITS` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -120,3 +120,8 @@ def repeat_notice(messages: list[Any], stage_name: str) -> str:
 
 
 __all__ = ["ON_BY_DEFAULT", "action_key", "ends_for_good", "enabled", "is_a_fix_stage", "repeat_notice"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("AGENT_LOOP_FIX_LIMITS", BUILT, signal="and no file has changed since the first")

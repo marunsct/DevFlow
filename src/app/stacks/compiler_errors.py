@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -164,3 +164,6 @@ def the_errors_found(repo_root: str | Path, runner: Runner | None = None) -> tup
 
 
 __all__ = ["MOST_ERRORS", "ON_BY_DEFAULT", "enabled", "parse", "the_errors", "the_errors_found"]
+
+
+declare_switch("START_DEFECT_NAMES_COMPILER_ERRORS", BUILT)

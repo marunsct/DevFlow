@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: Off in code like every switch; the compose file turns it on.
 ON_BY_DEFAULT = False
@@ -65,3 +65,6 @@ def standard_for(stack: Any) -> str:
 
 
 __all__ = ["CONVENTIONS", "ONE_NAME", "enabled", "standard_for"]
+
+
+declare_switch("NAMING_STANDARD", "PREMIUM_PROJECT_INTELLIGENCE")

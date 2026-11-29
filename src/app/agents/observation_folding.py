@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: `OBSERVATION_FOLDING` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -108,3 +108,6 @@ def a_read_was_folded(count: int) -> None:
 
 __all__ = ["FOLDED", "FOLD_STEP", "MOST_KEPT_CHARACTERS", "ON_BY_DEFAULT", "OPENING_KEPT_CHARACTERS", "a_read_was_folded",
            "boundary", "enabled", "fold", "folded_result"]
+
+
+declare_switch("OBSERVATION_FOLDING", "Context and cost", on=BUILT_SWITCHES_GO_ON)

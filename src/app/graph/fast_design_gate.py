@@ -28,7 +28,7 @@ import logging
 import re
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -428,3 +428,14 @@ __all__ = [
     "applies", "checks_to_ask_again", "effects_lines", "enabled", "open_held", "product_breaking",
     "settled_by_the_checks",
 ]
+
+
+declare_switch(
+    "FAST_DESIGN_GATE_ON_PRODUCT_BREAKING", "Review gates",
+    on=(
+        "owner 2026-11-26 (LF.1524): fast delivery built with blocking design findings open; on, holding only the "
+        "product-breaking ones, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's "
+        "5-run active minutes (docs/measuring.md M-LF.1524)"
+    ),
+    signal=SAID,
+)

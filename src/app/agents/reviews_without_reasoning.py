@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: `REVIEWS_WITHOUT_REASONING` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -37,3 +37,6 @@ def the_review_model(model: Any) -> Any:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "the_review_model"]
+
+
+declare_switch("REVIEWS_WITHOUT_REASONING", "Efficiency", on=BUILT_SWITCHES_GO_ON)

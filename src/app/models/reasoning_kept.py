@@ -1,7 +1,7 @@
 """`REASONING_KEPT_AFTER_AN_ANSWER` as the switch registry reads one: off in code and in compose until measured (M13)."""
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: `REASONING_KEPT_AFTER_AN_ANSWER` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -20,3 +20,10 @@ class _ReasoningKeptAfterAnAnswer:
 
 
 reasoning_kept_switch = _ReasoningKeptAfterAnAnswer()
+
+
+declare_switch(
+    "REASONING_KEPT_AFTER_AN_ANSWER", "Context and cost",
+    reader="reasoning_kept_switch",
+    on=BUILT_SWITCHES_GO_ON,
+)

@@ -22,6 +22,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from app.switches import BUILT, declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: `CONTRACT_LINE_COVERAGE` set to on or off overrides this; off until measured.
@@ -175,3 +177,9 @@ def record_at_lock(repo_root: str | Path) -> list[str]:
     except Exception:  # noqa: BLE001 - a measure lost is no reason to stop a lock
         logger.debug("Could not record the contract's lines with no test", exc_info=True)
     return missing
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("CONTRACT_LINE_COVERAGE", BUILT)

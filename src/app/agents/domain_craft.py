@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from app.analysis.file_domains import ADVICE_ROLE, domains_of_files
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -242,3 +242,10 @@ def for_a_draft(root: str | Path, work_order: Any, path: str) -> str:
 
 __all__ = ["CHECKLISTS", "CHECKLIST_HEADING", "ON_BY_DEFAULT", "SWITCH", "checklist", "craft_switch",
            "design_tokens", "enabled", "for_a_draft", "for_an_adviser", "tokens_note", "with_it"]
+
+
+declare_switch(
+    "DOMAIN_CRAFT_CHECKLISTS", "Builder craft",
+    reader="craft_switch",
+    signal="Craft checklist for your files",
+)

@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -49,3 +49,6 @@ def put_right(repo_root: str | Path) -> str:
     logger.info("Before a command: %s", "; ".join(done))
     return (f"Before this command ran, in `{project}/`: {' '.join(done)} Node loads a relative import exactly as "
             f"written, so name the `{extension}` file itself.")
+
+
+declare_switch("EXTENSIONS_BEFORE_A_RUN", BUILT)

@@ -11,7 +11,7 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -46,3 +46,6 @@ def shown_and_not(state: Any, findings: list[Any]) -> tuple[list[Any], list[Any]
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "explanation", "shown_and_not"]
+
+
+declare_switch("MILESTONE_EVIDENCE_GATE", "Review gates", on=BUILT_SWITCHES_GO_ON)

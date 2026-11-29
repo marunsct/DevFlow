@@ -19,7 +19,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -186,3 +186,6 @@ def compiler_lines(repo_root: str | Path, paths: Sequence[str], runner: Runner |
 
 
 __all__ = ["ON_BY_DEFAULT", "compiler_lines", "enabled", "section"]
+
+
+declare_switch("BUILDER_FACTS", "PREMIUM_PROJECT_INTELLIGENCE")

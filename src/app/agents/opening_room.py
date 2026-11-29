@@ -22,6 +22,8 @@ import json
 import logging
 from typing import Any
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: The share of the summary trigger an opening may fill before its memory is cut to the budget: a stage left at least
@@ -111,3 +113,10 @@ SAID_FOR_A_REVIEW = "A review's opening filled {share:.2f} of its summary trigge
 
 __all__ = ["OPENING_SHARE", "SAID", "SAID_FOR_A_REVIEW", "for_reviews_switch", "framing_of", "leaves_no_room",
            "share_of_the_trigger"]
+
+
+declare_switch(
+    "OPENING_ROOM_FOR_REVIEWS", "Context and cost",
+    reader="for_reviews_switch",
+    signal="so the files it holds were cut to its budget",
+)

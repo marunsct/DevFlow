@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: Off in code like every switch; the compose file turns it on.
 ON_BY_DEFAULT = False
@@ -351,3 +351,6 @@ def package_paths(project: Path, specifier: str) -> list[str] | None:
         offered = sorted(name if key == "." else f"{name}/{key[2:]}" for key in keys)
         return offered[:MOST_NAMES]
     return None
+
+
+declare_switch("PACKAGE_EXPORTS_NAMED", BUILT)

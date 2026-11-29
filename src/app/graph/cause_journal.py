@@ -22,7 +22,7 @@ import threading
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -349,3 +349,15 @@ __all__ = [
     "diagnosis_enabled", "failed_fixes_in_the_run", "failures_on", "for_a_replan", "key_of", "needs_a_diagnosis",
     "problem_of", "record", "tried_before",
 ]
+
+
+declare_switch(
+    "DIAGNOSE_A_RECURRING_CAUSE", "Recurring causes",
+    reader="diagnosis_switch",
+    on=(
+        "deep review 2026-11-18 (1.4): the fix rate fell from 29% at a first attempt to 22% and 11%, and one run was "
+        "planned again three times with the same change; on, and off at once if a run it fires in loses a hidden "
+        "test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)"
+    ),
+    signal=DIAGNOSIS,
+)

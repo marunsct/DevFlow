@@ -23,7 +23,7 @@ import json
 import logging
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -79,3 +79,8 @@ def record_the_baseline(measured: object, run_id: str | None = None) -> None:
 
 
 __all__ = ["ON_BY_DEFAULT", "SEEDED_FILE", "applies", "enabled", "mark_seeded", "record_the_baseline", "seeded"]
+
+
+#: A seeded product's own green tests held as the contract its change keeps (plan WS.7): changing an existing product
+#: with nothing holding what it already did is a quality gap, not an option, so no bundle turns it off.
+declare_switch("REGRESSION_CONTRACT", BUILT)

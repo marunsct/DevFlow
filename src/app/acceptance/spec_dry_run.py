@@ -27,7 +27,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 from app.tools.sandbox import product_environment
 
 logger = logging.getLogger(__name__)
@@ -199,3 +199,9 @@ def findings(repo_root: str | Path) -> list[str]:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "findings", "run"]
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("SPEC_DRY_RUN", BUILT, signal="the dry run of the suite")

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: Off in code like every switch; the compose file says whether it is on.
 ON_BY_DEFAULT = False
@@ -45,3 +45,14 @@ def applies(root: str | Path, replans: int) -> bool:
 
 
 __all__ = ["ON_BY_DEFAULT", "SAID", "applies", "enabled", "near_green"]
+
+
+declare_switch(
+    "NEAR_GREEN_REPLANNED_ONCE", "Efficiency",
+    on=(
+        "measured over 175 past re-plans (LR.53): later re-plans of a near-green sprint beat the best in 4 of 27 "
+        "cases at about 34 minutes each, 21 of 22 such runs scored every hidden test; on, and kept only if live runs "
+        "lose no hidden test by it (docs/measuring.md M14)"
+    ),
+    signal=SAID,
+)

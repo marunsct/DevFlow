@@ -12,7 +12,7 @@ import logging
 import re
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -74,3 +74,9 @@ def _found(repo_root: str | Path) -> list[str]:
 
 
 __all__ = ["ON_BY_DEFAULT", "findings"]
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("IDS_READ_WITHOUT_A_CREATE", BUILT, signal="an id the test never created")

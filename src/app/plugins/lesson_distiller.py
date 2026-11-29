@@ -29,7 +29,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -155,3 +155,6 @@ def check_the_evidence(
 
 
 __all__ = ["ATTEMPTS_WORTH_A_LESSON", "ON_BY_DEFAULT", "check_the_evidence", "distil", "enabled", "proposals", "the_stack"]
+
+
+declare_switch("LESSON_DISTILLER", "PREMIUM_PROJECT_INTELLIGENCE", signal="LESSONS FROM EARLIER RUNS")

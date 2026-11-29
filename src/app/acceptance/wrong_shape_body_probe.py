@@ -17,7 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -153,3 +153,6 @@ def described(wrong_shape: list[tuple[Any, int, str]]) -> list[str]:
 
 __all__ = ["ON_BY_DEFAULT", "RUNNERS", "SAID", "SHAPES", "described", "enabled", "playwright_wrong_shape_checks",
            "pytest_wrong_shape_checks", "wrong_shape_errors"]
+
+
+declare_switch("WRONG_SHAPE_BODY_PROBE", "Contract probes", on=BUILT_SWITCHES_GO_ON, signal=SAID)

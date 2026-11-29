@@ -24,6 +24,8 @@ import threading
 from dataclasses import dataclass
 from typing import Any
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 NAME = "PROFILE_FROM_DIAGNOSIS"
@@ -265,3 +267,19 @@ def view(model: str) -> list[dict[str, Any]]:
 
 __all__ = ["BY_ID", "FIELDS", "Field", "NAME", "RECORD_KEY", "STAGE_KINDS", "apply", "applied", "forget", "keep",
            "owner", "profile_switch", "recorded", "resolved", "set_override", "view"]
+
+
+declare_switch(
+    "PROFILE_FROM_DIAGNOSIS", "Model profile",
+    reader="profile_switch",
+    on=(
+        "owner 2026-11-27 (DX.6, DX.7; switches on unless a change is drastic): the settings the model's diagnosis "
+        "measured - parallel cap and session scope from a concurrency probe, effort, budget and reply cap per stage "
+        "kind from replayed stage requests - each chosen by a rule that takes no value whose answers pass less "
+        "often, each overridable on the settings page; nothing applies until a diagnosis measured it; off at once if "
+        "a run it fires in loses a hidden test or its stage kinds' active minutes do not fall (docs/measuring.md "
+        "M-DX.6/7)"
+    ),
+    signal=SAID,
+    record=RECORD_KIND,
+)

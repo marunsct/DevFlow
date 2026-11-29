@@ -26,7 +26,7 @@ import logging
 import re
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -679,3 +679,6 @@ __all__ = [
     "DECIDED_FIELDS", "ON_BY_DEFAULT", "SAID", "brought_into_line", "claims", "denies", "enabled", "identifiers",
     "opposite_statements", "phrases", "related_block", "related_statements", "states", "statements",
 ]
+
+
+declare_switch("DESIGN_REVISION_CROSS_CHECKED", "Review gates", on=BUILT_SWITCHES_GO_ON, signal=SAID)

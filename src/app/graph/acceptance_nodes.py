@@ -37,6 +37,7 @@ from app.graph import acceptance_batches, suite_by_file
 from app.agents.shared_facts import with_the_facts
 from app.stacks import compiler_errors, contract, pack_named
 from app.graph.start_first import DEPENDENCIES_DO_NOT_INSTALL
+from app.switches import BUILT, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -3445,3 +3446,9 @@ def _decide(state: Any, update: dict[str, Any], **record: Any) -> None:
         record_decision(state, update, **record)
     except Exception:  # noqa: BLE001 - a record is evidence, not control flow
         logger.debug("Could not record a decision", exc_info=True)
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("NAMING_FINDING_BEFORE_DEFERRAL", BUILT, reader="naming_finding_switch")

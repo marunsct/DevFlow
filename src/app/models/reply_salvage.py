@@ -37,7 +37,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -706,3 +706,6 @@ def held_usage(cut: Any, answer: Any) -> Any:
 __all__ = ["ENOUGH", "MOST_CONTINUATIONS", "MOST_REASONING_CHARACTERS", "ON_BY_DEFAULT", "RECORD_KEY", "SALVAGED", "SPENT",
            "SHAPES", "Support", "before_the_repetition", "begun_reply", "describe", "enabled", "forget", "held_usage", "keep", "measure", "measure_if_new",
            "recorded", "remember_reasoning", "repeating", "salvaged", "served_name"]
+
+
+declare_switch("REPLY_SALVAGE", BUILT)

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.acceptance import mutation_guided
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: `MUTANT_CHECK_IN_THE_FIX_STAGE` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -72,3 +72,10 @@ def how_for(defect: Any, root: str | Path | None = None) -> dict[str, Any]:
 
 
 __all__: list[Any] = ["MOST_CHECKS", "ON_BY_DEFAULT", "SAYS", "check_for", "enabled", "how_for"]
+
+
+declare_switch(
+    "MUTANT_CHECK_IN_THE_FIX_STAGE", "Efficiency",
+    on=BUILT_SWITCHES_GO_ON,
+    signal="The harness made the deliberate change described above",
+)

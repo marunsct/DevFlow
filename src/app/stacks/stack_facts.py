@@ -33,6 +33,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from app.switches import BUILT, declare_switch
+
 logger = logging.getLogger(__name__)
 
 SWITCH = "STACK_FACTS"
@@ -356,3 +358,8 @@ __all__ = ["MISFIT_GAP", "SHEET", "SWITCH", "TOOLCHAINS_HEADING", "TOOLCHAIN_LIN
            "amend", "enabled", "fact",
            "for_a_fixer", "library_lines", "read", "release_gaps", "toolchain_line", "toolchains", "toolchains_section",
            "write"]
+
+
+#: The stack facts and the toolchain-fit check after an install (HK.1, HK.2): a release this toolchain cannot run cost
+#: Rust runs every hidden test and a C# run every restore. Package metadata, so every run has it.
+declare_switch("STACK_FACTS", BUILT)

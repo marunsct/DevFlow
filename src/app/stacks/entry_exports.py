@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: Off in code like every switch; the compose file turns it on.
 ON_BY_DEFAULT = False
@@ -244,3 +244,5 @@ def what_a_stage_broke(repo_root: str | Path, touched: object) -> list[str]:
     except Exception:  # noqa: BLE001 - a check that cannot run finds nothing
         return []
 
+
+declare_switch("PACK_ENTRY_EXPORTS_KEPT", BUILT)

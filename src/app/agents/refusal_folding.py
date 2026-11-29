@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `REFUSALS_FOLDED` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -67,3 +67,6 @@ def with_old_refusals_folded(request: Any) -> Any:
 
 
 __all__ = ["FOLDED", "KEPT_CHARACTERS", "ON_BY_DEFAULT", "enabled", "folded", "with_old_refusals_folded"]
+
+
+declare_switch("REFUSALS_FOLDED", BUILT)

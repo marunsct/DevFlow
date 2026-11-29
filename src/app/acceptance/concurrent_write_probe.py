@@ -18,7 +18,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -470,3 +470,10 @@ __all__ = [
     "playwright_concurrent_write_checks", "pytest_concurrent_write_checks", "still_raised", "what_it_did_not_ask",
     "what_the_test_found",
 ]
+
+
+declare_switch(
+    "CONCURRENT_WRITE_PROBE", "Contract probes",
+    on=BUILT_SWITCHES_GO_ON,
+    signal="Writes made at the same moment are not each kept",
+)

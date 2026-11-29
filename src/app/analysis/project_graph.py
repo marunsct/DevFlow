@@ -36,7 +36,7 @@ from typing import Any, Iterable
 from app.analysis.name_references import add_uses
 from app.analysis.parsed_definitions import Parsed, loads, read, read_cached, row_for
 from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT, is_generated
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -479,3 +479,17 @@ builders_switch = _Switch(builders_enabled)
 
 __all__ = ["BUILD_HEADING", "FIX_HEADING", "GRAPH_FILE", "RECORD_KIND", "SAID", "build",
            "builders_enabled", "effects_lines", "fixes_enabled", "neighbourhood", "noted", "reach", "where_is", "who_uses", "with_the_neighbourhood", "with_the_slice"]
+
+
+declare_switch(
+    "PROJECT_GRAPH_FIXES", "PREMIUM_PROJECT_INTELLIGENCE",
+    reader="fixes_switch",
+    signal="A fix request carried its files' neighbours from the code graph",
+    record=RECORD_KIND,
+)
+declare_switch(
+    "PROJECT_GRAPH_BUILDERS", "PREMIUM_PROJECT_INTELLIGENCE",
+    reader="builders_switch",
+    signal="A work order's request carried its files' neighbours from the code graph",
+    record=RECORD_KIND,
+)

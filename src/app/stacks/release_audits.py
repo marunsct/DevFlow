@@ -31,7 +31,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -353,3 +353,6 @@ def _planned_where_it_lies(relative: Path, root: Path, project: str) -> bool:
 
 __all__ = ["data_folders", "remove_the_run_s_own_data", "AUDIT_COMMANDS", "LISTING", "ON_BY_DEFAULT", "SECRET_SHAPES", "audit_command", "enabled",
            "licence_gaps", "licences", "secrets_found"]
+
+
+declare_switch("RELEASE_AUDITS", "PREMIUM_DEEP_VERIFICATION")

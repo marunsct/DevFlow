@@ -20,7 +20,7 @@ from typing import Any, Callable
 
 from pydantic import BaseModel, Field
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -195,3 +195,6 @@ def diagnosis_with_files(defect: Any, failure: str, root: str | Path, model: Any
 
 __all__ = ["Localisation", "MOST_DIAGNOSIS_CHARACTERS", "MOST_FILES", "MOST_FILES_UNASKED", "ON_BY_DEFAULT", "asked",
            "diagnosis", "diagnosis_with_files", "enabled", "localised"]
+
+
+declare_switch("LOCALISE_FIRST", BUILT, signal="You find where in a codebase a failure is caused")

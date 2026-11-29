@@ -38,7 +38,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -184,3 +184,6 @@ def left_open(state: Any, cycle: Any, index: int, stage: str, why: str) -> dict[
 
 __all__ = ["AFTER", "FILE", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled", "failure_seen", "held",
            "left_open", "sent", "what_is_new"]
+
+
+declare_switch("THIRD_ATTEMPT_NEEDS_SOMETHING_NEW", "Recurring causes", signal=SAID, record=RECORD_KIND)

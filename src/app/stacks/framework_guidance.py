@@ -32,6 +32,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 SWITCH = "FRAMEWORK_GUIDANCE_FOR_ADVISERS"
@@ -200,3 +202,6 @@ def for_the_security_review(request: dict[str, Any], stack: Any, root: str | Pat
 __all__ = ["FOR_ROLE", "HEADING_WORDS", "MOST_NOTE_CHARACTERS", "SECURITY", "SWITCH", "TESTING", "about_its_topic",
            "enabled", "for_a_consultant", "for_the_security_review", "framework_of", "guidance_switch", "note",
            "release_of"]
+
+
+declare_switch("FRAMEWORK_GUIDANCE_FOR_ADVISERS", "Internet lookups", reader="guidance_switch", signal=HEADING_WORDS)

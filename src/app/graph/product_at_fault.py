@@ -27,6 +27,7 @@ from typing import Any
 
 from app.observability.degraded import degraded
 from app.acceptance import suite
+from app.switches import BUILT, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -200,3 +201,8 @@ def settled(root: str, lines: Sequence[str]) -> dict[str, Any]:
 
 
 __all__ = ["MARK", "ON_BY_DEFAULT", "RULE", "enabled", "evidence", "explanation", "offered", "settled", "take_claims"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("QA_SAYS_THE_PRODUCT_IS_AT_FAULT", BUILT)

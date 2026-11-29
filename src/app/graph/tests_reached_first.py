@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -217,3 +217,13 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 __all__ = ["FAILING", "NAME", "ON_BY_DEFAULT", "OWN_FAILING", "RECORD_KIND", "SAID", "broken_now", "changed_files",
            "effects_lines", "enabled", "first", "reached", "said"]
+
+
+declare_switch(
+    "TESTS_REACHED_FIRST", "Fix and reading speed",
+    on=(
+        "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run "
+        "it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-PF.3)"
+    ),
+    signal=SAID,
+)

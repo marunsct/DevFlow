@@ -21,6 +21,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from app.switches import declare_switch
+
 #: Group 2 of the plan is measured before and after (ADR-0010): built while a
 #: gate run measures the code without it, so it stays off until that run ends.
 #: `DECISION_LEDGER` set to on or off overrides this.
@@ -233,3 +235,6 @@ def earlier_attempts(defect: Any, defects: Iterable[Any] = ()) -> str:
         did = f"; it said, not measured: \"{item['did']}\"" if item.get("did") else ""
         lines.append(f"- {item.get('stage', '?')}: changed {files}{did} -> {item.get('outcome', '?')}")
     return "\n" + ATTEMPTS_HEADING + "\n".join(lines) + "\n"
+
+
+declare_switch("DECISION_LEDGER", "PREMIUM_PROJECT_INTELLIGENCE")

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Collection, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: Off in code like every switch; the compose file turns it on.
 ON_BY_DEFAULT = False
@@ -240,3 +240,14 @@ def drafting_waves(paths: list[str], tasks: list[Any], specification: Any,
 
 
 __all__ = ["MOST_WAVES", "ON_BY_DEFAULT", "Waves", "declared_dependencies", "drafting_waves", "enabled"]
+
+
+declare_switch(
+    "DRAFTING_IN_WAVES", "Drafting order",
+    on=(
+        "deep review 2026-11-18 (1.6): files drafted side by side, blind to each other, disagreed on shared state "
+        "and declared one interface twice; on, and off at once if a run it fires in loses a hidden test or takes "
+        "1.5x its family's 5-run active minutes (docs/measuring.md M15)"
+    ),
+    signal="were drafted before it and are shown below as they are now",
+)

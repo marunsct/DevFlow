@@ -29,7 +29,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -241,3 +241,13 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 __all__ = ["MOST_LINES", "MOST_RANGES", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "STAGES", "applies", "blocks",
            "chosen", "effects_lines", "enabled", "forget", "past_its_room", "ranges_in"]
+
+
+declare_switch(
+    "RANGES_CHOSEN_BEFORE_A_READING_STAGE", "Fix and reading speed",
+    on=(
+        "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run "
+        "it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-PF.4)"
+    ),
+    signal=SAID,
+)

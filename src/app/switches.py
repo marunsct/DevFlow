@@ -1,9 +1,13 @@
 """On/off switches for features measured before they are trusted (plans MF.4, MF.5).
 
-A feature behind a switch ships off: its module's `ON_BY_DEFAULT` says so, and
-the environment variable of the switch's name - `on`/`off` - overrides it for
-a Measure arm. `observability.provenance.SWITCHES` lists every switch, so each
-run's KPI row says which were on.
+Each switch is declared in the module that reads it, by one top-level `declare_switch` statement: its name, where it
+is (built in, a premium bundle or a group), why it is deployed on, and the text it leaves when it acts. Every registry
+is built from those statements, read from the source without importing a module: `BUILT_IN`, `BUNDLES`, `GROUPS` and
+`EXPERIMENTS_ON` here, `observability.provenance.SWITCHES` (each run's provenance record and the admin page) and
+`observability.switch_firing.SIGNALS` (whether it acted). The compose file holds each operated switch's deployed value.
+
+A feature behind a switch is off in its code: its module's `ON_BY_DEFAULT` says so, and the environment variable of
+the switch's name - `on`/`off` - overrides it, as the compose file does for the deployed value.
 
 An administrator can set a switch on the admin page (`/admin`). That setting is
 stored with the other runtime settings and beats the environment, in every
@@ -15,7 +19,14 @@ test or a script outside the services never queries a database for a switch.
 
 from __future__ import annotations
 
+import ast
+import io
+import logging
 import os
+import re
+import tokenize
+from dataclasses import dataclass
+from pathlib import Path
 
 _ON = ("1", "on", "true", "yes")
 _OFF = ("0", "off", "false", "no")
@@ -84,250 +95,213 @@ def from_the_environment(name: str) -> bool | None:
     return None
 
 
-#: Fixes for faults the runs demonstrated, and savings that change no outcome: part of the base product, always on
-#: (owner, 2026-10-29: "if it was a bug then it is fixed, no switch for bugs"). Not deployed, listed or recorded as
-#: switches; a test may still set the old name's variable to check the code path it replaced.
-BUILT_IN = frozenset({
-    "FIX_CYCLE", "VERIFY_AFTER_WRITE", "DEFECT_CALL_CAP", "LOCALISE_FIRST", "STABLE_TOOLS", "INTERFACE_CLASH_CHECK",
-    "INTERFACE_CHANGES_NAMED", "REPLY_SALVAGE", "RELEASE_WITH_FAILING_UNIT_TESTS", "KEEP_THE_BEST_ATTEMPT",
-    "KEEP_NET_GAINS", "PACKAGE_EXPORTS_NAMED", "PACK_ENTRY_EXPORTS_KEPT", "HONO_NATIVE_TEST_RUNNER",
-    "START_DEFECT_NAMES_COMPILER_ERRORS", "SETTLE_WHEN_ACCEPTANCE_IS_GREEN", "STALL_RULE", "MEASURE_ONCE",
-    "KEEP_THE_BEST_ON_A_REPLAN", "FIRST_REREAD_ANSWERED", "FIX_STAGE_CALL_CAP", "CONTRACT_SERVER_ERRORS_AT_A_ROUND",
-    "LAST_TRY_ON_DEFERRED", "START_PROBE", "EXTENSIONS_BEFORE_A_RUN", "REFUSALS_FOLDED",
-    # A security fix (deep review 2026-11-18, E2): an install fetches no invented or days-old package.
-    "DEPENDENCY_GATE",
-    # A dependency manifest is drafted with the registry's current releases in front of it (plan WL.4 T4): invented
-    # versions cost one Ruby run 267 minutes. Package metadata, not an internet lookup, so every run has it.
-    "REGISTRY_VERSIONS_BEFORE_A_MANIFEST",
-    # The stack facts and the toolchain-fit check after an install (HK.1, HK.2): a release this toolchain cannot run
-    # cost Rust runs every hidden test and a C# run every restore. Package metadata, so every run has it.
-    "STACK_FACTS",
-    # Measured and kept: they change what a run proves or how it repairs, so they are quality, not options (owner,
-    # 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
-    "TARGETED_SUITE_REPAIR",
-    "STRUCTURED_DISPUTE_VERDICT",
-    "AGENT_LOOP_FIX_LIMITS",
-    "SURRENDER_TO_REWRITE",
-    "KEPT_FIX_CANDIDATES",
-    "CO_DEFECT_FAILURES_IN_REWRITES",
-    "REPEATED_REWRITE_PROMPT_STOP",
-    "QA_SAYS_THE_PRODUCT_IS_AT_FAULT",
-    "UNIT_TESTS_YIELD_TO_THE_LOCKED_SUITE",
-    "SETTLE_SPEC_CONTRADICTIONS",
-    "BRIEF_OVER_SPEC_ADDITIONS",
-    "TESTS_OF_ACTIONS_WITHIN_A_VIEW",
-    # A right ruling in the judge's own words is held to its test's criterion: on 11-13 three rulings on a name signed up
-    # in 40 calls, and one on a lookup by text of only spaces (a false acceptance followed), were refused without it.
-    # Measured so far: hidden 1.00 on (2 runs), 0.94 off (4); watch its minutes.
-    "DISPUTE_QUOTES_THE_CRITERION",
-    # The "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
-    # through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); they check what a
-    # suite proves, so they are quality and keep no switch.
-    "NAMED_TEST_REWRITE",
-    "TESTS_ONLY_WRITES",
-    "MUTATION_TEST_RETENTION",
-    "CONTRACT_LINE_COVERAGE",
-    "CONTRACT_PROBE_AT_LOCK",
-    "CONTRACT_UNREAD_LINES_AT_REVIEW",
-    "CONTRACT_NON_NUMERIC_IDS",
-    "CONTRACT_PROBE_WITH_A_RECORD",
-    "CONTRACT_PROBE_WITH_A_BAD_BODY",
-    "NAMING_FINDING_BEFORE_DEFERRAL",
-    "SPEC_DRY_RUN",
-    "ORDER_PROBE",
-    "IDS_READ_WITHOUT_A_CREATE",
-    # A seeded product's own green tests held as the contract its change keeps (plan WS.7): changing an existing
-    # product with nothing holding what it already did is a quality gap, not an option, so no bundle turns it off.
-    "REGRESSION_CONTRACT",
-})
+#: Where a switch is (`declare_switch`'s `place`): a fix for a fault the runs demonstrated, or a saving that changes no
+#: outcome, is part of the base product and always on (owner, 2026-10-29: "if it was a bug then it is fixed, no switch
+#: for bugs"; 2026-11-05: changes that affect quality are always on, with no switch). Not deployed, listed or recorded
+#: as switches; a test may still set the old name's variable to check the code path it replaced.
+BUILT = "built in"
 
-#: The premium features, one switch a bundle over the base product (owner, 2026-10-29: a free base version, these
-#: behind a paid one). A feature follows its bundle; its own old variable is only a test's hook.
+#: The premium bundles, one switch each over the base product (owner, 2026-10-29: a free base version, these behind a
+#: paid one), in the admin page's order, each with what it holds. A feature follows its bundle; its own old variable is
+#: only a test's hook.
+BUNDLE_NAMES: dict[str, str] = {
+    "PREMIUM_MODEL_TUNING": "the model's reasoning and replies tuned to the model serving the run: per-model guidance, "
+                            "reply caps, and thinking switched off where it only burns time",
+    "PREMIUM_PROJECT_INTELLIGENCE": "what every stage knows of the project: shared facts, memory, the code graph, "
+                                    "lessons from earlier runs",
+    "PREMIUM_DEEP_VERIFICATION": "verification beyond the acceptance suite: mutation-guided tests, page scoring, "
+                                 "release audits and documents, and the specification's assumptions asked before "
+                                 "building",
+    "PREMIUM_CHANGE_REQUESTS": "follow-up runs that change a finished product on request",
+}
+
+#: The groups of the switches an operator may set beside the bundles, in the admin page's order, each with what it is
+#: for (owner, 2026-11-05: only improvements that do not affect quality have a switch, and switches are grouped). A
+#: grouped switch that holds moves to `BUILT`; one that hurts is reworked or removed.
+GROUP_NAMES: dict[str, str] = {
+    "Context and cost": "how much of a long conversation a model is sent: cost and cache, not what the run proves",
+    "Efficiency": "fewer calls and shorter stages: time, not what the run proves",
+    "Setup scope": "what a stack's setup stage may write (docs/measuring.md M6)",
+    "Review gates": "which review findings may send a sprint back (docs/measuring.md M7)",
+    "Contract probes": "what the release asks of a green round that no locked test asks",
+    "Model profile": "the settings the model's diagnosis measured (DX.6, DX.7); each is also the owner's to set on the "
+                     "settings page, which applies either way",
+    "Unit test signal": "which of the product's own unit tests may hold a run, and which side a failing one is first "
+                        "fixed on",
+    "Drafting order": "the order the product's files are first written in: what each is shown of the files it "
+                      "depends on",
+    "Recurring causes": "how a cause the fixes keep missing is worked",
+    "Internet lookups": "what the stages are shown from outside the project; each run's \"Internet lookups\" choice "
+                        "sets some of them for that run (`app.internet_lookups`)",
+    "Suite disputes": "which locked tests a dispute may still send back past the reclassification cap",
+    "Product preview": "a person tries the product from the run page while it is built",
+    "Existing projects": "where a changed existing product goes at the end",
+    "Co-development": "a person takes the turn on a paused run and hands back with a commit of their own",
+    "Interface design": "a page's states named in the specification as lines a test can find",
+    "Builder craft": "the craft the builders and advisers are told by the kinds of file they write",
+    "Specialist advice": "the specialists' advice sized to the brief",
+    "Code graph answers": "the code graph's answers where the model already looks",
+    "Fix and reading speed": "where the time of a fix round and a reading stage goes",
+}
+
+#: Why most grouped switches deployed on are on (a declaration's `on`).
+BUILT_SWITCHES_GO_ON = ("owner 11-17: built switches go on, measured against the scored runs before them; off at once "
+                        "if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes "
+                        "(docs/measuring.md M15)")
+WEB_TOOLS_ON_FOR_EVERY_RUN = ("owner 2026-11-23: web tools on for every run and measured from here, the medium and "
+                              "high briefs not counted (docs/measuring.md)")
+
+
+@dataclass(frozen=True)
+class Declaration:
+    """One switch as its module declares it (deep review 2026-11-29 item 11)."""
+
+    name: str
+    #: `BUILT`, a bundle's name (`BUNDLE_NAMES`) or a group's (`GROUP_NAMES`).
+    place: str
+    #: What `provenance.switch` loads to read it: the module, or `module:attribute` for one of several in a module.
+    spec: str
+    #: Why a grouped switch is deployed on; "" when it is deployed off. The compose file holds the deployed value.
+    on: str = ""
+    #: Text only this switch puts in a model request, a tool's answer, a harness record or the decision log: its firing
+    #: signal (`observability.switch_firing`); "" when it leaves none.
+    signal: str = ""
+    #: The kind of transcript record the harness writes of this switch acting with no model reading it, its signal in
+    #: the record's `message`; "" for none.
+    record: str = ""
+
+
+def declare_switch(name: str, place: str, *, reader: str = "", on: str = "", signal: str = "", record: str = "") -> str:
+    """Declare switch `name` in the module that reads it, as one top-level statement, and return its name.
+
+    The registries are built from these statements without importing any module (`declarations`): `BUILT_IN`, `BUNDLES`,
+    `GROUPS` and `EXPERIMENTS_ON` here, `observability.provenance.SWITCHES` (which every run's provenance record and
+    the admin page read) and `observability.switch_firing.SIGNALS`. So a new switch is one statement in its own
+    module, and the line the compose file deploys it with. Before, each switch was a line in three registry files, the
+    files parallel builders collided in.
+
+    `reader` is the attribute of the module with `enabled()` and `ON_BY_DEFAULT`, "" for the module itself. Each
+    argument is a string literal, a name this module assigns a string literal at its top level, or one of the
+    constants above (`BUILT_SWITCHES_GO_ON`), so that it can be read from the source.
+    """
+    if name not in DECLARED:
+        logging.getLogger(__name__).warning("Switch %s is declared where the registries do not read it", name)
+    return name
+
+
+_PACKAGE = Path(__file__).resolve().parent
+_MARKER = "declare_switch("
+#: A declaration: a top-level statement, alone or assigned to a name.
+_STATEMENT = re.compile(r"^(?:[A-Za-z_]\w*\s*=\s*)?(declare_switch)\(", re.M)
+_FIELDS = ("reader", "on", "signal", "record")
+_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+
+
+def _logical_line(text: str, start: int) -> str:
+    """The source from `start` to the end of its logical line (brackets and strings may span lines)."""
+    lines = text[start:].splitlines(keepends=True)
+    for token in tokenize.generate_tokens(io.StringIO(text[start:]).readline):
+        if token.type in (tokenize.NEWLINE, tokenize.ENDMARKER):
+            row, column = token.start
+            return "".join(lines[: row - 1]) + (lines[row - 1][:column] if row - 1 < len(lines) else "")
+    return text[start:]
+
+
+def _assigned(text: str, name: str) -> ast.expr | None:
+    """The expression `name` is first assigned at the top level of the module `text`, or None."""
+    found = re.search(rf"^{re.escape(name)}\s*(?::[^=\n]*)?=(?!=)\s*", text, re.M)
+    if found is None:
+        return None
+    return ast.parse(_logical_line(text, found.end()).strip(), mode="eval").body
+
+
+def _string(node: ast.expr, text: str) -> str:
+    """A declaration argument's string: a literal, a top-level name of its module, or a constant of this module."""
+    if isinstance(node, ast.Name):
+        assigned = _assigned(text, node.id)
+        if assigned is not None:
+            node = assigned
+        elif isinstance(globals().get(node.id), str):
+            return globals()[node.id]
+        else:
+            raise ValueError(f"{node.id} is not a string its module or app.switches assigns")
+    value = ast.literal_eval(node)
+    if not isinstance(value, str):
+        raise ValueError(f"{ast.dump(node)[:60]} is not a string")
+    return value
+
+
+def _module_of(path: Path, package: Path) -> str:
+    parts = path.relative_to(package.parent).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def declarations(package: Path = _PACKAGE) -> dict[str, Declaration]:
+    """Every `declare_switch` statement under `package`, by name, read from the source; raises on any doubt.
+
+    Raising is the safe failure: a declaration read wrongly would move a switch - a built-in fix off, a bundled
+    feature out of its bundle - with no trace, where a raise stops every test and the image's start.
+    """
+    found: dict[str, Declaration] = {}
+    problems: list[str] = []
+    for path in sorted(package.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        if _MARKER not in text:
+            continue
+        module = _module_of(path, package)
+        for match in _STATEMENT.finditer(text):
+            where = f"{path.relative_to(package.parent)}:{text.count(chr(10), 0, match.start()) + 1}"
+            try:
+                call = ast.parse(_logical_line(text, match.start(1)).strip(), mode="eval").body
+                if not isinstance(call, ast.Call) or len(call.args) != 2:
+                    raise ValueError("takes the name and the place, then keywords")
+                name, place = (_string(arg, text) for arg in call.args)
+                fields = {}
+                for keyword in call.keywords:
+                    if keyword.arg not in _FIELDS:
+                        raise ValueError(f"no field {keyword.arg}")
+                    fields[keyword.arg] = _string(keyword.value, text)
+            except (SyntaxError, ValueError, tokenize.TokenError) as error:
+                problems.append(f"{where}: {error}")
+                continue
+            reader = fields.pop("reader", "")
+            if not _NAME.fullmatch(name):
+                problems.append(f"{where}: {name!r} is not a switch's name")
+            elif name in found:
+                problems.append(f"{where}: {name} is declared twice (also in {found[name].spec})")
+            elif place != BUILT and place not in BUNDLE_NAMES and place not in GROUP_NAMES:
+                problems.append(f"{where}: {name}'s place {place!r} is not {BUILT!r}, a bundle or a group")
+            elif fields.get("on") and place not in GROUP_NAMES:
+                problems.append(f"{where}: {name} is deployed on by a reason, but only a grouped switch has one")
+            else:
+                found[name] = Declaration(name, place, f"{module}:{reader}" if reader else module, **fields)
+    if problems:
+        raise ValueError("Switch declarations that cannot be read:\n" + "\n".join(problems))
+    return dict(sorted(found.items()))
+
+
+#: Every switch, by name, as its own module declares it.
+DECLARED: dict[str, Declaration] = declarations()
+#: The built-in fixes: always on.
+BUILT_IN = frozenset(name for name, declared in DECLARED.items() if declared.place == BUILT)
+#: Each premium bundle's features.
 BUNDLES: dict[str, tuple[str, ...]] = {
-    # The model's reasoning and replies tuned to the model serving the run: per-model guidance, reply caps, and
-    # thinking switched off where it only burns time.
-    "PREMIUM_MODEL_TUNING": (
-        "MODEL_GUIDANCE", "STEERING_AT_THE_TAIL", "STRUCTURED_EXTRACTION", "FIX_STAGE_REPLY_CAP",
-        "PLAN_REVIEW_REPLY_CAP", "SALVAGED_REPLIES_TURN_THINKING_OFF", "SALVAGED_PLANNING_THINKING_OFF", "THINKING_OFF_REPLY_CAP",
-        "GUIDE_ANSWER_IN_SCHEMA",
-        "GUIDE_STOP_WHEN_DONE", "GUIDE_NO_REPETITION", "GUIDE_KEEP_TO_ROLE", "GUIDE_EXACT_ARGUMENTS",
-        "GUIDE_ONE_PROGRAM_A_COMMAND", "GUIDE_PATHS_AS_GIVEN", "GUIDE_HEED_REFUSALS",
-    ),
-    # What every stage knows of the project: shared facts, memory, the code graph, lessons from earlier runs.
-    "PREMIUM_PROJECT_INTELLIGENCE": (
-        "SHARED_FACTS", "CANONICAL_MEMORY", "WHERE_THINGS_STAND", "STATE_AT_DISPATCH", "PROJECT_GRAPH_FIXES",
-        "PROJECT_GRAPH_BUILDERS", "BUILDER_FACTS", "LESSON_DISTILLER", "DECISION_LEDGER",
-        "NAMING_STANDARD",
-    ),
-    # Verification beyond the acceptance suite: mutation-guided tests, page scoring, release audits and documents,
-    # and the specification's assumptions asked before building.
-    "PREMIUM_DEEP_VERIFICATION": (
-        "MUTATION_GUIDED_TESTS", "SCREENSHOT_RUBRIC", "RELEASE_AUDITS", "RELEASE_DOCS_REQUIRED",
-        "ASSUMPTIONS_GATE", "ASK_SPECIFICATION",
-    ),
-    # Follow-up runs that change a finished product on request.
-    "PREMIUM_CHANGE_REQUESTS": ("CHANGE_REQUEST_RUNS",),
-}
-
-#: The switches an operator may set beside the bundles, each in a group that says what it is for (owner, 2026-11-05:
-#: only improvements that do not affect quality have a switch, and switches are grouped). "Being measured" holds
-#: verification checks built and tested but never measured in a run: on together as one measured batch from release
-#: candidate 7; each that holds moves to `BUILT_IN`, each that hurts is reworked or removed - none keeps its switch.
+    bundle: tuple(name for name, declared in DECLARED.items() if declared.place == bundle) for bundle in BUNDLE_NAMES}
+#: Each group's switches, the groups in the admin page's order.
 GROUPS: dict[str, tuple[str, ...]] = {
-    # How much of a long conversation a model is sent: cost and cache, not what the run proves.
-    "Context and cost": ("OBSERVATION_FOLDING", "STABLE_STAGE_PREFIX", "BATCH_ACCEPTANCE_AUTHOR",
-                         "REASONING_KEPT_AFTER_AN_ANSWER", "LEAN_TOOL_LISTS", "SLICED_MEMORY",
-                         "LEAN_PROMPTS_FOR_STRONG_MODELS", "QA_PROMPT_TRIMMED", "REVIEWER_SHAPED_PLUGIN_CONTENT",
-                         "LEAD_REPLAN_REQUEST_SMALLER", "REQUEST_BUDGET_FOR_EVERY_STAGE",
-                         "READS_SIZED_TO_THE_ROOM", "DOCUMENTATION_EXCERPTS_BOUNDED",
-                         "OPENING_ROOM_FOR_REVIEWS", "TOOL_LISTS_BY_ROLE_KIND",
-                         "READ_WINDOWS_SIZED_TO_THE_ROOM"),
-    # Fewer calls on mutation findings: time, not what the run proves.
-    "Efficiency": ("EQUIVALENT_MUTANTS_REMEMBERED", "MUTANT_CHECK_IN_THE_FIX_STAGE", "REVIEWS_WITHOUT_REASONING",
-                   "HARNESS_FINDINGS_RECHECKED", "NEAR_GREEN_REPLANNED_ONCE", "STABLE_MEMORY_ORDER",
-                   "NEAR_GREEN_REPAIR_TO_ROUND", "FIX_STAGES_THAT_CLOSE_NOTHING", "ONE_DESIGN_REVIEW",
-                   "SPRINT_TIME_BUDGET", "MUTATION_GAPS_BUNDLED", "FIX_ORDER_CRITERIA_FIRST",
-                   "SUMMARISE_LATER_WITH_HEADROOM", "REPLY_ROOM_SIZED_PER_ROLE", "LONG_REASONING_BEFORE_A_READ",
-                   "MEASURED_ROUND_WHEN_RED", "FIXERS_HOLD_WHAT_THEY_READ", "FIX_STAGES_STUB_OLD_READS",
-                   "REASONING_BUDGET", "STEP_SIZED_REASONING_BUDGET",
-                   "OWN_START_REUSED_ON_UNCHANGED_CODE", "READS_PER_FILE_IN_READ_ONLY_STAGES"),
-    # What a stack's setup stage may write (docs/measuring.md M6): measured off and on before it is kept.
-    "Setup scope": ("SETUP_SCOPE_GUARD",),
-    # Which review findings may send a sprint back (docs/measuring.md M7).
-    # Each consulted specialist also reviews its own domain in the sprint's changed files (plan SP.3): off until measured.
-    # Fast delivery holds the build on a design finding only when it says the product cannot work, for one revision
-    # more (LF.1524).
-    "Review gates": ("MILESTONE_EVIDENCE_GATE", "DESIGN_REVISION_CROSS_CHECKED", "INTAKE_ASKS_FIRST",
-                     "SPECIALIST_DOMAIN_REVIEW", "FAST_DESIGN_GATE_ON_PRODUCT_BREAKING"),
-    # Contract probes the release adds to a green round: what a product must survive that no locked test asks.
-    "Contract probes": ("CONCURRENT_WRITE_PROBE", "WRONG_SHAPE_BODY_PROBE", "EDGE_PROBE", "PAGE_PROBE"),
-    # The settings the model's diagnosis measured (DX.6, DX.7): parallel cap, session scope, and effort, reasoning
-    # budget and reply cap per stage kind. Each is also the owner's to set on the settings page, which applies either way.
-    "Model profile": ("PROFILE_FROM_DIAGNOSIS",),
-    # Which of the product's own unit tests may hold a run: one that keeps failing beside a green suite is set aside;
-    # and which side a failing one is first fixed on, read from its failure (PA.15).
-    "Unit test signal": ("UNIT_TEST_QUARANTINE", "UNIT_TEST_FIX_BY_FAILURE"),
-    # The order the product's files are first written in: what each is shown of the files it depends on.
-    "Drafting order": ("DRAFTING_IN_WAVES",),
-    # How a cause the fixes keep missing is worked: one diagnosis call before its third fix (deep review 1.4).
-    # A defect two fixes failed is sent a third fixer only with something new in hand (deep review 2026-11-29 item 2).
-    "Recurring causes": ("DIAGNOSE_A_RECURRING_CAUSE", "THIRD_ATTEMPT_NEEDS_SOMETHING_NEW"),
-    # A stuck fixer is shown what others found for its error, looked up by the harness (plan WL.4): off until measured.
-    # The web tools offered to the stages that read documentation (plan WL.3). Each run's "Internet lookups" choice
-    # sets both for that run (`app.internet_lookups`).
-    # A fixer whose defect failed twice offered the web tools, that fixer only (plan WL.5): off until measured.
-    # A stuck lookup's findings condensed by one call into a note checked against the project's versions (plan HK.3):
-    # off until measured.
-    # The product manager shown cited suggestions from comparable products (plan HK.10): off until measured, and only
-    # in a run whose owner consented to it (`app.agents.product_research`). Builders and fixers given the installed API
-    # of libraries whose release line is newer than the model's training data (plan HK.7); the security and testing
-    # advisers and the security reviewer given the framework's own current guidance for its release (plan HK.9): each
-    # off until measured. A model the diagnosis measured never to look things up offered no web tool schemas (plan
-    # HK.11): off until measured. A library's error looked up for the defect's first fixer, not after a failed fix
-    # (FX.9), and fixers and refused edits shown how the installed release defines the functions the code calls
-    # (FX.10): each off until measured.
-    "Internet lookups": ("WEB_LOOKUP_WHEN_STUCK", "WEB_TOOLS_OFFERED", "WEB_TOOLS_AFTER_TWO_FAILED_FIXES",
-                         "STUCK_LOOKUP_CONDENSED", "PRODUCT_RESEARCH", "API_CARDS_FOR_NEWER_RELEASES",
-                         "FRAMEWORK_GUIDANCE_FOR_ADVISERS", "WEB_TOOLS_BY_MEASURED_TIER", "LOOKUP_AT_FIRST_SIGHT",
-                         "USAGE_NOTES_FROM_THE_INSTALLED_PACKAGE"),
-    # Which locked tests a dispute may still send back past the reclassification cap: only those whose quoted repair
-    # the harness confirmed by running it (`graph.contested_tests`). Off until measured: it relaxes the cap.
-    "Suite disputes": ("CONTESTED_TESTS_CONFIRMED",),
-    # A person tries the product from the run page while it is built (plan WS.4): it adds a long-lived service.
-    "Product preview": ("PRODUCT_PREVIEW",),
-    # Where a changed existing product goes at the end (plan WS.7): a pull request to the repository it was seeded
-    # from, else a bundle and a patch for download. Off until measured: it writes to the owner's repository.
-    "Existing projects": ("PULL_REQUEST_DELIVERY",),
-    # A person takes the turn on a paused run, edits its files through guarded writes and hands back with a commit of
-    # their own and a note the next stage reads (plans UX.12-UX.16b). It changes resume and adds a commit path, so it
-    # is off until one supervised brownfield run loses no edit.
-    "Co-development": ("CO_DEVELOPMENT",),
-    # A page's empty, busy and failed states named in the specification as lines a test can find (plan PQ.8):
-    # presentation only, off until measured on two runs per family.
-    "Interface design": ("INTERFACE_STATES_AS_CRITERIA",),
-    # Builders given a short craft checklist by the kinds of file they write; the UI/UX adviser and the architect told
-    # the pack's design tokens; the database and backend advisers asked for the same bars (plan SK.2 with PQ.6, PQ.9).
-    # Off until measured: it changes the advice, and so the specification.
-    "Builder craft": ("DOMAIN_CRAFT_CHECKLISTS",),
-    # The specialists' advice capped by the brief's criteria count, each item marked as asked for by the brief or
-    # beyond it, and an item beyond it declined unless the architect quotes the brief line that needs it (plan PA.9).
-    # Off until measured, two runs a family: it changes the advice, and so the specification.
-    "Specialist advice": ("ADVICE_SIZED_TO_THE_BRIEF",),
-    # The code graph's answers where the model already looks (plan KG.5-KG.8): definitions in place of files past a
-    # memory's room, the graph's line in a search's and a range read's answer, the files still using what a write
-    # changed, and a review's changed definitions with what uses them. Each its own measurement.
-    "Code graph answers": ("DEFINITIONS_BEFORE_FILES", "GRAPH_IN_SEARCH_ANSWERS", "USES_NAMED_AT_THE_WRITE",
-                           "REVIEWS_HOLD_THE_CHANGE_AND_ITS_USES"),
-    # Where the time of a fix round and a reading stage goes (plan PF.2-PF.4): a stuck defect's candidate fixes sized to
-    # the server's idle slots and held to the regression set, the tests a write reaches run before the defect's own,
-    # and a reading stage past its room opened on the lines one short call chose. Each its own measurement.
-    # And two candidate fixes on a first try, in idle slots (deep review 2026-11-29 item 3): off until measured.
-    "Fix and reading speed": ("CANDIDATE_FIXES_WHEN_STUCK", "TESTS_REACHED_FIRST", "RANGES_CHOSEN_BEFORE_A_READING_STAGE",
-                              "FIRST_TRY_CANDIDATES"),
-}
+    group: members for group in GROUP_NAMES
+    if (members := tuple(name for name, declared in DECLARED.items() if declared.place == group))}
 #: Every grouped switch, in the admin page's order.
 EXPERIMENTS = tuple(name for members in GROUPS.values() for name in members)
-#: The grouped switches deployed on, each with why.
 #: Measured switches taken off for what they cost. Empty: `TESTS_ONLY_WRITES` was taken off on a second costly case
 #: (one first fix attempt, about 4.5 minutes) and put back the same day on what it saves: of the runs scored that day,
 #: 9 with it on shipped no failing unit test, and 3 of the 8 with it off shipped 2, 10 and 10 (quality before cost,
 #: owner 2026-11-05). Its cost stays bounded: it covers only the first attempt at a failing unit test.
 TAKEN_OFF_FOR_COST: frozenset[str] = frozenset()
-EXPERIMENTS_ON: dict[str, str] = {
-    "PROFILE_FROM_DIAGNOSIS": "owner 2026-11-27 (DX.6, DX.7; switches on unless a change is drastic): the settings the "
-                              "model's diagnosis measured - parallel cap and session scope from a concurrency probe, "
-                              "effort, budget and reply cap per stage kind from replayed stage requests - each chosen "
-                              "by a rule that takes no value whose answers pass less often, each overridable on the "
-                              "settings page; nothing applies until a diagnosis measured it; off at once if a run it "
-                              "fires in loses a hidden test or its stage kinds' active minutes do not fall "
-                              "(docs/measuring.md M-DX.6/7)",
-    "NEAR_GREEN_REPLANNED_ONCE": "measured over 175 past re-plans (LR.53): later re-plans of a near-green sprint beat the "
-                                 "best in 4 of 27 cases at about 34 minutes each, 21 of 22 such runs scored every hidden "
-                                 "test; on, and kept only if live runs lose no hidden test by it (docs/measuring.md M14)",
-    "OBSERVATION_FOLDING": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "STABLE_STAGE_PREFIX": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "REASONING_KEPT_AFTER_AN_ANSWER": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "EQUIVALENT_MUTANTS_REMEMBERED": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "MUTANT_CHECK_IN_THE_FIX_STAGE": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "REVIEWS_WITHOUT_REASONING": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "HARNESS_FINDINGS_RECHECKED": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "SETUP_SCOPE_GUARD": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "MILESTONE_EVIDENCE_GATE": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "DESIGN_REVISION_CROSS_CHECKED": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "STABLE_MEMORY_ORDER": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "NEAR_GREEN_REPAIR_TO_ROUND": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "FIX_STAGES_THAT_CLOSE_NOTHING": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "CONCURRENT_WRITE_PROBE": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "WRONG_SHAPE_BODY_PROBE": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "UNIT_TEST_QUARANTINE": "deep review 11-18 (B6): built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "PAGE_PROBE": "deep review 11-18 (B5): built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "EDGE_PROBE": "deep review 11-18 (B1): built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "ONE_DESIGN_REVIEW": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "SPRINT_TIME_BUDGET": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "LONG_REASONING_BEFORE_A_READ": "owner 11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "LEAN_TOOL_LISTS": "deep review 2026-11-18 (C5): five tools never or almost never called in about 3,500 offers each over 30 runs; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "SLICED_MEMORY": "deep review 2026-11-18 (C3): fixers averaged 164k characters a request and builders 269k, most of it project memory; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "LEAN_PROMPTS_FOR_STRONG_MODELS": "deep review 2026-11-18 (C7): acts only for a model the diagnosis measured strong, which the local models are not; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "DRAFTING_IN_WAVES": "deep review 2026-11-18 (1.6): files drafted side by side, blind to each other, disagreed on shared state and declared one interface twice; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "DIAGNOSE_A_RECURRING_CAUSE": "deep review 2026-11-18 (1.4): the fix rate fell from 29% at a first attempt to 22% and 11%, and one run was planned again three times with the same change; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "INTAKE_ASKS_FIRST": "deep review 2026-11-18 (C8): an earlier audit traced all four false acceptances it found to an intake or a specification that overrode the brief; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)",
-    "WEB_LOOKUP_WHEN_STUCK": "owner 2026-11-23: web tools on for every run and measured from here, the medium and high briefs not counted (docs/measuring.md)",
-    "WEB_TOOLS_OFFERED": "owner 2026-11-23: web tools on for every run and measured from here, the medium and high briefs not counted (docs/measuring.md)",
-    "WEB_TOOLS_AFTER_TWO_FAILED_FIXES": "owner 2026-11-23: web tools on for every run and measured from here, the medium and high briefs not counted (docs/measuring.md)",
-    "DEFINITIONS_BEFORE_FILES": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-KG.5)",
-    "GRAPH_IN_SEARCH_ANSWERS": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-KG.6)",
-    "USES_NAMED_AT_THE_WRITE": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-KG.7)",
-    "REVIEWS_HOLD_THE_CHANGE_AND_ITS_USES": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-KG.8)",
-    "FAST_DESIGN_GATE_ON_PRODUCT_BREAKING": "owner 2026-11-26 (LF.1524): fast delivery built with blocking design findings open; on, holding only the product-breaking ones, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-LF.1524)",
-    "CANDIDATE_FIXES_WHEN_STUCK": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes, or its tokens per accepted criterion rise more than 5% (docs/measuring.md M-PF.2)",
-    "TESTS_REACHED_FIRST": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-PF.3)",
-    "RANGES_CHOSEN_BEFORE_A_READING_STAGE": "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-PF.4)",
-    "UNIT_TEST_FIX_BY_FAILURE": "per-agent audit 2026-11-25 (PA.15): 44 failing unit tests were first worked tests-only and 1 was fixed by that attempt; on, the owner's tests-only rule kept for every failure an assertion or a stand-in shows, and off at once if a run it fires in ships a red unit test, loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-PA.15)",
-    "TOOL_LISTS_BY_ROLE_KIND": "tool review 2026-11-26 (TR.7, LF.1541): seven tools in every writer's list made 9 calls in 4,260 writer requests, about 6,200 characters of schema; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-TR.7)",
-    "REASONING_BUDGET": "research 2026-11-27 (IK.3-IK.5, LF.1583-LF.1585): about 80% of one model's output was reasoning; one architect reply reasoned 32,000 tokens to its cap (7 minutes) and took a 12,097-token salvage (3 minutes) for a 10,000-token answer, and a helper spent 1,833 of 2,048 tokens reasoning; acts only where the model's diagnosis measured the server to enforce a budget; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-IK.3)",
-    "STEP_SIZED_REASONING_BUDGET": "measured live 2026-11-27 (LF.1593): with a 20,000-token reasoning budget an acceptance-suite author's replies reasoned 17,427-20,755 tokens (4-5 minutes each) before one small call such as a listing; over every captured transcript 96.8% of 55,056 steps of working stages reasoned within 8,000; acts only where a budget is enforced; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes, or a step's budget hits rise without its stage's reasoning minutes falling (docs/measuring.md M-LF.1593)",
-    "READ_WINDOWS_SIZED_TO_THE_ROOM": "medium run 2026-11-26 (LF.1570): one code review made 62 reads, almost all 50-60-line windows, at about 40k tokens of conversation a call, some 3M input tokens; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes, or a review's or fixer's summaries rise (docs/measuring.md M-LF.1570)",
-}
+#: The grouped switches deployed on, each with why.
+EXPERIMENTS_ON: dict[str, str] = {name: DECLARED[name].on for name in EXPERIMENTS if DECLARED[name].on}
 _GROUP_OF = {name: group for group, members in GROUPS.items() for name in members}
 
 
@@ -362,8 +336,6 @@ def _built_in(name: str) -> bool:
     environment = from_the_environment(name)
     if environment is False and name not in _SAID_OFF:
         _SAID_OFF.add(name)
-        import logging
-
         logging.getLogger(__name__).warning("Built-in fix %s is off: its variable is set off on this host", name)
     return True if environment is None else environment
 
@@ -399,4 +371,7 @@ def is_on(name: str, default: bool) -> bool:
     return default
 
 
-__all__ = ["BUILT_IN", "BUNDLES", "EXPERIMENTS", "EXPERIMENTS_ON", "GROUPS", "bundle_of", "for_the_run", "group_of", "from_the_environment", "is_on", "operated", "stored"]
+__all__ = ["BUILT", "BUILT_IN", "BUILT_SWITCHES_GO_ON", "BUNDLES", "BUNDLE_NAMES", "DECLARED", "Declaration",
+           "EXPERIMENTS", "EXPERIMENTS_ON", "GROUPS", "GROUP_NAMES", "WEB_TOOLS_ON_FOR_EVERY_RUN", "bundle_of",
+           "declarations", "declare_switch", "for_the_run", "from_the_environment", "group_of", "is_on", "operated",
+           "stored"]

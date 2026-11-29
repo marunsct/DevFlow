@@ -9,7 +9,7 @@ be enough either. It is a prompt rule: only a measured run's locked suite can sh
 
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `TESTS_OF_ACTIONS_WITHIN_A_VIEW` set to on or off overrides this; off until measured.
 ON_BY_DEFAULT = False
@@ -47,3 +47,8 @@ def review_rule() -> str:
 
 
 __all__ = ["AUTHOR_RULE", "ON_BY_DEFAULT", "REVIEW_RULE", "author_rule", "enabled", "explanation", "review_rule"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("TESTS_OF_ACTIONS_WITHIN_A_VIEW", BUILT, signal="changes the state a current view depends on")

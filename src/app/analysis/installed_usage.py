@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -597,3 +597,10 @@ def for_a_fixer(repo_root: str | Path, defect: Any) -> str:
 
 __all__ = ["HEADING", "SWITCH", "Usage", "enabled", "for_a_fixer", "for_a_refusal", "located_usages",
            "python_calls", "python_usage", "script_calls", "script_usage", "usage_notes_switch", "usages_on"]
+
+
+declare_switch(
+    "USAGE_NOTES_FROM_THE_INSTALLED_PACKAGE", "Internet lookups",
+    reader="usage_notes_switch",
+    signal=HEADING,
+)

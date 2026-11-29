@@ -33,7 +33,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -198,3 +198,11 @@ def tools_by_tier(repo_root: str | Path | None = None, *, model: Any = None) -> 
 
 __all__ = ["DESCRIPTION", "MOST_QUESTIONS", "NOTHING_CHECKED", "TOOL_NAME", "TRIGGER", "build_research_tool",
            "by_measured_tier_switch", "tools_by_tier", "withheld_from_non_callers"]
+
+
+declare_switch(
+    "WEB_TOOLS_BY_MEASURED_TIER", "Internet lookups",
+    reader="by_measured_tier_switch",
+    signal=NONE_OFFERED,
+    record="tool_list_chosen",
+)

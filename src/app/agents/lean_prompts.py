@@ -15,7 +15,7 @@ import logging
 import re
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -79,3 +79,14 @@ def for_the_model(prompt: str, model: Any) -> str:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "for_the_model", "lean", "lean_prompts_switch", "tier_of"]
+
+
+declare_switch(
+    "LEAN_PROMPTS_FOR_STRONG_MODELS", "Context and cost",
+    reader="lean_prompts_switch",
+    on=(
+        "deep review 2026-11-18 (C7): acts only for a model the diagnosis measured strong, which the local models "
+        "are not; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run "
+        "active minutes (docs/measuring.md M15)"
+    ),
+)

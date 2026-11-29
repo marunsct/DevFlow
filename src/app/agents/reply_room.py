@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -90,3 +90,6 @@ def note(stage: str, role: str, reserved: int, current: int) -> None:
 
 
 __all__ = ["NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled", "note", "reservation"]
+
+
+declare_switch("REPLY_ROOM_SIZED_PER_ROLE", "Efficiency", signal=SAID, record=RECORD_KIND)

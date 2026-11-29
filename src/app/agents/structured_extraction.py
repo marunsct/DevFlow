@@ -25,7 +25,7 @@ import logging
 import uuid
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -101,3 +101,6 @@ def answered_in_its_schema(request: Any, schema: Any, stage_name: str = "") -> A
 
 
 __all__ = ["ASK", "ON_BY_DEFAULT", "REPLY_TOKENS", "answered_in_its_schema", "enabled"]
+
+
+declare_switch("STRUCTURED_EXTRACTION", "PREMIUM_MODEL_TUNING")

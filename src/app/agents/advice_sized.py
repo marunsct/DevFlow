@@ -21,7 +21,7 @@ import logging
 import re
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -160,3 +160,6 @@ def with_items_beyond_the_brief_declined(specification: Any, advice: dict[str, l
 
 __all__ = ["ASKED", "BEYOND", "ON_BY_DEFAULT", "SAID", "architect_rule", "enabled", "most_items", "request_note",
            "sized", "with_items_beyond_the_brief_declined"]
+
+
+declare_switch("ADVICE_SIZED_TO_THE_BRIEF", "Specialist advice", signal=SAID)

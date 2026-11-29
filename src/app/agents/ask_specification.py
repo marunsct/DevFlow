@@ -21,7 +21,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -186,3 +186,6 @@ def build_tool(repo_root: str | Path, model: Any = None) -> Any:
 
 __all__ = ["ANSWERS_FILE", "MOST_PER_FIX", "MOST_PER_RUN", "MOST_PER_WORK_ORDER", "ON_BY_DEFAULT", "build_tool",
            "enabled", "retrieved"]
+
+
+declare_switch("ASK_SPECIFICATION", "PREMIUM_DEEP_VERIFICATION")

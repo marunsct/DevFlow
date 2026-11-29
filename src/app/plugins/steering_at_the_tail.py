@@ -11,7 +11,7 @@ in the same words, as the last message of the call.
 
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: `STEERING_AT_THE_TAIL` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -22,3 +22,6 @@ def enabled() -> bool:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled"]
+
+
+declare_switch("STEERING_AT_THE_TAIL", "PREMIUM_MODEL_TUNING")

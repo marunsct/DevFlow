@@ -22,6 +22,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: Group 2 of the plan is measured before and after (ADR-0010): built while a
@@ -345,3 +347,6 @@ def with_the_facts(request: dict[str, Any], root: str | Path | None, *, built: b
     except Exception:  # noqa: BLE001 - as above
         logger.debug("Could not add the facts to a request", exc_info=True)
     return request
+
+
+declare_switch("SHARED_FACTS", "PREMIUM_PROJECT_INTELLIGENCE", signal="The facts this work is built and judged under")

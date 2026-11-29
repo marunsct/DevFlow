@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -182,3 +182,13 @@ def release_note(repo_root: str | Path) -> list[str]:
 
 __all__ = ["FOLDER", "ON_BY_DEFAULT", "SET_ASIDE", "STORE", "TIMES", "WHY", "after_a_green_measurement", "enabled",
            "raised_beside_a_green_suite", "release_note", "set_aside", "without_those_set_aside"]
+
+
+declare_switch(
+    "UNIT_TEST_QUARANTINE", "Unit test signal",
+    on=(
+        "deep review 11-18 (B6): built switches go on, measured against the scored runs before them; off at once if "
+        "a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md "
+        "M15)"
+    ),
+)

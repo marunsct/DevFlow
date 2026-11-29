@@ -28,7 +28,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -233,3 +233,6 @@ def note(repeated: int, masked: int) -> None:
 
 __all__ = ["NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "TAKEN_OUT", "applies_here", "enabled", "explanation",
            "fix_stage_trigger", "note", "rows_of", "stubbed", "trigger_here"]
+
+
+declare_switch("FIX_STAGES_STUB_OLD_READS", "Efficiency", signal=SAID)

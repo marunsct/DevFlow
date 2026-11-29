@@ -25,7 +25,7 @@ from typing import Any
 
 from app.agents.stand_in_rule import FOR_A_FIXER
 from app.agents.own_store_rule import FOR_A_FIXER as OWN_STORE_FOR_A_FIXER
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `TESTS_ONLY_WRITES` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -128,3 +128,9 @@ def explain_mode(held: bool, *, unit_failure_beside_a_green_suite: bool) -> str:
 __all__: list[Any] = [
     "ON_BY_DEFAULT", "briefing", "enabled", "explain_mode", "hold", "holds", "may_write", "refusal", "release",
 ]
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("TESTS_ONLY_WRITES", BUILT)

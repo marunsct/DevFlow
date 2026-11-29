@@ -24,7 +24,7 @@ import subprocess
 from pathlib import Path
 
 from app.stacks.languages import INSTALLED, is_generated
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: `CHANGE_REQUEST_RUNS` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -109,3 +109,6 @@ def seed_from_run(workspace: Path, finished: Path, run_id: str) -> dict[str, str
 
 
 __all__ = ["LEFT_BEHIND", "ON_BY_DEFAULT", "enabled", "seed_from_run"]
+
+
+declare_switch("CHANGE_REQUEST_RUNS", "PREMIUM_CHANGE_REQUESTS")

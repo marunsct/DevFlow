@@ -44,6 +44,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: The states a preview passes through. `starting` and `ready` hold a container.
@@ -729,3 +731,6 @@ __all__ = [
     "say_the_worker_serves", "scratch_for",
     "start", "stop", "the_worker_serving", "token_for", "token_problem", "touch", "upstream_url", "what_it_wrote",
 ]
+
+
+declare_switch("PRODUCT_PREVIEW", "Product preview", reader="preview_switch")

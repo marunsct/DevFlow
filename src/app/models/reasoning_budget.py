@@ -29,6 +29,8 @@ import logging
 import threading
 from typing import Any
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 NAME = "REASONING_BUDGET"
@@ -204,3 +206,18 @@ def effects_lines(records: Any) -> list[str]:
 __all__ = ["ANSWER_SHARE", "BUDGET_FIELD", "ENFORCED", "MESSAGE_FIELD", "NAME", "OFF_BUDGETS", "RECORD_KIND", "SAID",
            "SMALL_BUDGET", "answer_room", "budget_for", "effects_lines", "fields", "is_off", "learnt", "off_budget",
            "reasoning_budget_switch", "with_the_reasoning_budget"]
+
+
+declare_switch(
+    "REASONING_BUDGET", "Efficiency",
+    reader="reasoning_budget_switch",
+    on=(
+        "research 2026-11-27 (IK.3-IK.5, LF.1583-LF.1585): about 80% of one model's output was reasoning; one "
+        "architect reply reasoned 32,000 tokens to its cap (7 minutes) and took a 12,097-token salvage (3 minutes) "
+        "for a 10,000-token answer, and a helper spent 1,833 of 2,048 tokens reasoning; acts only where the model's "
+        "diagnosis measured the server to enforce a budget; on, and off at once if a run it fires in loses a hidden "
+        "test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-IK.3)"
+    ),
+    signal=SAID,
+    record=RECORD_KIND,
+)

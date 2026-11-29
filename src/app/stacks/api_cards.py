@@ -35,6 +35,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 SWITCH = "API_CARDS_FOR_NEWER_RELEASES"
@@ -432,3 +434,10 @@ def for_a_fixer(root: str | Path | None, files: Iterable[str], evidence: str = "
 __all__ = ["HEADING", "MOST_CARD_CHARACTERS", "MOST_CHARACTERS", "MOST_LIBRARIES", "RECORD", "SWITCH", "card",
            "cards_switch", "enabled", "flagged", "for_a_draft", "for_a_fixer", "for_a_work_order", "line_began",
            "section", "spellings", "uses"]
+
+
+declare_switch(
+    "API_CARDS_FOR_NEWER_RELEASES", "Internet lookups",
+    reader="cards_switch",
+    signal="Libraries whose installed release line is newer than this model's training data",
+)

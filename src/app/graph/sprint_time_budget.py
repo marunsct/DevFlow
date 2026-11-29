@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -355,3 +355,6 @@ __all__ = ["BASE_MINUTES", "Budget", "FIX_ROUND_FACTOR", "ON_BY_DEFAULT", "RECOR
            "PER_ADOPTED_ITEM_MINUTES", "PER_CRITERION_MINUTES", "SAID", "a_fix_round_already_sent", "active_minutes",
            "adopted_items", "enabled", "failed_call_minutes", "limit_for", "measure", "moments_since",
            "resumed_minutes", "sprint_size", "still_failing", "stops_the_fix_round"]
+
+
+declare_switch("SPRINT_TIME_BUDGET", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND)

@@ -27,6 +27,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from app.tools.untrusted_text import defanged
+from app.switches import WEB_TOOLS_ON_FOR_EVERY_RUN, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -338,3 +339,10 @@ def web_tools(repo_root: str | Path | None = None) -> list[Any]:
 
 __all__ = ["API_SOURCES", "MOST_RESULTS", "WEB_TOOL_NAMES", "build_web_tools", "enabled", "offered", "read_page", "search", "web_tools",
            "web_tools_offered_switch"]
+
+
+declare_switch(
+    "WEB_TOOLS_OFFERED", "Internet lookups",
+    reader="web_tools_offered_switch",
+    on=WEB_TOOLS_ON_FOR_EVERY_RUN,
+)

@@ -23,7 +23,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -551,3 +551,11 @@ __all__ = [
     "MOST_RULINGS", "ON_BY_DEFAULT", "RULINGS_FILE", "Ruling", "Rulings", "enabled", "explanation", "forget", "settle",
     "the_request", "the_rulings_section", "verified", "with_the_rulings",
 ]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch(
+    "SETTLE_SPEC_CONTRADICTIONS", BUILT,
+    signal="The design review of this specification ended with these findings open",
+)

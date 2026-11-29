@@ -47,6 +47,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: The open session, the files' texts before the session changed them, each hand back, and the checks still to run.
@@ -1018,3 +1020,6 @@ __all__ = [
     "discard", "enabled", "for_the_sprint_record", "hand_back", "hand_backs", "heartbeat", "is_a_baseline_test",
     "note_text", "open_session", "person_s_identity", "rename", "save", "shown", "state", "take_the_pending_checks",
 ]
+
+
+declare_switch("CO_DEVELOPMENT", "Co-development", reader="co_development_switch", signal=NOTE_OPENING)

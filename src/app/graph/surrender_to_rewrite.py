@@ -17,7 +17,7 @@ import logging
 from typing import Any, Callable
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -65,3 +65,8 @@ def after_a_surrender(output: Any, rewrite: Callable[[], Any | None], note: Call
 
 
 __all__ = ["ON_BY_DEFAULT", "after_a_surrender", "enabled", "surrendered"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("SURRENDER_TO_REWRITE", BUILT)

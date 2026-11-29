@@ -168,6 +168,7 @@ from app.sprint import (
 from app.sprint import cause
 from app.state import HumanApprovalRequest, RepositoryContext, ReviewStatus, WorkflowStage
 from app.tracing import APP_RUN_ID_KEY, trace_metadata
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -11117,3 +11118,6 @@ __all__ = [
     "skip_decision",
     "start_workflow",
 ]
+
+
+declare_switch("HARNESS_FINDINGS_RECHECKED", "Efficiency", reader="harness_findings_rechecked", on=BUILT_SWITCHES_GO_ON)

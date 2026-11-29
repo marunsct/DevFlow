@@ -38,7 +38,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import WEB_TOOLS_ON_FOR_EVERY_RUN, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -542,3 +542,11 @@ __all__ = ["LOOKED_UP", "LOOKUP_EVENT", "MUTATION_FINDING", "NOTHING_FOUND", "NO
            "TRIGGER_INSTALL", "TRIGGER_RECURRING", "TRIGGER_STUCK", "build_errors_in", "enabled", "first_sight_switch",
            "for_a_failed_setup", "for_a_fixer", "for_a_recurring_build_error", "for_an_install_that_failed",
            "section"]
+
+
+declare_switch("WEB_LOOKUP_WHEN_STUCK", "Internet lookups", on=WEB_TOOLS_ON_FOR_EVERY_RUN)
+declare_switch(
+    "LOOKUP_AT_FIRST_SIGHT", "Internet lookups",
+    reader="first_sight_switch",
+    signal="Looked up when first seen: this error comes from the installed package",
+)

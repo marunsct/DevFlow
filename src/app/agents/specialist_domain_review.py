@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.agents.advice_review import AdviceReview
 from app.agents.severity import validator_for
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: Off in code like every switch; the compose file and each run's own setting decide.
 ON_BY_DEFAULT = False
@@ -326,3 +326,9 @@ __all__ = [
     "system_rule",
     "with_the_domain_review",
 ]
+
+
+declare_switch(
+    "SPECIALIST_DOMAIN_REVIEW", "Review gates",
+    signal="Your own domain: defects in this sprint's changed files",
+)

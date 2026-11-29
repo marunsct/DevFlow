@@ -14,7 +14,7 @@ same; only where the refusal happens moves.
 
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `STABLE_TOOLS` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -25,3 +25,6 @@ def enabled() -> bool:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled"]
+
+
+declare_switch("STABLE_TOOLS", BUILT, signal="is withheld at this point of the stage")

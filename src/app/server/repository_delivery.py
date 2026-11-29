@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -482,3 +482,6 @@ def _deliver(run_id: str, root: Path, record: dict[str, Any], name: str) -> Outc
 __all__ = ["BRANCH_PREFIX", "DOWNLOADS", "DeliveryError", "HOSTS", "ON_BY_DEFAULT", "OUTCOME", "Outcome", "RECORD",
            "SAYS", "branch_name", "delivered_commit", "deliver", "description", "enabled", "explanation",
            "open_pull_request", "push", "remember"]
+
+
+declare_switch("PULL_REQUEST_DELIVERY", "Existing projects", signal=SAYS, record="repository_delivery")

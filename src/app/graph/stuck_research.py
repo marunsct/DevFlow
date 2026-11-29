@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -607,3 +607,6 @@ def researched(repo_root: str | Path, error: str, stack_words: str, private: lis
 __all__ = ["CONDENSED_HEADING", "Evidence", "LOCAL_HEADING", "NOTES_FILE", "ON_BY_DEFAULT", "another_line",
            "condense", "condensed", "condensed_switch", "evidence", "installed_package_named", "ranked", "research",
            "researched", "stable_words", "tracker_first"]
+
+
+declare_switch("STUCK_LOOKUP_CONDENSED", "Internet lookups", reader="condensed_switch", signal=CONDENSED_HEADING)

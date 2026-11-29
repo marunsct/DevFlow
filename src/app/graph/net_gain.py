@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: Off in code like every switch; the compose file turns it on.
 ON_BY_DEFAULT = False
@@ -46,3 +46,6 @@ def keeps(lost: Collection[str], gained: Collection[str], *, product_runs: bool)
     # each was kept, the next round raised the criterion, and a sprint green at its best was planned again each time.
     counted = [name for name in gained if not str(name).startswith("unit: ")] if a_criterion_lost else list(gained)
     return len(counted) >= least and len(counted) >= RATIO * len(lost)
+
+
+declare_switch("KEEP_NET_GAINS", BUILT)

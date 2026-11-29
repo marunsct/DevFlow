@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -471,3 +471,6 @@ __all__ = [
     "SOURCE", "changes_per_sprint", "changes_to_try", "defect", "enabled", "equivalent_because", "is_a_finding",
     "probe", "settled", "site_of", "the_gap", "what_settles_it",
 ]
+
+
+declare_switch("MUTATION_GUIDED_TESTS", "PREMIUM_DEEP_VERIFICATION")

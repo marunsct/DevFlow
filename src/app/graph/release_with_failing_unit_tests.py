@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: Off in code like every switch; the compose file turns it on (the owner's baseline rule).
 ON_BY_DEFAULT = False
@@ -52,3 +52,6 @@ def gap(unit_failures: Sequence[str]) -> str:
         f"{len(unit_failures)} of the project's own unit tests still fail and ship failing (the locked acceptance "
         f"suite passes; the fixes did not close them): {named}{more}."
     )
+
+
+declare_switch("RELEASE_WITH_FAILING_UNIT_TESTS", BUILT)

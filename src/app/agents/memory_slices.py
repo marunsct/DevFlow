@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: Off in code like every switch; the compose file says whether it is on.
 ON_BY_DEFAULT = False
@@ -166,3 +166,15 @@ def the_slice(repo_root: str | Path, ask: str, files: dict[str, str]) -> set[str
 
 __all__ = ["LINES_AROUND", "MOST_CHARACTERS_WHOLE", "ON_BY_DEFAULT", "SAID", "enabled", "imports_of", "lines_named",
            "named", "sliced_memory_switch", "the_ask", "the_slice", "windowed_block", "windows"]
+
+
+declare_switch(
+    "SLICED_MEMORY", "Context and cost",
+    reader="sliced_memory_switch",
+    on=(
+        "deep review 2026-11-18 (C3): fixers averaged 164k characters a request and builders 269k, most of it "
+        "project memory; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's "
+        "5-run active minutes (docs/measuring.md M15)"
+    ),
+    signal="the files this request names and the files they import",
+)

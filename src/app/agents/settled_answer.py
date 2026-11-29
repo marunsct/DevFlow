@@ -45,6 +45,8 @@ import logging
 import re
 from typing import Any, Iterable
 
+from app.switches import BUILT, declare_switch
+
 logger = logging.getLogger(__name__)
 
 
@@ -3538,3 +3540,8 @@ def a_harness_scratch_delete(call: dict) -> Any:
                 "to delete. Go on with the work.",
         tool_call_id=str(call.get("id") or ""), name="delete_artifact", status="success",
     )
+
+
+declare_switch("FIX_STAGE_CALL_CAP", BUILT, reader="fix_stage_call_cap")
+declare_switch("SALVAGED_REPLIES_TURN_THINKING_OFF", "PREMIUM_MODEL_TUNING", reader="salvaged_replies_switch")
+declare_switch("SALVAGED_PLANNING_THINKING_OFF", "PREMIUM_MODEL_TUNING", reader="salvaged_planning_switch")

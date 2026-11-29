@@ -25,7 +25,7 @@ import logging
 import threading
 from collections import OrderedDict
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -192,3 +192,22 @@ __all__ = [
     "for_this_run", "lead_replan_smaller_switch", "note_shaped", "plugin_shape", "qa_prompt_trimmed_switch", "unnoted",
     "reviewer_shaped_switch",
 ]
+
+
+declare_switch(
+    "QA_PROMPT_TRIMMED", "Context and cost",
+    reader="qa_prompt_trimmed_switch",
+    signal="Stack guidance kept to its parts about tests for",
+    record=RECORD_KIND,
+)
+declare_switch(
+    "REVIEWER_SHAPED_PLUGIN_CONTENT", "Context and cost",
+    reader="reviewer_shaped_switch",
+    signal="Stack guidance kept to its review lines for",
+    record=RECORD_KIND,
+)
+declare_switch(
+    "LEAD_REPLAN_REQUEST_SMALLER", "Context and cost",
+    reader="lead_replan_smaller_switch",
+    signal="Held whole: the files this sprint's last attempt planned and changed",
+)

@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -577,3 +577,6 @@ def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str
 
 __all__ = ["ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_HEADING", "complete_the_handoff", "enabled",
            "name_the_scope_cuts", "what_the_handoff_lacks"]
+
+
+declare_switch("RELEASE_DOCS_REQUIRED", "PREMIUM_DEEP_VERIFICATION")

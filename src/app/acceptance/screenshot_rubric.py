@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, create_model
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -107,3 +107,6 @@ def from_records(records: list[dict]) -> float | None:
 
 
 __all__ = ["CHECKLIST", "ON_BY_DEFAULT", "RUBRIC_FILE", "Rubric", "enabled", "from_records", "score"]
+
+
+declare_switch("SCREENSHOT_RUBRIC", "PREMIUM_DEEP_VERIFICATION")

@@ -102,7 +102,6 @@ Sources: `reports/product-reviews/` of those days and `reports/audits/2026-11-29
 each claim first and drops one the evidence does not support. A finished row leaves this table.
 | Item | From | Build group |
 |---|---|---|
-| OR.14 Deep review I (one declaration per switch) | deep review | building, alone |
 | OR.16 A unit test file that does not compile or start is repaired or set aside by name before release | notes-api-rust 7 | after OR.14 |
 | OR.17 Acceptance starts wait on the compile (13 idle minutes): build before the start wait or reuse the build | notes-api-rust 7 | after OR.14 |
 | OR.18 A drafted manifest does not replace the scaffold's pinned framework release with an older one the brief never asked for | notes-api-java 15 | building |

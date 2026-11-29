@@ -16,7 +16,7 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `DEFECT_CALL_CAP` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -183,3 +183,6 @@ def spent_out(cycle: Any, index: int, root: Any = None) -> str:
 
 __all__ = ["ATTEMPT_EVENT", "MOST_CALLS", "WITH_A_KNOWN_CAUSE", "ON_BY_DEFAULT", "attempt_calls", "calls_in", "enabled",
            "most_calls", "now", "record_calls", "spent", "spent_out"]
+
+
+declare_switch("DEFECT_CALL_CAP", BUILT)

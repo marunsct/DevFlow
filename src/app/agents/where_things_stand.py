@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -172,3 +172,7 @@ def with_it(request: dict[str, Any], state: Any, leave_out: str = "") -> dict[st
 
 
 __all__ = ["HEADING", "MOST_CHARACTERS", "ON_BY_DEFAULT", "block", "enabled", "state_at_dispatch", "with_it"]
+
+
+declare_switch("WHERE_THINGS_STAND", "PREMIUM_PROJECT_INTELLIGENCE", signal="Where things stand")
+declare_switch("STATE_AT_DISPATCH", "PREMIUM_PROJECT_INTELLIGENCE", reader="state_at_dispatch")

@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 from typing import Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -98,3 +98,6 @@ def note(stage: str) -> None:
 
 __all__ = ["NAME", "NOTICE", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "applies", "enabled", "explanation", "note",
            "switch"]
+
+
+declare_switch("READS_PER_FILE_IN_READ_ONLY_STAGES", "Efficiency", reader="switch", signal=SAID, record=RECORD_KIND)

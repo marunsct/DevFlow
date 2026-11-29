@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -148,3 +148,12 @@ def stays_off_in(stage: str) -> bool:
 
 __all__ = ["NAME", "TIMES_BEFORE_IT_STAYS_OFF", "stays_off_in", "ON_BY_DEFAULT", "REASONING_TOKENS", "RECORD_KIND", "SAID", "long_reasoning_switch", "note",
            "reasoning_tokens", "the_last_reply_deliberated_over_a_read"]
+
+
+declare_switch(
+    "LONG_REASONING_BEFORE_A_READ", "Efficiency",
+    reader="long_reasoning_switch",
+    on=BUILT_SWITCHES_GO_ON,
+    signal=SAID,
+    record=RECORD_KIND,
+)

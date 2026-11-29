@@ -13,7 +13,7 @@ from __future__ import annotations
 from app.stacks.packs import _javascript as js
 from app.stacks.packs._hono import HONO_KNOWN_ERRORS
 from app.stacks.packs._service import FACTORY_GUIDE, service_pack
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 from app.stacks.packs import _sandbox as sandbox
 
 #: Off in code like every switch; the compose file decides whether the arm runs (`app.stacks.choose_pack`).
@@ -198,3 +198,6 @@ PACK = service_pack(
     # configuration, so no compiler error reached the fixers.
     kept_files=("src/main.ts", "tsconfig.json"),
 )
+
+
+declare_switch("HONO_NATIVE_TEST_RUNNER", BUILT)

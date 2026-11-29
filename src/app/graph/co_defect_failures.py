@@ -17,7 +17,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -78,3 +78,8 @@ def _section(entries: list[str]) -> str:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "failures_by_file", "open_besides"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("CO_DEFECT_FAILURES_IN_REWRITES", BUILT)

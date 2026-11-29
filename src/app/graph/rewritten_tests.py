@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.observability.direct_calls import config_for_this_run
+from app.switches import BUILT, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -340,3 +341,9 @@ def repair(
 
 __all__ = ["MOST_TESTS", "ON_BY_DEFAULT", "Placed", "blocks_in", "enabled", "named_test_rewrite_switch", "place", "repair",
            "request_for", "spliced"]
+
+
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("NAMED_TEST_REWRITE", BUILT, reader="named_test_rewrite_switch")

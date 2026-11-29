@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -58,3 +58,6 @@ def stalled(history: Any) -> bool:
 
 
 __all__ = ["AFTER_FLAT_ATTEMPTS", "ON_BY_DEFAULT", "enabled", "record", "stalled"]
+
+
+declare_switch("STALL_RULE", BUILT)

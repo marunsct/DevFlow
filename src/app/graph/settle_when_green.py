@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -163,3 +163,6 @@ def open_after_the_put_back(root: str | Path, defects: Any) -> list[Any]:
 
 __all__ = ["AFTER_REPLANS", "ON_BY_DEFAULT", "READ_FROM_THE_FILES", "applies", "enabled", "the_acceptance_command",
            "the_locked_suite_is_green", "open_after_the_put_back"]
+
+
+declare_switch("SETTLE_WHEN_ACCEPTANCE_IS_GREEN", BUILT)

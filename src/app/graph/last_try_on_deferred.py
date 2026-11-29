@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -110,3 +110,6 @@ def try_them(
 
 
 __all__ = ["MOST_CRITERIA", "ON_BY_DEFAULT", "enabled", "try_them"]
+
+
+declare_switch("LAST_TRY_ON_DEFERRED", BUILT)

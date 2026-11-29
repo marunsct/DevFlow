@@ -21,7 +21,7 @@ import os
 from pathlib import Path
 from typing import Callable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -94,3 +94,10 @@ def _record(repo_root: str | Path) -> None:
 
 
 __all__ = ["KEPT", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "SWITCH", "checked", "enabled"]
+
+
+declare_switch(
+    "OWN_START_REUSED_ON_UNCHANGED_CODE", "Efficiency",
+    signal="The product's own start was not run again: its code is unchanged",
+    record=RECORD_KIND,
+)

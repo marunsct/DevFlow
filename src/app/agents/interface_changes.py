@@ -19,7 +19,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -103,3 +103,6 @@ def _names_in(line: str) -> list[str]:
 
 
 __all__ = ["ON_BY_DEFAULT", "changes", "definitions_changed", "enabled", "with_them"]
+
+
+declare_switch("INTERFACE_CHANGES_NAMED", BUILT)

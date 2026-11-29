@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -287,3 +287,6 @@ def files_the_best_attempt_already_has(root: str | Path, paths: list[str], *, re
         logger.debug("Could not tell which files the best attempt has", exc_info=True)
         return set()
 
+
+declare_switch("KEEP_THE_BEST_ATTEMPT", BUILT)
+declare_switch("KEEP_THE_BEST_ON_A_REPLAN", BUILT, reader="keep_on_a_replan_switch")

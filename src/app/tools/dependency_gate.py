@@ -36,7 +36,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -491,3 +491,7 @@ def with_scripts_skipped(command: Sequence[str]) -> list[str]:
 
 __all__ = ["ESTABLISHED_BYTES", "ON_BY_DEFAULT", "RECORD", "REGISTRIES", "Registry", "enabled", "min_age_days",
            "refusal", "scripts_skipped", "with_scripts_skipped"]
+
+
+#: A security fix (deep review 2026-11-18, E2): an install fetches no invented or days-old package.
+declare_switch("DEPENDENCY_GATE", BUILT)

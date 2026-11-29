@@ -33,6 +33,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: Working calls the opening request leaves room for before the conversation is first summarised.
@@ -234,3 +236,11 @@ __all__ = [
     "RECORD_KIND", "SAID_FOR_EVERY_STAGE", "STANDING", "STANDING_HEADING", "WORKING_CALLS", "fit",
     "for_every_stage_switch", "heading_of", "noted", "opening_target", "sections",
 ]
+
+
+declare_switch(
+    "REQUEST_BUDGET_FOR_EVERY_STAGE", "Context and cost",
+    reader="for_every_stage_switch",
+    signal=SAID_FOR_EVERY_STAGE,
+    record=RECORD_KIND,
+)

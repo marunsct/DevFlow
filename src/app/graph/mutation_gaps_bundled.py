@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from app.acceptance import mutation_guided
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: `MUTATION_GAPS_BUNDLED` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -137,3 +137,9 @@ class Bundled:
 
 
 __all__ = ["Bundled", "ON_BY_DEFAULT", "SAYS", "bundled_with", "enabled", "not_bundled", "section"]
+
+
+declare_switch(
+    "MUTATION_GAPS_BUNDLED", "Efficiency",
+    signal="The other changes no test notices in the same file, to settle in this same fix",
+)

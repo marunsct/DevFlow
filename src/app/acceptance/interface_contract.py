@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from app.acceptance import contract_calls, what_went_wrong
+from app.switches import BUILT, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -2476,3 +2477,14 @@ def unread_lines_finding(lines: list[str] | tuple[str, ...], *, library: bool = 
             + "."
         )
     return " ".join(said)
+
+
+declare_switch("CONTRACT_SERVER_ERRORS_AT_A_ROUND", BUILT, reader="server_errors_at_a_round_switch")
+#: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and
+#: through the measurement runs of 11-16 (eight of nine full on hidden tests, every loss warned of); it checks what a
+#: suite proves, so it is quality and keeps no switch.
+declare_switch("CONTRACT_PROBE_AT_LOCK", BUILT, reader="probe_at_lock_switch")
+declare_switch("CONTRACT_UNREAD_LINES_AT_REVIEW", BUILT, reader="unread_at_review_switch")
+declare_switch("CONTRACT_NON_NUMERIC_IDS", BUILT, reader="named_ids_switch")
+declare_switch("CONTRACT_PROBE_WITH_A_RECORD", BUILT, reader="record_first_switch")
+declare_switch("CONTRACT_PROBE_WITH_A_BAD_BODY", BUILT, reader="bad_body_switch")

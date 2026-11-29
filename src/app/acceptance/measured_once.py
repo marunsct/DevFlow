@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -73,3 +73,6 @@ def saved_run_if_unchanged(repo_root: str | Path, command: str, report_file: Pat
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "saved_run_if_unchanged"]
+
+
+declare_switch("MEASURE_ONCE", BUILT)

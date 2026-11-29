@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Sequence
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -91,3 +91,6 @@ def note(index: int, total: int, group: Sequence[Any], files: Sequence[str]) -> 
 
 
 __all__ = ["CRITERIA_A_BATCH", "ON_BY_DEFAULT", "enabled", "groups", "note", "plan"]
+
+
+declare_switch("BATCH_ACCEPTANCE_AUTHOR", "Context and cost")

@@ -30,7 +30,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from app.stacks.languages import LANGUAGES, NOT_THE_PRODUCT, Gap
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 NAME = "UNIT_TEST_FIX_BY_FAILURE"
 #: `UNIT_TEST_FIX_BY_FAILURE` set to on or off overrides this; off in code until measured.
@@ -255,3 +255,15 @@ def effects_lines(records: Any) -> list[str]:
 
 __all__ = ["HEADING", "MODE", "NAME", "ON_BY_DEFAULT", "assertion_reached", "briefing", "effects_lines", "enabled",
            "explanation", "product_files_located", "release", "section", "send_to_the_product", "the_product_s"]
+
+
+declare_switch(
+    "UNIT_TEST_FIX_BY_FAILURE", "Unit test signal",
+    on=(
+        "per-agent audit 2026-11-25 (PA.15): 44 failing unit tests were first worked tests-only and 1 was fixed by "
+        "that attempt; on, the owner's tests-only rule kept for every failure an assertion or a stand-in shows, and "
+        "off at once if a run it fires in ships a red unit test, loses a hidden test or takes 1.5x its family's "
+        "5-run active minutes (docs/measuring.md M-PA.15)"
+    ),
+    signal="The failure is raised in the product's code",
+)

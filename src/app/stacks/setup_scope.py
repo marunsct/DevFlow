@@ -5,7 +5,7 @@ Off in code; measured with two runs per family on and off before it is kept. See
 """
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 ON_BY_DEFAULT = False
 #: What the admin page says this switch does.
@@ -20,3 +20,6 @@ def enabled() -> bool:
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "explanation"]
+
+
+declare_switch("SETUP_SCOPE_GUARD", "Setup scope", on=BUILT_SWITCHES_GO_ON)

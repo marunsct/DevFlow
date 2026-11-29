@@ -12,7 +12,7 @@ a model obeys them, so this stays off until runs have measured it.
 
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `BRIEF_OVER_SPEC_ADDITIONS` set to on or off overrides this; off until measured.
 ON_BY_DEFAULT = False
@@ -74,3 +74,8 @@ def qa_rule() -> str:
 
 
 __all__ = ["HEADING", "ON_BY_DEFAULT", "QA_RULE", "enabled", "explanation", "qa_rule", "review_section"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("BRIEF_OVER_SPEC_ADDITIONS", BUILT, signal="What the specification adds beyond the brief")

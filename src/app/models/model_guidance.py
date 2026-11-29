@@ -21,7 +21,7 @@ import logging
 import threading
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -136,3 +136,6 @@ def ceiling_for(server: tuple[str, str]) -> int | None:
 
 __all__ = ["ON_BY_DEFAULT", "PREFIX", "ceiling_for", "deep_if_new", "enabled", "guidance_key", "key_for", "reminder",
            "served_as", "served_now", "set_ceiling"]
+
+
+declare_switch("MODEL_GUIDANCE", "PREMIUM_MODEL_TUNING")

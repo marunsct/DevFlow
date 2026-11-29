@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -147,3 +147,6 @@ def build_middleware() -> Any:
 
 __all__ = ["FAILING", "MOST_CHECKS", "ON_BY_DEFAULT", "PASSED", "WRITES", "after_a_write", "build_middleware",
            "enabled", "watching"]
+
+
+declare_switch("VERIFY_AFTER_WRITE", BUILT, signal="Your defect is fixed")

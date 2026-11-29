@@ -24,7 +24,7 @@ from __future__ import annotations
 import hashlib
 import threading
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 #: `REPEATED_REWRITE_PROMPT_STOP` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -94,3 +94,8 @@ def forget() -> None:
 
 __all__ = ["MOST_IDENTICAL", "ON_BY_DEFAULT", "enabled", "exhausted", "failed", "forget", "reply_failed",
            "reply_failed_before"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("REPEATED_REWRITE_PROMPT_STOP", BUILT)

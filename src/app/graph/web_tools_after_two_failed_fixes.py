@@ -22,7 +22,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import WEB_TOOLS_ON_FOR_EVERY_RUN, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -133,3 +133,11 @@ def tools_for(cycle: Any, index: int, stage_name: str, *, root: str | Path | Non
 
 __all__ = ["CALL_EVENT", "FAILED_FIXES", "OFFERED_EVENT", "ON_BY_DEFAULT", "SAID", "enabled", "failed_fixes", "offered_to", "said",
            "tools_for", "web_tools_after_two_failed_fixes_switch"]
+
+
+declare_switch(
+    "WEB_TOOLS_AFTER_TWO_FAILED_FIXES", "Internet lookups",
+    reader="web_tools_after_two_failed_fixes_switch",
+    on=WEB_TOOLS_ON_FOR_EVERY_RUN,
+    signal="Two fixes of this defect have failed, so `search_the_web` and `read_web_page`",
+)

@@ -22,7 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: Off in code like every switch; the compose file says whether it is on.
 ON_BY_DEFAULT = False
@@ -91,3 +91,6 @@ def contradictions(specification: Any) -> list[str]:
 
 
 __all__ = ["MOST_CONTRADICTIONS", "NOT_STATEMENTS", "ON_BY_DEFAULT", "SAID", "applies", "contradictions", "enabled"]
+
+
+declare_switch("ONE_DESIGN_REVIEW", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID)

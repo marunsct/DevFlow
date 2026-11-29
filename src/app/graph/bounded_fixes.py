@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.switches import BUILT, declare_switch
+
 #: Group 2 of the plan is measured before and after (ADR-0010): built while a
 #: gate run measures the code without it, so it stays off until that run ends.
 #: `FIX_CYCLE` set to on or off overrides this.
@@ -40,3 +42,6 @@ def the_candidate_model(judgement_model: Any, model: Any, fix_model: Any = None)
     if enabled():
         return fix_model or model
     return None
+
+
+declare_switch("FIX_CYCLE", BUILT)

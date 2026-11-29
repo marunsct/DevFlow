@@ -44,6 +44,8 @@ import re
 from pathlib import Path
 from typing import Any, Iterable
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: Off in code until measured (docs/measuring.md, M-HK.10).
@@ -467,3 +469,6 @@ def settled(state: Any, update: dict[str, Any]) -> None:
 __all__ = ["CONSENT", "HEADING", "MARK", "MOST_SEARCHES", "RECORD_FILE", "RULE", "SWITCH", "active", "consented",
            "kept_as_suggestions", "note", "own_names", "product_type", "queries", "research_switch", "researched",
            "searched", "settled", "summarised", "type_words", "with_the_note"]
+
+
+declare_switch("PRODUCT_RESEARCH", "Internet lookups", reader="research_switch", signal=HEADING)

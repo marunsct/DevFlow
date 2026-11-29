@@ -31,7 +31,7 @@ import logging
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -233,3 +233,13 @@ for _guide in GUIDES:
 
 __all__ = ["BY_ID", "GUIDES", "Guide", "PREFIX", "Profile", "RECORD_KEY", "REMINDER_CHECK", "SWITCHES", "active_keys",
            "chosen_by", "ensure_rows", "keep", "recorded", "reminder", "set_override", "switch_on", "tier_of"]
+
+
+declare_switch("GUIDE_ANSWER_IN_SCHEMA", "PREMIUM_MODEL_TUNING", reader="answer_in_schema_switch")
+declare_switch("GUIDE_STOP_WHEN_DONE", "PREMIUM_MODEL_TUNING", reader="stop_when_done_switch")
+declare_switch("GUIDE_NO_REPETITION", "PREMIUM_MODEL_TUNING", reader="no_repetition_switch")
+declare_switch("GUIDE_KEEP_TO_ROLE", "PREMIUM_MODEL_TUNING", reader="keep_to_role_switch")
+declare_switch("GUIDE_EXACT_ARGUMENTS", "PREMIUM_MODEL_TUNING", reader="exact_arguments_switch")
+declare_switch("GUIDE_ONE_PROGRAM_A_COMMAND", "PREMIUM_MODEL_TUNING", reader="one_program_a_command_switch")
+declare_switch("GUIDE_PATHS_AS_GIVEN", "PREMIUM_MODEL_TUNING", reader="paths_as_given_switch")
+declare_switch("GUIDE_HEED_REFUSALS", "PREMIUM_MODEL_TUNING", reader="heed_refusals_switch")

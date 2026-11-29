@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.observability.degraded import degraded
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -273,3 +273,8 @@ def replayed(root: str | Path, defect: Any, stage_name: str) -> Any | None:
 
 
 __all__ = ["MOST_KEPT", "ON_BY_DEFAULT", "defect_key", "enabled", "held_for", "keep", "keep_from_the_tree", "replayed"]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("KEPT_FIX_CANDIDATES", BUILT)

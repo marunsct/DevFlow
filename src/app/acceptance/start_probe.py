@@ -26,7 +26,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -247,3 +247,6 @@ def _the_routes_it_serves(repo_root: str | Path, project: Path, env: dict, *, co
 
 
 __all__ = ["ON_BY_DEFAULT", "enabled", "what_the_start_shows"]
+
+
+declare_switch("START_PROBE", BUILT)

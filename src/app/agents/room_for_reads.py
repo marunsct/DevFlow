@@ -23,6 +23,8 @@ import contextvars
 import logging
 from typing import Any, Callable
 
+from app.switches import declare_switch
+
 logger = logging.getLogger(__name__)
 
 NAME = "READS_SIZED_TO_THE_ROOM"
@@ -286,3 +288,6 @@ __all__ = [
     "the_outline",
     "top_level_definitions",
 ]
+
+
+declare_switch("READS_SIZED_TO_THE_ROOM", "Context and cost", reader="reads_sized_switch", signal=SAID)

@@ -31,6 +31,8 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from app.switches import BUILT, declare_switch
+
 logger = logging.getLogger(__name__)
 
 #: How a read of a file the memory holds is answered; `settled_answer` counts it.
@@ -1938,3 +1940,6 @@ def build_project_memory_middleware(repo_root: str) -> Any:
             return handler(request)
 
     return ProjectMemoryMiddleware()
+
+
+declare_switch("FIRST_REREAD_ANSWERED", BUILT, reader="first_reread_switch")

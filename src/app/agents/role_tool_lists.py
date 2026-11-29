@@ -29,7 +29,7 @@ import statistics
 import threading
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -186,3 +186,16 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 __all__ = ["LISTS", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "SELDOM_USED_BY_WRITERS", "by_role_kind_switch",
            "effects_lines", "enabled", "kind_of", "note_once", "only_tools", "rules_for_the_tools"]
+
+
+declare_switch(
+    "TOOL_LISTS_BY_ROLE_KIND", "Context and cost",
+    reader="by_role_kind_switch",
+    on=(
+        "tool review 2026-11-26 (TR.7, LF.1541): seven tools in every writer's list made 9 calls in 4,260 writer "
+        "requests, about 6,200 characters of schema; on, and off at once if a run it fires in loses a hidden test or "
+        "takes 1.5x its family's 5-run active minutes (docs/measuring.md M-TR.7)"
+    ),
+    signal=SAID,
+    record=RECORD_KIND,
+)

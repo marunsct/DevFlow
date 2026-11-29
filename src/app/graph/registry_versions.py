@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -192,3 +192,8 @@ def section(root: str | Path, path: str, specification: Any, stack: Any = None) 
 
 __all__ = ["HEADING", "NOTE", "ON_BY_DEFAULT", "SWITCH", "enabled", "is_a_dependency_manifest", "named_packages",
            "registry_of", "section"]
+
+
+#: A dependency manifest is drafted with the registry's current releases in front of it (plan WL.4 T4): invented
+#: versions cost one Ruby run 267 minutes. Package metadata, not an internet lookup, so every run has it.
+declare_switch("REGISTRY_VERSIONS_BEFORE_A_MANIFEST", BUILT)

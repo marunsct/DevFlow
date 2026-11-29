@@ -36,7 +36,7 @@ import re
 import threading
 from typing import Any, Iterable, Sequence
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -167,3 +167,6 @@ def _note(state: Any, cycle: Any, given: Sequence[int], now: Sequence[int], stag
 
 __all__ = ["LATEST_FIRST_SAID", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "blocks_the_release", "enabled",
            "latest_round_first", "moved_ahead", "note_the_order", "ordered", "raised_by_the_latest_round"]
+
+
+declare_switch("FIX_ORDER_CRITERIA_FIRST", "Efficiency", signal=SAID, record=RECORD_KIND)

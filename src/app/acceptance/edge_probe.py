@@ -25,7 +25,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -514,3 +514,14 @@ __all__ = [
     "edge_errors", "enabled", "playwright_edge_checks", "pytest_edge_checks", "still_raised", "what_came_back",
     "what_the_test_found", "with_what_the_server_printed",
 ]
+
+
+declare_switch(
+    "EDGE_PROBE", "Contract probes",
+    on=(
+        "deep review 11-18 (B1): built switches go on, measured against the scored runs before them; off at once if "
+        "a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md "
+        "M15)"
+    ),
+    signal="Requests at the edges of the interface contract are not handled",
+)

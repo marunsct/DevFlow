@@ -30,6 +30,7 @@ from app.acceptance.criteria import Criterion, from_records
 from app.stacks import contract
 from app.analysis.walk import files_under
 from app.stacks.languages import NOT_THE_PRODUCT
+from app.switches import BUILT, declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -6916,3 +6917,8 @@ def tests_that_pass_before_the_product(result: AcceptanceResult, nothing_built: 
         "passes before the behaviour exists holds the product to nothing. Make each one fail until its criterion is "
         "met: check what the criterion asks for, not only that a page or an answer came back."
     ]
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("TARGETED_SUITE_REPAIR", BUILT, reader="targeted_repair_switch")

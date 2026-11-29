@@ -26,6 +26,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.config import Settings, load_settings
 from .router import ModelRouter
+from app.switches import declare_switch
 
 
 DEFAULT_MAX_OUTPUT_TOKENS = 32_000
@@ -1301,3 +1302,8 @@ def _without_lone_surrogates(messages: Any) -> Any:
         return out
     except Exception:  # noqa: BLE001 - the messages go as they were
         return messages
+
+
+declare_switch("FIX_STAGE_REPLY_CAP", "PREMIUM_MODEL_TUNING", reader="fix_stage_reply_cap_switch")
+declare_switch("PLAN_REVIEW_REPLY_CAP", "PREMIUM_MODEL_TUNING", reader="plan_review_reply_cap_switch")
+declare_switch("THINKING_OFF_REPLY_CAP", "PREMIUM_MODEL_TUNING", reader="thinking_off_reply_cap_switch")

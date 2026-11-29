@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -164,3 +164,6 @@ def defects(root: str | Path, outputs: dict[str, Any], owner_of: Any) -> list[An
 
 
 __all__ = ["MOST", "ON_BY_DEFAULT", "clashes", "defects", "enabled", "role_of", "still_clashing"]
+
+
+declare_switch("INTERFACE_CLASH_CHECK", BUILT)

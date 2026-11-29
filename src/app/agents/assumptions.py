@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: `ASSUMPTIONS_GATE` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -197,3 +197,16 @@ class _IntakeAsksFirst:
 
 
 intake_asks_first_switch = _IntakeAsksFirst()
+
+
+declare_switch("ASSUMPTIONS_GATE", "PREMIUM_DEEP_VERIFICATION", signal="Open questions, answered")
+declare_switch(
+    "INTAKE_ASKS_FIRST", "Review gates",
+    reader="intake_asks_first_switch",
+    on=(
+        "deep review 2026-11-18 (C8): an earlier audit traced all four false acceptances it found to an intake or a "
+        "specification that overrode the brief; on, and off at once if a run it fires in loses a hidden test or "
+        "takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)"
+    ),
+    signal="only those whose answer would change what the product does",
+)

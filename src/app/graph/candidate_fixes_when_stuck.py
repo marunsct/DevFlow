@@ -31,7 +31,7 @@ import logging
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -172,3 +172,15 @@ def effects_lines(records: Iterable[Any], kind: str = RECORD_KIND,
 
 __all__ = ["LEAST_CANDIDATES", "MOST_CANDIDATES", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "STUCK_AFTER",
            "Stuck", "effects_lines", "enabled", "idle_slots", "lost_now", "seed_for", "width"]
+
+
+declare_switch(
+    "CANDIDATE_FIXES_WHEN_STUCK", "Fix and reading speed",
+    on=(
+        "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run "
+        "it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes, or its tokens per accepted "
+        "criterion rise more than 5% (docs/measuring.md M-PF.2)"
+    ),
+    signal=SAID,
+    record=RECORD_KIND,
+)

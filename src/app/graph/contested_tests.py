@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from app.observability.degraded import degraded
+from app.switches import declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -427,3 +428,6 @@ __all__ = [
     "COPY_MARK", "MOST_MUTANTS", "MOST_RUNS", "ON_BY_DEFAULT", "Repair", "SAYS", "by_shared_expression", "confirm",
     "confirmed_past_the_cap", "enabled", "explanation", "proposed_repairs", "repair_for", "with_the_confirmation",
 ]
+
+
+declare_switch("CONTESTED_TESTS_CONFIRMED", "Suite disputes", signal=SAYS)

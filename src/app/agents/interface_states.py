@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: `INTERFACE_STATES_AS_CRITERIA` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -180,3 +180,10 @@ interface_states_switch = _InterfaceStates()
 
 __all__ = ["ON_BY_DEFAULT", "RULE", "STATES", "applies", "enabled", "has_a_page", "interface_states_switch", "missing",
            "not_shown", "repair", "rule_for", "state_lines"]
+
+
+declare_switch(
+    "INTERFACE_STATES_AS_CRITERIA", "Interface design",
+    reader="interface_states_switch",
+    signal="name what a person sees in three states",
+)

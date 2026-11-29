@@ -27,6 +27,8 @@ from contextlib import contextmanager
 from statistics import median
 from typing import Any, Iterable, Iterator
 
+from app.switches import declare_switch
+
 NAME = "READ_WINDOWS_SIZED_TO_THE_ROOM"
 #: Off until measured (owner policy: an efficiency change is doubtful until a run shows it costs nothing).
 ON_BY_DEFAULT = False
@@ -290,3 +292,16 @@ __all__ = [
     "the_limit_to_read",
     "widened_limit",
 ]
+
+
+declare_switch(
+    "READ_WINDOWS_SIZED_TO_THE_ROOM", "Context and cost",
+    reader="read_windows_switch",
+    on=(
+        "medium run 2026-11-26 (LF.1570): one code review made 62 reads, almost all 50-60-line windows, at about 40k "
+        "tokens of conversation a call, some 3M input tokens; on, and off at once if a run it fires in loses a "
+        "hidden test or takes 1.5x its family's 5-run active minutes, or a review's or fixer's summaries rise "
+        "(docs/measuring.md M-LF.1570)"
+    ),
+    signal=SAID,
+)

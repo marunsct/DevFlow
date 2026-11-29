@@ -24,7 +24,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 #: Off in code like every switch; the compose file says whether it is on.
 ON_BY_DEFAULT = False
@@ -136,3 +136,15 @@ def workspace_readers(repo_root: str | Path, can_write: bool, prompt: str = "") 
 
 __all__ = ["ON_BY_DEFAULT", "REQUIRED_READER", "SAID", "SELDOM_CALLED", "SPRINT_HISTORY", "WORKSPACE_READERS", "enabled",
            "lean_tool_lists_switch", "leaves_out", "sprint_history_offered", "without_the_seldom_called", "workspace_readers"]
+
+
+declare_switch(
+    "LEAN_TOOL_LISTS", "Context and cost",
+    reader="lean_tool_lists_switch",
+    on=(
+        "deep review 2026-11-18 (C5): five tools never or almost never called in about 3,500 offers each over 30 "
+        "runs; on, and off at once if a run it fires in loses a hidden test or takes 1.5x its family's 5-run active "
+        "minutes (docs/measuring.md M15)"
+    ),
+    signal="so no file listing or search is offered",
+)

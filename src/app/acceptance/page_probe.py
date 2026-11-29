@@ -32,7 +32,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -472,3 +472,14 @@ __all__ = ["CHECKS", "MARKER", "MARKUP", "ON_BY_DEFAULT", "PAGE_CHECK_FAILED", "
            "page_description",
            "page_errors", "playwright_page_checks", "still_raised", "the_brief_says_data_persists",
            "what_the_test_found"]
+
+
+declare_switch(
+    "PAGE_PROBE", "Contract probes",
+    on=(
+        "deep review 11-18 (B5): built switches go on, measured against the scored runs before them; off at once if "
+        "a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md "
+        "M15)"
+    ),
+    signal=PAGE_CHECK_FAILED,
+)

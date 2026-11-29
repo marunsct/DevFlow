@@ -15,7 +15,7 @@ by it.
 """
 from __future__ import annotations
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: Off in code like every switch; the compose file says whether it is on.
 ON_BY_DEFAULT = False
@@ -29,3 +29,10 @@ def enabled() -> bool:
 
 
 __all__ = ["ON_BY_DEFAULT", "SAID", "enabled"]
+
+
+declare_switch(
+    "STABLE_MEMORY_ORDER", "Efficiency",
+    on=BUILT_SWITCHES_GO_ON,
+    signal="The documents that hold for every fix come first, the code after them",
+)

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from app.analysis import graph_lookups
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -201,3 +201,13 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 __all__ = ["NAME", "ON_BY_DEFAULT", "SAID", "answered", "effects_lines", "enabled", "explanation",
            "for_a_range_read", "for_a_search", "for_an_outline"]
+
+
+declare_switch(
+    "GRAPH_IN_SEARCH_ANSWERS", "Code graph answers",
+    on=(
+        "owner 2026-11-17: built switches go on, measured against the scored runs before them; off at once if a run "
+        "it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M-KG.6)"
+    ),
+    signal=SAID,
+)

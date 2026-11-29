@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 #: `STABLE_STAGE_PREFIX` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -89,3 +89,6 @@ def document_limit(files: dict[str, str]) -> int | None:
 
 __all__ = ["ADDED_NOTE", "ON_BY_DEFAULT", "SMALL_DOCUMENT_CHARACTERS", "SMALL_PRODUCT_FILES", "document_limit", "enabled",
            "held_instructions"]
+
+
+declare_switch("STABLE_STAGE_PREFIX", "Context and cost", reader="stable_stage_prefix_switch", on=BUILT_SWITCHES_GO_ON)

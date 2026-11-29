@@ -22,7 +22,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from app.switches import is_on
+from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -112,3 +112,8 @@ def raised(state: Any) -> list[Any]:
         )
         for name, item in list(found.items())[:MOST_DEFECTS]
     ])
+
+
+#: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
+#: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
+declare_switch("UNIT_TESTS_YIELD_TO_THE_LOCKED_SUITE", BUILT)

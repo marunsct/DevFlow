@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from app.switches import is_on
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -74,3 +74,6 @@ def note_kept_whole(stage: str, tokens: int, usual: int, later: int) -> None:
 
 __all__ = ["LATER_RATIO", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled", "note_kept_whole",
            "trigger_tokens"]
+
+
+declare_switch("SUMMARISE_LATER_WITH_HEADROOM", "Efficiency", signal=SAID, record=RECORD_KIND)

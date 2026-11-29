@@ -130,3 +130,53 @@ def test_a_bound_on_something_is_not_a_denial_of_it():
     ))
 
     assert found == []
+
+
+# OR.20, measured on a library design: four points named statements about different subjects as opposites, were settled
+# one by one, and one escalated.
+LIBRARY_SCOPE = ("Python package `textkit` providing four text manipulation utility functions accessible via `import "
+                 "textkit`. Explicitly deferred: packaging and distribution mechanism, public API documentation, "
+                 "versioning and release strategy, error handling for non-string inputs or other edge cases not "
+                 "explicitly covered.")
+
+
+@pytest.mark.parametrize("one, other", [
+    (("domain_model", "No classes, module-level state, or side effects exist; the model consists solely of immutable "
+                      "string inputs and their transformed string or integer outputs."),
+     ("function_contracts", "Errors: None defined in the contract; non-string inputs are deferred.")),
+    (("domain_model", "No classes, module-level state, or side effects exist; the model consists solely of immutable "
+                      "string inputs and their transformed string or integer outputs."),
+     ("product_scope", LIBRARY_SCOPE)),
+    # The same on two other stored specifications.
+    (("data_flows", "The `word_count` function receives a string input, splits it on whitespace runs using "
+                    "`str.split()`, and returns the length of the resulting list as an integer."),
+     ("product_scope", "This release explicitly defers: package distribution (PyPI publishing, setup.py/pyproject.toml), "
+                       "error handling beyond ValueError for truncate's invalid limit, and support for non-string input "
+                       "types.")),
+    (("component_boundaries", "1. HTTP layer (app.rb) - Sinatra routes receive requests, parse JSON bodies, validate "
+                              "inputs, call the service layer, and return JSON responses."),
+     ("security_and_privacy", "Input Validation: Missing or empty titles are rejected (SR-3). Non-JSON bodies are "
+                              "rejected (SR-4).")),
+], ids=["non-string-deferred", "non-string-in-a-deferred-list", "non-string-input-types", "non-json-bodies"])
+def test_a_word_joined_on_by_a_hyphen_names_another_subject(one, other):
+    """"non-string inputs" is not "string inputs": the check read the phrase inside the longer word."""
+    assert _named(one, other) == []
+
+
+def test_kinds_of_case_are_no_part_of_the_product():
+    """"edge cases" in a deferral of error handling and in what the unit tests cover are inputs, not a part."""
+    named = _named(("component_boundaries", "tests/ unit tests (text-toolkit-library/tests/test_textkit.py): pytest "
+                                            "test functions importing textkit to verify internal behavior with "
+                                            "parameterized inputs covering normal cases and edge cases for all four "
+                                            "functions."),
+                   ("product_scope", LIBRARY_SCOPE))
+
+    assert named == []
+
+
+def test_a_phrase_written_with_a_hyphen_is_still_the_phrase():
+    """The hyphen between the phrase's own words still joins them: a denial of "request-logging" stays opposite."""
+    named = _named(("reliability_and_observability", "The service does not implement request-logging."),
+                   ("deployment", "Request logging: each request writes its method, path and status to stdout."))
+
+    assert {pair[0] for pair in named} == {"request logging"}

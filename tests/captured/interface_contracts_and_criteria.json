@@ -438,5 +438,67 @@
    "AC-5 DELETE /notes/{id} -> 204",
    "AC-6 GET /health -> 200"
   ]
+ },
+ "textkit_library": {
+  "criteria": [
+   {
+    "id": "AC-1",
+    "text": "Turn a title into a URL slug"
+   },
+   {
+    "id": "AC-2",
+    "text": "Count the words in a text"
+   },
+   {
+    "id": "AC-3",
+    "text": "Shorten a text to a maximum length"
+   },
+   {
+    "id": "AC-4",
+    "text": "Put a text in title case"
+   },
+   {
+    "id": "AC-5",
+    "text": "A Python package named textkit, used as import textkit"
+   },
+   {
+    "id": "AC-6",
+    "text": "textkit.slugify(text) returns the text's letters and digits in lower case, with each run of any other characters turned into a single hyphen and no hyphen at either end: slugify(\"Hello, World!\") is \"hello-world\""
+   },
+   {
+    "id": "AC-7",
+    "text": "textkit.word_count(text) returns the number of words, a word being a run of characters that are not whitespace: word_count(\"a b\\nc\") is 3 and word_count(\"\") is 0"
+   },
+   {
+    "id": "AC-8",
+    "text": "textkit.truncate(text, limit, suffix=\"...\") returns text unchanged when it has at most limit characters; otherwise the first limit - len(suffix) characters followed by suffix, exactly limit characters in all. A limit smaller than the suffix's length raises ValueError"
+   },
+   {
+    "id": "AC-9",
+    "text": "textkit.title_case(text) upper-cases the first letter of every word and lower-cases the rest, leaving the whitespace exactly as it was"
+   },
+   {
+    "id": "AC-10",
+    "text": "Every function behaves exactly as the interface says, including the examples"
+   },
+   {
+    "id": "AC-11",
+    "text": "Invalid limits raise ValueError"
+   }
+  ],
+  "interface_contract": [
+   "AC-6 call textkit.slugify('Hello, World!') -> 'hello-world'",
+   "AC-1 call textkit.slugify(' Hello World ') -> 'hello-world'",
+   "AC-7 call textkit.slugify('---') -> ''",
+   "AC-2 call textkit.word_count('a b\\nc') -> 3",
+   "AC-8 call textkit.word_count('') -> 0",
+   "AC-3 call textkit.word_count(' ') -> 0",
+   "AC-11 call textkit.truncate('hello', 10) -> 'hello'",
+   "AC-4 call textkit.truncate('hello world', 8, suffix='...') -> 'hello...'",
+   "AC-9 call textkit.truncate('hello', 2) raises ValueError",
+   "AC-10 call textkit.title_case('hello world') -> 'Hello World'",
+   "AC-12 call textkit.title_case('hELLO wORLD') -> 'Hello World'",
+   "AC-13 call textkit.title_case(' hello world ') -> ' Hello World '"
+  ]
  }
 }

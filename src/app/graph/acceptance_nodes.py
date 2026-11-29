@@ -1260,6 +1260,14 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     # Tests that pass a product that is not there (LR.23): assertions made only when the answer was good, and, at the
     # first writing before anything is built, tests that already pass.
     problems.extend(_noted("tests_guarded_by_the_answer", suite.tests_guarded_by_the_answer(root)))
+    # A test carrying the id of a criterion whose calls or routes it never makes, while it makes another's (OR.19):
+    # before the lock, so no criterion is counted met by a test of something else.
+    from app.acceptance import criterion_calls
+
+    beside, alone = criterion_calls.tests_held_to_another_criterion(root)
+    problems.extend(_noted("tests_held_to_another_criterion", beside))
+    # Its criterion has no test of its own: as a criterion with no test.
+    problems.extend(_noted("criteria_tested_only_by_another_s_tests", alone))
     nothing_built = (not state.get("acceptance_return_to") and not int(state.get("current_sprint_index") or 0)
                      and not any(str(key).startswith("specialist_") for key in (state.get("specialist_outputs") or {})))
     problems.extend(_noted("tests_that_pass_before_the_product",

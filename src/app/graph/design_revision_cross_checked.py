@@ -106,7 +106,8 @@ def identifiers(text: str) -> set[str]:
 def _pattern_of(subject: str) -> str:
     if " " in subject:  # a phrase: any case, a hyphen for the space
         first, second = subject.split(" ", 1)
-        return rf"(?i:\b{re.escape(first)}[\s-]+{re.escape(second)}\b)"
+        # Not after a word joined to it by a hyphen: "non-string inputs" is not "string inputs" (OR.20).
+        return rf"(?i:(?<![\w-]){re.escape(first)}[\s-]+{re.escape(second)}\b)"
     return rf"(?<![\w-]){re.escape(subject)}(?![\w-])"
 
 
@@ -579,11 +580,16 @@ _A_PLAIN_WORD = re.compile(r"[a-z]+")
 #: A phrase whose second word is an act or an event names what happens, not a part of the product: "task added",
 #: "exception raised", "task appears" (LF.1680).
 _AN_EVENT_PHRASE = re.compile(r"[a-z-]+ (?:(?![a-z]*eed$)[a-z]{3,}ed|appears?|occurs?|happens?|exists?)")
+#: A phrase naming kinds of case names inputs or situations, not a part the product has or lacks (OR.20): "edge cases"
+#: in "tests covering normal cases and edge cases" and in "Deferred: error handling for ... other edge cases". Plural
+#: only: "title case" is a part.
+_A_KIND_OF_CASE = re.compile(r"[a-z-]+ (?:cases|scenarios)")
 
 
 def _subjects(statement: str, sections: list[str]) -> list[str]:
     return sorted(subject for subject in identifiers(statement) | phrases(statement, section_names=sections)
-                  if not _A_PLAIN_WORD.fullmatch(subject) and not _AN_EVENT_PHRASE.fullmatch(subject))
+                  if not _A_PLAIN_WORD.fullmatch(subject) and not _AN_EVENT_PHRASE.fullmatch(subject)
+                  and not _A_KIND_OF_CASE.fullmatch(subject))
 
 
 def opposite_statements(

@@ -57,6 +57,8 @@ _PASSES_WITHOUT_THE_PRODUCT = frozenset({
     # An assertion made only when the answer was good: a product that answers badly passes the test.
     "tests_guarded_by_the_answer",
     NO_TEST,
+    # A criterion whose only tests call what another criterion names (OR.19): it has no test of its own.
+    "criteria_tested_only_by_another_s_tests",
 })
 
 #: How much of a finding's words a later one must share to be the same finding raised again.

@@ -86,6 +86,33 @@ def test_a_command_line_is_given_the_criterion_that_states_the_command():
     assert "AC-10 command wordstats nonexistent.txt -> exit 2" in result
 
 
+def test_a_library_s_call_line_is_given_the_criterion_that_states_the_function_it_calls():
+    """OR.19: a library's lines were not read, so `AC-7 call textkit.slugify('---')` (AC-7 is `textkit.word_count`)
+    reached the writers as written and their tests carried the wrong ids into the locked suite."""
+    lines, criteria = _case("textkit_library")
+
+    result = checked(lines, criteria).lines
+
+    assert "AC-6 call textkit.slugify('---') -> ''" in result
+    assert "AC-7 call textkit.word_count('') -> 0" in result
+    assert "AC-7 call textkit.word_count(' ') -> 0" in result
+    assert "AC-8 call textkit.truncate('hello', 2) raises ValueError" in result
+    assert "AC-9 call textkit.title_case(' hello world ') -> ' Hello World '" in result
+    # Lines their own criterion speaks of stand: "Turn a title into a URL slug", "Count the words in a text".
+    assert "AC-1 call textkit.slugify(' Hello World ') -> 'hello-world'" in result
+    assert "AC-2 call textkit.word_count('a b\\nc') -> 3" in result
+
+
+def test_a_call_line_whose_error_its_criterion_names_stands():
+    """Replayed on stored library contracts: "Invalid limits raise ValueError" is what `truncate(...) -> ValueError`
+    checks, though it does not name `truncate`."""
+    criteria = [SimpleNamespace(id="AC-8", text="textkit.truncate(text, limit, suffix=\"...\") returns text unchanged"),
+                SimpleNamespace(id="AC-11", text="Invalid limits raise ValueError")]
+    lines = ["AC-11 textkit.truncate('hello', 2) -> ValueError", "AC-11 call textkit.truncate('hello', 0) raises ValueError"]
+
+    assert checked(lines, criteria).lines == lines
+
+
 def test_the_specification_handed_on_carries_the_checked_lines():
     lines, criteria = _case("notes_api_java")
     from app.agents.principal_architect import TechnicalSpecificationOutput

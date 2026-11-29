@@ -116,7 +116,28 @@ def _subject(check: Any) -> _Subject | None:
         if not words and not check.exit_code:
             return None
         return _Subject([_stem(w) for w in words], literals, int(check.exit_code or 0))
+    if check.kind == "call":
+        # By the name it calls, not its package: every criterion of a library names `textkit.` (OR.19).
+        called = _A_CALLED_NAME.match(str(check.call or ""))
+        if not called:
+            return None
+        dotted = called.group(1)
+        name = dotted.rsplit(".", 1)[-1]
+        words = _words(re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name))
+        if not words:
+            return None
+        # A verb made of a noun is about that noun: `slugify` and "a URL slug".
+        stems = [_stem(w) for w in words] + [_stem(m.group(1)) for w in words
+                                             if (m := re.fullmatch(r"(?i)([a-z]{3,}?)(?:ify|ize|ise)", w))]
+        # The error it raises is what a criterion may say instead: "Invalid limits raise ValueError".
+        raised = [error.group(0) for given in (getattr(check, "raises", ""), getattr(check, "returns", ""))
+                  if (error := re.search(r"\b[A-Z]\w*(?:Error|Exception)\b", str(given or "")))][:1]
+        return _Subject(stems, list(dict.fromkeys([dotted, name, *raised])))
     return None
+
+
+#: The name a library's call line calls: `textkit.word_count("a b")`, `await store.add(...)`, `new Ledger(...)`.
+_A_CALLED_NAME = re.compile(r"^\s*(?:await\s+)?(?:new\s+)?([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(")
 
 
 def _shares_a_word(subject: _Subject, text: str) -> int:

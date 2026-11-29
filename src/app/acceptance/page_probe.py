@@ -207,7 +207,7 @@ test('page check 4: an item added is still shown after a reload', async ({ page 
 // instance, so each item of a list is its own place and a control shown once has the whole page - and the elements
 // there carrying `name` as a label, when more than one does; else null.
 function carriedTwice({ shown, name }) {
-  const plain = (text) => String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const plain = (text) => String(text || '').replace(/\\s+/g, ' ').trim().toLowerCase();
   const wanted = plain(name);
   const textOf = (node, without) => {
     let text = '';

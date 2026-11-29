@@ -203,7 +203,7 @@ class _Suggesting:
         """
         root = getattr(self, "cwd", None)
         name = _basename(wanted)
-        if not root or not name or "." not in name:
+        if not root or not name:
             return ""
         try:
             found = [
@@ -218,7 +218,9 @@ class _Suggesting:
             return ""
         here = found[0].replace("\\", "/")
         asked = str(wanted).replace("\\", "/").lstrip("/")
-        if asked == here:
+        if asked == here or ("." not in name and "/" not in here):
+            # A name with no extension (`Gemfile`, `Makefile`) is served only
+            # where the request also agrees about a directory.
             return ""
         if asked.endswith(here) or self._only_the_project_directory_left_off(asked, here):
             return "/" + here

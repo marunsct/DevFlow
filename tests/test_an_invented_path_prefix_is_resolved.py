@@ -63,6 +63,20 @@ class TestAnInventedPrefixResolves:
         assert found == "/docs/plan.md"
 
 
+class TestAFileWithNoExtension:
+    def test_the_prefix_is_discarded_where_a_directory_agrees(self, workspace):
+        (workspace / "task-manager" / "Gemfile").write_text("gem 'x'\n")
+
+        found = _Probe(workspace)._the_one_path_it_meant("/home/user/workspace/task-manager/Gemfile")
+
+        assert found == "/task-manager/Gemfile"
+
+    def test_a_file_at_the_root_is_not_guessed_for_a_deeper_path(self, workspace):
+        (workspace / "Makefile").write_text("all:\n")
+
+        assert _Probe(workspace)._the_one_path_it_meant("/somewhere/else/Makefile") == ""
+
+
 class TestItRefusesToGuess:
     def test_a_bare_basename_is_left_alone(self, workspace):
         """`/app.js` may mean a file at the root that does not exist.

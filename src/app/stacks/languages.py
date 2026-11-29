@@ -160,6 +160,11 @@ class LanguageSupport:
     #: How a unit test in this language starts from an empty store of its own, in one sentence for a test's writer or
     #: fixer (LF.1316).
     fresh_store: str | Gap = Gap("no wording for an empty store per test in this language")
+    #: How a test file's top-level names stay its own where every test file of one folder shares one namespace, in one
+    #: sentence for the draft of each test file (LF.1742). Measured over 20 Go runs: in 5, test files drafted side by
+    #: side declared the same top-level test twice in one package (2 more a helper), and the first build failed; the
+    #: compiler's repair told each file only its own half of the clash. A gap where each file keeps its own names.
+    names_shared_across_test_files: str | Gap = Gap("each test file, or each test class named after it, keeps its own names")
     #: Patterns over one line of a source file of a statement at the module's top level that reads an environment
     #: setting: run once, when the module is first loaded (`app.analysis.setting_read_at_load`, LF.1728). Measured: a
     #: store read `DATA_DIR` so, its unit tests set a fresh folder for each test, and 28 of them shipped failing. A
@@ -803,6 +808,14 @@ def _rows() -> tuple[LanguageSupport, ...]:
             fresh_store=(
                 "In Go, each test makes its own folder with `t.TempDir()` and builds its store on it (or sets the "
                 "setting the store reads with `t.Setenv(\"DATA_DIR\", dir)` before building it)."
+            ),
+            names_shared_across_test_files=(
+                "In Go, every `_test.go` file of one folder is one package, and the other test files of this folder "
+                "are written at the same time without seeing this one: a test function or helper declared in two of "
+                "them stops the whole package from compiling. Begin the name of every top-level test function and "
+                "helper of this file with its own file's name (`TestStoreCreate` and `newStoreForTest` in "
+                "`store_test.go`, `TestServerCreate` in `server_test.go`) unless the specification gives that test "
+                "its name for this file, and declare each name once."
             ),
             setting_read_at_load=(r"^var\s+\w+[^\n]*\bos\.(?:Getenv|LookupEnv)\b",),
         ),

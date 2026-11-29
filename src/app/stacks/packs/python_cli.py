@@ -120,6 +120,7 @@ PACK = StackPack(
     title="Command-line program in Python",
     kind="cli",
     language="python",
+    program=(".venv/bin/python", "-m", "{{package}}"),
     frameworks=("argparse", "click", "typer", "standard library"),
     files={
         "pyproject.toml": PYPROJECT,

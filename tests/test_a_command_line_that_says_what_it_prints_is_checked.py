@@ -82,15 +82,16 @@ def test_literal_text_that_differs_still_fails():
 
 
 # LF.773, measured on one release: `--top N <file>` ran with those words and was reported as a broken contract.
-def test_a_command_naming_a_placeholder_is_unchecked_not_run():
+# Since LF.1741 such a line runs with values given (a sample file, a number); one it exits otherwise is unchecked.
+def test_a_command_naming_a_placeholder_is_never_a_broken_contract():
     ran = []
     failed, unchecked = [], []
     for line in ("AC-8 command python -m wordstats --top N <file> -> exit 0",
                  "AC-9 command python -m wordstats --json sample.txt ... -> exit 0"):
         interface_contract._run_each_command(
             [_one(line)], "proj", lambda argv, c, w: ran.append(argv) or {"returncode": 2}, failed, unchecked)
-    assert ran == [] and failed == []
-    assert len(unchecked) == 2 and all("names a placeholder" in u for u in unchecked)
+    assert ran == [["python", "-m", "wordstats", "--top", "2", interface_contract.SAMPLE_FILE]] and failed == []
+    assert len(unchecked) == 2 and "names a placeholder" in unchecked[1]
 
 
 def test_a_command_with_real_values_still_runs():

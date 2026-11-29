@@ -343,6 +343,12 @@ class StackPack:
     #: when the pack has none. The start probe adds them when the readiness route is not served (a router mounted
     #: under its own path once served `/health/health`).
     list_routes: tuple[str, ...] = ()
+    #: How the product's own program is run from its project folder, `{{package}}` and `{{project}}` filled as the
+    #: scaffold's files are - the way the pack's acceptance tests run it; empty for a pack that ships no program. A
+    #: contract command line naming the program by its package or project name (`wordstats <file>`) is run through it
+    #: at release, under the testing role's own allowed commands. Measured on one release: every command line of a
+    #: command-line tool named the program so, and each was refused as a program that role may not run.
+    program: tuple[str, ...] = ()
     #: An error a product on this stack is known to raise, by a phrase of its message, and what causes it; added to a
     #: defect whose text carries the phrase (`app.stacks.known_errors`).
     known_errors: Mapping[str, str] = field(default_factory=dict)

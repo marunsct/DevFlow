@@ -914,9 +914,29 @@ def _fields_a_rule_names(texts: Any, wanted: list[str], rule: re.Pattern[str]) -
                 while j < len(at) and _JOINED.match(clause[at[j - 1].end():at[j].start()]):
                     j += 1
                 end = len(clause) if j >= len(at) else at[j].start()
-                if rule.search(clause[at[j - 1].end():end]):
-                    found.add(match.group(1))
+                for said in rule.finditer(clause[at[j - 1].end():end]):
+                    # A rule standing just before the next field's name is that field's ("with non-empty title"):
+                    # measured on one run, "a JSON body with non-empty title and string body" held a free `body`.
+                    if j < len(at) and _BEFORE_A_NAME.fullmatch(clause[at[j - 1].end() + said.end():end]):
+                        found.add(at[j].group(1))
+                    else:
+                        found.add(match.group(1))
+            first = at[0] if at else None
+            if first is not None and (said := _last_match(rule, clause[:first.start()])) is not None \
+                    and _BEFORE_A_NAME.fullmatch(clause[said.end():first.start()]):
+                found.add(first.group(1))
     return [n for n in wanted if n in found]
+
+
+#: What may stand between a rule and the field it describes when it comes first: "non-empty `title`", "a non-empty title".
+_BEFORE_A_NAME = re.compile(r"[\s`\"'*_]*(?:(?:a|an|the)\s+)?[\s`\"'*_]*", re.I)
+
+
+def _last_match(rule: re.Pattern[str], text: str) -> re.Match[str] | None:
+    last = None
+    for last in rule.finditer(text):
+        pass
+    return last
 
 
 _A_LENGTH_UNIT = r"\s*(?:[\w-]+\s+)?(?:char|letter|byte|word|code\s*point)"
@@ -1383,12 +1403,88 @@ def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: An
     failed: list[str] = []
     unchecked: list[str] = []
     before = _what_git_sees_changed(root) if checks else {}
+    sample = root / project / SAMPLE_FILE
     try:
-        _run_each_command(checks, project, runner, failed, unchecked)
+        if any(_with_sample_values(c.command)[2] for c in checks):
+            try:
+                sample.write_text(SAMPLE_TEXT, encoding="utf-8")
+            except OSError:  # a line reading it then exits otherwise, and is unchecked
+                logger.debug("Could not write the contract's sample file", exc_info=True)
+        _run_each_command(checks, project, runner, failed, unchecked, _the_product_s_program(root))
     finally:
+        sample.unlink(missing_ok=True)
         if checks:
             _put_back_what_the_commands_wrote(root, before)
     return failed, unchecked
+
+
+def _the_product_s_program(root: Path) -> tuple[tuple[str, ...], frozenset[str]]:
+    """(the argv that runs the product's program, the names a contract line calls it by); empty when the pack has none."""
+    from app.stacks import contract
+
+    try:
+        found = contract.the_pack(root)
+    except Exception:  # noqa: BLE001 - a line naming the program is then run as written
+        found = None
+    program = tuple(getattr(found[0], "program", ()) or ()) if found else ()
+    if not program:
+        return (), frozenset()
+    pack, record = found
+    project, package = str(record.get("project") or ""), str(record.get("package") or "")
+    program = tuple(pack.filled(part, project, str(record.get("title") or ""), package or None) for part in program)
+    return program, frozenset(name for name in (project, package) if name)
+
+
+#: The file a command line's `<file>` is run with: a few words on two lines, written in the project and removed after.
+SAMPLE_FILE = ".contract-sample.txt"
+SAMPLE_TEXT = "the quick brown fox\njumps over the lazy dog\n"
+#: A path no file is at, for a placeholder naming a missing file.
+MISSING_FILE = "no-such-file-contract-check.txt"
+#: The number a bare `N` (or `<n>`, `<count>`) is run with.
+SAMPLE_NUMBER = "2"
+#: A placeholder naming a file that is not there: `<missing_file>`, `<nonexistent-path>`, `<no_such_file>`.
+_A_MISSING_PLACEHOLDER = re.compile(r"^<[^<>]*(?:missing|non[-_\s]?existent|absent|no[-_\s]such|does[-_\s]not[-_\s]exist"
+                                    r"|not[-_\s](?:found|there))[^<>]*>$", re.I)
+#: A placeholder naming a file or path to read, with no kind of file of its own: `<file>`, `<input_file>`, `<path>`.
+_A_FILE_PLACEHOLDER = re.compile(r"^<(?:(?:input|text|data|source)[-_\s]?)?(?:file|path|filename|file[-_\s]?path"
+                                 r"|file[-_\s]?name)(?:[-_\s]?\d)?>$", re.I)
+#: A placeholder standing for a number: a bare `N`, `<n>`, `<N>`, `<number>`, `<count>`, `<k>`.
+_A_NUMBER_PLACEHOLDER = re.compile(r"^(?:N|<(?:n|k|num|number|count)>)$", re.I)
+
+
+def _with_sample_values(command: str) -> tuple[str | None, bool, bool]:
+    """(the command with each placeholder given a value, whether every value is one the line decides alone, whether it
+    reads the sample file); (None, False, False) when one placeholder has no value to give.
+
+    A missing file and a number decide a line's exit alone; the sample file does not - a line about `<file>` may mean
+    a kind of file the sample is not - so a line run with it that exits otherwise is unchecked, never failed. Measured
+    on 31 releases of command-line products: every line naming `<file>` or a bare `N` was left unchecked.
+    """
+    import shlex
+
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None, False, False
+    decided, reads_the_sample, given = True, False, []
+    for word in words:
+        if _A_NUMBER_PLACEHOLDER.match(word):
+            given.append(SAMPLE_NUMBER)
+        elif _A_MISSING_PLACEHOLDER.match(word):
+            given.append(MISSING_FILE)
+        elif _A_FILE_PLACEHOLDER.match(word):
+            given.append(SAMPLE_FILE)
+            decided, reads_the_sample = False, True
+        else:
+            given.append(word)
+    filled = shlex.join(given)
+    if _A_PLACEHOLDER.search(filled) or _A_BARE_LETTER.search(filled):
+        return None, False, False
+    return filled, decided, reads_the_sample
+
+
+#: A capital letter standing alone in a command line, a value left open (`--top N`, `--top=N`).
+_A_BARE_LETTER = re.compile(r"(?<![\w-])[A-Z](?![\w-])")
 
 
 #: A value the contract leaves open in what a command prints: `<n>`, `<word>`, `...`.
@@ -1419,21 +1515,28 @@ def _it_printed(output: str, expected: str) -> bool:
     return re.search("\n".join(lines), output.strip(), re.M) is not None
 
 
-def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str]) -> None:
+def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str],
+                      program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset())) -> None:
     import shlex
 
+    run_as, names = program
     for check in checks:
         # A command that names a placeholder (`<file>`, a bare `N`) cannot be run as written: measured on one release,
         # `python -m wordstats --top N <file>` ran with those words, the product rightly exited 2, and the line was
-        # reported as a broken contract.
-        if _A_PLACEHOLDER.search(check.command) or re.search(r"(?<![\w-])[A-Z](?![\w-])", check.command):
+        # reported as a broken contract. A file, a missing file and a number are given values; any other stays open.
+        command, decided, sampled = _with_sample_values(check.command)
+        if command is None:
             unchecked.append(f"{check.line} (the command names a placeholder, not a value)")
             continue
         try:
-            argv = shlex.split(check.command)
+            argv = shlex.split(command)
         except ValueError:
             unchecked.append(f"{check.line} (the command does not parse)")
             continue
+        # The program named by the product's own name runs the way the pack runs it - still only as the testing
+        # role may run it, since the sandbox decides on the argv given.
+        if run_as and argv and argv[0] in names:
+            argv = [*run_as, *argv[1:]]
         outcome = runner(argv, "test", project) or {}
         if outcome.get("error") and "returncode" not in outcome:
             unchecked.append(f"{check.line} ({str(outcome['error'])[:120]})")
@@ -1444,12 +1547,18 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             unchecked.append(f"{check.line} (no exit code came back)")
             continue
         charged = f"[{check.criterion}] " if check.criterion else ""
+        with_a_sample = f"run with a sample text file for its file, it exited {code}"
         if code != check.exit_code:
-            failed.append(f"{charged}{check.line} - it exited {code}")
+            if decided:
+                failed.append(f"{charged}{check.line} - it exited {code}")
+            else:
+                unchecked.append(f"{check.line} ({with_a_sample})")
         elif check.stdout and not _it_printed(str(outcome.get("stdout") or outcome.get("output") or ""), check.stdout):
             printed = str(outcome.get("stdout") or outcome.get("output") or "").strip()
             if _A_DESCRIBED_OUTPUT.search(check.stdout):
                 unchecked.append(f"{check.line} (its printed text is described, not given)")
+            elif sampled:
+                unchecked.append(f"{check.line} (run with a sample text file for its file, it printed {printed[:80]!r})")
             else:
                 failed.append(f"{charged}{check.line} - it printed {printed[:120]!r}")
 

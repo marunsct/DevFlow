@@ -362,6 +362,19 @@ def _an_empty_store_of_its_own(path: str) -> str:
     return FOR_TEST_WRITERS + how
 
 
+def _names_of_its_own(path: str) -> str:
+    """How a test file's top-level names stay its own, where its language shares them across a folder's test files
+    (LF.1742); "" for any other file or language."""
+    from app.analysis.file_kinds import classify_file
+    from app.analysis.stand_in_tests import row_for
+    from app.stacks.languages import Gap
+
+    if classify_file(path) != "test":
+        return ""
+    row = row_for(path)
+    return "" if row is None or isinstance(row.names_shared_across_test_files, Gap) else row.names_shared_across_test_files
+
+
 #: What a unit test file's name adds to the name of the file it tests: `test_x.py`, `x_test.go`, `x.test.ts`,
 #: `x.spec.js`, `XTest.java`, `x_spec.rb`, `XTests.cs`.
 _TEST_AFFIXES = re.compile(r"^(?:test[-_])|(?:[-_.](?:test|spec)s?|Tests?)$")
@@ -447,6 +460,8 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
         _what_a_stand_in_leaves_out(path),
         # A test file is told that a test that stores data starts from an empty store of its own (LF.1316).
         _an_empty_store_of_its_own(path),
+        # A test file is told how its top-level names stay its own where its folder shares them (LF.1742).
+        _names_of_its_own(path),
         # A product file is told a group of values compared in a normal form is reported in that form (LF.1317).
         _a_group_in_its_normal_form(path),
         detail.strip(),

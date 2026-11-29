@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 11-29 08:56 JST (written by `loop.sh state`). Harness 37af6ebb committed; 3d28cb1d deployed (not the same).
-**Live, and stopped in the last day:** run-90a5e2b0 running at product_manager; run-48e4a173 running at milestone_review
-**Last scored:** run-5fe902e8 textkit-lib 8/8 (completed, 12 active min, handoff 0.833; scored 11-29 08:54 JST); run-e17ff8ff notes-api-csharp 9/9 (completed, mixed, 114 active min, handoff 1.0; scored 11-29 08:39 JST); run-a687d330 tasks-api 10/10 (completed, mixed, 212 active min, handoff 1.0; scored 11-29 07:25 JST).
+**As of:** 11-29 09:28 JST (written by `loop.sh state`). Harness e809725b committed; 1a8e7b32 deployed (not the same).
+**Live, and stopped in the last day:** run-90a5e2b0 running at specialist_dispatch; run-c6e203d0 running at architecture_review
+**Last scored:** run-48e4a173 notes-api-php 9/9 (completed, mixed, 97 active min, handoff 1.0; scored 11-29 09:09 JST); run-5fe902e8 textkit-lib 8/8 (completed, 12 active min, handoff 0.833; scored 11-29 08:54 JST); run-e17ff8ff notes-api-csharp 9/9 (completed, mixed, 114 active min, handoff 1.0; scored 11-29 08:39 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -15,10 +15,10 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | **Learning runs, fixes deployed at once** (deep-review plan, owner 11-18: implement all; frozen-version measuring for Measure batches). The release-candidate count starts only when a full audit cycle finds nothing to fix. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | 3d28cb1 deployed 11-29 08:17 JST: LF.1503-1718 (details `docs/archive/plans/fix-log.md`); LF.1593 step-sized reasoning budget on. **Runs resumed 16:48 JST** on Qwen 3.6, 2 in parallel mode: textkit-lib 10 8/8. notes-api-rust 5 failed 0/9 (a stale binary, LF.1628). notes-api-ruby 7 9/9, 8/8, delivered (69 min); tasks-api 26 10/10, 7/7, delivered (180 min, mixed). wordstats-cli 18 8/8, 6/6, delivered (35 min). notes-api-js 2 9/9, 8/8, delivered (139 min, mixed). notes-api-hono 18 9/9, 8/8, delivered (50 min). web-todo-react 10 10/10; notes-api-rust 6 9/9, 8/8 and notes-api-java 14 9/9, 8/8, delivered. Idle 11-28 07:10 to 11-29 01:25. notes-api-go 17 9/9, not deliverable (shared-store tests, LF.1708). tasks-api 27 10/10, 7/7, delivered. notes-api-csharp 18 9/9, 8/8, delivered. textkit-lib 11 8/8, delivered in 12 min. Live: run-48e4a173 `notes-api-php 9`, run-90a5e2b0 `web-todo-react 11` (08:55); run-970c2cb6 (pinned to inkling) stays paused.  Open: the plan. |
+| Harness | 1a8e7b3 deployed 11-29 09:27 JST: LF.1503-1721 (details `docs/archive/plans/fix-log.md`); LF.1593 step-sized reasoning budget on. **Runs resumed 16:48 JST** on Qwen 3.6, 2 in parallel mode: textkit-lib 10 8/8. notes-api-rust 5 failed 0/9 (a stale binary, LF.1628). notes-api-ruby 7 9/9, 8/8, delivered (69 min); tasks-api 26 10/10, 7/7, delivered (180 min, mixed). wordstats-cli 18 8/8, 6/6, delivered (35 min). notes-api-js 2 9/9, 8/8, delivered (139 min, mixed). notes-api-hono 18 9/9, 8/8, delivered (50 min). web-todo-react 10 10/10; notes-api-rust 6 9/9, 8/8 and notes-api-java 14 9/9, 8/8, delivered. Idle 11-28 07:10 to 11-29 01:25. tasks-api 27 10/10, 7/7, delivered. notes-api-csharp 18 9/9, 8/8, delivered. textkit-lib 11 8/8, delivered in 12 min. notes-api-php 9 9/9, 8/8, delivered. Live: run-90a5e2b0 `web-todo-react 11`, run-c6e203d0 `fullstack-bookmarks 19` (09:10); run-970c2cb6 (pinned to inkling) stays paused.  Open: the plan. |
 | Switches | 53 fixes built in (always on). 29 optional switches (9 groups, `docs/measuring.md`); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 23,404 passed on 3d28cb1 (11-29), at SUITE_WORKERS=2. |
+| Suites | both green at 23,415 passed on 1a8e7b3 (11-29), at SUITE_WORKERS=2. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

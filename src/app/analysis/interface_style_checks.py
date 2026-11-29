@@ -49,6 +49,10 @@ STYLING_FAULTS = (
     "the sprint."
 )
 
+#: Told with a faint pair whose line names a colour that passes (LF.1746).
+SHADE_NAMED = ("Where a pair below names a colour it reads with, change the failing colour where it is defined - in "
+               "the page's own colour names when it is one of them - to that colour, rather than adding one beside it.")
+
 #: The reason a bundled styling defect is set aside after its one fix.
 SET_ASIDE = ("A styling fault that does not stop anyone using the page, left after its one fix: recorded, not holding "
              "the sprint.")
@@ -121,8 +125,22 @@ def _the_sheet_is_loaded(project: Path, sheet: str, names: frozenset[str], facts
 # Contrast, from the computed styles in both schemes.
 # --------------------------------------------------------------------------------------------------------------------
 
+def _a_shade_that_reads(text: Any, background: Any, needed: float) -> str:
+    """"; with the text at #6f6f6f it reads at 4.55 to 1" - the nearest colour that passes, for the line of a faint
+    pair; "" when none can be named. Measured on one run: "#888888 on #ffffff ... needs 4.5:1" was given no colour, and
+    its fixer reasoned "It doesn't explicitly give a new color for `#888`" and left it as it was (LF.1746)."""
+    try:
+        from app.graph.acceptance_nodes import a_pair_that_reads
+
+        pair = a_pair_that_reads(str(text or "").lower(), str(background or "").lower(), needed)
+        return f"; {pair}" if pair else ""
+    except Exception:  # noqa: BLE001 - the line without a shade, as before
+        return ""
+
+
 def _contrast(facts: dict[str, Any], axe_reports_contrast: bool) -> tuple[list[str], list[str], list[str]]:
-    """(body text under 4.5:1, large text under 3:1, the elements of the first) from the page check's colour pairs."""
+    """(body text under 4.5:1, large text under 3:1, the elements of the first) from the page check's colour pairs,
+    each line with the nearest colour that passes."""
     body, large, examples = [], [], []
     for scheme, key in (("light", "desktop"), ("dark", "dark")):
         if scheme == "light" and axe_reports_contrast:
@@ -136,7 +154,8 @@ def _contrast(facts: dict[str, Any], axe_reports_contrast: bool) -> tuple[list[s
             needed = float(pair.get("below") or 0)
             example = " ".join(str(pair.get("example") or "").split())
             line = (f"{pair.get('text')} on {pair.get('background')} in the {scheme} scheme is {pair.get('ratio')}:1, "
-                    f"needs {needed:g}:1 ({pair.get('count')} element(s), e.g. {example})")
+                    f"needs {needed:g}:1{_a_shade_that_reads(pair.get('text'), pair.get('background'), needed)} "
+                    f"({pair.get('count')} element(s), e.g. {example})")
             if needed >= 4.5:
                 body.append(line)
                 examples.append(example.split(" ", 1)[0])
@@ -299,7 +318,8 @@ def defects(repo_root: str | Path, accessibility: Any = ()) -> list[Any]:
                 expected_behavior=(
                     "Text of normal size reaches 4.5:1 on its background in the light and the dark scheme. Take the "
                     "colours from the design tokens (var(--color-text), var(--color-muted) on var(--color-bg) or "
-                    "var(--color-surface)), which pass in both; a raw colour does not follow the scheme."),
+                    "var(--color-surface)), which pass in both; a raw colour does not follow the scheme. "
+                    + SHADE_NAMED),
                 actual_behavior="; ".join(found.body_text) + (
                     ". Where those elements are made and styled: " + "; ".join(found.body_text_where)
                     if found.body_text_where else ""),

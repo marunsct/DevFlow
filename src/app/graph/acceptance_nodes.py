@@ -932,6 +932,23 @@ def a_shade_that_reads(foreground: str, background: str, ratio: float) -> str:
     return ""
 
 
+def a_pair_that_reads(foreground: str, background: str, ratio: float) -> str:
+    """"with the background at #2e79c0 it reads at 4.55 to 1" - the nearest shade of the background that gives the
+    text `ratio`, else of the text when the background is already at black or white; "" when neither does or a
+    colour is not a hex colour. Never raises."""
+    try:
+        shade = a_shade_that_reads(foreground, background, ratio)
+        if shade:
+            return f"with the background at {shade} it reads at {contrast(foreground, shade):.2f} to 1"
+        # A background already at black or white cannot move further: the text's colour moves instead.
+        text = a_shade_that_reads(background, foreground, ratio)
+        if text:
+            return f"with the text at {text} it reads at {contrast(text, background):.2f} to 1"
+    except (ValueError, TypeError, IndexError):
+        pass
+    return ""
+
+
 def _the_shades_that_read(whys: list[str]) -> str:
     """For each faint pairing axe-core reported, the shade that reads, said once per pairing."""
     said: dict[tuple[str, str], str] = {}
@@ -943,15 +960,9 @@ def _the_shades_that_read(whys: list[str]) -> str:
         if (foreground, background) in said:
             continue
         now = f"{foreground} on {background} reads at {contrast(foreground, background):.2f} to 1"
-        shade = a_shade_that_reads(foreground, background, ratio)
-        if shade:
-            said[(foreground, background)] = (
-                f"{now}; with the background at {shade} it reads at {contrast(foreground, shade):.2f} to 1")
-            continue
-        # A background already at black or white cannot move further: the text's colour moves instead.
-        text = a_shade_that_reads(background, foreground, ratio)
-        if text:
-            said[(foreground, background)] = f"{now}; with the text at {text} it reads at {contrast(text, background):.2f} to 1"
+        pair = a_pair_that_reads(foreground, background, ratio)
+        if pair:
+            said[(foreground, background)] = f"{now}; {pair}"
     return (" The shades that read: " + "; ".join(said.values()) + ".") if said else ""
 
 

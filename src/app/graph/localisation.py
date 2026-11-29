@@ -144,6 +144,19 @@ def diagnosis(defect: Any, failure: str, root: str | Path, model: Any, tried: st
     The localisation's question and answer, asked of a cause that has already failed twice: where it is, and why
     what was tried did not reach it. Never raises.
     """
+    return diagnosis_with_files(defect, failure, root, model, tried)[0]
+
+
+#: The most characters of a diagnosis as kept and shown, the files it names included.
+MOST_DIAGNOSIS_CHARACTERS = 600
+
+
+def diagnosis_with_files(defect: Any, failure: str, root: str | Path, model: Any, tried: str) -> tuple[str, list[str]]:
+    """`diagnosis`, and the workspace files it names that exist, apart: ("", []) when none could be made.
+
+    The hypothesis is cut to leave the files whole in the text: measured, a diagnosis cut at 600 characters ended
+    "Files: notes-api/src/ma", and the fixer was shown no file. Never raises.
+    """
     try:
         from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -169,14 +182,16 @@ def diagnosis(defect: Any, failure: str, root: str | Path, model: Any, tried: st
         text = reply_text(reply)
         answer = _read(text, Localisation)
         if answer is None:
-            return " ".join(text.split())[:600]
-        where = [f for f in answer.files if (base / str(f).strip().lstrip("/")).is_file()][:MOST_FILES]
-        said = " ".join(answer.hypothesis.split())
-        return (said + (f" Files: {', '.join(where)}." if where else ""))[:600]
+            return " ".join(text.split())[:MOST_DIAGNOSIS_CHARACTERS], []
+        where = list(dict.fromkeys(str(f).strip().removeprefix("./").lstrip("/") for f in answer.files
+                                   if str(f).strip() and (base / str(f).strip().lstrip("/")).is_file()))[:MOST_FILES]
+        named = f" Files: {', '.join(where)}." if where else ""
+        said = " ".join(answer.hypothesis.split())[:max(MOST_DIAGNOSIS_CHARACTERS - len(named), 0)]
+        return (said + named)[:MOST_DIAGNOSIS_CHARACTERS], where
     except Exception:  # noqa: BLE001 - no diagnosis, the fixer goes on as before
         logger.debug("Could not diagnose the defect", exc_info=True)
-        return ""
+        return "", []
 
 
-__all__ = ["Localisation", "MOST_FILES", "MOST_FILES_UNASKED", "ON_BY_DEFAULT", "asked", "diagnosis", "enabled",
-           "localised"]
+__all__ = ["Localisation", "MOST_DIAGNOSIS_CHARACTERS", "MOST_FILES", "MOST_FILES_UNASKED", "ON_BY_DEFAULT", "asked",
+           "diagnosis", "diagnosis_with_files", "enabled", "localised"]

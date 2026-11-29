@@ -2039,6 +2039,46 @@ LAST_CALL_KEPT_FOR_A_WRITE = (
 )
 
 
+#: Said on the one call a fix stage is given past its budget when it changed no file and wrote no answer (LF.1745).
+#: Measured on a page product: two fixers of one criterion wrote out in their reasoning why its locked test could not
+#: pass, spent every call reshaping a page that was right and answered nothing, so no blame reached the harness's
+#: reading of an answer and the dispute was held only when the attempt's rounds were spent.
+NOTHING_CHANGED_SAY_WHAT_STOPS_IT = (
+    "This stage's model calls are spent, and it changed no file. Your tools are withheld for this one call. Return "
+    "your structured response now, from what you already know: put in `blockers` what stops the change - the file and "
+    "line that cannot hold, the test no product meeting its criterion can pass, or what you would need to know - and "
+    "change nothing. The harness reads that answer before the next attempt at this defect."
+)
+
+
+def _a_file_changed(messages: list[Any]) -> bool:
+    """Whether a tool that changes a file succeeded anywhere in the conversation, a summary's files written included."""
+    from app.agents.compaction import FILES_WRITTEN
+
+    names: dict[str, str] = {}
+    for message in messages:
+        if (getattr(message, "additional_kwargs", None) or {}).get(FILES_WRITTEN):
+            return True
+        kind = getattr(message, "type", None)
+        if kind == "ai":
+            for call in getattr(message, "tool_calls", None) or []:
+                names[str(call.get("id") if isinstance(call, dict) else getattr(call, "id", ""))] = str(
+                    call.get("name") if isinstance(call, dict) else getattr(call, "name", ""))
+        elif kind == "tool":
+            body = str(getattr(message, "content", "") or "").lstrip()
+            if (names.get(str(getattr(message, "tool_call_id", "") or ""), "") in _THE_WRITING_TOOLS
+                    and not body.startswith(("Error", '{"error"', "Refusing", "Not running"))):
+                return True
+    return False
+
+
+def _a_fixer_spent_with_nothing_changed(stage: str, messages: list[Any], limit: int) -> bool:
+    """Whether a fix stage has used its whole call budget, changed no file and written no answer: it is asked once,
+    without tools, what stops the change (LF.1745)."""
+    return (limit > 0 and str(stage or "").startswith("defect_fix_") and _model_calls_used(messages) >= limit
+            and not _a_file_changed(messages))
+
+
 def _a_writing_stage_s_last_calls(messages: list[Any], limit: int, tools: list[Any]) -> str:
     """The notice for a stage offered a tool that changes a file, on its last two calls under `limit`, which keep its
     writers; "" otherwise (a stage that only looks has only its answer left there)."""
@@ -2757,10 +2797,13 @@ def build_settled_answer_middleware(
                         else "its tools so the only move left is the answer",
                     )
                 if answer_only and not (spiralled and not spiral_quiet):
+                    # A fixer past its calls with nothing changed is asked what stops the change (LF.1745).
+                    withheld = (NOTHING_CHANGED_SAY_WHAT_STOPS_IT if answer_due and _a_fixer_spent_with_nothing_changed(
+                        _the_graph_stage(stage_name), messages, _the_step_limit(step_limit)) else TOOLS_WITHHELD_NOTICE)
                     correction = (
-                        f"{correction}\n\n{TOOLS_WITHHELD_NOTICE}"
+                        f"{correction}\n\n{withheld}"
                         if correction
-                        else TOOLS_WITHHELD_NOTICE
+                        else withheld
                     )
                     if not stalled:
                         logger.warning(
@@ -3281,6 +3324,14 @@ def build_settled_answer_middleware(
                     logger.info("Stage %s wrote on its last model call; running the write before its answer",
                                 stage_name or "?")
                     return None
+                if (spent is None and _model_calls_used(messages) == _the_step_limit(step_limit)
+                        and _a_fixer_spent_with_nothing_changed(_the_graph_stage(stage_name), messages,
+                                                                _the_step_limit(step_limit))):
+                    # One call past the budget, without tools, for what stops the change (LF.1745); past that the
+                    # stage ends here.
+                    logger.warning("Stage %s spent its calls and changed nothing; asking once, without tools, what "
+                                   "stops the change", stage_name or "?")
+                    return None if pending else {"jump_to": "model"}
                 if spent is not None:
                     logger.info(
                         "Stage %s reached its model-call budget with an answer "

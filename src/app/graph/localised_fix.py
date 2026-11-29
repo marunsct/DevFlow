@@ -98,7 +98,8 @@ def _from_the_graph(repo_root: str | Path, code: dict[str, str], requests: list[
 
 
 def frames_in(text: str, code: Iterable[str]) -> list[str]:
-    """The files of `code` that a stack trace in `text` names, in the order named."""
+    """The files of `code` that a stack trace in `text` names, in the order named, then those its qualified names
+    name (`sources_named_in`)."""
     paths = list(code)
     named = [m.group(1) for m in _A_PYTHON_FRAME.finditer(str(text or ""))]
     named += [m.group(1) for m in _A_FRAME.finditer(str(text or ""))]
@@ -111,7 +112,65 @@ def frames_in(text: str, code: Iterable[str]) -> list[str]:
             found += alike if len(alike) == 1 else []
             continue
         found += [path for path in paths if frame == path or frame.endswith("/" + path) or path.endswith("/" + frame)]
-    return list(dict.fromkeys(found))
+    return list(dict.fromkeys([*found, *sources_named_in(text, paths)]))
+
+
+#: A class or module as a runtime names it: `app.notes_api.controller.HealthController`, a member after it
+#: (`...Application.main`), a nested class after `$`.
+_A_QUALIFIED_NAME = re.compile(r"(?<![\w$./\\-])([A-Za-z_]\w*(?:\$\w+)*(?:\.[A-Za-z_]\w*(?:\$\w+)*)+)")
+#: A compiled file's path as a runtime names it: `[app/notes_api/config/DataSourceConfig.class]`.
+_A_COMPILED_PATH = re.compile(r"(?<![\w./\\-])((?:[\w-]+/)+[\w$-]+)\.[A-Za-z]\w{0,7}\b")
+
+
+def _without_its_suffix(path: str) -> str:
+    head, _, name = path.rpartition("/")
+    stem = name.rsplit(".", 1)[0] if "." in name.lstrip(".") else name
+    return f"{head}/{stem}" if head else stem
+
+
+def sources_named_at(text: str, code: Iterable[str]) -> list[tuple[int, str]]:
+    """(where in `text`, the file of `code`) for each class or module `text` names by its qualified name - the way a
+    start failure names the classes it could not build - each file once, in the order named.
+
+    A name's parts read as folders and a file, members after the class dropped from the right and an outer namespace
+    from the left, at least a folder and a file kept: `app.notes_api.controller.HealthController` is
+    `.../app/notes_api/controller/HealthController.java`, `NotesApi.Services.NoteService` is `Services/NoteService.cs`.
+    A path whose suffix names no file of `code` (`app/notes_api/Config.class`) is read the same way. Nothing names a
+    language: a name that ends no file's path names nothing.
+
+    Measured on a Spring Boot service that did not start through six fix rounds: its output named the two classes
+    whose bean names clashed only as `[app.notes_api.controller.HealthController]` and `[app.notes_api.HealthController]`,
+    the one file a frame named was the entry point, and no rewrite was given either class's file.
+    """
+    paths = [str(path) for path in code]
+    by_name: dict[str, list[tuple[str, str]]] = {}
+    for path in paths:
+        stem = _without_its_suffix(path)
+        by_name.setdefault(stem.rsplit("/", 1)[-1], []).append((stem, path))
+    named = [(m.start(), m.group(1).split(".")) for m in _A_QUALIFIED_NAME.finditer(str(text or ""))]
+    named += [(m.start(), m.group(1).split("/")) for m in _A_COMPILED_PATH.finditer(str(text or ""))
+              if m.group(0) not in paths and not any(path.endswith("/" + m.group(0)) for path in paths)]
+    found: dict[str, int] = {}
+    for at, parts in sorted(named, key=lambda item: item[0]):
+        parts = [part.split("$", 1)[0] for part in parts]
+        hits: list[str] = []
+        for end in range(len(parts), 1, -1):
+            for start in range(0, end - 1):
+                wanted = "/".join(parts[start:end])
+                hits = [path for stem, path in by_name.get(parts[end - 1], ())
+                        if stem == wanted or stem.endswith("/" + wanted)]
+                if hits:
+                    break
+            if hits:
+                break
+        for path in hits:
+            found.setdefault(path, at)
+    return sorted(((at, path) for path, at in found.items()), key=lambda item: item[0])
+
+
+def sources_named_in(text: str, code: Iterable[str]) -> list[str]:
+    """The files of `code` that `text` names by a class's or module's qualified name, in the order named."""
+    return [path for _, path in sources_named_at(text, code)]
 
 
 def _the_suite_s(repo_root: str | Path) -> str:
@@ -256,4 +315,5 @@ def noted(stage: str, found: Localised, defect: Any = None) -> None:
 
 
 __all__ = ["HEADING", "Localised", "MOST_FILES", "MOST_SHARE_HELD", "RECORD_KIND", "files_in", "frames_in", "handlers_of",
-           "held_whole", "noted", "requests_in", "room_for", "section", "the_product_s_code", "where"]
+           "held_whole", "noted", "requests_in", "room_for", "section", "sources_named_at", "sources_named_in",
+           "the_product_s_code", "where"]

@@ -113,18 +113,24 @@ def what_failed(defect: Any, repo_root: str | Path, last_failure: Any = None) ->
     return text[:MOST_FAILURE_CHARACTERS]
 
 
-def files_mentioned_in(text: str) -> list[str]:
+def files_mentioned_in(text: str, code: Sequence[str] = ()) -> list[str]:
     """The file names `text` gives, in its order, with a line or without - but not where a line only warns.
 
     Measured live: a service failed at start-up in the module that opens its database, the one product file its
     output named was a deprecation warning's, and the rewrite fixed that.
+
+    `code`, when given, is the product's own source files: a class or module `text` names by its qualified name is
+    the file of `code` it names, in the same order (`localised_fix.sources_named_at`, LF.1743).
     """
-    return [name.lstrip("./") for _, name in sorted(
-        (m.start(), m.group(1))
-        for pattern in (_AN_ERROR_LOCATION, _A_FILE_NAMED)
-        for m in pattern.finditer(text)
-        if not _only_warns(text, m.start())
-    )]
+    from app.graph.localised_fix import sources_named_at
+
+    found = [(m.start(), m.group(1))
+             for pattern in (_AN_ERROR_LOCATION, _A_FILE_NAMED)
+             for m in pattern.finditer(text)
+             if not _only_warns(text, m.start())]
+    if code:
+        found += [(at, path) for at, path in sources_named_at(text, code) if not _only_warns(text, at)]
+    return [name.lstrip("./") for _, name in sorted(found, key=lambda item: item[0])]
 
 
 def files_to_fix(
@@ -167,12 +173,23 @@ def files_to_fix(
     # broke 17 tests, and the revert took the stylesheet with it.
     own, _, last = failure.partition(THE_LAST_FAILING_COMMAND)
 
-    mentioned_in = files_mentioned_in
+    # A class a start failure names by its qualified name is the product file that holds it (LF.1743).
+    code = _the_product_s_source_files(root)
+
+    def mentioned_in(text: str) -> list[str]:
+        return files_mentioned_in(text, code)
+
     # What the fixer aimed at, as the workspace spells it: a write's path, or a name its answer gave.
     aimed = [_relative_to_the_workspace(str(name), root).lstrip("./") for name in aimed_at if str(name).strip()]
+    # The files a diagnosis of a cause that keeps failing names come first (LF.1744): measured on a service that did
+    # not start, the diagnosis named the two clashing classes' files and the next five rewrites were given neither.
+    from app.graph import cause_journal
+
+    diagnosed = cause_journal.diagnosed_files(root, defect)
 
     def files(mentioned: list[str]) -> list[str]:
-        return _the_files(root, named, mentioned, judged_by_the_suite, tests_from_the_text, may_write, refused)
+        return _the_files(root, named, mentioned, judged_by_the_suite, tests_from_the_text, may_write, refused,
+                          first=diagnosed)
 
     # The defect's own words name files too, the words other checks merged into it not. Measured on one run: a failing
     # unit run named its test file only in the description, a cross-file finding merged into the defect brought the
@@ -229,6 +246,16 @@ def _with_where_the_graph_says_it_is_handled(
     except Exception:  # noqa: BLE001 - the files as the defect and its failure name them
         logger.debug("Could not localise a rewrite's failure from the code graph", exc_info=True)
         return found
+
+
+def _the_product_s_source_files(root: Path) -> list[str]:
+    """The product's own application files, workspace-relative; [] when they cannot be listed."""
+    try:
+        from app.graph.localised_fix import the_product_s_code
+
+        return list(the_product_s_code(root))
+    except Exception:  # noqa: BLE001 - the failure text's own file names, as before
+        return []
 
 
 def _relative_to_the_workspace(text: str, root: Path) -> str:
@@ -364,9 +391,10 @@ def _a_manifest(relative: str) -> bool:
 
 def _the_files(
     root: Path, named: list[str], mentioned: list[str], judged_by_the_suite: bool, tests_from_the_text: bool,
-    may_write: Callable[[str], bool], refused: dict[str, str] | None = None,
+    may_write: Callable[[str], bool], refused: dict[str, str] | None = None, first: Sequence[str] = (),
 ) -> list[str]:
-    """The workspace files to rewrite: those the defect names, then those its failure text mentions.
+    """The workspace files to rewrite: `first` (a diagnosis's), then those the defect names, then those its failure
+    text mentions. `first` is held to the rules a mentioned file is.
 
     `refused`, when given, is told each name left out and the rule that left it out.
     """
@@ -379,7 +407,7 @@ def _the_files(
 
     own = set(named)
     found: list[str] = []
-    for name in dict.fromkeys([*named, *mentioned]):
+    for name in dict.fromkeys([*(str(f).strip().lstrip("./") for f in first if str(f).strip()), *named, *mentioned]):
         target = None
         for spelling in (name, *_its_typescript_sources(name)):
             candidates = [root / spelling, *root.glob(f"*/{spelling}")]

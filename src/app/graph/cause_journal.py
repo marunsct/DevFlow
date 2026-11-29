@@ -134,13 +134,38 @@ def record(root: str | Path | None, defect: Any, attempt: dict[str, Any], *, spr
         logger.debug("Could not record the fix in the journal", exc_info=True)
 
 
-def add_hypothesis(root: str | Path | None, defect: Any, hypothesis: str, *, sprint: Any = None) -> None:
-    """A diagnosis of `defect`'s cause, kept beside its attempts. Never raises."""
+#: The most files one diagnosis keeps for the rewrite.
+MOST_DIAGNOSED_FILES = 4
+
+
+def add_hypothesis(root: str | Path | None, defect: Any, hypothesis: str, *, sprint: Any = None,
+                   files: Iterable[str] = ()) -> None:
+    """A diagnosis of `defect`'s cause, kept beside its attempts, with the files it names. Never raises."""
     try:
         if root and str(hypothesis or "").strip():
-            _append(root, defect, {"hypothesis": _one_line(hypothesis, 600)}, sprint)
+            named = [str(f).strip() for f in files or () if str(f).strip()][:MOST_DIAGNOSED_FILES]
+            _append(root, defect, {"hypothesis": _one_line(hypothesis, 600),
+                                   **({"diagnosed_files": named} if named else {})}, sprint)
     except Exception:  # noqa: BLE001
         logger.debug("Could not record the diagnosis in the journal", exc_info=True)
+
+
+def diagnosed_files(root: str | Path | None, defect: Any) -> list[str]:
+    """The files the latest diagnosis of `defect`'s cause names, as the workspace spells them; [] when none. Never
+    raises.
+
+    The rewrite of a defect takes them first (`rewritten_fixes.files_to_fix`, LF.1744). Measured on a service that did
+    not start: the diagnosis after two failed fixes said the two classes of one bean name clash were the cause and named
+    their files; the five rewrites after it were each given the unit test and the entry point the failure text named,
+    and the start failed the same way until a re-plan.
+    """
+    try:
+        for entry in reversed(_entries(root, defect)):
+            if "hypothesis" in entry:
+                return [str(f) for f in entry.get("diagnosed_files") or [] if str(f).strip()]
+    except Exception:  # noqa: BLE001
+        pass
+    return []
 
 
 def _entries(root: str | Path | None, defect: Any) -> list[dict[str, Any]]:
@@ -306,11 +331,11 @@ def diagnosed(root: str | Path | None, defect: Any, failure: str, model: Any, *,
     if not diagnosis_enabled() or model is None or not needs_a_diagnosis(root, defect):
         return ""
     try:
-        from app.graph.localisation import diagnosis
+        from app.graph.localisation import diagnosis_with_files
 
-        hypothesis = diagnosis(defect, failure, root, model, tried_before(root, defect))
+        hypothesis, files = diagnosis_with_files(defect, failure, root, model, tried_before(root, defect))
         if hypothesis:
-            add_hypothesis(root, defect, hypothesis, sprint=sprint)
+            add_hypothesis(root, defect, hypothesis, sprint=sprint, files=files)
             logger.info("Diagnosed a cause that failed %d times: %s", failures_on(root, defect), hypothesis[:200])
         return hypothesis
     except Exception:  # noqa: BLE001 - the fixer goes on without one
@@ -320,7 +345,7 @@ def diagnosed(root: str | Path | None, defect: Any, failure: str, model: Any, *,
 
 __all__ = [
     "DIAGNOSE_AFTER", "DIAGNOSIS", "FILE", "HEADING", "LEAD_HEADING", "ON_BY_DEFAULT", "add_hypothesis",
-    "calls_on_the_problem", "diagnosed", "diagnosed_since_the_last_failure",
+    "MOST_DIAGNOSED_FILES", "calls_on_the_problem", "diagnosed", "diagnosed_files", "diagnosed_since_the_last_failure",
     "diagnosis_enabled", "failed_fixes_in_the_run", "failures_on", "for_a_replan", "key_of", "needs_a_diagnosis",
     "problem_of", "record", "tried_before",
 ]

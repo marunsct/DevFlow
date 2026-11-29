@@ -102,9 +102,6 @@ Sources: `reports/product-reviews/` of those days and `reports/audits/2026-11-29
 each claim first and drops one the evidence does not support. A finished row leaves this table.
 | Item | From | Build group |
 |---|---|---|
-| OR.1 Map a class named in a start trace to its source file, so the rewrite is offered it | notes-api-java 13 | A fixing |
-| OR.2 The files a recurring-cause diagnosis names become files the fixer may write | notes-api-java 13 | A fixing |
-| OR.3 Confirm or build: the no-tools blocker re-ask (recorded), a fix stage's last call kept for its test, the contrast finding's passing colour, reads kept across a summary, one opening for drafting requests | reviews 11-27/28 | A fixing |
 | OR.4 A contract form for library calls, so a library's interface lines are checked | textkit-lib 10 | B checks |
 | OR.5 A library's readme check asks how to use it, not how to start it | textkit-lib 11 | B checks |
 | OR.6 Split or refuse an interface line naming several controls when the contract is written | web-todo-react 11 | B checks |

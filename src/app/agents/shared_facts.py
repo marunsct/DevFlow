@@ -83,10 +83,15 @@ def layout_facts(pack: Any, project: str, package: str | None) -> list[str]:
         # locked test passed and the service did not start for anyone else.
         command = next((line.strip() for line in pack.filled(started, project, "", package).splitlines()
                         if line.strip() and not line.startswith("#")), "")
+        # Kept, it is put back after any change (LF.1733): "changes it only for something the brief asks" let one
+        # run's architect adopt advice for a default port in it, which no work order could then be given.
         lines.append(f"- `{prefix}start.sh` is already set up and starts the service as the brief asks"
                      + (f" (`{command}`)" if command else "")
-                     + ": the file plan keeps it as it is, and changes it only for something the brief "
-                     "asks that it does not do.")
+                     + (": the file plan keeps it as it is. The harness keeps it and puts it back after any change, so "
+                        "advice asking for a change to it is declined, and a setting the product needs is read in "
+                        "the product's own code." if "start.sh" in (getattr(pack, "kept_files", ()) or ()) else
+                        ": the file plan keeps it as it is, and changes it only for something the brief "
+                        "asks that it does not do."))
     kept = [path for path in pack.kept_files if path not in served]
     if kept:
         lines.append("- Kept by the harness, not the product's to write: "

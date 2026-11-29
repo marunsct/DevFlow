@@ -8,6 +8,8 @@ from __future__ import annotations
 import os
 import time
 
+import pytest
+
 from app.graph import delivery
 from app.stacks import release_audits
 
@@ -139,3 +141,34 @@ def test_a_database_the_tests_wrote_does_not_ship_though_the_plan_names_one_like
     removed = release_audits.remove_the_run_s_own_data(tmp_path, "api", time.time() - 60)
     assert removed == ["api/acceptance/.test-data/tasks.db"]
     assert (tmp_path / "api" / "tasks.db").exists()
+
+
+def _planned(tmp_path, plan: str):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "technical_specification.md").write_text("## File Plan\n" + plan)
+    return tmp_path
+
+
+def test_a_database_a_debugging_command_wrote_beside_the_planned_one_does_not_ship(tmp_path):
+    """Measured (hidden 8/8, handoff 0.875): a builder's debugging command opened the database module on
+    `./test-debug-data`, and `test-debug-data/bookmarks.db` shipped because the plan names `DATA_DIR/bookmarks.db`."""
+    root = _planned(tmp_path, "- bookmarks/src/db.js: opens a connection to DATA_DIR/bookmarks.db\n")
+    (root / "bookmarks" / "test-debug-data").mkdir(parents=True)
+    (root / "bookmarks" / "test-debug-data" / "bookmarks.db").write_text("")
+
+    assert release_audits.remove_the_run_s_own_data(root, "bookmarks", time.time() - 60) == [
+        "bookmarks/test-debug-data/bookmarks.db"]
+    assert not (root / "bookmarks" / "test-debug-data").exists(), "the folder made for it goes too"
+
+
+@pytest.mark.parametrize(("plan", "where"), [
+    ("- bookmarks/seed/bookmarks.db: the records it ships with\n", "seed"),
+    ("- bookmarks/src/db.js: opens <DATA_DIR>/bookmarks.db\n", "data"),
+])
+def test_a_database_lying_where_the_plan_places_it_stays(tmp_path, plan, where):
+    root = _planned(tmp_path, plan)
+    (root / "bookmarks" / where).mkdir(parents=True)
+    (root / "bookmarks" / where / "bookmarks.db").write_text("")
+
+    assert release_audits.remove_the_run_s_own_data(root, "bookmarks", time.time() - 60) == []
+    assert (root / "bookmarks" / where / "bookmarks.db").exists()

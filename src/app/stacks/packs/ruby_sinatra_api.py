@@ -7,10 +7,13 @@ from app.stacks.packs import _sandbox as sandbox
 
 RUBY_VERSION = "3.3"
 
+#: Puma at 7.2.1 or later (LF.1731): 6.x resolved to 6.6.1, whose two high advisories (PROXY protocol v1 header
+#: handling) are fixed only in 7.2.1, so the release judged every product on the pack not deliverable. Checked on
+#: Ruby 3.3 with Sinatra 4.2, rack 3.2 and rackup 2.3: the smoke and golden specs pass and `rackup` starts Puma 7.
 GEMFILE = """source "https://rubygems.org"
 
 gem "sinatra", "~> 4.1"
-gem "puma", "~> 6.5"
+gem "puma", "~> 7.2", ">= 7.2.1"
 gem "rackup", "~> 2.2"
 
 group :test do

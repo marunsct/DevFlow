@@ -463,6 +463,69 @@ def controls_disabled_until_something(specification: Any) -> list[str]:
     return lines
 
 
+#: A file the product writes at run time under its data folder (`notes.db`): named beside a kept file, not one to change.
+_RUN_TIME_DATA = (".json", ".jsonl", ".ndjson", ".db", ".sqlite", ".sqlite3", ".csv")
+#: What a decision line records for an item that asks only for a change to a file the harness keeps.
+KEPT_FILE_DECLINED = "declined - it asks for a change to {files}, which the harness keeps as set up and puts back " \
+                     "after any change; no work order may change it"
+
+
+def files_a_kept_file_item_changes(text: str, kept: Any) -> list[str]:
+    """The kept files an advice item asks to change, when those are the only files of the project it names; else [].
+
+    `kept` is the base names of the files the harness keeps (`StackPack.kept_files`). A file the product writes at
+    run time (`notes.db`) is not one an item changes; a source file of the product beside a kept one leaves the item
+    to the product's own code, so it is not set aside. Never raises.
+    """
+    try:
+        from app.analysis.integration_checks import files_named_in
+
+        names = {str(path).rsplit("/", 1)[-1].lower() for path in kept or () if str(path).strip()}
+        if not names:
+            return []
+        named = files_named_in(str(text or ""))
+        hit = sorted(name for name in named if name.lower() in names)
+        rest = [name for name in named if name.lower() not in names and not name.lower().endswith(_RUN_TIME_DATA)]
+        return hit if hit and not rest else []
+    except Exception:  # noqa: BLE001 - the item stands as decided
+        return []
+
+
+def with_items_about_kept_files_declined(specification: Any, advice: dict[str, list[str]] | None, kept: Any) -> Any:
+    """`specification` with each adopted item that asks only for a change to a file the harness keeps recorded as
+    declined, the reason named. Unchanged when nothing is to change. Never raises.
+
+    Measured on one run: the backend adviser asked for a default port in the pack's `start.sh` (a default from the
+    specification, not the brief); the architect adopted it, no work order could be given it, two reviews raised it
+    as not built, the sprint went back for it, a unit test was written for it and failed, and the release shipped it
+    as a gap. Declined here, where it is decided, every later stage reads it as declined: the lead's plan, the
+    advisers' checks and the milestone review. What the brief asks of the product is checked as before.
+    """
+    if not advice or not kept or not hasattr(specification, "model_copy"):
+        return specification
+    try:
+        texts = {ident: text for _, ident, text in _numbered(advice)}
+        lines = [str(line) for line in getattr(specification, "specialist_advice_decisions", None) or []]
+        out, changed = [], []
+        for line in lines:
+            found = re.match(r"\s*\[?([A-Z]{2,3}-\d+)\]?\s*[:\-–—]\s*(.*)$", line)
+            files = files_a_kept_file_item_changes(texts.get(found.group(1), ""), kept) if found else []
+            if found and files and re.match(r"\(?(?:partially\s+)?adopted", found.group(2), re.I):
+                out.append(f"{found.group(1)}: " + KEPT_FILE_DECLINED.format(
+                    files=", ".join(f"`{name}`" for name in files)))
+                changed.append(found.group(1))
+            else:
+                out.append(line)
+        if not changed:
+            return specification
+        logger.info("Advice asking only for a change to a file the harness keeps, recorded as declined: %s",
+                    ", ".join(changed))
+        return specification.model_copy(update={"specialist_advice_decisions": out})
+    except Exception:  # noqa: BLE001 - the decisions stand as written
+        logger.warning("The advice decisions could not be checked against the kept files", exc_info=True)
+        return specification
+
+
 def what_the_specification_owes(specification: Any, advice: dict[str, list[str]] | None) -> list[str]:
     """Why the specification has not answered the specialists, or [] when it has."""
     problems = []
@@ -504,4 +567,5 @@ __all__ = [
     "roles_to_consult",
     "unanswered",
     "what_the_specification_owes",
+    "with_items_about_kept_files_declined",
 ]

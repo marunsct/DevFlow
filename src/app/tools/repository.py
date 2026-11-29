@@ -1287,6 +1287,39 @@ def _refuse_rewriting_the_platform(relative_path: str, content: str, original: s
     )
 
 
+#: What a stage is told when a unit test it writes only reads the product's code as text (LF.1734).
+CODE_READ_AS_TEXT = (
+    "Refusing to write '{path}': its tests read {files} as text and import nothing of the project, so they pass or "
+    "fail on how the code is written - its comments, its layout, the words in it - never on what it does: a correct "
+    "product written another way fails them, and a broken one can pass. Nothing was changed. Import the module under "
+    "test and call it, or put the page's markup in the DOM the unit tests get and run the code on it, and assert on "
+    "what it does. What a person sees on the running page is the acceptance suite's to check."
+)
+
+
+def _refuse_a_test_of_the_code_s_text(relative_path: str, content: str, original: str = "",
+                                      target: Path | None = None) -> None:
+    """Refuse a unit test file whose tests read the product's code as text and import none of it (LF.1734).
+
+    Measured on one run: a fix round added a test that matched a comment and the lines around a control's creation in
+    `public/main.js`; it failed on the code as written and shipped failing. The write was given the note that the file
+    tests nothing of the project and went ahead. An edit that reads no more files than the file already did is let
+    through, so a stage can still take such a test out.
+    """
+    try:
+        from app.analysis.test_discovery import code_files_a_test_reads_as_text, reads_of_a_file
+
+        files = code_files_a_test_reads_as_text(relative_path, content, target)
+        if not files or (original and reads_of_a_file(content) <= reads_of_a_file(original)
+                         and code_files_a_test_reads_as_text(relative_path, original, target)):
+            return
+    except Exception:  # noqa: BLE001 - a check that fails must not refuse a write
+        logger.debug("Could not check %s for reading the code as text", relative_path, exc_info=True)
+        return
+    raise RepositoryToolError(CODE_READ_AS_TEXT.format(
+        path=relative_path, files=", ".join(f"`{name}`" for name in files[:3])))
+
+
 def _refuse_a_hand_built_dom_again(relative_path: str, content: str, target: Path | None = None) -> None:
     """Refuse a hand-built browser API, once the note has been ignored twice.
 
@@ -5888,6 +5921,7 @@ def _write_unless_it_changes_nothing(
         # `edit_artifact` at a time. Refusing only the write would leave the
         # path that was actually used wide open.
         _refuse_a_hand_built_dom_again(relative_path, updated, target)
+        _refuse_a_test_of_the_code_s_text(relative_path, updated, original, target)
         _refuse_a_hand_written_lock_file(relative_path)
         if HARNESS_HOME_FOLDER not in (original or ""):
             _refuse_the_harness_s_own_folders(relative_path, updated)
@@ -7348,6 +7382,9 @@ def write_approved_artifact(
     )
     if not by_the_workflow:
         _refuse_a_hand_built_dom_again(relative_path, content, target)
+        _refuse_a_test_of_the_code_s_text(
+            relative_path, content, target.read_text(encoding="utf-8", errors="replace") if target.is_file() else "",
+            target)
     _refuse_rewriting_the_platform(
         relative_path, content, target.read_text(encoding="utf-8", errors="replace") if target.is_file() else ""
     )

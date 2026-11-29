@@ -194,6 +194,14 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             update["technical_specification"], state.get("specialist_advice"),
             getattr(state.get("document"), "text", "") or "",
         )
+        # An item asking only for a change to a file the harness keeps is declined, the reason named (LF.1733): no
+        # work order may change that file, so adopted it is owed work nobody can do. After the settling pass, so a
+        # setting the item also names (`DATA_DIR`) is never taken out of the lines that carry the brief's own ask.
+        from app.agents.specialist_advice import with_items_about_kept_files_declined
+
+        update["technical_specification"] = with_items_about_kept_files_declined(
+            update["technical_specification"], state.get("specialist_advice"), _the_files_the_harness_keeps(state),
+        )
     if not _hand_back(update, "technical_specification"):
         # Consumed: the revision request above already delivered them, so
         # a later rerun must not re-apply stale comments.
@@ -322,6 +330,24 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             else:
                 update["specification_repair_count"] = 0
     return update
+
+
+def _the_files_the_harness_keeps(state: Any) -> tuple[str, ...]:
+    """The files the chosen pack's scaffold writes and keeps (`StackPack.kept_files`); () when no pack fits.
+
+    Read from the pack the stack chose, not from disk: the scaffold is set up after the specification. Never raises.
+    """
+    try:
+        from app.stacks import choose_pack, pack_named
+
+        pack = pack_named(state.get("stack_pack")) if state.get("stack_pack") else None
+        if pack is None:
+            stack = getattr(state.get("stack_selection"), "technology_stack", None)
+            pack = choose_pack(stack, getattr(state.get("document"), "text", "") or "") if stack is not None else None
+        return tuple(getattr(pack, "kept_files", ()) or ()) if pack is not None else ()
+    except Exception:  # noqa: BLE001 - nothing is set aside
+        logger.debug("Could not read the files the harness keeps", exc_info=True)
+        return ()
 
 
 def _the_numbered_criteria(state: Any) -> list[Any]:

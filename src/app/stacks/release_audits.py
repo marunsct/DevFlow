@@ -277,9 +277,9 @@ def _databases_the_run_wrote(root: Path, base: Path, started: float) -> list[str
     Measured on a run (hidden 10/10): the product wrote `tasks.db` beside its code, not under its data folder - the
     very fault its milestone review recorded as a risk - and it shipped. A database the specification plans stays.
     """
-    from app.analysis.work_orders import _in_the_file_plan
-
+    project = base.relative_to(root).as_posix() if base != root and base.is_relative_to(root) else ""
     removed: list[str] = []
+    folders: list[str] = []
     for path in base.rglob("*"):
         try:
             if (not path.is_file() or path.suffix.lower() not in _DATABASES
@@ -291,13 +291,63 @@ def _databases_the_run_wrote(root: Path, base: Path, started: float) -> list[str
             # `acceptance/.test-data/tasks.db` shipped beside it.
             spec = root / "docs" / "technical_specification.md"
             if not _written_by_the_tests(path.relative_to(base)) and (
-                    not spec.is_file() or _in_the_file_plan(path.name, root)):
+                    not spec.is_file() or _planned_where_it_lies(path.relative_to(base), root, project)):
                 continue
             path.unlink()
             removed.append(path.relative_to(root).as_posix())
+            folders.append(path.parent)
         except OSError:
             logger.debug("Could not remove %s", path, exc_info=True)
+    for folder in dict.fromkeys(folders):
+        # A folder a stage made for that data alone (`test-debug-data/`) goes with it; one with anything else stays.
+        try:
+            if folder != base and folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        except OSError:
+            logger.debug("Could not remove the emptied %s", folder, exc_info=True)
     return removed
+
+
+#: The folder written before a file's name in the file plan: `data/`, `DATA_DIR/`, `<DATA_DIR>/`, `${DATA_DIR}/`.
+_A_FOLDER_BEFORE = r"((?:[\w.${}<>-]+/)*)"
+#: A folder the plan names by its setting (`DATA_DIR`, `data_dir`, `$STORE_DIR`).
+_A_SETTING = re.compile(r"^\$?\{?<?[A-Za-z_]*dir>?\}?$", re.I)
+
+
+def _planned_where_it_lies(relative: Path, root: Path, project: str) -> bool:
+    """Whether the file plan names this database in the folder it lies in (`relative` is project-relative).
+
+    Measured on one run (handoff 0.875): a builder's debugging command opened the product's database module on
+    `./test-debug-data`, and `test-debug-data/bookmarks.db` shipped because the plan names `DATA_DIR/bookmarks.db`, a
+    file of that name, as the product's own. A name the plan writes with a folder counts only in that folder - a
+    setting's folder (`DATA_DIR/`) is the declared data folders - and one written bare counts at the project's top.
+    True when the plan has no File Plan section to read, as before.
+    """
+    from app.analysis.work_orders import _in_the_file_plan
+
+    if not _in_the_file_plan(relative.name, root):
+        return False
+    try:
+        text = (root / "docs" / "technical_specification.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return True
+    section = re.search(r"^## File Plan\s*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    if section is None:
+        return True
+    lies_in = "" if relative.parent == Path(".") else relative.parent.as_posix()
+    data = set(data_folders(root, project))
+    for found in re.finditer(_A_FOLDER_BEFORE + rf"{re.escape(relative.name)}(?![\w-])", section.group(1), re.I):
+        if found.start() and re.match(r"[\w.-]", section.group(1)[found.start() - 1]):
+            continue  # part of a longer name
+        parts = [part for part in found.group(1).split("/") if part]
+        if project and parts[:len(project.split("/"))] == project.split("/"):
+            parts = parts[len(project.split("/")):]
+        if parts and _A_SETTING.match(parts[0]):
+            if any("/".join([folder, *parts[1:]]).strip("/") == lies_in for folder in data):
+                return True
+        elif "/".join(parts) == lies_in:
+            return True
+    return False
 
 
 

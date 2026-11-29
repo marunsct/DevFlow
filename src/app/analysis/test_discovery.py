@@ -517,11 +517,60 @@ def _is_test_name(relative_path: str) -> bool:
     return is_test(relative_path)
 
 
+#: A call that reads a file's text, in the languages of the language table.
+_READS_A_FILE = re.compile(
+    r"(?<![\w$])(?:readFileSync|readFile|read_text|read_bytes|File\.read|IO\.read|os\.ReadFile|ioutil\.ReadFile"
+    r"|read_to_string|ReadAllText|file_get_contents|readString)\s*\("
+    r"|(?<![\w.$])open\s*\([^)]*\)\s*(?:as\s+\w+\s*:|\.read\s*\()"
+)
+#: A quoted path ending in a file name.
+_A_QUOTED_PATH = re.compile(r"""['"`]([^'"`\s]+\.[A-Za-z]{1,5})['"`]""")
+
+
+def _code_suffixes() -> frozenset[str]:
+    from app.stacks.languages import LANGUAGES
+
+    return frozenset(suffix for row in LANGUAGES for suffix in row.suffixes)
+
+
+def code_files_a_test_reads_as_text(relative_path: str, content: str, target: Path | None = None) -> list[str]:
+    """The product's code files a unit test file reads as text, when it imports none of the product; else [].
+
+    Measured on one run: a fix round added a unit test that read `public/main.js` as text and matched a comment and the
+    lines around the delete control's creation with a regular expression; the code was written another way, the test
+    failed, and the product shipped with it failing. The write had been told the file tests nothing of the project
+    (`tests_nothing_of_the_project`), and wrote it anyway. Such a test passes or fails on how the code is written, never
+    on what it does. A file that imports the product, and the acceptance suite, are left alone. Never raises.
+    """
+    try:
+        text = content or ""
+        if not _READS_A_FILE.search(text) or not tests_nothing_of_the_project(relative_path, text, target):
+            return []
+        suffixes = _code_suffixes()
+        own = relative_path.replace("\\", "/").rsplit("/", 1)[-1]
+        named = []
+        for path in _A_QUOTED_PATH.findall(text):
+            name = path.rsplit("/", 1)[-1]
+            if name == own or _is_test_name(path) or "node_modules/" in path or path.startswith(("node:", "http")):
+                continue
+            if Path(name).suffix.lower() in suffixes and path not in named:
+                named.append(path)
+        return named
+    except Exception:  # noqa: BLE001 - never stop a write over a check
+        return []
+
+
+def reads_of_a_file(content: str) -> int:
+    """How many calls in `content` read a file's text."""
+    return len(_READS_A_FILE.findall(content or ""))
+
+
 __all__ = [
     "a_dom_built_by_hand",
     "a_test_that_needs_a_dom",
     "a_suite_that_asserts_only_constants",
     "a_suite_that_only_checks_things_exist",
+    "code_files_a_test_reads_as_text",
     "holds_no_test",
     "tests_nothing_of_the_project",
     "tests_the_runner_will_never_call",

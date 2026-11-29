@@ -9,7 +9,7 @@ from app.stacks.packs import _sandbox as sandbox
 GEMFILE = """source "https://rubygems.org"
 
 gem "rails", "~> 8.0.0"
-gem "puma", ">= 6.0"
+gem "puma", ">= 7.2.1"
 gem "sqlite3", ">= 2.1"
 
 group :test do

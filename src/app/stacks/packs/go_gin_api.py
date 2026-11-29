@@ -26,6 +26,17 @@ func NewServer() http.Handler {
 }
 """
 
+#: The modules Gin 1.10 requires at releases with known advisories, required here at releases that fix them (LF.1732):
+#: its own go.mod asks for golang.org/x/crypto v0.23.0 (critical and high advisories, the last fixed in 0.52.0) and
+#: x/net v0.25.0 (fixed through 0.62.0), both compiled into the service, and Go keeps the lowest version any module
+#: requires. Checked in the Go sandbox: `go mod tidy` keeps both, the service builds, and the smoke and golden tests pass.
+GIN_FIXED_MODULES = """
+require (
+	golang.org/x/crypto v0.59.0
+	golang.org/x/net v0.63.0
+)
+"""
+
 SMOKE_UNIT = go.SMOKE_UNIT.replace('"{\\"status\\":\\"ok\\"}\\n"', '"{\\"status\\":\\"ok\\"}"')
 assert SMOKE_UNIT != go.SMOKE_UNIT, "the Go smoke test no longer checks the body the way this replaces"
 
@@ -105,7 +116,7 @@ PACK = service_pack(
     files={
         # Gin 1.10: later releases add HTTP/3 and a database driver to every
         # build, more than a service's sandbox has memory to compile.
-        "go.mod": go.GO_MOD + "\nrequire github.com/gin-gonic/gin v1.10.0\n",
+        "go.mod": go.GO_MOD + "\nrequire github.com/gin-gonic/gin v1.10.0\n" + GIN_FIXED_MODULES,
         "main.go": go.MAIN,
         "server.go": SERVER,
     },

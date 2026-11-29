@@ -607,6 +607,9 @@ class WorkflowGraphState(TypedDict, total=False):
     # Whether this milestone plan's work orders were drafted from the
     # specification (fast delivery; `app.graph.drafting`). Cleared with each plan.
     drafted_for_plan: bool
+    # Whether this milestone plan revises the sprint's built work after a review sent it back: its work orders change
+    # files the best attempt has, so none is done by leaving them as they are (LF.1760). Set with each plan.
+    plan_is_a_revision: bool
     specialist_outputs: Annotated[dict[str, SpecialistOutput], _merge_or_reset]
     # A builder stage sent back with what its work order still lacks -> that note; "" once it has built again
     # (`app.graph.unfinished_build`, LF.1299). Merged: parallel workers each clear their own.

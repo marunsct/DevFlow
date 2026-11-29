@@ -96,6 +96,7 @@ SWITCHES: dict[str, str] = {
     "ADVICE_SIZED_TO_THE_BRIEF": "app.agents.advice_sized",
     "MEASURED_ROUND_WHEN_RED": "app.graph.measured_round",
     "FIXERS_HOLD_WHAT_THEY_READ": "app.agents.fixers_hold_what_they_read",
+    "READS_PER_FILE_IN_READ_ONLY_STAGES": "app.agents.read_only_stages_read_per_file:switch",
     "DEFINITIONS_BEFORE_FILES": "app.agents.definitions_before_files",
     "GRAPH_IN_SEARCH_ANSWERS": "app.agents.graph_in_search_answers",
     "USES_NAMED_AT_THE_WRITE": "app.tools.uses_named_at_the_write",

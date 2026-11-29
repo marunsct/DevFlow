@@ -104,6 +104,9 @@ x-app-env: &app-env
   FIXERS_HOLD_WHAT_THEY_READ: ${FIXERS_HOLD_WHAT_THEY_READ:-off}
   # LF.1420: fix stages keep old reads as one-line notes, not a model summary (off until measured).
   FIX_STAGES_STUB_OLD_READS: ${FIX_STAGES_STUB_OLD_READS:-off}
+  # LF.1762: a stage that only reads, with thinking off for the rest of it, has its reads decided file by file (off
+  # until measured).
+  READS_PER_FILE_IN_READ_ONLY_STAGES: ${READS_PER_FILE_IN_READ_ONLY_STAGES:-off}
   # KG.5-KG.8: the code graph's answers - definitions past a memory's room, the graph in search and read answers, the
   # files still using what a write changed, a review's changed definitions with their uses (owner 11-17: on).
   DEFINITIONS_BEFORE_FILES: ${DEFINITIONS_BEFORE_FILES:-on}

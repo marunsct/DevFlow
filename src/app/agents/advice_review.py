@@ -374,8 +374,11 @@ def send_back_text(lines: Sequence[str]) -> str:
         + "\nGive each item to a work order for the role that owns it, naming the item's id. An item that no "
         "longer holds may be declined only with the reason, as one line in `review_task_assignments`: "
         "\"<id> -> declined: <why>\". A decline changes the specification and is recorded in the decision "
-        "log; that no test checks an item is no reason. Each item is sent back once: one still not built after "
-        "this revision is recorded as an open gap of the product."
+        "log; that no test checks an item is no reason. An item that contradicts the brief, or what the "
+        "specification decides elsewhere - an interface contract, a recorded decision, a behaviour the locked "
+        "acceptance suite checks - is declined so, naming what it contradicts, and not built: building it would "
+        "change the product those describe. Each item is sent back once: one still not built after this revision "
+        "is recorded as an open gap of the product."
     )
 
 

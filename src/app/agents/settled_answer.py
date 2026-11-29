@@ -2789,11 +2789,16 @@ def build_settled_answer_middleware(
                 repeated = None
                 # Thinking off for the rest of the stage: only what acts is offered (LF.1421, `worked_out`).
                 acting_only = None
+                # A stage that only reads has nothing to keep to; behind its switch its reads are decided file by file
+                # from here instead (LF.1762, `read_only_stages_read_per_file`).
+                read_only_off = False
                 if not answer_only and _thinking_stays_off_for_the_stage(
                         messages, stage_name, request, lost, salvaged_now[0]):
-                    from app.agents import worked_out
+                    from app.agents import read_only_stages_read_per_file, worked_out
 
                     acting_only = worked_out.acting_tools_only(list(getattr(request, "tools", None) or []))
+                    read_only_off = acting_only is None and read_only_stages_read_per_file.applies(
+                        _named(tool) for tool in getattr(request, "tools", None) or [])
                 # Reading decided per file, not per tool, where only the read rung withholds it (TR.2): withheld
                 # by any other rung on this call, the read tool goes whole, as before.
                 reads_per_file = False
@@ -2838,6 +2843,16 @@ def build_settled_answer_middleware(
                     if (acting_only is not None and not reads_per_file and not read_tool_due
                             and not (ignored or (stalled and writers) or last_writes or reads_spent)):
                         reads_per_file = True
+                    # The same for a stage that only reads, its read tools still offered (LF.1762).
+                    if (read_only_off and not reads_per_file and not read_tool_due
+                            and not (ignored or last_writes or reads_spent)):
+                        from app.agents import read_only_stages_read_per_file
+
+                        reads_per_file = True
+                        notices.insert(0, read_only_stages_read_per_file.NOTICE)
+                        if not getattr(self, "_read_only_reads_noted", False):
+                            self._read_only_reads_noted = True
+                            read_only_stages_read_per_file.note(_the_transcript_stage() or stage_name)
                     # What the model has already done, when it sends the same action again (behind `AGENT_LOOP_FIX_LIMITS`).
                     from app.graph import agent_loop_fix_limits
 

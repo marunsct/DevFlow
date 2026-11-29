@@ -85,6 +85,9 @@ SIGNALS: dict[str, str] = {
     # Recorded by the harness each time a fixer's memory is chosen again at a summary
     # (`app.agents.fixers_hold_what_they_read`).
     "FIXERS_HOLD_WHAT_THEY_READ": "A fixer's memory holds the files it was reading after a summary",
+    # Recorded by the harness once per stage visit whose reads it decides file by file
+    # (`app.agents.read_only_stages_read_per_file`, LF.1762).
+    "READS_PER_FILE_IN_READ_ONLY_STAGES": "A stage that only reads has its reads decided file by file with thinking off",
     # Recorded by the harness once per fix-stage visit whose old reads it kept as one-line notes
     # (`app.agents.old_reads_stubbed`).
     "FIX_STAGES_STUB_OLD_READS": "A fix stage's earlier reads kept as one-line notes",
@@ -129,6 +132,7 @@ HARNESS_RECORDS: dict[str, str] = {"repository_delivery": "message", "prompt_sha
                                    "reply_room": "message", "thinking_off_after_a_read": "message",
                                    "time_budget": "message", "request_budget": "message",
                                    "measured_round": "message", "fixer_memory_chosen_again": "message",
+                                   "read_only_stage_reads_per_file": "message",
                                    "project_graph_reach": "message",
                                    # The tools the harness chose for a role or a model (`app.agents.role_tool_lists`).
                                    "tool_list_chosen": "message",

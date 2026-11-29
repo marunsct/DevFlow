@@ -613,6 +613,9 @@ def technical_lead_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
     # it did not. This is the one place every inbound path passes through.
     update["specialist_outputs"] = {}
     update["drafted_for_plan"] = False
+    # A revision's work orders change what the sprint built: fast delivery's drafting leaves none of them done by the
+    # best attempt's files (`_drafted_from_the_specification`, LF.1760).
+    update["plan_is_a_revision"] = bool(revising)
     update["revision_comments"] = []
     # A plan's builders are sent back for unfinished work at most once each way (`unfinished_build`).
     update["unfinished_orders"] = {}
@@ -684,6 +687,8 @@ def _drafted_from_the_specification(state: Any, config: RunnableConfig, ctx: Gra
         # The adopted advice of each file's domain (SK.1).
         advice=state.get("specialist_advice"),
     )
+    if state.get("plan_is_a_revision"):
+        drafted =_with_a_revision_s_kept_files_left_to_their_builders(drafted, tasks, kept)
     outputs = {
         f"specialist_{tasks[index].specialist_role}_{index}": output for index, output in drafted.items()
     }
@@ -693,6 +698,29 @@ def _drafted_from_the_specification(state: Any, config: RunnableConfig, ctx: Gra
     if dropped or split:
         update["milestone_plan"] = milestone.model_copy(update={"delegated_tasks": tasks})
     return update
+
+
+def _with_a_revision_s_kept_files_left_to_their_builders(drafted: dict[int, Any], tasks: list[Any],
+                                                          kept: Any) -> dict[int, Any]:
+    """`drafted` less each work order of a revision that lists a file the best attempt keeps: its builder changes that
+    file (LF.1760).
+
+    On a re-plan a file the best product already has is not drafted again, and a work order whose files are all such is
+    done (`best_attempt.files_the_best_attempt_already_has`): the specification's work is in them. A milestone review's
+    revision is the other way round - its work orders exist to change those files. Measured on two runs: a revision's
+    work orders for adopted advice found not built named only files the best attempt kept, each was recorded as done
+    with nothing changed and no builder started, and 14 adopted items shipped as gaps "still not built after its one
+    send-back" (9 in one run, 5 in the other).
+    """
+    kept = {str(path) for path in kept or ()}
+    if not kept:
+        return drafted
+    left = [index for index in drafted
+            if index < len(tasks) and any(str(path) in kept for path in (getattr(tasks[index], "files", None) or []))]
+    if left:
+        logger.info("A revision's work order(s) %s name files the best attempt keeps; left to their builders",
+                    ", ".join(str(index) for index in left))
+    return {index: output for index, output in drafted.items() if index not in left}
 
 
 def _on_to_the_ci_gate(state: Any, **fields: Any) -> dict[str, Any]:

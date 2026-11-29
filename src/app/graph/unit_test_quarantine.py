@@ -12,9 +12,16 @@ why, and where its file went. Its file is moved to `FOLDER` when every test of t
 test that passes stays where it is, so no passing test leaves the run. Nothing is deleted. The release names each
 set aside as a note.
 
-Not done: a unit run that did not compile names no test and no file in its report, so it is raised as before; and
-keeping only tests that kill a deliberate change the suite misses needs mutation data per unit test, which no run
-records.
+A unit run that did not compile names no test and no file in its report, so it is raised as before while the run can
+still fix it. At release, when that run would ship anyway (`set_aside_what_does_not_compile`, OR.16): measured on a
+service run, two test files that did not compile shipped as "the project's unit tests did not compile or start", with
+no file named, and kept every other unit test from running for the customer too. There the compiler is asked which
+files fail; when it names only unit test files, each is moved to `FOLDER`, the unit tests run again, and the release
+names each file, where it went and the compiler's first error. When the compiler names a file of the product, or the
+tests still do not compile once those files are aside, every file goes back and the release says what it said before.
+
+Not done: keeping only tests that kill a deliberate change the suite misses needs mutation data per unit test, which
+no run records.
 
 A switch: it changes what blocks a run.
 """
@@ -24,7 +31,7 @@ import json
 import logging
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.observability.degraded import degraded
 from app.switches import declare_switch, is_on
@@ -43,6 +50,12 @@ TIMES = 2
 #: How the release's note begins; the audit's switch-firing check reads it.
 SET_ASIDE = "unit test(s) were set aside, not raised as defects:"
 WHY = f"it failed in {TIMES} measurements of the product while the locked acceptance suite passed in full"
+#: The kind of a file set aside at release because it did not compile, and how the release's note of them begins.
+DID_NOT_COMPILE = "did not compile"
+FILES_SET_ASIDE = ("unit test file(s) did not compile and were set aside at release, so the project's other unit "
+                   "tests could run:")
+#: How many times the compiler is asked again, when setting aside the files it named lets it reach others.
+MOST_COMPILE_ROUNDS = 3
 
 
 def enabled() -> bool:
@@ -169,19 +182,98 @@ def without_those_set_aside(repo_root: str | Path, failing: list[str]) -> list[s
     return [name for name in failing if name not in names and ci.stable(name) not in names]
 
 
+def _compile_errors(root: Path, project: str) -> list[dict]:
+    """The compiler's errors for the project, each with its file from the workspace; [] when it cannot say."""
+    from app.analysis import compiler_check
+
+    return compiler_check.findings(root, project)
+
+
+def set_aside_what_does_not_compile(repo_root: str | Path, unit_failures: Callable[[], list[str]],
+                                    compile_errors: Callable[[], list[dict]] | None = None) -> list[str] | None:
+    """Set aside the unit test files that do not compile, and return the unit tests failing once they are aside; None
+    when nothing was set aside and the run is as it was. Never raises.
+
+    For a release about to ship a unit run that did not compile (`ci.UNIT_TESTS_DID_NOT_RUN`). `unit_failures` runs
+    the unit tests again; `compile_errors` asks the compiler (the project's compile check by default). Only when every
+    file the compiler names is one of the project's own unit test files is any moved, and only when the unit tests then
+    run and write their report is that kept: otherwise each file goes back where it was.
+    """
+    if not enabled():
+        return None
+    root = Path(repo_root)
+    moved: dict[str, dict[str, str]] = {}
+    try:
+        from app import ci
+        from app.stacks import contract, unit_test_home
+
+        project = str((contract.read(root) or {}).get("project") or "")
+        ask = compile_errors or (lambda: _compile_errors(root, project))
+        now: list[str] | None = None
+        for _ in range(MOST_COMPILE_ROUNDS):
+            errors = [e for e in ask() if str(e.get("file") or "") not in moved]
+            files = list(dict.fromkeys(str(e.get("file") or "") for e in errors))
+            if not files or not all(f and (root / f).is_file() and unit_test_home.is_a_unit_test_file(root, f)
+                                    for f in files):
+                now = None
+                break
+            for name in files:
+                first = next(e for e in errors if str(e.get("file") or "") == name)
+                target = root / FOLDER / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(root / name), str(target))
+                moved[name] = {"why": f"it did not compile: line {first.get('line')}: {str(first.get('message'))[:200]}",
+                               "file": name, "moved_to": str(target.relative_to(root)), "kind": DID_NOT_COMPILE}
+            now = list(unit_failures())
+            if not any(name in ci.UNIT_RUNS_WITHOUT_A_REPORT for name in now):
+                break
+            now = None
+        if now is None:
+            _put_back(root, moved)
+            return None
+        record = _read(root)
+        record["set_aside"] = {**(record.get("set_aside") or {}), **moved}
+        _write(root, {"seen": record.get("seen") or {}, "set_aside": record["set_aside"]})
+        logger.warning("Set aside %d unit test file(s) that did not compile: %s", len(moved), ", ".join(moved))
+        return now
+    except Exception as error:  # noqa: BLE001 - the release says what it said before
+        degraded("unit_quarantine.did_not_compile", error)
+        _put_back(root, moved)
+        return None
+
+
+def _put_back(root: Path, moved: dict[str, dict[str, str]]) -> None:
+    for name, entry in moved.items():
+        try:
+            if (root / entry["moved_to"]).is_file():
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(root / entry["moved_to"]), str(root / name))
+        except OSError:
+            logger.warning("Could not put back the unit test file %s", name)
+
+
 def release_note(repo_root: str | Path) -> list[str]:
-    """The release's note naming each unit test set aside and where its file is; [] when none or off."""
+    """The release's notes naming each unit test set aside and where its file is; [] when none or off."""
     aside = set_aside(repo_root)
     if not aside:
         return []
-    each = "; ".join(f"{name}" + (f" (moved to {e['moved_to']})" if e.get("moved_to", "").startswith(FOLDER) else "")
-                     for name, e in list(aside.items())[:6])
-    more = f"; and {len(aside) - 6} more" if len(aside) > 6 else ""
-    return [f"{len(aside)} {SET_ASIDE} {WHY}: {each}{more}."[:800]]
+    notes = []
+    failed = {name: e for name, e in aside.items() if e.get("kind") != DID_NOT_COMPILE}
+    if failed:
+        each = "; ".join(f"{name}" + (f" (moved to {e['moved_to']})" if e.get("moved_to", "").startswith(FOLDER) else "")
+                         for name, e in list(failed.items())[:6])
+        more = f"; and {len(failed) - 6} more" if len(failed) > 6 else ""
+        notes.append(f"{len(failed)} {SET_ASIDE} {WHY}: {each}{more}."[:800])
+    uncompiled = {name: e for name, e in aside.items() if e.get("kind") == DID_NOT_COMPILE}
+    if uncompiled:
+        each = "; ".join(f"`{name}` (moved to {e.get('moved_to')}): {e.get('why')}" for name, e in uncompiled.items())
+        notes.append(f"{len(uncompiled)} {FILES_SET_ASIDE} {each}."[:1200])
+    return notes
 
 
-__all__ = ["FOLDER", "ON_BY_DEFAULT", "SET_ASIDE", "STORE", "TIMES", "WHY", "after_a_green_measurement", "enabled",
-           "raised_beside_a_green_suite", "release_note", "set_aside", "without_those_set_aside"]
+__all__ = ["DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "ON_BY_DEFAULT", "SET_ASIDE", "STORE", "TIMES", "WHY",
+           "after_a_green_measurement", "enabled", "raised_beside_a_green_suite", "release_note", "set_aside",
+           "set_aside_what_does_not_compile", "without_those_set_aside"]
 
 
 declare_switch(

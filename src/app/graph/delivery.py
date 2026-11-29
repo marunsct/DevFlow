@@ -344,6 +344,21 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         most_release_attempts=MAX_RELEASE_ATTEMPTS,
     ):
         shipped_failing_unit_tests, failing = project_unit_failures, []
+        from app import ci
+
+        if shipped_failing_unit_tests == [ci.UNIT_TESTS_DID_NOT_RUN]:
+            # Shipping a unit run that did not compile: the files the compiler names, when all are unit tests, are
+            # set aside by name so the rest can run, and the release says which (OR.16).
+            now = unit_test_quarantine.set_aside_what_does_not_compile(root, lambda: _unit_tests_failing(root))
+            if now is not None:
+                shipped_failing_unit_tests = unit_test_quarantine.without_those_set_aside(root, now)
+                summary = (
+                    "The project's unit test files that did not compile were set aside, named below; "
+                    + ("the rest do not all pass: " + "; ".join(shipped_failing_unit_tests[:6])
+                       + (f" and {len(shipped_failing_unit_tests) - 6} more" if len(shipped_failing_unit_tests) > 6
+                          else "") + "."
+                       if shipped_failing_unit_tests else "the rest pass.")
+                )
     if failing:
         attempts = int(state.get("release_attempts") or 0) + 1
         text = (

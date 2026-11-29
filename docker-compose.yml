@@ -148,6 +148,8 @@ x-app-env: &app-env
   STEP_SIZED_REASONING_BUDGET: ${STEP_SIZED_REASONING_BUDGET:-on}
   # OR.15: the product's own start not run again on code unchanged since it last ran; off until measured.
   OWN_START_REUSED_ON_UNCHANGED_CODE: ${OWN_START_REUSED_ON_UNCHANGED_CODE:-off}
+  # OR.17: the product's own start ended 20 s after it first listens on its port, not at the limit; off until measured.
+  OWN_START_ENDS_WHEN_IT_LISTENS: ${OWN_START_ENDS_WHEN_IT_LISTENS:-off}
   # LF.1602-1603: the model's measured profile sets parallel cap, session scope, effort, budget and reply cap.
   PROFILE_FROM_DIAGNOSIS: ${PROFILE_FROM_DIAGNOSIS:-on}
   # Plan WS.4: a person starts the product from the run page; it runs on the preview network below.

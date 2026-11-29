@@ -125,25 +125,38 @@ def _project_files(root: Path, project: str) -> list[str]:
     return sorted(path.relative_to(root).as_posix() for path in files_under(base, skip) if path.is_file())
 
 
-def _unit_tests_ordered(root: Path, pack: Any, record: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """(the unit test files written in the project, the planned ones not written yet): both empty when none was
-    ordered. Acceptance tests and the harness's own files are neither."""
+def _a_unit_test(root: Path, pack: Any, record: dict[str, Any], path: str) -> bool:
+    """Whether `path`, from the workspace, is one of the project's own unit test files: a test by its kind and its
+    name, inside the project. Acceptance tests and the harness's own files are not."""
     from app.analysis.file_kinds import classify_file, is_scratch
     from app.stacks import contract
 
     project = str(record.get("project") or "").strip("/")
     acceptance = str(getattr(pack, "acceptance_dir", "") or "").strip("/")
+    if project and not path.startswith(f"{project}/"):
+        return False
+    inside = path[len(project) + 1:] if project else path
+    if classify_file(inside) != "test" or is_scratch(PurePosixPath(inside).name):
+        return False
+    if acceptance and inside.startswith(f"{acceptance}/"):
+        return False
+    # A file a test folder holds that is no test by name - a helper, an `__init__` - orders no test.
+    return _named_as_a_test(pack, inside) and not contract.owned_by_the_harness(root, path)
+
+
+def is_a_unit_test_file(repo_root: str | Path, path: str) -> bool:
+    """Whether `path`, from the workspace, is one of the project's own unit test files; False without a pack."""
+    found = _the_pack(repo_root)
+    return found is not None and _a_unit_test(Path(repo_root), found[0], found[1], str(path).strip("/"))
+
+
+def _unit_tests_ordered(root: Path, pack: Any, record: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """(the unit test files written in the project, the planned ones not written yet): both empty when none was
+    ordered. Acceptance tests and the harness's own files are neither."""
+    project = str(record.get("project") or "").strip("/")
 
     def a_unit_test(path: str) -> bool:
-        if project and not path.startswith(f"{project}/"):
-            return False
-        inside = path[len(project) + 1:] if project else path
-        if classify_file(inside) != "test" or is_scratch(PurePosixPath(inside).name):
-            return False
-        if acceptance and inside.startswith(f"{acceptance}/"):
-            return False
-        # A file a test folder holds that is no test by name - a helper, an `__init__` - orders no test.
-        return _named_as_a_test(pack, inside) and not contract.owned_by_the_harness(root, path)
+        return _a_unit_test(root, pack, record, path)
 
     written = [path for path in _project_files(root, project) if a_unit_test(path)]
     planned: list[str] = []
@@ -222,4 +235,4 @@ def none_collected(repo_root: str | Path, reports: Sequence[str | Path], output:
         return ""
 
 
-__all__ = ["collected_path", "none_collected", "the_refusal", "unit_test_names"]
+__all__ = ["collected_path", "is_a_unit_test_file", "none_collected", "the_refusal", "unit_test_names"]

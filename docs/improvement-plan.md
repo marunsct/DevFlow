@@ -97,14 +97,6 @@ Merged duplicates: PQ.3 is SP.1; PQ.6 and PQ.9 go into SK.2; PQ.11's text path i
 Medium 4 (thorough, :1234) starts when waves A and B's run-side items are deployed. Each wave: targeted fail-on-old tests
 per item, both suites once after the merge, one deploy at a stage boundary.
 
-### 3.0a Open review items, 11-27 to 11-29 (owner 11-29: add them and implement them; building)
-Sources: `reports/product-reviews/` of those days and `reports/audits/2026-11-29-deep-review.md`. A builder verifies
-each claim first and drops one the evidence does not support. A finished row leaves this table.
-| Item | From | Build group |
-|---|---|---|
-| OR.16 A unit test file that does not compile or start is repaired or set aside by name before release | notes-api-rust 7 | building |
-| OR.17 Acceptance starts wait on the compile (13 idle minutes): build before the start wait or reuse the build | notes-api-rust 7 | building |
-
 ### 3.1 Internet lookups (Appendix 10, WL). WL.1, WL.2 and WL.4's trigger T1 are built.
 | Item | Value | Size | Needs | Proof | Verified |
 |---|---|---|---|---|---|

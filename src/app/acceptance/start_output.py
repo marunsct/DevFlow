@@ -199,10 +199,14 @@ def what_it_wrote(repo_root: str | Path) -> str:
         # As a stranger starts it: a fresh home and the plain PATH. The sandbox puts the project's virtualenv first on
         # every command's PATH and keeps a bare install in the agent's home; measured, a `start.sh` running a bare
         # `python3` started here and nowhere else - hidden 0 of 9 with a green suite.
+        from app.acceptance import own_start_listening
         from app.tools.sandbox import with_a_stranger_s_network
 
+        # Ended once it has listened and run on a while, not at the limit (`OWN_START_ENDS_WHEN_IT_LISTENS`, OR.17).
+        watching = own_start_listening.enabled()
+        run = own_start_listening.watched(repo_root, argv, where, timeout_for(CATEGORY, repo_root)) if watching else argv
         with with_a_stranger_s_network(_it_restores_when_it_starts(repo_root)):
-            outcome = _execute(repo_root, argv, where, {
+            outcome = _execute(repo_root, run, where, {
                 "PORT": str(_a_free_port()), "HOST": "127.0.0.1", _data_variable(repo_root): data,
                 "HOME": stranger, "PATH": os.environ.get("PATH", ""), **_the_restored_packages(repo_root),
             }) or {}
@@ -213,6 +217,11 @@ def what_it_wrote(repo_root: str | Path) -> str:
         wrote = "\n".join(str(outcome.get(k) or "").strip() for k in ("stdout", "stderr") if str(outcome.get(k) or "").strip())
         how = (f"{STILL_RUNNING} {timeout_for(CATEGORY, repo_root)} seconds, when it was ended" if code == _TIMED_OUT
                else f"it stopped by itself with exit code {code}")
+        ended = own_start_listening.listened(wrote) if watching and code == 0 else None
+        if ended is not None:
+            wrote, after, held = ended
+            how = (f"it listened on its port {after:g} seconds after it started, and {STILL_RUNNING} {held} more "
+                   "seconds, when it was ended")
         from app.acceptance.what_went_wrong import shown
 
         return f"{START_MARK} (`{' '.join(argv)}`): {how}. It wrote:\n{shown(wrote, MOST_OUTPUT) or '(nothing)'}"
@@ -224,6 +233,12 @@ def what_it_wrote(repo_root: str | Path) -> str:
             shutil.rmtree(data, ignore_errors=True)
         shutil.rmtree(locals().get("stranger") or "", ignore_errors=True)
         shutil.rmtree(Path(repo_root) / AS_DELIVERED, ignore_errors=True)
+        try:
+            from app.acceptance import own_start_listening
+
+            own_start_listening.done(repo_root)
+        except OSError:
+            pass
 
 
 def how_it_is_used_fails(repo_root: str | Path) -> str:

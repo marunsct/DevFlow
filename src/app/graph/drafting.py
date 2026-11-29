@@ -743,7 +743,8 @@ def remember_drafted(repo_root: str | Path, paths: list[str]) -> None:
 
 def _holding_the_pinned_releases(write: Write) -> Write:
     """`write`, and after a manifest is written, any release the setup pinned that it names older put back
-    (`scaffold_pins.put_back`, LF.1782), so the files drafted and compiled after it are on the pinned release."""
+    (`scaffold_pins.put_back`, LF.1782), so the files drafted and compiled after it are on the pinned release; and
+    an entry in a form the pack's build cannot compile mended (`contract.mend_entries`, LF.1815)."""
 
     def written(root: str, path: str, content: str) -> Any:
         result = write(root, path, content)
@@ -751,9 +752,9 @@ def _holding_the_pinned_releases(write: Write) -> Write:
 
         name = PurePosixPath(str(path)).name
         if name in MANIFEST_NAMES or name.endswith(".csproj"):
-            from app.stacks import scaffold_pins
+            from app.stacks import contract, scaffold_pins
 
-            for repair in scaffold_pins.put_back(root):
+            for repair in [*scaffold_pins.put_back(root), *contract.mend_entries(root)]:
                 logger.info("Drafted manifest repaired: %s", repair)
         return result
 

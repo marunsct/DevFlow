@@ -238,7 +238,38 @@ CSHARP_KNOWN_ERRORS = {
         "A `static` local function cannot read the enclosing code's local variables: pass the value in as a parameter, "
         "or drop `static` from the function."
     ),
+    # LF.1816, measured on three runs: the error sits in the test SDK's own generated `Program.cs`, and every fixer
+    # misread it (MSTest added, a test platform package added, the test packages removed).
+    **dict.fromkeys(
+        ("type or namespace name 'VisualStudio' does not exist in the namespace 'Microsoft'",
+         "type or namespace name 'TestPlatform' does not exist in the namespace 'Microsoft.VisualStudio'"),
+        "When this error is in `Microsoft.NET.Test.Sdk.Program.cs`, the unit test project's `Microsoft.NET.Test.Sdk` "
+        "reference has an `IncludeAssets` list without `compile`, so the SDK's generated entry point cannot see its "
+        "own types. Write that reference as the scaffold does, `<PackageReference Include=\"Microsoft.NET.Test.Sdk\" "
+        "Version=\"17.12.0\" />`, with no `IncludeAssets` (a `PrivateAssets` is harmless); no other package is needed. "
+        "The same list on `xunit` or `Microsoft.AspNetCore.Mvc.Testing` hides `[Fact]` and `WebApplicationFactory`.",
+    ),
 }
+
+#: The test project's references whose types the tests compile against (LF.1815). Measured in a container of the
+#: pack's image: an `IncludeAssets` list without `compile` on `Microsoft.NET.Test.Sdk` fails the build in the SDK's
+#: generated `Program.cs` (CS0234 'VisualStudio'), on `xunit` with CS0246 'Fact', on `Microsoft.AspNetCore.Mvc.Testing`
+#: with CS0246 'WebApplicationFactory<>'; on `xunit.runner.visualstudio` and `JunitXml.TestLogger`, which the tests
+#: never name, the list builds, and it is left alone. Written on three of sixteen C# runs whose test project a stage
+#: rewrote, after the .NET template's list on the runner.
+_COMPILED_AGAINST = r'(?i:Microsoft\.NET\.Test\.Sdk|xunit|Microsoft\.AspNetCore\.Mvc\.Testing)'
+_NO_COMPILE = r"(?![^<\"]*\b(?:compile|all)\b)[^<\"]*"
+MENDED_ENTRIES = (
+    ("tests/UnitTests/UnitTests.csproj",
+     r'(?P<head><PackageReference\s+Include="' + _COMPILED_AGAINST + r'"[^>]*(?<!/)>(?:(?!</PackageReference>).)*?)'
+     r"\s*<IncludeAssets>" + _NO_COMPILE + r"</IncludeAssets>",
+     "gave a package the tests compile against an `<IncludeAssets>` list without `compile`, which keeps its types "
+     "(and the test SDK's generated entry point) from compiling; the list has been removed, the rest kept."),
+    ("tests/UnitTests/UnitTests.csproj",
+     r'(?P<head><PackageReference\s+Include="' + _COMPILED_AGAINST + r'"[^>]*?)\s+IncludeAssets="' + _NO_COMPILE + '"',
+     "gave a package the tests compile against an `IncludeAssets` list without `compile`, which keeps its types "
+     "(and the test SDK's generated entry point) from compiling; the list has been removed, the rest kept."),
+)
 
 PACK = service_pack(
     golden_example={"src/App/Program.cs": GOLDEN_PROGRAM, "tests/UnitTests/ItemsTests.cs": GOLDEN_TEST},
@@ -282,4 +313,5 @@ PACK = service_pack(
     gitignore="bin/\nobj/\n",
     kept_lines=(("tests/UnitTests/UnitTests.csproj", r'Include="JunitXml\.TestLogger"',
                  '    <PackageReference Include="JunitXml.TestLogger" Version="6.1.0" />', r"^\s*</ItemGroup>"),),
+    mended_entries=MENDED_ENTRIES,
 )

@@ -369,6 +369,13 @@ class StackPack:
     #: Measured on one run: a work order rewrote a C# test project without its JUnit logger package, the pack's unit
     #: command asks for that logger, and no unit test ran again - fix after fix (`contract.enforce`).
     kept_lines: tuple[tuple[str, str, str, str], ...] = ()
+    #: Entries a manifest the builders own may come to hold in a form the pack's own build cannot compile, each mended
+    #: in place and the rest of the manifest left as written: (file, a pattern that finds the broken part - matched
+    #: across lines, `head` naming what is kept -, what was wrong and what was done, said in the repair). Measured on
+    #: three C# runs (LF.1815): the drafted test project gave its test SDK an `<IncludeAssets>` list without `compile`,
+    #: the build failed inside the SDK's own generated file, and every fixer misread it - one added MSTest, one a test
+    #: platform package, one removed the test packages - for three to eleven fix stages (`contract.enforce`).
+    mended_entries: tuple[tuple[str, str, str], ...] = ()
     #: Commands run with the network once the tests exist, when tests themselves run without it (each command in a
     #: container of its own), whose failure is ignored: they fetch what a toolchain downloads only the first time a
     #: test runs, into the run's own caches. Measured on one run: Maven's test runner fetches its JUnit provider at

@@ -639,6 +639,7 @@ def enforce(repo_root: str | Path) -> list[str]:
     if pack.kept_scripts:
         repairs.extend(_put_back_the_scripts(root, project, pack))
     repairs.extend(_put_back_the_lines(root, project, pack))
+    repairs.extend(_mend_the_entries(root, project, pack))
     repairs.extend(_put_back_the_toolchain(root, project, pack, rendered))
     # A release the scaffold pinned, named older by a stage since (LF.1782).
     from app.stacks import scaffold_pins
@@ -671,6 +672,39 @@ def _put_back_the_lines(root: Path, project: str, pack: StackPack) -> list[str]:
         repairs.append(f"{project}/{relative} had lost `{line.strip()}`, which the harness's test command needs; "
                        "it has been put back.")
     return repairs
+
+
+def _mend_the_entries(root: Path, project: str, pack: StackPack) -> list[str]:
+    """Mend each entry of a builders' manifest in a form the pack's build cannot compile (`StackPack.mended_entries`,
+    LF.1815): the broken part is removed, `head` and the rest of the manifest stay as written."""
+    repairs: list[str] = []
+    for relative, pattern, said in getattr(pack, "mended_entries", ()) or ():
+        target = root / relative
+        try:
+            text = target.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        mended, count = re.subn(pattern, r"\g<head>", text, flags=re.S)
+        if not count or mended == text:
+            continue
+        target.write_text(mended, encoding="utf-8")
+        repairs.append(f"{project}/{relative} {said}" if project else f"{relative} {said}")
+    return repairs
+
+
+def mend_entries(repo_root: str | Path) -> list[str]:
+    """`_mend_the_entries` on a proven scaffold's project, for a stage that has just written a manifest; one line per
+    repair, [] when there is nothing to mend. Never raises."""
+    try:
+        found = the_pack(repo_root)
+        if found is None or not scaffolded(found[1]):
+            return []
+        pack, record = found
+        project = str(record.get("project") or "")
+        return _mend_the_entries(Path(repo_root) / project, project, pack)
+    except Exception:  # noqa: BLE001 - a repair that fails leaves the files as they were
+        logger.warning("Could not mend the manifests' entries", exc_info=True)
+        return []
 
 
 #: A package a file imports: `from 'x'`, `import 'x'`, `import('x')`, `require('x')`.

@@ -174,7 +174,8 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
 
     - `hidden_score`: the benchmark's hidden tests (`loop.sh score`);
     - `quality_score`: the benchmark's quality set - the brief at its edges;
-    - `mutation_score`: the share of small changes to the product its own locked suite noticed (`loop.sh mutate`).
+    - `mutation_score`: the share of small changes to the product its own locked suite noticed (`loop.sh mutate`);
+    - `mutation_score_with_unit_tests`: the same, noticed by the suite or the product's unit tests.
     """
     run = str(row.get("run") or "")
     try:
@@ -204,9 +205,30 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
         if isinstance(tried, int):
             row["mutation_tried"] = tried
             row["mutation_conclusive"] = mutated.get("conclusive", tried - int(mutated.get("inconclusive") or 0))
+        with_unit = mutation_score_with_unit_tests(mutated)
+        if with_unit is not None:
+            row["mutation_score_with_unit_tests"] = with_unit
     except (OSError, ValueError, TypeError):
         pass
     return row
+
+
+def mutation_score_with_unit_tests(mutated: dict) -> float | None:
+    """The share of conclusive changes a specific suite test or a unit test noticed - `mutation_score`'s own base.
+
+    LF.1724: the mutation-guided tests of a run (`MUTATION_GUIDED_TESTS`) are unit tests; the locked suite never
+    changes after it is locked, so `mutation_score` cannot show them. Read from the stored changes, so a result written
+    before LF.1723 (which divided by every change tried and counted one that broke everything as caught) reads on the
+    same base as a new one. Measured over 60 runs: 0.66 for the suite alone, 0.76 with the unit tests.
+    """
+    changes = mutated.get("mutants")
+    if not isinstance(changes, list):
+        return None
+    conclusive = [m for m in changes if isinstance(m, dict) and not m.get("everything_failed")]
+    if not conclusive:
+        return None
+    held = sum(bool(m.get("caught") or m.get("unit_tests_turned_red")) for m in conclusive)
+    return round(held / len(conclusive), 3)
 
 
 #: A mutation score over fewer conclusive changes than this is thin: kept, said, never compared (review item 5).
@@ -228,7 +250,10 @@ def mutation_base(row: dict) -> str:
     if str(row.get("mutation_conclusive", "")).strip() in ("", "None"):
         return said + " (its base was not recorded)"
     thin = " - thin, not compared" if _a_thin_mutation_score(row) else ""
-    return f"{said} over {row['mutation_conclusive']} conclusive change(s) of {row.get('mutation_tried')} tried{thin}"
+    with_unit = str(row.get("mutation_score_with_unit_tests", "")).strip()
+    also = f" (with the unit tests {float(with_unit):g})" if with_unit not in ("", "None") else ""
+    return (f"{said} over {row['mutation_conclusive']} conclusive change(s) of {row.get('mutation_tried')} "
+            f"tried{thin}{also}")
 
 
 def main(path: str, ledger: str = "data/kpi/ledger.csv", benchmark: str = "") -> int:

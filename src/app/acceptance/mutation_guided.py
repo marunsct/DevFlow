@@ -132,6 +132,29 @@ def _the_files_to_change(root: Path, project: Path, kept: set[str], changed: lis
     return [path for path in source_files(project, kept) if path.relative_to(root).as_posix() in named]
 
 
+#: The changes that swap a `true`/`false` literal (`mutation.OPERATORS`).
+_LITERAL_SWAPS = frozenset({"true", "false", "True", "False"})
+
+
+def changes_to_try(candidates: list[dict], count: int) -> list[dict]:
+    """`count` of the candidates, spread over the list, every operator change before any `true`/`false` swap (LF.1725).
+
+    Measured over 60 benchmark results of products whose suite drives no browser (where this probe runs): of 34
+    `true`/`false` swaps no test noticed, 1 was a behaviour a user would notice - the rest a framework flag
+    (`check_same_thread=False`, `required = false`, `recursive: true`), an I/O call's failure check or a type-only
+    line; of 79 operator changes no test noticed, 11 were. In-run, 12 of 34 findings were such swaps, none a user's
+    behaviour, and they took about a quarter of the testing role's calls on findings. A swap is still tried when the
+    changed files hold fewer operator changes than `count`.
+    """
+    from app.acceptance import mutation
+
+    operators = [site for site in candidates if site.get("original") not in _LITERAL_SWAPS]
+    swaps = [site for site in candidates if site.get("original") in _LITERAL_SWAPS]
+    first = mutation.spread(operators, count) if operators else []
+    room = count - len(first)
+    return first + (mutation.spread(swaps, room) if swaps and room > 0 else [])
+
+
 def probe(
     repo_root: str | Path, changed: list[str], *, count: int | None = None,
     run_unit: Callable[[], set[str] | bool | None] | None = None,
@@ -175,7 +198,7 @@ def probe(
         # Without the changes already judged equivalent, so the few a sprint tries are changes worth asking about
         # (`EQUIVALENT_MUTANTS_REMEMBERED`).
         candidates = mutation_equivalents.without_the_known(root, project, mutation.sites(files, project))
-        chosen = mutation.spread(candidates, count or changes_per_sprint())
+        chosen = changes_to_try(candidates, count or changes_per_sprint())
     except Exception:  # noqa: BLE001 - a probe that cannot run finds nothing
         logger.debug("Could not probe what the tests notice", exc_info=True)
         return []
@@ -429,6 +452,6 @@ def the_gap(defect: Any) -> str:
 
 __all__ = [
     "A_GAP", "CHANGES_PER_SPRINT", "EQUIVALENT", "MOST_FINDINGS", "MOST_TRIES", "ON_BY_DEFAULT", "OWNER",
-    "SOURCE", "changes_per_sprint", "defect", "enabled", "equivalent_because", "is_a_finding", "probe",
-    "settled", "site_of", "the_gap", "what_settles_it",
+    "SOURCE", "changes_per_sprint", "changes_to_try", "defect", "enabled", "equivalent_because", "is_a_finding",
+    "probe", "settled", "site_of", "the_gap", "what_settles_it",
 ]

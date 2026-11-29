@@ -149,9 +149,14 @@ def scored(mutants: list) -> dict:
     caught = sum(m["caught"] for m in mutants)
     broke = sum(bool(m.get("everything_failed")) for m in mutants)
     specific = sum(m["caught"] and not m.get("everything_failed") for m in mutants)
-    with_unit = sum(m["caught"] or bool(m.get("unit_tests_turned_red")) for m in mutants)
+    # On the score's own base (LF.1723): a conclusive change a specific suite test or a unit test noticed, over the
+    # conclusive changes. It counted a change that broke everything as caught and divided by all tried, so one Rust
+    # run read 0.917 with the unit tests beside a suite score of 0.5 over its 2 conclusive changes of 12.
+    with_unit = sum(not m.get("everything_failed") and (m["caught"] or bool(m.get("unit_tests_turned_red")))
+                    for m in mutants)
     conclusive = tried - broke
     score = round(specific / conclusive, 3) if conclusive else None
+    score_with_unit = round(with_unit / conclusive, 3) if conclusive else None
     return {
         "tried": tried,
         "caught": caught,
@@ -164,7 +169,9 @@ def scored(mutants: list) -> dict:
         "score_with_breaks": round(caught / tried, 3) if tried else None,
         "caught_by_a_specific_test": specific,
         "caught_with_unit_tests": with_unit,
-        "score_with_unit_tests": round(with_unit / tried, 3) if tried else None,
+        # What the in-run mutation-guided tests can move: the locked suite never changes after it is locked.
+        "score_with_unit_tests": score_with_unit,
+        "base_with_unit_tests": the_base(conclusive, tried, score_with_unit),
     }
 
 
@@ -183,7 +190,7 @@ if __name__ == "__main__":
         f"locked suite caught {result['caught']} of {result['tried']} changes "
         f"(score {result['score']}); {result['caught_by_a_specific_test']} by a specific test "
         "rather than by everything failing; with the unit tests too "
-        f"{result.get('caught_with_unit_tests')} (score {result.get('score_with_unit_tests')})"
+        f"{result.get('caught_with_unit_tests')} (score {result.get('base_with_unit_tests')})"
     )
     for m in result["mutants"]:
         if not m["caught"]:

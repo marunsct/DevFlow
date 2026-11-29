@@ -97,6 +97,27 @@ Merged duplicates: PQ.3 is SP.1; PQ.6 and PQ.9 go into SK.2; PQ.11's text path i
 Medium 4 (thorough, :1234) starts when waves A and B's run-side items are deployed. Each wave: targeted fail-on-old tests
 per item, both suites once after the merge, one deploy at a stage boundary.
 
+### 3.0a Open review items, 11-27 to 11-29 (owner 11-29: add them and implement them; building)
+Sources: `reports/product-reviews/` of those days and `reports/audits/2026-11-29-deep-review.md`. A builder verifies
+each claim first and drops one the evidence does not support. A finished row leaves this table.
+| Item | From | Build group |
+|---|---|---|
+| OR.1 Map a class named in a start trace to its source file, so the rewrite is offered it | notes-api-java 13 | A fixing |
+| OR.2 The files a recurring-cause diagnosis names become files the fixer may write | notes-api-java 13 | A fixing |
+| OR.3 Confirm or build: the no-tools blocker re-ask (recorded), a fix stage's last call kept for its test, the contrast finding's passing colour, reads kept across a summary, one opening for drafting requests | reviews 11-27/28 | A fixing |
+| OR.4 A contract form for library calls, so a library's interface lines are checked | textkit-lib 10 | B checks |
+| OR.5 A library's readme check asks how to use it, not how to start it | textkit-lib 11 | B checks |
+| OR.6 Split or refuse an interface line naming several controls when the contract is written | web-todo-react 11 | B checks |
+| OR.7 The inner-control probe also sees controls that appear after the page loads | web-todo 8 | B checks |
+| OR.8 Judge equivalent mutations of one repeated setting together | tasks-api 26 | B checks |
+| OR.9 Adopted advice that contradicts the brief is dropped, not shipped as unbuilt | notes-api-php 9 | C planning |
+| OR.10 Adopted advice left unbuilt after one send-back: a second route or fewer items adopted | notes-api-java 14 | C planning |
+| OR.11 Why the planning lead re-reads the same files after the fixes meant to stop it | csharp 18, deep review | C planning |
+| OR.12 Move the Rust toolchain to a supported line (sandbox image) | notes-api-rust 6 | D |
+| OR.13 Deep review H (suite parts side by side) and J (verdict precision) | deep review | D |
+| OR.14 Deep review I (one declaration per switch) | deep review | alone, after A-D merge |
+| OR.15 Reuse a started product between acceptance runs on unchanged code: only if step times keep showing it | web-todo-react 11 | measure first (D) |
+
 ### 3.1 Internet lookups (Appendix 10, WL). WL.1, WL.2 and WL.4's trigger T1 are built.
 | Item | Value | Size | Needs | Proof | Verified |
 |---|---|---|---|---|---|

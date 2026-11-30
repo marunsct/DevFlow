@@ -406,6 +406,8 @@ async fn a_missing_name_is_refused_and_an_unknown_id_is_not_found() {
 """
 
 PACK = service_pack(
+    # What every test sends its request with, by this pack's guide (`tower::ServiceExt::oneshot`, `BodyExt`).
+    setup_packages=("http-body-util", "tower"),
     golden_example={"src/lib.rs": GOLDEN_LIB, "tests/items.rs": GOLDEN_TEST},
     known_errors=AXUM_KNOWN_ERRORS,
     required_signatures={"src/lib.rs": ((r"^\s*pub\s+fn\s+app\s*\(\s*\)\s*->\s*Router\s*\{", "pub fn app() -> Router"),)},

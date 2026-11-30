@@ -44,8 +44,10 @@ FIXER_LINE = "Releases the brief asks for:"
 
 #: Words just before a name that make what follows a line the brief rules out, not one it asks for.
 _RULED_OUT = re.compile(r"\b(?:not|no|never|avoid|without|instead\s+of|rather\s+than|except|unlike|from)\s*$", re.I)
-#: A version written straight after a name: `4.2`, `v12`, `version 4`, `@12`, `3.x`.
-_A_LINE = r"\s*(?:,\s*)?(?:v(?:ersion)?\.?\s*|@)?(?P<line>\d{1,3}(?:\.\d{1,4}){0,2})(?:\.[xX*])?(?![\w.]*\d)"
+#: A version written straight after a name: `4.2`, `v12`, `version 4`, `@12`, `3.x`. On the name's own line: measured
+#: on a React brief (LF.1878), "built with React" ended one numbered requirement and "2. **Features**" began the next,
+#: read as "React 2", and the scaffold's `react`, `@types/react` and `@testing-library/react` were not held.
+_A_LINE = r"[ \t]*(?:,[ \t]*)?(?:v(?:ersion)?\.?[ \t]*|@)?(?P<line>\d{1,3}(?:\.\d{1,4}){0,2})(?:\.[xX*])?(?![\w.]*\d)"
 
 
 @dataclass(frozen=True)

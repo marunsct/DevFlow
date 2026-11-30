@@ -113,6 +113,156 @@ def with_version(name: str, text: str, package: str, spec: str) -> str:
     return text[: found.start("spec")] + spec + text[found.end("spec"):]
 
 
+#: One word of a version as some ecosystem writes it: an operator, a version with its own operator (`^1.2`, `>=8,`,
+#: `~> 4.1`'s `4.1`, `1.x`, `2.0.0-rc.1`, `^1.0@dev`, NuGet's `[1.0,`), or a Composer branch (`dev-main`, `1.x-dev`).
+_A_VERSION_WORD = re.compile(
+    r"^(?:\|\||-|,|as|\^|~>|~=|~|>=|<=|>|<|===|==|=|!=)$"
+    r"|^[\[(]?(?:\^|~>|~=|~|>=|<=|>|<|===|==|=|!=)?v?(?:\d+|[xX*])(?:\.(?:\d+|[xX*]))*(?:[-+][0-9A-Za-z.-]+)?"
+    r"(?:@[A-Za-z]+)?[,\])]*$"
+    r"|^dev-\S+$|^\S+-dev$"
+)
+
+
+def is_a_version(spec: Any) -> bool:
+    """Whether `spec`, as a manifest writes a package's version, is one in some ecosystem's own grammar: a version or a
+    range (`^5.1.0`, `>=8, <9`, `~> 4.1`, `1.x || ^2`, `[1.0, 2.0)`), or one word a registry or a tool reads - a tag
+    (`latest`), a property (`${spring.version}`), a path or an address. Several words that are not all versions and
+    operators are a description of one: "Latest compatible with React 19" (LF.1876)."""
+    words = str(spec or "").split()
+    return len(words) <= 1 or all(_A_VERSION_WORD.match(word) for word in words)
+
+
+def _json_sections(base: str) -> tuple[str, ...]:
+    return (("dependencies", "devDependencies", "peerDependencies", "optionalDependencies") if base == "package.json"
+            else ("require", "require-dev") if base == "composer.json" else ())
+
+
+def _name_pattern(package: str) -> str:
+    """`package` as a pattern, `-`, `_` and `.` taken as one (pip and Cargo read them so)."""
+    return "[-_.]".join(re.escape(part) for part in re.split(r"[-_.]", package))
+
+
+#: Where a manifest declares a package at all, at any version or none, by its name (a .NET project file by its suffix):
+#: a pattern whose `{name}` is the package's name as `_name_pattern` writes it. JSON manifests are read as JSON.
+_DECLARED_OF = {
+    "pyproject.toml": r"(?im)(?:[\"']\s*|^\s*){name}(?![\w.-])",
+    "go.mod": r"(?m)^\s*(?:require\s+)?{name}\s+v",
+    "Cargo.toml": r"(?m)^\s*{name}\s*=|^\[(?:[\w-]+\.)*(?:dev-|build-)?dependencies\.{name}\]",
+    "pom.xml": r"<artifactId>\s*{name}\s*</artifactId>",
+    "Gemfile": r"""(?m)^\s*gem\s+["']{name}["']""",
+    ".csproj": r'(?i)<PackageReference\s+Include="{name}"',
+}
+_DECLARED_OF["requirements.txt"] = _DECLARED_OF["requirements-dev.txt"] = r"(?im)^\s*{name}(?![\w.-])"
+#: Manifests where a package's line put back at the end still declares it.
+_AN_ENTRY_MAY_END_IT = frozenset({"requirements.txt", "requirements-dev.txt", "Gemfile"})
+#: A line declaring some package, in each manifest whose packages are a line each: one put back may follow it.
+_AN_ENTRY_LINE = {
+    "requirements.txt": r"^\s*[A-Za-z0-9][\w.\-]*(?:\[[^\]]*\])?\s*(?:[<>=!~;]|$)",
+    "pyproject.toml": r"""^\s*["'][A-Za-z0-9][\w.\-]*""",
+    "go.mod": r"^\s*(?:require\s+)?[a-z0-9.\-]+\.[a-z]+/\S+\s+v\d",
+    "Cargo.toml": r"^\s*[A-Za-z0-9_\-]+\s*=",
+    "Gemfile": r"""^\s*gem\s+["']""",
+    ".csproj": r"^\s*<PackageReference\s",
+}
+_AN_ENTRY_LINE["requirements-dev.txt"] = _AN_ENTRY_LINE["requirements.txt"]
+#: A heading that opens a block of entries: (its pattern, whether an entry may follow it). The search for a line to
+#: follow never goes above one, into another table.
+_A_HEADING = {"Cargo.toml": (r"^\s*\[", True), "pyproject.toml": (r"^\s*\[", False), "go.mod": (r"^\s*require\s*\(", True)}
+
+
+def _the_kind(name: str) -> str:
+    base = name.rsplit("/", 1)[-1]
+    return ".csproj" if base.endswith(".csproj") else base
+
+
+def declares(name: str, text: str, package: str) -> bool:
+    """Whether the manifest `name` whose text is `text` declares `package` at all, at any version or none."""
+    kind = _the_kind(name)
+    sections = _json_sections(kind)
+    if sections:
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return f'"{package}"' in str(text or "")
+        return isinstance(data, dict) and any(package in (data.get(s) or {}) for s in sections
+                                              if isinstance(data.get(s), dict))
+    pattern = _DECLARED_OF.get(kind)
+    if pattern is None or not package:
+        return False
+    written = package.rsplit(":", 1)[-1] if kind == "pom.xml" else package
+    return bool(re.search(pattern.replace("{name}", _name_pattern(written)), str(text or "")))
+
+
+def versions_written(name: str, text: str) -> list[tuple[str, str]]:
+    """(package, its version as written) for each package a JSON manifest declares; [] for any other manifest, whose
+    own grammar the version is read by (`version_written`)."""
+    sections = _json_sections(_the_kind(name))
+    try:
+        data = json.loads(text) if sections else None
+    except ValueError:
+        return []
+    if not isinstance(data, dict):
+        return []
+    return [(package, str(spec)) for section in sections if isinstance(data.get(section), dict)
+            for package, spec in data[section].items() if isinstance(spec, str)]
+
+
+def with_entry_from(name: str, text: str, package: str, scaffold: str) -> str:
+    """`text` of the manifest `name` with `package` declared again as the manifest's earlier text `scaffold` declared
+    it: in the same section of a JSON manifest; in another manifest, its line after the nearest line above it in
+    `scaffold` that `text` holds once (a table's or a block's heading), or at the end where an entry may end the file.
+    `text` itself when `scaffold` does not declare it, or there is nowhere sure to put it."""
+    kind = _the_kind(name)
+    sections = _json_sections(kind)
+    if sections:
+        try:
+            data, was = json.loads(text), json.loads(scaffold)
+        except ValueError:
+            return text
+        section = next((s for s in sections if isinstance(was, dict) and package in (was.get(s) or {})), "")
+        if not section or not isinstance(data, dict):
+            return text
+        if not isinstance(data.get(section), dict):
+            data[section] = {}
+        data[section][package] = was[section][package]
+        indent = re.search(r"\n([ \t]+)\S", text)
+        out = json.dumps(data, indent=indent.group(1) if indent else 2, ensure_ascii=False)
+        return out + ("\n" if text.endswith("\n") else "")
+    pattern = _DECLARED_OF.get(kind)
+    if pattern is None or kind == "pom.xml":
+        return text  # a dependency is a block of lines there, with no line of its own to place
+    found = re.search(pattern.replace("{name}", _name_pattern(package)), scaffold)
+    if not found:
+        return text
+    lines = scaffold.splitlines()
+    at = scaffold.count("\n", 0, found.end() - 1)
+    entry = lines[at]
+    if entry.lstrip().startswith("["):
+        return text  # a table of its own (`[dependencies.tower]`), whose version is on the lines below it
+    mine = text.splitlines()
+    heading, heading_holds = _A_HEADING.get(kind, (r"(?!)", False))
+    for above in reversed(lines[:at]):
+        is_heading = bool(re.match(heading, above))
+        if not is_heading and not re.match(_AN_ENTRY_LINE.get(kind, r"(?!)"), above):
+            continue
+        same = [i for i, line in enumerate(mine) if line.strip() == above.strip()]
+        if len(same) == 1 and (heading_holds or not is_heading):
+            where = same[0]
+            return "\n".join([*mine[:where + 1], entry, *mine[where + 1:]]) + ("\n" if text.endswith("\n") else "")
+        if is_heading:
+            break
+    for below in lines[at + 1:]:
+        # Or before the nearest entry below it, when it was the first of its block.
+        if re.match(heading, below):
+            break
+        same = [i for i, line in enumerate(mine) if line.strip() == below.strip()]
+        if re.match(_AN_ENTRY_LINE.get(kind, r"(?!)"), below) and len(same) == 1:
+            return "\n".join([*mine[:same[0]], entry, *mine[same[0]:]]) + ("\n" if text.endswith("\n") else "")
+    if kind in _AN_ENTRY_MAY_END_IT:
+        return text + ("" if text.endswith("\n") or not text else "\n") + entry.strip() + "\n"
+    return text
+
+
 def in_the_project(root: str | Path, *, most_files: int = 40) -> list[tuple[str, str, str, str]]:
     """`pins` of the manifests under `root`, skipping the folders a tool fills."""
     import os
@@ -175,5 +325,5 @@ def not_the_product_s(name: str, pack: Any) -> bool:
     return True
 
 
-__all__ = ["MANIFEST_NAMES", "ecosystem_of", "in_the_project", "not_the_product_s", "pins", "version_written",
-           "with_version"]
+__all__ = ["MANIFEST_NAMES", "declares", "ecosystem_of", "in_the_project", "is_a_version", "not_the_product_s", "pins",
+           "version_written", "versions_written", "with_entry_from", "with_version"]

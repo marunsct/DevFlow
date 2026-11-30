@@ -49,6 +49,8 @@ criteria name (`with pytest.raises(ValueError): ...`).
 """ + _python.NAMING + _python.SHARED_HELPERS
 
 PACK = StackPack(
+    # The per-test time limit `pytest.ini` sets is this plugin's (`_python.PYTEST_INI`).
+    setup_packages=("pytest-timeout",),
     sandbox_image=sandbox.PYTHON,
     known_errors=_python.PYTHON_KNOWN_ERRORS,
     name="python-library",

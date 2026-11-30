@@ -1009,6 +1009,12 @@ def _the_entries_about_its_files(specification: Any, work_order: Any, root: str 
             str(entry).strip() for entry in getattr(specification, field, None) or []
             if str(entry).strip() and any(needle in str(entry) for needle in needles)
         ]
+        if entries and field == "configuration":
+            # A package version the specification set, given as installed here, and a default that is no version said
+            # to be none (LF.1879): measured, "Latest compatible with React 19" was copied into a manifest.
+            from app.agents.stack_reconciled import configuration
+
+            entries = configuration(entries, root)
         if entries:
             blocks.append(f"{heading}:\n" + "\n".join(f"- {entry}" for entry in entries))
     # Every library call, whichever file makes it: an entry names the library,

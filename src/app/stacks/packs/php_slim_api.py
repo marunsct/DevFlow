@@ -354,6 +354,9 @@ SLIM_KNOWN_ERRORS = {
 }
 
 PACK = service_pack(
+    # Slim finds its PSR-17 factories through the autoloader, never by name (`SLIM_KNOWN_ERRORS`), and the harness's
+    # own check of the code runs `vendor/bin/phpstan` (`compiler_check`).
+    setup_packages=("slim/psr7", "phpstan/phpstan"),
     golden_example={"src/Service.php": GOLDEN_SERVICE, "src/ItemStore.php": GOLDEN_STORE,
                     "tests/ItemsTest.php": GOLDEN_TEST},
     known_errors=SLIM_KNOWN_ERRORS,

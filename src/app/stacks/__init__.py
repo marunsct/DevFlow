@@ -376,6 +376,12 @@ class StackPack:
     #: the build failed inside the SDK's own generated file, and every fixer misread it - one added MSTest, one a test
     #: platform package, one removed the test packages - for three to eleven fix stages (`contract.enforce`).
     mended_entries: tuple[tuple[str, str, str], ...] = ()
+    #: Packages of the scaffold's manifests the pack's own setup uses though none of its files or commands names them -
+    #: a test runner's plugin read from its configuration (`timeout = 90` is `pytest-timeout`'s), a library the
+    #: framework finds by itself, a checker the harness runs: one a stage drops is put back (`scaffold_pins.needed`,
+    #: LF.1877). Measured over the stored transcripts: drafts dropped `pytest-timeout` 16 times, `phpstan` 9, `slim/psr7`
+    #: 5, and the axum test helpers 12.
+    setup_packages: tuple[str, ...] = ()
     #: Commands run with the network once the tests exist, when tests themselves run without it (each command in a
     #: container of its own), whose failure is ignored: they fetch what a toolchain downloads only the first time a
     #: test runs, into the run's own caches. Measured on one run: Maven's test runner fetches its JUnit provider at

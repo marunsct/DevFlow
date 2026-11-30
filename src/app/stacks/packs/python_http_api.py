@@ -165,6 +165,8 @@ id is the one the service's answer gives it, never one the test counts for itsel
 """ + _python.NAMING + _python.SHARED_HELPERS
 
 PACK = StackPack(
+    # The per-test time limit `pytest.ini` sets is this plugin's (`_python.PYTEST_INI`).
+    setup_packages=("pytest-timeout",),
     sandbox_image=sandbox.PYTHON,
     known_errors=_python.PYTHON_KNOWN_ERRORS,
     framework_files={

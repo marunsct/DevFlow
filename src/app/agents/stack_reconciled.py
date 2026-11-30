@@ -171,4 +171,54 @@ def library_calls(entries: Iterable[Any], root: str | Path | None) -> list[str]:
         return calls
 
 
-__all__ = ["library_calls", "other_tools", "other_tools_line"]
+#: A configuration entry that sets a package's version in a manifest: `name: Vitest Version; default: ...; description:
+#: Version of Vitest specified in package.json devDependencies.`
+_A_VERSION_SETTING = re.compile(r"^(?P<head>\s*(?:name|variable)\s*:\s*(?P<what>[^;]*?)\s+version\s*;.*?\bdefault\s*:\s*)"
+                                r"(?P<default>[^;]*?)\s*(?=;|$)", re.I | re.S)
+
+
+def _names_a_manifest(entry: str) -> bool:
+    from app.analysis.manifests import MANIFEST_NAMES
+
+    return any(name in entry for name in MANIFEST_NAMES) or ".csproj" in entry
+
+
+def configuration(entries: Iterable[Any], root: str | Path | None) -> list[str]:
+    """The specification's configuration entries, each package version a manifest is to hold given as the version
+    installed here where the two differ, and a default that is no version said to be none (LF.1879).
+
+    Measured on a React run: "name: Testing Library React Version; default: Latest compatible with React 19;
+    description: ... in package.json devDependencies" was copied into the drafted manifest as that package's version,
+    and nothing could install it. Only an entry about a version a manifest holds is read; every other entry is as
+    written."""
+    from app.analysis.manifests import is_a_version
+    from app.tools.release_fit import numbers
+
+    out = [str(entry).strip() for entry in entries or () if str(entry).strip()]
+    try:
+        installed = _installed(root)
+        fixed = []
+        for entry in out:
+            found = _A_VERSION_SETTING.match(entry)
+            default = found.group("default").strip() if found else ""
+            if not found or not default or not _names_a_manifest(entry):
+                fixed.append(entry)
+                continue
+            have = installed.get(_key(found.group("what")))
+            written = ".".join(str(part) for part in numbers(default))
+            if have and not (is_a_version(default) and written and _agrees(written, have)):
+                said = f"{have} (installed here; the specification wrote {default})"
+            elif not is_a_version(default):
+                said = (f'none decided - "{default}" is no version; write the release the setup installed or the '
+                        "registry's current one")
+            else:
+                fixed.append(entry)
+                continue
+            fixed.append(entry[:found.start("default")] + said + entry[found.end("default"):])
+        return fixed
+    except Exception:  # noqa: BLE001 - the entries as written
+        logger.debug("Could not compare the configuration with the installed versions", exc_info=True)
+        return out
+
+
+__all__ = ["configuration", "library_calls", "other_tools", "other_tools_line"]

@@ -7,8 +7,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | Family | Run 1 | Run 2 |
 |---|---|---|
 | web-todo-react | running | |
-| notes-api | running | |
-| notes-api-csharp | | |
+| notes-api | 4/9, 3/8, not deliverable | |
+| notes-api-csharp | running | |
 | notes-api-go | | |
 | notes-api-hono | | |
 | notes-api-java | | |
@@ -25,8 +25,13 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 | Run | Run id | Hidden | Edges | Verdict | Verdict right? | Minutes |
 |---|---|---|---|---|---|---|
+| M notes-api 1 | run-a74fe332-69fd-4f0c-ba08-ac087b607952 | 4/9 | 3/8 | not deliverable | yes (the locked suite passed 19/19) | 59 |
 
 ## Faults filed for the Fix batch
+
+- M notes-api 1 (result-changing): one SQLite connection used across threads; the unit tests that caught it were set
+  aside because the sequential locked suite passed, and the review finding asking for the fix stayed open.
+  Building as LF.1883-1890, not deployed.
 
 - M web-todo-react 1 (result-changing, building as LF.1876-1882, not deployed): the drafted `package.json` dropped the
   template's test dependencies and wrote "Latest compatible with React 19" as a version; installs failed, unit tests

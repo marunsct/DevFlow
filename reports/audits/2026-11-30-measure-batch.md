@@ -28,4 +28,6 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 ## Faults filed for the Fix batch
 
-None yet.
+- Owner's medium run (not in the batch), after the LF.1860 deploy: the refusals now say truly that a summary took
+  the lines out, but the read is still refused because `REREAD_AFTER_A_SUMMARY` is off (11 of 19 failed calls in
+  15 minutes while writing sprint 3's tests). A candidate for turning that switch on after the batch.

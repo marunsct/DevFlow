@@ -6,10 +6,10 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 | Family | Run 1 | Run 2 |
 |---|---|---|
-| web-todo-react | running | |
+| web-todo-react | 10/10, 6/6, delivered with cuts | |
 | notes-api | 4/9, 3/8, not deliverable | |
 | notes-api-csharp | running | |
-| notes-api-go | | |
+| notes-api-go | running | |
 | notes-api-hono | | |
 | notes-api-java | | |
 | notes-api-js | | |
@@ -25,6 +25,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 | Run | Run id | Hidden | Edges | Verdict | Verdict right? | Minutes |
 |---|---|---|---|---|---|---|
+| M web-todo-react 1 | run-b49d9fdc-afa7-4ce5-b611-1a11e7e330ed | 10/10 | 6/6 | delivered with cuts | partly: four working features reported unproven | 213 |
 | M notes-api 1 | run-a74fe332-69fd-4f0c-ba08-ac087b607952 | 4/9 | 3/8 | not deliverable | yes (the locked suite passed 19/19) | 59 |
 
 ## Faults filed for the Fix batch

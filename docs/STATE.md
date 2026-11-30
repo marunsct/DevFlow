@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 11-30 18:41 JST (written by `loop.sh state`). Harness 18602eb1 committed; 686cf7a8 deployed (not the same).
-**Live, and stopped in the last day:** run-9e390449 running at defect_fix_1_7; run-daf66dab running at technical_lead
-**Last scored:** run-b8ac08d7 notes-api-php 9/9 (completed, 90 active min, handoff 0.875; scored 11-30 17:40 JST); run-2e76d591 wordstats-cli 8/8 (completed, 46 active min, handoff 1.0; scored 11-30 15:55 JST); run-12faaacc fullstack-bookmarks 8/8 (completed, 207 active min, handoff 1.0; scored 11-30 14:55 JST).
+**As of:** 11-30 20:12 JST (written by `loop.sh state`). Harness cd9abaaa committed; 686cf7a8 deployed (not the same).
+**Live, and stopped in the last day:** run-73f6a62b running at consult_backend; run-9e390449 running at acceptance_author_1
+**Last scored:** run-daf66dab notes-api-ruby 9/9 (completed, 135 active min, handoff 1.0; scored 11-30 20:10 JST); run-b8ac08d7 notes-api-php 9/9 (completed, 90 active min, handoff 0.875; scored 11-30 17:40 JST); run-2e76d591 wordstats-cli 8/8 (completed, 46 active min, handoff 1.0; scored 11-30 15:55 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Phase | **Learning runs, fixes deployed at once** (deep-review plan, owner 11-18: implement all; frozen-version measuring for Measure batches). The release-candidate count starts only when a full audit cycle finds nothing to fix. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | 686cf7a deployed 11-29 21:50 JST: LF.1503-1817 (details `docs/archive/plans/fix-log.md`; Rust 1.100.1; Java pack Spring Boot 4.1.3, measured by notes-api-java 16). LF.1821-1863 are committed and green, NOT deployed: held while the owner's run-9e390449 is running (a deploy pauses every live run). LF.1593 step-sized reasoning budget on. |
-| Runs | Scored 11-30 (local model; reviews in `reports/product-reviews/`): textkit-lib 13 8/8, a false block (fixed LF.1826); notes-api-go 19 9/9, 8/8; fullstack-bookmarks 21 8/8, 5/7, a silent loss (fixed LF.1837-1840); wordstats-cli 20 8/8, 6/6, delivered; notes-api-php 10 9/9, 8/8, delivered. Live: run-daf66dab `notes-api-ruby 9` (17:40) and the owner's run-9e390449 (2 of 2 slots). run-970c2cb6 (inkling) stays paused. The host ran out of memory 11-30 09:51; check `free -g` before heavy work. |
+| Runs | Scored 11-30 (local model; reviews in `reports/product-reviews/`): textkit-lib 13 8/8, a false block (fixed LF.1826); notes-api-go 19 9/9, 8/8; fullstack-bookmarks 21 8/8, 5/7, a silent loss (fixed LF.1837-1840); wordstats-cli 20 8/8, 6/6, delivered; notes-api-php 10 9/9, 8/8, delivered; notes-api-ruby 9 9/9, 8/8, delivered (135 min). Live: run-73f6a62b `tasks-api 29` (20:10) and the owner's run-9e390449 (2 of 2 slots). run-970c2cb6 (inkling) stays paused. The host ran out of memory 11-30 09:51; check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
 | Suites | both green at 23,888 passed on 18602eb (11-30), SUITE_WORKERS=2. Docker's disk was 99% full 11-29 19:06; build cache and old workspaces' caches cleared. |

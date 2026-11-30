@@ -15,10 +15,10 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-js | 9/9, 8/8, delivered | |
 | notes-api-php | 9/9, 8/8, delivered | |
 | notes-api-ruby | 9/9, 8/8, delivered | |
-| notes-api-rust | running | |
-| wordstats-cli | running | |
-| textkit-lib | | |
-| fullstack-bookmarks | | |
+| notes-api-rust | 9/9, 8/8, delivered | |
+| wordstats-cli | 8/8, 6/6, known defects | |
+| textkit-lib | running | |
+| fullstack-bookmarks | running | |
 | tasks-api | | |
 
 ## Runs
@@ -34,6 +34,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-java 1 | run-67b2dc05-0f9d-4f61-beea-75f548a77f5a | 9/9 | 8/8 | delivered with known defects | yes (20 unit tests ship failing) | 157 |
 | M notes-api-php 1 | run-f7b6aaf0-ab57-459c-9133-68c45f1931dc | 9/9 | 8/8 | delivered | yes | 85 |
 | M notes-api-ruby 1 | run-8fdc7f34-b5e1-44bb-82b8-66739f0fd156 | 9/9 | 8/8 | delivered | yes | 55 |
+| M notes-api-rust 1 | run-20e07ac7-99eb-47af-8e98-53f339205c21 | 9/9 | 8/8 | delivered | yes | 84 |
+| M wordstats-cli 1 | run-1f2ae82c-23af-491a-9acc-6212725c4502 | 8/8 | 6/6 | delivered with known defects | partly: the defects named do not show in the hidden tests | 83 |
 
 ## Faults filed for the Fix batch
 
@@ -59,3 +61,5 @@ batch run. Decision: `docs/owner-decisions.md`.
 - M notes-api-js 1: 12 unit tests set aside (the store reads DATA_DIR at load; LF.1728's guidance did not prevent it).
 - M notes-api-java 1: 20 unit tests ship failing (a mocked service that is never registered); Spring Boot 4 /
   Jackson 3 imports cost fix rounds.
+- M wordstats-cli 1: an unpassable locked test survived the lock (the suite "may not be repaired again"); a correct
+  product shipped with a deferred criterion and an open review finding.

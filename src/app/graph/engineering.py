@@ -1313,6 +1313,14 @@ def after_a_fix(
                        stage_name, "; ".join(locked_gained[:3]), len(broken))
         unit_tests_disagree.note(root, broken, locked_gained, [name for name in broken if _gone(after, name)])
         broken = []
+    elif broken and unit_tests_disagree.writes_at_once_now_kept(root, broken, after, product_runs=product_runs):
+        # Writes made at the same moment, lost before it, are each kept now: losing them outweighs a unit test the
+        # workers wrote, which is raised for the next round to bring up to date (LF.1884).
+        logger.warning("Kept %s: writes made at the same moment are each kept now, and it broke only %d unit test(s), "
+                       "each raised as a defect", stage_name, len(broken))
+        unit_tests_disagree.note(root, broken, [unit_tests_disagree.WRITES_AT_ONCE_KEPT],
+                                 [name for name in broken if _gone(after, name)])
+        broken = []
     # Weighed against the tests that genuinely broke, not every test that no longer passes: `lost` counts the unit
     # tests a fix replaced on purpose, which `_broken_tests` forgives. Found in a code review: a fix that broke one
     # criterion and renamed four unit tests on purpose (every unit test passing after it) was weighed as five broken,

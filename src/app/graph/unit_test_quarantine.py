@@ -97,25 +97,37 @@ def _the_file(root: Path, project: str, key: str) -> Path | None:
 
 
 def after_a_green_measurement(repo_root: str | Path, outcomes: dict[str, str], fingerprint: str,
-                              project: str = "") -> list[str] | None:
+                              project: str = "", messages: dict[str, str] | None = None) -> list[str] | None:
     """Count this measurement's failing unit tests, set aside each failing for the `TIMES`-th time, and return the
     failing tests still to be raised; None when off or nothing could be read. Never raises.
 
     `outcomes` is each unit test's outcome in this measurement, which the locked suite passed in full beside;
-    `fingerprint` names the product state measured, so one state measured twice counts once.
+    `fingerprint` names the product state measured, so one state measured twice counts once; `messages` is what each
+    failing test said, by the same key.
+
+    A test that shows writes made at the same moment failing or lost (`concurrent_write_probe.
+    shows_writes_at_once_failing`) is never set aside, nor moved with its file: the locked suite sends its writes one
+    at a time, so its passing says nothing about them. Measured on one run: two unit tests that sent 16 creates at
+    once were set aside because the locked suite passed, and the product shipped losing writes made at once.
     """
     if not enabled() or not outcomes or not fingerprint:
         return None
     try:
         from app import ci
+        from app.acceptance.concurrent_write_probe import shows_writes_at_once_failing
 
         root = Path(repo_root)
         record = _read(root)
         seen: dict[str, list[str]] = {k: list(v) for k, v in (record.get("seen") or {}).items()}
         aside: dict[str, dict[str, str]] = dict(record.get("set_aside") or {})
         failing = sorted(key for key, outcome in outcomes.items() if outcome == "failed")
+        held = {key for key in failing if shows_writes_at_once_failing(key, (messages or {}).get(key, ""))}
         still: list[str] = []
         for key in failing:
+            if key in held:
+                aside.pop(key, None)
+                still.append(key)
+                continue
             if key in aside:
                 continue
             states = seen.setdefault(key, [])
@@ -130,7 +142,7 @@ def after_a_green_measurement(repo_root: str | Path, outcomes: dict[str, str], f
                 entry["file"] = str(path.relative_to(root.resolve()))
                 where = key.rsplit(ci.WHERE, 1)[0]
                 same_file = {k: o for k, o in outcomes.items() if ci.WHERE in k and k.rsplit(ci.WHERE, 1)[0] == where}
-                if same_file and all(o == "failed" for o in same_file.values()):
+                if same_file and all(o == "failed" for o in same_file.values()) and not held & set(same_file):
                     target = root / FOLDER / entry["file"]
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(path), str(target))
@@ -164,7 +176,8 @@ def raised_beside_a_green_suite(repo_root: str | Path) -> bool:
         if read is None or not read[1] or not any(outcome == "failed" for outcome in read[0].values()):
             return True  # no test named failing: the run itself failed, and is raised as before
         project = str((contract.read(repo_root) or {}).get("project") or "")
-        still = after_a_green_measurement(repo_root, read[0], fingerprint(repo_root), project)
+        still = after_a_green_measurement(repo_root, read[0], fingerprint(repo_root), project,
+                                          ci.unit_failure_messages_in_the_pack_s_report(repo_root))
         return still is None or bool(still)
     except Exception:  # noqa: BLE001 - raised as before
         logger.debug("Could not read the unit run beside a green suite", exc_info=True)

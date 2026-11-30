@@ -143,17 +143,22 @@ def outcomes_of(tests: Sequence[Any]) -> dict[str, str]:
     """
     found: dict[str, str] = {}
     for test in tests or ():
-        where = (getattr(test, "file", "") or "").strip() or WHERE.join(
-            part for part in (
-                (getattr(test, "within", "") or "").strip(), (getattr(test, "suite", "") or "").strip()
-            ) if part
-        )
-        key = stable(f"{where}{WHERE}{test.name}" if where else test.name)
+        key = key_of(test)
         outcome = str(getattr(test, "outcome", "") or "failed")
         kept = found.get(key)
         if kept is None or _RANK.get(outcome, 2) > _RANK.get(kept, 2):
             found[key] = outcome
     return found
+
+
+def key_of(test: Any) -> str:
+    """A test's key in a snapshot: where it lives (its file, else the suites around it) and its name (`outcomes_of`)."""
+    where = (getattr(test, "file", "") or "").strip() or WHERE.join(
+        part for part in (
+            (getattr(test, "within", "") or "").strip(), (getattr(test, "suite", "") or "").strip()
+        ) if part
+    )
+    return stable(f"{where}{WHERE}{test.name}" if where else test.name)
 
 
 def _bare(key: str) -> str:
@@ -364,6 +369,21 @@ def unit_outcomes_in_the_pack_s_report(root: str | Path) -> tuple[dict[str, str]
     pack, record = found
     parsed = junit.read(Path(root) / str(record.get("project") or "") / pack.unit_report)
     return outcomes_of(parsed.tests), parsed.found
+
+
+def unit_failure_messages_in_the_pack_s_report(root: str | Path) -> dict[str, str]:
+    """What each failing unit test in the pack's unit report on disk said, by its key; {} when none or no pack."""
+    found = contract.the_pack(root)
+    if found is None:
+        return {}
+    pack, record = found
+    parsed = junit.read(Path(root) / str(record.get("project") or "") / pack.unit_report)
+    said: dict[str, str] = {}
+    for test in parsed.tests:
+        if str(getattr(test, "outcome", "") or "failed") == "failed":
+            key = key_of(test)
+            said[key] = (said.get(key, "") + "\n" + str(getattr(test, "message", "") or "")).strip()
+    return said
 
 
 #: The one name a unit run that failed without writing its report is recorded under.

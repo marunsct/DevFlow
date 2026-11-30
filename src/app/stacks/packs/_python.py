@@ -225,6 +225,20 @@ PYTHON_KNOWN_ERRORS["operationalerror) index "] = (
     "`Base.metadata.create_all(engine)`, which skips what already exists."
 )
 
+#: Measured on one FastAPI run: the service opened its sqlite3 connection in a `yield` dependency; the dependency's
+#: setup, the route and its teardown ran on different worker threads, so 16 creates at once answered 500 and a
+#: commit after `yield` was lost. The first fixer added a lock, which changed nothing; the fixes that opened the
+#: connection for any thread were reverted for a unit test asserting `connect`'s exact old arguments.
+PYTHON_KNOWN_ERRORS["can only be used in that same thread"] = (
+    "a sqlite3 connection is used on a thread other than the one that opened it. A web framework may run a "
+    "synchronous dependency's setup, the route and the code after `yield` on different worker threads (FastAPI does), "
+    "so a connection opened in a dependency fails at random: under load, and at a commit or close after the reply, "
+    "which loses the write. Open it with `sqlite3.connect(path, check_same_thread=False)` - a new connection for each "
+    "request, never one shared between requests - and commit in the route before it returns. A lock does not help: "
+    "the error is about which thread uses the connection, not how many at once. A unit test that asserts `connect` "
+    "was called with exactly the old arguments is out of date: change that test, not the fix."
+)
+
 
 #: The methods of a request a suite makes through a client: `client.post(...)`, `requests.get(...)`, `session.put(...)`.
 _REQUEST_METHODS = frozenset({"get", "post", "put", "patch", "delete", "head", "request", "urlopen"})

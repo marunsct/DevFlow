@@ -56,8 +56,37 @@ def locked_tests_gained(broken: list[str], before: Any, after: Any, *, product_r
     )
 
 
+def writes_at_once_now_kept(root: str | Path, broken: list[str], after: Any, *, product_runs: bool) -> bool:
+    """Whether a fix that broke only unit tests stays because writes made at the same moment, which the harness's
+    probe last found lost, are now each kept: the probe is asked again of the fixed product. Never raises.
+
+    Measured on one run: three fixes opened the store's connection for use on any thread; the probe then kept all 16
+    creates sent at once, and each fix was reverted for one unit test that asserted the old call's exact arguments. The
+    product shipped losing writes. Losing the user's writes outweighs a unit test the workers wrote; what it broke is
+    raised as for a locked test gained. Always on: it changes what a run delivers (owner, 2026-11-05).
+    """
+    try:
+        if not broken or not product_runs or not getattr(after, "unit_ran", False):
+            return False
+        if not all(str(item).startswith(_UNIT) for item in broken):
+            return False  # a locked test, the build or the install: judged as before
+        from app.acceptance import concurrent_write_probe
+
+        if not concurrent_write_probe.lost_at_the_last_ask(root):
+            return False
+        return concurrent_write_probe.concurrent_write_errors(root) == []
+    except Exception:  # noqa: BLE001 - judged as before
+        logger.debug("Could not ask whether writes made at once are kept now", exc_info=True)
+        return False
+
+
+#: What a fix kept for writes made at once made pass, in place of the locked tests a defect names.
+WRITES_AT_ONCE_KEPT = "WRITES_AT_ONCE_KEPT"
+
+
 def note(root: str | Path, broken: list[str], locked: list[str], gone: list[str]) -> None:
-    """Keep what a kept fix broke for `raised`, which the node holding the state calls. Never raises."""
+    """Keep what a kept fix broke for `raised`, which the node holding the state calls. `locked` is the locked tests
+    it made pass, or `[WRITES_AT_ONCE_KEPT]` for one kept because writes made at once are now kept. Never raises."""
     path = Path(root) / STORE
     try:
         found = _read(path)
@@ -79,6 +108,16 @@ def _read(path: Path) -> dict[str, Any]:
 
 def what_it_says(locked: list[str], gone: bool) -> str:
     """The defect's actual behaviour: which locked test it disagrees with, and what to do about it."""
+    if locked == [WRITES_AT_ONCE_KEPT]:
+        return (
+            ("No test of that name ran" if gone else "It fails")
+            + " since a fix that made the product keep every write sent at the same moment, as the harness's own check "
+            "measured it (it lost such writes before). The fix was kept: losing writes loses the user's data. Where the "
+            "unit test pins how the product did it before - an exact call and its arguments, a lock, one shared "
+            "connection - change what it asserts to what the product now does, keep the test's name, and say in your "
+            "answer that it was out of date. If it asserts something the criteria ask for, repair the product so both "
+            "hold, and keep every write sent at the same moment: a change that loses them again is not a fix."
+        )
     named = ", ".join(f"`{name}`" for name in locked)
     return (
         ("No test of that name ran" if gone else "It fails")
@@ -105,7 +144,9 @@ def raised(state: Any) -> list[Any]:
             description=f"Regression: `{name}` passed before a fix was kept, and fails now.",
             severity="major",
             reproduction_steps="Run the unit tests in the project directory.",
-            expected_behavior="It passes, and so does the locked acceptance test it disagrees with.",
+            expected_behavior=("It passes, and writes sent at the same moment are each kept."
+                               if list(item.get("locked") or []) == [WRITES_AT_ONCE_KEPT]
+                               else "It passes, and so does the locked acceptance test it disagrees with."),
             actual_behavior=what_it_says(list(item.get("locked") or []), bool(item.get("gone"))),
             affected_files=[],
             owner=_owner_of(state, ""),

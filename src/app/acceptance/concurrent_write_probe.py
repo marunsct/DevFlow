@@ -50,6 +50,19 @@ _LIST_KEYS = ("items", "data", "results", "records")
 #: A route's parameter, for reading its name.
 _A_PARAMETER = re.compile(r"\{([^}]*)\}|:([A-Za-z_]\w*)")
 
+#: Where the last ask's verdict is kept in the suite's state: True when it found writes made at once lost.
+_LOST_KEY = "concurrent_writes_lost_at_the_last_ask"
+
+#: Words a test's name uses for writes made at the same moment, its separators read as spaces.
+_AT_ONCE_IN_A_NAME = re.compile(
+    r"\b(?:concurren\w*|simultaneous\w*|parallel\w*|races?|racing|at once|same (?:moment|time)|multi ?thread\w*|"
+    r"threads?|threaded)\b", re.I)
+#: What a failure says when writes made at the same moment failed or were lost, in any language's words.
+_AT_ONCE_IN_A_FAILURE = re.compile(
+    r"database is locked|sqlite_busy|\bdeadlock|data race|race condition|same thread|(?<![\w/\\.])concurren\w*(?![/\\.])|"
+    r"simultaneous\w*|"
+    r"writes? (?:made|sent) at (?:once|the same moment)", re.I)
+
 
 def enabled() -> bool:
     return is_on("CONCURRENT_WRITE_PROBE", ON_BY_DEFAULT)
@@ -368,6 +381,8 @@ def concurrent_write_errors(repo_root: str | Path, *, runner: Any = None) -> lis
         state = suite._state(root)  # noqa: SLF001 - read again: the runner's suite calls may have saved it
         state[_UNASKED_KEY] = list(dict.fromkeys(unchecked))
         suite._save_state(root, state)  # noqa: SLF001
+        if errors is not None:
+            remember_the_ask(root, bool(errors))
         probe_coverage.write(root, "concurrent_write", probe_coverage.coverage(
             considered=len(lines), asked=asked, report=report,
             not_asked=[(u.rsplit(" (", 1)[0], u.rsplit(" (", 1)[-1].rstrip(")")) for u in unchecked
@@ -378,6 +393,42 @@ def concurrent_write_errors(repo_root: str | Path, *, runner: Any = None) -> lis
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         logger.debug("Could not probe the contract with writes made at once", exc_info=True)
         return None
+
+
+def shows_writes_at_once_failing(name: str, message: str = "") -> bool:
+    """Whether a failing test shows writes made at the same moment failing or lost: its name is about writes made at
+    once (`test_concurrent_creates`, `handles parallel posts`), or its failure says so (`database is locked`, a
+    connection used on another thread, a deadlock). Never raises.
+
+    Measured on one run: two unit tests sent 16 creates at once and failed on a connection used on another thread; the
+    locked suite sends its writes one at a time and passed, so both were set aside, and the product shipped losing
+    writes made at once.
+    """
+    bare = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(name or ""))
+    bare = re.sub(r"[_\-./:\[\]()]+", " ", bare)
+    return bool(_AT_ONCE_IN_A_NAME.search(bare) or _AT_ONCE_IN_A_FAILURE.search(str(message or "")))
+
+
+def remember_the_ask(repo_root: str | Path, lost: bool) -> None:
+    """Keep whether the probe, asked of the product as it is, found writes made at once lost. Never raises."""
+    try:
+        from app.acceptance import suite
+
+        state = suite._state(repo_root)  # noqa: SLF001
+        state[_LOST_KEY] = bool(lost)
+        suite._save_state(repo_root, state)  # noqa: SLF001
+    except Exception:  # noqa: BLE001 - the next ask records it
+        logger.debug("Could not keep what the concurrent-write probe found", exc_info=True)
+
+
+def lost_at_the_last_ask(repo_root: str | Path) -> bool:
+    """Whether the probe, the last time it was asked of this product, found writes made at once lost. Never raises."""
+    try:
+        from app.acceptance import suite
+
+        return bool(suite._state(repo_root).get(_LOST_KEY))  # noqa: SLF001
+    except Exception:  # noqa: BLE001 - nothing was found
+        return False
 
 
 def with_what_the_server_printed(errors: list[tuple[Any, dict[str, Any]]], printed: str) -> list[tuple[Any, dict[str, Any]]]:
@@ -467,6 +518,7 @@ def what_it_did_not_ask(repo_root: str | Path) -> list[str]:
 __all__ = [
     "AT_ONCE", "CONCURRENT_WRITES_LOST", "MARKER", "ON_BY_DEFAULT", "RUNNERS", "SAID", "TOOK_NO_EXAMPLE_BODY",
     "concurrent_write_checks", "concurrent_write_description", "concurrent_write_errors", "enabled", "what_came_back",
+    "lost_at_the_last_ask", "remember_the_ask", "shows_writes_at_once_failing",
     "playwright_concurrent_write_checks", "pytest_concurrent_write_checks", "still_raised", "what_it_did_not_ask",
     "what_the_test_found",
 ]

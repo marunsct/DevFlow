@@ -964,7 +964,7 @@ def create_role_agent(
         # no response format has nothing to be finished with, so there is
         # nothing for this to decide. See `app.agents.settled_answer`.
         *(
-            [build_settled_answer_middleware(response_format, name, MODEL_CALLS_PER_STAGE)]
+            [build_settled_answer_middleware(response_format, name, MODEL_CALLS_PER_STAGE, resolved_repo_root)]
             if response_format is not None
             else []
         ),

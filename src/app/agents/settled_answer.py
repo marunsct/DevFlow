@@ -2538,9 +2538,13 @@ def _usable_on_the_next_call(messages: list[Any], limit: int, schema: Any, every
 
 
 def build_settled_answer_middleware(
-    schema: Any, stage_name: str = "", step_limit: int = 0
+    schema: Any, stage_name: str = "", step_limit: int = 0, repo_root: str = ""
 ) -> Any:
-    """Middleware that stops a stage circling once its answer is written."""
+    """Middleware that stops a stage circling once its answer is written.
+
+    `repo_root`, the workspace: a read of a file changed there since the stage last saw it runs even while reading is
+    withheld (`read_after_a_change`, LF.1851). Without it, reads are decided as before.
+    """
     from langchain.agents.middleware import AgentMiddleware
     from langchain.agents.middleware.types import hook_config
     from langchain_core.messages import AIMessage
@@ -3183,6 +3187,15 @@ def build_settled_answer_middleware(
                 return ToolMessage(content=withheld_path, tool_call_id=str(call.get("id") or ""), name=name,
                                    status="error")
             per_file, in_conversation = self._read_per_file()
+            if name in _READ_TOOLS and (name in per_file or name in self._withheld_now()):
+                # The conversation's copy is not the file when the file changed since this stage saw it: a stage
+                # working alongside, or a command, rewrote it. Then the read runs (LF.1851).
+                from app.agents import read_after_a_change
+
+                asked = _the_read_asked(call.get("args") or {})[0]
+                if read_after_a_change.changed_since_this_stage_saw_it(repo_root, asked):
+                    withheld_records.noted_read(withheld_records.CHANGED_SINCE_SEEN, asked, name)
+                    return handler(request)
             if name in per_file:
                 # Decided for this file (TR.2): refused only when the conversation holds what it asks for. A read of a
                 # file the project memory holds is refused before it reaches here (`project_memory`).

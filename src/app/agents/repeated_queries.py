@@ -287,6 +287,10 @@ def build_repeated_query_middleware() -> Any:
             content = getattr(result, "content", None)
             if not isinstance(content, str) or not content:
                 return ""
+            if _not_run(result, content):
+                # A call refused before it ran returned nothing, so "returned exactly what it returned ... nothing you
+                # asked about has changed" was false of it, and the refusal already says what is left (LF.1852).
+                return ""
             if name in MUTATING_TOOLS:
                 # A repeated failure, or a repeated write that changed nothing.
                 # A write that actually changed the file is left alone.
@@ -374,6 +378,17 @@ def build_repeated_query_middleware() -> Any:
             )
 
     return RepeatedQueryMiddleware()
+
+
+def _not_run(result: Any, content: str) -> bool:
+    """Whether the result is a guard's refusal of a call it did not run: an error that opens "Refusing".
+
+    Measured on a parallel run: a builder's `ls` of one folder, withheld by the answer guard, was refused three times
+    and the third refusal arrived under "[This `ls` returned exactly what it returned the 2 previous times ... a
+    listing reports each entry's size and modification time ... nothing you asked about has changed]" - a note about
+    a listing that was never made, while a stage beside it was writing into that folder.
+    """
+    return getattr(result, "status", "") == "error" and content.lstrip().startswith("Refusing")
 
 
 def _refuses_instead(request: Any, result: Any) -> bool:

@@ -403,6 +403,16 @@ def _decided(call: dict, repo_root: str) -> Any:
         if not read.counts and read.key in _held("shell"):
             return refused(already_in_the_conversation(read.path))
         return None
+    from app.agents import read_after_a_change
+
+    if not read.counts and read_after_a_change.changed_since_this_stage_saw_it(repo_root, read.path):
+        # Changed since this stage saw it - by a stage working alongside, or a command: what the conversation holds
+        # is not the file, so it is answered as the read it is (LF.1851).
+        answer = answered_as_a_read(repo_root, read)
+        if answer is not None:
+            withheld_records.noted_read(withheld_records.CHANGED_SINCE_SEEN, read.path, COMMAND_TOOL)
+            read_after_a_change.seen_now(repo_root, read.path)
+            return ToolMessage(content=answer, tool_call_id=call_id, name=COMMAND_TOOL)
     if not reading_withheld & _per_file():
         # Withheld whole by another rule (its last calls, a stall, the notices ignored): refused as `read_file` is.
         withheld_records.noted_read(withheld_records.WITHHELD_WHOLE, read.path, COMMAND_TOOL)

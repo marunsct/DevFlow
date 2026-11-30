@@ -6,7 +6,8 @@ stage is offered, refused or told.
 - `read_while_withheld`: a read made while the stage's reading was withheld, and how it was decided: refused because
   the project memory holds the file whole, because the same lines are still in the conversation, because the request
   quotes the document whole, because another rule withheld the read tool whole on that call, or because this stage
-  visit already ran those lines (or that file its most times) while reading was withheld (LF.1577); or run (LF.1517).
+  visit already ran those lines (or that file its most times) while reading was withheld (LF.1577); or run (LF.1517),
+  or run because the file changed since this stage last saw it (LF.1851).
 - `write_at_the_budget`: a write made on the calls the budget keeps for the answer: run on a last call (LF.1519), or
   refused because only the answer was left.
 """
@@ -27,6 +28,8 @@ QUOTED_WHOLE = "document quoted whole"
 WITHHELD_WHOLE = "withheld whole by another rule"
 ALREADY_READ = "already read this stage"
 RAN = "ran"
+#: Run although reading was withheld: the file on disk is not the version the stage last saw (LF.1851).
+CHANGED_SINCE_SEEN = "changed since this stage saw it"
 READ_REFUSALS = (HELD_WHOLE, IN_THE_CONVERSATION, QUOTED_WHOLE, WITHHELD_WHOLE, ALREADY_READ)
 
 #: How a write on the budget's last calls went.
@@ -66,7 +69,9 @@ def effects_lines(records: list[dict]) -> list[str]:
     if reads:
         refused = sum(reads[how] for how in READ_REFUSALS)
         lines.append(f"  {sum(reads.values()):>4}  {label}: {reads[RAN]} ran, {refused} refused ("
-                     + ", ".join(f"{how} {reads[how]}" for how in READ_REFUSALS) + ")")
+                     + ", ".join(f"{how} {reads[how]}" for how in READ_REFUSALS) + ")"
+                     + (f"; {reads[CHANGED_SINCE_SEEN]} run because the file {CHANGED_SINCE_SEEN} (LF.1851)"
+                        if reads[CHANGED_SINCE_SEEN] else ""))
     else:
         lines.append(f"     -  {label}: not reached")
     label = "LF.1519 writes on the calls the budget keeps for the answer"
@@ -79,6 +84,6 @@ def effects_lines(records: list[dict]) -> list[str]:
 
 
 __all__ = [
-    "ALREADY_READ", "ANSWER_ONLY", "HELD_WHOLE", "IN_THE_CONVERSATION", "LAST_CALLS", "QUOTED_WHOLE", "RAN", "READ_KIND",
+    "ALREADY_READ", "ANSWER_ONLY", "CHANGED_SINCE_SEEN", "HELD_WHOLE", "IN_THE_CONVERSATION", "LAST_CALLS", "QUOTED_WHOLE", "RAN", "READ_KIND",
     "READ_REFUSALS", "REFUSED", "WITHHELD_WHOLE", "WRITE_KIND", "effects_lines", "noted_read", "noted_write",
 ]

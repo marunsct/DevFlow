@@ -20,10 +20,23 @@ new visit):
 
 A read made before reading was withheld is not remembered here: TR.2's measured case - a test file read once,
 summarised away, and read once more after the withholding - still runs.
+
+Behind `REREAD_AFTER_A_SUMMARY` (off until measured, LF.1862), lines run already in this visit are given again: they
+reach this module only when the conversation the call sends no longer holds them (a summary or a fitted request took
+them out), and they still count against the two bounds, so the stage is asked for its answer or its blockers at the
+fourth read of one file and the sixteenth of the visit. Measured over 54 runs (reading-limits review 2026-11-30): 17 of
+29 refusals of lines already read refused text the request no longer held, 17 of 19 in the live medium run; one testing
+stage refused a 20-line config file three times after a summary rewrote its own test file twice without reading it.
+The risk it is measured against is the runaway the bounds were built for (134 reads in one stage).
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
+
+from app.switches import declare_switch, is_on
+
+logger = logging.getLogger(__name__)
 
 #: Stage memory: the reads run while reading was withheld in this visit.
 PURPOSE = "reads run while withheld"
@@ -36,6 +49,42 @@ MOST_READS_OF_ONE_FILE = 4
 #: visit with thinking off from its first call read eleven distinct windows of seven files before it first repeated
 #: one; it went on to 134.
 MOST_READS = 16
+
+NAME = "REREAD_AFTER_A_SUMMARY"
+#: `REREAD_AFTER_A_SUMMARY` set to on or off overrides this.
+ON_BY_DEFAULT = False
+#: What the harness records each time lines a summary took out are given again; the switch-firing check reads it.
+SAID = "Lines a summary took out were read again within the bounds"
+#: The transcript record of it.
+RECORD_KIND = "reread_after_a_summary"
+
+
+class _Switch:
+    """`REREAD_AFTER_A_SUMMARY` as the switch registry reads one: off in code until measured."""
+
+    ON_BY_DEFAULT = ON_BY_DEFAULT
+    #: What the admin page says this switch does.
+    explanation = ("While reading is withheld and decided file by file, lines a summary took out of the conversation "
+                   "are read again instead of refused, still counted against the bounds of 4 reads of one file and 16 "
+                   "in a stage visit. Measured: 17 of 29 such refusals refused text the request no longer held.")
+
+    @staticmethod
+    def enabled() -> bool:
+        return is_on(NAME, ON_BY_DEFAULT)
+
+
+reread_switch = _Switch()
+
+
+def _noted(path: str) -> None:
+    """Record that lines of `path` a summary took out run again. Never raises."""
+    try:
+        from app.observability.transcript import _run_id_from_config, _stage_from_config, record
+
+        record(_run_id_from_config(), _stage_from_config(""), RECORD_KIND, switch=NAME, path=path,
+               message=f"{SAID}: {path}")
+    except Exception:  # noqa: BLE001 - a record never fails a read
+        logger.debug("Could not record a read again after a summary", exc_info=True)
 
 
 
@@ -123,7 +172,8 @@ def refusal(path: str, offset: int = 0, limit: int = 0) -> tuple[str, str] | Non
             return _reading_spent(name, ran), WITHHELD_WHOLE
         span = _span(int(offset or 0), int(limit or 0))
         key = [int(offset or 0), int(limit or 0)]
-        if (span is not None and _covered(span, record["spans"])) or key in record["keys"]:
+        again = (span is not None and _covered(span, record["spans"])) or key in record["keys"]
+        if again and not reread_switch.enabled():
             return _already_read(name), ALREADY_READ
         if record["times"] >= MOST_READS_OF_ONE_FILE:
             return _read_its_most(name, record["times"]), ALREADY_READ
@@ -132,6 +182,9 @@ def refusal(path: str, offset: int = 0, limit: int = 0) -> tuple[str, str] | Non
             record["spans"].append(list(span))
         record["keys"].append(key)
         memory["ran"] = ran + 1
+        if again:
+            # Not in the conversation the call sends, or it would have been refused before here: a summary took them.
+            _noted(name)
         return None
     except Exception:  # noqa: BLE001 - then the read runs, as before
         return None
@@ -147,4 +200,8 @@ def written(path: str) -> None:
         pass
 
 
-__all__ = ["MOST_READS", "MOST_READS_OF_ONE_FILE", "PURPOSE", "refusal", "spent", "written"]
+__all__ = ["MOST_READS", "MOST_READS_OF_ONE_FILE", "NAME", "ON_BY_DEFAULT", "PURPOSE", "RECORD_KIND", "SAID", "refusal",
+           "reread_switch", "spent", "written"]
+
+
+declare_switch("REREAD_AFTER_A_SUMMARY", "Efficiency", reader="reread_switch", signal=SAID, record=RECORD_KIND)

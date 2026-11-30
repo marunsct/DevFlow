@@ -385,6 +385,11 @@ READ_REFUSED_MARKER = "Refusing to read"
 #: The words a read opens with when its content is held back as a repeat. It
 #: is a refusal in all but name, and counted as one (`settled_answer._refused_reads`).
 READ_WITHHELD_MARKER = "has given you these same bytes"
+#: Carried by every refusal of a read decided for its own file - lines the conversation holds, a file the memory holds
+#: whole, lines this visit already ran while reading was withheld - so the rung that takes the read tool away whole
+#: does not count it (`settled_answer._refused_reads`, LF.1860). Measured on a medium run: three such refusals of one
+#: config file after a summary took a thinking-off stage's read tool for the rest of it.
+READ_REFUSED_FOR_ITS_FILE = "Only this read is refused"
 
 
 #: Lines of the withheld file shown at each end, so the message is an anchor

@@ -1025,6 +1025,13 @@ _STALLED_WITH_WRITERS_NOTICE = (
     "withheld, and the ones that change files are still yours. Make the change now, then return "
     "your structured response saying what you changed."
 )
+#: The same, for a stall whose last results were not all pointers to the memory (LF.1861): measured on a medium run, a
+#: stage stalled on refusals of lines a summary had taken out was told its files were in the memory, and they were not.
+_STALLED_WITH_WRITERS_NOT_HELD_NOTICE = (
+    "Your last calls brought back nothing new. Reading is done for this stage: the tools that look are withheld, and "
+    "the ones that change files are still yours. Make the change now from what you know, then return your structured "
+    "response saying what you changed; if a file you could not read stops the change, say so in `blockers`."
+)
 
 
 def _pointed_lately(messages: list[Any]) -> bool:
@@ -1341,8 +1348,14 @@ def withheld_now() -> set[str]:
         return set()
 
 
-def _refused_reads(messages: list[Any]) -> int:
+def _refused_reads(messages: list[Any], for_the_whole_tool: bool = False) -> int:
     """How many redundant reads this stage has been refused.
+
+    `for_the_whole_tool`: for the rung that takes the read tool away whole, which leaves out a refusal decided for its
+    own file (`READ_REFUSED_FOR_ITS_FILE`, LF.1860). Such a refusal already answers its one file; counted, three of
+    them took every read from a stage that thinking had left reading file by file - measured on a medium run, three
+    refusals of one config file after a summary, then sixteen refused calls and a stage that spent its 40 calls with no
+    answer. The no-progress stop still counts them.
 
     Counted from the conversation rather than from shared state, so the two
     modules need agree on nothing but the marker the backend writes.
@@ -1365,7 +1378,7 @@ def _refused_reads(messages: list[Any]) -> int:
     tally is really per stage, counting the refusals in front of us understates
     a stage that paused and resumed, and understating is the safe direction.
     """
-    from app.agents.workspace_backend import READ_REFUSED_MARKER, READ_WITHHELD_MARKER
+    from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER, READ_WITHHELD_MARKER
 
     # A read whose content is held back as a repeat counts too. Measured live:
     # a fixer read one file fourteen times with the same arguments, the last
@@ -1381,18 +1394,23 @@ def _refused_reads(messages: list[Any]) -> int:
         if getattr(message, "type", None) != "tool":
             continue
         said = str(getattr(message, "content", "") or "")
+        if for_the_whole_tool and READ_REFUSED_FOR_ITS_FILE in said:
+            continue
         if READ_REFUSED_MARKER in said or READ_WITHHELD_MARKER in said or PAST_THE_END.search(said):
             refused += 1
     return refused
 
 
 def _pointed_reads(messages: list[Any]) -> int:
-    """How many reads this stage was answered with a pointer to the project memory."""
+    """How many reads this stage was answered with a pointer to the project memory; a refusal decided for its own file
+    is not one (LF.1860, see `_refused_reads`)."""
     from app.agents.project_memory import HELD_POINTER
+    from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE
 
     return sum(
         1 for message in messages
         if getattr(message, "type", None) == "tool" and HELD_POINTER in str(getattr(message, "content", "") or "")
+        and READ_REFUSED_FOR_ITS_FILE not in str(getattr(message, "content", "") or "")
     )
 
 
@@ -2513,12 +2531,37 @@ def _written_path(call: Any) -> str:
 
 def already_in_the_conversation(path: str) -> str:
     """The refusal of a read whose text the conversation holds: the file, and where its text is."""
-    from app.agents.workspace_backend import READ_REFUSED_MARKER
+    from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER
 
     return (f"{READ_REFUSED_MARKER} '{path}' again: these lines were read earlier in this conversation, since its last "
             "summary, and the file has not been written since - its text is in that read's result above. This "
-            "returns nothing you have not already been given. Use it from there; a file this conversation does not "
-            "hold can still be read.")
+            f"returns nothing you have not already been given. Use it from there. {READ_REFUSED_FOR_ITS_FILE}: a file "
+            "this conversation does not hold can still be read.")
+
+
+def where_a_withheld_read_is(path: str, in_the_conversation: bool, repo_root: str = "") -> str:
+    """What a refusal of a read withheld whole says of the lines it asked for: where they are, checked against the
+    request - the conversation, the project memory, the request quoting the document whole - or that the request does
+    not hold them (LF.1861).
+
+    Measured over 54 runs: "Use what this conversation already holds" answered 221 reads with a known answer, and for
+    101 the request held neither the lines nor the file - a summary had taken them out, or the file was never read.
+    """
+    named = f"'{path}'" if path else "the file"
+    if in_the_conversation:
+        return (f"The lines it asks for of {named} are in this conversation, in an earlier read's result since its last "
+                "summary: use them from there.")
+    from app.agents.project_memory import held_whole_now
+
+    held = held_whole_now(repo_root, path)
+    if held == "quoted":
+        return f"{named} is quoted whole in your request, under the heading that names it: use it from there."
+    if held == "memory":
+        return (f"{named} is held whole in the project memory at the start of this conversation, as it is now: use it "
+                "from there.")
+    return (f"This conversation does not hold the lines it asks for of {named} - a summary may have taken an earlier "
+            "read of them out - and they are not given here. Work from what you know of the file, or say in "
+            "`blockers` what you could not read.")
 
 
 def _usable_on_the_next_call(messages: list[Any], limit: int, schema: Any, every: set[str],
@@ -2679,7 +2722,7 @@ def build_settled_answer_middleware(
                 # due. A schema failure still needs its validation errors -
                 # the model is being asked to answer, and it should know why
                 # its last attempt was refused.
-                reading_nothing_new = _refused_reads(messages)
+                reading_nothing_new = _refused_reads(messages, for_the_whole_tool=True)
                 read_tool_due = (
                     reading_nothing_new >= READ_REFUSALS_BEFORE_WITHHOLDING_THE_TOOL
                     or _pointed_reads(messages) >= POINTED_READS_BEFORE_WITHHOLDING_THE_TOOL
@@ -2801,7 +2844,8 @@ def build_settled_answer_middleware(
                     if writers:
                         notice = (
                             _WRITE_NOW_NOTICE.format(calls=_model_calls_without_a_write(messages))
-                            if unwritten else _STALLED_WITH_WRITERS_NOTICE
+                            if unwritten else _STALLED_WITH_WRITERS_NOTICE if _pointed_lately(messages)
+                            else _STALLED_WITH_WRITERS_NOT_HELD_NOTICE
                         )
                         correction = f"{correction}\n\n{notice}" if correction else notice
                         # Reading is withheld from here: what refuses a write
@@ -2887,8 +2931,10 @@ def build_settled_answer_middleware(
 
                     reads_spent = reads_once_while_withheld.spent()
                     if read_tool_due:
+                        # Thinking off for the stage keeps reads decided file by file here too (LF.1860): it took the
+                        # read tool whole, and a stage refused a file's lines after a summary lost every read with it.
                         reads_per_file = not (
-                            ignored or (stalled and writers) or acting_only is not None or last_writes
+                            ignored or (stalled and writers) or last_writes
                             or (repeated is not None and repeated[0] in _READ_TOOLS) or reads_spent
                         )
                         notices.insert(0, _READS_DECIDED_PER_FILE_NOTICE if reads_per_file
@@ -3049,7 +3095,9 @@ def build_settled_answer_middleware(
                 if withheld_now_here is not None:
                     self._set_withheld(
                         withheld_now_here | per_file, every, per_file=per_file,
-                        in_conversation=_reads_in_the_conversation(messages) if per_file else (),
+                        # Also when reading is withheld whole: its refusal says whether the lines are here (LF.1861).
+                        in_conversation=(_reads_in_the_conversation(messages)
+                                         if per_file or withheld_now_here & _READ_TOOLS else ()),
                         next_usable=_usable_on_the_next_call(
                             messages, _the_step_limit(step_limit), schema, every,
                             {repeated[0]} if repeated is not None else set()),
@@ -3220,9 +3268,12 @@ def build_settled_answer_middleware(
             if name and name in self._withheld_now() and not _writes_the_stage_s_deliverable(call):
                 from langchain_core.messages import ToolMessage
 
+                where = "Use what this conversation already holds."
                 if name in _READ_TOOLS:
-                    withheld_records.noted_read(withheld_records.WITHHELD_WHOLE, _the_read_asked(call.get("args"))[0],
-                                                name)
+                    read = _the_read_asked(call.get("args"))
+                    withheld_records.noted_read(withheld_records.WITHHELD_WHOLE, read[0], name)
+                    # Where its lines are, checked; never "this conversation already holds" unchecked (LF.1861).
+                    where = where_a_withheld_read_is(read[0], read in in_conversation, repo_root)
                 elif budget:
                     withheld_records.noted_write(withheld_records.REFUSED, name, _written_path(call))
 
@@ -3236,10 +3287,7 @@ def build_settled_answer_middleware(
                         else f"The tools you may call now: {', '.join(f'`{tool}`' for tool in usable)}." if usable
                         else "No tool is left to you: return your structured response now.")
                 return ToolMessage(
-                    content=(
-                        f"Refusing: `{name}` is withheld at this point of the stage and was not run. Use what this "
-                        f"conversation already holds. {left}"
-                    ),
+                    content=f"Refusing: `{name}` is withheld at this point of the stage and was not run. {where} {left}",
                     tool_call_id=str(call.get("id") or ""),
                     name=name,
                     status="error",

@@ -374,7 +374,7 @@ def _per_file() -> set[str]:
 #: guards that count refused calls count it.
 WITHHELD_WHOLE_REFUSAL = (
     "Refusing: this command only reads `{path}`, and reading is withheld at this point of the stage and was not run, "
-    "whichever tool reads. Use what this conversation already holds."
+    "whichever tool reads. {where}"
 )
 
 
@@ -383,7 +383,7 @@ def _decided(call: dict, repo_root: str) -> Any:
     from langchain_core.messages import ToolMessage
 
     from app.agents import withheld_records
-    from app.agents.settled_answer import READ_TOOLS, already_in_the_conversation, withheld_now
+    from app.agents.settled_answer import READ_TOOLS, already_in_the_conversation, where_a_withheld_read_is, withheld_now
 
     args = call.get("args") if isinstance(call.get("args"), dict) else {}
     read = a_shell_read(args.get("command"), args.get("working_directory") or "")
@@ -416,7 +416,9 @@ def _decided(call: dict, repo_root: str) -> Any:
     if not reading_withheld & _per_file():
         # Withheld whole by another rule (its last calls, a stall, the notices ignored): refused as `read_file` is.
         withheld_records.noted_read(withheld_records.WITHHELD_WHOLE, read.path, COMMAND_TOOL)
-        return refused(WITHHELD_WHOLE_REFUSAL.format(path=read.path))
+        # Where its lines are, checked against the request (LF.1861).
+        where = where_a_withheld_read_is(read.path, read.key in _held("reads"), str(repo_root))
+        return refused(WITHHELD_WHOLE_REFUSAL.format(path=read.path, where=where))
     from app.agents.project_memory import held_read_refusal
 
     held = held_read_refusal(repo_root, read.path, as_read_arguments(read))

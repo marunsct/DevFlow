@@ -83,20 +83,21 @@ def spent() -> bool:
 
 
 def _already_read(path: str) -> str:
-    from app.agents.workspace_backend import READ_REFUSED_MARKER
+    from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER
 
     return (f"{READ_REFUSED_MARKER} '{path}' again: these lines were already read in this stage while reading was "
             "withheld, and the file has not been written since. A summary may have taken their text out of this "
             "conversation; they are not given again. Use what you took from them: make the change, run the check, "
-            "or say in `blockers` what is missing. A file not yet read in this stage can still be read.")
+            f"or say in `blockers` what is missing. {READ_REFUSED_FOR_ITS_FILE}: a file not yet read in this stage can "
+            "still be read.")
 
 
 def _read_its_most(path: str, times: int) -> str:
-    from app.agents.workspace_backend import READ_REFUSED_MARKER
+    from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER
 
     return (f"{READ_REFUSED_MARKER} '{path}' again: it was already read {times} times in this stage while reading was "
             "withheld, the most one file is given. Use what you took from it: make the change, run the check, or say "
-            "in `blockers` what is missing.")
+            f"in `blockers` what is missing. {READ_REFUSED_FOR_ITS_FILE}: another file can still be read.")
 
 
 def _reading_spent(path: str, times: int) -> str:

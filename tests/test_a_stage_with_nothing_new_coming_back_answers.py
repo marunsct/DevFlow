@@ -128,7 +128,8 @@ def test_a_stalled_stage_that_writes_keeps_its_writers_and_is_told_to_write(monk
     monkeypatch.setenv("STABLE_TOOLS", "off")
     import re
 
-    from app.agents.settled_answer import _STALLED_WITH_WRITERS_NOTICE
+    # Stalled on listings, not on reads of files the memory holds: the memory is not named (LF.1861).
+    from app.agents.settled_answer import _STALLED_WITH_WRITERS_NOT_HELD_NOTICE as _STALLED_WITH_WRITERS_NOTICE
 
     tools = [SimpleNamespace(name=n) for n in ("glob", "ls", "read_file", "edit_artifact", "write_artifact")]
     captured = _captured(_stage([NEW] + [SAME] * NOTHING_NEW_BEFORE_THE_ANSWER), tools)

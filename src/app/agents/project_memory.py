@@ -536,13 +536,13 @@ def quoted_whole_in(request: str) -> tuple[str, ...]:
 
 def held_read_refused(path: str, quoted: bool = False) -> str:
     """The refusal of a read of a file the request holds, once reading is decided file by file (TR.2): the file, and
-    where its text is. Counted as a refusal and as a pointer by the guards that count either."""
-    from app.agents.workspace_backend import READ_REFUSED_MARKER
+    where its text is. Counted as a pointer by the stall rule, never toward taking the read tool whole (LF.1860)."""
+    from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER
 
     where = ("is quoted whole in your request, under the heading that names it" if quoted
              else f"{HELD_POINTER}, whole and as it is now")
     return (f"{READ_REFUSED_MARKER} '{path}' again: it {where}; it has not changed since. Use it, and any lines of it, "
-            "from there. A file this conversation does not hold can still be read.")
+            f"from there. {READ_REFUSED_FOR_ITS_FILE}: a file this conversation does not hold can still be read.")
 
 
 def held_read_refusal(repo_root: str | Path, path: str, args: dict) -> tuple[str, str] | None:
@@ -562,6 +562,27 @@ def held_read_refusal(repo_root: str | Path, path: str, args: dict) -> tuple[str
     if unchanged and not _a_narrow_window(args, held):
         return held_read_refused(path), withheld_records.HELD_WHOLE
     return None
+
+
+def held_whole_now(repo_root: str | Path, path: str) -> str:
+    """Where this visit's request holds `path` whole, as it is now: "quoted" (a document the request quotes whole),
+    "memory" (the project memory, unchanged since), or "" when it does not - for a refusal that must not claim text the
+    request does not hold (LF.1861). Never raises."""
+    try:
+        from app.agents.stage_memory import store
+
+        if not repo_root or not path:
+            return ""
+        visit = store(_VISIT, {})
+        if path in (visit.get("quoted_whole") or ()):
+            return "quoted"
+        held = (visit.get("held") or {}).get(path)
+        if (held is not None and (visit.get("first_held") or {}).get(path, held) == held
+                and current(repo_root).get(path) == held):
+            return "memory"
+    except Exception:  # noqa: BLE001 - then it is not said to be held
+        logger.debug("Could not tell whether the memory holds a file", exc_info=True)
+    return ""
 
 
 def quoted_whole_pointer(path: str) -> str:

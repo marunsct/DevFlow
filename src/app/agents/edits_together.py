@@ -110,9 +110,20 @@ def build_edits_together_middleware(repo_root: str | Path) -> Any:
                 if not messages or getattr(messages[-1], "type", None) != "ai":
                     return None
                 once = one_of_each(messages[-1])
+                # A runaway reply's surplus is answered once, briefly, not run (`app.agents.reply_surplus`).
+                from app.agents.reply_surplus import folded
+
+                surplus = folded(once if once is not None else messages[-1], repo_root)
+                if surplus is not None:
+                    once = surplus[0]
                 merged = together(once if once is not None else messages[-1], repo_root)
+                if surplus is not None and merged is not None and surplus[1].tool_call_id not in {
+                        call.get("id") for call in merged.tool_calls}:
+                    merged = None  # the surplus answer's call must stay in the reply it answers
                 result = merged if merged is not None else once
-                return {"messages": [result]} if result is not None else None
+                if result is None:
+                    return None
+                return {"messages": [result, *([surplus[1]] if surplus is not None else [])]}
             except Exception:  # noqa: BLE001
                 logger.debug("Could not combine a reply's edits", exc_info=True)
                 return None

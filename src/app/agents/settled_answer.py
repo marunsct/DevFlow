@@ -1008,7 +1008,10 @@ _NOTHING_NEW = re.compile(
     r"is withheld at this point of the stage and was not run|"
     # A write to a path withheld from the stage (LF.1548): another work order's file, refused twice.
     r"are withheld for the rest of this stage and were not run|"
-    r"is not a valid tool",
+    r"is not a valid tool|"
+    # A read whose window starts past its file's end, and a runaway reply's surplus answered once (LF.1830): each
+    # brought nothing back. See `app.agents.reply_surplus`.
+    r"Line offset \d+ exceeds file length|lines, so line \d+ is past the end|more calls of your last reply were not run",
     re.S,
 )
 
@@ -1368,12 +1371,17 @@ def _refused_reads(messages: list[Any]) -> int:
     # a fixer read one file fourteen times with the same arguments, the last
     # eleven held back, none of them a refusal by these words - so the read
     # tool stayed, and the stage spent its budget on it.
+    # And a read whose window started past its file's end (LF.1830): it brought nothing back, and the file's length
+    # it was told is the answer a second one would get. Measured on one run, one reply paged a 58-line file to line
+    # 20,000 and none of its empty windows counted.
+    from app.agents.reply_surplus import PAST_THE_END
+
     refused = 0
     for message in messages:
         if getattr(message, "type", None) != "tool":
             continue
         said = str(getattr(message, "content", "") or "")
-        if READ_REFUSED_MARKER in said or READ_WITHHELD_MARKER in said:
+        if READ_REFUSED_MARKER in said or READ_WITHHELD_MARKER in said or PAST_THE_END.search(said):
             refused += 1
     return refused
 

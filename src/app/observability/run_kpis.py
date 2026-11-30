@@ -30,6 +30,8 @@ LAYERS = {
     "layer_write_unchanged": "already contained exactly this content",
     "layer_write_diagnostic": "IDE DIAGNOSTIC WARNING",
     "layer_command_refused": "is not permitted",
+    # A runaway reply's surplus calls answered once, not run (LF.1829, `app.agents.reply_surplus`).
+    "layer_reply_surplus": "more calls of your last reply were not run",
 }
 
 

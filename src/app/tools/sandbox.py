@@ -2999,11 +2999,38 @@ def _a_script_that_serves(argv: Sequence[str], repo_root: str | Path | None) -> 
     candidates = [root / script, *(child / script for child in root.iterdir() if child.is_dir())] if root.is_dir() else []
     for candidate in candidates:
         try:
-            if candidate.is_file() and _SERVES.search(candidate.read_text(encoding="utf-8", errors="replace")[:200_000]):
-                return script
+            text = candidate.read_text(encoding="utf-8", errors="replace")[:200_000] if candidate.is_file() else ""
         except OSError:
             continue
+        if _SERVES.search(text) and not closes_its_own_server(text):
+            return script
     return None
+
+
+#: A server a script keeps in a name: `const server = app.listen(0)`, `srv = http.createServer(app)`,
+#: `httpd = HTTPServer(...)`, `const s = Deno.serve(...)`.
+_A_SERVER_KEPT = re.compile(
+    r"\b([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?(?:new\s+)?[\w$.]*?"
+    r"(?:listen|createServer|HTTPServer|ThreadingHTTPServer|TCPServer|make_server|serve)\s*\(")
+#: A script that waits for a signal to stop: what a long-running server does, whatever it closes when told.
+_WAITS_FOR_A_SIGNAL = re.compile(
+    r"process\.(?:on|once)\s*\(\s*['\"]SIG|\bsignal\.signal\s*\(|Deno\.addSignalListener\s*\(")
+
+
+def closes_its_own_server(text: str) -> bool:
+    """Whether a script that starts a server closes that server itself, waiting on no signal: it ends on its own.
+
+    Measured on one full-stack run: seventeen calls across four stages ran a few lines that started a server on a
+    free port, sent it one request, printed the answer and closed the server - each refused as a server that "runs
+    until it is stopped", and two stages lost their command tool for the rest of the visit to the refusals. Such a
+    script ends by itself; one that does not is held to the command's time limit like any other. A script that closes
+    its server only when a signal comes is a server, and still refused.
+    """
+    if _WAITS_FOR_A_SIGNAL.search(text):
+        return False
+    names = {found.group(1) for found in _A_SERVER_KEPT.finditer(text)}
+    return any(re.search(r"(?<![\w$.])" + re.escape(name) + r"\.(?:close|shutdown|server_close|stop)\s*\(", text)
+               for name in names)
 
 
 def _starts_a_server(argv: Sequence[str]) -> str | None:

@@ -150,11 +150,28 @@ async function addAnItem(page, text) {
   return words ?? address ?? text;
 }
 
+// Shown with its markup turned into character references (`&lt;img`): the text was escaped and then set as text too.
+const ESCAPED_TWICE = /&(?:lt|#0*60|#x0*3c);img\\b/i;
+
+async function notShownAsWritten(page, when) {
+  const shown = await page.evaluate(() => document.body.innerText).catch(() => '');
+  if (shown.includes(MARKUP) || !ESCAPED_TWICE.test(shown)) return;
+  const at = shown.search(ESCAPED_TWICE);
+  found('markup_escaped_twice', { when, shown: shown.slice(at, at + 120) });
+}
+
 test('page check 1: markup typed into a text field is shown as text', async ({ page }) => {
   await page.goto('/');
   test.skip(!(await addAnItem(page, MARKUP)), 'the page has no text field');
   await page.waitForTimeout(400);
   if (await page.evaluate(() => window.__probe_xss === 1)) found('markup_ran', {});
+  await notShownAsWritten(page, 'once it was added');
+  if (!PERSISTS) return;
+  // What the page shows of the stored items is drawn again from what the service gives back.
+  await page.reload();
+  await page.waitForTimeout(600);
+  if (await page.evaluate(() => window.__probe_xss === 1)) found('markup_ran', { when: 'after a reload' });
+  await notShownAsWritten(page, 'after a reload');
 });
 
 test('page check 2: no console error or failed request while an item is added', async ({ page }) => {
@@ -412,6 +429,7 @@ _SMALL_SCREENS_KEY = "page_probe_small_screens"
 #: How each finding opens in the defect; `still_raised` reads them back.
 _OPENINGS = {
     "markup_ran": "markup typed into a text field and sent was run as code",
+    "markup_escaped_twice": "text typed with markup in it is not shown as written",
     "errors": "while the page loaded and an item was added, it reported",
     "overflow": f"at a {PHONE[0]}px-wide screen the page is",
     "not_kept": "an item added was gone after the page was reloaded",
@@ -423,7 +441,12 @@ def _said(finding: dict[str, Any]) -> str:
     kind = finding.get("kind")
     if kind == "markup_ran":
         return (f"markup typed into a text field and sent was run as code: `{MARKUP}` set a flag only markup added to "
-                "the page can set")
+                "the page can set" + (f" ({finding['when']})" if finding.get("when") else ""))
+    if kind == "markup_escaped_twice":
+        return (f"text typed with markup in it is not shown as written: `{MARKUP}` was shown "
+                f"{finding.get('when') or 'once it was added'} as `{str(finding.get('shown') or '')[:120]}`, its "
+                "markup turned into character references - the text was escaped and then set as text as well, so a "
+                "person sees the codes instead of what was typed")
     if kind == "errors":
         return "while the page loaded and an item was added, it reported: " + "; ".join(
             str(p) for p in finding.get("problems") or [])[:900]
@@ -445,7 +468,8 @@ def page_description(found: list[dict[str, Any]]) -> str:
     """The defect's description: each check the page failed, and what a page does instead."""
     return (
         f"{PAGE_CHECK_FAILED} " + "; ".join(_said(f) for f in found) + ". Text a person types is shown as text, never "
-        "added to the page as markup (set it as text content, or escape it); the page reports no error and every "
+        "added to the page as markup, and shown exactly as typed: set it as text content, or escape it where it is "
+        "added as markup - one of the two, never both, and the service stores and returns it unescaped; the page reports no error and every "
         f"request it makes is answered under 500; it fits a {PHONE[0]}px-wide screen without scrolling sideways; "
         "what the brief says persists is shown again after a reload; and each control the contract names is the only "
         "element carrying its label within its item, or on the page for a control shown once: the label names the "

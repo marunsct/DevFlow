@@ -348,7 +348,8 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
     "password": ...}` and `POST /items with {"title": ...}`, the specification did not repeat them, and every body
     probe signed in as no one and was answered 401 at the writes behind the sign-in.
     """
-    decoder = json.JSONDecoder()
+    from app.acceptance.object_literals import read_at
+
     # A body written right after the write that sends it - `PUT /notes/{id} with {"title": ...}` - is a request body
     # whatever section holds it. Measured on one run: the contracts held only error bodies (`{"detail": ...}`), the
     # request bodies stood in the test cases, and the emptied-field probe found no title to empty; the product
@@ -360,7 +361,7 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
     for text in [*texts, *(str(text) for text in criteria or ())]:
         for match in _A_WRITE_WITH_ITS_BODY.finditer(text):
             try:
-                value, _ = decoder.raw_decode(text[match.end():])
+                value, _ = read_at(text[match.end():])
             except ValueError:
                 value = _the_fields_written(text[match.end():])
             if isinstance(value, dict) and value and value not in sent:
@@ -371,8 +372,9 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
         for entry in getattr(specification, field, None) or ():
             text, at = str(entry), 0
             while (at := text.find("{", at)) >= 0:
+                # JSON, or an example in a script's notation (`{ title: 'My Bookmark' }`, `object_literals`).
                 try:
-                    value, length = decoder.raw_decode(text[at:])
+                    value, length = read_at(text[at:])
                 except ValueError:
                     at += 1
                     continue
@@ -381,7 +383,12 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
                     kept = about_a_request if re.search(r"request|body|input|create", text, re.I) else others
                     if value not in kept:
                         kept.append(value)
-    return _within_the_cap([*about_a_request, *others])
+    # A body a write was written with stays first; of the shapes found after, one carrying an `id` is a record as the
+    # store keeps it, read back, so the request examples go before it and the cap does not drop them.
+    written = len(sent)
+    found = about_a_request[written:]
+    found = [b for b in found if "id" not in b] + [b for b in found if "id" in b]
+    return _within_the_cap([*about_a_request[:written], *found, *others])
 
 
 #: Tried in turn for one record: each refused try is one more request at a check that takes seconds.

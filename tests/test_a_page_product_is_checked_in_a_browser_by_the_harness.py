@@ -444,3 +444,36 @@ def test_the_defect_names_the_control_where_it_is_repeated_and_what_carries_the_
     monkeypatch.setattr(ic, "_the_probe_s_report", lambda *a, **k: SimpleNamespace(found=True, tests=[SimpleNamespace(
         name="page check 5: each control", outcome="failed", message=f"Error: {page_probe.MARKER} {json.dumps(REPEATED)}")]))
     assert page_probe.still_raised(tmp_path, described, runner=lambda *a, **k: {}) is True
+
+
+#: A page that escapes what is typed and then sets it as text as well: nothing runs, and the person sees `&lt;img`.
+ESCAPED_TWICE = SAFE.replace(
+    "li.textContent = text;",
+    "li.textContent = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');")
+#: The same, only where the stored items are drawn again: the item added is shown as typed until the page reloads.
+ESCAPED_WHEN_DRAWN_AGAIN = ESCAPED_TWICE.replace(
+    "  localStorage.setItem('items', JSON.stringify(items));\n  shown();",
+    "  localStorage.setItem('items', JSON.stringify(items));\n  const li = document.createElement('li');\n"
+    "  li.textContent = items[items.length - 1]; document.getElementById('l').appendChild(li);")
+
+
+@pytest.mark.skipif(shutil.which("node") is None or not CORE.is_file(), reason="no browser driver here")
+@pytest.mark.parametrize("html, when", [(ESCAPED_TWICE, "once it was added"),
+                                        (ESCAPED_WHEN_DRAWN_AGAIN, "after a reload")])
+def test_text_escaped_and_then_set_as_text_is_found_not_shown_as_written(tmp_path, html, when):
+    """Measured on one full-stack run: the page escaped each title and set it as text content, so a title with markup
+    in it was shown as its character references; the markup never ran, the check passed, and a hidden test reading
+    the title as written failed on a delivered product."""
+    found = _checked(tmp_path, html, persists=True)
+
+    first = page_probe.what_the_test_found(next(t for t in found if t.name.startswith("page check 1"))) or {}
+    assert (first.get("kind"), first.get("when")) == ("markup_escaped_twice", when), found
+    assert "&lt;img" in page_probe.page_description([first])
+
+
+def test_the_finding_of_text_escaped_twice_names_what_was_shown_and_no_banned_word():
+    said = page_probe.page_description([{"kind": "markup_escaped_twice", "when": "after a reload",
+                                         "shown": "&lt;img src=x onerror=\"window.__probe_xss=1\"&gt;"}])
+
+    assert "after a reload" in said and "&lt;img src=x" in said
+    assert not BANNED.search(said)

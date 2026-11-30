@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-01 08:12 JST (written by `loop.sh state`). Harness 09ab1b21 committed; 18602eb1 deployed (not the same).
-**Live, and stopped in the last day:** run-807c1f0a running at principal_architect; run-931c0a87 running at tools_models; run-9e390449 waiting_for_review at awaiting_user_review:escalation
-**Last scored:** run-1f2ae82c wordstats-cli 8/8 (completed, handoff 1.0; scored 12-01 08:12 JST); run-20e07ac7 notes-api-rust 9/9 (completed, 78 active min, handoff 1.0; scored 12-01 08:11 JST); run-8fdc7f34 notes-api-ruby 9/9 (completed, 45 active min, handoff 1.0; scored 12-01 06:43 JST).
+**As of:** 12-01 08:41 JST (written by `loop.sh state`). Harness c5a97aa2 committed; 18602eb1 deployed (not the same).
+**Live, and stopped in the last day:** run-6c9e6cb5 running at product_manager; run-931c0a87 running at acceptance_author_2; run-9e390449 waiting_for_review at awaiting_user_review:escalation
+**Last scored:** run-807c1f0a textkit-lib 8/8 (completed, handoff 1.0; scored 12-01 08:41 JST); run-1f2ae82c wordstats-cli 8/8 (completed, 77 active min, handoff 1.0; scored 12-01 08:12 JST); run-20e07ac7 notes-api-rust 9/9 (completed, 78 active min, handoff 1.0; scored 12-01 08:11 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Phase | **Measure batch, frozen at 18602eb** (owner 11-30, `docs/owner-decisions.md`): 2 runs for each of 14 small-brief families (28), no deploys into them; faults are filed unless they change a result. Learning runs resume after it. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | 18602eb deployed 11-30 21:02 JST: LF.1503-1863 (details `docs/archive/plans/fix-log.md`), also into the owner's run-9e390449 at the owner's request. **Frozen for the Measure batch: no `src/` changes deployed.** C# and Hono packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
-| Runs | Batch, round 1 (table in `reports/audits/2026-11-30-measure-batch.md`): 11 of 14 scored; 10 passed all hidden tests, notes-api (Python) 4/9. Live: `M textkit-lib 1`, `M fullstack-bookmarks 1` (08:11); the owner's run-9e390449 waits at an escalation. run-970c2cb6 (inkling) stays paused. The host ran out of memory 11-30 09:51; check `free -g` before heavy work. |
+| Runs | Batch, round 1 (table in `reports/audits/2026-11-30-measure-batch.md`): 12 of 14 scored; 11 passed all hidden tests, notes-api (Python) 4/9. Live: `M fullstack-bookmarks 1` (08:11), `M tasks-api 1` (08:41); the owner's run-9e390449 waits at an escalation. run-970c2cb6 (inkling) stays paused. The host ran out of memory 11-30 09:51; check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
 | Suites | both green at 23,888 passed on 18602eb (11-30), SUITE_WORKERS=2. Docker's disk was 99% full 11-29 19:06; build cache and old workspaces' caches cleared. |

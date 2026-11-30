@@ -17,9 +17,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-ruby | 9/9, 8/8, delivered | |
 | notes-api-rust | 9/9, 8/8, delivered | |
 | wordstats-cli | 8/8, 6/6, known defects | |
-| textkit-lib | running | |
+| textkit-lib | 8/8, 6/7, delivered | |
 | fullstack-bookmarks | running | |
-| tasks-api | | |
+| tasks-api | running | |
 
 ## Runs
 
@@ -36,6 +36,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-ruby 1 | run-8fdc7f34-b5e1-44bb-82b8-66739f0fd156 | 9/9 | 8/8 | delivered | yes | 55 |
 | M notes-api-rust 1 | run-20e07ac7-99eb-47af-8e98-53f339205c21 | 9/9 | 8/8 | delivered | yes | 84 |
 | M wordstats-cli 1 | run-1f2ae82c-23af-491a-9acc-6212725c4502 | 8/8 | 6/6 | delivered with known defects | partly: the defects named do not show in the hidden tests | 83 |
+| M textkit-lib 1 | run-807c1f0a-e319-4737-8020-23811df0c398 | 8/8 | 6/7 | delivered | no: one edge lost silently | 30 |
 
 ## Faults filed for the Fix batch
 
@@ -63,3 +64,4 @@ batch run. Decision: `docs/owner-decisions.md`.
   Jackson 3 imports cost fix rounds.
 - M wordstats-cli 1: an unpassable locked test survived the lock (the suite "may not be repaired again"); a correct
   product shipped with a deferred criterion and an open review finding.
+- M textkit-lib 1: slugify keeps an underscore; nothing in the suite or review checked it.

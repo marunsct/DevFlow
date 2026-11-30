@@ -12,8 +12,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-go | 9/9, 8/8, delivered | |
 | notes-api-hono | 9/9, 8/8, delivered | |
 | notes-api-java | running | |
-| notes-api-js | running | |
-| notes-api-php | | |
+| notes-api-js | 9/9, 8/8, delivered | |
+| notes-api-php | running | |
 | notes-api-ruby | | |
 | notes-api-rust | | |
 | wordstats-cli | | |
@@ -30,6 +30,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-csharp 1 | run-b983bf2a-a46e-4e28-b983-f7590c271596 | 9/9 | 8/8 | delivered | yes (3 unit tests ship failing) | 50 |
 | M notes-api-go 1 | run-89f333e8-5be6-4ee3-b7d5-f35863bd5bfa | 9/9 | 8/8 | delivered | yes | 71 |
 | M notes-api-hono 1 | run-1bca2917-db9c-4652-802b-212b0081800e | 9/9 | 8/8 | delivered | yes | 75 |
+| M notes-api-js 1 | run-855cdc04-8d7f-43db-a3ef-e926b995b31f | 9/9 | 8/8 | delivered | yes (12 unit tests set aside) | 65 |
 
 ## Faults filed for the Fix batch
 
@@ -52,3 +53,4 @@ batch run. Decision: `docs/owner-decisions.md`.
 - M notes-api-csharp 1: a sprint accepted at an escalation released with no code, milestone or security review
   (LF.1644 did not act).
 - M notes-api-csharp 1, earlier Go runs: restart tests keep being reclassified under dispute.
+- M notes-api-js 1: 12 unit tests set aside (the store reads DATA_DIR at load; LF.1728's guidance did not prevent it).

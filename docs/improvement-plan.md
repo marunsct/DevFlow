@@ -97,6 +97,12 @@ Merged duplicates: PQ.3 is SP.1; PQ.6 and PQ.9 go into SK.2; PQ.11's text path i
 Medium 4 (thorough, :1234) starts when waves A and B's run-side items are deployed. Each wave: targeted fail-on-old tests
 per item, both suites once after the merge, one deploy at a stage boundary.
 
+### 3.0a Open review items (building)
+| Item | From | State |
+|---|---|---|
+| OR.21 The library call form is offered only to a library; a page or service product is not led to write call lines | web-todo-react 12 | building |
+| OR.22 A limit the brief never sets, found by a probe, is removed before release | notes-api-csharp 19 | building |
+
 ### 3.1 Internet lookups (Appendix 10, WL). WL.1, WL.2 and WL.4's trigger T1 are built.
 | Item | Value | Size | Needs | Proof | Verified |
 |---|---|---|---|---|---|

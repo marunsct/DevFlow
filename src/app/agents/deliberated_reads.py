@@ -131,9 +131,17 @@ def stays_off_in(stage: str) -> bool:
     coming back on after each - the one-reply shape left the next deliberation free. As for replies lost to reasoning
     (`settled_answer.LOST_REPLIES_BEFORE_THINKING_STAYS_OFF`), a second time keeps it off; the transcript holds the
     count, so a restart or a compaction keeps it.
+
+    Behind `THINKING_OFF_KEEPS_LOOKING_TOOLS` it never stays off (LF.1863): the rule acts one reply at a time. Measured
+    over 54 runs, the stage-long form put a stage's reading behind "only what acts" and took 53% of the withholding
+    refusals.
     """
     try:
         if not stage or not long_reasoning_switch.enabled():
+            return False
+        from app.agents import thinking_off_keeps_looking_tools
+
+        if thinking_off_keeps_looking_tools.enabled():
             return False
         from app.observability.transcript import _run_id_from_config, read_transcript
 

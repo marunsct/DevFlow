@@ -2909,9 +2909,12 @@ def build_settled_answer_middleware(
                 if not answer_only:
                     notices = []
                     if acting_only is not None:
+                        from app.agents import thinking_off_keeps_looking_tools
                         from app.agents.worked_out import ACTING_ONLY_NOTICE
 
-                        notices.append(ACTING_ONLY_NOTICE)
+                        # Behind its switch the stage keeps its looking tools, and is told so (LF.1863).
+                        notices.append(thinking_off_keeps_looking_tools.NOTICE
+                                       if thinking_off_keeps_looking_tools.enabled() else ACTING_ONLY_NOTICE)
                     offered_names = [_named(tool) for tool in getattr(request, "tools", None) or []]
                     repeated = _a_tool_refused_identically(messages)
                     notice = _a_tool_withheld_notice(*repeated, offered_names) if repeated is not None else ""
@@ -3054,11 +3057,21 @@ def build_settled_answer_middleware(
                     if ignored or (stalled and writers):
                         kept, narrowed = _without_the_looking_tools_in(kept), True
                     if acting_only is not None:
+                        from app.agents import thinking_off_keeps_looking_tools
                         from app.agents.worked_out import ACTING_TOOLS
 
-                        kept, narrowed = [tool for tool in kept if _named(tool) in ACTING_TOOLS], True
-                        logger.warning("Stage %s: thinking is off for the rest of it; only the tools that change a "
-                                       "file or run a command are offered", stage_name or "?")
+                        if thinking_off_keeps_looking_tools.enabled():
+                            # The looking tools stay, and the reads decided file by file stay listed (LF.1863).
+                            kept, narrowed = thinking_off_keeps_looking_tools.kept(kept, reads_per_file), True
+                            if not getattr(self, "_looking_tools_kept_noted", False):
+                                self._looking_tools_kept_noted = True
+                                thinking_off_keeps_looking_tools.note(_the_transcript_stage() or stage_name)
+                            logger.warning("Stage %s: thinking is off for the rest of it; the tools that act and the "
+                                           "ones that look are offered", stage_name or "?")
+                        else:
+                            kept, narrowed = [tool for tool in kept if _named(tool) in ACTING_TOOLS], True
+                            logger.warning("Stage %s: thinking is off for the rest of it; only the tools that change "
+                                           "a file or run a command are offered", stage_name or "?")
                     if last_writes:
                         # Only the tools that change a file: a command run on these calls is one write fewer.
                         kept, narrowed = [tool for tool in kept if _named(tool) in _THE_WRITING_TOOLS], True

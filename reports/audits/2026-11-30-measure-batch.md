@@ -31,7 +31,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 - M notes-api 1 (result-changing): one SQLite connection used across threads; the unit tests that caught it were set
   aside because the sequential locked suite passed, and the review finding asking for the fix stayed open.
-  Building as LF.1883-1890, not deployed.
+  Fixed as LF.1883-1886 (a right fix was reverted for a unit test pinning the old call), not deployed. Still open: a
+  re-plan on a fully green suite keeps every file, so a planned correction is never written.
 
 - M web-todo-react 1 (result-changing, building as LF.1876-1882, not deployed): the drafted `package.json` dropped the
   template's test dependencies and wrote "Latest compatible with React 19" as a version; installs failed, unit tests

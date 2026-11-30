@@ -77,6 +77,15 @@ Context: [backing-services plan](backing-services-plan.md) §7 and the
 - The service catalogue lives in `src/app/stacks/services/` as data (a "service pack"). Model-facing wording stays in `src/app/plugins/seed.py`, per AGENTS.md.
 - No fix is deployed into a running Measure batch; fixes found are built, committed and held for the Fix batch.
 
+## Measure batch of 2026-11-30 (owner, 21:00 JST: "yes")
+
+The harness is frozen at `18602eb` (LF.1503-1863). Two runs for each small-brief family: web-todo-react, notes-api,
+notes-api-csharp, -go, -hono, -java, -js, -php, -ruby, -rust, wordstats-cli, textkit-lib, fullstack-bookmarks and
+tasks-api (28 runs). No deploy goes into a batch run; only a fault that changes a result is acted on, the rest is
+filed for a Fix batch. Judged by hidden tests, the brief's edges and whether each verdict was right. If all deliver
+correctly, small briefs are a release candidate; medium briefs then get their own effort, starting with the reading
+limits. The owner also had the fixes deployed once into their live medium run before the freeze.
+
 ## Earlier decisions still shaping the loop (pointers)
 
 - **Measure/Fix:** a Measure batch runs on one frozen harness, two runs per family, scored by hidden tests only; bugs found are filed for the Fix batch (owner 2026-10-21; AGENTS.md).

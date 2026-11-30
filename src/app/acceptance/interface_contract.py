@@ -636,6 +636,10 @@ def lines_from_the_criteria(criteria: Any) -> list[str]:
     return lines
 
 
+#: Where the lock keeps the call lines it held to the locked suite, said as the lines were and why.
+HELD_TO_THE_SUITE = "interface_contract_held_to_the_suite"
+
+
 def record_at_lock(repo_root: str | Path, lines: list[str] | tuple[str, ...], *, specification: Any = None) -> list[Check]:
     """Keep the contract beside the locked suite, with the example bodies its write lines can make a record from; what was kept.
 
@@ -646,8 +650,14 @@ def record_at_lock(repo_root: str | Path, lines: list[str] | tuple[str, ...], *,
     if not lines:
         lines = lines_from_the_criteria(suite.criteria(repo_root))
     checks, unreadable = parse(lines)
+    # A call line the locked suite asserts another result of is held to the suite here, at the first point both exist
+    # (OR.23, `contract_calls.held_to_the_suite`).
+    checks, held = contract_calls.held_to_the_suite(checks, suite.directory(repo_root))
+    if held:
+        logger.warning("Contract call line(s) held to the locked suite: %s", "; ".join(held))
     state = suite._state(repo_root)  # noqa: SLF001 - one state file for the suite and its contract
     state["interface_contract"] = [asdict(check) for check in checks]
+    state[HELD_TO_THE_SUITE] = held
     state["interface_contract_bodies"] = example_bodies(specification, [c.text for c in suite.criteria(repo_root)])
     # Kept too, so the release names them rather than losing them at the lock.
     state["interface_contract_unreadable"] = list(unreadable)
@@ -1002,6 +1012,63 @@ def fields_held_to_a_ceiling(texts: Any, names: Any) -> list[str]:
     `title`, and fields named together share the rule that follows them.
     """
     return _fields_a_rule_names(texts, [str(n) for n in names or () if str(n)], _A_CEILING)
+
+
+#: A ceiling said not to be there: "no maximum length", "without a length limit", "not limited to", "is never capped".
+_NO_CEILING = re.compile(
+    r"\b(?:no|not|without|never|nor)\b(?:\s+(?:a|an|any|the|set|enforced|imposed|applied|explicit|fixed|hard|other|"
+    r"specific|particular|is|be|been|being))*\s+(?:max(?:imum)?(?:[\s_-]*length)?|length[\s_-]*(?:limit|cap|maximum)s?|"
+    r"limit(?:s|ed)?|cap(?:s|ped)?|ceiling|upper\s+bound)\b"
+    # "maximum length unlimited", "max length: none", "max length unconstrained", "maximum length constrained only by"
+    r"|\bmax(?:imum)?[\s_-]*length\s*(?:[:=]\s*|is\s+|of\s+)?(?:unlimited|unbounded|unconstrained|unrestricted|none|"
+    r"n/a|not\s+set|not\s+enforced|not\s+specified|unspecified|not\s+stated|constrained\s+only)\b"
+    # a maximum of nothing is no length: "treating an empty array as max 0"
+    r"|\bmax(?:imum)?\s+(?:of\s+)?0\b(?![.,]\d)",
+    re.I)
+#: A clause that is about no limit of the product: an advice item declined ("Decline SR-2 title/body max length
+#: limits"), or a long text cut short only where it is shown ("truncated with an ellipsis in display when exceeding 200
+#: characters, full text stored").
+_NOT_THE_PRODUCT_S_LIMIT = re.compile(r"\bdeclin\w*\b|\brejected\b|\btruncat\w*\b[^.;]*\b(?:display\w*|shown|render\w*)\b"
+                                      r"|\b(?:display\w*|shown|render\w*)\b[^.;]*\btruncat\w*\b", re.I)
+#: A size a brief gives in kilobytes or megabytes holds the field too ("a body of up to 10 KB"): read on the brief's side
+#: only, so a whole request's size limit in the specification ("JSON bodies up to 1 MB") is never taken for a field's.
+_A_SIZE_STATED = re.compile(_A_CEILING.pattern + r"|\b\d[\d,.]*\s*(?:[km]i?b|kilobytes?|megabytes?)\b", re.I)
+#: A clause that asks rather than rules: an open question, "Whether title and body have maximum length limits".
+_A_QUESTION = re.compile(r"^\W*(?:whether|should|is|are|does|do|can|what|which|how)\b|\?\s*$", re.I)
+#: Fields only an answer carries: a refusal's message is no text a person writes into a record.
+_ANSWER_ONLY = frozenset({"error", "errors", "message", "detail", "details"})
+
+
+def limits_only_the_specification_sets(specification_texts: Any, bodies: Any, brief_texts: Any) -> list[tuple[str, str]]:
+    """(field, the words that hold it) for each free-text field of `bodies` the specification holds to a most length and
+    the brief - `brief_texts` - does not; [] when none or when no brief is known.
+
+    The design-time twin of the round-trip probe's refusal (`round_trip_probe`), read with the same reader
+    (`fields_held_to_a_ceiling`), so a limit the brief states is never one this names. Measured on a C# service: a
+    specialist's advice "Limit the title field to a maximum of 1000 characters to prevent abusive payloads" was adopted
+    into the data shapes, contracts, error catalogue, criteria and unit tests; the probe found the product refusing a
+    long title only at a green round, a fixer's removal was reverted for breaking the create, a unit test written from
+    the limit had it put back, and the run was not deliverable. A ceiling the words deny ("no maximum length") holds
+    nothing.
+    """
+    from app.acceptance import round_trip_probe
+
+    briefs = [str(t) for t in brief_texts or () if str(t or "").strip()]
+    if not briefs:
+        return []
+    names = sorted({f for b in bodies or () if isinstance(b, dict) for f in round_trip_probe.free_text_fields(b)
+                    if f.lower() not in _ANSWER_ONLY})
+    if not names:
+        return []
+    clauses = [clause for t in specification_texts or () for clause in _A_CLAUSE_END.split(_NO_CEILING.sub(" ", str(t)))
+               if clause.strip() and not _A_QUESTION.search(clause) and not _NOT_THE_PRODUCT_S_LIMIT.search(clause)]
+    stated = set(_fields_a_rule_names(briefs, names, _A_SIZE_STATED))
+    found: list[tuple[str, str]] = []
+    for name in fields_held_to_a_ceiling(["\n".join(clauses)], [n for n in names if n not in stated]):
+        clause = next((" ".join(c.split()) for c in clauses if fields_held_to_a_ceiling([c], [name])), "")
+        at = max(0, clause.find(name) - 20) if name in clause else 0
+        found.append((name, clause[at:at + 180]))
+    return found
 
 
 def kept_empty_checks(checks: list[Check], bodies: list[Any], brief_texts: Any,
@@ -2234,9 +2301,11 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
         ) if web else None
         failures, not_run = _the_commands_kept([c for c in locked if c.kind == "command"], root, project_name, run)
         unchecked += not_run
-        # A library's calls, made the way its caller makes them (`contract_calls`).
+        # A library's calls, made the way its caller makes them (`contract_calls`), each first held to the locked
+        # suite's result of the same call, for a lock recorded before that was done (OR.23).
+        calls, _ = contract_calls.held_to_the_suite([c for c in locked if c.kind == "call"], suite.directory(root))
         called_otherwise, not_called = contract_calls.kept(
-            [c for c in locked if c.kind == "call"], root, project_name, found[0] if found else None, record, run)
+            calls, root, project_name, found[0] if found else None, record, run)
         failures += called_otherwise
         unchecked += not_called
     except Exception:  # noqa: BLE001 - the release says nothing it cannot measure
@@ -2449,6 +2518,10 @@ def commands_that_differ_only_in_order(text: str) -> list[tuple[str, str]]:
     return pairs[:4]
 
 
+#: A line written in the call form, read or not: `AC-7 call storage.loadTasks(): Task[]`.
+_WRITTEN_AS_A_CALL = re.compile(r"^\W*(?:AC|CR)-\d+\S*\s+call\s", re.I)
+
+
 def unread_lines_finding(lines: list[str] | tuple[str, ...], *, library: bool = False) -> str:
     """What the architect's review is told about contract lines nothing can check; "" when every line can be.
 
@@ -2458,10 +2531,24 @@ def unread_lines_finding(lines: list[str] | tuple[str, ...], *, library: bool = 
     rather than named unchecked at release.
     """
     checks, unread = parse(lines)
+    # A call line on a product that is no library is named apart (OR.21): told only that it follows no form, a page
+    # product's architect rewrote its storage functions' lines as calls again, round after round.
+    calls: list[str] = []
     if not library:
-        unread = [*unread, *dict.fromkeys(c.line for c in checks if c.kind == "call")]
+        calls = list(dict.fromkeys(c.line for c in checks if c.kind == "call"))
+        written_as_calls = [line for line in unread if _WRITTEN_AS_A_CALL.match(line)]
+        calls += [line for line in written_as_calls if line not in calls]
+        unread = [line for line in unread if line not in written_as_calls]
     no_role = list(dict.fromkeys(c.line for c in checks if c.kind == "page" and why_a_bare_visit_cannot_check(c) == NAMES_NO_ROLE))
     said = []
+    if calls:
+        said.append(
+            f"{len(calls)} line(s) of the interface contract are calls of the product's own code, and this product is "
+            "no library: nothing at its release makes a call, so nothing checks them: "
+            + "; ".join(f"`{line}`" for line in calls[:8])
+            + (f"; and {len(calls) - 8} more" if len(calls) > 8 else "")
+            + "."
+        )
     if unread:
         said.append(
             f"{len(unread)} line(s) of the interface contract follow none of its forms, so nothing can check them: "

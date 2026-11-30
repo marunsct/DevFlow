@@ -70,6 +70,10 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
     request["messages"][-1]["content"] += assumptions.block(state)
     # A page's empty, busy and failed states as lines a test can find (PQ.8, `INTERFACE_STATES_AS_CRITERIA`).
     request["messages"][-1]["content"] += interface_states.rule_for(state)
+    # A library's contract lines are calls; no other product is offered that form (OR.21).
+    from app.acceptance import contract_calls
+
+    request["messages"][-1]["content"] += contract_calls.rule_for(state)
     # Fast delivery: the architect writes the core and the other sections
     # are written from it at once. See `app.graph.specification_parts`.
     in_parts = _fast_delivery() and not (required_changes and previous_specification is not None)
@@ -128,7 +132,7 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             # The pack's design tokens, for the section calls that write the interface design (SK.2 with PQ.6).
             *([tokens.rstrip()] if tokens else []),
         # These calls write the sections that name the runner, the start and the files, and the interface design.
-        ]) + interface_states.rule_for(state) + _the_scaffold_s_layout(state)
+        ]) + interface_states.rule_for(state) + contract_calls.rule_for(state) + _the_scaffold_s_layout(state)
 
     update = None
     # Fast delivery revises in place: only the sections the review's
@@ -371,7 +375,7 @@ def architecture_review_node(state: WorkflowGraphState, config: RunnableConfig, 
         SPECIFICATION_REVIEW, _GATING_SEVERITIES, _a_brief_feature_the_specification_defers,
         _a_pass_over_its_own_findings, _a_success_measure_the_specification_drops,
         _approved_once_the_harness_s_findings_are_settled, _as_text,
-        _a_kept_signature_the_specification_calls_otherwise,
+        _a_kept_signature_the_specification_calls_otherwise, _a_limit_the_brief_never_sets,
         _behaviour_the_specification_gives_kept_files, _contract_lines_nothing_can_read,
         _decided_after_one_revision, _findings_that_block, _format_finding, _hand_back, _missing_upstream,
         _record_document, _review_enabled, _run_gated_agent, _the_harness_s_findings_now, _the_revision_limit,
@@ -472,9 +476,19 @@ def architecture_review_node(state: WorkflowGraphState, config: RunnableConfig, 
         update["specification_signatures_checked"] = True
         fired.append("signature")
 
+    # A most length the brief never sets, read as the release's round-trip check reads it (OR.22).
+    limits_finding = _a_limit_the_brief_never_sets(state, spec_text)
+    if limits_finding is not None:
+        review = review.model_copy(
+            update={"findings": [*review.findings, limits_finding], "status": "changes_required"}
+        )
+        update["architecture_review"] = review
+        update["specification_limits_checked"] = True
+        fired.append("limits")
+
     raised_by_checks = {
         "coverage": coverage_finding, "deferrals": deferral_finding, "contract": unread_finding,
-        "order": order_finding, "kept": kept_finding, "signature": signature_finding,
+        "order": order_finding, "kept": kept_finding, "signature": signature_finding, "limits": limits_finding,
     }
     if design_gate.applies():
         # Thorough delivery: each of the workflow's own checks is asked again on every review, so one it raised is open

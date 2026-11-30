@@ -171,8 +171,7 @@ def test_a_node_library_s_calls_are_made_through_its_package_name(tmp_path, pack
 def test_the_architect_is_told_the_call_form_in_words_free_of_the_product_words():
     import re
 
-    from app.agents.principal_architect import TechnicalSpecificationOutput as TechnicalSpecification
-
-    said = TechnicalSpecification.model_fields["interface_contract"].description
+    # Said to a library's architect only (OR.21), not in the section's description every product reads.
+    said = contract_calls.LIBRARY_RULE
     assert "call ledger.total([1, 2]) -> 3" in said and "raises ValueError" in said
     assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", said, re.I)

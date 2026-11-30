@@ -104,6 +104,19 @@ DB=(docker exec "$DB_C" psql -U postgres -d langchain -tAc)
 current() { cat "$STATE/current_run.txt" 2>/dev/null || { echo "no current run: use 'start'" >&2; exit 1; }; }
 in_worker() { local script=$1; shift; docker compose exec -T worker python - "$@" < "$HERE/$script"; }
 jst() { TZ=Asia/Tokyo date "$@"; }
+# The process ceiling the suites' sandboxed commands start under. The sandbox caps the user's processes and threads
+# (RLIMIT_NPROC, `SANDBOX_MOST_PROCESSES`, 4096 for the product) and that count is the whole user's: on a host busy with
+# other work the user alone had 4,159 threads, and tests failed with "can't start new thread". So the suites run with
+# eight times what the user holds now, at least 32768 and at most the hard limit; a value set in the environment wins.
+test_process_ceiling() {
+  if [ -n "${SANDBOX_MOST_PROCESSES:-}" ]; then echo "$SANDBOX_MOST_PROCESSES"; return; fi
+  local held hard want
+  held=$(ps -L -u "$(id -u)" -o lwp= 2>/dev/null | wc -l || echo 0)
+  want=$(( held * 8 )); [ "$want" -lt 32768 ] && want=32768
+  hard=$(ulimit -Hu 2>/dev/null || echo unlimited)
+  if [ "$hard" != "unlimited" ] && [ "$want" -gt "$hard" ]; then want=$hard; fi
+  echo "$want"
+}
 # The commit both service images were built from (their HARNESS_COMMIT), or "" when they differ or are missing.
 built_from() { local w a; w=$(docker image inspect langchain-worker --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HARNESS_COMMIT=//p'); a=$(docker image inspect langchain-app --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^HARNESS_COMMIT=//p'); [ -n "$w" ] && [ "$w" = "$a" ] && echo "$w" || true; }
 
@@ -704,7 +717,7 @@ suite-production)
   # each fix on alone). Fails on a failure not in tests/production_defaults_expected.txt, the triage baseline.
   log="$STATE/suite-production.log"
   workers=""; "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:-12}"
-  PATH="$ROOT/.venv/bin:$PATH" ENV=development HARNESS_TEST_PRODUCTION_DEFAULTS=1 timeout 900 "$PY" -m pytest tests/ -q \
+  PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" HARNESS_TEST_PRODUCTION_DEFAULTS=1 timeout 900 "$PY" -m pytest tests/ -q \
       --no-cov -p no:cacheprovider $workers > "$log" 2>&1 || true
   tail -1 "$log"
   new=$(grep -E "^(FAILED|ERROR) " "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u \
@@ -811,7 +824,7 @@ suite)
   # The venv on PATH: tests marked for a bare `python` (the in-container
   # sandbox resolves it with shutil.which) were skipped without it, and one
   # went stale unseen.
-  PATH="$ROOT/.venv/bin:$PATH" ENV=development timeout 900 "$PY" -m pytest tests/ -q --no-cov -p no:cacheprovider \
+  PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" timeout 900 "$PY" -m pytest tests/ -q --no-cov -p no:cacheprovider \
       $workers -o console_output_style=count > "$log" 2>&1 || true
   grep -E "^(FAILED|ERROR)" "$log" | head -20 || true
   tail -1 "$log"
@@ -827,7 +840,7 @@ suite)
   # `|| true`: a green suite has nothing to collect, and under pipefail the empty grep would end the script with 1.
   again=$(grep -E "^(FAILED|ERROR) " "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u || true)
   if [ -n "$again" ]; then
-    PATH="$ROOT/.venv/bin:$PATH" ENV=development timeout 600 "$PY" -m pytest -q --no-cov -p no:cacheprovider $again > "$STATE/suite-again.log" 2>&1 || true
+    PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" timeout 600 "$PY" -m pytest -q --no-cov -p no:cacheprovider $again > "$STATE/suite-again.log" 2>&1 || true
     still=$(grep -E "^(FAILED|ERROR) " "$STATE/suite-again.log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u || true)
     for t in $again; do
       if echo "$still" | grep -qxF "$t"; then echo "FAILED alone too: $t"; else echo "flaky (passed alone): $t"; fi

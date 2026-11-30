@@ -75,6 +75,34 @@ def read(line: str) -> dict[str, str] | None:
             "returns": "" if only_that_it_works or error else result, "raises": error}
 
 
+#: The call form, said only to a library's architect and the writer of its contract (OR.21). Offered to every product
+#: in the section's own description (LF.1750), a browser page's architect wrote its storage module's functions as
+#: call lines (`AC-7 call storage.loadTasks(): Task[]`), which nothing at its release can make; the design review
+#: refused them each round and the design escalated.
+LIBRARY_RULE = (
+    "\n\nThis product is a library: its interface is the calls other code makes into it, so each line of "
+    "`interface_contract` is a call of its public interface and what it gives, written in the library's language - "
+    "`AC-2 call ledger.total([1, 2]) -> 3`, or `AC-4 call ledger.parse(\"\") raises ValueError` - and not a route, a "
+    "page or a command."
+)
+
+
+def is_a_library(state: Any) -> bool:
+    """Whether the product being built is a library, by the stack chosen and the brief. Never raises."""
+    try:
+        from app.stacks import product_kind
+
+        stack = getattr(state.get("stack_selection"), "technology_stack", None)
+        return product_kind(stack, getattr(state.get("document"), "text", "") or "") == "library"
+    except Exception:  # noqa: BLE001 - nothing to judge by: no library assumed
+        return False
+
+
+def rule_for(state: Any) -> str:
+    """`LIBRARY_RULE` for a library, else ""."""
+    return LIBRARY_RULE if is_a_library(state) else ""
+
+
 #: The script is written here, in the product's folder, run, and removed.
 PYTHON_FILE = "harness_contract_calls.py"
 NODE_FILE = "harness-contract-calls.mjs"
@@ -301,4 +329,179 @@ def kept(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
     return failed, unchecked
 
 
-__all__ = ["MARK", "NODE_FILE", "PYTHON_FILE", "RUNNERS", "kept", "read"]
+# --- a call line held to the locked suite ---------------------------------------------------------------------------
+#
+# Measured on a library run (OR.23): 8 of 8 hidden tests and 37 locked tests passed, and the release was not deliverable
+# on one line, `AC-9 call textkit.title_case('test') -> 'Text'` - "it returned 'Test'". The locked suite made the same
+# call and asserted `"Test"`, and passed. The two documents disagreed on one call and the line, which nothing reviews
+# against the brief, was the one that was wrong. So where a locked test makes exactly the line's call - the same
+# function, the same literal arguments - and asserts one literal result other than the line's, the line is held to
+# the suite's result: the suite is what the product is judged by, written from the brief and reviewed, and a product
+# that does not give the suite's result fails the suite anyway. A call no locked test makes, or one the suite asserts
+# as the line does, is checked as the line gives it, so a broken behaviour still breaks the contract.
+
+#: The test files read for the suite's own assertions.
+_TEST_FILES = ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts", "*.mts")
+#: A JavaScript assertion of a call's result: `expect(f(1)).toBe(2)`, `assert.strictEqual(f(1), 2)`.
+_JS_EXPECT = re.compile(r"expect\(\s*(?P<call>.+?)\s*\)\s*\.\s*(?:toBe|toEqual|toStrictEqual)\(\s*(?P<want>.+?)\s*\)\s*;?\s*$")
+_JS_ASSERT = re.compile(r"assert\s*\.\s*(?:strictEqual|equal|deepStrictEqual|deepEqual)\(\s*(?P<call>.+?)\s*,\s*(?P<want>.+?)\s*\)\s*;?\s*$")
+#: A string literal, so the JavaScript words outside one can be read as Python's.
+_A_STRING = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*\"""")
+_JS_WORDS = {"true": "True", "false": "False", "null": "None", "undefined": "None"}
+#: A name given a value on a line of its own: `result = f(1)`, `const result = await f(1);`.
+_GIVEN = re.compile(r"^(?:(?:const|let|var)\s+)?(?P<name>[A-Za-z_$][\w$]*)\s*(?::\s*[\w\[\]<>| ]+)?=(?!=)\s*"
+                    r"(?:await\s+)?(?P<call>.+?)\s*;?\s*$")
+
+
+def _as_python(text: str) -> str:
+    """JavaScript's literal words as Python's, outside string literals; a template literal is left unreadable."""
+    out, at = [], 0
+    for match in _A_STRING.finditer(text):
+        out.append(re.sub(r"\b(true|false|null|undefined)\b", lambda m: _JS_WORDS[m.group(1)], text[at:match.start()]))
+        out.append(match.group(0))
+        at = match.end()
+    out.append(re.sub(r"\b(true|false|null|undefined)\b", lambda m: _JS_WORDS[m.group(1)], text[at:]))
+    return "".join(out)
+
+
+_NOT_READ = object()
+
+
+def _a_value(text: str) -> Any:
+    """The literal `text` gives, in either language, or `_NOT_READ`."""
+    import ast
+
+    if "`" in text:
+        return _NOT_READ
+    try:
+        return ast.literal_eval(_as_python(text.strip()))
+    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+        return _NOT_READ
+
+
+def _the_call_s_key(text: str) -> tuple[str, str] | None:
+    """(the function's own name, its literal arguments) for a call of literals - `textkit.title_case('test')` and
+    `title_case("test")` are one call; None for anything else."""
+    import ast
+
+    try:
+        node = ast.parse(_as_python(re.sub(r"^\s*await\s+", "", text.strip())), mode="eval").body
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return None
+    if not isinstance(node, ast.Call):
+        return None
+    func = node.func
+    name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+    if not name:
+        return None
+    try:
+        args = [ast.literal_eval(a) for a in node.args]
+        kwargs = sorted((k.arg or "", repr(ast.literal_eval(k.value))) for k in node.keywords)
+    except (ValueError, SyntaxError, TypeError):
+        return None
+    return name, repr((args, kwargs))
+
+
+def _assertions_in(text: str) -> list[tuple[str, str]]:
+    """(the call, the result as written) for each assertion of a call's result in one test file's text."""
+    import ast
+
+    found: list[tuple[str, str]] = []
+    # `result = textkit.slugify("A B")` then `assert result == "a-b"`: the name stands for the call it was last given.
+    named: dict[str, str] = {}
+
+    def the_call(text: str) -> str:
+        return named.get(text.strip(), text)
+
+    for line in text.splitlines():
+        stripped = line.strip()
+        if (given := _GIVEN.match(stripped)) is not None:
+            if _the_call_s_key(given["call"]) is not None:
+                named[given["name"]] = given["call"]
+            else:
+                named.pop(given["name"], None)
+            continue
+        for pattern in (_JS_EXPECT, _JS_ASSERT):
+            if (match := pattern.search(stripped)) is not None:
+                found.append((the_call(match["call"]), match["want"]))
+        if not stripped.startswith(("assert ", "self.assert")):
+            continue
+        try:
+            statement = ast.parse(stripped).body[0]
+        except (SyntaxError, ValueError, IndexError, MemoryError, RecursionError):
+            continue
+        pair = None
+        if isinstance(statement, ast.Assert) and isinstance(statement.test, ast.Compare) \
+                and len(statement.test.ops) == 1 and isinstance(statement.test.ops[0], ast.Eq):
+            pair = (statement.test.left, statement.test.comparators[0])
+        elif isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call) \
+                and isinstance(statement.value.func, ast.Attribute) \
+                and statement.value.func.attr in ("assertEqual", "assertEquals") and len(statement.value.args) >= 2:
+            pair = (statement.value.args[0], statement.value.args[1])
+        if pair is None:
+            continue
+        first, second = (ast.unparse(side) for side in pair)
+        first, second = the_call(first), the_call(second)
+        call, want = (first, second) if _the_call_s_key(first) is not None else (second, first)
+        if _the_call_s_key(call) is not None:
+            found.append((call, want))
+    return found
+
+
+def what_the_suite_asserts(folder: Path | None) -> dict[tuple[str, str], list[tuple[str, str]]]:
+    """For each call of literals the locked suite in `folder` asserts a literal result of: [(result as written, file)].
+    {} when there is no folder. Never raises."""
+    asserted: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    if folder is None or not Path(folder).is_dir():
+        return asserted
+    try:
+        for pattern in _TEST_FILES:
+            for path in sorted(Path(folder).rglob(pattern)):
+                if any(part in ("node_modules", ".venv", "__pycache__") for part in path.parts):
+                    continue
+                try:
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                for call, want in _assertions_in(text):
+                    key = _the_call_s_key(call)
+                    if key is not None and _a_value(want) is not _NOT_READ:
+                        asserted.setdefault(key, []).append((want, path.name))
+    except Exception:  # noqa: BLE001 - nothing read: every line is checked as written
+        logger.debug("Could not read the locked suite's assertions", exc_info=True)
+    return asserted
+
+
+def held_to_the_suite(checks: list[Any], folder: Path | None) -> tuple[list[Any], list[str]]:
+    """(`checks` with each call line the locked suite contradicts given the suite's result, what was changed and why).
+
+    A line is changed only where every locked assertion of its exact call gives one result, and the line gives
+    another; a line whose call no test asserts, or whose result the suite shares, or which raises, stands as written.
+    """
+    from dataclasses import replace
+
+    asserted = what_the_suite_asserts(folder) if any(getattr(c, "kind", "") == "call" for c in checks) else {}
+    if not asserted:
+        return list(checks), []
+    held: list[Any] = []
+    said: list[str] = []
+    for check in checks:
+        key = _the_call_s_key(check.call) if getattr(check, "kind", "") == "call" and check.returns else None
+        theirs = asserted.get(key) if key is not None else None
+        mine = _a_value(check.returns) if theirs else _NOT_READ
+        if not theirs or mine is _NOT_READ:
+            held.append(check)
+            continue
+        values = [_a_value(want) for want, _ in theirs]
+        if any(v == mine and type(v) is type(mine) for v in values) or any(v != values[0] for v in values[1:]):
+            held.append(check)
+            continue
+        want, file = theirs[0]
+        head, arrow, _ = check.line.rpartition("->")
+        held.append(replace(check, returns=want, line=f"{head}{arrow} {want}" if arrow else check.line))
+        said.append(f"{check.line} (the locked suite's {file} asserts {check.call} gives {want}: held to the suite)")
+    return held, said
+
+
+__all__ = ["MARK", "NODE_FILE", "PYTHON_FILE", "RUNNERS", "held_to_the_suite", "kept", "read",
+           "what_the_suite_asserts"]

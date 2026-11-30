@@ -1,0 +1,35 @@
+"""AC-10: Every function behaves exactly as the interface says, including the examples.
+
+AC-10: This test verifies all canonical examples from the brief's interface
+contract pass as specified: one example per function, exercising the core
+behaviour that every other criterion builds on.
+"""
+
+
+def test_ac10_interface_examples_all_functions():
+    """AC-10: Every canonical example from the interface contract returns the expected value."""
+    import textkit
+
+    # slugify examples from interface contract
+    assert textkit.slugify("Hello, World!") == "hello-world"
+    assert textkit.slugify("  spaces  ") == "spaces"
+    assert textkit.slugify("---") == ""
+    assert textkit.slugify("test") == "test"
+
+    # word_count examples from interface contract
+    assert textkit.word_count("a b\nc") == 3
+    assert textkit.word_count("") == 0
+    assert textkit.word_count("hello world") == 2
+    assert textkit.word_count("test") == 1
+
+    # truncate examples from interface contract
+    assert textkit.truncate("Hello, World!", 5) == "He..."
+    assert textkit.truncate("Hi", 10) == "Hi"
+    assert textkit.truncate("Hello", 3, "!") == "He!"
+    assert textkit.truncate("test", 4) == "test"
+
+    # title_case examples from interface contract
+    assert textkit.title_case("hello world") == "Hello World"
+    assert textkit.title_case("it's a test") == "It's A Test"
+    assert textkit.title_case("HELLO WORLD") == "Hello World"
+    assert textkit.title_case("test") == "Test"

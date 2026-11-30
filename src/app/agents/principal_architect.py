@@ -181,7 +181,8 @@ class TechnicalSpecificationOutput(BaseModel):
     )
     # Plan items C and J.3 (owner decision 2026-10-18): the interface as lines
     # the harness can check without a model. Recorded when the acceptance
-    # suite is locked and checked at release (`app.acceptance.interface_contract`).
+    # suite is locked and checked at release (`app.acceptance.interface_contract`). The library's call form is not
+    # described here, where every product reads it: a library's requests add it (`contract_calls.rule_for`, OR.21).
     interface_contract: list[str] = Field(
         default_factory=list,
         description=(
@@ -189,11 +190,9 @@ class TechnicalSpecificationOutput(BaseModel):
             "it serves, in one of three forms: `AC-3 GET /api/orders -> 200` (a route, the method, "
             "and the status it answers a bare request with), `AC-1 page /login textbox \"Email\"` "
             "(a control's ARIA role and accessible name on a page a visitor opens directly), and "
-            "`AC-5 command ledger add 12.50 -> exit 0` (a command and its exit code); a library's lines are "
-            "calls of its public interface, `AC-2 call ledger.total([1, 2]) -> 3` (the value it returns, written "
-            "in the library's language) or `AC-4 call ledger.parse(\"\") raises ValueError`. Use the same "
+            "`AC-5 command ledger add 12.50 -> exit 0` (a command and its exit code). Use the same "
             "paths and names as the routes, pages and commands above; the acceptance tests and the "
-            "release check use exactly these."
+            "release check use exactly these. A library's request names the form its lines take instead."
         ),
     )
     specialist_advice_decisions: list[str] = Field(

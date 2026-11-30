@@ -1,0 +1,22 @@
+{
+ "from": "a textkit library run: 8/8 hidden tests, 37 locked tests passed, not deliverable on one contract line",
+ "interface_contract": [
+  "AC-1 call textkit.slugify('Hello, World!') -> 'hello-world'",
+  "AC-1 call textkit.slugify(' spaces ') -> 'spaces'",
+  "AC-1 call textkit.slugify('---') -> ''",
+  "AC-2 call textkit.word_count('a b\\nc') -> 3",
+  "AC-2 call textkit.word_count('') -> 0",
+  "AC-2 call textkit.word_count('hello world') -> 2",
+  "AC-8 call textkit.truncate('Hello, World!', 5) -> 'He...'",
+  "AC-8 call textkit.truncate('Hi', 10) -> 'Hi'",
+  "AC-8 call textkit.truncate('Hello', 3, '!') -> 'He!'",
+  "AC-8 call textkit.truncate('Hello', 2) raises ValueError",
+  "AC-9 call textkit.title_case('hello world') -> 'Hello World'",
+  "AC-9 call textkit.title_case(\"it's a test\") -> \"It's A Test\"",
+  "AC-9 call textkit.title_case('HELLO WORLD') -> 'Hello World'",
+  "AC-1 call textkit.slugify('test') -> 'test'",
+  "AC-2 call textkit.word_count('test') -> 1",
+  "AC-8 call textkit.truncate('test', 4) -> 'test'",
+  "AC-9 call textkit.title_case('test') -> 'Text'"
+ ]
+}

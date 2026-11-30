@@ -532,6 +532,7 @@ class WorkflowGraphState(TypedDict, total=False):
     specification_contract_lines_checked: bool
     specification_kept_files_checked: bool
     specification_signatures_checked: bool
+    specification_limits_checked: bool
     specification_command_order_checked: bool
     # The workflow's own design checks that sent back a specification the reviewer approved (`HARNESS_FINDINGS_RECHECKED`).
     approved_but_for_the_harness: list[str]
@@ -5949,10 +5950,12 @@ _THE_HARNESS_S_DESIGN_CHECKS = {
     "kept": lambda state, spec: _behaviour_the_specification_gives_kept_files(state, spec),
     "order": lambda state, spec: _the_same_command_in_another_order(state, spec),
     "signature": lambda state, spec: _a_kept_signature_the_specification_calls_otherwise(state, spec),
+    "limits": lambda state, spec: _a_limit_the_brief_never_sets(state, spec),
 }
 _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_deferrals_checked",
                           "specification_contract_lines_checked", "specification_kept_files_checked",
-                          "specification_command_order_checked", "specification_signatures_checked")
+                          "specification_command_order_checked", "specification_signatures_checked",
+                          "specification_limits_checked")
 
 
 def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence[str]) -> list[Any]:
@@ -6136,12 +6139,13 @@ def _contract_lines_nothing_can_read(state: Any) -> Any:
     if (not interface_contract.unread_at_review_switch.enabled() or state.get("specification_contract_lines_checked")
             or state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit()):
         return None
-    from app.stacks import product_kind
+    from app.acceptance import contract_calls
 
     # A library's interface is its public functions: its lines are calls (`app.acceptance.contract_calls`), and a
     # rewrite into a request, a page control or a command line is one no product of that kind can use (measured on a
-    # library run: ten calls written `AC-1 command textkit.slugify(...) -> ...`, before the call form existed).
-    library = product_kind(getattr(state.get("stack_selection"), "technology_stack", None)) == "library"
+    # library run: ten calls written `AC-1 command textkit.slugify(...) -> ...`, before the call form existed). The same
+    # reading of the product's kind as the architect's request (OR.21), so the review never refuses a form it offered.
+    library = contract_calls.is_a_library(state)
     lines = getattr(state.get("technical_specification"), "interface_contract", None) or ()
     text = interface_contract.unread_lines_finding(lines, library=library)
     if not text:
@@ -6159,9 +6163,58 @@ def _contract_lines_nothing_can_read(state: Any) -> Any:
             "Rewrite each in one of the three forms: `AC-3 GET /api/orders -> 200`, `AC-1 page /login textbox \"Email\"`, "
             "`AC-5 command ledger add 12.50 -> exit 0`, one control a line. A control the page check cannot find by an "
             "ARIA role (`textbox`, `link`, `list`, `heading`, ...) is named by its role. What a line is for goes before "
-            "its arrow or in the other sections."
+            "its arrow or in the other sections. A call of the product's own code is no line of this product's "
+            "contract: write the route, the page control or the command a person uses for that behaviour, or leave it "
+            "to the unit tests."
         ),
     )
+
+
+def _a_limit_the_brief_never_sets(state: Any, spec_text: str) -> Any:
+    """A major finding for a most length the specification holds a free-text field to and the brief does not (OR.22).
+
+    Read with the round-trip probe's own reader (`interface_contract.limits_only_the_specification_sets`), so a limit
+    the brief states is never named. Measured on a C# service: a specialist's "Limit the title field to a maximum of
+    1000 characters", adopted, reached the data shapes, contracts, error catalogue, criteria and a unit test; the probe
+    found it only at a green round, the last of a sprint, and the run ended not deliverable with every hidden test of the
+    brief passing. Raised once per run like the other checks here, and never on the revision that would exhaust
+    `MAX_ARCHITECTURE_REVISIONS`. Never raises.
+    """
+    try:
+        if state.get("specification_limits_checked"):
+            return None
+        if state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit():
+            return None
+        from app.acceptance import interface_contract
+
+        specification = state.get("technical_specification")
+        brief = getattr(state.get("document"), "text", "") or ""
+        found = interface_contract.limits_only_the_specification_sets(
+            [spec_text or _as_text(specification)], interface_contract.example_bodies(specification), [brief])
+        if not found:
+            return None
+        from app.agents.architecture_reviewer import ArchitectureReviewFinding
+
+        fields = ", ".join(f"`{name}`" for name, _ in found)
+        return ArchitectureReviewFinding(
+            severity="major",
+            description=(
+                f"The specification holds {fields} to a most length the brief never sets - "
+                + "; ".join(f"\"{where}\"" for _, where in found if where)
+                + ". The brief keeps a long value there whole, so a product built to this refuses what the brief "
+                "accepts, and the release's round-trip check fails it."
+            ),
+            evidence="Compared by the workflow: the brief holds none of these fields to a most length.",
+            required_remediation=(
+                f"Take the limit on {fields} out of every section that gives it - the data shapes, the contracts, the "
+                "error catalogue, the criteria, the test cases and the specialist advice decisions (decline an advice "
+                "item that adds it, naming the brief): a value of any length there is stored and answered back whole. "
+                "A limit the brief states stays as the brief states it."
+            ),
+        )
+    except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
+        degraded("spec_check.limit_the_brief_never_sets", error)
+        return None
 
 
 def _a_brief_feature_the_specification_defers(state: Any, spec_text: str) -> Any:

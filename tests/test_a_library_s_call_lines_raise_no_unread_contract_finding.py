@@ -33,4 +33,5 @@ def test_a_service_with_the_same_lines_still_raises_it(monkeypatch):
 
     found = workflow._contract_lines_nothing_can_read(_state("http_api"))
 
-    assert found is not None and "follow none of its forms" in found.description
+    # Named as calls of the product's own code since OR.21, not as lines in none of the forms.
+    assert found is not None and "calls of the product's own code" in found.description

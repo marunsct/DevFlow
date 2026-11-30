@@ -195,7 +195,8 @@ show what it did with it.
 
 ## 4. Running the tests
 
-- `loop.sh suite` runs `pytest tests/` (`ENV=development`, `--no-cov`, venv on `PATH`, 900 s cap) across
+- `loop.sh suite` runs `pytest tests/` (`ENV=development`, `--no-cov`, venv on `PATH`, 900 s cap; `SANDBOX_MOST_PROCESSES`
+  set from the threads the user holds, at least 32768, unless set already - `suite-production` too, LF.1825) across
   `SUITE_WORKERS` xdist workers (default 12; about one minute, five on one worker) to `data/loop/suite.log`; then the
   UI type check (`npx tsc -b`, log `data/loop/ui-types.log`); then reruns every failure alone, in order, and labels it
   `FAILED alone too` (real) or `flaky (passed alone)` (parallel-order flake; never mistaken for a regression).

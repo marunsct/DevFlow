@@ -10,9 +10,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api | 4/9, 3/8, not deliverable | |
 | notes-api-csharp | 9/9, 8/8, delivered | |
 | notes-api-go | 9/9, 8/8, delivered | |
-| notes-api-hono | running | |
+| notes-api-hono | 9/9, 8/8, delivered | |
 | notes-api-java | running | |
-| notes-api-js | | |
+| notes-api-js | running | |
 | notes-api-php | | |
 | notes-api-ruby | | |
 | notes-api-rust | | |
@@ -29,6 +29,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api 1 | run-a74fe332-69fd-4f0c-ba08-ac087b607952 | 4/9 | 3/8 | not deliverable | yes (the locked suite passed 19/19) | 59 |
 | M notes-api-csharp 1 | run-b983bf2a-a46e-4e28-b983-f7590c271596 | 9/9 | 8/8 | delivered | yes (3 unit tests ship failing) | 50 |
 | M notes-api-go 1 | run-89f333e8-5be6-4ee3-b7d5-f35863bd5bfa | 9/9 | 8/8 | delivered | yes | 71 |
+| M notes-api-hono 1 | run-1bca2917-db9c-4652-802b-212b0081800e | 9/9 | 8/8 | delivered | yes | 75 |
 
 ## Faults filed for the Fix batch
 

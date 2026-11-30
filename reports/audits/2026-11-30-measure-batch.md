@@ -13,10 +13,10 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-hono | 9/9, 8/8, delivered | |
 | notes-api-java | 9/9, 8/8, known defects | |
 | notes-api-js | 9/9, 8/8, delivered | |
-| notes-api-php | running | |
-| notes-api-ruby | running | |
-| notes-api-rust | | |
-| wordstats-cli | | |
+| notes-api-php | 9/9, 8/8, delivered | |
+| notes-api-ruby | 9/9, 8/8, delivered | |
+| notes-api-rust | running | |
+| wordstats-cli | running | |
 | textkit-lib | | |
 | fullstack-bookmarks | | |
 | tasks-api | | |
@@ -32,6 +32,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-hono 1 | run-1bca2917-db9c-4652-802b-212b0081800e | 9/9 | 8/8 | delivered | yes | 75 |
 | M notes-api-js 1 | run-855cdc04-8d7f-43db-a3ef-e926b995b31f | 9/9 | 8/8 | delivered | yes (12 unit tests set aside) | 65 |
 | M notes-api-java 1 | run-67b2dc05-0f9d-4f61-beea-75f548a77f5a | 9/9 | 8/8 | delivered with known defects | yes (20 unit tests ship failing) | 157 |
+| M notes-api-php 1 | run-f7b6aaf0-ab57-459c-9133-68c45f1931dc | 9/9 | 8/8 | delivered | yes | 85 |
+| M notes-api-ruby 1 | run-8fdc7f34-b5e1-44bb-82b8-66739f0fd156 | 9/9 | 8/8 | delivered | yes | 55 |
 
 ## Faults filed for the Fix batch
 

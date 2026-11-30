@@ -7,7 +7,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | Family | Run 1 | Run 2 |
 |---|---|---|
 | web-todo-react | running | |
-| notes-api | | |
+| notes-api | running | |
 | notes-api-csharp | | |
 | notes-api-go | | |
 | notes-api-hono | | |

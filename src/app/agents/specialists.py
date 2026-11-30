@@ -1576,7 +1576,7 @@ def create_specialist_agent(
         # lost pointer can be answered with this run's own entries.
         build_journal_read_tool(resolved_repo_root),
         # Versions move faster than any model's training: see `app.tools.package_registry`.
-        *lookup_tools(),
+        *lookup_tools(resolved_repo_root),
         # What an installed package really exports, before a name is imported from it (WM.1, PACKAGE_EXPORTS_NAMED).
         *exports_tools(resolved_repo_root),
         # A framework's or package's current documentation, the web for what is

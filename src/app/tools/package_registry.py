@@ -208,7 +208,7 @@ def features_of(ecosystem: str, name: str, version: str = "", *, fetch: Fetch | 
         return None
     try:
         if not version:
-            version = str(look_up("crates", name, fetch=fetch).get("version") or "")
+            version = str(look_up("crates", name, fetch=fetch, common_name=False).get("version") or "")
         if not version:
             return None
         status, body = (fetch or _fetch)(f"https://crates.io/api/v1/crates/{quote(name)}/{quote(version)}")
@@ -383,8 +383,29 @@ def runtime_here(ecosystem: str) -> str:
     return found
 
 
-def look_up(ecosystem: str, name: str, *, fetch: Fetch | None = None) -> dict[str, Any]:
-    """The registry's current release of `name`, or {"error": ...} saying why there is none."""
+def look_up(ecosystem: str, name: str, *, fetch: Fetch | None = None, common_name: bool = True) -> dict[str, Any]:
+    """The registry's current release of `name`, or {"error": ...} saying why there is none.
+
+    `common_name`: a framework asked for by the name people write, where the registry has no package of that name
+    (`Slim`, `Spring Boot`, `gin`), is answered for the package the registry knows it by (`slim/slim`,
+    `app.stacks.framework_names`), with `asked_as` saying so. Measured: PHP runs' stack facts and research notes
+    held nothing about Slim, asked as `Slim` ("a Composer package is named vendor/name"). False for a name that must
+    be read exactly as written, such as one an install command names.
+    """
+    found = _looked_up(ecosystem, name, fetch=fetch)
+    which = ecosystem_named(ecosystem)
+    if not common_name or "error" not in found or which is None:
+        return found
+    from app.stacks.framework_names import registry_name
+
+    framework = registry_name(which, str(name or ""))
+    if not framework or framework.lower() == str(name or "").strip().lower():
+        return found
+    answer = _looked_up(which, framework, fetch=fetch)
+    return found if "error" in answer else {"asked_as": str(name).strip(), **answer}
+
+
+def _looked_up(ecosystem: str, name: str, *, fetch: Fetch | None = None) -> dict[str, Any]:
     which = ecosystem_named(ecosystem)
     if which is None:
         return {"error": f"Unknown ecosystem {ecosystem!r}; use one of: {', '.join(_ECOSYSTEMS)}."}
@@ -462,7 +483,22 @@ def _with_the_version_asked(result: dict[str, Any], version_asked: str) -> dict[
                               "release, not one of those."}
 
 
-def build_package_lookup_tool() -> Any:
+def in_the_run_s_registry(ecosystem: str, name: str, answer: dict[str, Any], run_ecosystem: str) -> dict[str, Any]:
+    """`answer`, or, when it found nothing and `name` is a framework of the run's own language asked for in another
+    registry, the run's registry's answer for it. Measured: Java runs asked PyPI and npm for `spring-boot` and were
+    told there was no such package, five runs in the stored transcripts."""
+    if "error" not in answer or not run_ecosystem or run_ecosystem == ecosystem_named(ecosystem):
+        return answer
+    from app.stacks.framework_names import registry_name
+
+    if not registry_name(run_ecosystem, name):
+        return answer
+    other = look_up(run_ecosystem, name)
+    return answer if "error" in other else other
+
+
+def build_package_lookup_tool(repo_root: Any = None) -> Any:
+    """`repo_root`, the run's workspace: its stack's registry answers for its own framework asked for in another."""
     from langchain_core.tools import tool
 
     @tool
@@ -489,9 +525,12 @@ def build_package_lookup_tool() -> Any:
         refusal = over_its_share("packages", len(names))
         if refusal:
             return {"error": refusal}
+        from app.tools.docs import the_run_s_ecosystem
+
+        run_ecosystem = the_run_s_ecosystem(repo_root)
         answers = []
         for one in names:
-            answer = look_up(ecosystem, one)
+            answer = in_the_run_s_registry(ecosystem, one, look_up(ecosystem, one), run_ecosystem)
             found(f"look_up_package {ecosystem} {one}", answer)
             answers.append(answer)
         return answers[0] if len(answers) == 1 else {"packages": answers}
@@ -499,6 +538,6 @@ def build_package_lookup_tool() -> Any:
     return look_up_package
 
 
-def lookup_tools() -> list[Any]:
+def lookup_tools(repo_root: Any = None) -> list[Any]:
     """The lookup as a list of tools, empty when it is switched off."""
-    return [build_package_lookup_tool()] if enabled() else []
+    return [build_package_lookup_tool(repo_root)] if enabled() else []

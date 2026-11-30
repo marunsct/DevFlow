@@ -387,7 +387,7 @@ def _verdict(registry: Registry, name: str) -> dict[str, Any]:
         if time.monotonic() < _UNREACHABLE.get(registry.ecosystem, 0.0):
             return {"verdict": "unverified", "why": f"the {registry.ecosystem} registry could not be reached"}
     try:
-        found = package_registry.look_up(registry.ecosystem, name)
+        found = package_registry.look_up(registry.ecosystem, name, common_name=False)  # the name as written
     except Exception as exc:  # noqa: BLE001 - an unreachable registry lets the install through
         found = {"error": type(exc).__name__}
     if found.get("missing"):

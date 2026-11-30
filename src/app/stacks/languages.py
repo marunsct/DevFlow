@@ -233,7 +233,6 @@ _JVM_BESIDE = {"target": ("pom.xml",), "build": ("build.gradle", "build.gradle.k
 _JVM_MANIFESTS = ("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
                   "gradle.properties")
 _JVM_TESTS = (r"(^|/)src/test/", r"Test\.(java|kt|scala)$")
-_NO_DOCS_REGISTRY = "the docs tool reads READMEs from npm, PyPI, crates.io and GitHub-hosted Go modules only"
 _NO_RUNTIME_PIN = "runtimes pins node, go, java and python; the pack's sandbox image carries this toolchain's version"
 _NO_IMPORT_GRAPH = ("unreached modules are found for Python and JavaScript/TypeScript only; the code graph follows its "
                     "imports through its `tree` resolver")
@@ -874,7 +873,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             check="java",
             test_totals=("maven", "gradle"),
             runtime_version="java",
-            docs=Gap(_NO_DOCS_REGISTRY),
+            docs="maven",
             sandbox_toolchain="java",
             executables=("java", "javac", "mvn", "gradle"),
             import_graph=Gap(_NO_IMPORT_GRAPH),
@@ -904,7 +903,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             check="java",
             test_totals=("maven", "gradle"),
             runtime_version="java",
-            docs=Gap(_NO_DOCS_REGISTRY),
+            docs="maven",
             sandbox_toolchain="java",
             executables=("kotlinc", "kotlin"),
             import_graph=Gap(_NO_IMPORT_GRAPH),
@@ -933,7 +932,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             check="csharp",
             test_totals=("dotnet",),
             runtime_version=Gap(_NO_RUNTIME_PIN),
-            docs=Gap(_NO_DOCS_REGISTRY),
+            docs="nuget",
             sandbox_toolchain="dotnet",
             executables=("dotnet",),
             import_graph=Gap(_NO_IMPORT_GRAPH),
@@ -988,7 +987,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             check=Gap("no checker finds an undefined name in Ruby without running it; its tests are the check"),
             test_totals=("rspec", "minitest"),
             runtime_version=Gap(_NO_RUNTIME_PIN),
-            docs=Gap(_NO_DOCS_REGISTRY),
+            docs="rubygems",
             sandbox_toolchain="ruby",
             executables=("ruby", "bundle", "gem", "rake", "rails", "rspec"),
             import_graph=Gap(_NO_IMPORT_GRAPH),
@@ -1043,7 +1042,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             check="php",
             test_totals=("phpunit",),
             runtime_version=Gap(_NO_RUNTIME_PIN),
-            docs=Gap(_NO_DOCS_REGISTRY),
+            docs="packagist",
             sandbox_toolchain="php",
             executables=("php", "composer"),
             import_graph=Gap(_NO_IMPORT_GRAPH),

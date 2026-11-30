@@ -33,10 +33,24 @@ def _a_java_run(root: Path) -> Path:
     return root
 
 
+#: Maven Central's record of Spring Boot, and the repository its POM names.
+SPRING = {
+    "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-starter-parent/maven-metadata.xml":
+        "<metadata><versioning><release>4.2.0</release></versioning></metadata>",
+    "https://repo1.maven.org/maven2/org/springframework/boot/spring-boot-starter-parent/4.2.0/"
+    "spring-boot-starter-parent-4.2.0.pom": "<project><scm><url>https://github.com/spring-projects/spring-boot</url>"
+                                            "</scm></project>",
+    "https://raw.githubusercontent.com/spring-projects/spring-boot/HEAD/README.adoc":
+        "= Spring Boot\n\nJdbcTemplate query and update methods are configured for you.\n",
+}
+
+
 def _registries(asked: list[str]):
     """Every registry, at the edge: records each address asked and answers a README for any package."""
     def fetch(url):
         asked.append(url)
+        if url in SPRING:
+            return 200, SPRING[url], "text/plain"
         if "crates.io/api/v1/crates/spring-boot" in url and url.endswith("/readme"):
             return 200, "# spring-boot\nA Rust crate that boots a spring.\n", "text/markdown"
         if "crates.io/api/v1/crates/spring-boot" in url:
@@ -47,15 +61,25 @@ def _registries(asked: list[str]):
 
 
 def test_the_java_run_s_question_is_not_answered_from_another_registry(tmp_path, monkeypatch):
-    """The architect's own call, as it was made: no ecosystem, a Maven library's name."""
+    """The architect's own call, as it was made: no ecosystem, the framework's common name. It is read from Maven
+    Central and the repository it names (LF.1847), never from a registry of another stack."""
     asked: list[str] = []
     monkeypatch.setattr(docs, "_fetch", _registries(asked))
     tool = docs.build_docs_tool(_a_java_run(tmp_path))
 
     answer = tool.invoke({"name": "spring-boot", "topic": "JdbcTemplate query update methods"})
 
-    assert asked == [], "no registry of another stack is asked"
-    assert "maven" in answer["error"] and "spring-boot" in answer["error"]
+    assert not [url for url in asked if "crates.io" in url or "npmjs" in url or "jsdelivr" in url or "pypi" in url]
+    assert "JdbcTemplate" in answer["excerpt"] and "Rust crate" not in answer["excerpt"]
+
+
+def test_a_java_library_asked_by_a_name_maven_does_not_use_is_told_the_form_it_takes(tmp_path, monkeypatch):
+    asked: list[str] = []
+    monkeypatch.setattr(docs, "_fetch", _registries(asked))
+
+    answer = docs.build_docs_tool(_a_java_run(tmp_path)).invoke({"name": "junit", "topic": "assertEquals"})
+
+    assert asked == [] and "group:artifact" in answer["error"]
     assert not BANNED.search(answer["error"])
 
 
@@ -71,10 +95,15 @@ def test_a_package_of_the_run_s_own_registry_is_read_from_it_alone(tmp_path):
 
 
 def test_an_ecosystem_named_in_the_call_is_read_as_asked(tmp_path, monkeypatch):
+    """For a name that is no framework of the run's own language; the run's own framework asked for in another
+    registry is read from the run's (`test_a_framework_s_documentation_is_found_by_its_common_name`)."""
     asked: list[str] = []
     monkeypatch.setattr(docs, "_fetch", _registries(asked))
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "technology_stack.md").write_text(
+        JAVA_STACK.read_text(encoding="utf-8").replace("- **Language:** Java", "- **Language:** TypeScript"))
 
-    answer = docs.build_docs_tool(_a_java_run(tmp_path)).invoke(
+    answer = docs.build_docs_tool(tmp_path).invoke(
         {"name": "spring-boot", "topic": "boot", "ecosystem": "crates"})
 
     assert "A Rust crate" in answer["excerpt"]

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 11-30 17:17 JST (written by `loop.sh state`). Harness 0737d997 committed; 686cf7a8 deployed (not the same).
-**Live, and stopped in the last day:** run-9e390449 running at specialist_testing_2; run-b8ac08d7 running at specialist_testing_2
-**Last scored:** run-2e76d591 wordstats-cli 8/8 (completed, 46 active min, handoff 1.0; scored 11-30 15:55 JST); run-12faaacc fullstack-bookmarks 8/8 (completed, 207 active min, handoff 1.0; scored 11-30 14:55 JST); run-70cc8a0e notes-api-go 9/9 (completed, 44 active min, handoff 1.0; scored 11-30 11:23 JST).
+**As of:** 11-30 17:41 JST (written by `loop.sh state`). Harness a01cbc46 committed; 686cf7a8 deployed (not the same).
+**Live, and stopped in the last day:** run-daf66dab running at consult_backend; run-9e390449 running at specialist_security_reliability_6
+**Last scored:** run-b8ac08d7 notes-api-php 9/9 (completed, 90 active min, handoff 0.875; scored 11-30 17:40 JST); run-2e76d591 wordstats-cli 8/8 (completed, 46 active min, handoff 1.0; scored 11-30 15:55 JST); run-12faaacc fullstack-bookmarks 8/8 (completed, 207 active min, handoff 1.0; scored 11-30 14:55 JST).
 <!-- /state:generated -->
 
 ## Live now

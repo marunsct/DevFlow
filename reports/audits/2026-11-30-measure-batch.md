@@ -31,7 +31,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 - M web-todo-react 1 (result-changing, building as LF.1876-1882, not deployed): the drafted `package.json` dropped the
   template's test dependencies and wrote "Latest compatible with React 19" as a version; installs failed, unit tests
   could not run, and fix batches were undone for the same 18 tests. The version hold (LF.1780-1782) read the prose
-  as newer and ignores removed entries. The run is left to finish.
+  as newer and ignores removed entries. The run is left to finish; a fix round repaired the manifest itself by 23:25
+  after about an hour lost. LF.1876-1879 are committed, both suites green on 790e9d0, not deployed (the owner is
+  asked whether to restart the batch on it).
 
 - Owner's medium run (not in the batch), after the LF.1860 deploy: the refusals now say truly that a summary took
   the lines out, but the read is still refused because `REREAD_AFTER_A_SUMMARY` is off (11 of 19 failed calls in

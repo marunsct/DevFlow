@@ -9,9 +9,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 | web-todo-react | 10/10, 6/6, delivered with cuts | |
 | notes-api | 4/9, 3/8, not deliverable | |
 | notes-api-csharp | 9/9, 8/8, delivered | |
-| notes-api-go | running | |
+| notes-api-go | 9/9, 8/8, delivered | |
 | notes-api-hono | running | |
-| notes-api-java | | |
+| notes-api-java | running | |
 | notes-api-js | | |
 | notes-api-php | | |
 | notes-api-ruby | | |
@@ -28,6 +28,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M web-todo-react 1 | run-b49d9fdc-afa7-4ce5-b611-1a11e7e330ed | 10/10 | 6/6 | delivered with cuts | partly: four working features reported unproven | 213 |
 | M notes-api 1 | run-a74fe332-69fd-4f0c-ba08-ac087b607952 | 4/9 | 3/8 | not deliverable | yes (the locked suite passed 19/19) | 59 |
 | M notes-api-csharp 1 | run-b983bf2a-a46e-4e28-b983-f7590c271596 | 9/9 | 8/8 | delivered | yes (3 unit tests ship failing) | 50 |
+| M notes-api-go 1 | run-89f333e8-5be6-4ee3-b7d5-f35863bd5bfa | 9/9 | 8/8 | delivered | yes | 71 |
 
 ## Faults filed for the Fix batch
 

@@ -32,7 +32,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 - M notes-api 1 (result-changing): one SQLite connection used across threads; the unit tests that caught it were set
   aside because the sequential locked suite passed, and the review finding asking for the fix stayed open.
-  Fixed as LF.1883-1886 (a right fix was reverted for a unit test pinning the old call), not deployed. Still open: a
+  Fixed as LF.1883-1886 (a right fix was reverted for a unit test pinning the old call), both suites green on
+  83bd060, not deployed. Still open: a
   re-plan on a fully green suite keeps every file, so a planned correction is never written.
 
 - M web-todo-react 1 (result-changing, building as LF.1876-1882, not deployed): the drafted `package.json` dropped the

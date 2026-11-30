@@ -8,9 +8,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 |---|---|---|
 | web-todo-react | 10/10, 6/6, delivered with cuts | |
 | notes-api | 4/9, 3/8, not deliverable | |
-| notes-api-csharp | running | |
+| notes-api-csharp | 9/9, 8/8, delivered | |
 | notes-api-go | running | |
-| notes-api-hono | | |
+| notes-api-hono | running | |
 | notes-api-java | | |
 | notes-api-js | | |
 | notes-api-php | | |
@@ -27,6 +27,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 |---|---|---|---|---|---|---|
 | M web-todo-react 1 | run-b49d9fdc-afa7-4ce5-b611-1a11e7e330ed | 10/10 | 6/6 | delivered with cuts | partly: four working features reported unproven | 213 |
 | M notes-api 1 | run-a74fe332-69fd-4f0c-ba08-ac087b607952 | 4/9 | 3/8 | not deliverable | yes (the locked suite passed 19/19) | 59 |
+| M notes-api-csharp 1 | run-b983bf2a-a46e-4e28-b983-f7590c271596 | 9/9 | 8/8 | delivered | yes (3 unit tests ship failing) | 50 |
 
 ## Faults filed for the Fix batch
 
@@ -46,3 +47,6 @@ batch run. Decision: `docs/owner-decisions.md`.
 - Owner's medium run (not in the batch), after the LF.1860 deploy: the refusals now say truly that a summary took
   the lines out, but the read is still refused because `REREAD_AFTER_A_SUMMARY` is off (11 of 19 failed calls in
   15 minutes while writing sprint 3's tests). A candidate for turning that switch on after the batch.
+- M notes-api-csharp 1: a sprint accepted at an escalation released with no code, milestone or security review
+  (LF.1644 did not act).
+- M notes-api-csharp 1, earlier Go runs: restart tests keep being reclassified under dispute.

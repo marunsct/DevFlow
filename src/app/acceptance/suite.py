@@ -2694,6 +2694,24 @@ def _it_listened_and_answered(text: str) -> str:
     return NO_STATUS_SHOWN if _NEVER_STARTED.search(text) else ""
 
 
+#: The port a line saying the service is up names: "port 8080", "on :8080", "http://localhost:3000".
+_A_PORT_IT_NAMES = re.compile(r"(?:\bport(?:\(s\))?[\s:=]+|(?:localhost|0\.0\.0\.0|127\.0\.0\.1|\[::\]|\bon\s+)\s*:)(\d{2,5})\b", re.I)
+#: Below this a port was chosen by the product: the suite gives a free port the system picks, far above it.
+_A_PORT_OF_ITS_OWN = 10_000
+
+
+def _a_fixed_port_it_listens_on(text: str) -> str:
+    """The port of its own the output shows the service listening on, in place of the one it was given; "".
+
+    LF.1893, measured on one Java run: the settings file lost `server.port`, the service listened on 8080, the suite
+    asked on the port in `PORT` until it timed out, and the defect said "how it starts is not what is wrong" - five
+    minutes a measurement, with the fixers sent to the routes.
+    """
+    named = [port for line in text.splitlines() if _LISTENING.search(line) or "started on port" in line.lower()
+             for port in _A_PORT_IT_NAMES.findall(line)]
+    return named[-1] if named and all(int(port) < _A_PORT_OF_ITS_OWN for port in named) else ""
+
+
 #: A start that failed for want of a setting: a required field, an unset variable, a missing secret.
 _A_MISSING_SETTING = re.compile(
     r"Field required|environment variable[^\n]{0,60}(?:not set|is required|missing)|"
@@ -2797,6 +2815,12 @@ def the_product_did_not_start(output: str, root: str | Path | None = None) -> st
     excerpt = ("\n".join(head) + middle + ("\n...\n" + "\n".join(ending) if ending else ""))[:2_400]
     hint = ""
     answered = _it_listened_and_answered(text)
+    own_port = _a_fixed_port_it_listens_on(text) if answered == NO_STATUS_SHOWN else ""
+    if own_port:
+        return (f"{PRODUCT_DID_NOT_START}: no test could reach it. The product started and listens on port "
+                f"{own_port}, a port of its own: the suite gives it a different one in the `PORT` environment "
+                "variable and asks there, so nothing answers. Make the service listen on the port in `PORT`, in the "
+                f"code or the settings file that sets its port. Its output:\n{excerpt}")
     if answered:
         # Ahead of the excerpt: a defect carries the first 1,500 characters of
         # this, and the cause is the one thing a fixer must not lose.

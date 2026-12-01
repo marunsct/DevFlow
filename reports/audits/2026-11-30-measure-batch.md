@@ -11,10 +11,10 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-csharp | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-go | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-hono | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
-| notes-api-java | 9/9, 8/8, known defects | running |
-| notes-api-js | 9/9, 8/8, delivered | running |
-| notes-api-php | 9/9, 8/8, delivered | |
-| notes-api-ruby | 9/9, 8/8, delivered | |
+| notes-api-java | 9/9, 8/8, known defects | failed (service never started) |
+| notes-api-js | 9/9, 8/8, delivered | finished, scoring |
+| notes-api-php | 9/9, 8/8, delivered | running |
+| notes-api-ruby | 9/9, 8/8, delivered | running |
 | notes-api-rust | 9/9, 8/8, delivered | |
 | wordstats-cli | 8/8, 6/6, known defects | |
 | textkit-lib | 8/8, 6/7, delivered | |
@@ -105,4 +105,7 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
 - M notes-api-java 2 (result unknown yet): the service did not start from 17:00 to at least 17:47 JST - a cycle of
   Spring beans from a configuration class that took its own bean. Fixed as LF.1892, committed, not deployed. Its unit
   tests also import Jackson 2 on Spring Boot 4 (as in round 1), which the pack already explains.
+- M notes-api-java 2, 18:20: the service then listened on 8080 instead of `PORT`; every measurement waited 300 s and
+  the harness told the fixers startup was not the fault. Result-changing harness fault, fixed as LF.1893, not
+  deployed.
 

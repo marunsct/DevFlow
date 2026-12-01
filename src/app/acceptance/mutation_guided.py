@@ -316,6 +316,15 @@ def _the_others_in_its_file(defect: Any, others: Any) -> str:
     )
 
 
+#: LF.1902: each request answered by writing the spec file whole rewrote its earlier tests, which then failed as
+#: regressions; such a write is refused (`app.tools.added_tests_only`).
+ADD_BESIDE_THE_OTHERS = (
+    "Add the new test beside the unit tests already there, with an edit or by writing the file with every line "
+    "already in it kept as it is: the tests there pass, and a write that rewrites or removes most of a unit-test "
+    "file is refused."
+)
+
+
 def what_settles_it(defect: Any, others: Any = ()) -> str:
     """What the fixer of a finding is told settles it, and the other open findings in its file; "" for any other defect."""
     if not is_a_finding(defect):
@@ -323,10 +332,10 @@ def what_settles_it(defect: Any, others: Any = ()) -> str:
     return _the_others_in_its_file(defect, others) + (
         "--- What settles this finding ---\n"
         "The product is not wrong here: its tests are too weak to notice the change described "
-        "above. Add or strengthen a unit test in the product's own unit tests - not the locked "
+        "above. Add a unit test to the product's own unit tests - not the locked "
         "acceptance suite, which no stage may edit - that checks the behaviour that line "
         "decides, so it fails with the change and passes on the code as it is now. Change no "
-        "product file, and name the test in your `tests` field. The harness then makes the "
+        "product file, and name the test in your `tests` field. " + ADD_BESIDE_THE_OTHERS + " The harness then makes the "
         "change itself, runs the unit tests and puts the line back: the finding is settled "
         "only if they fail with the change and pass without it.\n"
         "If the change cannot alter anything the product does - it behaves the same in every "

@@ -722,6 +722,43 @@ def what_the_suite_measured(repository_root: Any, attempt: Any) -> str:
         return ""
 
 
+#: How a re-plan's request heads the bound on a sprint whose locked suite already passes (`on_a_green_suite`, LF.1901).
+GREEN_SUITE_MARK = "--- The acceptance suite already passes ---"
+
+
+def on_a_green_suite(repository_root: Any, attempt: Any) -> str:
+    """On a re-plan whose locked suite's last run passed every test due, the section bounding its work orders; else "".
+
+    LF.1901. Measured on two runs: the suite passed every criterion and only the project's own unit tests failed or
+    were thin, the sprint was planned again, and the lead's work orders asked for product rewrites ("Fix the service to
+    handle all exceptions", 270 lines of a working service) - one product stopped starting, the other fell from 18 of
+    18 criteria to 3. What is left after a green suite is at the level of the unit tests and the gaps the defects name.
+    Never raises.
+    """
+    if not isinstance(attempt, dict):
+        return ""
+    try:
+        from app.graph import settle_when_green
+
+        root = str(repository_root or "")
+        if not (settle_when_green.the_locked_suite_is_green(root)
+                or settle_when_green.the_locked_suite_is_green_for_this_sprint(root)):
+            return ""
+    except Exception:  # noqa: BLE001 - the request as before
+        logger.debug("Could not read whether the locked suite passes", exc_info=True)
+        return ""
+    return (
+        GREEN_SUITE_MARK + "\n"
+        "The harness's last run of the locked acceptance suite passed every test due in this sprint. The product files "
+        "that suite reaches are proven to work as they are, so what is left is at the level of the project's own unit "
+        "tests and the gaps the defects above name. In this plan a work order may add unit tests, correct the unit "
+        "tests that fail or check too little, and make the one change a defect above names, in the file it names. No "
+        "work order rewrites, restructures or reformats a product file the suite proves, or widens a named gap into a "
+        "general rework (handling every error, cleaning up a module). If the product passes fewer acceptance tests "
+        "after these work orders, the harness puts its best version back at once.\n\n"
+    )
+
+
 def failing_evidence(opening: str) -> str:
     """The part of a lead's re-plan request that says what failed - the last attempt's open defects and what the harness
     measured about them - or "" for a request without it (LF.1702)."""
@@ -805,6 +842,7 @@ def build_milestone_planning_request(
             if learned else ""
         )
         + _what_the_last_attempt_left(last_attempt)
+        + on_a_green_suite(repository_root, last_attempt)
         + what_the_suite_measured(repository_root, last_attempt)
         + _the_sprint_s_own_files(last_attempt)
         + f"{_PLANNING_LEAD}: '{selected_sprint_goal}'.\n"

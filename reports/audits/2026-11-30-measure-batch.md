@@ -15,11 +15,11 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-js | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-php | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-ruby | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
-| notes-api-rust | 9/9, 8/8, delivered | running |
+| notes-api-rust | 9/9, 8/8, delivered | 9/9, 8/8, known defects |
 | wordstats-cli | 8/8, 6/6, known defects | 8/8, 6/6, delivered |
 | textkit-lib | 8/8, 6/7, delivered | 8/8, 7/7, delivered |
-| fullstack-bookmarks | 8/8, 7/7, delivered | running |
-| tasks-api | 10/10, 7/7, delivered | |
+| fullstack-bookmarks | 8/8, 7/7, delivered | 8/8, 7/7, delivered |
+| tasks-api | 10/10, 7/7, delivered | running |
 
 ## Runs
 
@@ -50,6 +50,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-ruby 2 | run-c054b081-e625-4e19-beeb-cce35870cbae | 9/9 | 8/8 | delivered | yes (accepted at an escalation over unit tests) | 159 |
 | M wordstats-cli 2 | run-4e2c7754-d2e7-476e-ac1f-2471147e0d26 | 8/8 | 6/6 | delivered | yes | 29 |
 | M textkit-lib 2 | run-3d7de5c1-52c3-4779-b492-a0cf8fe73c22 | 8/8 | 7/7 | delivered | yes | 13 |
+| M notes-api-rust 2 | run-af3a5d88-ace8-4b26-ab48-d4b368cf57d5 | 9/9 | 8/8 | delivered with known defects | partly: the named compile fault does not show | 127 |
+| M fullstack-bookmarks 2 | run-9fafaec5-10fb-442b-9b2b-e037afb23300 | 8/8 | 7/7 | delivered | yes | 55 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

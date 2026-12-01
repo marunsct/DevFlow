@@ -2397,8 +2397,16 @@ def tests_the_runner_never_ran(repo_root: str | Path, result: AcceptanceResult) 
         return []
     reported = [test.name for test in result.report.tests]
     missing = []
+    # A test of a criterion a later sprint delivers is left out of this sprint's run on purpose (the run is
+    # filtered to what is due), so its absence from the report is not a test the runner cannot collect (LF.1912).
+    from app.acceptance import sprint_scope
+
+    later = set(sprint_scope.not_yet_due(repo_root))
     for shown, name in declared_tests(repo_root):
-        if not junit.tags_in(name) or "${" in name:
+        tags = junit.tags_in(name)
+        if not tags or "${" in name:
+            continue
+        if later and all(tag in later for tag in tags):
             continue
         # A title read from the text stops at an escaped quote - `a task\'s`
         # reads as `a task\` - so what precedes the escape is what is matched.

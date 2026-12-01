@@ -119,3 +119,8 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
 - M notes-api-ruby 2, 20:05: the same pattern - work orders after a green suite (18/18 at 19:54) took it to 3/18; the
   harness put the best attempt back at once. PHP had not been put back by 20:07 (its best attempt: commit 56bb989,
   10:20 UTC, 26 tests passing).
+- M notes-api-ruby 2, to 21:07 (149 min): the acceptance suite has passed 24/24 since 19:37 apart from one break. The
+  time goes on unit tests: each request for tests that notice a deliberate change rewrote `spec/app_spec.rb`, earlier
+  unit tests then failed as regressions, and the sprint was planned again. Candidate for the Fix batch: such a request
+  adds tests without rewriting the passing ones, and a unit-only failure on a green acceptance suite has a bounded
+  cost.

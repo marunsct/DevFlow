@@ -66,3 +66,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 - M wordstats-cli 1: an unpassable locked test survived the lock (the suite "may not be repaired again"); a correct
   product shipped with a deferred criterion and an open review finding.
 - M textkit-lib 1: slugify keeps an underscore; nothing in the suite or review checked it.
+- Owner's medium run, 12-01 10:05-10:16: while rewriting one sprint's test file, `acceptance_author_5` ran the whole
+  acceptance suite (`npm run test:acceptance`, about 4 minutes a time) twice. Efficiency candidate: a rewrite of one
+  sprint's tests runs that sprint's files only.
+- M tasks-api 1: every route handler used `next(get_db())`, which closed the connection at once; 18 tests answered
+  500 until a fix round repaired it (about 5 minutes).

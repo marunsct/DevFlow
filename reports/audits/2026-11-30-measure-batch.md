@@ -160,3 +160,10 @@ All three re-runs passed every hidden test. Java's hidden tests pass, but its br
 not a server error" fails and the verdict does not say so: the same silent-loss pattern as textkit-lib round 1
 (Fix batch candidate: a failed edge that no verdict names).
 
+
+## Learning runs after the fix batch (12-02)
+
+| Run | Hidden | Edges | Verdict | Minutes | Note |
+|---|---|---|---|---|---|
+| L tasks-api 1 | not scored | | run failed at 34 min | 34 | false "never ran" message (LF.1912) |
+| L notes-api-ruby 1 | 9/9 | 8/8 | delivered | 105 | green suite held |

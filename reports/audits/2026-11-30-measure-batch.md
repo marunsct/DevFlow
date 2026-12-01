@@ -102,3 +102,7 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   `reports/product-reviews/2026-12-01-medium-run.md`.
 - M notes-api-csharp 2: the escalated-sprint release with no code, milestone or security review recurred (2 of 2
   C# runs).
+- M notes-api-java 2 (result unknown yet): the service did not start from 17:00 to at least 17:47 JST - a cycle of
+  Spring beans from a configuration class that took its own bean. Fixed as LF.1892, committed, not deployed. Its unit
+  tests also import Jackson 2 on Spring Boot 4 (as in round 1), which the pack already explains.
+

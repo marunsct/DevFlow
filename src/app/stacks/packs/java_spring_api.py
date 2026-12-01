@@ -162,6 +162,15 @@ ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 #: (`app.stacks.known_errors`). Measured on one run: a controller test imported `org.springframework.boot.test.mock.bean.
 #: MockBean`, a package that does not exist, and the first fix left it so.
 SPRING_KNOWN_ERRORS = {
+    # LF.1892, measured on one Java run: a `@Configuration` class took through its constructor a bean it declared
+    # itself; the service stopped at start through two sprint attempts, with no test able to reach it.
+    "beans in the application context form a cycle": (
+        "A bean needs itself, directly or through another, so none of them can be built. A `@Configuration` class must "
+        "not take, through its constructor or an `@Autowired` field, a bean that the same class declares with `@Bean`: "
+        "remove that constructor or field and take the dependency as a parameter of the `@Bean` method that uses it. "
+        "For a cycle across classes, move one bean out of it or pass it as such a parameter. Do not turn circular "
+        "references on."
+    ),
     # Measured on one run: the stack was chosen as "SQLite via H2's SQLite compatibility mode" - H2 has no such mode -
     # and the SQLite advice (WAL, a busy timeout) went into H2's URL; the service exited at start for two attempts.
     "Unsupported connection setting": (

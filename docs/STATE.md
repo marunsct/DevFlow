@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-01 10:00 JST (written by `loop.sh state`). Harness ee785fb4 committed; 18602eb1 deployed (not the same).
-**Live, and stopped in the last day:** run-9e390449 running at acceptance_author_5; run-6c9e6cb5 running at acceptance_review_2
-**Last scored:** run-931c0a87 fullstack-bookmarks 8/8 (completed, handoff 0.857; scored 12-01 10:00 JST); run-807c1f0a textkit-lib 8/8 (completed, 27 active min, handoff 1.0; scored 12-01 08:41 JST); run-1f2ae82c wordstats-cli 8/8 (completed, 77 active min, handoff 1.0; scored 12-01 08:12 JST).
+**As of:** 12-01 11:53 JST (written by `loop.sh state`). Harness b5048a8e committed; 18602eb1 deployed (not the same).
+**Live, and stopped in the last day:** run-9e390449 running at defect_fix_1_1
+**Last scored:** run-6c9e6cb5 tasks-api 10/10 (completed, handoff 1.0; scored 12-01 11:52 JST); run-931c0a87 fullstack-bookmarks 8/8 (completed, 105 active min, handoff 0.857; scored 12-01 10:00 JST); run-807c1f0a textkit-lib 8/8 (completed, 27 active min, handoff 1.0; scored 12-01 08:41 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,10 +16,10 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Phase | **Measure batch, frozen at 18602eb** (owner 11-30, `docs/owner-decisions.md`): 2 runs for each of 14 small-brief families (28), no deploys into them; faults are filed unless they change a result. Learning runs resume after it. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | 18602eb deployed 11-30 21:02 JST: LF.1503-1863 (details `docs/archive/plans/fix-log.md`), also into the owner's run-9e390449 at the owner's request. **Frozen for the Measure batch: no `src/` changes deployed.** C# and Hono packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
-| Runs | Batch, round 1 (table in `reports/audits/2026-11-30-measure-batch.md`): 13 of 14 scored; 12 passed all hidden tests, notes-api (Python) 4/9; fullstack-bookmarks 8/8, 7/7. Live: `M tasks-api 1` (08:41) and the owner's medium run-9e390449, whose review gate I answered 10:00 (changes to sprint 3's tests; owner 12-01: I answer medium-brief gates). run-970c2cb6 (inkling) stays paused. The host ran out of memory 11-30 09:51; check `free -g` before heavy work. |
+| Runs | Batch (table in `reports/audits/2026-11-30-measure-batch.md`). Round 1 done: 13 of 14 passed all hidden tests (notes-api in Python 4/9); verdicts 11 right, 2 partly, 1 wrong. Round 2 started 11:59 with `M web-todo-react 2`. Also live: the owner's medium run-9e390449 in sprint 3 (I answer its review gates, owner 12-01; sprint 3's suite approved 10:53 over four false findings, fixed as LF.1891, committed, not deployed). run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 23,888 passed on 18602eb (11-30), SUITE_WORKERS=2. Docker's disk was 99% full 11-29 19:06; build cache and old workspaces' caches cleared. |
+| Suites | both green at 23,948 passed on b5048a8e (12-01, LF.1876-1891 committed, not deployed), SUITE_WORKERS=2. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

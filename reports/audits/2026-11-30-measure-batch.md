@@ -6,7 +6,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 | Family | Run 1 | Run 2 |
 |---|---|---|
-| web-todo-react | 10/10, 6/6, delivered with cuts | |
+| web-todo-react | 10/10, 6/6, delivered with cuts | running |
 | notes-api | 4/9, 3/8, not deliverable | |
 | notes-api-csharp | 9/9, 8/8, delivered | |
 | notes-api-go | 9/9, 8/8, delivered | |
@@ -19,7 +19,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | wordstats-cli | 8/8, 6/6, known defects | |
 | textkit-lib | 8/8, 6/7, delivered | |
 | fullstack-bookmarks | 8/8, 7/7, delivered | |
-| tasks-api | running | |
+| tasks-api | 10/10, 7/7, delivered | |
 
 ## Runs
 
@@ -38,6 +38,12 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M wordstats-cli 1 | run-1f2ae82c-23af-491a-9acc-6212725c4502 | 8/8 | 6/6 | delivered with known defects | partly: the defects named do not show in the hidden tests | 83 |
 | M textkit-lib 1 | run-807c1f0a-e319-4737-8020-23811df0c398 | 8/8 | 6/7 | delivered | no: one edge lost silently | 30 |
 | M fullstack-bookmarks 1 | run-931c0a87-ec7e-4950-8a5a-3f65706a9e03 | 8/8 | 7/7 | delivered | yes | 105 |
+| M tasks-api 1 | run-6c9e6cb5-72b3-4910-b809-e949b8d57aae | 10/10 | 7/7 | delivered | yes | 181 |
+
+## Round 1 (11-30 21:02 to 12-01 11:42 JST)
+
+14 runs. All hidden tests passed on 13 (notes-api in Python: 4/9). All hidden tests and all brief edges on 12.
+Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (textkit-lib).
 
 ## Faults filed for the Fix batch
 

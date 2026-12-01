@@ -111,3 +111,7 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   the harness told the fixers startup was not the fault. Result-changing harness fault, fixed as LF.1893, not
   deployed.
 
+- M notes-api-php 2, 19:43 (result at risk): the suite fell from 18/18 criteria (19:33) to 0 tests. The re-planned
+  sprint's work order ("Fix Service.php to handle all exceptions", commit ec298ea) rewrote a service that passed the
+  whole suite, with only unit tests failing, and the product stopped starting. Candidate for the Fix batch: a re-plan
+  made on a green suite may change the failing unit tests and the named gap only, and is undone when the suite falls.

@@ -15,11 +15,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Learning runs resume (12-02): audit, fix in general, fail-on-old test, both suites, commit, push, deploy at run boundaries; the Fix batch candidates are listed in the batch report. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | c44e388 deployed 12-02 about 03:00 JST: LF.1503-1893 (details `docs/archive/plans/fix-log.md`); java-spring-api and python-http-api packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
+| Harness | 74fc738 deployed 12-02: LF.1503-1902 (details `docs/archive/plans/fix-log.md`): a limit the growing suite spends is the suite's to repair (LF.1894-1897); a product that stops starting is put back at once, re-plans on a green suite are bounded, tests for a deliberate change are added not rewritten (LF.1900-1902). LF.1593 step-sized reasoning budget on. |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 23,955 passed on the deployed code (12-01), SUITE_WORKERS=2. |
+| Suites | both green at 23,989 passed on 74fc738 (12-02), SUITE_WORKERS=2. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

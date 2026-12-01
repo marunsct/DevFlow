@@ -7,8 +7,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | Family | Run 1 | Run 2 |
 |---|---|---|
 | web-todo-react | 10/10, 6/6, delivered with cuts | 10/10, 6/6, delivered |
-| notes-api | 4/9, 3/8, not deliverable | running |
-| notes-api-csharp | 9/9, 8/8, delivered | |
+| notes-api | 4/9, 3/8, not deliverable | 9/9, 8/8, delivered |
+| notes-api-csharp | 9/9, 8/8, delivered | running |
 | notes-api-go | 9/9, 8/8, delivered | |
 | notes-api-hono | 9/9, 8/8, delivered | |
 | notes-api-java | 9/9, 8/8, known defects | |
@@ -40,6 +40,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M fullstack-bookmarks 1 | run-931c0a87-ec7e-4950-8a5a-3f65706a9e03 | 8/8 | 7/7 | delivered | yes | 105 |
 | M tasks-api 1 | run-6c9e6cb5-72b3-4910-b809-e949b8d57aae | 10/10 | 7/7 | delivered | yes | 181 |
 | M web-todo-react 2 | run-964274a5-4d7a-425c-a30e-cf5bd2945af2 | 10/10 | 6/6 | delivered | yes | 64 |
+| M notes-api 2 | run-6cc1813c-142b-4e82-b4d1-4f7ff43e8704 | 9/9 | 8/8 | delivered | yes | 62 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

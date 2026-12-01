@@ -9,9 +9,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 | web-todo-react | 10/10, 6/6, delivered with cuts | 10/10, 6/6, delivered |
 | notes-api | 4/9, 3/8, not deliverable | 9/9, 8/8, delivered |
 | notes-api-csharp | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
-| notes-api-go | 9/9, 8/8, delivered | running |
+| notes-api-go | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-hono | 9/9, 8/8, delivered | running |
-| notes-api-java | 9/9, 8/8, known defects | |
+| notes-api-java | 9/9, 8/8, known defects | running |
 | notes-api-js | 9/9, 8/8, delivered | |
 | notes-api-php | 9/9, 8/8, delivered | |
 | notes-api-ruby | 9/9, 8/8, delivered | |
@@ -42,6 +42,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M web-todo-react 2 | run-964274a5-4d7a-425c-a30e-cf5bd2945af2 | 10/10 | 6/6 | delivered | yes | 64 |
 | M notes-api 2 | run-6cc1813c-142b-4e82-b4d1-4f7ff43e8704 | 9/9 | 8/8 | delivered | yes | 62 |
 | M notes-api-csharp 2 | run-3206f804-653a-4cb4-aae3-67ec972ae8df | 9/9 | 8/8 | delivered | yes (2 unit tests ship failing; no review read the code) | 106 |
+| M notes-api-go 2 | run-8ff0ce69-b583-455e-9c3f-21285d3a7989 | 9/9 | 8/8 | delivered | yes (1 unit test set aside) | 53 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

@@ -71,3 +71,8 @@ batch run. Decision: `docs/owner-decisions.md`.
   sprint's tests runs that sprint's files only.
 - M tasks-api 1: every route handler used `next(get_db())`, which closed the connection at once; 18 tests answered
   500 until a fix round repaired it (about 5 minutes).
+- Medium run, 12-01 10:40: the second escalation's four blocking findings were false (the check read ids from records
+  a helper had sent as never given; fourteen in all in the file). I approved the suite with that reason (operator
+  login). Fixed as LF.1891, committed, not deployed.
+- Review record: a run's review list names the run's assigned reviewer (`admin` on the owner's run) for decisions
+  another user made; the audit log names the real actor. Candidate for the Fix batch: record who decided.

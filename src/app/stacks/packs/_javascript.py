@@ -1939,25 +1939,32 @@ def expects_what_it_never_gave(text: str) -> list[tuple[int, str, str]]:
     every round of three sprints failed it, and the criterion was deferred.
     """
     starts = [match.start() for match in _A_TEST.finditer(text)]
-    makers = set()
+    makers, givers = set(), set()
     helpers = list(_A_HELPER.finditer(text))
     bounds = sorted({*starts, *(match.start() for match in helpers), len(text)})
     for match in helpers:
         name = match.group(1) or match.group(2)
         body = text[match.end():next(at for at in bounds if at > match.start())]
-        if name and _MADE_AT_RUN_TIME.search(body[:400]):
+        # A helper that sends what it is given or makes (a request, a field filled) gives it, and what it hands back
+        # is the product's. Measured on one run: `createTask` titled a record from the clock, posted it and returned
+        # the answer, and fourteen reads of `made.body.id` were findings that kept a locked suite open.
+        if name and _GIVEN_IN_ITS_MAKING.search(body):
+            givers.add(name)
+        elif name and _MADE_AT_RUN_TIME.search(body[:400]):
             makers.add(name)
     made_by = re.compile(
         _MADE_AT_RUN_TIME.pattern
         + "".join(rf"|\b{re.escape(name)}\s*\(" for name in sorted(makers))
     )
+    given_by = re.compile("|".join(
+        [_GIVEN_IN_ITS_MAKING.pattern, *(rf"\b{re.escape(name)}\s*\(" for name in sorted(givers))]))
     found = []
     for begin, end in zip(starts, starts[1:] + [len(text)]):
         body = text[begin:end]
         title = re.match(r"""test\s*\(\s*(['"`])(.*?)\1""", body)
         for binding in _A_BINDING.finditer(body):
             value, made = binding.group(1), binding.group(2)
-            if not made_by.search(made) or _GIVEN_IN_ITS_MAKING.search(made):
+            if not made_by.search(made) or given_by.search(made):
                 continue
             uses = [use for use in re.finditer(rf"\b{re.escape(value)}\b", body) if use.start() >= binding.end()]
             looked = [use for use in uses if _LOOKED_FOR.search(body[max(0, use.start() - 120):use.start()])]

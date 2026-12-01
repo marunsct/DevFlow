@@ -11,8 +11,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-csharp | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-go | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-hono | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
-| notes-api-java | 9/9, 8/8, known defects | failed (service never started) |
-| notes-api-js | 9/9, 8/8, delivered | finished, scoring |
+| notes-api-java | 9/9, 8/8, known defects | 0/9, 0/8, failed |
+| notes-api-js | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-php | 9/9, 8/8, delivered | running |
 | notes-api-ruby | 9/9, 8/8, delivered | running |
 | notes-api-rust | 9/9, 8/8, delivered | |
@@ -44,6 +44,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-csharp 2 | run-3206f804-653a-4cb4-aae3-67ec972ae8df | 9/9 | 8/8 | delivered | yes (2 unit tests ship failing; no review read the code) | 106 |
 | M notes-api-go 2 | run-8ff0ce69-b583-455e-9c3f-21285d3a7989 | 9/9 | 8/8 | delivered | yes (1 unit test set aside) | 53 |
 | M notes-api-hono 2 | run-f7120b48-e91f-41fc-a70d-bd6dd66a008e | 9/9 | 8/8 | delivered | yes (suite strength weak: 0.25) | 64 |
+| M notes-api-java 2 | run-c110394b-bb57-4ab0-be6d-bd6351b64a52 | 0/9 | 0/8 | run failed | yes (the service never started) | 115 |
+| M notes-api-js 2 | run-23ef5682-4de5-4eb2-87eb-4ee78bbed7c7 | 9/9 | 8/8 | delivered | yes (suite strength weak: 0.42) | 51 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

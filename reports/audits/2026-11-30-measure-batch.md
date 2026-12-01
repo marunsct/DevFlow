@@ -10,9 +10,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api | 4/9, 3/8, not deliverable | 9/9, 8/8, delivered |
 | notes-api-csharp | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-go | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
-| notes-api-hono | 9/9, 8/8, delivered | running |
+| notes-api-hono | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-java | 9/9, 8/8, known defects | running |
-| notes-api-js | 9/9, 8/8, delivered | |
+| notes-api-js | 9/9, 8/8, delivered | running |
 | notes-api-php | 9/9, 8/8, delivered | |
 | notes-api-ruby | 9/9, 8/8, delivered | |
 | notes-api-rust | 9/9, 8/8, delivered | |
@@ -43,6 +43,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api 2 | run-6cc1813c-142b-4e82-b4d1-4f7ff43e8704 | 9/9 | 8/8 | delivered | yes | 62 |
 | M notes-api-csharp 2 | run-3206f804-653a-4cb4-aae3-67ec972ae8df | 9/9 | 8/8 | delivered | yes (2 unit tests ship failing; no review read the code) | 106 |
 | M notes-api-go 2 | run-8ff0ce69-b583-455e-9c3f-21285d3a7989 | 9/9 | 8/8 | delivered | yes (1 unit test set aside) | 53 |
+| M notes-api-hono 2 | run-f7120b48-e91f-41fc-a70d-bd6dd66a008e | 9/9 | 8/8 | delivered | yes (suite strength weak: 0.25) | 64 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

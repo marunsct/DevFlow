@@ -8,7 +8,10 @@ each of those forms; for each route with one parameter, each of those ids. Its i
 leniency cannot make it red:
 
 - the product never answers 5xx (or nothing);
-- a refused create stores nothing: the contract's list route counts the same records after it as before;
+- a body that cannot be parsed, sent to each write after its example made a record, is refused with a 4xx (LF.1906);
+- a refused create stores, changes and loses nothing: the contract's list route reads the same records, by count and
+  by content, after it as before (LF.1907; measured: a service answered a body it could not parse with a refusal
+  and then listed fewer records than before, and no probe sent such a body or compared more than a count);
 - a refused update changes nothing: the record read back is the same as before it;
 - a create read back by its id holds each text field as it was sent, a very long one or one in several scripts too.
 
@@ -89,8 +92,12 @@ def _a_case(number: int, check: Any, what: str, **fields: Any) -> dict[str, Any]
         "id": f"edge {number}: {check.method} {check.path} {what}", "method": check.method, "shown": check.path,
         "path": check.path, "what": what, "made_through": "", "id_value": "", "before": "", "after": "",
         "parameter": "id", "bodies": [], "example": None, "send": None, "has_body": False, "list": "", "read": False,
-        "round_trip": {}, "get_before": "", "get_after": "", **fields,
+        "round_trip": {}, "get_before": "", "get_after": "", "unparsable": False, **fields,
     }
+
+
+#: How a case sent a body no parser can read is named, in its test's title and in the defect.
+UNPARSABLE = "with a body that cannot be parsed"
 
 
 def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
@@ -127,6 +134,11 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
         a_create = not at and check.path.rstrip("/") in creates
         got = read_at.get(check.path.rstrip("/")) if a_create else None
         back = {"get_before": got[0], "get_after": got[1]} if got else {}
+        listed = check.path.rstrip("/") if a_create and check.path.rstrip("/") in lists else ""
+        # First of the write's forms, so the cap never drops it: its example sent first makes a record the refusal
+        # could lose, and the list (a create) or the record (an update) is read before and after.
+        cases.append(_a_case(len(cases) + 1, check, UNPARSABLE, example=examples[0] if examples else None,
+                             send=ic.A_BODY_NOTHING_CAN_PARSE, has_body=True, unparsable=True, list=listed, **at))
         if a_create and got and examples:
             texts = {k: v for k, v in examples[0].items() if isinstance(v, str)}
             cases.append(_a_case(len(cases) + 1, check, "with its example body", send=examples[0], has_body=True,
@@ -142,8 +154,7 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
                     sent[name] = value
                 kept = {name: value} if a_create and got and form in ("long", "scripts") else {}
                 cases.append(_a_case(len(cases) + 1, check, f"with `{name}` {said}", example=example, send=sent,
-                                     has_body=True, list=check.path.rstrip("/") if a_create and check.path.rstrip("/")
-                                     in lists else "", round_trip=kept, **(back if kept else {}), **at))
+                                     has_body=True, list=listed, round_trip=kept, **(back if kept else {}), **at))
     for check in lines:
         parameter = _one_parameter(check.path)
         if check.method not in ("GET", "PUT", "PATCH", "DELETE") or parameter is None or (check.method, check.path) in seen:
@@ -193,16 +204,17 @@ def _id_of(found, name):
     return None if value is None else str(value)
 
 
-def _count(base_url, path, extra):
+def _listed(base_url, path, extra):
+    """The records the list reads, each as sorted JSON and in sorted order; None when it cannot be read."""
     status, raw = _ask(base_url, "GET", path, None, extra, False)
     if not 200 <= status < 300:
         return None
     found = _json(raw)
-    if isinstance(found, list):
-        return len(found)
     if isinstance(found, dict):
-        return next((len(v) for v in found.values() if isinstance(v, list)), None)
-    return None
+        found = next((v for v in found.values() if isinstance(v, list)), None)
+    if not isinstance(found, list):
+        return None
+    return sorted(json.dumps(item, sort_keys=True) for item in found)
 
 
 def _at(before, after, value):
@@ -231,7 +243,7 @@ def test_edge(case, base_url):
             pytest.skip(%r)
         if plain >= 400 or plain == 0:
             pytest.skip(%r)
-    before = _count(base_url, case["list"], extra) if case["list"] else None
+    before = _listed(base_url, case["list"], extra) if case["list"] else None
     held = _ask(base_url, "GET", path, None, extra, False) if case["read"] else None
     status, raw = _ask(base_url, case["method"], path, case["send"], extra, case["has_body"])
     if status in (401, 403):
@@ -239,9 +251,12 @@ def test_edge(case, base_url):
     found = {"status": status, "said": " ".join((raw or b"").decode("utf-8", "replace")[:200].split())}
     if status == 0 or status >= 500:
         found["kind"] = "server_error"
-    elif 400 <= status < 500 and before is not None and (after := _count(base_url, case["list"], extra)) is not None \\
+    elif case["unparsable"] and 200 <= status < 300:
+        found["kind"] = "accepted_unparsable"
+    elif 400 <= status < 500 and before is not None and (after := _listed(base_url, case["list"], extra)) is not None \\
             and after != before:
-        found.update(kind="stored_on_refusal", before=before, after=after)
+        found.update(kind="stored_on_refusal" if len(after) != len(before) else "changed_on_refusal",
+                     before=len(before), after=len(after), listed=True)
     elif 400 <= status < 500 and held is not None and 200 <= held[0] < 300 \\
             and _json(_ask(base_url, "GET", path, None, extra, False)[1]) != _json(held[1]):
         found["kind"] = "changed_on_refusal"
@@ -285,19 +300,23 @@ async function ask(request, method, path, body, headers, hasBody) {
   const options = { method, headers: { ...headers }, failOnStatusCode: false };
   if (hasBody) {
     options.headers['content-type'] = 'application/json';
-    options.data = Buffer.from(JSON.stringify(body));
+    options.data = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
   }
   const answer = await request.fetch(path, options).catch(() => null);
   if (!answer) return { status: 0, text: '' };
   return { status: answer.status(), text: await answer.text().catch(() => '') };
 }
-async function count(request, path, headers) {
+function canonical(value) {
+  return JSON.stringify(value, (key, v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v));
+}
+async function listed(request, path, headers) {
   const got = await ask(request, 'GET', path, null, headers, false);
   if (got.status < 200 || got.status >= 300) return null;
   const found = parsed(got.text);
-  if (Array.isArray(found)) return found.length;
-  const list = found && typeof found === 'object' ? Object.values(found).find(Array.isArray) : undefined;
-  return list ? list.length : null;
+  const list = Array.isArray(found) ? found
+    : (found && typeof found === 'object' ? Object.values(found).find(Array.isArray) : undefined);
+  return list ? list.map(canonical).sort() : null;
 }
 function at(before, after, value) { return before + encodeURIComponent(String(value)) + after; }
 """
@@ -321,16 +340,21 @@ _JS_TEST = """test(%s, async ({ request }) => {
     test.skip([401, 403].includes(plain.status), %s);
     test.skip(plain.status >= 400 || plain.status === 0, %s);
   }
-  const before = c.list ? await count(request, c.list, headers) : null;
+  const before = c.list ? await listed(request, c.list, headers) : null;
   const held = c.read ? await ask(request, 'GET', path, null, headers, false) : null;
   const got = await ask(request, c.method, path, c.send, headers, c.has_body);
   test.skip([401, 403].includes(got.status), %s);
   const found = { status: got.status, said: got.text.slice(0, 200).replace(/\\s+/g, ' ') };
   if (got.status === 0 || got.status >= 500) {
     found.kind = 'server_error';
+  } else if (c.unparsable && got.status >= 200 && got.status < 300) {
+    found.kind = 'accepted_unparsable';
   } else if (got.status >= 400 && got.status < 500 && before !== null) {
-    const after = await count(request, c.list, headers);
-    if (after !== null && after !== before) Object.assign(found, { kind: 'stored_on_refusal', before, after });
+    const after = await listed(request, c.list, headers);
+    if (after !== null && JSON.stringify(after) !== JSON.stringify(before)) {
+      Object.assign(found, { kind: after.length !== before.length ? 'stored_on_refusal' : 'changed_on_refusal',
+                             before: before.length, after: after.length, listed: true });
+    }
   } else if (got.status >= 400 && got.status < 500 && held && held.status >= 200 && held.status < 300) {
     const now = await ask(request, 'GET', path, null, headers, false);
     if (JSON.stringify(parsed(now.text)) !== JSON.stringify(parsed(held.text))) found.kind = 'changed_on_refusal';
@@ -462,8 +486,13 @@ def what_came_back(case: dict[str, Any], found: dict[str, Any]) -> str:
     if kind == "stored_on_refusal":
         return (f"was refused with {status}, yet `GET {case['list']}` then listed {found.get('after')} records where it "
                 f"listed {found.get('before')}")
+    if kind == "changed_on_refusal" and found.get("listed"):
+        return (f"was refused with {status}, yet `GET {case['list']}` then listed its {found.get('after')} records "
+                "with different content")
     if kind == "changed_on_refusal":
         return f"was refused with {status}, yet the record read back afterwards had changed"
+    if kind == "accepted_unparsable":
+        return f"was accepted with {status}{said}, where a body that cannot be parsed is refused with a 4xx"
     if kind == "not_kept":
         return (f"{answered}, and the record read back holds `{found.get('field')}` as "
                 f"{json.dumps(found.get('kept'))} ({found.get('kept_length')} characters) where "
@@ -487,11 +516,12 @@ def edge_description(found: list[tuple[dict[str, Any], dict[str, Any]]]) -> str:
     more = f"; and {len(found) - 8} more" if len(found) > 8 else ""
     return (
         f"{EDGE_CASES_FAILED} {each}{more}.{_A_HUGE_NUMBER if any(IDS[-1] in f"{c.get('shown')} {c.get('what')}" for c, _ in found) else ''}"
-        " A request at the edge of what the contract describes - a field missing, "
+        " A request at the edge of what the contract describes - a body that cannot be parsed; a field missing, "
         "null, empty, only spaces, of the wrong type, very long or in another script; an id that is not a number, "
         "negative, huge or already deleted - is answered with a status under 500, accepted or refused as the "
-        "specification says; a refused write stores and changes nothing; and a record created is read back with "
-        "each text exactly as it was sent."
+        "specification says, and a body that cannot be parsed is always refused with a 4xx; a refused write stores, "
+        "changes and loses nothing - every record reads back as it was before it; and a record created is read back "
+        "with each text exactly as it was sent."
     )
 
 

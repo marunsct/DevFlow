@@ -210,7 +210,9 @@ def _reporting(failed: bool):
     def report(project, name, probe, web, run, compiled_by="checks", bodies=None):
         probe[compiled_by](web)
         found = json.dumps({"kind": "server_error", "status": 500, "said": "Traceback"})
-        test = SimpleNamespace(name="test_edge[edge 1: GET /notes/{noteId} at id `not-a-number`]",
+        number = next(n for n, case in enumerate(web, start=1)
+                      if case["method"] == "GET" and case["what"] == "at id `not-a-number`")
+        test = SimpleNamespace(name=f"test_edge[edge {number}: GET /notes/{{noteId}} at id `not-a-number`]",
                                outcome="failed" if failed else "passed",
                                message=f"AssertionError: {ep.MARKER} {found}" if failed else "")
         return SimpleNamespace(found=True, tests=[test])

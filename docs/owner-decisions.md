@@ -86,6 +86,15 @@ filed for a Fix batch. Judged by hidden tests, the brief's edges and whether eac
 correctly, small briefs are a release candidate; medium briefs then get their own effort, starting with the reading
 limits. The owner also had the fixes deployed once into their live medium run before the freeze.
 
+## Medium-brief review gates (owner, 2026-12-01 about 10:00 JST)
+
+"When testing medium brief in future, if it is waiting for human review, provide the appropriate review; don't keep it
+waiting for my decision." The agent reads the open findings and the files they name, then approves or requests changes
+on the merits with the operator login, and reports the decision. This replaces "escalation gates are the owner's
+decision" for medium-brief test runs only. At the same time the owner accepted keeping the Measure batch of 11-30
+frozen: both rounds finish on `18602eb`, the committed fixes (LF.1876-1886) are applied afterwards and only the
+families that failed or got a wrong verdict are run again.
+
 ## Earlier decisions still shaping the loop (pointers)
 
 - **Measure/Fix:** a Measure batch runs on one frozen harness, two runs per family, scored by hidden tests only; bugs found are filed for the Fix batch (owner 2026-10-21; AGENTS.md).

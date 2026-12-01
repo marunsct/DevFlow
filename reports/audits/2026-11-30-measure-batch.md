@@ -6,8 +6,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 
 | Family | Run 1 | Run 2 |
 |---|---|---|
-| web-todo-react | 10/10, 6/6, delivered with cuts | running |
-| notes-api | 4/9, 3/8, not deliverable | |
+| web-todo-react | 10/10, 6/6, delivered with cuts | 10/10, 6/6, delivered |
+| notes-api | 4/9, 3/8, not deliverable | running |
 | notes-api-csharp | 9/9, 8/8, delivered | |
 | notes-api-go | 9/9, 8/8, delivered | |
 | notes-api-hono | 9/9, 8/8, delivered | |
@@ -39,6 +39,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M textkit-lib 1 | run-807c1f0a-e319-4737-8020-23811df0c398 | 8/8 | 6/7 | delivered | no: one edge lost silently | 30 |
 | M fullstack-bookmarks 1 | run-931c0a87-ec7e-4950-8a5a-3f65706a9e03 | 8/8 | 7/7 | delivered | yes | 105 |
 | M tasks-api 1 | run-6c9e6cb5-72b3-4910-b809-e949b8d57aae | 10/10 | 7/7 | delivered | yes | 181 |
+| M web-todo-react 2 | run-964274a5-4d7a-425c-a30e-cf5bd2945af2 | 10/10 | 6/6 | delivered | yes | 64 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 
@@ -89,3 +90,7 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   of logins were left. I approved this suite at 10:53 without checking it against the other files. Fix batch: an
   earlier sprint's test that passed and fails once new tests are locked is a suite fault to raise before the product
   is blamed; a shared rate limit is spent across files.
+- Medium run, 12-01 13:03 (result-changing): it failed - `technical_lead` ran 160 steps without finishing. Its
+  request was 168,846 characters against a target of 77,271, so after each summary its memory held about 19,000; it
+  read files again and never answered. Resumed once at 13:08 (a fresh conversation). Fix batch: a stage whose fixed
+  request leaves too little memory to work in should be split or given a smaller request, not left to loop.

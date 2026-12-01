@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-01 18:45 JST (written by `loop.sh state`). Harness 058165ed committed; 18602eb1 deployed (not the same).
-**Live, and stopped in the last day:** run-6cc14e97 running at principal_architect; run-c054b081 running at architecture_review; run-c110394b failed at failed; run-9e390449 failed at failed
-**Last scored:** run-c110394b notes-api-java 0/9 (failed, handoff 0.143; scored 12-01 18:45 JST); run-23ef5682 notes-api-js 9/9 (completed, 51 active min, handoff 1.0; scored 12-01 18:42 JST); run-f7120b48 notes-api-hono 9/9 (completed, 64 active min, handoff 1.0; scored 12-01 17:37 JST).
+**As of:** 12-01 20:52 JST (written by `loop.sh state`). Harness 5f8140b2 committed; 18602eb1 deployed (not the same).
+**Live, and stopped in the last day:** run-af3a5d88 running at product_manager; run-c054b081 running at test_and_triage; run-c110394b failed at failed; run-9e390449 failed at failed
+**Last scored:** run-6cc14e97 notes-api-php 9/9 (completed, handoff 1.0; scored 12-01 20:52 JST); run-c110394b notes-api-java 0/9 (failed, handoff 0.143; scored 12-01 18:45 JST); run-23ef5682 notes-api-js 9/9 (completed, 51 active min, handoff 1.0; scored 12-01 18:42 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Phase | **Measure batch, frozen at 18602eb** (owner 11-30, `docs/owner-decisions.md`): 2 runs for each of 14 small-brief families (28), no deploys into them; faults are filed unless they change a result. Learning runs resume after it. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | 18602eb deployed 11-30 21:02 JST: LF.1503-1863 (details `docs/archive/plans/fix-log.md`), also into the owner's run-9e390449 at the owner's request. **Frozen for the Measure batch: no `src/` changes deployed.** C# and Hono packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
-| Runs | Batch (table in `reports/audits/2026-11-30-measure-batch.md`). Round 1: 13 of 14 passed all hidden tests (notes-api in Python 4/9); verdicts 11 right, 2 partly, 1 wrong. Round 2: 7 of 14 scored, 6 delivered with all hidden tests; java 0/9, run failed (service never started: LF.1892, LF.1893); `M notes-api-php 2` and `M notes-api-ruby 2` live since 18:38. Owner's medium run-9e390449 ended failed 15:28 in sprint 3, 4/17 criteria (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
+| Runs | Batch (table in `reports/audits/2026-11-30-measure-batch.md`). Round 1: 13 of 14 passed all hidden tests (notes-api in Python 4/9); verdicts 11 right, 2 partly, 1 wrong. Round 2: 8 of 14 scored, 7 delivered with all hidden tests; java 0/9, run failed (service never started: LF.1892, LF.1893); `M notes-api-ruby 2` and `M notes-api-rust 2` (20:52) live. Owner's medium run-9e390449 ended failed 15:28 in sprint 3, 4/17 criteria (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
 | Suites | both green at 23,955 passed (12-01, LF.1876-1893 committed, not deployed), SUITE_WORKERS=2. |

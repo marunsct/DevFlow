@@ -13,9 +13,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-hono | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-java | 9/9, 8/8, known defects | 0/9, 0/8, failed |
 | notes-api-js | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
-| notes-api-php | 9/9, 8/8, delivered | running |
+| notes-api-php | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-ruby | 9/9, 8/8, delivered | running |
-| notes-api-rust | 9/9, 8/8, delivered | |
+| notes-api-rust | 9/9, 8/8, delivered | running |
 | wordstats-cli | 8/8, 6/6, known defects | |
 | textkit-lib | 8/8, 6/7, delivered | |
 | fullstack-bookmarks | 8/8, 7/7, delivered | |
@@ -46,6 +46,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-hono 2 | run-f7120b48-e91f-41fc-a70d-bd6dd66a008e | 9/9 | 8/8 | delivered | yes (suite strength weak: 0.25) | 64 |
 | M notes-api-java 2 | run-c110394b-bb57-4ab0-be6d-bd6351b64a52 | 0/9 | 0/8 | run failed | yes (the service never started) | 115 |
 | M notes-api-js 2 | run-23ef5682-4de5-4eb2-87eb-4ee78bbed7c7 | 9/9 | 8/8 | delivered | yes (suite strength weak: 0.42) | 51 |
+| M notes-api-php 2 | run-6cc14e97-a726-4d1e-b37c-97cf2a4ceee8 | 9/9 | 8/8 | delivered | yes (2 unit tests set aside) | 127 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

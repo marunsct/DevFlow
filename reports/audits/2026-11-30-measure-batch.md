@@ -9,7 +9,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | web-todo-react | 10/10, 6/6, delivered with cuts | 10/10, 6/6, delivered |
 | notes-api | 4/9, 3/8, not deliverable | 9/9, 8/8, delivered |
 | notes-api-csharp | 9/9, 8/8, delivered | running |
-| notes-api-go | 9/9, 8/8, delivered | |
+| notes-api-go | 9/9, 8/8, delivered | running |
 | notes-api-hono | 9/9, 8/8, delivered | |
 | notes-api-java | 9/9, 8/8, known defects | |
 | notes-api-js | 9/9, 8/8, delivered | |
@@ -95,3 +95,5 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   request was 168,846 characters against a target of 77,271, so after each summary its memory held about 19,000; it
   read files again and never answered. Resumed once at 13:08 (a fresh conversation). Fix batch: a stage whose fixed
   request leaves too little memory to work in should be split or given a smaller request, not left to loop.
+- Medium run ended failed 12-01 15:28 (sprint 3 past its time budget; 4 of 17 criteria proven):
+  `reports/product-reviews/2026-12-01-medium-run.md`.

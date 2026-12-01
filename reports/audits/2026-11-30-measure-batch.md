@@ -16,8 +16,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-php | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-ruby | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-rust | 9/9, 8/8, delivered | running |
-| wordstats-cli | 8/8, 6/6, known defects | running |
-| textkit-lib | 8/8, 6/7, delivered | |
+| wordstats-cli | 8/8, 6/6, known defects | 8/8, 6/6, delivered |
+| textkit-lib | 8/8, 6/7, delivered | running |
 | fullstack-bookmarks | 8/8, 7/7, delivered | |
 | tasks-api | 10/10, 7/7, delivered | |
 
@@ -48,6 +48,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-js 2 | run-23ef5682-4de5-4eb2-87eb-4ee78bbed7c7 | 9/9 | 8/8 | delivered | yes (suite strength weak: 0.42) | 51 |
 | M notes-api-php 2 | run-6cc14e97-a726-4d1e-b37c-97cf2a4ceee8 | 9/9 | 8/8 | delivered | yes (2 unit tests set aside) | 127 |
 | M notes-api-ruby 2 | run-c054b081-e625-4e19-beeb-cce35870cbae | 9/9 | 8/8 | delivered | yes (accepted at an escalation over unit tests) | 159 |
+| M wordstats-cli 2 | run-4e2c7754-d2e7-476e-ac1f-2471147e0d26 | 8/8 | 6/6 | delivered | yes | 29 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 
@@ -125,3 +126,8 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   unit tests then failed as regressions, and the sprint was planned again. Candidate for the Fix batch: such a request
   adds tests without rewriting the passing ones, and a unit-only failure on a green acceptance suite has a bounded
   cost.
+- M notes-api-rust 2, 21:30-21:55: the manifest pinned `thiserror = "=2.0.17"` against `sqlx 0.9.1`, which needs
+  2.0.18 or later; nothing installed and the offline start then showed only a network error. The fixers were given the
+  resolver's reason and had not changed the pin by 21:55. Candidate: a pin an installer rejects, with the versions
+  that would satisfy it, is changed by the harness itself.
+

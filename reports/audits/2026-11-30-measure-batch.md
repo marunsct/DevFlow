@@ -154,5 +154,5 @@ re-run after the deploy: notes-api, notes-api-java (failed) and textkit-lib (the
 |---|---|---|---|---|
 | R notes-api 1 | 9/9 | 8/8 | delivered | 81 |
 | R notes-api-java 1 | live | | | |
-| R textkit-lib 1 | live (04:38) | | | |
+| R textkit-lib 1 | 8/8 | 7/7 | delivered | 12 |
 

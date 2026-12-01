@@ -5,15 +5,15 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-02 04:39 JST (written by `loop.sh state`). Harness 168ae94f committed; c44e3887 deployed (not the same).
-**Live, and stopped in the last day:** run-f28c47aa running at tools_models; run-b488a565 running at milestone_review; run-c110394b failed at failed; run-9e390449 failed at failed
-**Last scored:** run-bcbc3874 notes-api 9/9 (completed, handoff 1.0; scored 12-02 04:39 JST); run-14e20a02 tasks-api 10/10 (completed, 217 active min, handoff 1.0; scored 12-02 02:52 JST); run-9fafaec5 fullstack-bookmarks 8/8 (completed, 55 active min, handoff 1.0; scored 12-01 23:12 JST).
+**As of:** 12-02 04:53 JST (written by `loop.sh state`). Harness 8f7e25d6 committed; c44e3887 deployed (not the same).
+**Live, and stopped in the last day:** run-b488a565 running at specialist_testing_2; run-c110394b failed at failed; run-9e390449 failed at failed
+**Last scored:** run-f28c47aa textkit-lib 8/8 (completed, handoff 1.0; scored 12-02 04:53 JST); run-bcbc3874 notes-api 9/9 (completed, 81 active min, handoff 1.0; scored 12-02 04:39 JST); run-14e20a02 tasks-api 10/10 (completed, 217 active min, handoff 1.0; scored 12-02 02:52 JST).
 <!-- /state:generated -->
 
 ## Live now
 | | |
 |---|---|
-| Phase | Re-runs after the Measure batch on the deployed fixes: notes-api 9/9 delivered; notes-api-java and textkit-lib live; learning runs resume after them. |
+| Phase | Re-runs after the Measure batch on the deployed fixes: notes-api 9/9 and textkit-lib 8/8 delivered; notes-api-java live; learning runs resume after them. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | c44e388 deployed 12-02 about 03:00 JST: LF.1503-1893 (details `docs/archive/plans/fix-log.md`); java-spring-api and python-http-api packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Next: deploy the held fixes, re-run notes-api, notes-api-java, textkit-lib. Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |

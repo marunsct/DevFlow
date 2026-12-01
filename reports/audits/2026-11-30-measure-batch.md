@@ -148,3 +148,11 @@ re-run after the deploy: notes-api, notes-api-java (failed) and textkit-lib (the
   resolver's reason and had not changed the pin by 21:55. Candidate: a pin an installer rejects, with the versions
   that would satisfy it, is changed by the harness itself.
 
+## Re-runs on c44e388 (12-02)
+
+| Run | Hidden | Edges | Verdict | Minutes |
+|---|---|---|---|---|
+| R notes-api 1 | 9/9 | 8/8 | delivered | 81 |
+| R notes-api-java 1 | live | | | |
+| R textkit-lib 1 | live (04:38) | | | |
+

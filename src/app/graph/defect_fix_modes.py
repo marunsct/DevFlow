@@ -8,8 +8,10 @@ fix begins and one as it ends:
   (`app.analysis.unit_failure_side`, PA.15) not when the failure is raised in the product's code before any assertion.
 - `MUTATION_TEST_RETENTION` (`app.acceptance.mutation_retention`): the unit tests'
   failures before a mutation finding's fix, so what the fix added can be judged.
+- Always on (`app.tools.added_tests_only`, LF.1902): a mutation finding's fix adds its
+  unit test; a write that rewrites most of an existing unit-test file is refused.
 
-Each is read through its own switch; with both off nothing here registers anything.
+The first two are read through their own switches; the third holds for every mutation finding's fix.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from typing import Any
 
 from app.acceptance import mutation_guided, mutation_retention
 from app.analysis import unit_failure_side
-from app.tools import tests_only_writes
+from app.tools import added_tests_only, tests_only_writes
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,10 @@ def begin(state: Any, config: Any, cycle: Any, defect_index: int, stage_name: st
         root = state["repository"].root_path
         tests_only_writes.release(run_id, stage_name)
         unit_failure_side.release(run_id, stage_name)
+        added_tests_only.release(run_id, stage_name)
+        if mutation_guided.is_a_finding(defect):
+            # LF.1902: a unit test that notices the change is added beside the others, never by rewriting them.
+            added_tests_only.hold(run_id, stage_name)
         if tests_only_writes.enabled() and not mutation_guided.is_a_finding(defect):
             from app.graph import settle_when_green
 
@@ -84,6 +90,7 @@ def end(config: Any, stage_name: str) -> None:
     """Forget the stage's mode: its writes are over."""
     tests_only_writes.release(_run_id(config), stage_name)
     unit_failure_side.release(_run_id(config), stage_name)
+    added_tests_only.release(_run_id(config), stage_name)
 
 
 def briefing(state: Any, config: Any, defect_index: int) -> str:

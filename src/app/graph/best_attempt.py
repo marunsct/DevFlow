@@ -55,6 +55,23 @@ def _passed_now(root: Path) -> int | None:
     return int(result.get("passed") or 0)
 
 
+def _passed_for_a_put_back(root: Path) -> tuple[int | None, bool]:
+    """(the acceptance tests passing now as a put-back counts them, whether the product did not start) (LF.1900).
+
+    `_passed_now` says None for a product its user cannot start: right for the best, which such a product never is,
+    and wrong for a put-back, which then saw nothing measured and did nothing. Measured on one run: a re-planned
+    sprint's work order rewrote a service that passed every criterion, the product stopped starting (no test ran),
+    every measurement after it read None, and the best attempt was not put back for over half an hour, while another
+    run whose product still started (3 of 18) had its best back at once. A product that does not start passes none.
+    """
+    from app.acceptance import suite
+
+    result = suite.last_result(root) or {}
+    if result.get("ran") and str(result.get("problem") or "").startswith(suite.PRODUCT_DID_NOT_START):
+        return 0, True
+    return _passed_now(root), False
+
+
 def _the_suite(root: Path) -> int:
     """How many tests the suite's last run held: a count of passing tests compares only within one suite's size.
 
@@ -74,7 +91,10 @@ def _best(root: Path) -> dict[str, Any]:
     later sprint whose suite holds more tests, a raw count from another suite decided whether to put files back.
     """
     best = _read(root)
-    if best and best.get("tests") and best.get("tests") != _the_suite(root):
+    # A run that reported no test at all - a product that did not start (LF.1900) - is the same suite measuring
+    # nothing, not a suite of another size.
+    size = _the_suite(root)
+    if best and best.get("tests") and size and best.get("tests") != size:
         return {}
     return best
 
@@ -181,7 +201,7 @@ def restore_if_worse(root: str | Path, *, margin: int = MARGIN) -> str:
 
         root = Path(root)
         best = _best(root)
-        now = _passed_now(root)
+        now, did_not_start = _passed_for_a_put_back(root)
         if not best or now is None or int(best.get("passed") or 0) - now < margin:
             return ""
         best_commit = str(best.get("commit") or "")
@@ -201,8 +221,9 @@ def restore_if_worse(root: str | Path, *, margin: int = MARGIN) -> str:
             suite.run(root)
         except Exception as error:  # noqa: BLE001 - the restore stands; the next measurement corrects the record
             degraded("best_attempt.measure_after_restore", error)
-        said = (f"The product passes {now} acceptance tests now and passed {best['passed']} at its best; "
-                f"{len(paths)} file(s) were put back as they were then.")
+        said = (f"The product passes {now} acceptance tests now"
+                + (" (it did not start for the suite)" if did_not_start else "")
+                + f" and passed {best['passed']} at its best; {len(paths)} file(s) were put back as they were then.")
         logger.warning(said)
         return said
     except Exception as error:  # noqa: BLE001 - the sprint is planned again as it would have been

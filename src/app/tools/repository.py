@@ -7219,6 +7219,12 @@ def write_approved_artifact(
     dropped = _tests_a_repair_would_drop(artifact_root, target, content)
     if dropped:
         raise RepositoryToolError(dropped)
+    # A fix asked for a unit test that notices a deliberate change adds it; it does not rewrite the file (LF.1902).
+    from app.tools import added_tests_only
+
+    rewritten = added_tests_only.refusal(artifact_root, target, content)
+    if rewritten is not None:
+        raise RepositoryToolError(rewritten)
     cut_off = _cut_off_at_a_quote(relative_path, content)
     if cut_off is not None:
         raise RepositoryToolError(cut_off)
@@ -8085,6 +8091,11 @@ def delete_approved_artifact(repo_root: str | Path, relative_path: str) -> dict[
     not_its_own = _not_this_stage_s_to_take(root, target, done="deleted")
     if not_its_own is not None:
         raise RepositoryToolError(not_its_own)
+    from app.tools import added_tests_only
+
+    rewritten = added_tests_only.refusal(root, target, None)
+    if rewritten is not None:
+        raise RepositoryToolError(rewritten.replace("Nothing was written.", "Nothing was deleted."))
 
     planned = _the_plan_says_to_delete(root, shown)
     if not planned and _is_the_project_s_own_manifest(root, target):

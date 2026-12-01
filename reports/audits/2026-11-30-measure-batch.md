@@ -19,7 +19,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | wordstats-cli | 8/8, 6/6, known defects | 8/8, 6/6, delivered |
 | textkit-lib | 8/8, 6/7, delivered | 8/8, 7/7, delivered |
 | fullstack-bookmarks | 8/8, 7/7, delivered | 8/8, 7/7, delivered |
-| tasks-api | 10/10, 7/7, delivered | running |
+| tasks-api | 10/10, 7/7, delivered | 10/10, 7/7, delivered |
 
 ## Runs
 
@@ -52,11 +52,25 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M textkit-lib 2 | run-3d7de5c1-52c3-4779-b492-a0cf8fe73c22 | 8/8 | 7/7 | delivered | yes | 13 |
 | M notes-api-rust 2 | run-af3a5d88-ace8-4b26-ab48-d4b368cf57d5 | 9/9 | 8/8 | delivered with known defects | partly: the named compile fault does not show | 127 |
 | M fullstack-bookmarks 2 | run-9fafaec5-10fb-442b-9b2b-e037afb23300 | 8/8 | 7/7 | delivered | yes | 55 |
+| M tasks-api 2 | run-14e20a02-5473-4d8f-b180-cb4579021e52 | 10/10 | 7/7 | delivered | yes (suite strength weak: 0.33) | 217 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 
 14 runs. All hidden tests passed on 13 (notes-api in Python: 4/9). All hidden tests and all brief edges on 12.
 Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (textkit-lib).
+
+## Result: both rounds (28 runs, 11-30 21:02 to 12-02 02:44 JST)
+
+| Measure | Round 1 | Round 2 | Both |
+|---|---|---|---|
+| Runs passing every hidden test | 13 of 14 | 13 of 14 | 26 of 28 |
+| Runs passing every hidden test and brief edge | 12 of 14 | 13 of 14 | 25 of 28 |
+| Verdicts right / partly / wrong | 11 / 2 / 1 | 13 / 1 / 0 | 24 / 3 / 1 |
+| Median minutes (wall) | 79 | 64 | |
+
+The two runs that failed hidden tests: notes-api 1 (4/9, database connection across threads) and notes-api-java 2
+(0/9, the service never started). Both causes have fixes that were not deployed during the batch. The families to
+re-run after the deploy: notes-api, notes-api-java (failed) and textkit-lib (the wrong verdict).
 
 ## Faults filed for the Fix batch
 

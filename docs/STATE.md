@@ -5,18 +5,18 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-01 23:12 JST (written by `loop.sh state`). Harness 50e188c7 committed; 18602eb1 deployed (not the same).
-**Live, and stopped in the last day:** run-14e20a02 running at principal_architect; run-c110394b failed at failed; run-9e390449 failed at failed
-**Last scored:** run-9fafaec5 fullstack-bookmarks 8/8 (completed, handoff 1.0; scored 12-01 23:12 JST); run-af3a5d88 notes-api-rust 9/9 (completed, handoff 1.0; scored 12-01 23:08 JST); run-3d7de5c1 textkit-lib 8/8 (completed, 13 active min, handoff 1.0; scored 12-01 22:07 JST).
+**As of:** 12-02 02:52 JST (written by `loop.sh state`). Harness b049fdcf committed; 18602eb1 deployed (not the same).
+**Live, and stopped in the last day:** run-c110394b failed at failed; run-9e390449 failed at failed
+**Last scored:** run-14e20a02 tasks-api 10/10 (completed, handoff 1.0; scored 12-02 02:52 JST); run-9fafaec5 fullstack-bookmarks 8/8 (completed, 55 active min, handoff 1.0; scored 12-01 23:12 JST); run-af3a5d88 notes-api-rust 9/9 (completed, handoff 1.0; scored 12-01 23:08 JST).
 <!-- /state:generated -->
 
 ## Live now
 | | |
 |---|---|
-| Phase | **Measure batch, frozen at 18602eb** (owner 11-30, `docs/owner-decisions.md`): 2 runs for each of 14 small-brief families (28), no deploys into them; faults are filed unless they change a result. Learning runs resume after it. |
+| Phase | Measure batch at 18602eb finished 12-02 (owner 11-30, `docs/owner-decisions.md`); the held fixes are deployed next, the failed and wrongly judged families re-run, then learning runs resume. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | 18602eb deployed 11-30 21:02 JST: LF.1503-1863 (details `docs/archive/plans/fix-log.md`), also into the owner's run-9e390449 at the owner's request. **Frozen for the Measure batch: no `src/` changes deployed.** C# and Hono packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
-| Runs | Batch (table in `reports/audits/2026-11-30-measure-batch.md`). Round 1: 13 of 14 passed all hidden tests (notes-api in Python 4/9); verdicts 11 right, 2 partly, 1 wrong. Round 2: 13 of 14 scored, 12 passed all hidden tests; java 0/9, run failed (service never started: LF.1892, LF.1893); the last, `M tasks-api 2`, live since 23:07; then deploy the held fixes. Owner's medium run-9e390449 ended failed 15:28 in sprint 3, 4/17 criteria (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
+| Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Next: deploy the held fixes, re-run notes-api, notes-api-java, textkit-lib. Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
 | Suites | both green at 23,955 passed (12-01, LF.1876-1893 committed, not deployed), SUITE_WORKERS=2. |

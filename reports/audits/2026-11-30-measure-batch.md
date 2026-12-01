@@ -18,7 +18,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-rust | 9/9, 8/8, delivered | |
 | wordstats-cli | 8/8, 6/6, known defects | |
 | textkit-lib | 8/8, 6/7, delivered | |
-| fullstack-bookmarks | running | |
+| fullstack-bookmarks | 8/8, 7/7, delivered | |
 | tasks-api | running | |
 
 ## Runs
@@ -37,6 +37,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-rust 1 | run-20e07ac7-99eb-47af-8e98-53f339205c21 | 9/9 | 8/8 | delivered | yes | 84 |
 | M wordstats-cli 1 | run-1f2ae82c-23af-491a-9acc-6212725c4502 | 8/8 | 6/6 | delivered with known defects | partly: the defects named do not show in the hidden tests | 83 |
 | M textkit-lib 1 | run-807c1f0a-e319-4737-8020-23811df0c398 | 8/8 | 6/7 | delivered | no: one edge lost silently | 30 |
+| M fullstack-bookmarks 1 | run-931c0a87-ec7e-4950-8a5a-3f65706a9e03 | 8/8 | 7/7 | delivered | yes | 105 |
 
 ## Faults filed for the Fix batch
 

@@ -82,3 +82,10 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   login). Fixed as LF.1891, committed, not deployed.
 - Review record: a run's review list names the run's assigned reviewer (`admin` on the owner's run) for decisions
   another user made; the audit log names the real actor. Candidate for the Fix batch: record who decided.
+- Medium run, 12-01 12:35 (result-changing, owner's run): sprint 3 test rounds 0-2 all measured 36 of 73. In the
+  latest results 23 of 37 failures are HTTP 429 in `tasks-ui.spec.js` and `tasks.spec.js` (earlier sprints' files).
+  Most likely cause: one server serves the whole suite, `tasks-sprint3.spec.js` runs before both and spends the login
+  budget (20 per 15 minutes; its `beforeAll` runs again after each failed test). Its own header says only a handful
+  of logins were left. I approved this suite at 10:53 without checking it against the other files. Fix batch: an
+  earlier sprint's test that passed and fails once new tests are locked is a suite fault to raise before the product
+  is blamed; a shared rate limit is spent across files.

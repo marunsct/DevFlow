@@ -65,9 +65,25 @@ def _the_failure_of(ruling: str, failing: Sequence[tuple[str, str, str]]) -> tup
     return max(named, key=lambda item: len(item[0])) if named else ("", "")
 
 
+#: A whole-suite failure a limit on how often one client may call refused.
+_REFUSED_BY_A_LIMIT = re.compile(r"\b429\b|\btoo many requests\b", re.I)
+
+
 def repair_line(ruling: str, message: str) -> str:
     """The ruling sent to QA's repair with what the harness measured. Starts as the ruling does, so it names its test."""
     saw = _what_it_saw(message)
+    if _REFUSED_BY_A_LIMIT.search(_AN_ANSI_COLOUR.sub("", str(message or ""))):
+        # Refused by a limit the files before it spent (LF.1896): measured on a medium run, 23 earlier tests answered
+        # 429 once a later file signed in more, and the repair was told to read back ids.
+        from app.acceptance.client_limits import SPEND_A_LIMIT_ONCE
+
+        return (
+            f"{str(ruling).rstrip()} Measured by the harness on the same product, with nothing changed in between: this "
+            "test passed when its file ran alone, on a service of its own that started empty, and in the whole suite "
+            "the product refused it for calling too often (429)" + (f" ({saw})" if saw else "") + ". The files "
+            "before it spent a limit on how often one client may call. Repair how the suite spends that limit, not "
+            "what any test checks: " + SPEND_A_LIMIT_ONCE
+        )
     return (
         f"{str(ruling).rstrip()} Measured by the harness on the same product, with nothing changed in between: this "
         "test passed when its file ran alone, on a service of its own that started empty, and failed when the whole "

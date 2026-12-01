@@ -517,6 +517,14 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             logger.warning("The dispute kept `%s`, which its own code shows cannot pass; it is reopened", name)
             named.append(f"`{name}` cannot pass for any product that does what its criterion says: {finding} "
                          "Fix the test so that it checks what the criterion says.")
+    # A test that passed when the last sprint was accepted and is refused by a limit only since the suite grew is named
+    # even when the judge kept it (LF.1896): run alone below, one that passes goes to the repair as the suite's fault.
+    from app.graph import first_failure
+
+    for name, _ in first_failure.spent_by_the_suite(root):
+        if any(name == shown for shown, _, _ in failing) and not any(f"`{name}`" in item for item in named):
+            named.append(f"`{name}` passed when the last sprint was accepted and is refused by a limit on how often "
+                         "one client may call since the suite grew: the files before it spend the limit.")
     passed_alone: list[str] = []
     isolation_faults: list[str] = []
     product_faults: list[tuple[str, str]] = []

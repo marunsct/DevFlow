@@ -297,6 +297,60 @@ def the_brief_asks_for_a_limit(brief: str) -> bool:
     return bool(limits_in(brief) or _THE_BRIEF_ASKS.search(str(brief or "")))
 
 
+#: A text that states a limit on how often one client may call, beside a count in a window (`limits_in`): a rate limit,
+#: throttling, a lockout, a per-minute or per-hour cap, the status that enforces one.
+_STATES_A_LIMIT = re.compile(
+    r"\brate[- ]?limit\w*|\bthrottl\w*|\block(?:s|ed)?\s+out\b|\blockouts?\b|\btoo many (?:requests|attempts)\b"
+    r"|\b429\b|\bper[- ](?:second|minute|hour|day)\s+(?:cap|limit|maximum)s?\b", re.IGNORECASE)
+
+#: How a suite spends a limit on calling as little as it needs: the writers' rule, the dispute's reason and the
+#: repair's line say it in the same words (LF.1894-LF.1896).
+SPEND_A_LIMIT_ONCE = (
+    "Sign up and sign in as few times as the suite needs - once, in the suite's shared setup (the file its tests take "
+    "their helpers and fixtures from) - and share the account, its credentials or tokens with every test and every "
+    "file; never sign up or sign in again for each test, or in a hook that runs again after each failure. Put the one "
+    "test that calls until it is refused in the file that runs last, or give it a client address or an identity of "
+    "its own where the product counts by one, so no test after it is refused. Assert no count that depends on how "
+    "many requests the files before it made."
+)
+
+
+def _as_text(value: Any) -> str:
+    if hasattr(value, "model_dump"):
+        value = value.model_dump()
+    if isinstance(value, dict):
+        return "\n".join(_as_text(item) for item in value.values())
+    if isinstance(value, (list, tuple)):
+        return "\n".join(_as_text(item) for item in value)
+    return str(value or "")
+
+
+def states_a_limit(*texts: Any) -> bool:
+    """Whether any of `texts` (the brief, the criteria, the specification) states a limit on how often one client may
+    call: a count in a window, a rate limit, throttling, a lockout. Never raises."""
+    try:
+        text = "\n".join(_as_text(item) for item in texts)
+        return bool(_STATES_A_LIMIT.search(text) or limits_in(text))
+    except Exception:  # noqa: BLE001 - no limit is read
+        return False
+
+
+def author_rule(*texts: Any) -> str:
+    """The line in the suite writers' rules on spending a limit the brief, criteria or specification state; "" when
+    they state none (LF.1894).
+
+    Measured on a medium run: the product limited sign-ins to 20 in 15 minutes, one service served the whole suite, each
+    file signed in for each test, and a later sprint's file signed in more; 23 tests of the earlier files that had
+    passed were then refused 429, and the sprint ran past its time budget twice over with its fixers at the product.
+    """
+    if not states_a_limit(*texts):
+        return ""
+    return ("- The brief or specification limits how often one client may call the product (a rate limit, a count per "
+            "minute or hour, a lockout after failed attempts). Every file of the suite, this sprint's and the earlier "
+            "ones', runs against one service from one address, so every request any file makes spends the same limit. "
+            + SPEND_A_LIMIT_ONCE + "\n")
+
+
 def count_given(found: Sequence[Collision]) -> int:
     """The count the acceptance start gives: ten times the most the suite calls within one window, at least
     `LEAST_COUNT_GIVEN`."""

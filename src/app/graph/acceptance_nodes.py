@@ -2901,7 +2901,9 @@ A_LIMIT_THE_SUITE_MEETS = (
     "the product limits how often one client may call it (a sign-up or sign-in limit), and the acceptance suite, like "
     "any client, makes many calls from one address: once the limit is reached every later request is refused. Keep "
     "the limit, but size it for the use the brief describes - a suite that signs up an account per test is such use - "
-    "or read it from the environment with a default that use passes"
+    "or read it from the environment with a default that use passes: the suite's own start sets only `PORT` and "
+    "`DATA_DIR` for the product (and a count a ruling on the specification names, where one does), so the default is "
+    "the limit the suite meets"
 )
 
 

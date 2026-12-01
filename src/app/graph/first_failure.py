@@ -22,6 +22,10 @@ Measured on a medium run, where two fixers spent 46 minutes on one criterion and
   such a test - one that, run on its own, received 404 or 405 at a route only later criteria name, or 429 under a limit
   the specification sets - is held as a dispute for the QA lead (the existing dispute path, once per attempt); the
   fixer that follows is told those tests are not its to make pass.
+- **A limit the suite spends on itself (LF.1895).** On another medium run, 23 tests of earlier sprints' files that had
+  passed were answered 429 once a later sprint's file signed in more on the one service. Before a fixer of a defect
+  about the refusal is sent, such tests - passing when the last sprint was accepted, refused by a limit now, with tests
+  added since - hold the same dispute, with a reason naming them and how a suite spends a limit once.
 
 Nothing here names a language, a framework or a runner: the files are run as the suite's own command runs them, the
 status is read from what the test printed, and the server's log is what the run already captures. Never raises.
@@ -267,6 +271,83 @@ def dispute_reason(defect: Any, held: Sequence[tuple[str, str]]) -> str:
             + ". Judge whether each can pass for a product that meets its criterion in this sprint.")
 
 
+# --- a limit the suite spends on its own earlier tests -----------------------------------------------------------------
+
+#: Earlier tests refused by a limit before the suite, not the product, is blamed: as many as one cause needs elsewhere.
+LEAST_SPENT = 3
+#: A failure that says a limit refused it, whatever the runner printed around it.
+_REFUSED_BY_A_LIMIT = re.compile(r"\b429\b|\btoo many requests\b", re.I)
+
+
+def _the_tests_measured(saved: dict[str, Any]) -> list[dict[str, Any]]:
+    return [t for key in ("criteria", "change_requests") for c in (saved.get(key) or {}).values()
+            if isinstance(c, dict) for t in c.get("tests") or [] if isinstance(t, dict)]
+
+
+def spent_by_the_suite(root: str | Path | None) -> list[tuple[str, str]]:
+    """(test, what it said) for each test that passed when the last sprint was accepted and is now refused by a limit on
+    how often one client may call, when the suite has gained tests since; [] when fewer than `LEAST_SPENT` are.
+
+    Measured on a medium run (LF.1895): one service served the whole suite, a later sprint's file signed in more often
+    than the limit left room for, and 23 tests of the earlier files - each passing when its sprint was accepted - were
+    answered 429. Nothing in the product they test had changed; the suite had grown. Never raises.
+    """
+    if not root:
+        return []
+    try:
+        from app import ci
+        from app.acceptance import first_failing_step
+        from app.graph import fresh_evidence
+
+        accepted = ci.load(root, "accepted")
+        if accepted is None or not accepted.acceptance_ran or not accepted.acceptance:
+            return []
+        saved = fresh_evidence.latest(root)
+        if not saved:
+            return []
+        before = accepted.acceptance
+        tests = _the_tests_measured(saved)
+        if not any(not ci.the_same_test(before, str(t.get("name") or "")) for t in tests):
+            return []  # the suite has not grown since the last sprint was accepted
+        failed = [t for t in tests if t.get("outcome") == "failed"]
+        spent: dict[str, str] = {}
+        for test, answer in zip(failed, first_failing_step.answers(failed)):
+            name, message = str(test.get("name") or ""), str(test.get("message") or "")
+            same = ci.the_same_test(before, name)
+            if (name and same and all(before[key] == "passed" for key in same)
+                    and (answer == first_failing_step.RATE_LIMITED or _REFUSED_BY_A_LIMIT.search(message))):
+                spent.setdefault(name, message)
+        return list(spent.items()) if len(spent) >= LEAST_SPENT else []
+    except Exception:  # noqa: BLE001 - the product is blamed, as before
+        logger.debug("Could not tell whether the suite spends a limit on its earlier tests", exc_info=True)
+        return []
+
+
+def spent_reason(spent: Sequence[tuple[str, str]]) -> str:
+    """Why the QA lead is asked about tests the suite's own growth had refused by a limit."""
+    from app.acceptance.client_limits import SPEND_A_LIMIT_ONCE
+
+    names = [name for name, _ in spent]
+    shown = ", ".join(f"`{name}`" for name in names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
+    return (f"{len(names)} locked tests that passed when the last sprint was accepted are now refused by a limit on how "
+            f"often one client may call (429, too many requests): {shown}. Only the suite has grown since: its files "
+            "run against one service from one address, and the tests added since spend the limit before these run. "
+            "That is a fault of the suite, not of the product: these tests go to the suite's repair, which changes how "
+            f"the files spend the limit, not what any test checks. {SPEND_A_LIMIT_ONCE}")
+
+
+def _about_the_limit(defect: Any, spent: Sequence[tuple[str, str]]) -> bool:
+    """Whether `defect` is about the refusals `spent` names: its text names the limit's answer, or its criterion is
+    one of theirs."""
+    from app.acceptance.junit import tags_in
+
+    text = " ".join(str(getattr(defect, field, "") or "") for field in ("description", "actual_behavior"))
+    if _REFUSED_BY_A_LIMIT.search(text):
+        return True
+    theirs = {tag for name, _ in spent for tag in tags_in(name) if tag.startswith(("AC-", "CR-"))}
+    return bool(_its_criteria(defect) & theirs)
+
+
 def _the_specification_text(state: Any) -> str:
     try:
         from app.agents.specification_rulings import _the_specification
@@ -287,13 +368,31 @@ def held_as_a_dispute(state: Any, cycle: Any, index: int) -> dict[str, Any] | No
         if state.get("pending_inner_thread_id") or state.get("fix_batch"):
             return None
         defect = cycle.defects[index]
+        root = state["repository"].root_path
+        # Earlier tests the suite's own growth had refused by a limit: the suite's to repair, before any fixer (LF.1895).
+        spent = spent_by_the_suite(root)
+        if spent and _about_the_limit(defect, spent):
+            from app.graph.workflow import _a_dispute_may_be_held_now, _handing_on
+
+            if not _a_dispute_may_be_held_now(state):
+                return None
+            stage = f"defect_fix_{state.get('test_round', 0)}_{index}"
+            from app.observability import defect_ledger
+
+            defect_ledger.note("held for the lead", stage, defect=defect, round_=state.get("test_round", 0),
+                               index=index, sprint=state.get("current_sprint_index", 0),
+                               detail=f"{len(spent)} earlier test(s) that passed are refused by a limit the suite spends")
+            logger.warning("Defect '%s': %d test(s) that passed when the last sprint was accepted are refused by a "
+                           "limit since the suite grew; the QA lead judges the suite before a fixer is sent",
+                           str(defect.description)[:80], len(spent))
+            return _handing_on(stage="acceptance_dispute", dispute_returns_to="test_and_triage", fix_base_commit="",
+                               dispute_reason=spent_reason(spent))
         if not _its_criteria(defect):
             return None
         from app.graph.workflow import _a_dispute_may_be_held_now, _handing_on
 
         if not _a_dispute_may_be_held_now(state):
             return None
-        root = state["repository"].root_path
         held = held_for_the_lead(root, run_alone(root, defect), _the_specification_text(state))
         if not held:
             return None
@@ -368,6 +467,7 @@ def after_a_write(root: str | Path, defect: Any) -> str:
 
 
 __all__ = [
-    "HEADING", "MOST_SHOWN", "UNLOGGED_HEADING", "after_a_write", "dispute_reason", "for_a_fixer",
-    "held_as_a_dispute", "held_for_the_lead", "received", "result", "run_alone", "unlogged", "unlogged_section",
+    "HEADING", "LEAST_SPENT", "MOST_SHOWN", "UNLOGGED_HEADING", "after_a_write", "dispute_reason", "for_a_fixer",
+    "held_as_a_dispute", "held_for_the_lead", "received", "result", "run_alone", "spent_by_the_suite", "spent_reason",
+    "unlogged", "unlogged_section",
 ]

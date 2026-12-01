@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Sequence
 
-from app.acceptance import actions_within_a_view, suite
+from app.acceptance import actions_within_a_view, client_limits, suite
 from app.acceptance import product_interface
 from app.acceptance.api_reference import api_reference
 from app.acceptance.criteria import Criterion
@@ -399,6 +399,8 @@ def build_author_request(
         "asserts wording nobody required, and the suite is locked with that failing.\n"
         + brief_over_spec.qa_rule()
         + TESTS_ASSUME_ONLY_WHAT_THEY_MADE
+        # A limit on calling is spent by every file on the one service (LF.1894).
+        + client_limits.author_rule(brief, [c.text for c in criteria], specification)
         + "- A test that a product keeps its data checks every kind of change it offers - not only "
         "creating a record, but each way one can be changed or removed - survives a reload or a "
         "restart. A product that keeps only what was created passes a weaker test and loses its "

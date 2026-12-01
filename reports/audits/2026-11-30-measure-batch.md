@@ -153,6 +153,10 @@ re-run after the deploy: notes-api, notes-api-java (failed) and textkit-lib (the
 | Run | Hidden | Edges | Verdict | Minutes |
 |---|---|---|---|---|
 | R notes-api 1 | 9/9 | 8/8 | delivered | 81 |
-| R notes-api-java 1 | live | | | |
+| R notes-api-java 1 | 9/9 | 7/8 | delivered (partly right: one edge lost silently) | 128 |
 | R textkit-lib 1 | 8/8 | 7/7 | delivered | 12 |
+
+All three re-runs passed every hidden test. Java's hidden tests pass, but its brief edge "malformed JSON is refused,
+not a server error" fails and the verdict does not say so: the same silent-loss pattern as textkit-lib round 1
+(Fix batch candidate: a failed edge that no verdict names).
 

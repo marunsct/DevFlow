@@ -308,6 +308,7 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
             from app.stacks.scaffold import sandbox_runner
 
             runner = sandbox_runner(repo_root)
+        loosened: list[str] = []
         for argv in commands:
             outcome = runner(argv, "install", project) or {}
             dropped = _a_lock_file_the_installer_cannot_trust(repo_root, project, outcome)
@@ -315,6 +316,14 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
                 # Written by the package manager again from the manifest: a lock file is the installer's record,
                 # and one it refuses on a checksum was not written by it.
                 logger.warning("The installer refused `%s` on a checksum; removed it and installed once more", dropped)
+                outcome = runner(argv, "install", project) or {}
+            # An exact pin the installer cannot resolve against another package's need, set by the harness to a
+            # version the installer named as meeting it, once (`exact_pins`, LF.1903-LF.1905).
+            from app.stacks import exact_pins
+
+            now_loosened = exact_pins.loosen(repo_root, project, outcome)
+            if now_loosened:
+                loosened.extend(now_loosened)
                 outcome = runner(argv, "install", project) or {}
             from app.acceptance import unmeasured
 
@@ -324,7 +333,7 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
                 # and not recorded as installed (a refusal has no exit code and once read as a success), so the
                 # next measurement installs again (A1).
                 logger.warning("The project's install was not taken: %s", not_taken[:200])
-                return [f"{unmeasured.NOT_INSTALLED}: {not_taken}"]
+                return [f"{unmeasured.NOT_INSTALLED}: {not_taken}", *loosened]
             code = str(outcome.get("returncode", outcome.get("exit_code", "0")))
             if code not in ("0", "None", ""):
                 said = (str(outcome.get("stderr") or "") + "\n" + str(outcome.get("stdout") or "")).strip()
@@ -340,11 +349,12 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
                 return [f"`{' '.join(argv)}` {INSTALL_FAILED}"
                         + _the_versions_that_exist(said)
                         + (f"; it said:\n{stated}\n" if stated else "")
-                        + (f"; it ended:\n{tail}" if tail else ".")]
+                        + (f"; it ended:\n{tail}" if tail else "."), *loosened]
         installed(repo_root)
         warm_up(record, runner, project)
         logger.info("The project's manifest changed since its last install; installed again")
-        return ["The project's dependencies were installed again: a manifest changed since the last install."]
+        return ["The project's dependencies were installed again: a manifest changed since the last install.",
+                *loosened]
     except Exception:  # noqa: BLE001 - the measurement goes on as it would have
         logger.debug("Could not check the project's install", exc_info=True)
         return []

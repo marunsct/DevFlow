@@ -3422,8 +3422,9 @@ def _with_an_edge_case_defect(state: Any, test_result: Any, milestone: Any) -> A
             severity="major",
             reproduction_steps="; ".join(
                 f"send `{case['method']} {case['shown']}` {case['what']}" for case, _ in found[:8]),
-            expected_behavior=("a status under 500; a refused write stores and changes nothing; a record created "
-                               "is read back with each text as it was sent"),
+            expected_behavior=("a status under 500, and a 4xx for a body that cannot be parsed; a refused write "
+                               "stores, changes and loses nothing; a record created is read back with each text as "
+                               "it was sent"),
             actual_behavior="; ".join(
                 f"`{case['method']} {case['shown']}` {case['what']} {edge_probe.what_came_back(case, f)}"
                 for case, f in found[:8]),

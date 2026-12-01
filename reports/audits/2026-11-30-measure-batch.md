@@ -8,9 +8,9 @@ batch run. Decision: `docs/owner-decisions.md`.
 |---|---|---|
 | web-todo-react | 10/10, 6/6, delivered with cuts | 10/10, 6/6, delivered |
 | notes-api | 4/9, 3/8, not deliverable | 9/9, 8/8, delivered |
-| notes-api-csharp | 9/9, 8/8, delivered | running |
+| notes-api-csharp | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-go | 9/9, 8/8, delivered | running |
-| notes-api-hono | 9/9, 8/8, delivered | |
+| notes-api-hono | 9/9, 8/8, delivered | running |
 | notes-api-java | 9/9, 8/8, known defects | |
 | notes-api-js | 9/9, 8/8, delivered | |
 | notes-api-php | 9/9, 8/8, delivered | |
@@ -41,6 +41,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M tasks-api 1 | run-6c9e6cb5-72b3-4910-b809-e949b8d57aae | 10/10 | 7/7 | delivered | yes | 181 |
 | M web-todo-react 2 | run-964274a5-4d7a-425c-a30e-cf5bd2945af2 | 10/10 | 6/6 | delivered | yes | 64 |
 | M notes-api 2 | run-6cc1813c-142b-4e82-b4d1-4f7ff43e8704 | 9/9 | 8/8 | delivered | yes | 62 |
+| M notes-api-csharp 2 | run-3206f804-653a-4cb4-aae3-67ec972ae8df | 9/9 | 8/8 | delivered | yes (2 unit tests ship failing; no review read the code) | 106 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 
@@ -97,3 +98,5 @@ Verdicts: 11 right, 2 partly right (web-todo-react, wordstats-cli), 1 wrong (tex
   request leaves too little memory to work in should be split or given a smaller request, not left to loop.
 - Medium run ended failed 12-01 15:28 (sprint 3 past its time budget; 4 of 17 criteria proven):
   `reports/product-reviews/2026-12-01-medium-run.md`.
+- M notes-api-csharp 2: the escalated-sprint release with no code, milestone or security review recurred (2 of 2
+  C# runs).

@@ -13,13 +13,13 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 ## Live now
 | | |
 |---|---|
-| Phase | Measure batch at 18602eb finished 12-02 (owner 11-30, `docs/owner-decisions.md`); the held fixes are deployed next, the failed and wrongly judged families re-run, then learning runs resume. |
+| Phase | Re-runs after the Measure batch: notes-api, notes-api-java (live since 12-02 about 03:05), then textkit-lib, on the deployed fixes; learning runs resume after them. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | 18602eb deployed 11-30 21:02 JST: LF.1503-1863 (details `docs/archive/plans/fix-log.md`), also into the owner's run-9e390449 at the owner's request. **Frozen for the Measure batch: no `src/` changes deployed.** C# and Hono packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
+| Harness | c44e388 deployed 12-02 about 03:00 JST: LF.1503-1893 (details `docs/archive/plans/fix-log.md`); java-spring-api and python-http-api packs scaffold-checked. LF.1593 step-sized reasoning budget on. |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Next: deploy the held fixes, re-run notes-api, notes-api-java, textkit-lib. Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` is off and set per run. Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 23,955 passed (12-01, LF.1876-1893 committed, not deployed), SUITE_WORKERS=2. |
+| Suites | both green at 23,955 passed on the deployed code (12-01), SUITE_WORKERS=2. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

@@ -17,8 +17,8 @@ batch run. Decision: `docs/owner-decisions.md`.
 | notes-api-ruby | 9/9, 8/8, delivered | 9/9, 8/8, delivered |
 | notes-api-rust | 9/9, 8/8, delivered | running |
 | wordstats-cli | 8/8, 6/6, known defects | 8/8, 6/6, delivered |
-| textkit-lib | 8/8, 6/7, delivered | running |
-| fullstack-bookmarks | 8/8, 7/7, delivered | |
+| textkit-lib | 8/8, 6/7, delivered | 8/8, 7/7, delivered |
+| fullstack-bookmarks | 8/8, 7/7, delivered | running |
 | tasks-api | 10/10, 7/7, delivered | |
 
 ## Runs
@@ -49,6 +49,7 @@ batch run. Decision: `docs/owner-decisions.md`.
 | M notes-api-php 2 | run-6cc14e97-a726-4d1e-b37c-97cf2a4ceee8 | 9/9 | 8/8 | delivered | yes (2 unit tests set aside) | 127 |
 | M notes-api-ruby 2 | run-c054b081-e625-4e19-beeb-cce35870cbae | 9/9 | 8/8 | delivered | yes (accepted at an escalation over unit tests) | 159 |
 | M wordstats-cli 2 | run-4e2c7754-d2e7-476e-ac1f-2471147e0d26 | 8/8 | 6/6 | delivered | yes | 29 |
+| M textkit-lib 2 | run-3d7de5c1-52c3-4779-b492-a0cf8fe73c22 | 8/8 | 7/7 | delivered | yes | 13 |
 
 ## Round 1 (11-30 21:02 to 12-01 11:42 JST)
 

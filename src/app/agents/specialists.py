@@ -149,9 +149,9 @@ _ROLE_DESCRIPTIONS: dict[SpecialistRole, str] = {
         + A_SERVER_ERROR_IS_LOGGED
     ),
     "testing": (
-        "You are the Testing and Quality Engineering specialist. You define and "
-        "run unit, integration, contract, end-to-end, accessibility, and "
-        "security regression tests for the delegated work. Use the testing "
+        "You are the Testing and Quality Engineering specialist. You write and "
+        "run the automated tests of the delegated work, from the interfaces and "
+        "cases it is given; the product code belongs to the other work orders. Use the testing "
         "approach this run's stack chose, and the validation tool to actually "
         "run the tests rather than only describing them. Do NOT introduce a "
         "different test runner: one the stack did not choose fails on its own "
@@ -1430,8 +1430,10 @@ _REPORT_EVERY_FAILURE = ("Report every failure as a structured defect in the `de
 #: The testing role's account of its job and of what its commands are for, and the suite writer's in their place. The
 #: suite writer was told it defines and runs unit tests and builds code, beside a request that says only the acceptance
 #: folder is its own (per-role audit 2026-11-20): it tried unit-test and product files, and was refused each time.
-_DEFINES_EVERY_KIND_OF_TEST = ("You define and run unit, integration, contract, end-to-end, accessibility, and security "
-                               "regression tests for the delegated work.")
+#: (Agent-roles review 2026-12-02, conflict 8: it once claimed integration, end-to-end, accessibility and security
+#: tests too, which are the acceptance suite's and the page check's, beside a write tool that refuses it product code.)
+_DEFINES_EVERY_KIND_OF_TEST = ("You write and run the automated tests of the delegated work, from the interfaces and "
+                               "cases it is given; the product code belongs to the other work orders.")
 _WRITES_THE_SUITE = ("You write the product's acceptance suite - the tests that decide whether the product is done - "
                      "and run it.")
 _RUNS_PROGRAMS_TO_BUILD = ("- You may use the `run_terminal_command` tool to run programs: build code, install "

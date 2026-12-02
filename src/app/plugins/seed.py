@@ -22,24 +22,22 @@ from __future__ import annotations
 SEED_INSTRUCTIONS: dict[str, str] = {
     "typescript": (
         "You are working in a TypeScript/JavaScript environment.\n"
-        "- Dependency Management: Use `npm`, `pnpm` or `yarn` (ensure you respect lockfiles if present).\n"
-        "- Linting & Formatting: Rely on standard tools like ESLint and Prettier to enforce styling and catch CommonJS vs ES Modules compatibility issues.\n"
-        "- Compilation: Use `tsc` (TypeScript Compiler) for type checking. Ensure strict mode is enabled where possible.\n"
-        "- Do not guess import syntax errors statically; run tests or the linter to reveal them."
+        "- Dependency Management: Use `npm`, keeping `package-lock.json` in step with `package.json` when the project has one.\n"
+        "- Compilation: Use `tsc` (TypeScript Compiler) for type checking. Ensure strict mode is enabled where possible. Add a linter or formatter only when the brief names one.\n"
+        "- Do not guess import syntax errors statically; run the tests or `tsc` to reveal them."
     ),
     "python": (
         "You are working in a Python environment.\n"
-        "- Dependency Management: Use `pip`, `poetry`, or `uv`. Ensure dependencies are pinned appropriately.\n"
-        "- Environments: Do not install globally. Always use a virtual environment (`venv`, `.venv`, or Poetry's env).\n"
-        "- Linting & Formatting: Rely on tools like `ruff`, `flake8`, `black`, and `mypy` for static analysis and type checking.\n"
+        "- Dependency Management: Use `pip` inside the project's virtual environment. Declare each dependency from the release it is built on as that release or newer (`name>=1.4.2`); an exact `==` pin only where the brief names that version.\n"
+        "- Environments: Do not install globally. Always use the project's virtual environment (`.venv`, made with `python3 -m venv .venv`).\n"
+        "- Static checks: add a linter or formatter only when the brief names one.\n"
         "- Execution: Run code locally via standard entrypoints (e.g., `python -m pytest` for testing)."
     ),
     "react": (
         "You are working with React.\n"
         "- Component Patterns: Follow functional component patterns exclusively. Use Hooks (useState, useEffect, custom hooks, useMemo, useCallback) for state management.\n"
-        "- Architecture: Separate state logic from presentation. Avoid deeply nested prop-drilling by utilizing Context API or dedicated state libraries where appropriate.\n"
-        "- Effects: Ensure cleanup functions are returned in `useEffect` where subscriptions or timers are used to prevent memory leaks.\n"
-        "- Performance: Avoid unnecessary re-renders. Use `React.memo` where required for heavy components."
+        "- Architecture: Separate state logic from presentation. Share state by lifting it to the nearest common component; add a Context or a state library only when the specification names one.\n"
+        "- Effects: Ensure cleanup functions are returned in `useEffect` where subscriptions or timers are used to prevent memory leaks."
     ),
     "node": (
         "You are working with Node.js.\n"
@@ -80,7 +78,7 @@ SEED_INSTRUCTIONS: dict[str, str] = {
         "- Dependency Management: Use `cargo` for package management and builds.\n"
         "- Memory Safety: Follow strict ownership and borrowing rules. Avoid `unsafe` blocks unless interfacing with FFI.\n"
         "- Error Handling: Use `Result` and `Option` types with pattern matching or the `?` operator instead of panics.\n"
-        "- Best Practices: Follow `clippy` suggestions for idiomatic Rust code."
+        "- Best Practices: Write idiomatic Rust; `cargo build` and the tests are the checks here."
     ),
     "vue": (
         "You are working with Vue.js.\n"

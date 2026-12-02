@@ -82,6 +82,10 @@ from app.agents.environment_contract import describe_execution_environment  # no
 
 EXECUTION_ENVIRONMENT = describe_execution_environment()
 
+# Evidence for the sizing rule below, kept here rather than in the prompt (agent-roles review 2026-12-02, conflict 10):
+# an intake asking for a single page built with only the platform's built-in languages, and "code size capped at 500
+# lines", produced a stack with two test frameworks; configuring them consumed the entire sprint and all three of its
+# remediation attempts, and the application itself was never started.
 _SYSTEM_PROMPT = f"""You are the Stack Selector for this workflow.
 
 Your role is to turn an approved product intake and a technology comparison 
@@ -109,12 +113,7 @@ A constraint in the intake is a boundary, not a preference:
   lines does not carry the same tooling as a system with a team behind it, and
   every dependency you add is one the builders must install, configure and
   debug before they write any of the product.
-- Observed: an intake asking for a single page built with only the platform's
-  built-in languages, and "code size capped at 500 lines", produced a stack
-  with two test frameworks. Configuring them consumed the entire sprint
-  and all three of its remediation attempts; the application itself was never
-  started. A stack that cannot be stood up is worse than a plainer one that
-  can.
+- A stack that cannot be stood up is worse than a plainer one that can.
 - A tool for a feature the product does not have yet is not part of this
   stack. "Useful when we add notifications later" is a reason to choose it
   later; every dependency here is one the builders must install and configure

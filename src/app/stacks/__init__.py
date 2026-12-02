@@ -54,6 +54,9 @@ class ReleaseLine:
     smoke_files: Mapping[str, str] = field(default_factory=dict)
     golden_example: Mapping[str, str] = field(default_factory=dict)
     known_errors: Mapping[str, str] = field(default_factory=dict)
+    #: This line's own names from another release line (`StackPack.older_line_names`): they replace the pack's, which
+    #: are said of the pack's own line and are wrong on this one. Empty: none refused on this line.
+    older_line_names: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -352,6 +355,11 @@ class StackPack:
     #: An error a product on this stack is known to raise, by a phrase of its message, and what causes it; added to a
     #: defect whose text carries the phrase (`app.stacks.known_errors`).
     known_errors: Mapping[str, str] = field(default_factory=dict)
+    #: Names that belong to another release line than the one this pack pins, each with its cause (normally one of
+    #: `known_errors`' causes, so the two say the same): a product or test file whose write adds one is refused with
+    #: the cause (`app.tools.older_line_names`), before the compiler meets it. A release line the brief chose replaces
+    #: them with its own (`ReleaseLine.older_line_names`).
+    older_line_names: tuple[tuple[str, str], ...] = ()
     #: The files that belong to this pack's framework, by path, with what each must do (SF.2). A stack of the same
     #: kind and language that no pack covers is set up on the rest of this pack - its install, runners, report flags
     #: and kept test configuration - and the agent writes only these files for its own framework.

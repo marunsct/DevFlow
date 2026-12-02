@@ -136,6 +136,7 @@ def applied(pack: StackPack, versions: Mapping[str, str] | None) -> StackPack:
     if not versions or not pack.release_families:
         return pack
     files, smoke, golden, known = dict(pack.files), dict(pack.smoke_files), dict(pack.golden_example), dict(pack.known_errors)
+    older_line_names = tuple(getattr(pack, "older_line_names", ()) or ())
     for family in pack.release_families:
         leader = versions.get(family.package)
         variant = _the_line_s_variant(family, leader) if leader else None
@@ -144,10 +145,12 @@ def applied(pack: StackPack, versions: Mapping[str, str] | None) -> StackPack:
             smoke.update(variant.smoke_files)
             golden.update(variant.golden_example)
             known.update(variant.known_errors)
+            # The pack's are said of its own line; on another line, only that line's own are refused.
+            older_line_names = tuple(variant.older_line_names)
         files = _written(files, family, versions)
         smoke = _written(smoke, family, versions)
     return dataclasses.replace(pack, files=files, smoke_files=smoke, golden_example=golden, known_errors=known,
-                               releases=dict(versions))
+                               older_line_names=older_line_names, releases=dict(versions))
 
 
 def _registry_readable() -> bool:

@@ -59,7 +59,7 @@ def test_the_suite_writer_is_told_its_own_folder_once(prompts):
 def test_a_work_order_s_test_writer_keeps_the_builder_s_wording(prompts):
     flat = " ".join(prompts[1].split())
 
-    assert "unit, integration" in flat and "end-to-end development" in flat
+    assert "run the automated tests of the delegated work" in flat and "end-to-end development" in flat
     assert "Tests live beside the code they test" in flat
     assert f"`{FOLDER}/`" not in flat
 

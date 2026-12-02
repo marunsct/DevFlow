@@ -34,9 +34,35 @@ MOST_PACKAGES = 12
 AT_ONCE = 6
 
 HEADING = "--- Current releases from the registry ---"
-NOTE = ("The {registry} registry's current release of each package the specification names, asked just now. Pin each "
-        "at the release shown, or at the version the specification names where that release line exists; never at a "
-        "version newer than the one shown, which the registry does not have.")
+#: "Pin each at the release shown" taught exact pins: measured on a Rust service, a drafted `Cargo.toml` held
+#: `thiserror = "=2.0.17"` beside a crate that needs `^2.0.18`, and nothing installed for about 70 minutes of fix
+#: rounds (`app.stacks.exact_pins` repairs it after the fact). So the release shown is a floor, written in the
+#: manifest's own form for "this release or a newer compatible one" (`RANGE_FORMS`); an exact pin only where the
+#: brief names that exact version.
+NOTE = ("The {registry} registry's current release of each package the specification names, asked just now. Declare "
+        "each from the release shown, or from the version the specification names where that release line exists, "
+        "as that release or a newer compatible one{form}, so the installer can choose the newer release another "
+        "package needs. Write an exact pin only where the brief names that exact version, and never a version newer "
+        "than the one shown, which the registry does not have.")
+#: How each registry's manifests write "this release or a newer compatible one", and what an exact pin looks like
+#: there, for 1.4.2. A registry not listed is told the rule without an example.
+RANGE_FORMS = {
+    "npm": '`"^1.4.2"`; a bare `"1.4.2"` is an exact pin in `package.json`',
+    "pypi": "`>=1.4.2` (or `~=1.4`); `==1.4.2` is an exact pin",
+    "crates": '`"1.4.2"`, which Cargo reads as `^1.4.2`; `"=1.4.2"` is an exact pin',
+    "rubygems": '`"~> 1.4", ">= 1.4.2"`; a bare `"1.4.2"` is an exact pin',
+    "packagist": '`"^1.4.2"`; a bare `"1.4.2"` is an exact pin',
+    "nuget": '`Version="1.4.2"`, which NuGet reads as that release or newer; `[1.4.2]` is an exact pin',
+    "maven": "`<version>1.4.2</version>`, or none where the parent or an imported BOM manages it; `[1.4.2]` is an "
+             "exact pin",
+    "go": "`v1.4.2` in `go.mod`, which Go reads as the least release to use",
+}
+
+
+def the_note(registry: str) -> str:
+    """`NOTE` for `registry`, with its manifests' form of a compatible range where `RANGE_FORMS` has one."""
+    form = RANGE_FORMS.get(str(registry or ""))
+    return NOTE.format(registry=registry, form=f" (for example {form})" if form else "")
 
 #: The section already shown for (workspace, manifest): one lookup and one ledger record per manifest per run.
 _SHOWN: dict[tuple[str, str], str] = {}
@@ -175,7 +201,7 @@ def section(root: str | Path, path: str, specification: Any, stack: Any = None) 
         from app.stacks import stack_facts
 
         toolchain = stack_facts.toolchain_line(root, registry)
-        shown = "\n".join([HEADING, NOTE.format(registry=registry), *([toolchain] if toolchain else []), *lines]) if lines else ""
+        shown = "\n".join([HEADING, the_note(registry), *([toolchain] if toolchain else []), *lines]) if lines else ""
         _SHOWN[key] = shown
         try:
             from app.observability import defect_ledger
@@ -190,8 +216,8 @@ def section(root: str | Path, path: str, specification: Any, stack: Any = None) 
         return ""
 
 
-__all__ = ["HEADING", "NOTE", "ON_BY_DEFAULT", "SWITCH", "enabled", "is_a_dependency_manifest", "named_packages",
-           "registry_of", "section"]
+__all__ = ["HEADING", "NOTE", "ON_BY_DEFAULT", "RANGE_FORMS", "SWITCH", "enabled", "is_a_dependency_manifest",
+           "named_packages", "registry_of", "section", "the_note"]
 
 
 #: A dependency manifest is drafted with the registry's current releases in front of it (plan WL.4 T4): invented

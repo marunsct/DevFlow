@@ -482,6 +482,16 @@ SPRING_4_KNOWN_ERRORS = {
     ),
 }
 
+#: Jackson 2's packages, which Spring Boot 4 (Jackson 3) does not have, refused at the write with the cause the compile
+#: error is given (`StackPack.older_line_names`). Measured: both runs of a Java batch wrote them, the golden example's
+#: `tools.jackson` imports notwithstanding, and spent fix rounds on the compile errors. The annotations stay in
+#: `com.fasterxml.jackson.annotation` on Jackson 3 and are not named; `com.fasterxml.jackson.core` is also the group of
+#: `jackson-annotations` in a build file, so the package is named with its dot (a build file is not checked either).
+SPRING_4_OLDER_LINE_NAMES = (
+    ("com.fasterxml.jackson.databind", SPRING_4_KNOWN_ERRORS["package com.fasterxml.jackson.databind does not exist"]),
+    ("com.fasterxml.jackson.core.", SPRING_4_KNOWN_ERRORS["package com.fasterxml.jackson.core"]),
+)
+
 #: Errors a Spring Boot 3 service is known to raise where Spring Boot 4's words would mislead: on the 3 line Jackson 2
 #: and the test packages come with the web and test starters.
 SPRING_3_KNOWN_ERRORS = {
@@ -544,6 +554,7 @@ PACK = service_pack(
         "src/test/java/app/{{package}}/ItemControllerTest.java": GOLDEN_TEST,
     },
     known_errors={**SPRING_KNOWN_ERRORS, **SPRING_4_KNOWN_ERRORS},
+    older_line_names=SPRING_4_OLDER_LINE_NAMES,
     required_signatures=JAR_NAME,
     sandbox_image=sandbox.JAVA,
     name="java-spring-api",

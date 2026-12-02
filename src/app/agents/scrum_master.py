@@ -1128,6 +1128,12 @@ def with_each_criterion_where_its_tests_can_pass(plan: Any, tests: list[list[str
     return plan.model_copy(update={"sprints": updated}), notes
 
 
+# Evidence for the setup and open-question rules below, kept here rather than in the prompt (agent-roles review
+# 2026-12-02, conflict 10: the model needs the rule, not its history). A sprint reading "Address open questions and
+# prepare for future scalability" was turned by the Technical Lead into a milestone whose entire scope was "Update
+# docs/architecture_review.md", a file the workflow writes and the tools refuse, so it could deliver nothing. With a
+# first sprint reading "Create project directory and basic documentation", a run spent a full milestone, a test round,
+# a security review, a milestone review and two remediation rounds on it, and had no application code at the end.
 _SYSTEM_PROMPT = f"""You are the Scrum Master for this workflow.
 
 Your role is to turn an approved technical specification into an implementation
@@ -1141,20 +1147,12 @@ Responsibilities:
   observe before. "Address open questions", "prepare for future scalability",
   "investigate alternatives" and "document the design" are not sprints:
   `open_questions` is a field on your response and is where a question goes.
-  Observed: a sprint reading "Address open questions and prepare for future
-  scalability" was turned by the Technical Lead into a
-  milestone whose entire scope was "Update docs/architecture_review.md", a file
-  the workflow writes and the tools refuse, so the milestone could not deliver
-  anything at all.
   The workspace, its project directory
   and the `docs/` folder already exist and the workflow maintains them, so
   "create the project directory", "copy the documentation" and "initialise the
-  manifest" deliver nothing a user could use. Observed: with a first sprint
-  reading "Create project directory and basic documentation", the run
-  spent a full milestone, a test round, a security review, a milestone review
-  and two remediation rounds on it, and the product had no application code at
-  the end. The first sprint must ship working behaviour; any manifest or
-  directory it needs is part of that sprint, not instead of it.
+  manifest" deliver nothing a user could use. The first sprint must ship
+  working behaviour; any manifest or directory it needs is part of that sprint,
+  not instead of it.
 - For every sprint, define goal, user value, in-scope and out-of-scope work,
   dependencies on other sprints, acceptance criteria, test strategy, security
   checks, documentation work, risks, and rollback or recovery notes.

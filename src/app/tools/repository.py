@@ -4761,6 +4761,16 @@ def _refuse_a_test_for_another_runner(target: Path, relative_path: str, content:
     )
 
 
+def _refuse_an_older_line_name(target: Path, relative_path: str, content: str, original: str = "") -> None:
+    """Refuse a product or test file write that adds a name the project's pack says belongs to another release line,
+    with the pack's known cause (`app.tools.older_line_names`)."""
+    from app.tools.older_line_names import refusal
+
+    said = refusal(target, relative_path, content, original)
+    if said:
+        raise RepositoryToolError(said)
+
+
 def _refuse_if_it_adds_errors(target: Path, relative_path: str, content: str, previous: str, *, editing: bool = False) -> None:
     """Refuse a product file write that adds errors the language service is sure of, in every delivery mode.
 
@@ -5928,6 +5938,7 @@ def _write_unless_it_changes_nothing(
         _refuse_rewriting_the_platform(relative_path, updated, original)
         _refuse_to_switch_a_suite_off(relative_path, original, updated)
         _refuse_a_test_for_another_runner(target, relative_path, updated)
+        _refuse_an_older_line_name(target, relative_path, updated, original)
         _refuse_if_it_adds_errors(target, relative_path, updated, original, editing=True)
         try:
             _refuse_if_broken(relative_path, updated, editing=True)
@@ -7382,6 +7393,10 @@ def write_approved_artifact(
             raise
     _refuse_if_node_cannot_parse(target, relative_path, content)
     _refuse_a_test_for_another_runner(target, relative_path, content)
+    _refuse_an_older_line_name(
+        target, relative_path, content,
+        target.read_text(encoding="utf-8", errors="replace") if target.is_file() else "",
+    )
     _refuse_if_it_adds_errors(
         target, relative_path, content,
         target.read_text(encoding="utf-8", errors="replace") if target.is_file() else "",

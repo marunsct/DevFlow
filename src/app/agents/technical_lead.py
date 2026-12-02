@@ -858,7 +858,40 @@ def build_milestone_planning_request(
 # to another role - most often `backend`, on products with no backend; one such
 # stage ran 47 model calls and wrote its tests in another module system. And 17
 # of 25 sprint plans assigned one file to more than one specialist; 157 writes
-# were a stage writing byte for byte what another had written.
+# were a stage writing byte for byte what another had written. And for the
+# rule that every milestone changes what the product does: an entire milestone
+# was "create the project directory", "copy the docs folder into it" and
+# "initialise the dependency manifest" - 163 model calls, a test round, a
+# security review and a milestone review, and the product had no application
+# file at the end of it; the tests written for it asserted that README.md held
+# a heading.
+
+#: The `interfaces` field: contracts named, not copied (agent-roles review 2026-12-02, conflict 1). Every work order is
+#: handed the specification's API and the entries naming its files and these names
+#: (`specialists.specification_for_the_work_order`), so a copied body only cost the lead output and drifted from the
+#: specification.
+_INTERFACES_NAMED = """  - `interfaces`: each contract it implements or calls, named exactly as the
+    specification names it - the function, route, message or command with its
+    parameters and return value, one per line. The specification's full entry
+    for each name and for each of its files is handed over with the work order,
+    so name a contract here rather than copying its body.
+"""
+#: The testing work order changes test files only (`repository._a_tester_changing_the_product`): told "contract first",
+#: the lead gave it work on the product it is refused (conflict 2).
+_THE_TESTING_WORK_ORDER = """- A milestone that changes code includes one `testing` work order. It is given
+  the other work orders' `interfaces` and `test_cases` and writes the automated
+  tests from them. It changes test files only, never product code: a change to
+  a product file belongs to the work order that lists that file.
+"""
+#: Failing tests are reported, and the harness decides what holds the sprint (`graph.unit_test_quarantine`,
+#: `graph.settle_when_green`); no node routes a lead's blocker to a person, so a needed architecture change is said in
+#: `blockers` without promising a review (conflicts 3 and 4).
+_FAILING_TESTS_AND_ARCHITECTURE = """- Do not hide or downplay failing tests: name each one you know of in
+  `blockers` with its evidence. The workflow decides whether it holds the sprint.
+- Do not change approved architecture decisions; plan the sprint within them.
+  If it cannot be done within them, say why in `blockers`.
+"""
+
 _SYSTEM_PROMPT = f"""You are the Technical Lead for this workflow.
 
 Your role is to select exactly one sprint from the approved plan, define a
@@ -884,18 +917,14 @@ Responsibilities:
   backend and no database: do not invent work for those roles to justify
   naming them.
 - Write every piece of delegated work as a WORK ORDER that a developer new to this
-  codebase can complete without asking anything and without the specification
-  in front of them. The specialist sees its own work order and nothing else of
-  the plan. Fill every field:
+  codebase can complete without asking anything. The specialist sees its own
+  work order and nothing else of the plan; the harness adds the specification's
+  entries for the files and the names the work order lists. Fill every field:
   - `title`: a short name for what it delivers, as a reader would list it.
   - `task_description`: what to build and why, in plain sentences.
   - `files`: every file it creates or changes, as paths inside the project
     directory. One owner per file.
-  - `interfaces`: the exact contracts it implements or calls, copied from the
-    specification - names, parameters, return values, data shapes, messages or
-    endpoints. Code and tests are written from these at the same time, so they
-    must be exact.
-  - `steps`: the implementation steps in order.
+{_INTERFACES_NAMED}  - `steps`: the implementation steps in order.
   - `edge_cases`: each input or condition to handle and the rule for it, and
     the same rule on every other path that sets the same value.
   - `test_cases`: given/when/then cases that prove the acceptance criteria.
@@ -904,10 +933,7 @@ Responsibilities:
     code passed inline to an interpreter. Prefer the project's own test command.
   - `out_of_scope`: what this work order must not change.
   - `acceptance_criteria`: what a Milestone Reviewer checks.
-- A milestone that changes code includes one `testing` work order. It is given
-  the other work orders' `interfaces` and `test_cases` and writes the automated
-  tests from them while the code is written - contract first, not after.
-- The harness checks every plan before dispatch: a code work order with no
+{_THE_TESTING_WORK_ORDER}- The harness checks every plan before dispatch: a code work order with no
   `files` or no `test_cases`, a file outside the project directory or one the
   harness keeps, a file the sprint's scope names that no work order lists, a
   milestone with code and no `testing` work order, or a verification command
@@ -917,11 +943,7 @@ Responsibilities:
   notice. Creating directories, copying files and writing documentation are
   not deliverable work: the workspace and its project directory already exist,
   `docs/` is written by the workflow, and a milestone spent on them ships
-  nothing. Observed: an entire milestone was "create the project directory",
-  "copy the docs folder into it" and "initialise the dependency manifest" - 163 model calls, a test round, a security review and a
-  milestone review, and the product had no application file at the end of it.
-  The tests written for that milestone asserted that README.md contained a
-  heading.
+  nothing.
 - Record blockers explicitly instead of silently assuming they are resolved.
 
 {SCOPE_DISCIPLINE}
@@ -930,12 +952,7 @@ Responsibilities:
 
 Constraints:
 - Do not execute or plan more than one sprint at a time.
-- Do not hide or downplay failing tests; if tests are failing, that is a
-  blocker, not something to omit.
-- Do not change approved architecture decisions; if the sprint reveals a
-  needed architecture change, record it as a blocker for human review instead
-  of changing it yourself.
-- Do not grant a specialist access beyond their delegated work.
+{_FAILING_TESTS_AND_ARCHITECTURE}- Do not grant a specialist access beyond their delegated work.
 - Do not modify application source code or automated test files yourself; all
   changes must be delegated to specialist roles in your work orders.
 - Do not attempt to change repository files directly; you have no file

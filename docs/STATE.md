@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-02 12:11 JST (written by `loop.sh state`). Harness d4134ccf committed; 022d23b5 deployed (not the same).
-**Live, and stopped in the last day:** run-9a88a7d0 running at tools_models; run-d5802c02 running at tools_models; run-5c510e3c failed at failed; run-c110394b failed at failed; run-9e390449 failed at failed
-**Last scored:** run-ec0e4c00 notes-api-java 9/9 (completed, handoff 1.0; scored 12-02 12:11 JST); run-a30e96c1 notes-api-php 9/9 (completed, 82 active min, handoff 1.0; scored 12-02 11:51 JST); run-899cbf60 tasks-api 10/10 (completed, 130 active min, handoff 1.0; scored 12-02 10:22 JST).
+**As of:** 12-02 13:15 JST (written by `loop.sh state`). Harness b6b866df committed; 022d23b5 deployed (not the same).
+**Live, and stopped in the last day:** run-d5802c02 running at defect_fix_1_1; run-5c510e3c failed at failed; run-c110394b failed at failed; run-9e390449 failed at failed
+**Last scored:** run-9a88a7d0 shortlinks-api 8/8 (completed, handoff 1.0; scored 12-02 13:15 JST); run-ec0e4c00 notes-api-java 9/9 (completed, 140 active min, handoff 1.0; scored 12-02 12:11 JST); run-a30e96c1 notes-api-php 9/9 (completed, 82 active min, handoff 1.0; scored 12-02 11:51 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 24,133 passed on the deployed code (12-02), SUITE_WORKERS=2. |
+| Suites | both green at 24,188 passed on b6b866d (12-02); LF.1931-1948 committed, not deployed (a run is live); the deployed code (022d23b) was green at 24,133. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

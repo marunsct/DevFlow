@@ -9,7 +9,7 @@ from app.stacks.packs import java_spring_api as pack
 
 def test_the_scaffold_creates_the_folder_before_the_context_starts():
     text = pack.APPLICATION
-    assert text.index("createDirectories") < text.index("SpringApplication.run")
+    assert text.index("Files.createDirectories(") < text.index("SpringApplication.run(")
     assert "DATA_DIR" in text
 
 

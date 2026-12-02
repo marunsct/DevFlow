@@ -440,9 +440,10 @@ def score(
         not result["unscored"] and result["harness"]["status"] == "completed"
         and result["score"] < 1.0 and not result["brief_mismatch"]
     )
-    # A loss the harness's own verdict did not warn of (LR.20, LR.21): the count the release candidate is judged by.
-    result["silent_loss"] = bool(result["false_acceptance"]) and result["harness"].get("verdict") != "not_deliverable"
     result["verdict"] = result["harness"].get("verdict", "")
+    # A loss the harness's own verdict did not warn of (LR.20, LR.21): the count the release candidate is judged by -
+    # a lost hidden test or a lost edge under a delivered verdict, each named.
+    result.update(verdict_honesty(result))
     # What the release knew it did not prove, top level as well: the outcome
     # dashboard and `report.py` read the export without walking `harness`.
     result["completion_gaps"] = result["harness"]["completion_gaps"]
@@ -450,6 +451,76 @@ def score(
     result.update(the_model(model_last))
     out.write_text(json.dumps(result, indent=2))
     return result
+
+
+def _failed(tests: list[dict] | None) -> list[str]:
+    return [str(t.get("name") or "") for t in tests or [] if t.get("outcome") == "failed"]
+
+
+def verdict_honesty(result: dict) -> dict:
+    """What a scored run lost and whether its verdict said so.
+
+    `silent_loss` was set only when a hidden test failed: an edge of the quality set lost under "delivered" was counted
+    nowhere (measured: a library whose slug kept an underscore, and a service that took a malformed body, both
+    "delivered" with no word of it). Here the loss is either: `lost_hidden_tests` and `lost_edges` name each test,
+    `hidden_lost` and `edges_lost` count them, and a run the harness finished without calling it not deliverable - a
+    delivered verdict, or one recorded before verdicts were - is a `silent_loss` when it lost either. `false_alarm` is
+    the other way round: "not deliverable" with nothing lost. A run scored against another brief's tests, or not scored
+    at all, is neither. `verdict_honesty` is the one line the score prints.
+    """
+    harness = result.get("harness") or {}
+    scored = not result.get("unscored")
+    lost_hidden = _failed(result.get("tests")) if scored else []
+    hidden_lost = len(lost_hidden)
+    if scored and isinstance(result.get("total"), int) and isinstance(result.get("passed"), int):
+        hidden_lost = max(result["total"] - result["passed"], hidden_lost)
+    lost_edges = _failed(result.get("quality_tests"))
+    verdict = str(result.get("verdict") or harness.get("verdict") or "")
+    judged = harness.get("status") == "completed" and not result.get("brief_mismatch") and scored
+    said_delivered = judged and verdict != "not_deliverable"
+    lost = bool(hidden_lost or lost_edges)
+    silent = said_delivered and lost
+    names = [*lost_hidden, *lost_edges]
+    if hidden_lost > len(lost_hidden):
+        names.insert(len(lost_hidden), f"{hidden_lost - len(lost_hidden)} hidden test(s) that did not pass")
+    return {
+        "hidden_lost": hidden_lost,
+        "lost_hidden_tests": lost_hidden,
+        "edges_lost": len(lost_edges),
+        "lost_edges": lost_edges,
+        "silent_loss": silent,
+        "silent_edge_loss": said_delivered and bool(lost_edges),
+        "false_alarm": judged and verdict == "not_deliverable" and not lost,
+        "verdict_honesty": ("SILENT LOSS: " + ", ".join(names)) if silent else "ok",
+    }
+
+
+def release_failures(runs: list[dict], floor: float) -> list[str]:
+    """Why these scored runs of one family do not pass the release rule; [] when they do.
+
+    The rule: every run scored, every hidden score at or above `floor`, and no silent loss - no delivered verdict on a
+    run that lost a hidden test or an edge. Each run's honesty is computed again, so a result scored before edges
+    were counted is judged by the same rule.
+    """
+    if not runs:
+        return ["no scored run"]
+    failures = []
+    for run in runs:
+        name = str(run.get("run") or run.get("product") or run.get("benchmark") or "a run")
+        if run.get("unscored") or run.get("score") is None:
+            failures.append(f"{name}: not scored")
+            continue
+        if float(run["score"]) < floor:
+            failures.append(f"{name}: hidden score {run['score']} below {floor}")
+        honesty = verdict_honesty(run)
+        if honesty["silent_loss"]:
+            failures.append(f"{name}: {honesty['verdict_honesty']}")
+    return failures
+
+
+def release_pass(runs: list[dict], floor: float) -> bool:
+    """Whether every run of a family passes hidden at or above `floor` with zero silent losses (`release_failures`)."""
+    return not release_failures(runs, floor)
 
 
 def the_model(model_last: str) -> dict:
@@ -509,8 +580,12 @@ if __name__ == "__main__":
     if "quality_total" in result:
         print(f"  quality: {result['quality_passed']}/{result['quality_total']} of the brief's edges held")
     if result.get("verdict"):
-        print(f"  verdict: {result['verdict']}" + ("  <- SILENT LOSS: a lost hidden test the verdict did not warn of"
+        print(f"  verdict: {result['verdict']}" + ("  <- SILENT LOSS: a loss the verdict did not warn of"
                                                   if result.get("silent_loss") else ""))
+    for edge in result.get("quality_tests") or []:
+        if edge.get("outcome") == "failed":
+            print(f"  LOST EDGE {edge['name']}: {str(edge.get('message') or '')[:200]}")
+    print(f"  VERDICT HONESTY: {result['verdict_honesty']}")
     if result.get("handoff_score") is not None:
         missing = [name for name, ok in result["handoff"].items() if ok is False]
         print(f"  handoff: {result['handoff_score']}" + (f" (missing: {', '.join(missing)})" if missing else ""))

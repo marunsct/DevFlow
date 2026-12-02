@@ -17,17 +17,36 @@ is any good.
 
 from __future__ import annotations
 
+import functools
+import importlib.util
 import json
 import sys
 from collections import defaultdict
 from pathlib import Path
 
 
+@functools.lru_cache(maxsize=1)
+def _the_scorer():
+    spec = importlib.util.spec_from_file_location("bench_score_honesty", Path(__file__).with_name("score.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _verdict_honesty(result: dict) -> dict:
+    """`score.verdict_honesty`, computed again: a result scored before edges were counted is read by today's rule."""
+    return _the_scorer().verdict_honesty(result)
+
+
 def summarise(results: list[dict]) -> dict[str, dict]:
-    """Per benchmark: scored, finished, perfect, false acceptances, and the mean score."""
+    """Per benchmark: scored, finished, perfect, false acceptances, silent losses, false alarms, and the mean score.
+
+    A silent loss is a delivered verdict on a run that lost a hidden test or an edge; a false alarm is "not
+    deliverable" on a run that lost nothing (L1): the two ways the verdict can be wrong.
+    """
     table: dict[str, dict] = defaultdict(lambda: {
         "scored": 0, "finished": 0, "perfect": 0, "false_acceptances": 0, "unknown": 0, "scores": [],
-        "brief_mismatch": 0, "ratings": [],
+        "brief_mismatch": 0, "ratings": [], "silent_losses": 0, "false_alarms": 0,
     })
     for result in results:
         row = table[str(result.get("benchmark") or "?")]
@@ -47,6 +66,9 @@ def summarise(results: list[dict]) -> dict[str, dict]:
         row["finished"] += status == "completed"
         row["unknown"] += status == "unknown"
         row["false_acceptances"] += bool(result.get("false_acceptance"))
+        honesty = _verdict_honesty(result)
+        row["silent_losses"] += bool(honesty["silent_loss"])
+        row["false_alarms"] += bool(honesty["false_alarm"])
         if isinstance(result.get("owner_rating"), (int, float)) and not isinstance(result.get("owner_rating"), bool):
             row["ratings"].append(float(result["owner_rating"]))
     for row in table.values():
@@ -79,13 +101,13 @@ def main(directory: Path, kpi_directory: Path = Path("data/kpi")) -> int:
     if not results:
         print(f"no scored runs in {directory}")
         return 0
-    print(f"{'benchmark':22} {'scored':>6} {'finished':>8} {'perfect':>7} {'false acc.':>10} {'rate':>6} {'mean':>6} {'unknown':>7} {'mismatch':>8} {'rating':>8}")
+    print(f"{'benchmark':22} {'scored':>6} {'finished':>8} {'perfect':>7} {'false acc.':>10} {'rate':>6} {'mean':>6} {'unknown':>7} {'mismatch':>8} {'rating':>8} {'silent':>6} {'alarm':>6}")
     for name, row in sorted(summarise(results).items()):
         rate = "-" if row["false_acceptance_rate"] is None else f"{row['false_acceptance_rate']:.0%}"
         rating = "-" if row["mean_rating"] is None else f"{row['mean_rating']:.1f} ({row['rated']})"
         print(
             f"{name:22} {row['scored']:>6} {row['finished']:>8} {row['perfect']:>7} "
-            f"{row['false_acceptances']:>10} {rate:>6} {row['mean_score']:>6.0%} {row['unknown']:>7} {row['brief_mismatch']:>8} {rating:>8}"
+            f"{row['false_acceptances']:>10} {rate:>6} {row['mean_score']:>6.0%} {row['unknown']:>7} {row['brief_mismatch']:>8} {rating:>8} {row['silent_losses']:>6} {row['false_alarms']:>6}"
         )
     return 0
 

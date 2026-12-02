@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-02 10:22 JST (written by `loop.sh state`). Harness 24db2270 committed; 742c21e3 deployed (not the same).
-**Live, and stopped in the last day:** run-a30e96c1 running at tools_models; run-ec0e4c00 running at technical_lead; run-5c510e3c failed at failed; run-c110394b failed at failed; run-9e390449 failed at failed
-**Last scored:** run-899cbf60 tasks-api 10/10 (completed, handoff 1.0; scored 12-02 10:22 JST); run-4d1e025a notes-api-rust 9/9 (completed, 81 active min, handoff 1.0; scored 12-02 09:37 JST); run-ca55cc62 notes-api-ruby 9/9 (completed, 105 active min, handoff 1.0; scored 12-02 08:09 JST).
+**As of:** 12-02 11:51 JST (written by `loop.sh state`). Harness 14bd5467 committed; 742c21e3 deployed (not the same).
+**Live, and stopped in the last day:** run-ec0e4c00 running at milestone_review; run-5c510e3c failed at failed; run-c110394b failed at failed; run-9e390449 failed at failed
+**Last scored:** run-a30e96c1 notes-api-php 9/9 (completed, handoff 1.0; scored 12-02 11:51 JST); run-899cbf60 tasks-api 10/10 (completed, 130 active min, handoff 1.0; scored 12-02 10:22 JST); run-4d1e025a notes-api-rust 9/9 (completed, 81 active min, handoff 1.0; scored 12-02 09:37 JST).
 <!-- /state:generated -->
 
 ## Live now

@@ -19,6 +19,7 @@ Every check reads files; none asks a model.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import shlex
@@ -204,11 +205,23 @@ def what_the_handoff_lacks(repo_root: str | Path) -> list[str]:
         return []
 
 
-def _the_pack_s_start(pack: Any) -> list[str]:
-    """How the pack starts the product when it has no start script: its kept `start` script, or nothing."""
+def _the_pack_s_start(pack: Any, base: Path | None = None) -> list[str]:
+    """How the pack starts the product when it has no start script: its kept `start` script, or nothing.
+
+    A browser pack that keeps no `start` script still ships a project whose `package.json` has one (a dev server):
+    measured on one React release, the README said how to install and test the page and not how to start it, and
+    the stranger replay refused the release for it (LF.1953). The project's own `start` script counts.
+    """
     scripts = getattr(pack, "kept_scripts", None) or {}
     if isinstance(scripts, dict) and scripts.get("start"):
         return ["npm start"] if str(getattr(pack, "language", "")) in ("javascript", "typescript") else []
+    if base is not None and str(getattr(pack, "language", "")) in ("javascript", "typescript"):
+        try:
+            own = json.loads((base / "package.json").read_text(encoding="utf-8")).get("scripts") or {}
+        except (OSError, ValueError, AttributeError):
+            own = {}
+        if isinstance(own, dict) and own.get("start"):
+            return ["npm start"]
     return []
 
 
@@ -491,7 +504,7 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
                 commands = [*install, *start, *test]
             else:
                 commands = [shlex.join(argv) for argv in getattr(pack, "install", ()) or ()]
-                commands += ["sh start.sh"] if (base / "start.sh").is_file() else _the_pack_s_start(pack)
+                commands += ["sh start.sh"] if (base / "start.sh").is_file() else _the_pack_s_start(pack, base)
                 commands += [shlex.join(getattr(pack, name, ()) or ()) for name in ("unit_test", "acceptance_test")]
             # A command the README already has is not added again, on a later attempt included.
             commands = [c for c in dict.fromkeys(commands) if c.strip() and c not in text]

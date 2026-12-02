@@ -180,3 +180,4 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 | L notes-api-java 8 | 9/9 | 8/8 | not_deliverable (stranger replay: CI `mvn test` fails on one unit test in a class that also holds passing tests; VERDICT HONESTY: ok) | 69 | first Java run that finished in under 70 min; the quarantine moves a file only when every test in it failed (follow-up building) |
 | L tasks-api 8 | 10/10 | 7/7 | delivered (VERDICT HONESTY: ok) | 180 | batch: 181 and 217 minutes; two sprints; 33 locked tests |
 
+| L textkit-lib 9 | 8/8 | 7/7 | delivered_with_known_defects (VERDICT HONESTY: ok; one unit test marked skipped at release, the new skip-marking fired; a code-review finding on truncate left open) | 20 | fastest textkit run; 34 locked tests; 3 failed tool calls (guarded edits) |

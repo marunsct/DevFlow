@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-03 04:54 JST (written by `loop.sh state`). Harness 33ac9847 committed; 33ac9847 deployed.
-**Live, and stopped in the last day:** run-5d2225d2 running at tools_models; run-76d297b2 running at tools_models; run-5c510e3c failed at failed
-**Last scored:** run-e5f3d6cd tasks-api 10/10 (completed, handoff 1.0; scored 12-03 04:54 JST); run-4ef26b52 notes-api-java 9/9 (completed, handoff 1.0; scored 12-03 02:52 JST); run-03e6ac21 textkit-lib 8/8 (completed, 18 active min, handoff 1.0; scored 12-02 23:49 JST).
+**As of:** 12-03 05:22 JST (written by `loop.sh state`). Harness db37cfbc committed; 33ac9847 deployed (not the same).
+**Live, and stopped in the last day:** run-76d297b2 running at scrum_master; run-5c510e3c failed at failed
+**Last scored:** run-5d2225d2 textkit-lib 8/8 (completed, 20 active min, handoff 1.0; scored 12-03 05:22 JST); run-e5f3d6cd tasks-api 10/10 (completed, 178 active min, handoff 1.0; scored 12-03 04:54 JST); run-4ef26b52 notes-api-java 9/9 (completed, handoff 1.0; scored 12-03 02:52 JST).
 <!-- /state:generated -->
 
 ## Live now

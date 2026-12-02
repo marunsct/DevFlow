@@ -177,4 +177,5 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 | L web-todo-react 6 | 10/10 | 6/6 | delivered (stranger replay passes, VERDICT HONESTY: ok) | 109 | batch: 64 and 213 |
 | L notes-api-java 6 | 9/9 | 7/8 | not_deliverable (CI test fails; LOST EDGE: writes made at once not all kept; VERDICT HONESTY: ok) | 122 | a real concurrency fault; the quarantine rightly leaves a writes-at-once test in place |
 | L textkit-lib 7 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | 18 | harness 223eb02, before the brief checks |
+| L notes-api-java 8 | 9/9 | 8/8 | not_deliverable (stranger replay: CI `mvn test` fails on one unit test in a class that also holds passing tests; VERDICT HONESTY: ok) | 69 | first Java run that finished in under 70 min; the quarantine moves a file only when every test in it failed (follow-up building) |
 

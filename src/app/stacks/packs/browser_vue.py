@@ -17,7 +17,7 @@ PACKAGE_JSON = """{
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "vite --host 127.0.0.1",
+    "start": "vite --host 127.0.0.1 --port ${PORT:-5173}",
     "build": "vue-tsc --noEmit -p tsconfig.build.json && vite build",
     "test": "%(unit)s",
     "test:acceptance": "playwright test"

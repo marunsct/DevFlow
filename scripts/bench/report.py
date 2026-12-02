@@ -101,13 +101,13 @@ def main(directory: Path, kpi_directory: Path = Path("data/kpi")) -> int:
     if not results:
         print(f"no scored runs in {directory}")
         return 0
-    print(f"{'benchmark':22} {'scored':>6} {'finished':>8} {'perfect':>7} {'false acc.':>10} {'rate':>6} {'mean':>6} {'unknown':>7} {'mismatch':>8} {'rating':>8} {'silent':>6} {'alarm':>6}")
+    print(f"{'benchmark':22} {'scored':>6} {'finished':>8} {'perfect':>7} {'false acc.':>10} {'rate':>6} {'mean':>6} {'unknown':>7} {'mismatch':>8} {'silent':>6} {'alarm':>6} {'rating':>8}")
     for name, row in sorted(summarise(results).items()):
         rate = "-" if row["false_acceptance_rate"] is None else f"{row['false_acceptance_rate']:.0%}"
         rating = "-" if row["mean_rating"] is None else f"{row['mean_rating']:.1f} ({row['rated']})"
         print(
             f"{name:22} {row['scored']:>6} {row['finished']:>8} {row['perfect']:>7} "
-            f"{row['false_acceptances']:>10} {rate:>6} {row['mean_score']:>6.0%} {row['unknown']:>7} {row['brief_mismatch']:>8} {rating:>8} {row['silent_losses']:>6} {row['false_alarms']:>6}"
+            f"{row['false_acceptances']:>10} {rate:>6} {row['mean_score']:>6.0%} {row['unknown']:>7} {row['brief_mismatch']:>8} {row['silent_losses']:>6} {row['false_alarms']:>6} {rating:>8}"
         )
     return 0
 

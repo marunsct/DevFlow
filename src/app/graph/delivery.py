@@ -204,6 +204,20 @@ def write_evidence(state: Any, sprint_number: int, goal: str, heading: str = "")
 
 # --- the release gate --------------------------------------------------------
 
+def _clear_the_run_s_own_data(root: str) -> None:
+    """Empty the data folders the run's own starts filled, as at the first clearing (HR2.PR.11). Never raises."""
+    from app.stacks import release_audits
+    from app.tools.repository import PROJECT_MARKER
+
+    try:
+        marker = Path(root) / PROJECT_MARKER
+        if marker.is_file():
+            release_audits.remove_the_run_s_own_data(root, marker.read_text(encoding="utf-8").strip(),
+                                                     marker.stat().st_mtime)
+    except OSError:
+        logger.debug("Could not clear the product's data after starting it again", exc_info=True)
+
+
 def _unit_tests_failing(root: str) -> list[str]:
     """The project's unit tests failing now, or [] - never raises."""
     try:
@@ -540,13 +554,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     _clear_the_throwaways(root)
     gaps.extend(_measured_again_if_it_changed(root, left_out))
     # The measure again starts the product, which may write its data again: cleared once more (HR2.PR.11).
-    try:
-        marker = Path(root) / PROJECT_MARKER
-        if marker.is_file():
-            release_audits.remove_the_run_s_own_data(root, marker.read_text(encoding="utf-8").strip(),
-                                                     marker.stat().st_mtime)
-    except OSError:
-        logger.debug("Could not clear the product's data after measuring again", exc_info=True)
+    _clear_the_run_s_own_data(root)
     # Each cut named in the README a stranger reads too, with its criterion and why (LR.42), not only in the notes.
     # After the measure again: a README line is no change to the product to run the suite for.
     release_docs.name_the_scope_cuts(root, {
@@ -557,6 +565,13 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     packaged = release_outcome.describe()
     if release_outcome.a_gap:
         gaps.append(release_outcome.a_gap)
+    # The product as a stranger meets it (launch plan L4): started from its README's own start line with only `PORT`
+    # set, and its CI file's test command run as written; either failing is a gap that blocks. After the CI file is
+    # written, and its data cleared once more: the start may write some.
+    from app.acceptance import stranger_replay
+
+    gaps.extend(stranger_replay.what_a_stranger_finds(root))
+    _clear_the_run_s_own_data(root)
     if gaps:
         update["completion_gaps"] = gaps
     # Plan EV.2, off until measured: how the page looks, scored - never a gate.

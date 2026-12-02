@@ -3,13 +3,15 @@
 // does, polls the readiness path on 127.0.0.1:$PORT, then stops the service and prints one JSON object:
 //   {"answered": <status>} | {"exited": <code>} | {"silent": true}, with "output": what the service printed.
 //
-//   node start_probe.cjs <readiness path> <seconds to wait> <most output>
+//   node start_probe.cjs <readiness path> <seconds to wait> <most output> [<shell script to start with>]
+// With a script (the README's own start lines, `stranger_replay.py`) it is started with `sh -c` instead of start.sh.
 const { spawn } = require('node:child_process');
 const http = require('node:http');
 
 const [ready, waitSeconds, mostOutput] = [process.argv[2] || '/', Number(process.argv[3] || 12), Number(process.argv[4] || 1200)];
+const script = process.argv[5] || '';
 const chunks = [];
-const child = spawn('sh', ['start.sh'], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+const child = spawn('sh', script ? ['-c', script] : ['start.sh'], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
 child.stdout.on('data', (d) => chunks.push(d));
 child.stderr.on('data', (d) => chunks.push(d));
 let done = false;

@@ -124,10 +124,10 @@ export async function chooseFilter(page, status, titles) {
     }
     const outsideABook = (control) => !books.some((book) => book.contains(control));
     const visible = (node) => !node.checkVisibility || node.checkVisibility();
-    const controls = [...document.querySelectorAll(
+    const filterControls = [...document.querySelectorAll(
       'select, button, [role=button], [role=tab], [role=radio], input[type=radio], a[href]')]
       .filter((node) => visible(node) && outsideABook(node));
-    for (const select of controls.filter((node) => node.tagName === 'SELECT')) {
+    for (const select of filterControls.filter((node) => node.tagName === 'SELECT')) {
       const options = [...select.options];
       let index = options.findIndex((option) => wanted.test(option.text));
       if (index < 0 && all) index = options.findIndex((option) => option.value === '' || option.value === 'all');
@@ -139,7 +139,7 @@ export async function chooseFilter(page, status, titles) {
     const words = (node) => (node.type === 'radio'
       ? (node.labels?.[0]?.innerText || node.getAttribute('aria-label') || node.value)
       : (node.innerText || node.getAttribute('aria-label') || node.value || node.title || '')) || '';
-    const control = controls.find((node) => node.tagName !== 'SELECT' && wanted.test(words(node)));
+    const control = filterControls.find((node) => node.tagName !== 'SELECT' && wanted.test(words(node)));
     if (!control) return null;
     control.setAttribute('data-bench-filter', '');
     return { kind: control.type === 'radio' ? 'check' : 'click' };

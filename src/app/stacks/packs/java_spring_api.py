@@ -199,6 +199,15 @@ SPRING_KNOWN_ERRORS = {
         "(`Files.createDirectories(Path.of(dataDir))` in the bean that builds the `DataSource`, or at start-up before "
         "`SpringApplication.run`) and create the table there too."
     ),
+    # LF.1951, measured on a Java learning run: the service stopped at start with `SQLITE_CANTOPEN ... unable to open
+    # database file` for three test rounds - the same cause as "path to '" above (the folder named by `DATA_DIR` is
+    # not there yet), said in the driver's other words.
+    "SQLITE_CANTOPEN": (
+        "SQLite's JDBC driver creates the database file but not the folder it sits in, and the suite gives the "
+        "service a fresh data folder (`DATA_DIR`) that does not exist yet: create it before the first connection "
+        "(`Files.createDirectories(Path.of(dataDir))` in the bean that builds the `DataSource`, or at start-up before "
+        "`SpringApplication.run`) and create the table there too."
+    ),
     "package org.springframework.boot.test.mock.bean does not exist": (
         "The package `org.springframework.boot.test.mock.bean` does not exist. From Spring Boot 3.4 on (4 included) "
         "a test's stand-in bean is `@MockitoBean` from `org.springframework.test.context.bean.override.mockito`; "

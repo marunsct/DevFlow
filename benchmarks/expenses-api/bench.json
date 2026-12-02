@@ -1,2 +1,1 @@
-{"kind": "http_api", "runner": "pytest", "tests": 10, "held_out_since": "2026-12-02", "customer_brief": true,
- "reference_pending": true}
+{"kind": "http_api", "runner": "pytest", "tests": 10, "held_out_since": "2026-12-02", "customer_brief": true}

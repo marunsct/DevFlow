@@ -1,0 +1,60 @@
+[
+  {
+    "name": "a-missing-file-is-no-error",
+    "bug": "a file that cannot be opened is summarised as an empty one, exit 0",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "    except OSError as error:\n        raise NotCsv(f\"cannot read {path}: {error.strerror or error}\") from None",
+        "new": "    except OSError:\n        return \"column\\n\""
+      }
+    ],
+    "caught_by": [
+      "test_a_missing_file_is_a_short_error_and_a_failing_exit"
+    ]
+  },
+  {
+    "name": "empty-cells-count-as-zero",
+    "bug": "an empty cell of a number column is taken as 0 in the smallest, total and average",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "Decimal(cell.strip()) for cell in filled]",
+        "new": "Decimal(cell.strip() or \"0\") for cell in cells]"
+      }
+    ],
+    "caught_by": [
+      "test_empty_cells_are_counted_and_left_out_of_the_numbers",
+      "test_a_semicolon_file_is_read_without_being_told"
+    ]
+  },
+  {
+    "name": "semicolons-are-not-detected",
+    "bug": "the separator is always a comma",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "return best if counts[best] else \",\"",
+        "new": "return \",\""
+      }
+    ],
+    "caught_by": [
+      "test_a_semicolon_file_is_read_without_being_told"
+    ]
+  },
+  {
+    "name": "the-header-is-counted-as-a-row",
+    "bug": "the row count includes the header line",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "\"rows\": len(rows),",
+        "new": "\"rows\": len(rows) + 1,"
+      }
+    ],
+    "caught_by": [
+      "test_json_gives_the_number_of_rows_without_the_header",
+      "test_a_file_with_only_a_header_has_no_rows"
+    ]
+  }
+]

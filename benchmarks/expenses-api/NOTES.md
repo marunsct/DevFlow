@@ -18,5 +18,8 @@ lists it, else an "expense" path of the product's OpenAPI document; the totals a
 OpenAPI GET path naming totals, a summary, categories, statistics or a report) whose answer holds the probe's category
 with its amount in any usual shape. Success is any 2xx; a refusal or "does not exist" is any 4xx.
 
-**Not yet proven:** there is no `reference/` (`bench.json` `reference_pending`). Before the first Measure run, write a
-small reference and score it to 10/10 and 6/6; a hidden test the reference fails is a bug in the test.
+**Proven (2026-12-02):** `reference/` (standard library: `/expenses`, `/expenses/<id>`, `/totals` as
+`{category: total}`, amounts kept in cents, a JSON file in `DATA_DIR`) scores 10/10 and 6/6 with `scripts/bench/score.py`,
+no test changed. The four wrong references in `mutants.json` (a refused expense saved all the same, totals that keep a
+deleted expense, a delete of a missing expense answered 204, nothing read back after a restart) each lose the tests
+named in their `caught_by` (`tests/test_the_customer_briefs_tests_pass_a_right_product_and_fail_wrong_ones.py`).

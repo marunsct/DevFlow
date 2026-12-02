@@ -20,6 +20,11 @@ whose words say it, and read from its select, checked radio, pressed control or 
 control inside no book; the count is the number on the line that says "finished" (or beside it), and a test checks it
 moved by one, not its absolute value. Titles end in vowel-free letters, so they never spell a status.
 
-**Not yet proven:** there is no `reference/` (`bench.json` `reference_pending`). Before the first Measure run, write a
-small reference (Node, no framework) and score it to 10/10 and 5/5; these helpers are the part most likely to need a
-correction there.
+**Proven (2026-12-02):** `reference/` (Node built-ins; a status select and a Remove control on each book, a filter
+select above the list, "Books finished: n" near the top) scores 10/10 and 5/5 with `scripts/bench/score.py` and
+Playwright 1.64.0, no test or helper changed. The four wrong references in `mutants.json` (a book without a title added,
+the finished count worked out only at load, a status change the service does not keep, a remove that only hides the
+book) each lost the tests named in their `caught_by` when scored the same way; the suite has no Playwright, so
+`tests/test_the_customer_briefs_tests_pass_a_right_product_and_fail_wrong_ones.py` proves only that they build. A
+mutant that keeps no status still passes "moves a finished book back to want to read" (it ends on the starting status);
+persistence of a status is held by the reading-then-finished test.

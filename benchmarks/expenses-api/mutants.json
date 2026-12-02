@@ -1,0 +1,69 @@
+[
+  {
+    "name": "a-refused-expense-is-saved",
+    "bug": "an expense the service refuses is saved all the same (the refusal answers 422 after storing it)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        if error:\n            return self._send(422, {\"error\": error})\n        with LOCK:\n            expense = {\"id\": DB[\"next\"], **fields}\n            DB[\"next\"] += 1\n            DB[\"expenses\"].append(expense)\n            store(DB)\n        return self._send(201, public(expense))",
+        "new": "        if error:\n            fields = {\"cents\": 0, \"category\": str(body.get(\"category\") or \"\"), \"date\": \"\", \"note\": \"\"}\n        with LOCK:\n            expense = {\"id\": DB[\"next\"], **fields}\n            DB[\"next\"] += 1\n            DB[\"expenses\"].append(expense)\n            store(DB)\n        if error:\n            return self._send(422, {\"error\": error})\n        return self._send(201, public(expense))"
+      }
+    ],
+    "caught_by": [
+      "test_refuses_an_expense_that_makes_no_sense_and_saves_nothing"
+    ]
+  },
+  {
+    "name": "totals-keep-a-deleted-expense",
+    "bug": "a delete only hides the expense from the list; the totals still count it",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "DB[\"expenses\"].remove(expense)",
+        "new": "expense[\"deleted\"] = True"
+      },
+      {
+        "file": "server.py",
+        "old": "[public(e) for e in DB[\"expenses\"]]",
+        "new": "[public(e) for e in DB[\"expenses\"] if not e.get(\"deleted\")]"
+      },
+      {
+        "file": "server.py",
+        "old": "if e[\"id\"] == expense_id), None)",
+        "new": "if e[\"id\"] == expense_id and not e.get(\"deleted\")), None)"
+      }
+    ],
+    "caught_by": [
+      "test_totals_follow_a_fix_and_a_delete",
+      "test_a_category_with_no_expenses_left_shows_no_amount"
+    ]
+  },
+  {
+    "name": "deleting-a-missing-expense-pretends-it-worked",
+    "bug": "a delete of an expense that does not exist answers 204",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "return self._send(404, {\"error\": \"no such expense\"})\n            DB[\"expenses\"].remove(expense)",
+        "new": "return self._send(204)\n            DB[\"expenses\"].remove(expense)"
+      }
+    ],
+    "caught_by": [
+      "test_says_so_when_the_expense_does_not_exist"
+    ]
+  },
+  {
+    "name": "nothing-survives-a-restart",
+    "bug": "the expenses are written to the data file but never read back at start",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "DB = load()",
+        "new": "DB = {\"next\": 1, \"expenses\": []}"
+      }
+    ],
+    "caught_by": [
+      "test_expenses_and_totals_survive_a_restart"
+    ]
+  }
+]

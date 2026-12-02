@@ -94,8 +94,12 @@ it leaves a name open (a route, a JSON key, a label), the tests find it the most
 spellings and the product's own documents and failing only when none is there; any 2xx is a success and any 4xx a
 refusal. Each folder's `NOTES.md` says what the brief probes and how its tests find the product. They are **held out**
 (`held_out_since`): Measure runs only (`MEASURE=1 loop.sh bench <name>`), never a source of fixes until the release
-candidate is counted. They have no `reference/` yet (`reference_pending`): a reference scored to full marks comes
-before their first Measure run.
+candidate is counted. Each has a `reference/` scored to full marks (hidden and quality) and a `mutants.json`: wrong
+references, each one plausible bug as exact edits to the reference with the tests that must catch it. A tolerant test
+could pass a wrong product; the mutants prove these do not. `python scripts/bench/mutants.py <benchmark dir> <out dir>`
+builds them, to be scored like any product; `tests/test_the_customer_briefs_tests_pass_a_right_product_and_fail_wrong_ones.py`
+runs the Python families' references and mutants (the browser family's needs Playwright, so it is scored by hand).
+A benchmark whose reference is still to be written says so with `reference_pending` in its `bench.json`.
 
 ## How a benchmark is laid out
 

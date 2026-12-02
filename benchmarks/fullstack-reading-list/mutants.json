@@ -1,0 +1,72 @@
+[
+  {
+    "name": "a-book-without-a-title-is-added",
+    "bug": "neither the page nor the service refuses a book without a title",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "if (!title.value.trim()) {",
+        "new": "if (false) {"
+      },
+      {
+        "file": "server.js",
+        "old": "      if (!title) return send(res, 422, { error: 'a book needs a title' });\n",
+        "new": ""
+      }
+    ],
+    "caught_by": [
+      "a book without a title is not added",
+      "a title of only spaces is not added"
+    ]
+  },
+  {
+    "name": "the-finished-count-is-set-only-at-load",
+    "bug": "the finished count is worked out when the page loads and not after a change",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "  document.getElementById('count').textContent = `Books finished: ${finished}`;\n",
+        "new": ""
+      },
+      {
+        "file": "public/app.js",
+        "old": "refresh().catch(",
+        "new": "refresh().then(() => { document.getElementById('count').textContent = `Books finished: ${books.filter((book) => book.status === 'finished').length}`; }).catch("
+      }
+    ],
+    "caught_by": [
+      "the finished count goes up when a book is finished, after a reload and on another computer too",
+      "the finished count goes down when a finished book is moved back"
+    ]
+  },
+  {
+    "name": "a-status-change-is-not-saved",
+    "bug": "the service answers a status change but does not keep it",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "      book.status = body.status;\n      store(db);",
+        "new": "      book.status = body.status;"
+      }
+    ],
+    "caught_by": [
+      "moves a book to reading and then to finished, kept after a reload",
+      "filters the list by status and shows every book again",
+      "the finished count goes up when a book is finished, after a reload and on another computer too"
+    ]
+  },
+  {
+    "name": "remove-only-hides-the-book",
+    "bug": "removing a book takes it off the page and never tells the service",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "remove.addEventListener('click', () => change(() => call('DELETE', `/api/books/${book.id}`)));",
+        "new": "remove.addEventListener('click', () => item.remove());"
+      }
+    ],
+    "caught_by": [
+      "removes a book"
+    ]
+  }
+]

@@ -19,5 +19,8 @@ statistic by the usual spellings of the brief's word (empty/blank/missing, min/s
 mean/average, distinct/unique/different, most common/mode/top); the row count at the shallowest level outside the
 columns. The readable summary is held only to naming the columns and showing the numbers and the most common value.
 
-**Not yet proven:** there is no `reference/` (`bench.json` `reference_pending`). Before the first Measure run, write a
-small reference and score it to 9/9 and 6/6.
+**Proven (2026-12-02):** `reference/` (standard library; the separator the header line uses most outside quotes, UTF-8
+with or without a byte order mark, `{"rows": n, "columns": {name: {...}}}` in JSON) scores 9/9 and 6/6 with
+`scripts/bench/score.py`, no test changed. The four wrong references in `mutants.json` (a missing file summarised with
+exit 0, empty cells taken as 0, a comma always, the header counted as a row) each lose the tests named in their
+`caught_by` (`tests/test_the_customer_briefs_tests_pass_a_right_product_and_fail_wrong_ones.py`).

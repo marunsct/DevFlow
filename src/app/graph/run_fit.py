@@ -1,0 +1,311 @@
+"""Whether a brief is inside the size this harness has measured delivering, and the whole run's budget (launch plan L3).
+
+Found in the launch reviews of 2026-12-02: `support_matrix.for_the_brief` warned on the language and the model's tier
+only, so the medium brief (Python or Node with a page, accounts and a database server) got no notice, and a user who
+pasted it waited two days for "failed". Its sprints had a time budget each, the run none: one medium run spent 257
+active minutes in its third sprint and lasted from 11-29 to 12-01.
+
+So at the start of a run its brief is measured, without a model call: the numbered acceptance criteria (`number`, the
+same numbering the run gives them), the routes its interface names, whether it has an interface section at all, the
+stack's support tier, whether it needs a database server, and whether it asks for a page with its own service and
+accounts. Once the sprint plan is known, the sprints it plans are measured too. The measures are compared with
+`ENVELOPE`, the one table of what has been measured, and give a fit: green, amber or red, with the reasons. The fit
+is kept in the run's state and shown on the run; a red one puts `NOTICE` in the run's first message and its final
+report. A red brief is not stopped by itself: only with `FIT_CHECK_BLOCKS` on (off by default) does it stop before
+any work.
+
+The fit also gives the run its budget of active minutes (the same table), read at each sprint boundary
+(`past_the_budget`): past it, the run stops before another sprint starts, as not deliverable for its budget, and what
+the accepted sprints proved is delivered (`app.graph.partial_delivery`). The minutes are counted as the sprint's are
+(`sprint_time_budget.run_active_minutes`): silences over half an hour, the time between a stop and its resume, and
+streaks of failed model calls are not the run working.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from app.observability.degraded import degraded
+from app.switches import declare_switch, is_on
+
+logger = logging.getLogger(__name__)
+
+GREEN, AMBER, RED = "green", "amber", "red"
+
+
+@dataclass(frozen=True)
+class Band:
+    """One band of the envelope: the most criteria and sprints it holds, and the run budget it gives."""
+
+    verdict: str
+    most_criteria: int | None
+    most_sprints: int | None
+    budget_minutes: int
+
+
+#: The envelope, measured (the one table; launch reviews of 2026-12-02, readiness criterion 6 and quality change 6).
+#: - Green: the small briefs. Every benchmark family numbers 11 to 21 criteria (tasks-api, the largest, 21) and plans
+#:   one or two sprints; since the freeze they passed 26 of 28 scored runs, the slowest family (tasks-api) in 130-217
+#:   active minutes. Its budget, 240, is above that slowest family's measured runs.
+#: - Amber: past the small briefs, short of what failed: up to 30 criteria or a third sprint. No scored run says how
+#:   these go; 1.5 times the green budget.
+#: - Red: the medium brief - 17 criteria in four sprints or more, with accounts, a page, a database server and several
+#:   entities - failed 5 of 5 runs, each after one to two days. Twice the green budget: tried for at most eight active
+#:   hours, then what was proven is delivered.
+ENVELOPE: tuple[Band, ...] = (
+    Band(GREEN, 21, 2, 240),
+    Band(AMBER, 30, 3, 360),
+    Band(RED, None, None, 480),
+)
+#: The most distinct routes (a method and a path) a brief may name inside the envelope: the measured small briefs name
+#: 6 (the notes and short-link services) or 7 (tasks-api); past 12, near twice that, a brief is wider than anything
+#: measured (amber).
+MOST_ROUTES = 12
+#: How many signs of a wider brief (each amber on its own) make it red together: the medium brief had three - no
+#: interface section, a database server, and a page with its own service and accounts - and none of the small briefs
+#: had two.
+SIGNS_FOR_RED = 2
+
+#: What a red brief's run says first and in its final report.
+NOTICE = "This brief is larger than the measured envelope; expect a partial delivery."
+#: What the run says when `FIT_CHECK_BLOCKS` stops a red brief; the switch's firing signal.
+BLOCKED_SAID = "stopped before any work: the brief is outside the measured envelope and FIT_CHECK_BLOCKS is on"
+#: The words of a stop at the whole-run budget, in its verdict's reason and the transcript.
+BUDGET_SAID = "the run ran past its whole-run budget"
+#: The transcript record of a fit measured or acted on.
+RECORD_KIND = "run_fit"
+
+#: `FIT_CHECK_BLOCKS` is off in code like every switch; the compose file says whether it is on.
+ON_BY_DEFAULT = False
+
+#: Database servers a brief may name (a table of names, read only to measure the brief's size; no guidance follows).
+_DATABASE_SERVER = re.compile(
+    r"\b(postgres(?:ql)?|mysql|mariadb|mongo(?:db)?|redis|sql server|mssql|oracle database|cassandra|couchdb"
+    r"|dynamodb|elasticsearch|neo4j|database server)\b", re.I)
+#: A page a person uses, a service behind it, and accounts: each in the words a brief uses for it.
+_A_PAGE = re.compile(r"\b(web (?:page|app(?:lication)?|ui)|pages?|browser|front[- ]?end|user interface|dashboard"
+                     r"|screens?)\b", re.I)
+_A_SERVICE = re.compile(r"\b(api|http|endpoints?|back[- ]?end|server|service)\b", re.I)
+_ACCOUNTS = re.compile(r"\b(sign(?:s|ing)?[- ]?(?:up|in)|log(?:s|ging)?[- ]?in|login|register|registration"
+                       r"|authenticat\w*|passwords?|accounts?)\b", re.I)
+#: Words before the accounts word on its line that say the brief does not want them ("No authentication required").
+_NOT_WANTED = re.compile(r"\b(?:no|not|without|never|nor)\b", re.I)
+#: A route the brief names: a method and a path.
+_ROUTE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[^\s`'\"),;]*)")
+
+
+def enabled() -> bool:
+    """Whether a red brief is stopped before any work (`FIT_CHECK_BLOCKS`)."""
+    return is_on("FIT_CHECK_BLOCKS", ON_BY_DEFAULT)
+
+
+def band(verdict: str) -> Band:
+    return next((b for b in ENVELOPE if b.verdict == verdict), ENVELOPE[-1])
+
+
+def budget_minutes(verdict: str) -> int:
+    """The whole run's budget of active minutes for a fit."""
+    return band(verdict).budget_minutes
+
+
+def _asks_for_accounts(text: str) -> bool:
+    """Whether a line of the brief asks for accounts, not one that says it needs none."""
+    for line in text.splitlines():
+        found = _ACCOUNTS.search(line)
+        if found is not None and not _NOT_WANTED.search(line[: found.start()]):
+            return True
+    return False
+
+
+def measures_of(brief: str, *, tier: str = "") -> dict[str, Any]:
+    """What the brief's size is measured by; no model call. Never raises (a part that cannot be read is left out)."""
+    text = brief or ""
+    found: dict[str, Any] = {}
+    try:
+        from app.acceptance.criteria import number
+
+        found["criteria"] = len(number(text))
+    except Exception as error:  # noqa: BLE001 - the fit without the count
+        degraded("run_fit.criteria", error)
+    try:
+        from app.acceptance.ambiguity import interface_lines
+
+        found["interface"] = bool(interface_lines(text))
+    except Exception as error:  # noqa: BLE001
+        degraded("run_fit.interface", error)
+    found["routes"] = len({(m.group(1).upper(), m.group(2).rstrip(".:")) for m in _ROUTE.finditer(text)})
+    server = _DATABASE_SERVER.search(text)
+    found["database_server"] = server.group(1) if server else ""
+    found["page_service_accounts"] = bool(_A_PAGE.search(text) and _A_SERVICE.search(text) and _asks_for_accounts(text))
+    try:
+        from app.stacks import support_matrix
+
+        support = support_matrix.for_the_brief(text, tier)
+        found["stack"] = str((support or {}).get("status") or support_matrix.SUPPORTED)
+    except Exception as error:  # noqa: BLE001
+        degraded("run_fit.stack", error)
+    return found
+
+
+def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
+    """The fit the measures give: its verdict, the reasons, the run budget and, for red, the notice. Pure."""
+    green, amber = ENVELOPE[0], ENVELOPE[1]
+    red_reasons: list[str] = []
+    signs: list[str] = []
+    criteria = measures.get("criteria")
+    if isinstance(criteria, int):
+        if amber.most_criteria is not None and criteria > amber.most_criteria:
+            red_reasons.append(f"{criteria} numbered acceptance criteria, past the {amber.most_criteria} anything "
+                               "measured here held")
+        elif green.most_criteria is not None and criteria > green.most_criteria:
+            signs.append(f"{criteria} numbered acceptance criteria, past the {green.most_criteria} of the largest "
+                         "brief measured to deliver")
+    sprints = measures.get("sprints")
+    if isinstance(sprints, int) and sprints > 0:
+        if amber.most_sprints is not None and sprints > amber.most_sprints:
+            red_reasons.append(f"{sprints} sprints planned, past the {amber.most_sprints} anything measured here held")
+        elif green.most_sprints is not None and sprints > green.most_sprints:
+            signs.append(f"{sprints} sprints planned, past the {green.most_sprints} the small briefs plan")
+    if measures.get("interface") is False:
+        signs.append("no interface section: every route, page or command is the run's guess")
+    if isinstance(measures.get("routes"), int) and measures["routes"] > MOST_ROUTES:
+        signs.append(f"{measures['routes']} routes named, past the {MOST_ROUTES} of any brief measured")
+    if measures.get("database_server"):
+        signs.append(f"a database server ({measures['database_server']})")
+    if measures.get("page_service_accounts"):
+        signs.append("a page with its own service and accounts")
+    if measures.get("stack") and measures.get("stack") != "supported":
+        signs.append("a stack or model that is experimental here")
+    if red_reasons or len(signs) >= SIGNS_FOR_RED:
+        verdict = RED
+    elif signs:
+        verdict = AMBER
+    else:
+        verdict = GREEN
+    budget = budget_minutes(verdict)
+    return {
+        "verdict": verdict,
+        "reasons": red_reasons + signs,
+        "budget_minutes": budget,
+        "notice": (f"{NOTICE} It is tried for at most {budget} active minutes, and what was proven by then is "
+                   "delivered.") if verdict == RED else "",
+        "measures": dict(measures),
+    }
+
+
+def assess(brief: str, *, tier: str = "") -> dict[str, Any]:
+    """The fit of a brief before its run starts."""
+    return fit_of(measures_of(brief, tier=tier))
+
+
+def at_the_start(brief: str) -> dict[str, Any]:
+    """The fit of a brief on the configured model's measured tier, as a run starts. Never raises."""
+    try:
+        from app.stacks import support_matrix
+
+        _, tier = support_matrix.the_model_and_its_tier()
+        return assess(brief, tier=tier)
+    except Exception as error:  # noqa: BLE001 - a run starts without a fit rather than not at all
+        degraded("run_fit.assess", error)
+        return {}
+
+
+def with_the_plan(fit: dict[str, Any], sprints: int) -> dict[str, Any]:
+    """The fit again, with the sprints the plan has; the fit as it was when there is no plan or no measures."""
+    if not fit or not isinstance(fit.get("measures"), dict) or sprints <= 0:
+        return fit
+    return fit_of({**fit["measures"], "sprints": int(sprints)})
+
+
+def of_the_run(state: Any) -> dict[str, Any]:
+    """The run's fit: the one measured at its start (or now, from its brief, for a run started before there was one),
+    with its sprint plan's sprints once there is a plan. Never raises."""
+    try:
+        fit = dict(state.get("fit") or {})
+        if not fit:
+            fit = at_the_start(getattr(state.get("document"), "text", "") or "")
+        sprints = len(list(getattr(state.get("sprint_plan"), "sprints", None) or []))
+        return with_the_plan(fit, sprints)
+    except Exception as error:  # noqa: BLE001
+        degraded("run_fit.of_the_run", error)
+        return {}
+
+
+def opening_line(fit: dict[str, Any]) -> str:
+    """The run's first message about its brief's size: the notice for a red brief, the verdict and budget otherwise."""
+    if not fit or not fit.get("verdict"):
+        return ""
+    if fit.get("notice"):
+        return f"{fit['notice']} Why: {'; '.join(fit.get('reasons') or [])}."
+    said = f"Brief size: {fit['verdict']} against the measured envelope; budget {fit['budget_minutes']} active minutes"
+    return said + (f" ({'; '.join(fit['reasons'])})." if fit.get("reasons") else ".")
+
+
+def blocks(state: Any) -> str:
+    """Why the run stops before any work, or "": only a red brief, only with `FIT_CHECK_BLOCKS` on. Never raises."""
+    try:
+        if not enabled():
+            return ""
+        fit = of_the_run(state)
+        if fit.get("verdict") != RED:
+            return ""
+    except Exception as error:  # noqa: BLE001 - a run goes on when the check cannot be made
+        degraded("run_fit.blocks", error)
+        return ""
+    why = f"Not deliverable: {BLOCKED_SAID}. {fit.get('notice') or NOTICE} Why: {'; '.join(fit.get('reasons') or [])}."
+    _record(state, why, fit)
+    return why
+
+
+def past_the_budget(state: Any, *, run_id: str | None = None, now: datetime | None = None) -> dict[str, Any] | None:
+    """At a sprint boundary: the run's stop for its whole-run budget, or None while it may start another sprint.
+
+    None when a person already resumed the run after such a stop (that resume is their choice to go on), when the
+    run's minutes cannot be measured, or while they are inside the budget. Never raises.
+    """
+    try:
+        if state.get("run_budget_stop"):
+            return None
+        fit = of_the_run(state)
+        if not fit:
+            return None
+        from app.graph import sprint_time_budget
+        from app.observability.transcript import _run_id_from_config, transcript_path
+
+        path = transcript_path(run_id or _run_id_from_config() or "")
+        if path is None or not path.is_file():
+            return None
+        minutes = sprint_time_budget.run_active_minutes(path, now)
+        budget = float(fit.get("budget_minutes") or budget_minutes(str(fit.get("verdict") or RED)))
+        if minutes <= budget:
+            return None
+    except Exception as error:  # noqa: BLE001 - a run whose minutes are not measured goes on as before
+        degraded("run_fit.budget", error)
+        return None
+    why = (f"{BUDGET_SAID}: {minutes:.0f} active minutes against {budget:.0f} for a {fit.get('verdict')} brief, so no "
+           "further sprint was started")
+    stop = {"minutes": round(minutes, 1), "budget_minutes": budget, "verdict": fit.get("verdict"), "why": why}
+    _record(state, why, fit, minutes=round(minutes, 1))
+    return stop
+
+
+def _record(state: Any, message: str, fit: dict[str, Any], **fields: Any) -> None:
+    try:
+        from app.observability.transcript import _run_id_from_config, record
+
+        record(_run_id_from_config(), str(state.get("stage") or ""), RECORD_KIND, message=message,
+               verdict=fit.get("verdict"), budget=fit.get("budget_minutes"), **fields)
+    except Exception as error:  # noqa: BLE001 - the decision stands without its record
+        degraded("record.run_fit", error)
+
+
+__all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "ENVELOPE", "GREEN", "MOST_ROUTES", "NOTICE",
+           "ON_BY_DEFAULT", "RECORD_KIND", "RED", "SIGNS_FOR_RED", "assess", "at_the_start", "band", "blocks",
+           "budget_minutes", "enabled", "fit_of", "measures_of", "of_the_run", "opening_line", "past_the_budget",
+           "with_the_plan"]
+
+
+declare_switch("FIT_CHECK_BLOCKS", "Run scope", signal=BLOCKED_SAID, record=RECORD_KIND)

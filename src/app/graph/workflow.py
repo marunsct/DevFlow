@@ -580,6 +580,12 @@ class WorkflowGraphState(TypedDict, total=False):
     # re-run left no record, and the extra milestone it cost looked like an
     # extra sprint. Appended to, never rewritten.
     sprint_attempts: list[dict[str, Any]]
+    # The brief's size against the measured envelope, measured as the run starts; the stop at the whole-run budget a
+    # sprint boundary made (its minutes, budget and next stage); and what the accepted sprints deliver of a failed run
+    # (launch plan L3). See `app.graph.run_fit` and `app.graph.partial_delivery`.
+    fit: dict[str, Any]
+    run_budget_stop: dict[str, Any]
+    partial_delivery: dict[str, Any]
     # The work orders and defects of each plan a milestone review sent back in
     # the current attempt at a sprint - replaced by the revision, and kept so
     # the sprint's summary describes all of it. See `_record_sprint_summary`.
@@ -10648,6 +10654,7 @@ def start_workflow(
     recursion_limit: int = DEFAULT_RECURSION_LIMIT,
     metadata: dict | None = None,
     run_id: str | None = None,
+    fit: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Start a brand-new workflow run for one product document.
 
@@ -10664,6 +10671,7 @@ def start_workflow(
             decision has an accountable owner.
         recursion_limit: superstep ceiling; see `DEFAULT_RECURSION_LIMIT`.
         metadata: optional tracing metadata for LangSmith.
+        fit: the brief's size against the measured envelope (`app.graph.run_fit`), measured as the run starts.
     """
     return graph.invoke(
         {
@@ -10672,6 +10680,7 @@ def start_workflow(
             "stage": "product_manager",
             "review_policy": review_policy or {},
             "reviewer": reviewer,
+            **({"fit": dict(fit)} if fit else {}),
         },
         config=_run_config(thread_id, recursion_limit, metadata=metadata, run_id=run_id),
     )
@@ -11020,6 +11029,11 @@ def resume_failed_run(
         failed_node = _node_that_failed(graph, config)
 
         target = _rewind_target(failed_node)
+        # A stop at the whole-run budget had already moved on to the next sprint: a resume (a person's choice to go
+        # on) starts that sprint where it starts, not at its lead when its tests are written first (launch plan L3).
+        stopped = state_snapshot.values.get("run_budget_stop") or {}
+        if target and failed_node == "sprint_advance" and stopped.get("next_stage"):
+            target = _owning_node(str(stopped["next_stage"]))
 
         if target:
             rewind_values: dict[str, Any] = {"stage": target, "error": None}

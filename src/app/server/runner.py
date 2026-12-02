@@ -989,6 +989,35 @@ class WorkflowRunner:
         except Exception:  # noqa: BLE001 - the run is complete whatever its delivery does
             logger.warning("Could not deliver the change of run %s", record.run_id, exc_info=True)
 
+    async def _say_how_the_brief_fits(self, record: RunRecord, document: DocumentContent | None) -> dict[str, Any]:
+        """The brief's size against the measured envelope, said as the run's first message (launch plan L3).
+
+        A red brief's message is the notice that it is larger than the measured envelope and what to expect. Returned
+        for the run's state, where its sprint boundaries read the whole-run budget it gives. Never raises.
+        """
+        from app.graph import run_fit
+
+        fit = await asyncio.to_thread(run_fit.at_the_start, getattr(document, "text", "") or "")
+        line = run_fit.opening_line(fit)
+        if not line:
+            return fit
+        try:
+            await self.event_bus.publish(
+                record.run_id,
+                RunEvent(
+                    run_id=record.run_id,
+                    sequence=await self.event_bus.next_sequence(record.run_id),
+                    stage=record.current_stage or "",
+                    event_type="log",
+                    message=line,
+                    metadata={"kind": "run_fit", "verdict": fit.get("verdict"),
+                              "budget_minutes": fit.get("budget_minutes")},
+                ),
+            )
+        except Exception:  # noqa: BLE001 - the run starts whether or not the line was published
+            logger.warning("Could not say how the brief of run %s fits", record.run_id, exc_info=True)
+        return fit
+
     async def _say_if_the_judgement_model_was_replaced(self, record: RunRecord) -> None:
         """Put a configured judgement model that could not be built into the run's history."""
         from app.models.roles import judgement_downgrade, remember_the_downgrade
@@ -1653,10 +1682,11 @@ class WorkflowRunner:
                                 run_id=run_id,
                             )
                     else:
+                        fit = await self._say_how_the_brief_fits(record, document)
                         state = await asyncio.to_thread(
                             start_workflow, graph, document, repository, record.thread_id,
                             review_policy=record.review_policy, reviewer=record.reviewer,
-                            metadata=trace_meta, run_id=run_id,
+                            metadata=trace_meta, run_id=run_id, fit=fit,
                         )
 
                     await self._handle_state(record, graph, state, trace_meta)
@@ -1799,8 +1829,11 @@ class WorkflowRunner:
                     from app.graph import terminal_state
 
                     blocking, notes = completion_verdict.split(record.completion_gaps)
+                    # The brief's fit and, for a failed run after accepted sprints, what they still deliver ride the
+                    # marker to the handover page and the download (launch plan L3).
+                    fit = dict(state.get("fit") or {})
                     if stage == "complete" and not blocking:
-                        terminal_state.clear(record.repo_root, status=record.status, notes=notes)
+                        terminal_state.clear(record.repo_root, status=record.status, notes=notes, fit=fit)
                     else:
                         terminal_state.mark(
                             record.repo_root,
@@ -1812,6 +1845,8 @@ class WorkflowRunner:
                             stage=str(state.get("stage") or stage),
                             gaps=blocking,
                             notes=notes,
+                            fit=fit,
+                            partial=dict(state.get("partial_delivery") or {}) if stage == "failed" else None,
                         )
                 self._persist(record)
                 if stage == "complete":

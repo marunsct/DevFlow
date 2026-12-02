@@ -369,12 +369,25 @@ class StackSupport(BaseModel):
     said: str = Field(description="What it means, for the person about to start the run.")
 
 
+class RunFit(BaseModel):
+    """A brief's size against the envelope the harness has measured delivering (launch plan L3)."""
+    model_config = ConfigDict(extra="forbid")
+
+    verdict: str = Field(description="`green` (inside the envelope), `amber` (past it in one way) or `red`.")
+    reasons: list[str] = Field(default_factory=list, description="What puts the brief past the envelope, if anything.")
+    budget_minutes: int = Field(description="The whole run's budget of active minutes, read at each sprint boundary.")
+    notice: str = Field(default="", description="For a red brief, what the person should expect; '' otherwise.")
+
+
 class BriefPreview(BaseModel):
     """The acceptance criteria a brief gives a run, read without a model call (plan BG.10)."""
     model_config = ConfigDict(extra="forbid")
 
     stack_support: StackSupport | None = Field(
         default=None, description="Set when the brief's stack or the model's tier is experimental here (F1).",
+    )
+    fit: RunFit | None = Field(
+        default=None, description="The brief's size against the measured envelope, and the run budget it gives (L3).",
     )
 
     criteria: list[PreviewCriterion] = Field(default_factory=list, description="AC-1..n from the brief, in its order.")
@@ -643,11 +656,17 @@ class RunStatusResponse(BaseModel):
             "For a completed run, what its gaps say about the product: 'delivered', 'delivered_with_cuts' (criteria "
             "shipped deferred, listed in `scope_cuts`), 'delivered_with_known_defects' (a code review's major finding "
             "still open after an escalation, among `completion_gaps`) or 'not_deliverable' (a gap means it may not "
-            "work); '' otherwise."
+            "work); for a failed run stopped at its whole-run budget, 'not_deliverable_budget' (the reason in "
+            "`error`); '' otherwise."
         ),
     )
     scope_cuts: list[str] = Field(
         default_factory=list, description="The criteria a completed run shipped deferred, unproven by its suite.")
+    fit: RunFit | None = Field(
+        default=None,
+        description="The brief's size against the measured envelope and the run's budget (launch plan L3); null for "
+                    "a run that has not started.",
+    )
     non_deliverable: str = Field(
         default="",
         description=(

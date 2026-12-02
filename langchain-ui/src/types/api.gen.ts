@@ -50,6 +50,8 @@ export interface Body_upload_codebase_api_runs__run_id__codebase_post {
 export interface BriefPreview {
   /** AC-1..n from the brief, in its order. */
   criteria: PreviewCriterion[];
+  /** The brief's size against the measured envelope, and the run budget it gives (L3). */
+  fit: RunFit | null;
   /** Whether the brief lists them: with fewer than two, the run draws them from its product intake instead. */
   from_brief: boolean;
   /** Set when the brief's stack or the model's tier is experimental here (F1). */
@@ -487,6 +489,18 @@ export interface RunEvent {
   timestamp: string;
 }
 
+/** A brief's size against the envelope the harness has measured delivering (launch plan L3). */
+export interface RunFit {
+  /** The whole run's budget of active minutes, read at each sprint boundary. */
+  budget_minutes: number;
+  /** For a red brief, what the person should expect; '' otherwise. */
+  notice: string;
+  /** What puts the brief past the envelope, if anything. */
+  reasons: string[];
+  /** `green` (inside the envelope), `amber` (past it in one way) or `red`. */
+  verdict: string;
+}
+
 /** A page of run summaries. */
 export interface RunListResponse {
   /** List of run summaries. */
@@ -549,6 +563,8 @@ export interface RunStatusResponse {
   delivery_mode: string;
   /** Error message if the run failed. */
   error: string | null;
+  /** The brief's size against the measured envelope and the run's budget (launch plan L3); null for a run that has not started. */
+  fit: RunFit | null;
   /** When a gate that is waiting for a person approves itself (the run's approval timeout), or null when nothing waits or the gate waits for the person however long it takes. */
   gate_deadline: string | null;
   /** The Internet lookups choice the run was started with, or null when it follows the deployment's switches. */
@@ -587,7 +603,7 @@ export interface RunStatusResponse {
   updated_at: string;
   /** Whether this run uses the frontier model; False is the build model only. */
   use_frontier_model: boolean;
-  /** For a completed run, what its gaps say about the product: 'delivered', 'delivered_with_cuts' (criteria shipped deferred, listed in `scope_cuts`), 'delivered_with_known_defects' (a code review's major finding still open after an escalation, among `completion_gaps`) or 'not_deliverable' (a gap means it may not work); '' otherwise. */
+  /** For a completed run, what its gaps say about the product: 'delivered', 'delivered_with_cuts' (criteria shipped deferred, listed in `scope_cuts`), 'delivered_with_known_defects' (a code review's major finding still open after an escalation, among `completion_gaps`) or 'not_deliverable' (a gap means it may not work); for a failed run stopped at its whole-run budget, 'not_deliverable_budget' (the reason in `error`); '' otherwise. */
   verdict: string;
 }
 

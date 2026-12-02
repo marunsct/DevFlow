@@ -96,6 +96,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `INTAKE_ASKS_FIRST` | Review gates | on | 91 | 91 | 0 | not measured: needs 0 more on and 2 more off |
 | `SPECIALIST_DOMAIN_REVIEW` | Review gates | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `FAST_DESIGN_GATE_ON_PRODUCT_BREAKING` | Review gates | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `FIT_CHECK_BLOCKS` | Run scope | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `ADVICE_SIZED_TO_THE_BRIEF` | Specialist advice | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `MEASURED_ROUND_WHEN_RED` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `FIXERS_HOLD_WHAT_THEY_READ` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |

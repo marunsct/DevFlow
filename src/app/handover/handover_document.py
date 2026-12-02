@@ -47,6 +47,29 @@ def _deploy_files(root: Path, project: str) -> list[str]:
     return found
 
 
+def _the_partial_delivery(state: dict[str, Any], criteria: list[dict[str, Any]]) -> list[str]:
+    """The PARTIAL notice with the criteria proven and not proven, and a brief past the measured envelope's notice
+    (launch plan L3); no lines when the run left neither."""
+    from app.graph.partial_delivery import PARTIAL, said
+
+    lines: list[str] = []
+    fit = state.get("fit") if isinstance(state.get("fit"), dict) else {}
+    if fit and fit.get("notice"):
+        lines += [f"> {_one_line(fit['notice'], 600)}", ""]
+    partial = state.get("partial") if isinstance(state.get("partial"), dict) else {}
+    if not partial:
+        return lines
+    text = {str(c.get("id")): c.get("text") for c in criteria}
+
+    def listed(ids: list[str]) -> list[str]:
+        return [f"- {cid}: {_one_line(text.get(cid))}" if text.get(cid) else f"- {cid}" for cid in ids] or ["- none"]
+
+    lines += [f"## {PARTIAL}", "", said(partial), "", "Proven by the accepted sprints:", "",
+              *listed(list(partial.get("proven") or [])), "", "Not proven:", "",
+              *listed(list(partial.get("not_proven") or [])), ""]
+    return lines
+
+
 def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], deploy_files: list[str],
              *, acceptance_dir: str = "", moved_documents: bool = False) -> str:
     """The handover page from the run's recorded facts; pure, so every line is a fact passed in."""
@@ -68,6 +91,7 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
         lines += ["**Delivered**" + (" with scope cuts, named below." if cuts else ".")
                   + (" Read the known limits before relying on it." if limits else ""), ""]
     lines += ["Written by the harness from what it recorded and measured; nothing here is a model's claim.", ""]
+    lines += _the_partial_delivery(state, criteria)
 
     lines += ["## What was built", ""]
     where = f" in `{project}/`" if project else ""

@@ -57,6 +57,7 @@ from app.server.models import (
     RunUsage,
     EventPage,
     BriefPreview,
+    RunFit,
     StackSupport,
     BriefPreviewRequest,
     OwnerRating,
@@ -411,8 +412,13 @@ def create_runs_router(
         # Before the run starts: a stack or a model the scored runs do not support is said now (deep review F1).
         _, tier = await asyncio.to_thread(support_matrix.the_model_and_its_tier)
         support = support_matrix.for_the_brief(body.brief, tier)
+        # And its size against the measured envelope, with the run budget it gives (launch plan L3).
+        from app.graph import run_fit
+
+        fit = await asyncio.to_thread(run_fit.assess, body.brief, tier=tier)
         return BriefPreview(
             stack_support=StackSupport(**support) if support else None,
+            fit=_the_fit_shown(fit),
             criteria=[PreviewCriterion(id=c.id, text=c.text) for c in found], from_brief=listed,
             # How much the run would guess, seen before it starts (plan IN.2).
             without_an_interface_line=criteria_without_an_interface_line(body.brief, found),
@@ -2715,7 +2721,8 @@ async def _build_status_response(record: RunRecord, runner: WorkflowRunner) -> R
         gate_deadline=_when_the_gate_approves_itself(record),
         approval_timeout_minutes=getattr(record, "approval_timeout_minutes", None),
         non_deliverable=_what_the_marker_says(record),
-        **_the_verdict(record),
+        **_the_verdict(record, state),
+        fit=_the_fit_shown(state.get("fit")),
         delivery_mode=str(getattr(record, "delivery_mode", "") or ""),
         use_frontier_model=not bool(getattr(record, "local_only", False)),
         **_the_model_pin(record.run_id, runner),
@@ -2817,10 +2824,24 @@ def _blocking_gaps(record: Any) -> list[str]:
     return completion_verdict.split(getattr(record, "completion_gaps", None))[0]
 
 
-def _the_verdict(record: Any) -> dict[str, Any]:
-    """A completed run's verdict and its scope cuts (LR.21); empty for any other run."""
+def _the_fit_shown(fit: Any) -> RunFit | None:
+    """The run's fit as the API shows it (launch plan L3), or None before one was measured."""
+    if not isinstance(fit, dict) or not fit.get("verdict"):
+        return None
+    try:
+        return RunFit(verdict=str(fit["verdict"]), reasons=[str(r) for r in fit.get("reasons") or []],
+                      budget_minutes=int(fit.get("budget_minutes") or 0), notice=str(fit.get("notice") or ""))
+    except Exception:  # noqa: BLE001 - a status response is never failed by the fit
+        return None
+
+
+def _the_verdict(record: Any, state: Any = None) -> dict[str, Any]:
+    """A completed run's verdict and its scope cuts (LR.21); a failed run stopped at its whole-run budget is
+    `not_deliverable_budget` (launch plan L3); empty for any other run."""
     from app import completion_verdict
 
+    if getattr(record, "status", "") == "failed" and hasattr(state, "get") and state.get("run_budget_stop"):
+        return {"verdict": completion_verdict.NOT_DELIVERABLE_BUDGET, "scope_cuts": []}
     if getattr(record, "status", "") != "completed":
         return {"verdict": "", "scope_cuts": []}
     gaps = [str(gap) for gap in (getattr(record, "completion_gaps", None) or [])]

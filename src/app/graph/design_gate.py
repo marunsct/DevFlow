@@ -18,7 +18,10 @@ workflow's own checks). In thorough delivery, with no switch:
   listed again or not, and goes back to the architect with the rest;
 - past the revision limit the run waits at the escalation gate for a person, whoever the run asked to review: it never
   builds by itself with one open, and a gate's timeout does not approve one;
-- each gating finding's end is recorded in the decision log: the review round that resolved it, or the person.
+- each gating finding's end is recorded in the decision log: the review round that resolved it, or the person;
+- a reviewer's gating finding blocks only while a check confirms it (L6, `app.graph.confirmed_findings`): one the
+  specification answers, or one no check covers that is still open a round after it was raised, is made a note, at a
+  severity that asks for no further revision, which the gate does not hold on and the release names.
 
 Fast delivery and findings below the gating severities are as before.
 """
@@ -460,7 +463,7 @@ def _after_a_review(
                 # Not resolved: kept open and sent back with the reason (LF.1440).
                 logger.info("Design gate: G%s kept open: %s", entry.get("number"), rests.refused)
                 entry["refused"] = rests.refused
-                carried.append(_rebuilt(entry, rests.refused))
+                carried.append((entry, _rebuilt(entry, rests.refused)))
                 continue
             if rests.tools:
                 entry["assumption"] = {"claim": rests.claim, "rests_on": rests.tools}
@@ -479,7 +482,7 @@ def _after_a_review(
             continue
         if answer is not None:
             entry["still_open"] = this_round
-            carried.append(_rebuilt(entry))
+            carried.append((entry, _rebuilt(entry)))
             continue
         resolved.append((entry, "the re-review no longer finds it"))
 
@@ -490,12 +493,31 @@ def _after_a_review(
         entry.update(status="resolved", settled=f"review round {this_round}", how=how)
         decision = f"resolved in review round {this_round}" + (", on a claim to verify" if entry.get("assumption") else "")
         _record(state, update, entry, decision, how, decided_by="auto")
+    # A reviewer's finding blocks only while a check confirms it, or for one round where none covers it (L6).
+    from app.graph import confirmed_findings
+
+    made = confirmed_findings.weigh(entries, this_round, sources={REVIEWER},
+                                    check=confirmed_findings.specification_check(state), same=_the_same)
+    confirmed_findings.recorded(state, update, made, "architecture_review", _record)
     update[KEY] = {"round": this_round, "findings": entries}
     _keep_the_claims(state, entries)
+    carried = [finding for entry, finding in carried if entry.get("status") == "open"]
+    if made:
+        review = _as_notes(review, {str(entry.get("text") or "") for entry in made})
     if carried:
         logger.info("Design gate: %d gating finding(s) the re-review says are still open put back into it", len(carried))
         review = review.model_copy(update={"findings": [*review.findings, *carried], "status": "changes_required"})
     return review
+
+
+def _as_notes(review: Any, texts: set[str]) -> Any:
+    """`review` with each finding of `texts` at a severity that does not gate: it asks for no further revision."""
+    from app.graph.workflow import _severity_gates
+
+    findings = [finding.model_copy(update={"severity": "minor"})
+                if _severity_gates(getattr(finding, "severity", "")) and _text(finding) in texts else finding
+                for finding in review.findings or []]
+    return review.model_copy(update={"findings": findings})
 
 
 def _an_entry(number: int, item: tuple[Any, str, str], this_round: int,

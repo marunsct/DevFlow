@@ -211,4 +211,29 @@ def answered_by_the_specification(text: str, specification: Any, absent_then: li
     return "; ".join(quote[:_QUOTE_CHARACTERS] for quote in quotes)
 
 
-__all__ = ["absent_terms", "answered_by_the_specification", "sections"]
+def what_the_check_finds(text: str, specification: Any, absent_then: list[str] | None = None) -> tuple[Any, str]:
+    """Whether this check confirms a finding (True), refutes it (False) or cannot settle it (None), and why (L6).
+
+    Refuted: the specification has everything the finding says is missing (`answered_by_the_specification`).
+    Confirmed: a section it says is missing has nothing in it, or a term it says is missing, absent when it was raised,
+    is still named nowhere. Not settled: it says something is stated wrongly, or names nothing a search can find.
+    """
+    quote = answered_by_the_specification(text, specification, absent_then)
+    if quote:
+        return False, f"the specification has what it says is missing: {quote}"
+    if _STATED_WRONGLY.search(str(text or "")):
+        return None, ""
+    found = sections(specification)
+    if not found:
+        return None, ""
+    missing_sections, terms = _what_is_missing(text, found)
+    empty = [key for key in missing_sections
+             if not [line for line in found.get(key, []) if not line.startswith("#") and not _says_nothing(line)]]
+    gone = [term for term, place in terms
+            if term in set(absent_then or []) and not _a_line_naming(term, _where_to_look(found, place))]
+    if empty or gone:
+        return True, "the specification does not have " + ", ".join([*empty, *gone])
+    return None, ""
+
+
+__all__ = ["absent_terms", "answered_by_the_specification", "sections", "what_the_check_finds"]

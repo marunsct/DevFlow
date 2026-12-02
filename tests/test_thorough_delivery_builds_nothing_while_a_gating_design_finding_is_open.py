@@ -21,7 +21,9 @@ from workflow_nodes import a_design_finding, a_specification, an_architecture_re
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.IGNORECASE)
 
-SERVING = "The specification never says how the interface is served beside the service."
+#: A finding its check confirms while the specification still lacks what it names (L6): an unconfirmed one blocks for
+#: one round only (`tests/test_a_review_finding_blocks_only_while_a_check_confirms_it.py`).
+SERVING = "The specification has no `interface_server` entry: it never says how the interface is served."
 
 
 @pytest.fixture(autouse=True)

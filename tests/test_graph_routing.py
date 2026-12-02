@@ -210,7 +210,12 @@ def _approved_review() -> ArchitectureReviewOutput:
     return ArchitectureReviewOutput(status="approved")
 
 
-def _rejected_review(description: str = "No authentication described") -> ArchitectureReviewOutput:
+#: A finding its check confirms while the specification lacks what it names: a reviewer's finding no check confirms
+#: blocks one round only (L6, `app.graph.confirmed_findings`).
+CONFIRMED_REJECTION = "No authentication described: the specification has no `session_model` entry"
+
+
+def _rejected_review(description: str = CONFIRMED_REJECTION) -> ArchitectureReviewOutput:
     return ArchitectureReviewOutput(
         status="changes_required",
         findings=[

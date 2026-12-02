@@ -117,7 +117,9 @@ def test_a_finding_that_is_not_about_a_missing_section_still_needs_the_reviewer_
     wrong, or as what states the rule another section breaks."""
     entry, _, _ = _re_reviewed(tmp_path, a_specification(), finding=finding, where="Fixed in the revision.")
 
-    assert entry["status"] == "open"
+    # Not resolved on the harness's search: the reviewer's own words are refused. Raised rounds before with no check
+    # to confirm it, it is a note rather than open (L6, `app.graph.confirmed_findings`).
+    assert entry["status"] == "note" and entry["refused"]
 
 
 def _at_the_gate(tmp_path, specification, **fields) -> dict:

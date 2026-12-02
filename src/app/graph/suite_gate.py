@@ -14,7 +14,10 @@ At the lock, in thorough delivery, for a suite written before its development (n
   gate, whoever the run asked to review: Approve locks the suite as it stands with each finding recorded as that
   person's; Request changes sends the suite back to its writers with the findings and the guidance. A gate's timeout
   does not approve one, and an unattended run's own approvals cover the files it writes, never these;
-- a gating finding the next review no longer raises is resolved in that round, recorded in the decision log.
+- a gating finding the next review no longer raises is resolved in that round, recorded in the decision log;
+- a QA lead's gating finding blocks only while a check confirms it (L6, `app.graph.confirmed_findings`): one its
+  check refutes, or one no check covers that is still open a round after it was first raised, is made a note, which
+  the gate does not hold on and the release names.
 
 Fast delivery, a suite reopened for a repair, and findings below the gating severities lock as before.
 
@@ -306,6 +309,14 @@ def _before_the_lock(state, update, root, problems, findings, graded, cannot, ra
         if at not in matched:
             entries.append({"number": len(entries) + 1, "source": source, "severity": severity, "text": text,
                             "raised": rounds, "status": "open"})
+    # A QA lead's finding blocks only while a check confirms it, or for one round where none covers it (L6).
+    from app.graph import confirmed_findings
+
+    made = confirmed_findings.weigh(
+        entries, rounds, sources={QA_LEAD}, check=confirmed_findings.suite_check(root), same=_the_same,
+        first_raised=lambda entry: confirmed_findings.raised_before(root, str(entry.get("text") or ""), rounds,
+                                                                    _the_same))
+    confirmed_findings.recorded(state, update, made, "acceptance_review", _record)
     if not entries:
         return None
     # A person's approval locks the suite as it stood when they gave it, once: never a later sprint's addition.

@@ -167,3 +167,5 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 |---|---|---|---|---|---|
 | L tasks-api 1 | not scored | | run failed at 34 min | 34 | false "never ran" message (LF.1912) |
 | L notes-api-ruby 1 | 9/9 | 8/8 | delivered | 105 | green suite held |
+| L notes-api-rust 2 | 9/9 | 8/8 | delivered | 81 | batch round 2: known defects, 127; compile faults early, no pin conflict |
+

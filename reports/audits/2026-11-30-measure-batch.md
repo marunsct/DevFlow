@@ -170,4 +170,5 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 | L notes-api-rust 2 | 9/9 | 8/8 | delivered | 81 | batch round 2: known defects, 127; compile faults early, no pin conflict |
 | L tasks-api 2 | 10/10 | 7/7 | delivered | 130 | batch: 181 and 217; no false "never ran" message |
 | L notes-api-php 2 | 9/9 | 8/8 | delivered | 82 | batch: 85 and 127; the re-plan break did not recur |
+| L notes-api-java 2 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | 140 | re-run: 128 min, 7/8 edges; batch: 157 and 115 (failed); slow on the project's own unit tests |
 

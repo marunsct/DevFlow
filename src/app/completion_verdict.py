@@ -59,6 +59,8 @@ _NOTES = re.compile(
         r"No review read the product's code:",
         # About the documents the product was built from, not the product.
         r"The plan was dispatched with this noted against it:",
+        # A reviewer's gating finding about the suite or the specification no check confirmed (L6).
+        r"Review note, not confirmed \(",
         r"(An escalation left this open(?: \(DR-\d+\))?: )?" + re.escape(SETTLED_DESIGN_FINDING),
         r"An escalation left this open(?: \(DR-\d+\))?: Design review left open:",
         r"An escalation left this open(?: \(DR-\d+\))?: The sprint plan is ",

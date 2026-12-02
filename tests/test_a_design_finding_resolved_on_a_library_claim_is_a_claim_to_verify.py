@@ -94,15 +94,18 @@ def test_a_resolution_resting_on_how_the_harness_runs_the_suite_is_refused(tmp_p
     update, seen = _round_6(tmp_path, {2: ROUND_6[2]})
 
     g17 = next(entry for entry in update[design_gate.KEY]["findings"] if entry["number"] == 17)
-    assert g17["status"] == "open"
-    assert seen["review"].status == "changes_required"
+    # Not resolved on it: the refusal is kept. Raised a round before with no check to confirm it, the finding is now a
+    # note rather than open (L6, `app.graph.confirmed_findings`).
+    assert g17["status"] == "note"
+    assert "how the acceptance tests are run" in g17["refused"]
 
 
 def test_a_resolution_that_quotes_nothing_of_the_specification_is_not_one(tmp_path):
     update, _ = _round_6(tmp_path, {1: "The specification now covers this in the domain model."})
 
     g16 = next(entry for entry in update[design_gate.KEY]["findings"] if entry["number"] == 16)
-    assert g16["status"] == "open"
+    # Not resolved on it (a note under L6: raised a round before, no check confirms it).
+    assert g16["status"] != "resolved" and "without quoting" in g16["refused"]
 
 
 def test_the_words_the_reviewer_and_the_builders_read_use_no_banned_word(tmp_path):

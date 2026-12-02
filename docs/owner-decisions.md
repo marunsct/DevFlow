@@ -105,6 +105,13 @@ release-candidate batch 12-05 to 12-07, decide 12-08. The Phase 0 blockers are b
 owner and had no single recommendation stay open: the licence, where gate notifications go, rotating the operator login
 that is in tracked `docs/HANDOVER.md`, the hosted judgement arm, and the larger model-server slots.
 
+**L6 and the 11-25 thorough-delivery rule (agent note, 12-02).** The launch plan the owner accepted says a blocking
+review finding keeps blocking only while a check confirms it (L6, LF.1963-1970). That narrows the owner's 11-25 rule that
+thorough delivery resolves every blocking, major, critical or high finding first: a finding with no check that the writers
+do not fix in one round now becomes a recorded note ("Review note, not confirmed" in the release gaps), not a wait for a
+person. It is always on (a quality change that removes false blocks: four false blocking findings on the medium run, the
+contradiction check false 31 of 31). The owner can revert it by asking.
+
 ## Earlier decisions still shaping the loop (pointers)
 
 - **Measure/Fix:** a Measure batch runs on one frozen harness, two runs per family, scored by hidden tests only; bugs found are filed for the Fix batch (owner 2026-10-21; AGENTS.md).

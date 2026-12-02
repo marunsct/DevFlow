@@ -95,6 +95,16 @@ decision" for medium-brief test runs only. At the same time the owner accepted k
 frozen: both rounds finish on `18602eb`, the committed fixes (LF.1876-1886) are applied afterwards and only the
 families that failed or got a wrong verdict are run again.
 
+## Launch plan (owner, 2026-12-02 about 23:00 JST: "I will go with your recommendation")
+
+The owner accepted the recommendations in `reports/reviews/2026-12-02-launch-plan.md`: launch **small briefs on the
+supported Python and JavaScript stacks first** (a private, self-hosted, single-tenant beta for 5-10 users), target first
+invited users **Thu 12-10, or Tue 12-15 if one more fix round is needed**; medium and large briefs are **off the
+critical path** and the **failed medium run (run-9e390449) stays stopped** until after launch; freeze and tag 12-04,
+release-candidate batch 12-05 to 12-07, decide 12-08. The Phase 0 blockers are built by the agent. Items that need the
+owner and had no single recommendation stay open: the licence, where gate notifications go, rotating the operator login
+that is in tracked `docs/HANDOVER.md`, the hosted judgement arm, and the larger model-server slots.
+
 ## Earlier decisions still shaping the loop (pointers)
 
 - **Measure/Fix:** a Measure batch runs on one frozen harness, two runs per family, scored by hidden tests only; bugs found are filed for the Fix batch (owner 2026-10-21; AGENTS.md).

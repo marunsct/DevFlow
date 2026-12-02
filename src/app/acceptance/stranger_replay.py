@@ -22,8 +22,9 @@ When the pack's unit step fails beside a locked suite that passed in full, the u
 as the run sets aside any unit test failing beside a green suite (`unit_test_quarantine`: their files leave the test
 folder, so the CI file no longer runs them, and the release names each with its first failure line), and the step
 runs once more: measured on a service run, 26 tests of one class set aside by name stayed in the test folder, and the
-CI file's `mvn test` failed on them, so a product that passed every hidden test was refused. A step that still fails,
-or a failure the quarantine cannot name to a file, stays a gap that blocks.
+CI file's `mvn test` failed on them, so a product that passed every hidden test was refused. A failing test whose file
+also holds tests that pass is marked skipped in that file instead, where its framework has a known marker (LF.1991).
+A step that still fails, or a failure the quarantine cannot name to a file or mark, stays a gap that blocks.
 
 What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
 make, says nothing. One start and one test run at most (one more after a set-aside), no model call. In container mode both run in a command's own

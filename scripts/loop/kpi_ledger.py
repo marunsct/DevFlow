@@ -197,6 +197,11 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
         # delivered and nothing tracked it; `gap_precision.py` reports it per week.
         if scored.get("verdict"):
             row["verdict"] = scored["verdict"]
+        # A loss the verdict did not warn of, hidden or edge (L1): the release rule allows none.
+        if "silent_loss" in scored:
+            row["silent_loss"] = 1 if scored.get("silent_loss") else 0
+        if isinstance(scored.get("edges_lost"), int):
+            row["edges_lost"] = scored["edges_lost"]
         if scored.get("quality_total"):
             row["quality_score"] = round(scored["quality_passed"] / scored["quality_total"], 3)
     except (OSError, ValueError, TypeError, ZeroDivisionError):

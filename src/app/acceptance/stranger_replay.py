@@ -1,0 +1,377 @@
+"""At release the product is started from its README alone and its CI file's test command is run, as a stranger would.
+
+Launch plan L4. Every check the release makes starts the product the harness's way: `start.sh` with `PORT` and a fresh
+`DATA_DIR` handed to it. A stranger has the README and the CI file. Measured on delivered products: one service's
+README start line failed as written, because the README never said to set `DATA_DIR` and the service raised at start
+without it; one product's CI file ran 20 failing unit tests, so its first push was red. Both were "delivered".
+
+Here, once the release files are written:
+
+- **The start.** The README's own start line (the line the README says starts the product, in a shell block; the
+  harness's own README says it in a block of its own) runs with the lines before it in its block that set a variable
+  or change folder, and nothing else: `PORT` is the one value given, as the harness gives every start (a port the
+  README writes out is replaced by that one, so two runs never collide). No `DATA_DIR`, no other variable: a value the
+  README does not say how to set is not set. Its health route, else the first route the contract lists, else `/`,
+  must answer. A service whose README names no start line fails.
+- **The CI file.** The test steps of the product's CI workflow (`.github/workflows`), as written: the step that is the
+  pack's unit test command, or, in a CI file the product wrote itself, each step that names a test. The acceptance
+  suite's step is not run again: the release has just run the locked suite with that very command. A unit run of the
+  unchanged product with the same command stands (MEASURE_ONCE).
+
+What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
+make, says nothing. One start and one test run at most, no model call. In container mode both run in a command's own
+container, through the start probe's runner and the suite's own sandbox runner.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import shlex
+from pathlib import Path
+from typing import Any, Callable, Sequence
+
+logger = logging.getLogger(__name__)
+
+#: How each gap opens: a gap that blocks (`completion_verdict` lists no such note).
+STRANGER_REPLAY_FAILS = "At release the stranger replay fails: "
+#: What follows it when the README's start line does not start the product.
+README_START_FAILS = "the README start line fails as written: "
+#: What follows it when the README names no start line at all.
+NO_START_LINE = "the README names no line that starts the product, so a stranger cannot start it"
+#: What follows it when the CI file's test command fails.
+CI_COMMAND_FAILS = "the CI file's test command fails as written: "
+
+#: The most of what the product printed that a gap carries.
+MOST_PRINTED = 600
+
+Runner = Callable[[Sequence[str], str, str], dict[str, Any]]
+
+_A_FENCE = re.compile(r"^(```|~~~)[ \t]*([\w+-]*)[^\n]*\n(.*?)^\1[ \t]*$", re.M | re.S)
+#: The language a fenced block says it is in when it holds lines a shell runs; untagged blocks are read too.
+_SHELL_BLOCKS = frozenset({"", "sh", "bash", "shell", "console", "zsh", "terminal", "powershell", "ps1", "cmd"})
+_A_PROMPT = re.compile(r"^\s*(?:\$|>|#\s*\$)\s+")
+#: A line that sets a variable or changes folder for the line after it.
+_SETS_UP = re.compile(r"^(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=\S*$|^cd\s+\S+$|^set\s+-\w+$")
+#: Words a README uses to say a block starts the product.
+_SAYS_START = re.compile(r"\b(?:start|starts|starting|run|runs|running|launch|serve|serves|serving)\b", re.I)
+#: A line that fetches dependencies, or runs tests: not the start.
+_INSTALLS = re.compile(r"\binstall\b|\brestore\b|\bdownload\b", re.I)
+_TESTS = re.compile(r"\btests?\b|test\b", re.I)
+#: A line that is not a command at all: a request to the product, an answer, a URL.
+_NOT_A_COMMAND = re.compile(r"(?:curl|wget|https?:|HTTP/)|^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s|^[{}\[\]\"'<]")
+#: A container runtime: the sandbox has none, so a line using it is not a start the harness can replay.
+_A_CONTAINER_RUNTIME = re.compile(r"^(?:sudo\s+)?(?:docker|podman|nerdctl)\b")
+_A_PORT_GIVEN = re.compile(r"\bPORT=(\d+)\b")
+_A_PORT_FLAG = re.compile(r"(--port[= ])(\d+)\b")
+_A_PARAMETER = re.compile(r"\{[^}/]*\}|:[A-Za-z_]\w*|<[^>/]*>")
+
+
+def _the_lines(block: str) -> list[str]:
+    lines = []
+    for raw in block.splitlines():
+        line = _A_PROMPT.sub("", raw).strip()
+        if line and not line.startswith("#") and not line.startswith("//"):
+            lines.append(line)
+    return lines
+
+
+def the_start_lines(readme: str, known_starts: Sequence[str] = (), not_the_start: Sequence[str] = ()) -> list[str]:
+    """The README's start line with the lines before it in its block that set it up; [] when it names none.
+
+    The start line is a line of a shell block that is (or holds) one of `known_starts` - the start command the harness
+    knows of, `sh start.sh` - else the last line of the first block the README introduces as starting or running the
+    product that installs nothing and runs no tests. `not_the_start` are the install and test commands the README may
+    show beside it. A request to the product, an answer, and a container runtime's line are never the start.
+    """
+    known = [k.strip() for k in known_starts if str(k).strip()]
+    excluded = {c.strip() for c in not_the_start if str(c).strip()}
+
+    def startable(line: str) -> bool:
+        return (line not in excluded and not _NOT_A_COMMAND.search(line) and not _A_CONTAINER_RUNTIME.match(line)
+                and not _SETS_UP.match(line))
+
+    blocks = [(match.start(), match.group(3)) for match in _A_FENCE.finditer(readme or "")
+              if match.group(2).lower() in _SHELL_BLOCKS]
+    for _, block in blocks:
+        lines = _the_lines(block)
+        # The last such line of the block: one before it that names the start script only prepares it.
+        for index in range(len(lines) - 1, -1, -1):
+            if startable(lines[index]) and any(k in lines[index] for k in known):
+                return _with_its_set_up(lines, index)
+    for at, block in blocks:
+        introduced = (readme or "")[max(0, at - 300):at]
+        if not _SAYS_START.search(introduced.rsplit("```", 1)[-1]):
+            continue
+        lines = _the_lines(block)
+        # The block's last command is its start; a block that ends installing or testing starts nothing.
+        last = max((i for i, line in enumerate(lines) if not _SETS_UP.match(line)), default=None)
+        if last is not None and startable(lines[last]) and not _INSTALLS.search(lines[last]) \
+                and not _TESTS.search(lines[last]):
+            return _with_its_set_up(lines, last)
+    return []
+
+
+def _with_its_set_up(lines: list[str], index: int) -> list[str]:
+    return [line for line in lines[:index] if _SETS_UP.match(line)] + [lines[index]]
+
+
+def on_this_port(lines: Sequence[str], port: int) -> str:
+    """The start lines as one script, each port the README writes out given as `port`."""
+    script = "\n".join(lines)
+    script = _A_PORT_GIVEN.sub(f"PORT={port}", script)
+    return _A_PORT_FLAG.sub(lambda m: f"{m.group(1)}{port}", script)
+
+
+def the_route_to_ask(contract_lines: Sequence[Any]) -> tuple[str, bool]:
+    """(the path asked once the product starts, whether it must answer with success rather than only answer).
+
+    Its health route when the contract has one (it must answer with success); else the first route it lists with no
+    parameter that answers with success (anything short of a server error will do); else `/`.
+    """
+    gets = [c for c in contract_lines if getattr(c, "kind", "") == "http" and str(getattr(c, "method", "")) == "GET"
+            and str(getattr(c, "path", "")).startswith("/") and not _A_PARAMETER.search(str(getattr(c, "path", "")))]
+    for check in gets:
+        if "health" in str(check.path).lower():
+            return str(check.path), True
+    for check in gets:
+        if not getattr(check, "role", "") and not getattr(check, "made_through", "") \
+                and 0 < int(getattr(check, "status", 0) or 0) < 400:
+            return str(check.path), False
+    return "/", False
+
+
+#: How a status the start probe reports reads: `GET /x` answered 200.
+_ANSWERED = re.compile(r"answered (\d{3})\b")
+
+
+def answered_well(status: str, strict: bool) -> bool:
+    """Whether the start probe's `status` says the route answered: with success when `strict`, short of 500 else."""
+    found = _ANSWERED.search(status or "")
+    if not found:
+        return False
+    code = int(found.group(1))
+    return code < 400 if strict else code < 500
+
+
+_A_RUN_STEP = re.compile(r"^(\s*)(?:-\s+)?run:\s*(.*)$")
+_A_WORKING_DIRECTORY = re.compile(r"^\s*working-directory:\s*(.+?)\s*$", re.M)
+
+
+def _scalar(text: str) -> str:
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        if text[0] == '"':
+            import json
+
+            try:
+                return str(json.loads(text))
+            except ValueError:
+                return text[1:-1]
+        return text[1:-1].replace("''", "'")
+    return text
+
+
+def ci_steps(workflow: str) -> tuple[str, list[str]]:
+    """(the workflow's working directory, "" when it names none; each `run:` step's command, in order)."""
+    folder = _A_WORKING_DIRECTORY.search(workflow or "")
+    steps: list[str] = []
+    lines = (workflow or "").splitlines()
+    index = 0
+    while index < len(lines):
+        found = _A_RUN_STEP.match(lines[index])
+        index += 1
+        if not found:
+            continue
+        value = found.group(2).strip()
+        if value in ("|", ">", "|-", ">-", "|+", ">+"):
+            body: list[str] = []
+            indent = None
+            while index < len(lines) and (not lines[index].strip()
+                                          or len(lines[index]) - len(lines[index].lstrip()) > len(found.group(1))):
+                if lines[index].strip():
+                    indent = indent if indent is not None else len(lines[index]) - len(lines[index].lstrip())
+                    body.append(lines[index][indent:])
+                index += 1
+            value = "\n".join(body).strip()
+        else:
+            value = _scalar(value)
+        if value:
+            steps.append(value)
+    return (_scalar(folder.group(1)) if folder else ""), steps
+
+
+def the_test_steps(steps: Sequence[str], unit_commands: Sequence[str], not_run: Sequence[str] = ()) -> list[str]:
+    """The CI steps to replay: those that are a unit test command; else, in a CI file the product wrote, each that
+    names a test. `not_run` (the acceptance suite's command, the install commands) is never one of them."""
+    skipped = {c.strip() for c in not_run if c.strip()}
+    units = {c.strip() for c in unit_commands if c.strip()}
+    chosen = [step for step in steps if step.strip() in units]
+    if chosen:
+        return chosen
+    return [step for step in steps if step.strip() not in skipped and _TESTS.search(step) and not _INSTALLS.search(step)]
+
+
+def _gap(what: str) -> str:
+    return STRANGER_REPLAY_FAILS + what
+
+
+def _printed(output: str) -> str:
+    from app.stacks.scaffold import where_it_failed
+    from app.tools.untrusted_text import defanged
+
+    return defanged(where_it_failed(str(output or ""), MOST_PRINTED), MOST_PRINTED).strip() or "(nothing)"
+
+
+def _the_readme(root: Path, project: str) -> Path | None:
+    from app.stacks.release_docs import README_NAMES
+
+    for base in ([root / project] if project else []) + [root]:
+        for name in README_NAMES:
+            if (base / name).is_file():
+                return base / name
+    return None
+
+
+def _is_started(root: Path, pack: Any) -> bool:
+    """Whether the product is one that is started (a service or a page), not a tool or a library one runs or imports."""
+    from app.acceptance import start_output
+    from app.acceptance.interface_contract import the_locked_contract
+
+    if pack is not None:
+        return str(getattr(pack, "kind", "")) not in start_output._NOTHING_TO_START  # noqa: SLF001 - its own list
+    return start_output.command_for(root) is not None or any(c.kind == "http" for c in the_locked_contract(root))
+
+
+def _the_start(root: Path, project: str, pack: Any, record: dict[str, Any]) -> str:
+    """A gap when the README's start does not start the product; "" when it does or could not be tried."""
+    from app.acceptance import start_output, start_probe
+    from app.acceptance.interface_contract import the_locked_contract
+    from app.stacks import release_docs
+    from app.tools.sandbox import product_code_runs_in_its_own_container, product_environment, timeout_for
+
+    readme = _the_readme(root, project)
+    if readme is None:
+        return _gap(NO_START_LINE + " (it has no README).")
+    known = ["start.sh"]
+    started = start_output.command_for(root)
+    if started:
+        known.insert(0, shlex.join(started[0]))
+    known += release_docs._the_pack_s_start(pack) if pack is not None else []  # noqa: SLF001 - the README's own list
+    others: list[str] = []
+    if pack is not None:
+        commands = pack.commands(project, record.get("package"))
+        others += [shlex.join(argv) for argv in commands["install"]]
+        others += [shlex.join(commands["unit_test"]), shlex.join(commands["acceptance_test"])]
+    lines = the_start_lines(readme.read_text(encoding="utf-8", errors="replace"), known, others)
+    if not lines:
+        return _gap(NO_START_LINE + ".")
+    port = start_probe._free_port()  # noqa: SLF001 - the probe's own
+    script = on_this_port(lines, port)
+    route, strict = the_route_to_ask(the_locked_contract(root))
+    # Where the README is read from: its own folder when it changes folder itself, else the project's.
+    where = readme.parent if any(line.startswith("cd ") for line in lines) else (root / project if project else root)
+    wait = max(5.0, float(timeout_for("start", root)) - 5.0)
+    if product_code_runs_in_its_own_container():
+        status, output = start_probe._probe_in_its_container(  # noqa: SLF001 - the start probe's runner
+            root, where, {"PORT": str(port)}, route, command=script, wait=wait)
+        if not status:
+            return ""
+    else:
+        status, output = start_probe._probe_here(  # noqa: SLF001
+            where, product_environment(str(root), {"PORT": str(port)}), route, command=script, wait=wait)
+    if answered_well(status, strict):
+        return ""
+    shown = " && ".join(lines)
+    return _gap(f"{README_START_FAILS}`{shown[:300]}` (only `PORT` set) - {status}. It printed: {_printed(output)}")
+
+
+def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:
+    """A gap when the CI file's test command fails as written; "" when it passes, or there is none to run."""
+    from app import ci
+    from app.stacks.scaffold import _exit_code
+
+    files = sorted({*root.glob(".github/workflows/*.y*ml"), *((root / project).glob(".github/workflows/*.y*ml")
+                                                               if project else [])})
+    if not files:
+        return ""
+    units: list[str] = []
+    not_run: list[str] = []
+    unit_argv: list[str] = []
+    if pack is not None:
+        commands = pack.commands(project, record.get("package"))
+        unit_argv = [str(part) for part in (record.get("unit_test") or commands["unit_test"])]
+        units = [shlex.join(commands["unit_test"]), shlex.join(unit_argv)]
+        not_run = [shlex.join(commands["acceptance_test"]), *(shlex.join(argv) for argv in commands["install"])]
+    for workflow in files:
+        folder, steps = ci_steps(workflow.read_text(encoding="utf-8", errors="replace"))
+        if project and workflow.is_relative_to(root / project):
+            # A workflow in the project's own folder runs from there.
+            folder = (Path(project) / folder).as_posix() if folder else project
+        for step in the_test_steps(steps, units, not_run):
+            try:
+                argv = shlex.split(step)
+            except ValueError:
+                continue
+            if not argv or "\n" in step or any(part in ("&&", "||", "|", ";", ">", "<") for part in argv):
+                # A shell line: the sandbox runs programs, not shells, so the harness cannot replay it word for word.
+                logger.info("The stranger replay cannot run a CI step that needs a shell: %s", step[:200])
+                continue
+            kept = ci.the_unit_run_kept(root, argv) if argv == unit_argv else None
+            if kept is not None:
+                if kept.get("passed"):
+                    continue
+                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` failed on the unchanged product: "
+                            f"{_printed(str(kept.get('output') or ''))}")
+            if runner is None:
+                from app.stacks.scaffold import sandbox_runner
+
+                runner = sandbox_runner(root)
+            outcome = runner(argv, "test", folder) or {}
+            if "returncode" not in outcome:
+                logger.info("The stranger replay could not run the CI step %s: %s", step[:200],
+                            str(outcome.get("error") or "")[:200])
+                continue
+            code = _exit_code(outcome)
+            if code != 0:
+                said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
+                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_printed(said)}")
+    return ""
+
+
+def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None) -> list[str]:
+    """A blocking gap for the README's start and one for the CI file's test command when either fails; [] when both
+    pass or neither could be tried. Never raises."""
+    gaps: list[str] = []
+    try:
+        from app.acceptance import suite
+        from app.stacks import contract
+
+        root = Path(repo_root)
+        found = contract.the_pack(root)
+        pack, record = found if found else (None, contract.read(root) or {})
+        where = suite.location(root)
+        project = str((record or {}).get("project") or (where[0] if where else "") or "")
+        record = record or {}
+    except Exception:  # noqa: BLE001 - a replay that cannot begin says nothing
+        logger.debug("Could not begin the stranger replay", exc_info=True)
+        return gaps
+    try:
+        if _is_started(root, pack):
+            started = _the_start(root, project, pack, record)
+            if started:
+                gaps.append(started)
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not replay the README's start", exc_info=True)
+    try:
+        ran = _the_ci_run(root, project, pack, record, runner)
+        if ran:
+            gaps.append(ran)
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not replay the CI file's test command", exc_info=True)
+    if gaps:
+        logger.warning("At release the stranger replay fails: %d gap(s)", len(gaps))
+    return gaps
+
+
+__all__ = ["CI_COMMAND_FAILS", "NO_START_LINE", "README_START_FAILS", "STRANGER_REPLAY_FAILS", "answered_well",
+           "ci_steps", "on_this_port", "the_route_to_ask", "the_start_lines", "the_test_steps", "what_a_stranger_finds"]

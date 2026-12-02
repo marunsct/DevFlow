@@ -105,6 +105,22 @@ def test_the_routes_a_product_serves_are_listed_in_its_own_container(tmp_path, m
     assert "`GET /health/health`" in text and "`POST /notes`" in text
 
 
+def test_the_stranger_replay_starts_the_readme_s_own_line_in_its_own_container(tmp_path, monkeypatch, processes):
+    from app.acceptance import stranger_replay
+
+    root = _a_service(tmp_path)
+    (root / "notes" / "README.md").write_text("# Notes\n\nStart it:\n\n```sh\nnpm run serve\n```\n")
+    spy = processes(lambda argv: _Done(json.dumps({"exited": 1, "output": "DATA_DIR is not set"})))
+
+    gaps = stranger_replay.what_a_stranger_finds(root, runner=lambda argv, category, where: {"error": "not here"})
+
+    assert spy.outside_a_container() == []
+    assert len(spy.containers()) == 1
+    assert spy.containers()[0][-1] == "npm run serve"
+    assert len(gaps) == 1 and "`npm run serve`" in gaps[0] and "DATA_DIR is not set" in gaps[0]
+    assert not (tmp_path / ".harness" / "start_probe.cjs").exists()
+
+
 def test_the_suite_s_dry_run_runs_its_specs_in_their_own_container(tmp_path, monkeypatch, processes):
     monkeypatch.setenv("SPEC_DRY_RUN", "on")
     contract.write(tmp_path, pack_named("node-hono-native-api"), "notes", "Notes")

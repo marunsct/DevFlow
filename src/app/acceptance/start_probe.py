@@ -63,16 +63,22 @@ def _ready_path(project: Path) -> str | None:
     return (found.group(1) or "/") if found else None
 
 
-def _probe_here(project: Path, env: dict, ready: str) -> tuple[str, str]:
-    """(how the readiness path answered, what the service printed), the service started as a child of this process."""
+def _probe_here(project: Path, env: dict, ready: str, command: str = "",
+                wait: float = WAIT_SECONDS) -> tuple[str, str]:
+    """(how the readiness path answered, what the service printed), the service started as a child of this process.
+
+    Started with `sh start.sh` as the suite starts it, or with `command`, a shell script (the README's own start
+    lines, `stranger_replay`); `wait` seconds at most for an answer.
+    """
     log = tempfile.NamedTemporaryFile(prefix="start-probe-", suffix=".log", delete=False)
     child = subprocess.Popen(  # noqa: S603 - the project's own start script, as the suite runs it
-        ["sh", "start.sh"], cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+        ["sh", "-c", command] if command else ["sh", "start.sh"], cwd=project, env=env, stdout=log,
+        stderr=subprocess.STDOUT, start_new_session=True,
     )
     status = ""
     started = time.monotonic()
     try:
-        while time.monotonic() - started < WAIT_SECONDS:
+        while time.monotonic() - started < wait:
             if child.poll() is not None:
                 status = f"the service exited with code {child.returncode} before answering"
                 break
@@ -86,7 +92,7 @@ def _probe_here(project: Path, env: dict, ready: str) -> tuple[str, str]:
             except (urllib.error.URLError, OSError):
                 time.sleep(0.3)
         else:
-            status = f"`GET {ready}` got no answer in {WAIT_SECONDS:.0f} seconds"
+            status = f"`GET {ready}` got no answer in {wait:.0f} seconds"
     finally:
         try:
             os.killpg(child.pid, signal.SIGKILL)
@@ -110,7 +116,8 @@ def _what_the_sandbox_returns() -> int:
     return max(MOST_OUTPUT, min(OUTPUT_READ, int(MAX_OUTPUT_SIZE * 2 / 3)))
 
 
-def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: str) -> tuple[str, str]:
+def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: str, command: str = "",
+                            wait: float = WAIT_SECONDS) -> tuple[str, str]:
     """`_probe_here` through the sandbox: in container mode none of the product's code runs in the worker (E1a).
 
     The service and the requests to it share the command's own container (`start_probe.cjs`); its time limit is the
@@ -123,7 +130,8 @@ def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: st
     shutil.copyfile(Path(__file__).with_name("start_probe.cjs"), runner)
     try:
         outcome = SandboxExecutor.execute(
-            ["node", os.path.relpath(runner, project), ready, f"{WAIT_SECONDS:.0f}", str(_what_the_sandbox_returns())],
+            ["node", os.path.relpath(runner, project), ready, f"{wait:.0f}", str(_what_the_sandbox_returns()),
+             *([command] if command else [])],
             repo_root=str(repo_root), role_name="testing_specialist", category="start",
             extra_env=env, working_directory=project.relative_to(repo_root).as_posix() or None, for_the_harness=True,
         ) or {}
@@ -140,7 +148,7 @@ def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: st
     elif "exited" in said:
         status = f"the service exited with code {said['exited']} before answering"
     else:
-        status = f"`GET {ready}` got no answer in {WAIT_SECONDS:.0f} seconds"
+        status = f"`GET {ready}` got no answer in {wait:.0f} seconds"
     return status, str(said.get("output") or "").strip()
 
 

@@ -150,6 +150,20 @@ def is_a_unit_test_file(repo_root: str | Path, path: str) -> bool:
     return found is not None and _a_unit_test(Path(repo_root), found[0], found[1], str(path).strip("/"))
 
 
+def unit_test_files(repo_root: str | Path) -> list[str]:
+    """Workspace-relative paths of the project's own unit test files on disk; [] without a pack. Never raises."""
+    try:
+        found = _the_pack(repo_root)
+        if found is None:
+            return []
+        root = Path(repo_root)
+        project = str(found[1].get("project") or "").strip("/")
+        return [path for path in _project_files(root, project) if _a_unit_test(root, found[0], found[1], path)]
+    except Exception:  # noqa: BLE001 - none known
+        logger.debug("Could not list the project's unit test files", exc_info=True)
+        return []
+
+
 def _unit_tests_ordered(root: Path, pack: Any, record: dict[str, Any]) -> tuple[list[str], list[str]]:
     """(the unit test files written in the project, the planned ones not written yet): both empty when none was
     ordered. Acceptance tests and the harness's own files are neither."""

@@ -18,8 +18,15 @@ Here, once the release files are written:
   suite's step is not run again: the release has just run the locked suite with that very command. A unit run of the
   unchanged product with the same command stands (MEASURE_ONCE).
 
+When the pack's unit step fails beside a locked suite that passed in full, the unit tests failing in it are set aside
+as the run sets aside any unit test failing beside a green suite (`unit_test_quarantine`: their files leave the test
+folder, so the CI file no longer runs them, and the release names each with its first failure line), and the step
+runs once more: measured on a service run, 26 tests of one class set aside by name stayed in the test folder, and the
+CI file's `mvn test` failed on them, so a product that passed every hidden test was refused. A step that still fails,
+or a failure the quarantine cannot name to a file, stays a gap that blocks.
+
 What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
-make, says nothing. One start and one test run at most, no model call. In container mode both run in a command's own
+make, says nothing. One start and one test run at most (one more after a set-aside), no model call. In container mode both run in a command's own
 container, through the start probe's runner and the suite's own sandbox runner.
 """
 from __future__ import annotations
@@ -316,16 +323,24 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 # A shell line: the sandbox runs programs, not shells, so the harness cannot replay it word for word.
                 logger.info("The stranger replay cannot run a CI step that needs a shell: %s", step[:200])
                 continue
-            kept = ci.the_unit_run_kept(root, argv) if argv == unit_argv else None
-            if kept is not None:
-                if kept.get("passed"):
-                    continue
-                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` failed on the unchanged product: "
-                            f"{_printed(str(kept.get('output') or ''))}")
+            # The pack's own unit step writes the pack's report, which names each test it ran.
+            unit_step = pack is not None and step.strip() in units
             if runner is None:
                 from app.stacks.scaffold import sandbox_runner
 
                 runner = sandbox_runner(root)
+            kept = ci.the_unit_run_kept(root, argv) if argv == unit_argv else None
+            if kept is not None:
+                if kept.get("passed"):
+                    continue
+                if unit_step and _passes_once_set_aside(root, project, argv, folder, runner, kept.get("unit")):
+                    continue
+                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` failed on the unchanged product: "
+                            f"{_printed(str(kept.get('output') or ''))}")
+            if unit_step:
+                from app.acceptance import junit
+
+                junit.clear(root / project / pack.unit_report)
             outcome = runner(argv, "test", folder) or {}
             if "returncode" not in outcome:
                 logger.info("The stranger replay could not run the CI step %s: %s", step[:200],
@@ -333,9 +348,43 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 continue
             code = _exit_code(outcome)
             if code != 0:
+                read = ci.unit_outcomes_in_the_pack_s_report(root) if unit_step else None
+                if read and read[1] and _passes_once_set_aside(root, project, argv, folder, runner, read[0]):
+                    continue
                 said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
                 return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_printed(said)}")
     return ""
+
+
+def _the_locked_suite_passed_in_full(root: Path) -> bool:
+    from app.acceptance import suite
+
+    last = suite.last_result(root)
+    return (suite.is_locked(root) and bool(last.get("ran")) and int(last.get("failed") or 0) == 0
+            and int(last.get("passed") or 0) > 0)
+
+
+def _passes_once_set_aside(root: Path, project: str, argv: list[str], folder: str, runner: Runner,
+                           outcomes: Any) -> bool:
+    """Whether the CI file's unit step passes once the unit tests failing in it are set aside, beside a locked suite
+    that passed in full (`unit_test_quarantine.set_aside_failing_at_release`): the same tests the run sets aside are
+    the ones a stranger's CI run leaves out, and the release names them. The step runs once more, at most."""
+    from app import ci
+    from app.graph import unit_test_quarantine
+    from app.stacks.scaffold import _exit_code
+
+    if not isinstance(outcomes, dict) or not outcomes or not unit_test_quarantine.enabled() \
+            or not _the_locked_suite_passed_in_full(root):
+        return False
+
+    def run_again() -> bool:
+        outcome = runner(argv, "test", folder) or {}
+        return "returncode" in outcome and _exit_code(outcome) == 0
+
+    aside = unit_test_quarantine.set_aside_failing_at_release(
+        root, {str(k): str(v) for k, v in outcomes.items()}, ci.unit_failure_messages_in_the_pack_s_report(root),
+        run_again, project)
+    return aside is not None
 
 
 def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None) -> list[str]:

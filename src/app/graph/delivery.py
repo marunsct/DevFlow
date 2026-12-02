@@ -229,6 +229,22 @@ def _unit_tests_failing(root: str) -> list[str]:
         return []
 
 
+def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[str],
+                               shipped_failing: list[str]) -> list[str]:
+    """`gaps` with the notes of the unit tests set aside as they are once the stranger replay ran: it sets aside the
+    unit tests its CI run fails on beside a green locked suite (LF.1954), so the notes written before it no longer
+    name them all, and a test it set aside no longer ships failing. `gaps` unchanged when it set none aside."""
+    from app.graph import unit_test_quarantine
+
+    noted_now = unit_test_quarantine.release_note(root)
+    if noted_now == noted_before:
+        return gaps
+    old = release_with_failing_unit_tests.gap(shipped_failing) if shipped_failing else None
+    still = unit_test_quarantine.without_those_set_aside(root, shipped_failing) if shipped_failing else []
+    kept = [gap for gap in gaps if gap not in noted_before and gap != old]
+    return [*kept, *([release_with_failing_unit_tests.gap(still)] if still else []), *noted_now]
+
+
 #: What a release that is held back records. The handoff's own, for when no criterion fails: a README or a
 #: credential is what stands in the way, and the record said a criterion was failing.
 _FIX_THE_CRITERIA = "fix the failing criteria first"
@@ -487,7 +503,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.stacks import advisories
 
     gaps.extend(advisories.release_gaps(root))
-    gaps.extend(unit_test_quarantine.release_note(root))
+    set_aside_noted = unit_test_quarantine.release_note(root)
+    gaps.extend(set_aside_noted)
     unit_gap = _no_unit_tests_ran(root)
     if unit_gap:
         gaps.append(unit_gap)
@@ -571,6 +588,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.acceptance import stranger_replay
 
     gaps.extend(stranger_replay.what_a_stranger_finds(root))
+    # The unit tests its CI run set aside, named as every set-aside is (LF.1954).
+    gaps = unit_gaps_after_the_replay(root, gaps, set_aside_noted, shipped_failing_unit_tests)
     _clear_the_run_s_own_data(root)
     if gaps:
         update["completion_gaps"] = gaps

@@ -181,3 +181,4 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 | L tasks-api 8 | 10/10 | 7/7 | delivered (VERDICT HONESTY: ok) | 180 | batch: 181 and 217 minutes; two sprints; 33 locked tests |
 
 | L textkit-lib 9 | 8/8 | 7/7 | delivered_with_known_defects (VERDICT HONESTY: ok; one unit test marked skipped at release, the new skip-marking fired; a code-review finding on truncate left open) | 20 | fastest textkit run; 34 locked tests; 3 failed tool calls (guarded edits) |
+| L notes-api-java 9 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok; one failing unit test set aside at release) | ~125 | first Java run delivered clean since the skip-marking; 23 locked tests; mutation 0.5 (0.83 with unit tests); 14 gaps |

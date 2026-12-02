@@ -28,9 +28,11 @@ dotted name, or else whose name is the class's (`_Finder`); two that answer to i
 
 At release (`set_aside_failing_at_release`): the CI file's unit test step is the one a stranger runs, and its run is
 one more measurement of the product. When it fails beside a locked suite that passed in full, every unit test failing
-in it is set aside at once and the step runs again; only when each failing test's file holds no other test and is
-moved, and the step then passes, is that kept. Otherwise every file goes back and the release says what it said
-before.
+in it is set aside at once and the step runs again; a file whose every test failed is moved, and a failing test in a
+file that also holds tests that pass is marked skipped in that file's source (`unit_test_skip_marks`, LF.1991: Java's
+JUnit, Python's pytest and unittest, JavaScript's `it`/`test`), recorded in `MARKED`. Only when the step then passes
+is that kept; otherwise every file goes back, byte for byte, and the release says what it said before. A test no row
+of the table can mark, or that its file does not name exactly once, sets nothing aside.
 
 Not done: keeping only tests that kill a deliberate change the suite misses needs mutation data per unit test, which
 no run records.
@@ -74,6 +76,14 @@ AT_RELEASE = "failed at release"
 WHY_AT_RELEASE = ("the project's own unit tests failed when the CI file's unit test step ran at release while the "
                   "locked acceptance suite passed in full; their files were moved out of the test folder, so the CI "
                   "file runs the rest")
+#: The kind of a test set aside at release by marking it skipped in its own file, whose other tests pass (LF.1991).
+MARKED_AT_RELEASE = "marked skipped at release"
+WHY_MARKED_AT_RELEASE = ("the project's own unit tests failed when the CI file's unit test step ran at release while "
+                         "the locked acceptance suite passed in full; each was marked skipped in its own file, whose "
+                         "other tests pass, so the CI file runs the rest")
+#: Each test marked skipped at release: its file, its key and the marker written, so a later measurement counts it as
+#: set aside and anyone can take the marker out again.
+MARKED = f"{FOLDER}/marked-skipped.json"
 #: Characters of a set-aside test's first failure line the release shows.
 MOST_FIRST_LINE = 200
 #: A nested class's name after its outer class's (`Outer$Inner`, `Outer+Inner`) and a parametrized test's arguments:
@@ -352,14 +362,17 @@ def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str]
 
     `outcomes` is each unit test's outcome in that step's run, `messages` what each failing test said; `run_again`
     runs the step once more and says whether it passed. Each failing test must be named in a unit test file of the
-    project that holds no test that did not fail, so moving the file leaves it out of the step and of every later run;
-    a test that shows writes made at once failing is never set aside (`after_a_green_measurement`). When any is not,
-    or the step still fails once they are aside, every file goes back where it was and the record is unchanged.
+    project: a file holding no test that did not fail is moved, which leaves it out of the step and of every later
+    run; in a file that also holds a test that did not fail, each failing test is marked skipped in the file's source
+    (`unit_test_skip_marks`). A test that shows writes made at once failing is never set aside
+    (`after_a_green_measurement`). When any is not, or the step still fails once they are aside, every file goes back
+    where it was, byte for byte, and the record is unchanged.
     """
     if not enabled():
         return None
     root = Path(repo_root)
     moved: dict[str, dict[str, str]] = {}
+    originals: dict[str, bytes] = {}
     try:
         from app import ci
         from app.acceptance.concurrent_write_probe import shows_writes_at_once_failing
@@ -381,35 +394,106 @@ def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str]
                 return None
             files.setdefault(name, []).append(key)
         held = {finder.file_of(k) for k, outcome in outcomes.items() if outcome != "failed"}
-        if any((root / name).resolve() in held for name in files):
-            return None  # a test that did not fail would leave with its file
+        # A file that also holds a test that did not fail stays, and its failing tests are marked skipped in it
+        # (LF.1991). Every mark is made in memory first, so a test that cannot be marked changes nothing.
+        marking = {name: keys for name, keys in files.items() if (root / name).resolve() in held}
+        rewritten, marks = _the_marks(root, marking, said)
+        if rewritten is None:
+            return None
         for name in files:
+            if name in marking:
+                continue
             target = root / FOLDER / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(root / name), str(target))
             moved[name] = {"moved_to": str(target.relative_to(root))}
+        for name, (before, after) in rewritten.items():
+            originals[name] = before
+            (root / name).write_bytes(after)
         if not run_again():
             _put_back(root, moved)
+            _restore(root, originals)
             return None
         record = _read(root)
         aside: dict[str, dict[str, str]] = dict(record.get("set_aside") or {})
         for name, keys in files.items():
             for key in keys:
-                entry = dict(aside.get(key) or {"why": WHY_AT_RELEASE, "kind": AT_RELEASE})
-                entry.update(file=name, moved_to=moved[name]["moved_to"], first=_first_line(said.get(key, "")))
+                if name in marking:
+                    entry = {"why": WHY_MARKED_AT_RELEASE, "kind": MARKED_AT_RELEASE, "file": name, "moved_to": "",
+                             "marked": marks[key]}
+                else:
+                    entry = dict(aside.get(key) or {"why": WHY_AT_RELEASE, "kind": AT_RELEASE})
+                    entry.update(file=name, moved_to=moved[name]["moved_to"])
+                entry["first"] = _first_line(said.get(key, ""))
                 aside[key] = entry
         _write(root, {"seen": record.get("seen") or {}, "set_aside": aside})
-        logger.warning("Set aside at release %d unit test(s) the CI file's unit test step failed on: %s",
-                       len(failing), ", ".join(failing[:10]))
+        if marks:
+            _record_the_marks(root, [{"file": name, "test": key, "marker": marks[key]}
+                                     for name, keys in marking.items() for key in keys])
+        logger.warning("Set aside at release %d unit test(s) the CI file's unit test step failed on (%d marked "
+                       "skipped in their files): %s", len(failing), len(marks), ", ".join(failing[:10]))
         return failing
     except Exception as error:  # noqa: BLE001 - the release says what it said before
         degraded("unit_quarantine.at_release", error)
         _put_back(root, moved)
+        _restore(root, originals)
         return None
+
+
+def _the_marks(root: Path, marking: dict[str, list[str]], said: dict[str, str]
+               ) -> tuple[dict[str, tuple[bytes, bytes]] | None, dict[str, str]]:
+    """(each file's bytes before and after its failing tests are marked skipped, each test's marker); (None, {}) when
+    any cannot be marked (`unit_test_skip_marks.marked`). Writes nothing."""
+    from app import ci
+    from app.graph import unit_test_skip_marks
+
+    rewritten: dict[str, tuple[bytes, bytes]] = {}
+    marks: dict[str, str] = {}
+    for name, keys in marking.items():
+        before = (root / name).read_bytes()
+        try:
+            text = before.decode("utf-8")
+        except UnicodeDecodeError:
+            return None, {}
+        for key in keys:
+            done = unit_test_skip_marks.marked(text, name, key.rsplit(ci.WHERE, 1)[-1],
+                                               _first_line(said.get(key, "")))
+            if done is None:
+                return None, {}
+            text, marks[key] = done
+        rewritten[name] = (before, text.encode("utf-8"))
+    return rewritten, marks
+
+
+def _restore(root: Path, originals: dict[str, bytes]) -> None:
+    for name, before in originals.items():
+        try:
+            (root / name).write_bytes(before)
+        except OSError:
+            logger.warning("Could not restore the unit test file %s", name)
+
+
+def _record_the_marks(root: Path, marks: list[dict[str, str]]) -> None:
+    """Add `marks` to `MARKED`, one entry per file and test, as a moved file is recorded where it went."""
+    new = {(m["file"], m["test"]) for m in marks}
+    kept = [m for m in marked_skipped(root) if (m.get("file"), m.get("test")) not in new]
+    (root / MARKED).parent.mkdir(parents=True, exist_ok=True)
+    (root / MARKED).write_text(json.dumps({"marked": kept + marks}, indent=1) + "\n", encoding="utf-8")
+
+
+def marked_skipped(repo_root: str | Path) -> list[dict[str, str]]:
+    """Each unit test marked skipped in its own file at release: {file, test, marker}; [] when none."""
+    try:
+        found = json.loads((Path(repo_root) / MARKED).read_text(encoding="utf-8")).get("marked") or []
+        return [m for m in found if isinstance(m, dict)]
+    except (OSError, ValueError, AttributeError):
+        return []
 
 
 def _named(name: str, entry: dict[str, str]) -> str:
     where = f" (moved to {entry['moved_to']})" if str(entry.get("moved_to") or "").startswith(FOLDER) else ""
+    if entry.get("marked"):
+        where = f" (marked skipped in {entry.get('file')})"
     first = f": {entry['first']}" if entry.get("first") else ""
     return f"{name}{where}{first}"
 
@@ -420,8 +504,11 @@ def release_note(repo_root: str | Path) -> list[str]:
     if not aside:
         return []
     notes = []
-    for why, failed in ((WHY, {n: e for n, e in aside.items() if e.get("kind") not in (DID_NOT_COMPILE, AT_RELEASE)}),
-                        (WHY_AT_RELEASE, {n: e for n, e in aside.items() if e.get("kind") == AT_RELEASE})):
+    at_release = (DID_NOT_COMPILE, AT_RELEASE, MARKED_AT_RELEASE)
+    for why, failed in ((WHY, {n: e for n, e in aside.items() if e.get("kind") not in at_release}),
+                        (WHY_AT_RELEASE, {n: e for n, e in aside.items() if e.get("kind") == AT_RELEASE}),
+                        (WHY_MARKED_AT_RELEASE, {n: e for n, e in aside.items()
+                                                 if e.get("kind") == MARKED_AT_RELEASE})):
         if not failed:
             continue
         each = "; ".join(_named(name, e) for name, e in list(failed.items())[:6])
@@ -434,10 +521,11 @@ def release_note(repo_root: str | Path) -> list[str]:
     return notes
 
 
-__all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "ON_BY_DEFAULT", "SET_ASIDE", "STORE", "TIMES",
-           "WHY", "WHY_AT_RELEASE", "after_a_green_measurement", "enabled", "raised_beside_a_green_suite",
-           "release_note", "set_aside", "set_aside_failing_at_release", "set_aside_what_does_not_compile",
-           "the_file_a_name_points_to", "without_those_set_aside"]
+__all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "MARKED", "MARKED_AT_RELEASE", "ON_BY_DEFAULT",
+           "SET_ASIDE", "STORE", "TIMES", "WHY", "WHY_AT_RELEASE", "WHY_MARKED_AT_RELEASE", "after_a_green_measurement",
+           "enabled", "marked_skipped", "raised_beside_a_green_suite", "release_note", "set_aside",
+           "set_aside_failing_at_release", "set_aside_what_does_not_compile", "the_file_a_name_points_to",
+           "without_those_set_aside"]
 
 
 declare_switch(

@@ -69,12 +69,19 @@ POM_3 = POM_TEMPLATE % {"boot": SPRING_BOOT_3, "java": JAVA_VERSION, "web": "spr
 
 APPLICATION = """package app.{{package}};
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class Application {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        // The folder DATA_DIR names may not exist yet; a data source connects while the context starts, so it is
+        // created here, before SpringApplication.run, not in a CommandLineRunner or @PostConstruct (too late).
+        Files.createDirectories(Path.of(System.getenv().getOrDefault("DATA_DIR", "data")));
         SpringApplication.run(Application.class, args);
     }
 }
@@ -197,7 +204,7 @@ SPRING_KNOWN_ERRORS = {
         "SQLite's JDBC driver creates the database file but not the folder it sits in, and the suite gives the "
         "service a fresh data folder (`DATA_DIR`) that does not exist yet: create it before the first connection "
         "(`Files.createDirectories(Path.of(dataDir))` in the bean that builds the `DataSource`, or at start-up before "
-        "`SpringApplication.run`) and create the table there too."
+        "`SpringApplication.run`) and create the table there too. Do not create it in a `CommandLineRunner`, `@PostConstruct` or `ApplicationRunner`: repositories and data sources connect while the context starts, before those run."
     ),
     # LF.1951, measured on a Java learning run: the service stopped at start with `SQLITE_CANTOPEN ... unable to open
     # database file` for three test rounds - the same cause as "path to '" above (the folder named by `DATA_DIR` is
@@ -206,7 +213,7 @@ SPRING_KNOWN_ERRORS = {
         "SQLite's JDBC driver creates the database file but not the folder it sits in, and the suite gives the "
         "service a fresh data folder (`DATA_DIR`) that does not exist yet: create it before the first connection "
         "(`Files.createDirectories(Path.of(dataDir))` in the bean that builds the `DataSource`, or at start-up before "
-        "`SpringApplication.run`) and create the table there too."
+        "`SpringApplication.run`) and create the table there too. Do not create it in a `CommandLineRunner`, `@PostConstruct` or `ApplicationRunner`: repositories and data sources connect while the context starts, before those run."
     ),
     "package org.springframework.boot.test.mock.bean does not exist": (
         "The package `org.springframework.boot.test.mock.bean` does not exist. From Spring Boot 3.4 on (4 included) "

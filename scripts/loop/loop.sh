@@ -67,6 +67,14 @@
 #                                            for guidance in src/app/plugins/seed.py (lessons.py, in the worker)
 #   scripts/loop/loop.sh nightly             verify every pack in the worker, then the freshness report, into
 #                                            data/loop/nightly-<date>.log - skipped while a run is live
+#   scripts/loop/loop.sh rc plan [--per-family N] [--slots S] [--experimental] [--exclude a,b]
+#                                            the release-candidate batch: families, run names, order, hours; starts nothing
+#   scripts/loop/loop.sh rc status [--floor 0.9] [--per-family N] [--any-commit]
+#                                            the scored `RC ` runs per family against the release rule: RC PASS / RC FAIL
+#   scripts/loop/loop.sh rc tag <name>       annotated tag rc-<name> at HEAD when clean, pushed, both suites green on
+#                                            HEAD and ready; writes data/loop/rc.json (rc.py)
+#   scripts/loop/loop.sh canary [--floor 0.9]  textkit-lib, wordstats-cli, notes-api one at a time through the gated
+#                                            start, each scored: pass/fail; never beside a live run (CANARY_FAMILIES)
 #
 # LOOP_SHADOW_SCORE=1 makes `wait` also score the product against the benchmark's
 # hidden tests at every check - for the operator only, off by default: a score in
@@ -723,15 +731,42 @@ suite-production)
   # The suite as the product ships (LR.24): every built-in fix on together, which `suite` never runs (its tests turn
   # each fix on alone). Fails on a failure not in tests/production_defaults_expected.txt, the triage baseline.
   log="$STATE/suite-production.log"
+  # The commit and tree it tests, so `rc tag` cuts only a commit both suites were green on (rc.py mark).
+  rc_started=$("$PY" "$HERE/rc.py" snapshot --allow-dirty docker-compose.yml 2>/dev/null || true)
   workers=""; "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:-12}"
   PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" HARNESS_TEST_PRODUCTION_DEFAULTS=1 timeout 900 "$PY" -m pytest tests/ -q \
       --no-cov -p no:cacheprovider $workers > "$log" 2>&1 || true
+  "$PY" "$HERE/rc.py" mark suite-production "$rc_started" "$log" --expected "$ROOT/tests/production_defaults_expected.txt" \
+      --allow-dirty docker-compose.yml 2>/dev/null || true
   tail -1 "$log"
   new=$(grep -E "^(FAILED|ERROR) " "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u \
         | grep -vxF -f <(grep -v '^#' "$ROOT/tests/production_defaults_expected.txt") || true)
   if [ -n "$new" ]; then echo "$new" | sed 's/^/NEW with production defaults: /'; exit 1; fi
   echo "production defaults: no failure beyond the $(grep -vc '^#' "$ROOT/tests/production_defaults_expected.txt") known"
   ;;
+rc)
+  # The release-candidate batch (launch plan L10): rc.py holds every rule; here only what needs the run store or `ready`.
+  # The host imports the fit check from src/ (ENV=development: no secret is needed to measure a brief).
+  case "${2:-}" in
+    plan) shift; PYTHONPATH="$ROOT/src" ENV=development "$PY" "$HERE/rc.py" "$@" ;;
+    status)
+      shift; names=$(mktemp); st=0
+      # The runs' names are in the run store, not in the scores.
+      "${DB[@]}" "select run_id, run_name from runs where run_name like 'RC %'" > "$names" 2>/dev/null || true
+      PYTHONPATH="$ROOT/src" ENV=development "$PY" "$HERE/rc.py" "$@" --names "$names" || st=$?
+      rm -f "$names"; exit "$st" ;;
+    tag)
+      [ -n "${3:-}" ] || { echo "usage: loop.sh rc tag <name>" >&2; exit 2; }
+      ready_line=$("$0" ready 2>/dev/null | tail -1 || true)
+      # docker-compose.yml: the owner's uncommitted local database port (AGENTS.md); builds use a clean checkout.
+      "$PY" "$HERE/rc.py" tag "$3" --ready "$ready_line" --allow-dirty docker-compose.yml ;;
+    *) echo "usage: loop.sh rc plan|status|tag <name>" >&2; exit 2 ;;
+  esac
+  ;;
+canary)
+  # A cheap smoke after a deploy, not the release candidate: the fastest families one at a time through the gated
+  # start (PIN_URL, PIN_MODEL_NAME, FRONTIER as for `bench`). Hours: run it in the background and read its output.
+  shift; RC_DB_CONTAINER="$DB_C" "$PY" "$HERE/rc.py" canary "$@" ;;
 freshness) "$PY" "$HERE/pack_freshness.py" ;;
 lessons) shift; in_worker lessons.py "${@:-3}" ;;
 backup)
@@ -832,6 +867,9 @@ suite)
   workers=""
   "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:-12}"
   echo "suite -> $log (${workers:+about 1 minute on ${SUITE_WORKERS:-12} workers}${workers:-about 5 minutes})"
+  # The commit and tree it tests, so `rc tag` cuts only a commit both suites were green on (rc.py mark).
+  rc_started=$("$PY" "$HERE/rc.py" snapshot --allow-dirty docker-compose.yml 2>/dev/null || true)
+  ui_failed=""
   # The venv on PATH: tests marked for a bare `python` (the in-container
   # sandbox resolves it with shutil.which) were skipped without it, and one
   # went stale unseen.
@@ -843,7 +881,7 @@ suite)
   # which no test of the server sees - a deploy failed on one after a green suite.
   if command -v npx >/dev/null 2>&1 && [ -d "$ROOT/langchain-ui/node_modules" ]; then
     if (cd "$ROOT/langchain-ui" && timeout 300 npx tsc -b > "$STATE/ui-types.log" 2>&1); then echo "UI types: ok"
-    else echo "FAILED UI types: $(grep -c 'error TS' "$STATE/ui-types.log") error(s), see $STATE/ui-types.log"; fi
+    else ui_failed=1; echo "FAILED UI types: $(grep -c 'error TS' "$STATE/ui-types.log") error(s), see $STATE/ui-types.log"; fi
   fi
   # Every other failure once more, alone and in order (plan CH.3): the known
   # flaky tests fail only beside others in the parallel run. Reported apart, so
@@ -857,6 +895,8 @@ suite)
       if echo "$still" | grep -qxF "$t"; then echo "FAILED alone too: $t"; else echo "flaky (passed alone): $t"; fi
     done
   fi
+  "$PY" "$HERE/rc.py" mark suite "$rc_started" "$log" --again "$STATE/suite-again.log" ${ui_failed:+--ui-failed} \
+      --allow-dirty docker-compose.yml 2>/dev/null || true
   ;;
 
 *) sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2 ;;

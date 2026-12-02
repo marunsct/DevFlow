@@ -525,7 +525,7 @@ export interface RunStage {
 
 /** Comprehensive status of a run. */
 export interface RunStatusResponse {
-  /** The run's approval timeout in minutes; null waits for the person. */
+  /** The run's approval timeout in minutes; null leaves its gates for the person. */
   approval_timeout_minutes: number | null;
   /** Artifacts produced by the run. */
   artifacts: ArtifactInfo[];
@@ -549,7 +549,9 @@ export interface RunStatusResponse {
   delivery_mode: string;
   /** Error message if the run failed. */
   error: string | null;
-  /** When a gate that is waiting for a person approves itself (the run's approval timeout), or null when nothing waits or the gate waits for the person however long it takes. */
+  /** What the waiting gate does at its deadline: 'approve' (it approves itself) or 'park' (only a person may decide it: the run is parked as 'Waiting for decision expired' and goes on when they decide); '' when nothing waits. */
+  gate_at_deadline: string;
+  /** When the gate that is waiting for a person reaches its deadline: the run's approval timeout, else GATE_DEADLINE_MINUTES after it opened; null when nothing waits. `gate_at_deadline` says what happens then. */
   gate_deadline: string | null;
   /** The Internet lookups choice the run was started with, or null when it follows the deployment's switches. */
   internet_lookups: "off" | "when_stuck" | "always" | null;
@@ -609,7 +611,9 @@ export interface RunSummary {
   delivery_mode: string | null;
   /** Names of the documents associated with the run. */
   document_names: string[];
-  /** When a waiting gate approves itself, or null when nothing waits or it waits for the person. */
+  /** 'approve' or 'park': what the waiting gate does at its deadline; '' when nothing waits. */
+  gate_at_deadline: string;
+  /** When the waiting gate reaches its deadline, or null when nothing waits. */
   gate_deadline: string | null;
   /** Whether the run was started not to use the frontier model. */
   local_only: boolean | null;
@@ -853,7 +857,7 @@ export interface StageUsage {
 export interface StartRunRequest {
   /** Whether agents may work in subdirectories of the workspace. */
   allow_subdirectories?: boolean;
-  /** Minutes a gate that asks a person (an approval or a review) waits before it is approved automatically. Omit to wait for the person however long it takes. */
+  /** Minutes a gate that asks a person (an approval or a review) waits before it is approved automatically. Omit to have it wait for the person: past its deadline (GATE_DEADLINE_MINUTES) the run is parked, holding no run slot, and goes on when the person decides. */
   approval_timeout_minutes?: number | null;
   /** Approve artifact writes automatically. Does not bypass execution gates. Omit to keep whatever the run was registered with - which is what a clone of an unattended run needs. */
   auto_approve?: boolean | null;

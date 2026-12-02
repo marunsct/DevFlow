@@ -6,6 +6,9 @@ process sweeps once a minute (beside `approval_timeouts`); each finding is sent
 once - a marker under `DATA_DIR` keeps the several server processes from each
 sending it - to `NOTIFY_WEBHOOK_URL` as JSON, and to `NOTIFY_EMAIL` when an SMTP
 host is set. Nothing is sent when neither is set.
+
+A gate is told when it opens, when its deadline is 15 minutes away and when it is parked at its deadline (launch
+plan L5, `approval_timeouts`); each notice says the deadline and what happens then.
 """
 
 from __future__ import annotations
@@ -29,6 +32,21 @@ GATE_MINUTES = 30
 _WAITING = {"waiting_for_approval": "approval", "waiting_for_review": "review"}
 #: How long after a run failed it is still news: a sweep after a restart does not tell of week-old failures.
 FAILED_RECENT_MINUTES = 60
+#: Minutes before a gate's deadline that a person is told it is near (launch plan L5).
+DEADLINE_WARNING_MINUTES = 15
+#: What a run whose gate opens with nowhere to send a notice says, and what `loop.sh ready` warns of.
+NO_CHANNEL_WARNING = ("No notification channel is configured (NOTIFY_WEBHOOK_URL or NOTIFY_EMAIL with SMTP_HOST): "
+                      "nobody is told this gate is waiting. Watch the run page, or set a channel.")
+
+
+def channels() -> list[str]:
+    """The notification channels a notice would go to now: "webhook" and "email" (an email needs `SMTP_HOST`)."""
+    found = []
+    if os.environ.get("NOTIFY_WEBHOOK_URL"):
+        found.append("webhook")
+    if os.environ.get("NOTIFY_EMAIL") and os.environ.get("SMTP_HOST"):
+        found.append("email")
+    return found
 
 
 def _minutes(env: str, default: int) -> int:
@@ -60,8 +78,12 @@ def last_activity(run_id: str) -> datetime | None:
 
 
 def findings(records: Iterable[Any], now: datetime,
-             activity: Callable[[str], datetime | None] = last_activity) -> list[dict[str, Any]]:
-    """Each run stalled or gate waited too long: run, kind, minutes and since when."""
+             activity: Callable[[str], datetime | None] = last_activity,
+             action: Callable[[Any], str] | None = None) -> list[dict[str, Any]]:
+    """Each run stalled, gate opened, gate near its deadline or waited too long: run, kind, minutes and since when.
+
+    `action` says what a gate does at its deadline ("approve" or "park"); `approval_timeouts.at_deadline` by default.
+    """
     stall, gate = _minutes("STALL_MINUTES", STALL_MINUTES), _minutes("GATE_NOTICE_MINUTES", GATE_MINUTES)
     found = []
     for record in records:
@@ -85,11 +107,35 @@ def findings(records: Iterable[Any], now: datetime,
                               "minutes": int((now - since).total_seconds() // 60), "since": since.isoformat()})
         elif status in _WAITING:
             since = _when(getattr(record, "updated_at", None))
-            if since is not None and (now - since).total_seconds() >= gate * 60:
+            if since is None:
+                continue
+            found.extend(_gate_notices(record, status, since, now, action))
+            if (now - since).total_seconds() >= gate * 60:
                 found.append({"run_id": record.run_id, "kind": f"{_WAITING[status]} waiting",
                               "stage": getattr(record, "current_stage", ""),
                               "minutes": int((now - since).total_seconds() // 60), "since": since.isoformat()})
     return found
+
+
+def _gate_notices(record: Any, status: str, since: datetime, now: datetime,
+                  action: Callable[[Any], str] | None) -> list[dict[str, Any]]:
+    """A gate is told when it opens and again when its deadline is near (launch plan L5), each with its deadline and
+    what happens then. Measured: an escalation waited 9.5 hours twice because nobody was told it had opened."""
+    from app.server import approval_timeouts
+
+    if approval_timeouts.is_parked(record):
+        return []
+    deadline = approval_timeouts.deadline_of(record)
+    if deadline is None or now >= deadline:
+        return []
+    left = (deadline - now).total_seconds()
+    base = {"run_id": record.run_id, "stage": getattr(record, "current_stage", ""), "gate": _WAITING[status],
+            "minutes": int((now - since).total_seconds() // 60), "since": since.isoformat(),
+            "deadline": deadline.isoformat(), "at_deadline": (action or approval_timeouts.at_deadline)(record)}
+    notices = [{**base, "kind": "gate opened"}]
+    if left <= DEADLINE_WARNING_MINUTES * 60:
+        notices.append({**base, "kind": "gate deadline near", "minutes_left": max(1, int(left // 60))})
+    return notices
 
 
 def _already_told(finding: dict[str, Any]) -> bool:
@@ -108,8 +154,53 @@ def _already_told(finding: dict[str, Any]) -> bool:
     return False
 
 
+def gate_opened_note(record: Any, read_state: Callable[[], dict] | None = None) -> dict[str, Any]:
+    """What the run's stream says as a gate opens (launch plan L5): its deadline, what happens then, where a notice
+    goes, and a warning when no channel is configured - nobody would then be told it waits.
+
+    Measured: an escalation waited 9.5 hours twice with no channel set and nothing on the run saying so.
+    """
+    from app.server import approval_timeouts
+
+    deadline = approval_timeouts.deadline_of(record)
+    then = approval_timeouts.at_deadline(record, read_state=read_state)
+    sent_to = channels()
+    finding = {"at_deadline": then, "deadline": deadline.isoformat() if deadline else ""}
+    message = f"Deadline {_clock(finding['deadline'])}; then {_then(finding)}."
+    if sent_to:
+        message = f"{message} A notice goes to: {', '.join(sent_to)}."
+    else:
+        message = f"{message} {NO_CHANNEL_WARNING}"
+    return {"message": message, "gate_deadline": finding["deadline"], "gate_at_deadline": then,
+            "notify_channels": sent_to, "warning": "" if sent_to else "no_notification_channel"}
+
+
+def _then(finding: dict[str, Any]) -> str:
+    """What happens at the gate's deadline, in words."""
+    if finding.get("at_deadline") == "approve":
+        return "it approves itself"
+    return "the run is parked as waiting for your decision; it goes on when you decide"
+
+
+def _clock(value: str) -> str:
+    parsed = _when(value)
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if parsed else "?"
+
+
 def _text(finding: dict[str, Any]) -> str:
-    if finding["kind"] == "stalled":
+    kind, stage = finding["kind"], finding.get("stage") or "?"
+    if kind == "gate opened":
+        return (f"Run {finding['run_id']}: a {finding.get('gate', 'gate')} is waiting for a person (stage {stage}). "
+                f"Deadline {_clock(finding.get('deadline', ''))}; then {_then(finding)}.")
+    if kind == "gate deadline near":
+        return (f"Run {finding['run_id']}: the {finding.get('gate', 'gate')} at stage {stage} reaches its deadline in "
+                f"{finding.get('minutes_left', '?')} minute(s), at {_clock(finding.get('deadline', ''))}; "
+                f"then {_then(finding)}.")
+    if kind == "gate expired":
+        return (f"Run {finding['run_id']}: nobody decided its gate at stage {stage} within {finding['minutes']} "
+                "minute(s). The run is parked as waiting for your decision; nothing was lost, and it goes on when "
+                "you decide.")
+    if kind == "stalled":
         return (f"Run {finding['run_id']} has had no model or tool activity for {finding['minutes']} minutes "
                 f"(stage {finding['stage'] or '?'}).")
     return (f"Run {finding['run_id']}: a {finding['kind'].split()[0]} has waited {finding['minutes']} minutes "
@@ -169,4 +260,4 @@ async def notify_what_is_stalled(runner: Any, now: datetime | None = None) -> li
         return []
 
 
-__all__ = ["findings", "notify", "notify_what_is_stalled"]
+__all__ = ["NO_CHANNEL_WARNING", "channels", "findings", "notify", "notify_what_is_stalled"]

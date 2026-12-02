@@ -2309,7 +2309,7 @@
         "type": "null"
        }
       ],
-      "description": "The run's approval timeout in minutes; null waits for the person.",
+      "description": "The run's approval timeout in minutes; null leaves its gates for the person.",
       "title": "Approval Timeout Minutes"
      },
      "artifacts": {
@@ -2413,6 +2413,12 @@
       "description": "Error message if the run failed.",
       "title": "Error"
      },
+     "gate_at_deadline": {
+      "default": "",
+      "description": "What the waiting gate does at its deadline: 'approve' (it approves itself) or 'park' (only a person may decide it: the run is parked as 'Waiting for decision expired' and goes on when they decide); '' when nothing waits.",
+      "title": "Gate At Deadline",
+      "type": "string"
+     },
      "gate_deadline": {
       "anyOf": [
        {
@@ -2423,7 +2429,7 @@
         "type": "null"
        }
       ],
-      "description": "When a gate that is waiting for a person approves itself (the run's approval timeout), or null when nothing waits or the gate waits for the person however long it takes.",
+      "description": "When the gate that is waiting for a person reaches its deadline: the run's approval timeout, else GATE_DEADLINE_MINUTES after it opened; null when nothing waits. `gate_at_deadline` says what happens then.",
       "title": "Gate Deadline"
      },
      "internet_lookups": {
@@ -2688,6 +2694,12 @@
       "title": "Document Names",
       "type": "array"
      },
+     "gate_at_deadline": {
+      "default": "",
+      "description": "'approve' or 'park': what the waiting gate does at its deadline; '' when nothing waits.",
+      "title": "Gate At Deadline",
+      "type": "string"
+     },
      "gate_deadline": {
       "anyOf": [
        {
@@ -2698,7 +2710,7 @@
         "type": "null"
        }
       ],
-      "description": "When a waiting gate approves itself, or null when nothing waits or it waits for the person.",
+      "description": "When the waiting gate reaches its deadline, or null when nothing waits.",
       "title": "Gate Deadline"
      },
      "local_only": {
@@ -3697,7 +3709,7 @@
         "type": "null"
        }
       ],
-      "description": "Minutes a gate that asks a person (an approval or a review) waits before it is approved automatically. Omit to wait for the person however long it takes.",
+      "description": "Minutes a gate that asks a person (an approval or a review) waits before it is approved automatically. Omit to have it wait for the person: past its deadline (GATE_DEADLINE_MINUTES) the run is parked, holding no run slot, and goes on when the person decides.",
       "title": "Approval Timeout Minutes"
      },
      "auto_approve": {

@@ -169,7 +169,8 @@ class StartRunRequest(BaseModel):
         default=None, ge=1, le=10_080,
         description=(
             "Minutes a gate that asks a person (an approval or a review) waits before it is approved "
-            "automatically. Omit to wait for the person however long it takes."
+            "automatically. Omit to have it wait for the person: past its deadline (GATE_DEADLINE_MINUTES) the run "
+            "is parked, holding no run slot, and goes on when the person decides."
         ),
     )
     name: str | None = Field(
@@ -660,12 +661,20 @@ class RunStatusResponse(BaseModel):
     gate_deadline: datetime | None = Field(
         default=None,
         description=(
-            "When a gate that is waiting for a person approves itself (the run's approval timeout), "
-            "or null when nothing waits or the gate waits for the person however long it takes."
+            "When the gate that is waiting for a person reaches its deadline: the run's approval timeout, else "
+            "GATE_DEADLINE_MINUTES after it opened; null when nothing waits. `gate_at_deadline` says what happens then."
+        ),
+    )
+    gate_at_deadline: str = Field(
+        default="",
+        description=(
+            "What the waiting gate does at its deadline: 'approve' (it approves itself) or 'park' (only a person may "
+            "decide it: the run is parked as 'Waiting for decision expired' and goes on when they decide); '' when "
+            "nothing waits."
         ),
     )
     approval_timeout_minutes: int | None = Field(
-        default=None, description="The run's approval timeout in minutes; null waits for the person."
+        default=None, description="The run's approval timeout in minutes; null leaves its gates for the person."
     )
     completion_gaps: list[str] = Field(
         default_factory=list,
@@ -958,7 +967,10 @@ class RunSummary(BaseModel):
     criteria_total: int | None = Field(default=None, description="Acceptance criteria of the run, or null before the suite is written.")
     gate_deadline: datetime | None = Field(
         default=None,
-        description="When a waiting gate approves itself, or null when nothing waits or it waits for the person.",
+        description="When the waiting gate reaches its deadline, or null when nothing waits.",
+    )
+    gate_at_deadline: str = Field(
+        default="", description="'approve' or 'park': what the waiting gate does at its deadline; '' when nothing waits.",
     )
     run_name: str | None = Field(default=None, description="The name the person gave the run, or null.")
     model_pinned: bool = Field(default=False, description="Whether the run is kept on the model it last ran on.")

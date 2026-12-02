@@ -22,7 +22,10 @@ def test_a_quiet_running_run_and_a_long_gate_are_found_and_a_busy_one_is_not():
 
     found = stall_notices.findings(records, NOW, activity.get)
 
-    assert [(f["run_id"], f["kind"], f["minutes"]) for f in found] == [("run-a", "stalled", 45), ("run-c", "review waiting", 50)]
+    # The gate, ten minutes from its 60-minute deadline, is also told as opened and as near its deadline (L5).
+    assert [(f["run_id"], f["kind"], f["minutes"]) for f in found] == [
+        ("run-a", "stalled", 45), ("run-c", "gate opened", 50), ("run-c", "gate deadline near", 50),
+        ("run-c", "review waiting", 50)]
 
 
 def test_each_finding_is_sent_once_to_the_webhook(tmp_path, monkeypatch):

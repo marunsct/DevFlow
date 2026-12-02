@@ -15,6 +15,7 @@ export const aRun = (run_id: string, status: string, extra: Partial<RunSummary> 
   criteria_proven: null,
   criteria_total: null,
   gate_deadline: null,
+  gate_at_deadline: '',
   run_name: null,
   model_pinned: false,
   model_last: null,

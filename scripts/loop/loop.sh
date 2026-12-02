@@ -52,7 +52,10 @@
 #                                            each failing acceptance test: criterion, error, the page (failures.py)
 #   scripts/loop/loop.sh deep-audit [run...] every invariant a run must hold, worst first (deep_audit.py); no ids: the last day
 #   scripts/loop/loop.sh ready               is the model the settings name served where they name it?
-#                                            last line ALL READY, or start nothing (model_ready.py)
+#                                            last line ALL READY, or start nothing (model_ready.py); above it WARN
+#                                            lines for production settings and notification channels (production_ready.py)
+#   scripts/loop/loop.sh backup [--check]    the nightly database backup; --check restores it and says whether the
+#                                            products and transcripts are covered, with their size (backup_coverage.py)
 #   scripts/loop/loop.sh resumed             after a deploy while a run was live: wait up to 10 minutes
 #                                            for orphan recovery to resume it (await_resume.sh)
 #   scripts/loop/loop.sh freshness           pins in the stack packs a major version behind their registry
@@ -533,6 +536,10 @@ ready)
   out=$(in_worker model_ready.py "$@"); status=$?
   printf '%s\n' "$out" | sed '$d'
   in_worker lookup_ready.py 2>/dev/null || true
+  # Production settings and notification channels (L5, L10): WARN lines, never the verdict. The sandbox mode `.env`
+  # names is handed over to be compared with the worker's; no value is printed, only set/empty/match/mismatch.
+  env_mode=$(sed -n 's/^[[:space:]]*SANDBOX_EXECUTION_MODE[[:space:]]*=//p' .env 2>/dev/null | tail -1 | tr -d "\"' \r" || true)
+  in_worker production_ready.py "env_sandbox_mode=$env_mode" 2>/dev/null || true
   printf '%s\n' "$out" | tail -1
   exit "$status" ;;
 lookups) in_worker lookup_ready.py ;;
@@ -731,7 +738,11 @@ backup)
   # The run database and the lessons, kept under data/backups/<date> (plan OP.3).
   # `backup --check` restores the newest into a scratch database and counts its runs:
   # a backup nobody has restored is a hope, not a backup.
+  # What it keeps, for the coverage check (L10): the products and transcripts are not in it - see backup_coverage.py.
+  BACKUP_SET="database,lessons"
   if [ "${2:-}" = "--check" ]; then
+    # Whether the delivered products and the transcripts are covered, with their size; WARN lines, never a failure.
+    in_worker backup_coverage.py "backed_up=$BACKUP_SET" 2>/dev/null || echo "WARN backup: coverage not checked (the worker did not answer)"
     dump=$(ls -1d data/backups/*/ 2>/dev/null | sort | tail -1)
     [ -n "$dump" ] && [ -f "$dump/langchain.dump" ] || { echo "no backup to check" >&2; exit 1; }
     scratch="restore_check_$(date +%s)"
@@ -795,7 +806,7 @@ nightly)
   # The backup next, live run or not: it reads the database and touches nothing else; then the restore check, which
   # nothing ran (LR.61: a backup never restored is a hope).
   "$0" backup | tee -a "$STATE/nightly.log"
-  "$0" backup --check 2>&1 | tail -2 | sed "s/^/$(jst '+%F %H:%M JST') nightly restore check: /" | tee -a "$STATE/nightly.log" || true
+  "$0" backup --check 2>&1 | grep -E "restore check|no backup|BACKUP SET|backup: " | sed "s/^/$(jst '+%F %H:%M JST') nightly restore check: /" | tee -a "$STATE/nightly.log" || true
   # Old runs' checkpoints and workspaces (LR.60): reported every night; removed only when RETENTION_DAYS is set, since
   # a workspace is the evidence a run's review reads and a removal cannot be undone.
   if [ -n "${RETENTION_DAYS:-}" ]; then keep="--delete"; else keep=""; fi

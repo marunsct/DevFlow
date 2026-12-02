@@ -1209,6 +1209,15 @@ const GateDeadline: React.FC<{ run: RunStatusResponse; now: number }> = ({ run, 
   const at = new Date(run.gate_deadline);
   const minutes = Math.max(0, Math.round((at.getTime() - now) / 60000));
   const clock = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (run.gate_at_deadline === 'park') {
+    return (
+      <p role="status" className="text-sm text-warning">
+        {minutes > 0
+          ? `Decide by ${clock} (in ${minutes} min). After that the run is parked and goes on when you decide.`
+          : 'Parked: its waiting time has passed. Decide when you can; the run goes on from here.'}
+      </p>
+    );
+  }
   return (
     <p role="status" className="text-sm text-warning">
       {minutes > 0

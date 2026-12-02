@@ -295,6 +295,9 @@ x-app-env: &app-env
   SMTP_FROM: "${SMTP_FROM:-}"
   STALL_MINUTES: "${STALL_MINUTES:-20}"
   GATE_NOTICE_MINUTES: "${GATE_NOTICE_MINUTES:-30}"
+  # Every gate's deadline when the run set no timeout of its own (launch plan L5): past it, a gate only a person may
+  # decide is parked as "Waiting for decision expired" and goes on when they decide.
+  GATE_DEADLINE_MINUTES: "${GATE_DEADLINE_MINUTES:-60}"
 
 services:
   db:

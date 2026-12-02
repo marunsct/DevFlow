@@ -63,6 +63,9 @@ export interface InboxParts {
 export function inboxParts(run: RunSummary, formatTime: (when: Date) => string = clock): InboxParts {
   const who = `${shortRunId(run.run_id)} · ${describeStage(run.current_stage).title}`;
   if (run.status === 'waiting_for_budget') return { who, what: 'stopped at its budget', timed: false };
+  if (run.gate_deadline && run.gate_at_deadline === 'park') {
+    return { who, what: `needs your decision by ${formatTime(new Date(run.gate_deadline))}`, timed: false };
+  }
   if (run.gate_deadline) return { who, what: `approves itself at ${formatTime(new Date(run.gate_deadline))}`, timed: true };
   if (run.status === 'failed') return { who, what: 'stopped', timed: false };
   if (run.status === 'completed') return { who, what: 'finished', timed: false };

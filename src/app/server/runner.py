@@ -871,6 +871,38 @@ def _refuse_while_a_person_holds_the_turn(record: Any) -> None:
         raise RunConflict(why)
 
 
+def _parked_at_its_gate(record: Any) -> bool:
+    """Whether the run's gate passed its deadline and was parked (launch plan L5): answering it clears that error,
+    so the run going on does not still say it waits for a decision. Never raises."""
+    try:
+        from app.server.approval_timeouts import is_parked
+
+        return is_parked(record)
+    except Exception:  # noqa: BLE001 - unknown is not parked: the answer behaves as it did
+        return False
+
+
+async def _say_how_the_gate_ends(bus: Any, run_id: str, stage: str, record: Any, state: dict[str, Any]) -> None:
+    """When a gate opens, the run's stream says its deadline and what happens then, and warns when no notification
+    channel is configured, since nobody will then be told it waits (launch plan L5). Never raises.
+
+    Measured: an escalation waited 9.5 hours twice with no channel set and nothing on the run saying so.
+    """
+    try:
+        from app.observability.transcript import record as note
+        from app.server.stall_notices import gate_opened_note
+
+        said = gate_opened_note(record, lambda: state or {})
+        note(run_id, stage, "gate", event="deadline_set", deadline=said["gate_deadline"],
+             at_deadline=said["gate_at_deadline"], notify_channels=said["notify_channels"])
+        await bus.publish(run_id, RunEvent(
+            run_id=run_id, sequence=await bus.next_sequence(run_id), stage=stage, event_type="log",
+            message=said["message"], metadata={key: value for key, value in said.items() if key != "message"},
+        ))
+    except Exception:  # noqa: BLE001 - a note about the gate never costs the gate
+        logger.debug("Could not say how the gate of %s ends", run_id, exc_info=True)
+
+
 class WorkflowRunner:
     """Manages workflow runs for the web server.
 
@@ -1455,17 +1487,18 @@ class WorkflowRunner:
 
         now = datetime.now(timezone.utc).isoformat()
         if not self.run_store.compare_and_set_status(
-            run_id, "waiting_for_approval", "running", updated_at=now
+            run_id, "waiting_for_approval", "running", updated_at=now, clear_error=_parked_at_its_gate(record)
         ):
             raise RunConflict(f"Run {run_id} is not waiting for approval.")
         _record_a_gate(run_id, "", "answered", "approval")
         self._dispatch(run_id, resume=True, decision_payload={"type": "approval", "decision": decision})
 
     async def submit_review(self, run_id: str, decision: dict[str, Any]) -> None:
-        _refuse_while_a_person_holds_the_turn(self.run_store.load(run_id))
+        record = self.run_store.load(run_id)
+        _refuse_while_a_person_holds_the_turn(record)
         now = datetime.now(timezone.utc).isoformat()
         if not self.run_store.compare_and_set_status(
-            run_id, "waiting_for_review", "running", updated_at=now
+            run_id, "waiting_for_review", "running", updated_at=now, clear_error=_parked_at_its_gate(record)
         ):
             raise RunConflict(f"Run {run_id} is not waiting for review.")
         _record_a_gate(run_id, "", "answered", "review")
@@ -2001,6 +2034,7 @@ class WorkflowRunner:
                         metadata=redact_metadata(_approval_metadata(approval)),
                     ),
                 )
+                await _say_how_the_gate_ends(self.event_bus, run_id, stage, record, state)
                 return
 
             if stage.startswith(REVIEW_PAUSE_PREFIX):
@@ -2025,6 +2059,7 @@ class WorkflowRunner:
                         }),
                     ),
                 )
+                await _say_how_the_gate_ends(self.event_bus, run_id, stage, record, state)
                 return
 
             # A stage that is neither terminal nor a pause means the graph

@@ -32,6 +32,11 @@ describe('the inbox', () => {
     expect(inboxLine(run('run-a', 'waiting_for_budget'))).toMatch(/stopped at its budget$/);
   });
 
+  it('never says a gate only a person may decide approves itself: it says by when they must decide', () => {
+    const held = run('run-8b0c41d2-aaaa', 'waiting_for_review', { gate_deadline: '2026-10-19T00:40:00Z', gate_at_deadline: 'park' });
+    expect(inboxParts(held, () => '09:40')).toEqual({ who: 'run-8b0c41d2… · Release Review', what: 'needs your decision by 09:40', timed: false });
+  });
+
   it('answers a gate or a review in one tap, and leaves a budget to its page', () => {
     expect(oneTapAnswer(run('a', 'waiting_for_approval'))).toBe('approval');
     // A review is opened and read before it is approved (LR.38): one tap approved a release review unread.

@@ -791,7 +791,9 @@ def create_runs_router(
                     local_only=getattr(r, "local_only", None),
                     completion_gaps=len(getattr(r, "completion_gaps", None) or []),
                     blocking_gaps=len(_blocking_gaps(r)),
-                    gate_deadline=_when_the_gate_approves_itself(r),
+                    gate_deadline=_the_gate_deadline(r),
+                    gate_at_deadline=_what_the_gate_does_at_its_deadline(
+                        r, lambda r=r: r.graph_state(runner.checkpointer)),
                     **pins.get(r.run_id, {}),
                     run_name=names.get(r.run_id),
                     **_how_many_criteria_hold(r),
@@ -2712,7 +2714,8 @@ async def _build_status_response(record: RunRecord, runner: WorkflowRunner) -> R
         auto_approve=bool(record.auto_approve),
         completion_gaps=[str(gap) for gap in (getattr(record, "completion_gaps", None) or [])],
         blocking_gaps=_blocking_gaps(record),
-        gate_deadline=_when_the_gate_approves_itself(record),
+        gate_deadline=_the_gate_deadline(record),
+        gate_at_deadline=_what_the_gate_does_at_its_deadline(record, lambda: state),
         approval_timeout_minutes=getattr(record, "approval_timeout_minutes", None),
         non_deliverable=_what_the_marker_says(record),
         **_the_verdict(record),
@@ -2788,26 +2791,25 @@ def _the_model_pin(run_id: str, runner: Any) -> dict[str, Any]:
         return {}
 
 
-def _when_the_gate_approves_itself(record: Any) -> Any:
-    """When a waiting gate approves itself, or None: nothing waits, or it waits for the person.
+def _the_gate_deadline(record: Any) -> Any:
+    """When the waiting gate reaches its deadline, or None when nothing waits (`app.server.approval_timeouts`).
 
-    The sweep approves a gate `approval_timeout_minutes` after the run started
-    waiting (`app.server.approval_timeouts`), and the page never said so: a
-    gate approved itself with nobody told, and gates with no timeout were
-    measured parked for 12-13 h with nothing to say they would wait for ever.
+    Every gate has one (launch plan L5): gates with no timeout were measured parked for 12-13 h, and an escalation
+    waited 9.5 h twice, with nothing to say when anything would happen.
     """
-    from datetime import datetime, timedelta, timezone
+    from app.server import approval_timeouts
 
-    minutes = getattr(record, "approval_timeout_minutes", None)
-    if record.status not in ("waiting_for_approval", "waiting_for_review") or not minutes:
-        return None
+    return approval_timeouts.deadline_of(record)
+
+
+def _what_the_gate_does_at_its_deadline(record: Any, read_state: Any) -> str:
+    """"approve", "park" or "" (nothing waits); never fails the response it is part of."""
+    from app.server import approval_timeouts
+
     try:
-        since = datetime.fromisoformat(str(record.updated_at))
-    except (TypeError, ValueError):
-        return None
-    if since.tzinfo is None:
-        since = since.replace(tzinfo=timezone.utc)
-    return since + timedelta(minutes=int(minutes))
+        return approval_timeouts.at_deadline(record, read_state=read_state)
+    except Exception:  # noqa: BLE001 - a status is never failed by its gate's note
+        return ""
 
 
 def _blocking_gaps(record: Any) -> list[str]:

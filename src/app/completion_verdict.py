@@ -123,6 +123,9 @@ _CUTS = re.compile(r"(?:AC|CR)-\d+ ships deferred, unproven by the suite:")
 #: The things a finished run can say about its product (LR.21; known defects PQ.4).
 DELIVERED, DELIVERED_WITH_CUTS, NOT_DELIVERABLE = "delivered", "delivered_with_cuts", "not_deliverable"
 DELIVERED_WITH_KNOWN_DEFECTS = "delivered_with_known_defects"
+#: A failed run stopped at its whole-run budget before another sprint started (launch plan L3, `app.graph.run_fit`):
+#: not deliverable as a whole, what its accepted sprints proved delivered in part.
+NOT_DELIVERABLE_BUDGET = "not_deliverable_budget"
 
 
 def is_a_cut(gap: str) -> bool:

@@ -176,14 +176,28 @@ def what_it_holds(repo_root: str | Path, *, finished: bool) -> dict[str, Any]:
 
     A finished run's download is the product as it stands. A run that did not finish (stopped, cancelled) offers its
     best attempt: the product as it stands when that is its best, or the files of the best commit when the record of
-    the best attempt (`app.graph.best_attempt`) passed more acceptance tests than the product does now. `version` is
-    "latest" or "best"; `commit` names the best commit only when the download is built from it.
+    the best attempt (`app.graph.best_attempt`) passed more acceptance tests than the product does now. A run that
+    failed after accepted sprints offers the last accepted sprint's commit instead (launch plan L3). `version` is
+    "latest", "best" or "accepted"; `commit` names the commit only when the download is built from it.
     """
     root = Path(repo_root)
     passed, total = _criteria(root)
     said: dict[str, Any] = {"version": "latest", "commit": "", "criteria_passed": passed, "criteria_total": total,
                             "tests_passed": None, "tests_total": None}
     if finished:
+        return said
+    # A failed run after accepted sprints hands over the last accepted sprint's product, tagged when its review
+    # accepted it, with what those sprints proved (launch plan L3, `app.graph.partial_delivery`).
+    try:
+        from app.graph import terminal_state
+
+        partial = (terminal_state.read(root) or {}).get("partial") or {}
+    except Exception:  # noqa: BLE001 - the best attempt, as before
+        partial = {}
+    if isinstance(partial, dict) and partial.get("commit"):
+        proven, not_proven = list(partial.get("proven") or []), list(partial.get("not_proven") or [])
+        said.update(version="accepted", commit=str(partial["commit"]), criteria_passed=len(proven),
+                    criteria_total=len(proven) + len(not_proven))
         return said
     said["version"] = "best"
     try:
@@ -283,6 +297,17 @@ def how_to_run(repo_root: str | Path) -> list[str]:
     return lines
 
 
+def _the_accepted_commit(root: Path) -> str:
+    """The last accepted sprint's commit a failed run's marker names (launch plan L3), or ""."""
+    try:
+        from app.graph import terminal_state
+
+        partial = (terminal_state.read(root) or {}).get("partial") or {}
+        return str(partial.get("commit") or "") if isinstance(partial, dict) else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def build(repo_root: str | Path, run_id: str, *, at_commit: str = "") -> bytes:
     """The product as a zip archive under a folder named for the run, with `HANDOVER.md` at its top.
 
@@ -313,7 +338,9 @@ def build(repo_root: str | Path, run_id: str, *, at_commit: str = "") -> bytes:
                     + "\n".join(steps) + "\n```\n") if steps else ""
         if page and from_the_best:
             title, _, rest = page.partition("\n")
-            page = (f"{title}\n\n> These are the product's files at its best attempt (commit `{at_commit}`), not as "
+            which = ("as its last accepted sprint left them" if _the_accepted_commit(root) == at_commit
+                     else "at its best attempt")
+            page = (f"{title}\n\n> These are the product's files {which} (commit `{at_commit}`), not as "
                     f"the run left them; the git history is not included.\n{rest}")
         if page:
             place = "HANDOVER.md" if "HANDOVER.md" not in files else f"{PROCESS_FOLDER}/HANDOVER.md"

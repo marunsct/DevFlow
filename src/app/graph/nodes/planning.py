@@ -30,6 +30,14 @@ def product_manager_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
         with_the_workflows_its_measures_require, with_what_the_brief_requires_marked_in_deferred_scope,
     )
 
+    # A brief past the measured envelope stops here, before any model call, only with `FIT_CHECK_BLOCKS` on (launch
+    # plan L3); otherwise it goes on with its notice and its whole-run budget.
+    from app.graph import run_fit
+
+    blocked = run_fit.blocks(state)
+    if blocked:
+        return {"stage": "failed", "error": blocked, "fit": run_fit.of_the_run(state)}
+
     agent = create_product_manager_agent(model=ctx.planning_model, checkpointer=ctx.checkpointer, repo_root=ctx.repo_root, allow_subdirectories=ctx.allow_subdirectories)
     request = build_intake_request(state["document"], state["repository"])
     # Each open question with the answer it assumes (plan IN.1, off until measured).

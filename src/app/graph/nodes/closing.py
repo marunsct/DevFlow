@@ -34,14 +34,30 @@ def sprint_advance_node(state: WorkflowGraphState, config: RunnableConfig) -> di
     from app.graph.acceptance_nodes import before_the_lead
 
     next_stage = before_the_lead(state) if state.get("repository") is not None else "technical_lead"
+    # The whole run's budget, read before another sprint starts (launch plan L3): past it, the run moves on to the
+    # next sprint's index and stops there as not deliverable for its budget; the failed end delivers what the accepted
+    # sprints proved. A resume goes on from the next sprint's start (`run_budget_stop`'s `next_stage`).
+    from app.graph import run_fit
+
+    stop = run_fit.past_the_budget(state)
+    ending: dict[str, Any] = {"stage": next_stage}
+    if stop is not None:
+        done = int(state.get("current_sprint_index", 0)) + 1
+        planned = len(list(getattr(state.get("sprint_plan"), "sprints", None) or []))
+        logger.warning("Sprint %s accepted, but %s", done, stop["why"])
+        ending = {
+            "stage": "failed",
+            "error": f"Not deliverable (budget): {stop['why']}. Sprint {done + 1} of {planned} was not started.",
+            "run_budget_stop": {**stop, "next_stage": next_stage, "after_sprint": done},
+        }
     return {
         **summary,
+        **ending,
         "carried_forward": list(latest.get("carried_forward") or []),
         "lessons": list(latest.get("lessons") or []),
         "sprint_findings": [],
         "review_advice": [],
         "nothing_left_but_carried": None,
-        "stage": next_stage,
         "current_sprint_index": state.get("current_sprint_index", 0) + 1,
         # clear previous sprint's milestone state so it doesn't pollute the next sprint
         "milestone_plan": None,
@@ -96,7 +112,7 @@ def failed_node(state: WorkflowGraphState, config: RunnableConfig) -> dict[str, 
     - so the reason can name it.
     """
     if str(state.get("error") or "").strip():
-        return {"stage": "failed"}
+        return {"stage": "failed", **_what_it_still_delivers(state, str(state.get("error")))}
 
     routed_from = str(state.get("stage") or "").strip()
     if routed_from and routed_from != "failed":
@@ -118,4 +134,21 @@ def failed_node(state: WorkflowGraphState, config: RunnableConfig) -> dict[str, 
             "transcript."
         )
     logger.error("Run failed with no reason recorded; routed from %r", routed_from)
-    return {"stage": "failed", "error": reason}
+    return {"stage": "failed", "error": reason, **_what_it_still_delivers(state, reason)}
+
+
+def _what_it_still_delivers(state: WorkflowGraphState, error: str) -> dict[str, Any]:
+    """The failed run's error with what its accepted sprints still deliver and, for a brief past the measured
+    envelope, the notice; with the partial delivery recorded for the terminal marker (launch plan L3). Never raises."""
+    from app.graph import partial_delivery, run_fit
+
+    partial = partial_delivery.of_the_run(state)
+    fit = run_fit.of_the_run(state) if state.get("document") is not None or state.get("fit") else {}
+    added = [line for line in (partial_delivery.said(partial), (fit or {}).get("notice") or "")
+             if line and line not in error]
+    out: dict[str, Any] = {"partial_delivery": partial} if partial else {}
+    if fit:
+        out["fit"] = fit
+    if added:
+        out["error"] = "\n\n".join([error.rstrip(), *added])
+    return out

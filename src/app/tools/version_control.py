@@ -418,9 +418,18 @@ def accepted_sprints(repo_root: str | Path) -> list[int]:
     return sorted(numbers)
 
 
+def sprint_commit(repo_root: str | Path, sprint: int) -> str:
+    """The short commit the `sprint-<sprint>` tag names, or "" when there is no such tag or git cannot say."""
+    result = _git(Path(repo_root), "rev-parse", "--verify", "-q", "--short", f"sprint-{int(sprint)}^{{commit}}")
+    if result is None or result.returncode != 0:
+        return ""
+    return result.stdout.strip()
+
+
 __all__ = [
     "AUTHOR_EMAIL",
     "accepted_sprints",
+    "sprint_commit",
     "AUTHOR_NAME",
     "changed_since",
     "commit_milestone",

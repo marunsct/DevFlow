@@ -36,14 +36,15 @@ NOTES = "DELIVERY-NOTES.json"
 
 def mark(
     root: Any, *, status: str, reason: str = "", stage: str = "", gaps: list[str] | None = None,
-    notes: list[str] | None = None,
+    notes: list[str] | None = None, fit: dict[str, Any] | None = None, partial: dict[str, Any] | None = None,
 ) -> None:
     """Write the non-deliverable marker. Never raises.
 
     A marker that cannot be written must not fail the terminal write it rides
     - that would lose the run's real error, which matters more than the sign
     on the door. `completion_gaps` holds what makes it non-deliverable; `notes`
-    what a reader should know beside that (`app.completion_verdict`).
+    what a reader should know beside that (`app.completion_verdict`). `fit` is the brief's size against the measured
+    envelope and `partial` what a failed run's accepted sprints still deliver (launch plan L3); each only when given.
     """
     try:
         _forget(root, NOTES)
@@ -57,6 +58,8 @@ def mark(
                     "stage": str(stage or ""),
                     "completion_gaps": [str(gap) for gap in gaps or []],
                     "notes": [str(note) for note in notes or []],
+                    **({"fit": dict(fit)} if fit else {}),
+                    **({"partial": dict(partial)} if partial else {}),
                     "at": datetime.now(timezone.utc).isoformat(),
                 },
                 indent=2,
@@ -74,18 +77,22 @@ def _forget(root: Any, name: str) -> None:
         path.unlink()
 
 
-def clear(root: Any, *, status: str = "completed", notes: list[str] | None = None) -> None:
-    """Remove the marker: the product is deliverable. What a reader should still know goes in `NOTES`. Never raises."""
+def clear(root: Any, *, status: str = "completed", notes: list[str] | None = None,
+          fit: dict[str, Any] | None = None) -> None:
+    """Remove the marker: the product is deliverable. What a reader should still know goes in `NOTES`, with the
+    brief's fit when it was past the envelope (launch plan L3). Never raises."""
     try:
         _forget(root, MARKER)
         _forget(root, NOTES)
-        if notes:
+        past = bool(fit and fit.get("notice"))
+        if notes or past:
             (Path(str(root)) / NOTES).write_text(
                 json.dumps(
                     {
                         "deliverable": True,
                         "status": str(status),
-                        "notes": [str(note) for note in notes],
+                        "notes": [str(note) for note in notes or []],
+                        **({"fit": dict(fit or {})} if past else {}),
                         "at": datetime.now(timezone.utc).isoformat(),
                     },
                     indent=2,

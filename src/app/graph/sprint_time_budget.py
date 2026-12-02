@@ -158,12 +158,13 @@ def active_minutes(moments: Iterable[datetime], now: datetime) -> float:
     return seconds / 60
 
 
-def _entries(path: Path, since: datetime | None) -> Iterator[tuple[datetime, str, str]]:
-    """(time, stage, kind) of the transcript's entries from the sprint's first plan at or after `since` on.
+def _entries(path: Path, since: datetime | None, *, whole_run: bool = False) -> Iterator[tuple[datetime, str, str]]:
+    """(time, stage, kind) of the transcript's entries from the sprint's first plan at or after `since` on; with
+    `whole_run`, every entry from the run's first.
 
     Reads only the head of each line, so a long transcript costs a pass over the file, not a parse.
     """
-    started = False
+    started = whole_run
     with path.open("r", encoding="utf-8", errors="replace") as handle:
         for line in handle:
             head = _HEAD.search(line[:400])
@@ -200,7 +201,7 @@ def review_minutes(path: Path, since: datetime | None) -> float:
     return seconds / 60
 
 
-def failed_call_minutes(path: Path, since: datetime | None) -> float:
+def failed_call_minutes(path: Path, since: datetime | None, *, whole_run: bool = False) -> float:
     """The active minutes inside streaks of failed model calls, from the sprint's first plan on: each gap (at most
     `PAUSE_GAP_SECONDS`) that ends on a `model_error`, and each between one `model_error` and the next with no
     `model_response` between them - the model server failing, not the sprint working. Taken off its active minutes.
@@ -209,7 +210,7 @@ def failed_call_minutes(path: Path, since: datetime | None) -> float:
     a streak's last failure count again once a reply comes: that call was the sprint working.
     """
     seconds, waiting, failing, last = 0.0, 0.0, False, None
-    for moment, stage, kind in _entries(path, since):
+    for moment, stage, kind in _entries(path, since, whole_run=whole_run):
         gap = (moment - last).total_seconds() if last is not None else 0.0
         last = moment
         if not _on_the_clock(gap) or _REVIEW_STAGE.match(stage):
@@ -267,18 +268,33 @@ def a_fix_round_already_sent(state: Any, *, stage: str) -> bool:
     return False
 
 
-def resumed_minutes(path: Path, since: datetime | None) -> float:
+def resumed_minutes(path: Path, since: datetime | None, *, whole_run: bool = False) -> float:
     """The active minutes between a stop and its resume, from the sprint's first plan on: each gap (at most
     `PAUSE_GAP_SECONDS`) that ends on a `resumed` record. A pause, a rewind or a deploy is not the sprint working
     (LF.1448: 9 such minutes in one medium run's sprint). Taken off its active minutes."""
     seconds, last = 0.0, None
-    for moment, stage, kind in _entries(path, since):
+    for moment, stage, kind in _entries(path, since, whole_run=whole_run):
         if last is not None and kind == "resumed" and not _REVIEW_STAGE.match(stage):
             gap = (moment - last).total_seconds()
             if _on_the_clock(gap):
                 seconds += gap
         last = moment
     return seconds / 60
+
+
+def run_active_minutes(path: Path, now: datetime | None = None) -> float:
+    """The whole run's active minutes, from its transcript's first entry to `now` (launch plan L3, `run_fit`).
+
+    Counted as a sprint's are, but from the run's start and with its review stages in (they are the run's time, if not
+    a sprint's work): without silences longer than `PAUSE_GAP_SECONDS` (a pause, a gate waiting for a person, a run left
+    without a worker), the gaps that end on a `resumed` record, and the minutes inside a streak of failed model calls.
+    """
+    moments = [moment for moment, _, _ in _entries(path, None, whole_run=True)]
+    if not moments:
+        return 0.0
+    spent = (active_minutes(moments, now or datetime.now(timezone.utc))
+             - resumed_minutes(path, None, whole_run=True) - failed_call_minutes(path, None, whole_run=True))
+    return max(spent, 0.0)
 
 
 def _the_sprint_began_after(state: Any) -> datetime | None:
@@ -354,7 +370,7 @@ def stops_the_fix_round(state: Any, *, stage: str) -> str:
 __all__ = ["BASE_MINUTES", "Budget", "FIX_ROUND_FACTOR", "ON_BY_DEFAULT", "RECORD_KIND", "PAUSE_GAP_SECONDS",
            "PER_ADOPTED_ITEM_MINUTES", "PER_CRITERION_MINUTES", "SAID", "a_fix_round_already_sent", "active_minutes",
            "adopted_items", "enabled", "failed_call_minutes", "limit_for", "measure", "moments_since",
-           "resumed_minutes", "sprint_size", "still_failing", "stops_the_fix_round"]
+           "resumed_minutes", "run_active_minutes", "sprint_size", "still_failing", "stops_the_fix_round"]
 
 
 declare_switch("SPRINT_TIME_BUDGET", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND)

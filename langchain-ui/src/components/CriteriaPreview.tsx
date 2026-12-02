@@ -75,6 +75,13 @@ export const CriteriaPreview: React.FC<{
           {preview.stack_support.said}
         </p>
       )}
+      {/* Launch plan L3: a brief past the measured envelope is told so before the run starts, with its budget. */}
+      {preview.fit && preview.fit.verdict !== 'green' && (
+        <p role="note" className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning" data-testid="brief-fit">
+          {preview.fit.notice || `Past the measured envelope in one way: ${preview.fit.reasons.join('; ')}.`} The run
+          is tried for at most {preview.fit.budget_minutes} active minutes.
+        </p>
+      )}
       {(preview.vague_phrases?.length ?? 0) > 0 && (
         <p className="mt-2 text-sm text-text-secondary" data-testid="vague-phrases">
           Phrases that ask for a quality without saying what it is: {preview.vague_phrases.join(', ')}.

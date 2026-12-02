@@ -918,6 +918,14 @@ export const RunDashboard: React.FC = () => {
             {run.status === 'completed' && run.verdict === 'delivered_with_known_defects' && (
               <p className="mt-3 text-xs font-semibold text-warning" data-testid="known-defects">Delivered with known defects: a code review's major findings are still open, listed with the gaps</p>
             )}
+            {/* Launch plan L3: a brief past the measured envelope says so on the run, and a run stopped at its
+                whole-run budget says that is why. */}
+            {run.fit?.notice && (
+              <p role="note" className="mt-3 text-xs text-warning" data-testid="brief-fit">{run.fit.notice}</p>
+            )}
+            {run.status === 'failed' && run.verdict === 'not_deliverable_budget' && (
+              <p className="mt-3 text-xs font-semibold text-warning" data-testid="budget-stop">Not deliverable: the run reached its budget of {run.fit?.budget_minutes ?? 'its'} active minutes before another sprint; what the accepted sprints proved is in the download</p>
+            )}
             {run.status === 'completed' && run.verdict === 'delivered' && !run.non_deliverable && (
               <p className="mt-3 text-xs font-semibold text-success" data-testid="delivered">Delivered: every criterion built, and nothing left open that could stop the product working</p>
             )}

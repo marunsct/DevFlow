@@ -175,4 +175,5 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 | L notes-api-java 5 | 9/9 | 8/8 | not_deliverable (stranger replay: CI exits 1; VERDICT HONESTY: ok) | 127 | first Java run since the data-folder fix; a failing unit test now decides the verdict |
 | L web-todo-react 5 | 10/10 | 5/6 | not_deliverable (stranger replay: `npm start` ignored PORT; lost edge named) | 158 | LF.1957 fixes the PORT start |
 | L web-todo-react 6 | 10/10 | 6/6 | delivered (stranger replay passes, VERDICT HONESTY: ok) | 109 | batch: 64 and 213 |
+| L notes-api-java 6 | 9/9 | 7/8 | not_deliverable (CI test fails; LOST EDGE: writes made at once not all kept; VERDICT HONESTY: ok) | 122 | a real concurrency fault; the quarantine rightly leaves a writes-at-once test in place |
 

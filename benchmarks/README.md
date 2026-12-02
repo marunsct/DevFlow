@@ -28,6 +28,9 @@ measured. See `docs/architecture-decisions.md ADR-0005`.
 | `tasks-api` | HTTP service with accounts and per-user data | Python | 10 | pytest + httpx |
 | `tasks-api-change` | brownfield: a change to `tasks-api`'s product | Python | 15 (10 old, 5 new) | pytest + httpx |
 | `notes-api-stale-knowledge` | HTTP service | Java, Spring Boot 4.2 (stale-knowledge trap; held out since 2026-11-25) | 9 (`notes-api`'s) + 8 + 1 quality | pytest + httpx |
+| `expenses-api` | HTTP service, CRUD and totals per category | Python (customer brief, held out since 2026-12-02) | 10 + 6 quality | pytest + httpx |
+| `csvsum-cli` | command-line program, file in, text or JSON out | Python (customer brief, held out since 2026-12-02) | 9 + 6 quality | pytest (as a process) |
+| `fullstack-reading-list` | page + its own service | JavaScript, Node (customer brief, held out since 2026-12-02) | 10 + 5 quality | Playwright (page only) |
 
 The last two hold the `browser-react` and `node-http-api` stack packs to the
 same hidden tests as their siblings: the briefs differ only in the stack they
@@ -82,13 +85,26 @@ wins at the scaffold (`stacks/stated_releases.py`): this brief is scaffolded on 
 runs, with the pack's Spring Boot 4 starters, smoke test and golden store, and falls back to 3.4.5, said in the stack
 facts, only when that setup fails its own smoke test.
 
+## Customer briefs, held out (`expenses-api`, `csvsum-cli`, `fullstack-reading-list`)
+
+Every brief above states its interface line by line; a customer's will not (launch plan L2). These three are written
+the way a customer writes: 100-250 words of prose, no Interface section, no route list, no numbered criteria, a few
+choices left open. Their `bench.json` says `customer_brief`. Their tests rely on nothing the brief does not say: where
+it leaves a name open (a route, a JSON key, a label), the tests find it the most tolerant way, trying the usual
+spellings and the product's own documents and failing only when none is there; any 2xx is a success and any 4xx a
+refusal. Each folder's `NOTES.md` says what the brief probes and how its tests find the product. They are **held out**
+(`held_out_since`): Measure runs only (`MEASURE=1 loop.sh bench <name>`), never a source of fixes until the release
+candidate is counted. They have no `reference/` yet (`reference_pending`): a reference scored to full marks comes
+before their first Measure run.
+
 ## How a benchmark is laid out
 
 - `brief.md` - what the harness is given. Each brief has an **Interface**
   section stating what a user or a client program meets: the labels on a
   page's controls, a service's endpoints and its `start.sh`, the module a
   program runs as, the package a library is imported as. That is all the
-  hidden tests rely on, so any implementation of the brief can pass them.
+  hidden tests rely on, so any implementation of the brief can pass them. A customer brief
+  (above) has none, and its tests find what the brief leaves open.
 - `bench.json` - the kind of product and the runner.
 - `hidden/` - the tests. Never copied into a workspace and never in the
   image (the image copies only `src/`).

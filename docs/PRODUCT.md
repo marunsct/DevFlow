@@ -1245,7 +1245,7 @@ The harness is judged by hidden tests a person wrote from each benchmark brief; 
 
 ### 14.2 Benchmark families (`benchmarks/`)
 
-Each folder has `brief.md` (with an Interface section stating what a user meets: control labels, endpoints and `start.sh`, module name), `bench.json` (`kind`, `runner`, test count; a brownfield bench adds `base`), `hidden/`, `quality/`, `reference/`.
+Each folder has `brief.md` (with an Interface section stating what a user meets: control labels, endpoints and `start.sh`, module name; a held-out customer brief has none), `bench.json` (`kind`, `runner`, test count; a brownfield bench adds `base`), `hidden/`, `quality/`, `reference/`.
 
 | Family | Kind / stack | Hidden tests |
 |---|---|---|
@@ -1256,6 +1256,7 @@ Each folder has `brief.md` (with an Interface section stating what a user meets:
 | `tasks-api` | service with accounts, tokens and per-user data | 10 |
 | `tasks-api-change` | brownfield: change to the `tasks-api` product (`base/`), 10 old + 5 new tests | 15 |
 | `shortlinks-api` | held out from tuning | 8 + 4 quality |
+| `expenses-api`, `csvsum-cli`, `fullstack-reading-list` | held out, customer briefs (prose, no Interface section; `customer_brief` in `bench.json`): a JSON service with totals per category (Python), a CSV summary command (Python), a page with its own service (Node); the tests find routes, keys and controls the brief leaves open; no reference yet (`reference_pending`) | 10 + 6, 9 + 6, 10 + 5 quality |
 | `notes-api-stale-knowledge` | stale-knowledge trap, held out: the framework's current major line, newer than a model's training data, named as data in `bench.json` (`asked_release`; today Spring Boot 4.2); its quality set adds a check that the product's manifests declare that line (the scorer gives a quality set `BENCH_DIR`) | 9 (`notes-api`'s) + 8 + 1 quality |
 
 The gate order is web-todo x2, then notes-api/wordstats-cli/textkit-lib, then fullstack-bookmarks x2, then the medium and high briefs (`tests/brief_*.md`) by audit; `tasks-api` is the gate for services with accounts. The per-pack evidence table (runs and mean hidden score per stack pack) is hand-maintained in `stacks/support_matrix.py`: a pack is "supported" with at least 5 scored runs and a mean hidden score of at least 0.9; otherwise experimental. It is served at `GET /api/support-matrix` and used at the start form (`for_the_brief`).

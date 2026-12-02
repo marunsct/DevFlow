@@ -1,0 +1,22 @@
+# expenses-api: what it is for
+
+Held out since 2026-12-02 (launch plan L2): Measure runs only (`MEASURE=1 loop.sh bench expenses-api`), never a
+source of fixes until the release candidate is counted.
+
+**What it probes.** Whether the harness turns a customer's prose into a working JSON service when the brief names no
+route, no field spelling beyond its own words and no status code: a small CRUD collection plus one derived view
+(totals per category) that must stay true after a fix or a delete, refusals that save nothing, a "does not exist"
+answer, persistence across a restart, and a default (today's date) given only in passing.
+
+**Left open on purpose**, as a customer leaves it: the paths, whether a fix is PATCH or PUT, the shape of the totals,
+the date format, whether categories fold case, the order of the list. The tests accept any sensible answer to each.
+
+**How the tests find the product** (`hidden/conftest.py`, the same file in `quality/`): the service starts the way the
+harness starts every service it builds (`start.sh` with `PORT`, `HOST`, `DATA_DIR`) and is ready when it answers HTTP
+at all. The collection is the first usual spelling (`/expenses`, `/api/expenses`, ...) that takes a probe expense and
+lists it, else an "expense" path of the product's OpenAPI document; the totals are the first usual path (or an
+OpenAPI GET path naming totals, a summary, categories, statistics or a report) whose answer holds the probe's category
+with its amount in any usual shape. Success is any 2xx; a refusal or "does not exist" is any 4xx.
+
+**Not yet proven:** there is no `reference/` (`bench.json` `reference_pending`). Before the first Measure run, write a
+small reference and score it to 10/10 and 6/6; a hidden test the reference fails is a bug in the test.

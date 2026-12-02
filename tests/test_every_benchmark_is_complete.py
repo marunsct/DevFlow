@@ -18,14 +18,17 @@ BENCHES = sorted(p for p in ROOT.iterdir() if p.is_dir())
 
 @pytest.mark.parametrize("bench", BENCHES, ids=lambda p: p.name)
 def test_the_benchmark_has_every_part(bench: Path) -> None:
-    assert "## Interface" in (bench / "brief.md").read_text()
-    assert any((bench / "hidden").iterdir())
     spec = json.loads((bench / "bench.json").read_text())
+    # A customer brief (launch plan L2) is prose with no Interface section; its tests find what it leaves open.
+    if not spec.get("customer_brief"):
+        assert "## Interface" in (bench / "brief.md").read_text()
+    assert any((bench / "hidden").iterdir())
     assert spec["kind"]
     # A language-sweep benchmark (LR.43) reuses another's tests, proven fair on that one's references; its own hidden
-    # tests must be that benchmark's, unchanged.
+    # tests must be that benchmark's, unchanged. A benchmark whose reference is still to be written says so.
     source = ROOT / spec["tests_from"] if spec.get("tests_from") else bench
-    assert any((source / "reference").iterdir())
+    if not spec.get("reference_pending"):
+        assert any((source / "reference").iterdir())
     if source is not bench:
         for test in (source / "hidden").glob("*.py"):
             assert (bench / "hidden" / test.name).read_bytes() == test.read_bytes()

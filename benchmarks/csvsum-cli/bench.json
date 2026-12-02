@@ -1,0 +1,2 @@
+{"kind": "cli", "runner": "pytest", "module": "csvsum", "tests": 9, "held_out_since": "2026-12-02",
+ "customer_brief": true, "reference_pending": true}

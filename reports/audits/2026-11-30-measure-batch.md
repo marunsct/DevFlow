@@ -182,3 +182,8 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 
 | L textkit-lib 9 | 8/8 | 7/7 | delivered_with_known_defects (VERDICT HONESTY: ok; one unit test marked skipped at release, the new skip-marking fired; a code-review finding on truncate left open) | 20 | fastest textkit run; 34 locked tests; 3 failed tool calls (guarded edits) |
 | L notes-api-java 9 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok; one failing unit test set aside at release) | ~125 | first Java run delivered clean since the skip-marking; 23 locked tests; mutation 0.5 (0.83 with unit tests); 14 gaps |
+
+## RC batch rc-rc1 (tag at 802e697, 12-03)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|
+| RC csvsum-cli 1 | 9/9 | 5/6 | delivered, SILENT LOSS: a spreadsheet's byte order mark stays in the first column name (`﻿name`); VERDICT HONESTY fails | ~57 | locked suite 19/0; mutation: one change unnoticed. Filed: a brief edge on file encoding fails and no verdict names it. |

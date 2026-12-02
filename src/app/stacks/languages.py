@@ -215,6 +215,13 @@ class LanguageSupport:
     #: file no unit test of its own: measured, `tasks_api/__init__.py` (a docstring) was given
     #: `tests/test___init__.py`, drafted as a second copy of the route tests, failing all run.
     package_markers: tuple[str, ...] | Gap = Gap("no file of its own marks a package; every file is declared code")
+    #: A program, run from the project with `{{package}}` and `{{calls}}` filled in, that calls functions of the
+    #: product's package by name and prints each answer (launch plan L7, `app.acceptance.brief_checks`): `{{calls}}` is
+    #: a JSON list of [name, positional arguments, keyword arguments]; it prints `BRIEF-CHECKS ` and a JSON list of
+    #: {"value": the answer as JSON} | {"raised": [the error's type names, most specific first]} | {"other": its text}.
+    #: The arguments arrive as data on the command line, never as code. Measured: a text library whose brief writes
+    #: `slugify("Hello, World!")` is `"hello-world"` and turns every other character into a hyphen kept underscores.
+    calls_a_function: tuple[str, ...] | Gap = Gap("no program calls a library's function by name in this language")
 
 
 _NODE_INSTALLED = ("node_modules",)
@@ -643,6 +650,23 @@ _PYTHON_FILE_PRINTS = (
     rf"""\s*print\(\s*{_OPEN}\.read\(\)\s*(?:,\s*end\s*=\s*['"]['"]\s*)?\)\s*;?\s*""",
     rf"""\s*print\(\s*(?P<j>['"])(?P=j)\.join\(\s*{_OPEN}\.readlines\(\){_PY_SLICE}\s*\)\s*(?:,\s*end\s*=\s*['"]['"]\s*)?\)\s*;?\s*""",
 )
+#: The program `calls_a_function` runs in Python: the package imported, each function called, each answer printed.
+_PYTHON_CALLS = (
+    "import importlib, json, sys\n"
+    "package = importlib.import_module(sys.argv[1])\n"
+    "answers = []\n"
+    "for name, args, kwargs in json.loads(sys.argv[2]):\n"
+    "    try:\n"
+    "        value = getattr(package, name)(*args, **kwargs)\n"
+    "    except Exception as error:\n"
+    "        answers.append({'raised': [kind.__name__ for kind in type(error).__mro__]})\n"
+    "        continue\n"
+    "    try:\n"
+    "        answers.append({'value': json.loads(json.dumps(value))})\n"
+    "    except (TypeError, ValueError):\n"
+    "        answers.append({'other': repr(value)[:200]})\n"
+    "print('BRIEF-CHECKS ' + json.dumps(answers))\n"
+)
 #: `require('fs').readFileSync('app.js', 'utf8')`, or `fs.` after a `require` of it.
 _JS_READ = rf"""(?:require\(\s*['"](?:node:)?fs['"]\s*\)|fs)\.readFileSync\(\s*{_QUOTED_PATH}\s*(?:,\s*['"]utf-?8['"]\s*)?\)(?:\.toString\(\))?"""
 _JS_REQUIRE = r"""(?:(?:const|let|var)\s+fs\s*=\s*require\(\s*['"](?:node:)?fs['"]\s*\)\s*;\s*)?"""
@@ -723,6 +747,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             tree=_PYTHON_TREE,
             checking_modules=("py_compile",),
             file_prints=_PYTHON_FILE_PRINTS,
+            calls_a_function=("python", "-c", _PYTHON_CALLS, "{{package}}", "{{calls}}"),
             development_server="python",
             package_cache=Gap(_INSTALLS_INTO_THE_PROJECT),
             resolved="python",

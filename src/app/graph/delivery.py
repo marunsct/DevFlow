@@ -590,6 +590,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps.extend(stranger_replay.what_a_stranger_finds(root))
     # The unit tests its CI run set aside, named as every set-aside is (LF.1954).
     gaps = unit_gaps_after_the_replay(root, gaps, set_aside_noted, shipped_failing_unit_tests)
+    # What the brief itself writes out, tried on the product (launch plan L7): read from the brief alone, never the
+    # specification or the criteria. Its own example contradicted blocks; a rule tried on chosen inputs is a note.
+    from app.acceptance import brief_checks
+
+    gaps.extend(brief_checks.what_the_brief_checks_find(root, str(getattr(state.get("document"), "text", "") or "")))
     _clear_the_run_s_own_data(root)
     if gaps:
         update["completion_gaps"] = gaps

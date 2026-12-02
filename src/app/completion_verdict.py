@@ -91,6 +91,10 @@ _NOTES = re.compile(
         # stated unkept, but a specialist's reading of the code is no measure that the product fails - the suite,
         # measured at release, is. Not yet calibrated on the hidden tests; a note until it is.
         r"Adopted specialist advice still not built after its one send-back",
+        # A rule the brief states, tried at release on an input the harness chose (a class member, a body it filled;
+        # launch plan L7, `app.acceptance.brief_checks`): named for the reader, not yet calibrated on the hidden tests.
+        # Where the brief's own example is contradicted ("Brief check: ...") the gap blocks.
+        r"Brief check, noted: ",
         # Calibrated on the hidden and quality tests (deep review 2026-11-18, item B4): 427 scored runs, 92 of them
         # (22%) lost a hidden or quality test, and a "not deliverable" verdict lost no more often than "delivered"
         # (39 of 181 against 53 of 246). Each kind of gap that blocked, the runs it was in, and how many lost one:

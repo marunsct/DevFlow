@@ -1,6 +1,6 @@
 """A fixer whose defect has failed twice is offered the web search and the page reader, that fixer only (plan WL.5).
 
-Behind `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` (off in code, off in the compose file until measured). Measured before it:
+Behind `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` (off in code, on in the compose file). Measured before it:
 the local model, offered `search_the_web` and `read_web_page` in about 3,500 requests across every stage, called them
 almost never, so they are offered to no stage unless the run chose "always" (`WEB_TOOLS_OFFERED`). This tests the
 narrower question: does a model use them when it has failed at one error twice and is told they are there for it?

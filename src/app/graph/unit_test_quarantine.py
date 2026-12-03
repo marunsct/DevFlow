@@ -161,10 +161,16 @@ class _Finder:
         return self._found[where]
 
     def _look(self, where: str) -> Path | None:
-        for base in (self.root / self.project, self.root):
-            candidate = (base / where).resolve()
-            if candidate.is_file() and candidate.is_relative_to(self.root.resolve()):
-                return candidate
+        from app import ci
+
+        # Where a test lives may be its file twice over, as the suite around it and as its class (Vitest's report:
+        # `tests/ui.test.js › tests/ui.test.js`): each part is tried as a path, the nearest the test first (LF.2014).
+        parts = [where, *reversed([p.strip() for p in where.split(ci.WHERE.strip()) if p.strip()])]
+        for part in dict.fromkeys(parts):
+            for base in (self.root / self.project, self.root):
+                candidate = (base / _from_the_workspace(part)).resolve()
+                if candidate.is_file() and candidate.is_relative_to(self.root.resolve()):
+                    return candidate
         # A class, not a file: the runner's report names no file (LF.1954).
         if self._files is None:
             from app.stacks import unit_test_home
@@ -172,6 +178,20 @@ class _Finder:
             self._files = unit_test_home.unit_test_files(self.root)
         named = the_file_a_name_points_to(where, self._files)
         return (self.root / named).resolve() if named else None
+
+
+def _from_the_workspace(where: str) -> str:
+    """`where` from the workspace's root when a report names it by the sandbox's mount (`/workspace/<project>/...`,
+    as Node's JUnit reporter writes a test's file), else as given. Measured on a web run: the release looked for the
+    sandbox's path inside the worker, found no file, and set nothing aside. A path that leaves the mount is kept as
+    given, so it still names no file of the workspace."""
+    from app.agents.workspace_paths import THE_SANDBOX_S_MOUNT
+
+    path = PurePosixPath(where)
+    mount = PurePosixPath(THE_SANDBOX_S_MOUNT)
+    if not path.is_relative_to(mount) or path == mount or ".." in path.parts:
+        return where
+    return path.relative_to(mount).as_posix()
 
 
 def _the_file(root: Path, project: str, key: str) -> Path | None:
@@ -440,6 +460,34 @@ def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str]
         return None
 
 
+def not_set_aside_after_all(repo_root: str | Path, failing: list[str]) -> list[str]:
+    """Withdraw the set-aside of each of `failing` (tests the CI file's unit step failed on at release, where
+    `set_aside_failing_at_release` set nothing aside) that was set aside in the run and left in its file, neither moved
+    nor marked: the step a stranger runs still runs it, so the release must not say it was set aside (LF.2015).
+    Returns the names withdrawn; [] when none or off. Never raises."""
+    if not enabled() or not failing:
+        return []
+    try:
+        from app import ci
+
+        root = Path(repo_root)
+        record = _read(root)
+        aside: dict[str, dict[str, str]] = dict(record.get("set_aside") or {})
+        named = {*failing, *(ci.stable(k) for k in failing)}
+        gone = [key for key, entry in aside.items()
+                if (key in named or ci.stable(key) in named)
+                and not str(entry.get("moved_to") or "") and not entry.get("marked")]
+        if gone:
+            for key in gone:
+                aside.pop(key)
+            _write(root, {"seen": record.get("seen") or {}, "set_aside": aside})
+            logger.warning("No longer set aside, the CI file's unit step still runs them: %s", ", ".join(gone[:10]))
+        return gone
+    except Exception as error:  # noqa: BLE001 - the release says what it said before
+        degraded("unit_quarantine.not_after_all", error)
+        return []
+
+
 def _the_marks(root: Path, marking: dict[str, list[str]], said: dict[str, str]
                ) -> tuple[dict[str, tuple[bytes, bytes]] | None, dict[str, str]]:
     """(each file's bytes before and after its failing tests are marked skipped, each test's marker); (None, {}) when
@@ -523,7 +571,7 @@ def release_note(repo_root: str | Path) -> list[str]:
 
 __all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "MARKED", "MARKED_AT_RELEASE", "ON_BY_DEFAULT",
            "SET_ASIDE", "STORE", "TIMES", "WHY", "WHY_AT_RELEASE", "WHY_MARKED_AT_RELEASE", "after_a_green_measurement",
-           "enabled", "marked_skipped", "raised_beside_a_green_suite", "release_note", "set_aside",
+           "enabled", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite", "release_note", "set_aside",
            "set_aside_failing_at_release", "set_aside_what_does_not_compile", "the_file_a_name_points_to",
            "without_those_set_aside"]
 

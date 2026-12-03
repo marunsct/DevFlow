@@ -36,7 +36,8 @@ def sprint_advance_node(state: WorkflowGraphState, config: RunnableConfig) -> di
     next_stage = before_the_lead(state) if state.get("repository") is not None else "technical_lead"
     # The whole run's budget, read before another sprint starts (launch plan L3): past it, the run moves on to the
     # next sprint's index and stops there as not deliverable for its budget; the failed end delivers what the accepted
-    # sprints proved. A resume goes on from the next sprint's start (`run_budget_stop`'s `next_stage`).
+    # sprints proved. A resume goes on from the next sprint's start (`run_budget_stop`'s `next_stage`). Every other
+    # hand-on to a new plan is held to the same budget by the graph (`run_fit.held_to_the_budget`).
     from app.graph import run_fit
 
     stop = run_fit.past_the_budget(state)
@@ -47,7 +48,7 @@ def sprint_advance_node(state: WorkflowGraphState, config: RunnableConfig) -> di
         logger.warning("Sprint %s accepted, but %s", done, stop["why"])
         ending = {
             "stage": "failed",
-            "error": f"Not deliverable (budget): {stop['why']}. Sprint {done + 1} of {planned} was not started.",
+            "error": f"{run_fit.STOPPED_SAID}: {stop['why']}. Sprint {done + 1} of {planned} was not started.",
             "run_budget_stop": {**stop, "next_stage": next_stage, "after_sprint": done},
         }
     return {

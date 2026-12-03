@@ -318,6 +318,30 @@ def without_an_invented_root_for_a_new_file(path: str, repo_root: str) -> str:
 THE_SANDBOX_S_MOUNT = "/workspace"
 
 
+#: The sandbox's home for a command (its `HOME`, inside the workspace): caches and a test runner's temporary folders.
+THE_SANDBOX_S_HOME = ".agent-home"
+#: A path into the sandbox's home, from wherever it is written (`/workspace/.agent-home`, `file:///...`, bare).
+_INTO_THE_HOME = re.compile(r"(?:[\w.:/-]*/)?" + re.escape(THE_SANDBOX_S_HOME))
+#: The sandbox's mount at the head of a path (`/workspace/csvsum/...`, `file:///workspace/...`), not inside another.
+_THE_MOUNT_AHEAD = re.compile(r"(?<![\w.-])(?:file://)?" + re.escape(THE_SANDBOX_S_MOUNT) + "/")
+
+
+def in_project_terms(text: str, repo_root: str | Path) -> str:
+    """`text` with the paths only the harness sees named from the project: the workspace on the worker and the
+    sandbox's mount dropped (`/workspace/csvsum/tests/x.py` -> `csvsum/tests/x.py`), and the sandbox's home written
+    `~` (it is each command's `HOME`, and outside the project).
+
+    For the harness's own records, which quote what a command printed. Measured on a command-line run: the sprint
+    summary quoted a failing test's `tmp_path` under the sandbox's home, the guard that keeps product files from naming
+    that home refused it, and the delivered docs held no summary.
+    """
+    if not text:
+        return text
+    for root in dict.fromkeys(str(r).rstrip("/") for r in (repo_root, Path(repo_root).resolve()) if str(r).strip("/")):
+        text = text.replace(root + "/", "")
+    return _THE_MOUNT_AHEAD.sub("", _INTO_THE_HOME.sub("~", text))
+
+
 def a_working_directory_here(directory: str, repo_root: str) -> str:
     """A command's working directory with the host path, an invented top directory or the sandbox's mount taken off.
 
@@ -470,6 +494,7 @@ __all__ = [
     "DEFAULT_READ_LINES",
     "a_name_fragment",
     "build_workspace_path_middleware",
+    "in_project_terms",
     "nothing_is_named",
     "rewrite_tool_arguments",
     "workspace_relative",

@@ -253,6 +253,12 @@ up on both tests; a set-aside the release cannot mark is now withdrawn rather th
 RC fullstack-reading-list 1 (run-5448f7dd): 345 active minutes at 12-04 01:25 JST, past the green budget (240), still planning the same sprint again.
 `run_fit.past_the_budget` is called only from the sprint boundary (`graph/nodes/closing.py`), which a sprint that keeps being planned again never reaches.
 
+Checked against the run's state (12-04 01:24 JST): its fit is amber, budget 360, not green 240 (the brief states its criteria in prose, so none are
+numbered, and it has no interface section); at 347 active minutes it was still inside it. Every re-plan so far was allowed: the sprint's own budget
+(246: 7 criteria and 33 adopted items) stood at about 245 when the third attempt ended at 00:22 JST. The fault holds all the same: past 360 nothing
+reads the run's budget until a sprint is accepted. The sprint budget stops the attempt in flight at its end, unless a re-plan resets that clock.
+Fix built, not merged or deployed (LF.2016-2017): any node handing on to a new plan is held to the run's budget, and a resume past a budget stop is marked.
+
 Correction (12-04 01:30 JST): that run's fit is amber (360 minutes, not green 240), so at 345 minutes it was still inside its budget. The fault itself is real:
 the budget is read only before a new sprint. Fix built, not merged or deployed: branch `worktree-agent-aee57d2bf5f23ea88`, d12a50a9 (LF.2016-2017, includes
 LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `measures_of` counts no criteria in a brief that states them in prose.

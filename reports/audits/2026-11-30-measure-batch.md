@@ -229,6 +229,7 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 | RC notes-api 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~60 | locked suite 27/0; mutation: two changes unnoticed |
 | RC notes-api-hono 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~70 | locked suite 30/0 |
 | RC notes-api-js 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~100 | locked suite 18/0; 14 of 154 tool calls failed, mostly refused re-reads in one fix stage; sprint re-planned once |
+| RC fullstack-reading-list 1 | unscored (the delivered product does not start) | - | run FAILED: escalation stopped it (DR-20) at 01:31 JST (VERDICT HONESTY: ok) | ~355 | locked suite 31 passed / 12 failed; one sprint, planned again three times |
 
 ### Filed during rc-rc3: the sprint summary is not written when it quotes a harness path
 RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summary.md` refused (`RepositoryToolError`: it names `.agent-home`); the guard

@@ -240,3 +240,7 @@ suite passes in full and the product passes every hidden test; the release did n
 
 Fix built, not merged or deployed: branch `worktree-agent-af2886a3c3d54a708`, commit 09b9c818 (LF.2012-2013; targeted tests only). Cause of the false alarm:
 Node's test report names the file as the sandbox sees it (`/workspace/...`), the release step looked for it under the worker's path, found nothing and set nothing aside.
+
+Second false alarm (run-c14ff818): a separate cause, fixed on the same branch (0b2ef597, LF.2014-2015; neighbouring tests 5011 passed, full suites not run):
+Vitest's report names a test's file only as its suite and class name, so the key held the file twice joined and the release set-aside found no file and gave
+up on both tests; a set-aside the release cannot mark is now withdrawn rather than claimed.

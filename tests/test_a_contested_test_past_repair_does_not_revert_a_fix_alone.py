@@ -46,8 +46,7 @@ def test_the_contested_test_is_named_only_after_three_reverts_with_the_repairs_s
 
     note = f"A fix was tried and reverted, because it broke what passed before it: {CONTESTED}."
     cycle = SimpleNamespace(defects=[SimpleNamespace(actual_behavior=note) for _ in range(2)])
-    spent = {"suite_repairs": 4, "suite_repaired_tests": []}
-    monkeypatch.setattr("app.graph.acceptance_nodes.MAX_SUITE_REPAIRS_IN_ALL", 4)
+    spent = {"suite_repairs": 4, "suite_repaired_tests": [CONTESTED.rsplit(" › ", 1)[-1]]}
 
     assert workflow._a_contested_test_past_repair(spent, cycle) == CONTESTED
     assert workflow._a_contested_test_past_repair({"suite_repairs": 0}, cycle) == "", "still repairable: disputed instead"

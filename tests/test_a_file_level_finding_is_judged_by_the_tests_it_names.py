@@ -32,11 +32,10 @@ def _state(tmp_path, monkeypatch, sent):
 
 def test_a_file_already_sent_does_not_make_a_new_test_s_fault_old(tmp_path, monkeypatch):
     state = _state(tmp_path, monkeypatch, ["acceptance/page.spec.js"])
-    assert nodes.may_repair(state, [FINDING]) == (nodes.MAX_SUITE_REPAIRS < nodes.MAX_SUITE_REPAIRS_IN_ALL)
+    assert nodes.may_repair(state, [FINDING])
     assert nodes._which_tests(state, FINDING) == ["[AC-4][AC-15] filters"]
 
 
 def test_beyond_repair_reads_the_criteria_of_the_tests_it_names(tmp_path, monkeypatch):
     state = _state(tmp_path, monkeypatch, ["[AC-4][AC-15] filters"])
-    state["suite_repairs"] = nodes.MAX_SUITE_REPAIRS_IN_ALL
     assert nodes.beyond_repair(state, [FINDING]) == ["AC-15", "AC-4"]

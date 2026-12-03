@@ -2784,20 +2784,10 @@ def acceptance_text_for(state: Any) -> str:
     return acceptance_for_round(state)[0]
 
 
-#: How often one run may reopen its locked suite to repair tests that can
-#: never pass. Each is a recorded decision; more means the suite, not a test,
-#: is the problem, and the escalation ladder decides.
+#: How often one run may reopen its locked suite for tests already sent for repair once. Each is a recorded decision;
+#: more means the suite, not a test, is the problem, and the escalation ladder decides. A test never sent before is
+#: not held to it: it earns one repair of its own (`may_repair`).
 MAX_SUITE_REPAIRS = 2
-
-#: The most repairs in all, counting the ones a test never sent for repair
-#: before earns past `MAX_SUITE_REPAIRS`. The budget is there to stop a QA
-#: stage that cannot fix the same tests going round; it is not a reason to
-#: build against a test nobody was ever asked to fix. Measured on one run: both
-#: repairs went on tests a harness check had wrongly named (since fixed), and
-#: when two login tests then called `.json()` on a plain object - a TypeError
-#: no product can pass - the suite could not be reopened, and two fix stages in
-#: turn answered "a bug in the locked test".
-MAX_SUITE_REPAIRS_IN_ALL = 4
 
 
 def _which_test(item: str) -> str:
@@ -2825,6 +2815,13 @@ def may_repair(state: Any, broken: list[str]) -> bool:
 
     Every caller asks this one question - the round, the dispute, the
     beyond-repair note - so they cannot disagree about whether a repair is due.
+
+    Bounded by each distinct test, not by one allowance all of them share (LF.1998): the budget is there to stop a QA
+    stage that cannot fix the same tests going round, not to build against a test nobody was ever asked to fix. A
+    test is sent once on its own account, and again only within `MAX_SUITE_REPAIRS`, so the total is bounded by the
+    suite's tests. Measured on one run: both repairs went on tests a harness check had wrongly named, and two login
+    tests then calling `.json()` on a plain object - a TypeError no product can pass - could not be sent; a ceiling of
+    four in all let them through then, and was itself a shared allowance one fault could spend for another.
     """
     repairs = int(state.get("suite_repairs") or 0)
     if not broken:
@@ -2833,7 +2830,7 @@ def may_repair(state: Any, broken: list[str]) -> bool:
         return True
     sent = set(state.get("suite_repaired_tests") or [])
     fresh = {name for item in broken for name in _which_tests(state, item)} - sent
-    return bool(fresh) and repairs < MAX_SUITE_REPAIRS_IN_ALL
+    return bool(fresh)
 
 #: The most locked tests one run's disputes may reclassify when the suite is
 #: small; a bigger suite gets a tenth of it. The cap exists to stop
@@ -3354,8 +3351,9 @@ def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[st
         reasons = {}
         for criterion in criteria:
             why = next((item for item in broken if criterion in tags_in(item)), "")
+            # The test, not the suite: past the dispute's cap the suite may still be repaired for others (LF.1998).
             reasons[criterion] = (
-                "its locked test cannot pass whatever is built, and the suite may not be repaired again in "
+                "its locked test cannot pass whatever is built, and it may not be repaired again in "
                 "this run" + (f": {why[:300]}" if why else "")
             )
         suite.defer(_root(state), reasons)

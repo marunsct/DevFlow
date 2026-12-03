@@ -33,8 +33,10 @@ def test_while_the_suite_may_be_repaired_nothing_is_beyond_repair() -> None:
 
 
 def test_once_its_repairs_are_spent_the_tests_criteria_are() -> None:
-    assert nodes.beyond_repair({"suite_repairs": nodes.MAX_SUITE_REPAIRS_IN_ALL}, BROKEN) == ["AC-13"]
-    assert nodes.beyond_repair({"suite_repairs": nodes.MAX_SUITE_REPAIRS_IN_ALL}, []) == []
+    # Sent for repair before (known by the file its finding names first), with the shared allowance spent.
+    spent = {"suite_repairs": nodes.MAX_SUITE_REPAIRS, "suite_repaired_tests": ["app/acceptance/a.spec.js"]}
+    assert nodes.beyond_repair(spent, BROKEN) == ["AC-13"]
+    assert nodes.beyond_repair(spent, []) == []
 
 
 def test_the_round_is_told_in_words_that_fit_any_product() -> None:

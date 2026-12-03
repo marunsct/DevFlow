@@ -237,6 +237,7 @@ PACK = StackPack(
     own_records_a_text_filter_matches=js.own_records_a_text_filter_also_matches,
     several_of_its_own_records_matched=js.several_of_its_own_records_matched,
     counts_of_every_listed_record=js.counts_of_every_listed_record,
+    waits_for_an_empty_store=js.waits_for_an_empty_store,
     found_again_after_an_action=js.items_found_again_by_a_text_after_an_action,
     locator_left_behind=js.a_locator_left_behind,
     opens_no_page=js.tests_that_never_open_the_page,

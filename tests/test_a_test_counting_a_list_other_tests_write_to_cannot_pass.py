@@ -73,7 +73,8 @@ def test_the_round_and_the_review_are_told_of_the_measured_count(tmp_path, monke
     found = [f for f in suite.tests_that_cannot_pass(root, suite.AcceptanceResult(ran=False)) if "exactly 2" in f]
     assert len(found) == 1
     assert "b.spec.js" in found[0] and "`/notes`" in found[0] and "`.filter`" in found[0]
-    assert "toBeGreaterThanOrEqual" in found[0]
+    # A lower bound in place of the count would weaken what the test checks (LF.2018): it is told to compare instead.
+    assert "`before.length + 1`" in found[0] and "toBeGreaterThanOrEqual" not in found[0]
     assert not BANNED.search(found[0])
 
 

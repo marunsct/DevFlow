@@ -267,3 +267,7 @@ LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `meas
 RC shortlinks-api 1 (run-c56cf904), read 12-04 02:55 JST from `test-results/acceptance.xml`: a "nothing is stored when refused" test asserts
 "Expected exactly one link (the marker)" and finds 8 made by other tests (fault class 1; the shared-count checks did not catch it). The same file also shows
 a likely product fault (a 3-character code accepted where the test expects a refusal), whose record then fails a shape test over the whole list.
+Fix built, not merged or deployed (LF.2018-2020): the Python list check now reads a count with its message and a list of one value of
+every record (it missed both, and took a `;` inside the message as a statement); the page check also reads a number of records the
+whole page shows (the reading-list run's five "finished count" tests, filed above as not caught); once locked either is named only when
+the failure shows other tests' records counted. Replayed on both runs' suites; no other finding on 144 past page suites or the corpus.

@@ -210,3 +210,4 @@ Fix built, not merged or deployed: branch `worktree-agent-a9c5e403d496507d4`, co
 The limit that deferred the two tests was the dispute's reclassification cap, not the suite-repair count: three AC-1 rulings filled it first.
 Filed from the same work, not fixed: (1) a page test reading a store-wide count as an absolute number is still not caught; (2) the run's first suite
 repair removed the badge assertions from two AC-1 tests after judgement-only rulings, which weakened the suite.
+| RC fullstack-bookmarks-py 1 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | ~215 | locked suite 19/0; the first clean rc-rc1 run. Scored 14:07 JST; rc-rc1 paused by the owner. |

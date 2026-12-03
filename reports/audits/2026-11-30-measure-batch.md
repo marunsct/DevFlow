@@ -222,6 +222,7 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 ## RC batch rc-rc3 (tag at 9024714, 12-03 16:23 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+| RC csvsum-cli 1 | 9/9 | 6/6 | delivered_with_known_defects (VERDICT HONESTY: ok) | ~73 | the byte-order-mark edge lost on rc-rc1 is now held; 4 unit tests set aside and marked skipped at release; locked suite 21/0; sprint summary not written (filed below) |
 
 ### Filed during rc-rc3: the sprint summary is not written when it quotes a harness path
 RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summary.md` refused (`RepositoryToolError`: it names `.agent-home`); the guard

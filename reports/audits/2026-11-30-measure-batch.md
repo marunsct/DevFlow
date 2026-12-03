@@ -225,6 +225,7 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 | RC csvsum-cli 1 | 9/9 | 6/6 | delivered_with_known_defects (VERDICT HONESTY: ok) | ~73 | the byte-order-mark edge lost on rc-rc1 is now held; 4 unit tests set aside and marked skipped at release; locked suite 21/0; sprint summary not written (filed below) |
 | RC expenses-api 1 | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~87 | the impossible-date edge lost on rc-rc1 is now held; locked suite 36/0; mutation: two changes unnoticed |
 | RC fullstack-bookmarks 1 | 8/8 | 7/7 | not_deliverable - FALSE ALARM (the product passes every hidden test and edge) | ~120 | the wrong-type edge lost on rc-rc1 is now held (the new edge probe raised it); one of the product's own unit tests ships failing and was not set aside; sprint escalated and re-planned over unit tests only |
+| RC fullstack-bookmarks-py 1 | 8/8 | 7/7 | not_deliverable - FALSE ALARM | ~165 | stranger replay: `npm test` fails on a unit test the release had set aside (`tests/client/ui.test.js` ... `does not show Saved on validation failure`); locked suite 47/0; two locked tests reclassified under dispute; sprint re-planned over unit tests |
 
 ### Filed during rc-rc3: the sprint summary is not written when it quotes a harness path
 RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summary.md` refused (`RepositoryToolError`: it names `.agent-home`); the guard

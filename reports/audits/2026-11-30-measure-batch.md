@@ -235,6 +235,7 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 | RC textkit-lib 1 | 8/8 | 7/7 | not_deliverable - FALSE ALARM | ~28 | release interface contract: `truncate('Hello, World!', 8)` expected `'He...'`, the product answers `'Hello...'` (8 characters): the contract line is wrong; locked suite 14/0 |
 | RC web-todo 1 | 9/10 | 6/6 | delivered - SILENT LOSS and FALSE ACCEPTANCE: "deletes a task and it stays deleted after a reload" | ~160 | locked suite 24/0; one locked test reclassified under dispute; 7 interface lines unchecked at release |
 | RC web-todo-react 1 | 10/10 | 6/6 | not_deliverable (scored as a false alarm) | ~165 | locked suite 16/1; release gaps: the README names no line that starts the product; a code-review major finding says the work order's automated tests are missing; both may be real faults of the delivered product, not checked |
+| RC wordstats-cli 1 | 6/8 | 6/6 | delivered - SILENT LOSS and FALSE ACCEPTANCE: `test_counts_words_lines_and_characters`, `test_json_output` | ~75 | design review left open that the specification contradicts itself on a trailing newline; 7 interface lines unchecked (no known form); one locked test reclassified under dispute; locked suite 33/0 |
 
 ### Filed during rc-rc3: the sprint summary is not written when it quotes a harness path
 RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summary.md` refused (`RepositoryToolError`: it names `.agent-home`); the guard

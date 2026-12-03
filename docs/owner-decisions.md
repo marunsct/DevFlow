@@ -129,3 +129,9 @@ contradiction check false 31 of 31). The owner can revert it by asking.
   gate runs only due tests (its own and the earlier, locked ones); the whole suite runs at release. A one-sprint product is unchanged.
 - **Rerun the medium brief once bundles 1 and 2 are deployed** (owner 2026-11-24): the same brief (`brief_medium.md`), as the proof of the scale work.
 - **Model split** (owner 2026-11-26, replaces 11-24): Sonnet for routine run audits and chat; Opus for code builds; Fable for research, review and planning.
+
+## 2026-12-03 (release-candidate batch)
+
+- **Pause `rc-rc1` after its two live runs** (owner 2026-12-03 ~14:00 JST, "go with your recommendation"): `rc-rc1` already holds two silent losses.
+  Start no further RC run; let the live ones finish and score them; merge the fixes (shared-store tests, proven-unpassable repair, input-validity
+  cases), run both suites, deploy, tag a new release candidate and restart the batch.

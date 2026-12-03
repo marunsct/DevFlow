@@ -17,11 +17,7 @@ def test_a_start_script_of_the_project_is_the_start_line(tmp_path):
     assert _the_pack_s_start(pack_named("browser-react"), tmp_path) == ["npm start"]
 
 
-def test_a_project_with_no_start_script_is_not_given_one(tmp_path):
-    (tmp_path / "package.json").write_text(json.dumps({"scripts": {"test": "vitest run"}}))
+def test_a_project_with_no_start_script_whose_pack_keeps_none_is_not_given_one(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({"scripts": {"test": "ng test"}}))
 
-    assert _the_pack_s_start(pack_named("browser-react"), tmp_path) == []
-
-
-def test_without_a_folder_the_answer_is_the_pack_s_as_before():
-    assert _the_pack_s_start(pack_named("browser-react")) == []
+    assert _the_pack_s_start(pack_named("browser-angular"), tmp_path) == []

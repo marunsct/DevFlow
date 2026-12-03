@@ -1296,6 +1296,10 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     problems.extend(_noted("controls_never_found_by_name",
         suite.controls_never_found_by_name(root, whole_brief)
     ))
+    # A control the brief says does something, held by its tests to a step the brief never names (LF.2024).
+    problems.extend(_noted("controls_held_to_a_step_the_brief_never_names",
+        suite.controls_held_to_a_step_the_brief_never_names(root, whole_brief)
+    ))
     problems.extend(_noted("records_never_found_as_the_brief_shows_them",
         suite.records_never_found_as_the_brief_shows_them(root, whole_brief)
     ))

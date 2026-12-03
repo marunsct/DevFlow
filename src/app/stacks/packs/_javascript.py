@@ -2285,6 +2285,78 @@ def _the_spec_tests(text: str) -> list[tuple[int, str, str]]:
             for index, match in enumerate(starts)]
 
 
+#: A control pressed or ticked: `.click(`, `.dblclick(`, `.tap(`, `.check(`, `.uncheck(`, `.setChecked(`.
+_A_PRESS = re.compile(r"""\.\s*(?:(?:dbl)?clic[k]|tap|check|uncheck|setChecked)\s*\(""")
+#: A step that changes or leaves the page some other way: typing, a key, a choice, a visit, a reload, going back.
+_ANOTHER_STEP = re.compile(
+    r"""\.\s*(?:fill|type|press|pressSequentially|clear|selectOption|setInputFiles|goto|reload|goBack|goForward|"""
+    r"""evaluate|dispatchEvent|dragTo|hover|focus)\s*\(""")
+#: A field emptied or given only blanks: `.fill('')`, `.fill('   ')`, `.clear()`.
+_AN_EMPTYING = re.compile(r"""\.\s*(?:fill|type|pressSequentially)\s*\(\s*(['"`])[ \t]*\1\s*[,)]|\.\s*clear\s*\(""")
+#: A call of anything awaited: a helper of the suite's own does what this reader cannot see.
+_AN_AWAITED_CALL = re.compile(r"""\bawait\s+(?!expect\b)[A-Za-z_$][\w$]*\s*\(""")
+#: A lookup that finds a control by a name: by role with a name, by label, by text, by title.
+_A_NAMED_LOOKUP = re.compile(
+    r"""\bgetByRole\s*\(\s*(['"])\w+\1\s*(?:,\s*\{(?P<options>[^{}]*)\})?\s*\)"""
+    r"""|\bgetBy(?:Label|Text|Title)\s*\(\s*(?P<quote>['"])(?P<name>(?:(?!(?P=quote)).)*)(?P=quote)""")
+_A_LOCATOR_BOUND = re.compile(r"""^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=(?![=>])\s*(?:await\s+)?(.*)$""", re.S)
+_AN_EXPECT_OF = re.compile(r"""\bexpect(?:\s*\.\s*soft)?\s*\(""")
+
+
+def _the_control_named(expression: str, held: dict[str, str]) -> str:
+    """The name of the control `expression` finds: its last lookup's name, or the name of the locator it starts from
+    when it looks nothing up itself; "" when it finds one by no name."""
+    lookups = list(_A_NAMED_LOOKUP.finditer(expression))
+    if lookups:
+        last = lookups[-1]
+        if last.group("name") is not None:
+            return last.group("name")
+        named = _NAME_OPTION.search(last.group("options") or "")
+        return named.group(2) if named else ""
+    head = re.match(r"\s*(?:await\s+)?([A-Za-z_$][\w$]*)", expression)
+    return held.get(head.group(1), "") if head else ""
+
+
+def page_steps(text: str) -> list[tuple[int, str, list[tuple[int, str, str]]]]:
+    """(line, title, steps) of each test of a Playwright spec file; each step (line, kind, name) in the test's order.
+
+    `kind` is "press" for a control pressed or ticked, "expect" for an assertion, "empty" for a field emptied or given
+    only blanks, "other" for typing, a key, a visit or a reload, or a call of the suite's own helper; a locator only
+    bound to a name is no step. `name` is the name the
+    control was found by (`getByRole('button', { name: 'Save' })`, `getByLabel('Done')`, or a name bound to one), ""
+    when it was found by none - a list item narrowed by its text, a class."""
+    found = []
+    for line, title, whole in _the_spec_tests(code_only(text)):
+        arrow = whole.find("=>")
+        opens = whole.find("{", arrow) if arrow >= 0 else -1
+        if opens < 0:
+            continue
+        body = _the_block(whole[opens + 1:])
+        held: dict[str, str] = {}
+        steps: list[tuple[int, str, str]] = []
+        for offset, statement in _statements(body):
+            at = line + whole.count("\n", 0, opens + 1 + offset + len(statement) - len(statement.lstrip()))
+            bound = _A_LOCATOR_BOUND.match(statement)
+            pressed = _A_PRESS.search(statement)
+            expects = _AN_EXPECT_OF.search(statement)
+            if expects:
+                closes = _the_closing_paren(statement, expects.end())
+                subject = statement[expects.end():closes if closes > 0 else len(statement)]
+                steps.append((at, "expect", _the_control_named(subject, held)))
+            elif pressed:
+                expression = re.sub(r"^\s*(?:(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*)?(?:await\s+)?", "",
+                                    statement[:pressed.start()])
+                steps.append((at, "press", _the_control_named(expression, held)))
+            elif _AN_EMPTYING.search(statement):
+                steps.append((at, "empty", ""))
+            elif _ANOTHER_STEP.search(statement) or _AN_AWAITED_CALL.search(statement):
+                steps.append((at, "other", ""))
+            elif bound:
+                held[bound.group(1)] = _the_control_named(bound.group(2), held)
+        found.append((line, title, steps))
+    return found
+
+
 def null_from_the_product(text: str, test_name: str, message: str) -> bool:
     """Whether a test's "Cannot read properties of null (reading 'x')" read a field off the product's own answer.
 

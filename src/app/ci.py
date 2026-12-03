@@ -24,7 +24,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Sequence
 
 from app.acceptance import junit, suite
@@ -773,12 +773,29 @@ def diff_since(root: str | Path, commit_id: str, max_chars: int = 30_000, leavin
     workflow's own documents are left out; commit first to include new files.
 
     `leaving_out`: files the reviewer is handed whole another way (new files its project memory holds, LF.1284), so
-    each is not sent a second time as a diff of every line."""
+    each is not sent a second time as a diff of every line.
+
+    A dependency lock file is left out and named (LF.2026): it is generated, and its diff is no code to review. Measured
+    on one run: a 107,000-character `package-lock.json` sorted before the product's code and tests, the review after an
+    escalation read a diff cut at 40,000 characters, and it called the work order's tests missing while thirteen of them
+    passed. A diff still cut names every changed file it does not show."""
     if not commit_id:
         return ""
-    excluded = [f":(exclude,literal){path}" for path in leaving_out if str(path or "").strip()]
+    from app.stacks.languages import LOCKFILES
+
+    left = {str(path).strip() for path in leaving_out if str(path or "").strip()}
+    locks = [path for path in changed_since(root, commit_id) if PurePosixPath(path).name in LOCKFILES and path not in left]
+    excluded = [f":(exclude,literal){path}" for path in [*left, *locks]]
     result = _git(root, "diff", commit_id, "HEAD", "--", ".", ":(exclude)docs", *excluded)
     text = result.stdout if result is not None and result.returncode == 0 else ""
     if len(text) > max_chars:
-        text = text[:max_chars] + f"\n... (diff cut at {max_chars} characters; read the files for the rest)"
+        unseen = [match.group(1) for match in _A_FILE_S_DIFF.finditer(text) if match.start() >= max_chars]
+        said = f"; not shown: {', '.join(unseen)}" if unseen else ""
+        text = text[:max_chars] + f"\n... (diff cut at {max_chars} characters{said}; read the files for the rest)"
+    if text and locks:
+        text += f"\n... (left out, generated: {', '.join(locks)} - the manifests beside them name the dependencies)"
     return text
+
+
+#: Where one file's diff starts: `diff --git a/<path> b/<path>`.
+_A_FILE_S_DIFF = re.compile(r"^diff --git a/(\S+) b/", re.M)

@@ -294,3 +294,25 @@ the data only this run wrote, and the release says, as a note, that the tests le
 ### Summed on rc-rc3: refused re-reads
 First 11 scored runs: 142 of 3,119 tool calls failed; at least 62 of the failures (44%, top signatures only) are `read_file` refusals ("already read"),
 29 of them in fullstack-reading-list 1. About 2% of calls: wasted turns, no outcome change seen. Not fixed; candidate for after the launch fixes.
+
+### rc-rc3: the web-todo silent loss and the web-todo-react false alarm (LF.2024-2026)
+**web-todo 1 (silent loss).** Reproduced on a copy in Chrome: pressing the item's "Delete" leaves it listed, and after a
+reload too; only a second control, "Confirm", removes it. The brief says the control named "Delete" "removes it"; the
+specification added an inline confirmation (its ADR), the design review saw "an interaction step beyond the brief's
+single-click delete" and accepted it, and all five locked tests that delete pressed "Delete", checked only that
+"Confirm" and "Cancel" showed, then pressed one of them. The disputed test was AC-10's, unrelated; the 7 unchecked
+contract lines are presence checks of per-item controls, which a confirm step passes; no release probe presses a
+per-item control. Fix (LF.2024): a suite check before the lock, and again at release as a blocking gap - a control the
+brief says does something, whose tests press a control the brief never names straight after it - read through the
+pack's `page_steps`; and the design review is told such a step is an addition. On the 71 stored suites of that brief
+family it fires on this run only (one false finding - a refusal tried by emptying the field - removed before it shipped).
+
+**web-todo-react 1 (false alarm), judged from the delivered files.** (a) "The README names no line that starts the
+product": a harness fault. The README is the harness's; a work order replaced the scaffold's `start` with Vite's
+`dev`/`preview`, and the pack kept only its test scripts (LF.2025: React, Vue and Svelte keep `start`). (b) "The work
+order's automated tests are missing": a harness fault, and only a note. `tests/App.test.tsx` holds 13 tests that passed;
+the one-call review after the escalation read a diff cut at 40,000 characters, all of it the locked suite and
+`package-lock.json` (LF.2026). (c) The failing locked test `[AC-15] ... including live updates` is wrong, and the product
+is right (checked in Chrome on the delivered build). The test completes all three items and then expects "Completed" to
+show 2; the product shows 3. The dispute judge was shown it in round 0:0 and did not call it wrong, so AC-15 shipped deferred.
+No general check is built for a count the test itself got wrong. Filed: the judge's input on such a failure.

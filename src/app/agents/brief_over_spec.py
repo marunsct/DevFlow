@@ -8,6 +8,11 @@ specification treats it as the requirement, so this is the last place the additi
 So the design review is given the brief's text and asked to raise such an addition, which reaches the architect's
 revision as any finding does, and QA is told a test of one is a choice. These are prompt rules: no unit test can show
 a model obeys them, so this stays off until runs have measured it.
+
+LF.2024: on one run the review saw a prompt to confirm put between a control the brief named and what the brief said it
+does, called it "a deliberate choice that does not contradict" the brief, and the product shipped asking for that step;
+the review is now told such a step is an addition. The locked suite is checked for it as well
+(`suite.controls_held_to_a_step_the_brief_never_names`), since a prompt rule alone did not hold.
 """
 
 from __future__ import annotations
@@ -63,6 +68,9 @@ def review_section(brief: str) -> str:
         "to drop the rule or to state it as the brief does. Where the brief's own words suggest a plainer reading, the "
         "plainer reading stands, however reasonable the addition looks; every later stage treats the specification as the "
         "requirement, so nothing after this review will question it.\n"
+        "Where the brief names a control and says what it does, a step the specification puts between them - a prompt "
+        "to confirm, a second control to press, a question to answer first - is such a rule, however usual it is: the "
+        "brief's control alone must do what the brief says.\n"
         "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
     )

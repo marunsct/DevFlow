@@ -223,6 +223,10 @@ class StackPack:
     #: Patterns, with `{name}` for a regex-escaped name, of a test finding a
     #: control by that name. Every control the brief names must be found so.
     finds_by_name: tuple[str, ...] = ()
+    #: A suite file's text -> (line, title, steps) for each page test, its steps in order as (line, kind, name): kind
+    #: "press" (a control pressed or ticked), "expect" (an assertion), "empty" (a field emptied or given only blanks)
+    #: or "other" (typing, a reload, a helper's call), and the name of the control it acts on or asserts, "" when found by none (LF.2024).
+    page_steps: Callable[[str], Sequence[tuple[int, str, Sequence[tuple[int, str, str]]]]] | None = None
     #: How a user reaches the product when it has nothing to start, run from the project with `{{package}}` filled in:
     #: it exits 0 when what they asked for is there. A suite's runner can reach what they cannot.
     how_it_is_used: tuple[str, ...] = ()

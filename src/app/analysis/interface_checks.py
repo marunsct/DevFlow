@@ -73,6 +73,35 @@ def controls_the_brief_names(brief_text: str) -> list[str]:
     return names
 
 
+#: What the brief says a named control does, straight after its name: `named "Delete" that removes it`.
+_ITS_EFFECT = re.compile(r"""\s*,?\s*(?:that|which)\s+([^.;\n]+)""", re.I)
+
+
+def controls_the_brief_gives_an_effect(brief_text: str) -> list[tuple[str, str]]:
+    """(name, the brief's sentence) for each control the brief names and says, in the same breath, what it does.
+
+    `a button named "Delete" that removes it`, `a box labelled "Done" that marks it complete`. A control whose effect
+    names another control (`that shows a field labelled "Edit title"`) brings up more to operate, so it is not one.
+    """
+    found: list[tuple[str, str]] = []
+    for sentence in re.split(r"\n+|(?<=[.;!?])\s+", brief_text or ""):
+        if not _A_CONTROL.search(sentence):
+            continue
+        for run in _GIVES_NAMES.finditer(sentence):
+            names = [name.strip() for name in _A_QUOTED_NAME.findall(run.group(1)) if name.strip()]
+            effect = _ITS_EFFECT.match(sentence, run.end())
+            if len(names) != 1 or effect is None or _A_QUOTED_NAME.search(effect.group(1)):
+                continue
+            if not any(_same(names[0], name) for name, _ in found):
+                found.append((names[0], " ".join(sentence.split()).lstrip("-*+ ")))
+    return found
+
+
+def names_the_brief_quotes(brief_text: str) -> set[str]:
+    """Every quoted text of the brief, folded to lower case with its spaces evened: what the brief names at all."""
+    return {" ".join(name.split()).casefold() for name in _A_QUOTED_NAME.findall(brief_text or "") if name.strip()}
+
+
 def _same(one: str, other: str) -> bool:
     return " ".join(one.split()) == " ".join(other.split())
 

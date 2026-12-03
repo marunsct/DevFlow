@@ -4287,6 +4287,81 @@ def controls_never_found_by_name(repo_root: str | Path, brief_text: str) -> list
     ]
 
 
+#: The most tests one such finding names.
+MOST_TESTS_NAMED = 6
+#: How the release's gap opens when the locked suite still does so; it blocks (`completion_verdict` lists no such note).
+HELD_TO_A_STEP_AT_RELEASE = "The locked suite holds a control the brief names to a step the brief never names: "
+
+
+def controls_held_to_a_step_the_brief_never_names(repo_root: str | Path, brief_text: str) -> list[str]:
+    """Each control the brief says does something whose tests press, straight after it, a control the brief never
+    names, as one problem per pair (LF.2024).
+
+    Measured on one run: the brief said each item has a control, by its name, that removes it; the specification added a
+    prompt to confirm, and every locked test pressed the named control, checked only that the prompt's two controls
+    showed, and pressed one of them. The suite was green; the named control alone removed nothing, and the hidden test of
+    exactly that failed - a silent loss. A product that does what the brief says on the named control never shows the
+    prompt, so such a test cannot pass on it. Straight after means: between the two presses, nothing but checks of controls the
+    brief never names - nothing typed, no reload, no check of a record or of the named control's effect.
+    """
+    from app.analysis.interface_checks import controls_the_brief_gives_an_effect, names_the_brief_quotes
+
+    effects = controls_the_brief_gives_an_effect(brief_text)
+    if not effects:
+        return []
+    try:
+        pack = _page_checks(repo_root)
+    except Exception:  # noqa: BLE001 - a pack this check cannot read raises no finding, and never stops a release
+        logger.debug("Could not read the pack's page checks", exc_info=True)
+        return []
+    reader = getattr(pack, "page_steps", None) if pack is not None else None
+    if reader is None:
+        return []
+    named = names_the_brief_quotes(brief_text)
+
+    def unnamed(name: str) -> bool:
+        return bool(name.strip()) and " ".join(name.split()).casefold() not in named
+
+    said = {" ".join(name.split()).casefold(): (name, sentence) for name, sentence in effects}
+    pairs: dict[tuple[str, str], list[str]] = {}
+    for path in suite_files(repo_root):
+        try:
+            tests = reader(path.read_text(encoding="utf-8", errors="replace"))
+        except Exception:  # noqa: BLE001 - a file this reader cannot follow is no finding, and never stops a release
+            logger.debug("Could not read the steps of %s", path, exc_info=True)
+            continue
+        for _, title, steps in tests:
+            for index, (_, kind, name) in enumerate(steps):
+                key = " ".join(name.split()).casefold()
+                if kind != "press" or key not in said:
+                    continue
+                # A press after a field was emptied, since the last press, tries a refusal: what the brief says the
+                # control does need not happen, and what comes up then is the product's own way out of it.
+                last = max((i for i in range(index) if steps[i][1] == "press"), default=-1)
+                if any(step[1] == "empty" for step in steps[last + 1:index]):
+                    continue
+                after = index + 1
+                while after < len(steps) and steps[after][1] == "expect" and unnamed(steps[after][2]):
+                    after += 1
+                if after < len(steps) and steps[after][1] == "press" and unnamed(steps[after][2]):
+                    titles = pairs.setdefault((key, steps[after][2]), [])
+                    if title not in titles:
+                        titles.append(title)
+    problems = []
+    for (key, then), titles in pairs.items():
+        name, sentence = said[key]
+        shown = ", ".join(f"`{title}`" for title in titles[:MOST_TESTS_NAMED])
+        more = f" and {len(titles) - MOST_TESTS_NAMED} more" if len(titles) > MOST_TESTS_NAMED else ""
+        problems.append(
+            f'The brief says: "{sentence}" {shown}{more} press "{then}", which the brief never names, straight after '
+            f'"{name}", with nothing checked between but the controls that came up. That holds "{name}" to a step the '
+            f'brief does not ask for: a product where "{name}" alone does what the brief says never shows "{then}" and '
+            f'fails these tests, and one that asks for the extra step passes them. Press "{name}" and check what the '
+            "brief says it does, with no other control pressed between; leave out what the brief never asks for."
+        )
+    return problems
+
+
 def tests_with_module_system_mismatch(repo_root: str | Path) -> list[str]:
     """Suite files that use a module system their runtime will not load them as. See the pack's `module_system_mismatch`.
 

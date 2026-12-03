@@ -256,6 +256,7 @@ PACK = StackPack(
     locators_that_pick_one=js.LOCATORS_THAT_PICK_ONE,
     locators_by_a_missing_name=js.LOCATORS_BY_A_NAME_THE_ROLE_NEVER_HAS,
     finds_by_name=js.FINDS_BY_NAME,
+    page_steps=js.page_steps,
     contradicting_locators=js.asserted_without_the_text_it_is_found_by,
     absences_a_longer_text_meets=js.absences_a_longer_text_also_meets,
     own_records_a_pick_misses=js.own_records_a_pick_misses,

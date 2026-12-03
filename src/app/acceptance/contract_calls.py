@@ -365,65 +365,208 @@ def _as_python(text: str) -> str:
 
 
 _NOT_READ = object()
+#: The most items a repeated string or sequence in a test may hold for its value to be worked out.
+_MOST_ITEMS = 10_000
+#: Values a name keeps until it is given another: a list or dict a test changes in place is not followed.
+_KEPT_TYPES = (str, bytes, int, float, complex, bool, type(None))
 
 
-def _a_value(text: str) -> Any:
-    """The literal `text` gives, in either language, or `_NOT_READ`."""
+def _kept(value: Any) -> bool:
+    """Whether `value` cannot be changed in place, so a name given it stands for it until given another."""
+    if isinstance(value, (tuple, frozenset)):
+        return all(_kept(item) for item in value)
+    return isinstance(value, _KEPT_TYPES)
+
+
+def _evaluated(node: Any, known: dict[str, Any]) -> Any:
+    """The value of an expression of literals and names in `known` - `text[:5] + "..."` - or `_NOT_READ`.
+
+    Only literals, those names, containers of them, arithmetic, indexing, slicing and plain f-strings are worked out;
+    nothing is called, and a repeat too long to hold is not worked out.
+    """
+    import ast
+    import operator
+
+    binary = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+              ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod}
+    unary = {ast.USub: operator.neg, ast.UAdd: operator.pos, ast.Not: operator.not_}
+
+    def value_of(item: Any) -> Any:
+        if isinstance(item, ast.Constant):
+            return item.value
+        if isinstance(item, ast.Name):
+            if item.id not in known:
+                raise ValueError(item.id)
+            return known[item.id]
+        if isinstance(item, (ast.Tuple, ast.List, ast.Set)):
+            items = [value_of(element) for element in item.elts]
+            return tuple(items) if isinstance(item, ast.Tuple) else items if isinstance(item, ast.List) else set(items)
+        if isinstance(item, ast.Dict) and None not in item.keys:
+            return {value_of(k): value_of(v) for k, v in zip(item.keys, item.values)}
+        if isinstance(item, ast.UnaryOp) and type(item.op) in unary:
+            return unary[type(item.op)](value_of(item.operand))
+        if isinstance(item, ast.BinOp) and type(item.op) in binary:
+            left, right = value_of(item.left), value_of(item.right)
+            if isinstance(item.op, ast.Mult) and any(isinstance(side, int) and abs(side) > _MOST_ITEMS
+                                                    for side in (left, right)) \
+                    and any(isinstance(side, (str, bytes, list, tuple)) for side in (left, right)):
+                raise ValueError("too long a repeat")
+            if isinstance(item.op, ast.Mod) and isinstance(left, (str, bytes)):
+                raise ValueError("a format is not worked out")
+            return binary[type(item.op)](left, right)
+        if isinstance(item, ast.Subscript):
+            whole = value_of(item.value)
+            if isinstance(item.slice, ast.Slice):
+                bounds = [None if b is None else value_of(b)
+                          for b in (item.slice.lower, item.slice.upper, item.slice.step)]
+                return whole[slice(*bounds)]
+            return whole[value_of(item.slice)]
+        if isinstance(item, ast.JoinedStr):
+            parts = []
+            for part in item.values:
+                if isinstance(part, ast.Constant):
+                    parts.append(str(part.value))
+                elif isinstance(part, ast.FormattedValue) and part.conversion == -1 and part.format_spec is None:
+                    parts.append(str(value_of(part.value)))
+                else:
+                    raise ValueError("a formatted part is not worked out")
+            return "".join(parts)
+        raise ValueError(type(item).__name__)
+
+    try:
+        return value_of(node)
+    except (ValueError, TypeError, KeyError, IndexError, ZeroDivisionError, OverflowError, RecursionError, MemoryError):
+        return _NOT_READ
+
+
+def _a_value(text: str, known: dict[str, Any] | None = None) -> Any:
+    """The value `text` gives, in either language, from literals and the names in `known` - or `_NOT_READ`."""
     import ast
 
     if "`" in text:
         return _NOT_READ
     try:
-        return ast.literal_eval(_as_python(text.strip()))
+        node = ast.parse(_as_python(text.strip()), mode="eval").body
     except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
         return _NOT_READ
+    return _evaluated(node, known or {})
 
 
-def _the_call_s_key(text: str) -> tuple[str, str] | None:
-    """(the function's own name, its literal arguments) for a call of literals - `textkit.title_case('test')` and
-    `title_case("test")` are one call; None for anything else."""
+def _a_call_of_values(text: str,
+                      known: dict[str, Any] | None = None) -> tuple[str, list[Any], list[tuple[str, Any]]] | None:
+    """(the function as written, its argument values, its keyword values) for a call whose every argument is worked
+    out from literals and the names in `known`; None for anything else."""
     import ast
 
     try:
         node = ast.parse(_as_python(re.sub(r"^\s*await\s+", "", text.strip())), mode="eval").body
     except (SyntaxError, ValueError, MemoryError, RecursionError):
         return None
-    if not isinstance(node, ast.Call):
+    if not isinstance(node, ast.Call) or not isinstance(node.func, (ast.Attribute, ast.Name)) \
+            or any(isinstance(a, ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
         return None
-    func = node.func
-    name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
-    if not name:
+    args = [_evaluated(a, known or {}) for a in node.args]
+    kwargs = [(k.arg or "", _evaluated(k.value, known or {})) for k in node.keywords]
+    if any(v is _NOT_READ for v in args) or any(v is _NOT_READ for _, v in kwargs):
         return None
-    try:
-        args = [ast.literal_eval(a) for a in node.args]
-        kwargs = sorted((k.arg or "", repr(ast.literal_eval(k.value))) for k in node.keywords)
-    except (ValueError, SyntaxError, TypeError):
+    return ast.unparse(node.func), args, kwargs
+
+
+def _the_call_s_key(text: str) -> tuple[str, str] | None:
+    """(the function's own name, its literal arguments) for a call of literals - `textkit.title_case('test')` and
+    `title_case("test")` are one call; None for anything else."""
+    found = _a_call_of_values(text)
+    if found is None:
         return None
-    return name, repr((args, kwargs))
+    function, args, kwargs = found
+    return function.rpartition(".")[2], repr((args, sorted((k, repr(v)) for k, v in kwargs)))
+
+
+#: A new test or function, whose names are its own: `def test_x(text):`, `test('x', () => {`.
+_A_NEW_SCOPE = re.compile(r"^\s*(?:async\s+)?def\s+\w+\s*\((?P<params>[^)]*)(?P<closed>\))?|^\s*(?:test|it)(?:\.\w+)?\s*\(")
+#: A line that gives names a value in a way not followed: `text += "!"`, `a, b = ...`, `for text in ...`,
+#: `with open(p) as text`, `text++`.
+_REBOUND = (
+    re.compile(r"^(?P<names>[A-Za-z_$][\w$]*)\s*(?:[-+*/%&|^@]|//|\*\*|<<|>>)=(?!=)"),
+    re.compile(r"^(?:(?:const|let|var)\s+)?(?P<names>[\w$\s()\[\]{}*]*,[\w$\s,()\[\]{}*]*)=(?!=)"),
+    re.compile(r"\bfor\s+(?:(?:const|let|var)\s+)?(?P<names>[\w$\s,()\[\]]+?)\s+(?:in|of)\b"),
+    re.compile(r"\bas\s+(?P<names>[A-Za-z_]\w*)"),
+    re.compile(r"(?P<names>[A-Za-z_$][\w$]*)\s*(?:\+\+|--)"),
+    re.compile(r"\b(?:global|nonlocal)\s+(?P<names>[\w\s,]+)"),
+)
+
+
+def _names_rebound(line: str) -> set[str]:
+    """The names `line` gives a value in a way the suite reader does not follow."""
+    names: set[str] = set()
+    for pattern in _REBOUND:
+        for match in pattern.finditer(line):
+            names |= set(re.findall(r"[A-Za-z_$][\w$]*", match["names"])) - {"const", "let", "var"}
+    return names
 
 
 def _assertions_in(text: str) -> list[tuple[str, str]]:
-    """(the call, the result as written) for each assertion of a call's result in one test file's text."""
+    """(the call, the result) for each assertion of a call's result in one test file's text.
+
+    A name given a call (`result = f(text)`) stands for that call, and a name given a value that cannot change in place
+    (`text = "Hello"`, `expected = text[:5] + "..."`) for that value, until the name is given another value or a new
+    test begins; a call or result so written is returned with those values put in, so `f(text)` reads as `f('Hello')`.
+    A name given at the top of a file stands in every test that takes no parameter of the same name.
+    """
     import ast
 
     found: list[tuple[str, str]] = []
-    # `result = textkit.slugify("A B")` then `assert result == "a-b"`: the name stands for the call it was last given.
     named: dict[str, str] = {}
+    known: dict[str, Any] = {}
+    local: set[str] = set()
+    # The top-level names the current test's parameters hide; None when its parameters could not be read (all hidden).
+    hidden: set[str] | None = set()
 
-    def the_call(text: str) -> str:
-        return named.get(text.strip(), text)
+    def seen(name: str) -> bool:
+        return name in local or (hidden is not None and name not in hidden)
+
+    def forget(names: set[str]) -> None:
+        for name in names:
+            named.pop(name, None)
+            known.pop(name, None)
+
+    def the_side(side: str) -> str:
+        """`side` with the call or value each name in it stands for put in."""
+        if side.strip() in named and seen(side.strip()):
+            return named[side.strip()]
+        values = {k: v for k, v in known.items() if seen(k)}
+        call = _a_call_of_values(side, values)
+        if call is not None:
+            function, args, kwargs = call
+            return f"{function}({', '.join([*map(repr, args), *(f'{k}={v!r}' for k, v in kwargs)])})"
+        value = _a_value(side, values)
+        return repr(value) if value is not _NOT_READ else side
 
     for line in text.splitlines():
         stripped = line.strip()
-        if (given := _GIVEN.match(stripped)) is not None:
-            if _the_call_s_key(given["call"]) is not None:
-                named[given["name"]] = given["call"]
-            else:
-                named.pop(given["name"], None)
+        if (scope := _A_NEW_SCOPE.match(line)) is not None:
+            forget(local)
+            local.clear()
+            params = scope["params"]
+            hidden = (None if params is not None and scope["closed"] is None
+                      else set(re.findall(r"[A-Za-z_]\w*", re.sub(r"[:=][^,]*", "", params or ""))))
             continue
+        if (given := _GIVEN.match(stripped)) is not None:
+            name = given["name"]
+            call = the_side(given["call"])
+            value = _a_value(call) if _the_call_s_key(call) is None else _NOT_READ
+            forget({name})
+            if _the_call_s_key(call) is not None:
+                named[name] = call
+            elif value is not _NOT_READ and _kept(value):
+                known[name] = value
+            if line[:1].isspace():
+                local.add(name)
+            continue
+        forget(_names_rebound(stripped))
         for pattern in (_JS_EXPECT, _JS_ASSERT):
             if (match := pattern.search(stripped)) is not None:
-                found.append((the_call(match["call"]), match["want"]))
+                found.append((the_side(match["call"]), the_side(match["want"])))
         if not stripped.startswith(("assert ", "self.assert")):
             continue
         try:
@@ -440,8 +583,7 @@ def _assertions_in(text: str) -> list[tuple[str, str]]:
             pair = (statement.value.args[0], statement.value.args[1])
         if pair is None:
             continue
-        first, second = (ast.unparse(side) for side in pair)
-        first, second = the_call(first), the_call(second)
+        first, second = (the_side(ast.unparse(side)) for side in pair)
         call, want = (first, second) if _the_call_s_key(first) is not None else (second, first)
         if _the_call_s_key(call) is not None:
             found.append((call, want))

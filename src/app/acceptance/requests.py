@@ -59,6 +59,12 @@ TESTS_ASSUME_ONLY_WHAT_THEY_MADE = (
     "product as a user would, under names no other test uses. Other tests' records may be there too - on a "
     "service the suite starts once they are - so a test looks for its own records and never counts them all. "
     "A test that acts on something it never created can pass only on a product that ships with that data. "
+    # LF.2018: measured on two runs, page tests expected a page-wide "finished" count to show exactly their own number,
+    # and API tests proved a refused write stored nothing by finding their marker the only record listed; each failed
+    # a right product once other tests had saved theirs, and sprints were planned again over them.
+    "A number the product gives for all records together - how many there are, how many are in one state, a total - "
+    "counts other tests' records too: a test reads it before its own change and expects it to move by exactly what "
+    "the test did, and shows a refused write stored nothing by the length of the list before and after it. "
     # LF.1997: measured on one run, a test of the page's words for "nothing yet" said in a comment that it removed
     # earlier records, removed none, and failed on a page listing seven records other tests made.
     "A test of the state with no records removes every record through the product before it opens the page. "

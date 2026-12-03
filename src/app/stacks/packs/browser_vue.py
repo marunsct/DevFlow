@@ -11,6 +11,11 @@ UNIT_SCRIPT = (
     "vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/unit.xml"
 )
 
+#: How the page is started, as the scaffold writes it and the harness keeps it (LF.2025): a work order that rewrote
+#: `package.json` with the framework's own scripts left the project no `start`, so the README the harness writes
+#: named no start line and the stranger replay refused a release whose hidden tests all passed.
+START_SCRIPT = "vite --host 127.0.0.1 --port ${PORT:-5173}"
+
 PACKAGE_JSON = """{
   "name": "{{project}}",
   "version": "0.1.0",
@@ -134,7 +139,7 @@ PACK = StackPack(
     unit_pattern="*.test.ts",
     kept_files=("playwright.config.js", "playwright.setup.mjs", "vite.config.ts"),
     unit_dom="Vitest's `jsdom` environment in `vite.config.ts`",
-    kept_scripts={"test": UNIT_SCRIPT, "test:acceptance": "playwright test"},
+    kept_scripts={"start": START_SCRIPT, "test": UNIT_SCRIPT, "test:acceptance": "playwright test"},
     smoke_files={
         "tests/scaffold-smoke.test.ts": SMOKE_UNIT,
         "acceptance/scaffold-smoke.spec.js": SMOKE_ACCEPTANCE,
@@ -156,6 +161,7 @@ PACK = StackPack(
     locators_that_pick_one=js.LOCATORS_THAT_PICK_ONE,
     locators_by_a_missing_name=js.LOCATORS_BY_A_NAME_THE_ROLE_NEVER_HAS,
     finds_by_name=js.FINDS_BY_NAME,
+    page_steps=js.page_steps,
     contradicting_locators=js.asserted_without_the_text_it_is_found_by,
     absences_a_longer_text_meets=js.absences_a_longer_text_also_meets,
     own_records_a_pick_misses=js.own_records_a_pick_misses,

@@ -338,6 +338,29 @@ def sorted_out(findings: list[Any], sources: Mapping[str, str]) -> Outcome:
     return outcome
 
 
+def the_diff(root: str | Path, since: str) -> str:
+    """The sprint's diff since `since` as the one review call reads it, at most `DIFF_CHARACTERS`.
+
+    The locked acceptance suite is left out and named (LF.2026): the harness owns it, runs it every round, and a finding
+    in a test file is only a note. Measured on one run: the suite's two files and a lock file filled the cut before
+    the product's code and its unit tests, and the review called the unit tests missing while all of them passed."""
+    from app import ci
+    from app.acceptance import suite
+
+    base = Path(root)
+    locked = []
+    for path in suite.suite_files(base):
+        try:
+            locked.append(path.resolve().relative_to(base.resolve()).as_posix())
+        except ValueError:
+            continue
+    diff = ci.diff_since(base, since, max_chars=DIFF_CHARACTERS, leaving_out=locked)
+    if diff.strip() and locked:
+        diff += ("\n... (left out: the locked acceptance suite, the harness's own, run at every round: "
+                 + ", ".join(locked) + ")")
+    return diff
+
+
 def review_and_fix(state: Any, judge: Any, builder: Any) -> Outcome | None:
     """The review after a sprint accepted at an escalation, and its one fix pass; None when no review could be asked."""
     if judge is None or not hasattr(judge, "invoke"):
@@ -351,7 +374,7 @@ def review_and_fix(state: Any, judge: Any, builder: Any) -> Outcome | None:
         accepted = ci.load(root, "accepted")
         since = (accepted.commit if accepted else "") or ci.first_commit(root)
         ci.commit(root, "The sprint as the escalation accepted it")
-        diff = ci.diff_since(root, since, max_chars=DIFF_CHARACTERS)
+        diff = the_diff(root, since)
         if not diff.strip():
             return None
         from app.graph.unfinished_build import product_sources
@@ -402,5 +425,5 @@ def recorded(state: Any, update: dict[str, Any], outcome: Outcome | None) -> lis
 
 __all__ = ["DECISION_POINT", "DIFF_CHARACTERS", "FIX_STAGE", "MOST_FILES", "MOST_FINDINGS", "USES_CHARACTERS",
            "USES_HEADING", "Outcome", "contradicted", "files_to_fix", "fix_pass", "known_issues", "major_findings",
-           "on_the_tests", "recorded", "review_and_fix", "sorted_out", "the_review", "uses_of_the_changed_files",
-           "with_the_uses"]
+           "on_the_tests", "recorded", "review_and_fix", "sorted_out", "the_diff", "the_review",
+           "uses_of_the_changed_files", "with_the_uses"]

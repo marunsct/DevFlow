@@ -258,6 +258,12 @@ up on both tests; a set-aside the release cannot mark is now withdrawn rather th
 RC fullstack-reading-list 1 (run-5448f7dd): 345 active minutes at 12-04 01:25 JST, past the green budget (240), still planning the same sprint again.
 `run_fit.past_the_budget` is called only from the sprint boundary (`graph/nodes/closing.py`), which a sprint that keeps being planned again never reaches.
 
+Checked against the run's state (12-04 01:24 JST): its fit is amber, budget 360, not green 240 (the brief states its criteria in prose, so none are
+numbered, and it has no interface section); at 347 active minutes it was still inside it. Every re-plan so far was allowed: the sprint's own budget
+(246: 7 criteria and 33 adopted items) stood at about 245 when the third attempt ended at 00:22 JST. The fault holds all the same: past 360 nothing
+reads the run's budget until a sprint is accepted. The sprint budget stops the attempt in flight at its end, unless a re-plan resets that clock.
+Fix built, not merged or deployed (LF.2016-2017): any node handing on to a new plan is held to the run's budget, and a resume past a budget stop is marked.
+
 Correction (12-04 01:30 JST): that run's fit is amber (360 minutes, not green 240), so at 345 minutes it was still inside its budget. The fault itself is real:
 the budget is read only before a new sprint. Fix built, not merged or deployed: branch `worktree-agent-aee57d2bf5f23ea88`, d12a50a9 (LF.2016-2017, includes
 LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `measures_of` counts no criteria in a brief that states them in prose.
@@ -266,6 +272,10 @@ LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `meas
 RC shortlinks-api 1 (run-c56cf904), read 12-04 02:55 JST from `test-results/acceptance.xml`: a "nothing is stored when refused" test asserts
 "Expected exactly one link (the marker)" and finds 8 made by other tests (fault class 1; the shared-count checks did not catch it). The same file also shows
 a likely product fault (a 3-character code accepted where the test expects a refusal), whose record then fails a shape test over the whole list.
+Fix built, not merged or deployed (LF.2018-2020): the Python list check now reads a count with its message and a list of one value of
+every record (it missed both, and took a `;` inside the message as a statement); the page check also reads a number of records the
+whole page shows (the reading-list run's five "finished count" tests, filed above as not caught); once locked either is named only when
+the failure shows other tests' records counted. Replayed on both runs' suites; no other finding on 144 past page suites or the corpus.
 
 Fix built, not merged or deployed: branch `worktree-agent-a2a8cf2d8a53a47b2`, 03007e60 (LF.2018-2020; carries LF.2012-2017; targeted and neighbouring tests
 passed, full suites not run).
@@ -274,8 +284,12 @@ passed, full suites not run).
 (1) A wrong worked example in the interface contract blocks delivery of a right product (textkit-lib 1). (2) Unit tests the release set aside are still
 run by the CI step in the stranger replay (tasks-api 1; check against LF.2012-2015).
 
-Both fixed, not merged or deployed: branch `worktree-agent-a7eba9c24b5d9e798` (LF.2021-2023, carries LF.2012-2020; targeted and neighbouring tests passed, full
-suites not run). The tasks-api tests are themselves wrong and write into the product's own store; the fix names that in a non-blocking note (owner may want it blocking).
+Both confirmed false alarms and fixed, not merged or deployed (LF.2021-2023; targeted and neighbouring tests passed, full suites not run).
+(1) The contract's `truncate('Hello, World!', 8) -> 'He...'` contradicts the brief's rule ('Hello...'); the locked suite asserted 'Hello...'
+through named values, which the OR.23 reader did not follow; it now follows them. (2) Not LF.2012-2015: every file was found and
+every test markable. The product's tests were wrong (fixture order, a wrong schema column) and kept their accounts in the product's
+`data/`; the set-aside's second run failed 13 other tests on what the first run had just written. The step now runs once more without
+the data only this run wrote, and the release says, as a note, that the tests leave data behind and what failed on it.
 
 ### Summed on rc-rc3: refused re-reads
 First 11 scored runs: 142 of 3,119 tool calls failed; at least 62 of the failures (44%, top signatures only) are `read_file` refusals ("already read"),
@@ -285,3 +299,23 @@ web-todo silent loss traced 12-04: the product added a confirm step the brief ne
 through it. web-todo-react: the README start line and the cut review diff were harness faults; its failing locked test is wrong (filed, not fixed). Fixes built,
 not merged or deployed: branch `worktree-agent-a372a0a7b10e28c20`, 4f8fcb44 (LF.2024-2026, carries LF.2012-2023; targeted and neighbouring tests passed, full
 suites and pack scaffold checks not run).
+### rc-rc3: the web-todo silent loss and the web-todo-react false alarm (LF.2024-2026)
+**web-todo 1 (silent loss).** Reproduced on a copy in Chrome: pressing the item's "Delete" leaves it listed, and after a
+reload too; only a second control, "Confirm", removes it. The brief says the control named "Delete" "removes it"; the
+specification added an inline confirmation (its ADR), the design review saw "an interaction step beyond the brief's
+single-click delete" and accepted it, and all five locked tests that delete pressed "Delete", checked only that
+"Confirm" and "Cancel" showed, then pressed one of them. The disputed test was AC-10's, unrelated; the 7 unchecked
+contract lines are presence checks of per-item controls, which a confirm step passes; no release probe presses a
+per-item control. Fix (LF.2024): a suite check before the lock, and again at release as a blocking gap - a control the
+brief says does something, whose tests press a control the brief never names straight after it - read through the
+pack's `page_steps`; and the design review is told such a step is an addition. On the 71 stored suites of that brief
+family it fires on this run only (one false finding - a refusal tried by emptying the field - removed before it shipped).
+**web-todo-react 1 (false alarm), judged from the delivered files.** (a) "The README names no line that starts the
+product": a harness fault. The README is the harness's; a work order replaced the scaffold's `start` with Vite's
+`dev`/`preview`, and the pack kept only its test scripts (LF.2025: React, Vue and Svelte keep `start`). (b) "The work
+order's automated tests are missing": a harness fault, and only a note. `tests/App.test.tsx` holds 13 tests that passed;
+the one-call review after the escalation read a diff cut at 40,000 characters, all of it the locked suite and
+`package-lock.json` (LF.2026). (c) The failing locked test `[AC-15] ... including live updates` is wrong, and the product
+is right (checked in Chrome on the delivered build). The test completes all three items and then expects "Completed" to
+show 2; the product shows 3. The dispute judge was shown it in round 0:0 and did not call it wrong, so AC-15 shipped deferred.
+No general check is built for a count the test itself got wrong. Filed: the judge's input on such a failure.

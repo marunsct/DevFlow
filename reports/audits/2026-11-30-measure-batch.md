@@ -251,3 +251,7 @@ up on both tests; a set-aside the release cannot mark is now withdrawn rather th
 ### Filed during rc-rc3: the run's time budget is not applied while one sprint is planned again
 RC fullstack-reading-list 1 (run-5448f7dd): 345 active minutes at 12-04 01:25 JST, past the green budget (240), still planning the same sprint again.
 `run_fit.past_the_budget` is called only from the sprint boundary (`graph/nodes/closing.py`), which a sprint that keeps being planned again never reaches.
+
+Correction (12-04 01:30 JST): that run's fit is amber (360 minutes, not green 240), so at 345 minutes it was still inside its budget. The fault itself is real:
+the budget is read only before a new sprint. Fix built, not merged or deployed: branch `worktree-agent-aee57d2bf5f23ea88`, d12a50a9 (LF.2016-2017, includes
+LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `measures_of` counts no criteria in a brief that states them in prose.

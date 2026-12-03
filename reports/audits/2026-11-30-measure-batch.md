@@ -320,3 +320,7 @@ the one-call review after the escalation read a diff cut at 40,000 characters, a
 is right (checked in Chrome on the delivered build). The test completes all three items and then expects "Completed" to
 show 2; the product shows 3. The dispute judge was shown it in round 0:0 and did not call it wrong, so AC-15 shipped deferred.
 No general check is built for a count the test itself got wrong. Filed: the judge's input on such a failure.
+
+wordstats-cli silent loss traced 12-04: the architect's formula overcounts a final newline, the design review told the specification's examples to follow the
+formula, and QA copied them. Fixed on `worktree-agent-a23969be918d35e28` (LF.2027-2030), merged, not deployed. The root fix is a prompt rule: only runs can
+show the model follows it.

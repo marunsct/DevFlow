@@ -3650,6 +3650,73 @@ def counts_of_every_record_on_a_shared_page(repo_root: str | Path) -> list[str]:
     return problems[:6]
 
 
+#: Where a page snapshot shows records listed: an item of a list, a row of a table, an article.
+_RECORDS_LISTED = re.compile(r"^\s*- (?:listitem|row|article)\b", re.M)
+
+
+def _the_failures_measured(repo_root: str | Path, result: Any) -> dict[str, str] | None:
+    """{test name: message} of each failed test in `result`, else in the suite's last saved measurement; None when
+    nothing was measured."""
+    if result is not None:
+        report = getattr(result, "report", None)
+        tests = list(getattr(report, "tests", None) or ())
+        if not getattr(result, "ran", False) or not tests:
+            return None
+        return {str(t.name): str(t.message or "") for t in tests if t.outcome == "failed"}
+    saved = last_result(repo_root) or {}
+    tests = [test for group in ("criteria", "change_requests") for entry in (saved.get(group) or {}).values()
+             for test in (entry.get("tests") or [])]
+    if not saved.get("ran") or not tests:
+        return None
+    return {str(t.get("name") or ""): str(t.get("message") or "") for t in tests if t.get("outcome") == "failed"}
+
+
+def tests_that_wait_for_an_empty_store(repo_root: str | Path, result: Any = None) -> list[str]:
+    """Where a page test expects what the page shows with no records at all, on a suite whose tests share one service
+    and other tests make records. See the pack's `waits_for_an_empty_store`.
+
+    Until the lock, the shape. Once the suite is locked and measured, a test is named only when it failed and the page
+    it failed on - where its failure carries one - listed records: a page that listed none and still lacked the words
+    is the product's to answer for. Measured on one full-stack run: such a test was locked, its failure went to two
+    fixers as a page defect, and the dispute that called it wrong came after the run could reclassify no more tests.
+    """
+    from app.acceptance.requests import shares_one_service  # noqa: PLC0415 - requests imports this module
+
+    found = contract.the_pack(repo_root)
+    if found is None or found[0].waits_for_an_empty_store is None or not shares_one_service(repo_root):
+        return []
+    failures = _the_failures_measured(repo_root, result) if is_locked(repo_root) else None
+    root = Path(repo_root)
+    texts: dict[Path, str] = {}
+    for path in suite_files(repo_root):
+        try:
+            texts[path] = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+    problems = []
+    for path, text in texts.items():
+        others = "\n".join(other for elsewhere, other in texts.items() if elsewhere != path)
+        for line, title, words in list(found[0].waits_for_an_empty_store(text, others))[:3]:
+            seen = ""
+            if failures is not None:
+                messages = [message for name, message in failures.items() if _fails(title, [name])]
+                pages = [message.split(_PAGE_MARK, 1)[1] for message in messages if _PAGE_MARK in message]
+                if not messages or (pages and not any(_RECORDS_LISTED.search(page) for page in pages)):
+                    continue
+                if pages:
+                    seen = " The page it failed on listed records this test never made."
+            problems.append(
+                f"`{path.relative_to(root).as_posix()}` line {line}: `{title}` expects the page to show \"{words}\" - "
+                "what it shows when there are no records at all - but the test removes nothing first. The suite runs "
+                "against one service, started once and never emptied between tests, and other tests save records to "
+                "it, so the page lists theirs and never shows those words, whatever the product does." + seen + " Make "
+                "the state the test asserts in the test itself: remove every record the service lists, through the "
+                "product, before it opens the page, and keep what it asserts - a comment that says so removes "
+                "nothing. This is about the test, not the product."
+            )
+    return problems[:6]
+
+
 #: How a finding of `items_found_again_after_an_action` ends: what it is, and what it is not.
 ADVICE_ONLY = "This is advice about the test: it does not show that the test cannot pass."
 
@@ -6649,6 +6716,7 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
         # A line the measured page check above already names is named once.
         *_by(checks, "counts_of_every_record_on_a_shared_page",
              _not_named_in(counts_of_every_record_on_a_shared_page(repo_root), measured)),
+        *_by(checks, "tests_that_wait_for_an_empty_store", tests_that_wait_for_an_empty_store(repo_root, result)),
         *_by(checks, "tests_with_module_system_mismatch", tests_with_module_system_mismatch(repo_root)),
         *_by(checks, "tests_with_unawaited_async_helpers", tests_with_unawaited_async_helpers(repo_root)),
         *_by(checks, "tests_whose_value_and_length_disagree", tests_whose_value_and_length_disagree(repo_root)),
@@ -6774,10 +6842,11 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
 #: another, one ruled a test right twice whose pick of its own records missed one it made. A count of every record a
 #: page lists, on a service every test shares, holds for no product either; nor does one element found by a text two of
 #: the test's own records hold (LF.1614): a dispute named such a test wrong and the repair it asked for kept the locator.
-#: Nor an id a file counted for itself on a store other files write to (LF.1710).
+#: Nor an id a file counted for itself on a store other files write to (LF.1710), nor the page's empty state expected
+#: on a store other tests write to (LF.1997).
 _SETTLE_A_DISPUTE = (absences_a_longer_text_also_meets, picks_of_their_own_records_that_miss_one,
                      counts_of_every_record_on_a_shared_page, filters_that_also_match_another_of_their_own_records,
-                     tests_that_expect_the_ids_they_counted)
+                     tests_that_expect_the_ids_they_counted, tests_that_wait_for_an_empty_store)
 
 
 #: The characters of the suite's code a dispute is shown.

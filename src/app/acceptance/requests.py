@@ -59,6 +59,10 @@ TESTS_ASSUME_ONLY_WHAT_THEY_MADE = (
     "product as a user would, under names no other test uses. Other tests' records may be there too - on a "
     "service the suite starts once they are - so a test looks for its own records and never counts them all. "
     "A test that acts on something it never created can pass only on a product that ships with that data. "
+    # LF.1997: measured on one run, a test of the page's words for "nothing yet" said in a comment that it removed
+    # earlier records, removed none, and failed on a page listing seven records other tests made.
+    "A test of what is shown when there are no records makes that state itself: it removes every record through "
+    "the product before it opens the page, as a comment saying so removes nothing. "
     # Measured on two full-stack runs in a row: a test read the kept start script and asserted its lines; found only
     # after the build, each cost a suite reopen and a repair.
     "And a test never reads the text of a file the harness keeps - its start script, its configuration: that "

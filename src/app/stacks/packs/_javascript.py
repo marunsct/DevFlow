@@ -3499,6 +3499,73 @@ def counts_of_every_listed_record(text: str, others: str = "") -> list[tuple[int
     return found
 
 
+#: The words a page shows when there is nothing yet to list: "No entries yet", "Nothing to show", "The list is empty".
+#: Not "cannot be empty": a refusal's words, and a test reaches those only by acting on the page first.
+_THE_EMPTY_STATE = re.compile(
+    r"""\bno\s+\w+(?:\s+\w+)?\s+yet\b|\bnothing\s+(?:yet|here|to\s+show)\b|\b(?:is|are)\s+(?:still\s+)?empty\b""",
+    re.I)
+#: An assertion that a text is shown: on a locator found by it, or as the text a locator holds.
+_SHOWN = re.compile(r"""\s*\.\s*(?P<matcher>toBeVisible|toBeAttached|toHaveText|toContainText)\s*\((?P<args>[^()]*)\)""")
+
+
+def _the_empty_state_asserted(body: str, read: str, matcher: str, args: str, before: int) -> str:
+    """The empty state's words an assertion expects shown - the text its locator is found by, or the text it expects
+    the locator to hold - or ""."""
+    if matcher in ("toHaveText", "toContainText"):
+        given = re.match(r"""\s*(""" + _A_WHOLE_STRING + r""")""", args)
+        texts = [_the_string(given.group(1))] if given else []
+    else:
+        if re.fullmatch(r"""[A-Za-z_$][\w$]*""", read):
+            read = _the_locator_named(body, read, before) or read
+        texts = [_the_string(m.group("text")) for m in _A_TEXT_GIVEN.finditer(read)
+                 if re.fullmatch(_A_WHOLE_STRING, m.group("text"))]
+    return next((text for text in texts if _THE_EMPTY_STATE.search(text)), "")
+
+
+def waits_for_an_empty_store(text: str, others: str = "") -> list[tuple[int, str, str]]:
+    """(line, the test's title, the words) where a page test opens the page and expects it to show what it shows with no
+    records at all ("No entries yet") while another test of the suite, in `text` or in `others` (the suite's other files),
+    makes records.
+
+    For a suite that runs against one service started once and never emptied between tests: the page then lists the
+    other tests' records and never shows its empty state, whatever the product does. Measured on one full-stack run: a
+    locked test commented that it removed earlier records, removed none, and expected the empty state's words; the
+    page it failed on listed seven records other tests made, and the failure went to two fixers as a page defect.
+    Left alone: a test that does anything on the page or sends anything before the assertion (a refusal's words, a
+    search with no match, its own record removed), a test that may empty the list first, a negated assertion, and a
+    file whose hooks may empty the store, or that answers for the service, signs in, or has a service of its own.
+    """
+    code = code_only(text)
+    blank = _blanked(code)
+    hooks = "\n".join(blank[m.start():_the_closing_paren(blank, m.end()) + 1] for m in _A_SETUP_HOOK.finditer(blank))
+    if _A_LIST_OF_ITS_OWN.search(blank) or _MAY_EMPTY_THE_LIST.search(hooks):
+        return []
+    starts = [m.start() for m in _A_TEST.finditer(code)] + [len(code)]
+    bodies = [(begin, code[begin:end], blank[begin:end]) for begin, end in zip(starts, starts[1:])]
+    made_in_others = _makes_a_record(code_only(others))
+    found: list[tuple[int, str, str]] = []
+    for index, (begin, body, blank_body) in enumerate(bodies):
+        if not made_in_others and not any(_makes_a_record(other) for n, (_, other, _) in enumerate(bodies) if n != index):
+            continue
+        titled = re.match(r"""test\s*\(\s*(""" + _A_PLAIN_STRING + r""")""", body)
+        title = _the_string(titled.group(1)) if titled else ""
+        for expect in _AN_EXPECT.finditer(blank_body):
+            closes = _the_closing_paren(body, expect.end())
+            shown = _SHOWN.match(body, closes + 1) if closes >= 0 else None
+            if shown is None:
+                continue
+            words = _the_empty_state_asserted(body, body[expect.end():closes].strip(), shown.group("matcher"),
+                                              shown.group("args"), expect.start())
+            before = body[:expect.start()]
+            # Anything the test did first may be what the words answer: a refusal, a search, its own record removed.
+            if (not words or _makes_a_record(before) or _actions(before)
+                    or _narrowed_before(body, blank_body, expect.start())):
+                continue
+            found.append((code.count("\n", 0, begin + expect.start()) + 1, title, words))
+            break
+    return found
+
+
 #: A request a suite makes: a call on the runner's request fixture (or a client named like one), `fetch`, or a page
 #: opened by its address.
 _A_REQUEST_CALL = re.compile(

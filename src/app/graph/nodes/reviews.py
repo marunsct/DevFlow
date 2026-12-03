@@ -572,10 +572,14 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
 
     contesting = contested_tests.enabled()
     repairs = contested_tests.proposed_repairs(answer) if contesting else []
-    groups = acceptance_nodes.by_shared_cause(named, code)
-    if isolation_faults:
-        # One cause - what the files before them left in the one store - and one place under the cap.
-        groups = [list(isolation_faults), *groups]
+    # What the harness proved itself - a check that reads the test cannot pass for any product, or the test measured
+    # passing alone and failing beside the rest on the same product - is no judgement of the lead's, so it takes no
+    # place under the cap, which guards against tests reclassified on a judgement alone (LF.1998). Each such test is
+    # bounded by its own repair (`may_repair`). Measured on one run: three rulings on judgement alone spent the cap, and
+    # a test expecting an empty page on a store every test writes to shipped deferred, though no product could pass it.
+    proven_tests = {name for name, _ in shown_by_the_code}
+    proven = [*(item for item in named if any(f"`{name}`" in item for name in proven_tests)), *isolation_faults]
+    groups = acceptance_nodes.by_shared_cause([item for item in named if item not in proven], code)
     if contesting:
         # And rulings quoting the same code at fault, written inline in several tests (CONTESTED_TESTS_CONFIRMED).
         groups = contested_tests.by_shared_expression(groups, repairs, root)
@@ -587,6 +591,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             root, groups, past_the_cap, repairs)
         named = [*named, *confirmed]
         causes += confirmed_causes
+    named = [*proven, *named]
     if past_the_cap:
         logger.warning(
             "Disputed test(s) %s are past this run's reclassification cap; they stay as they are",
@@ -648,5 +653,12 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             acceptance_nodes.defer_what_is_beyond_repair(state, beyond, [
                 f"{line}: the harness confirmed the dispute's ruling, and the suite may not be repaired again"
                 for line in past_the_cap_with_their_criteria(failing, confirmed)])
+    if proven:
+        # Proven, and each already had its repair: carried to the release as beyond repair, not planned against.
+        beyond = criteria_past_the_cap(failing, proven)
+        if beyond:
+            acceptance_nodes.defer_what_is_beyond_repair(state, beyond, [
+                f"{line}: the harness showed it cannot pass, and it has had its repair"
+                for line in past_the_cap_with_their_criteria(failing, proven)])
     _the_outcome(False)
     return _handing_on(**update, stage=carry_on, disputed_sprints=disputed, dispute_returns_to=None, dispute_reason=None)

@@ -280,3 +280,8 @@ suites not run). The tasks-api tests are themselves wrong and write into the pro
 ### Summed on rc-rc3: refused re-reads
 First 11 scored runs: 142 of 3,119 tool calls failed; at least 62 of the failures (44%, top signatures only) are `read_file` refusals ("already read"),
 29 of them in fullstack-reading-list 1. About 2% of calls: wasted turns, no outcome change seen. Not fixed; candidate for after the launch fixes.
+
+web-todo silent loss traced 12-04: the product added a confirm step the brief never names; the design review accepted it and every locked removal test pressed
+through it. web-todo-react: the README start line and the cut review diff were harness faults; its failing locked test is wrong (filed, not fixed). Fixes built,
+not merged or deployed: branch `worktree-agent-a372a0a7b10e28c20`, 4f8fcb44 (LF.2024-2026, carries LF.2012-2023; targeted and neighbouring tests passed, full
+suites and pack scaffold checks not run).

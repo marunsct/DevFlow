@@ -68,6 +68,10 @@ celery_app.conf.update(
     task_time_limit=int(os.environ.get("CELERY_TASK_TIME_LIMIT", "43500")),
     task_soft_time_limit=int(os.environ.get("CELERY_TASK_SOFT_TIME_LIMIT", "43200")),
     worker_max_tasks_per_child=int(os.environ.get("CELERY_MAX_TASKS_PER_CHILD", "50")),
+    # A replacement worker process loads the whole application before it reports itself up, and Celery kills one
+    # that takes over four seconds (LF.2011). Measured on a worker held to two processors: loading took 3.9 s idle,
+    # so after a cancelled run each replacement was killed and started again, every four seconds, without end.
+    worker_proc_alive_timeout=float(os.environ.get("CELERY_PROC_ALIVE_TIMEOUT", "120")),
     broker_connection_retry_on_startup=True,
     # A message a worker has reserved but not yet started is unacknowledged, and Redis hands it out again when the
     # visibility timeout passes (Celery's default: one hour). Measured on one run: queued behind two long runs, its

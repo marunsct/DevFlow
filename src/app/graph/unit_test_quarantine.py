@@ -86,6 +86,10 @@ WHY_MARKED_AT_RELEASE = ("the project's own unit tests failed when the CI file's
 MARKED = f"{FOLDER}/marked-skipped.json"
 #: Characters of a set-aside test's first failure line the release shows.
 MOST_FIRST_LINE = 200
+#: Where the release keeps that the CI file's unit step failed again on data its own first run wrote (LF.2022).
+LEFT_BEHIND = f"{FOLDER}/left-by-a-run.json"
+#: How the release's note of it begins; a note, not a gap that blocks (`completion_verdict`).
+LEAVES_DATA = "The project's unit tests leave data behind:"
 #: A nested class's name after its outer class's (`Outer$Inner`, `Outer+Inner`) and a parametrized test's arguments:
 #: neither is part of its file's name.
 _NOT_THE_FILE_S = re.compile(r"[$+\[(].*$")
@@ -368,11 +372,45 @@ def _put_back(root: Path, moved: dict[str, dict[str, str]]) -> None:
             logger.warning("Could not put back the unit test file %s", name)
 
 
+#: The line of pytest's report body that says what failed (`E       sqlite3.OperationalError: ...`); the body begins
+#: with the test's own source (`self = <...>`), which says nothing of it.
+_PYTEST_S_ERROR = re.compile(r"^E\s+(\S.*)$")
+
+
 def _first_line(message: str) -> str:
     from app.tools.untrusted_text import defanged
 
-    line = next((line.strip() for line in str(message or "").splitlines() if line.strip()), "")
+    lines = [line.strip() for line in str(message or "").splitlines() if line.strip()]
+    line = next((m.group(1) for line in lines if (m := _PYTEST_S_ERROR.match(line))), lines[0] if lines else "")
     return defanged(line, MOST_FIRST_LINE).strip()
+
+
+def record_the_data_left_behind(repo_root: str | Path, folders: list[str], failed: dict[str, str]) -> None:
+    """Keep, for the release's note, that the CI file's unit step failed on data its own first run wrote (`folders`,
+    removed before it ran again and passed) and what failed on it (`failed`: each test's message). Never raises."""
+    try:
+        target = Path(repo_root) / LEFT_BEHIND
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps({"folders": list(folders), "failed": {k: _first_line(v) for k, v in failed.items()}},
+                                     indent=1) + "\n", encoding="utf-8")
+    except OSError:
+        logger.warning("Could not record the data the unit tests left behind")
+
+
+def _the_data_left_behind_note(root: Path) -> list[str]:
+    try:
+        found = json.loads((root / LEFT_BEHIND).read_text(encoding="utf-8"))
+        folders, failed = list(found.get("folders") or []), dict(found.get("failed") or {})
+    except (OSError, ValueError, AttributeError, TypeError):
+        return []
+    if not folders:
+        return []
+    each = "; ".join(f"{name}: {first}" if first else name for name, first in list(failed.items())[:4])
+    more = f"; and {len(failed) - 4} more" if len(failed) > 4 else ""
+    return [(f"{LEAVES_DATA} when the CI file's unit step ran again at release, {len(failed)} test(s) failed on what "
+             f"its first run wrote to {', '.join(f'`{f}`' for f in folders)} (the product's own data, not a folder "
+             f"of the tests' own): {each}{more}. Without it the step passed; a person who runs the unit tests twice "
+             f"meets those failures.")[:1200]]
 
 
 def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str], messages: dict[str, str] | None,
@@ -461,10 +499,11 @@ def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str]
 
 
 def not_set_aside_after_all(repo_root: str | Path, failing: list[str]) -> list[str]:
-    """Withdraw the set-aside of each of `failing` (tests the CI file's unit step failed on at release, where
-    `set_aside_failing_at_release` set nothing aside) that was set aside in the run and left in its file, neither moved
-    nor marked: the step a stranger runs still runs it, so the release must not say it was set aside (LF.2015).
-    Returns the names withdrawn; [] when none or off. Never raises."""
+    """Withdraw the set-aside of each of `failing` that was set aside in the run and left in its file, neither moved
+    nor marked: the step a stranger runs still runs it, so the release must not say it was set aside. Called with the
+    tests the CI file's unit step failed on where `set_aside_failing_at_release` set nothing aside (LF.2015), and with
+    every test set aside once it did and the step passed (LF.2023). Returns the names withdrawn; [] when none or off.
+    Never raises."""
     if not enabled() or not failing:
         return []
     try:
@@ -566,12 +605,14 @@ def release_note(repo_root: str | Path) -> list[str]:
     if uncompiled:
         each = "; ".join(f"`{name}` (moved to {e.get('moved_to')}): {e.get('why')}" for name, e in uncompiled.items())
         notes.append(f"{len(uncompiled)} {FILES_SET_ASIDE} {each}."[:1200])
-    return notes
+    return [*notes, *_the_data_left_behind_note(Path(repo_root))]
 
 
-__all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "MARKED", "MARKED_AT_RELEASE", "ON_BY_DEFAULT",
+__all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "LEAVES_DATA", "LEFT_BEHIND", "MARKED",
+           "MARKED_AT_RELEASE", "ON_BY_DEFAULT",
            "SET_ASIDE", "STORE", "TIMES", "WHY", "WHY_AT_RELEASE", "WHY_MARKED_AT_RELEASE", "after_a_green_measurement",
-           "enabled", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite", "release_note", "set_aside",
+           "enabled", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite",
+           "record_the_data_left_behind", "release_note", "set_aside",
            "set_aside_failing_at_release", "set_aside_what_does_not_compile", "the_file_a_name_points_to",
            "without_those_set_aside"]
 

@@ -281,3 +281,10 @@ passed, full suites not run).
 ### Filed during rc-rc3: two more false alarms
 (1) A wrong worked example in the interface contract blocks delivery of a right product (textkit-lib 1). (2) Unit tests the release set aside are still
 run by the CI step in the stranger replay (tasks-api 1; check against LF.2012-2015).
+
+Both confirmed false alarms and fixed, not merged or deployed (LF.2021-2023; targeted and neighbouring tests passed, full suites not run).
+(1) The contract's `truncate('Hello, World!', 8) -> 'He...'` contradicts the brief's rule ('Hello...'); the locked suite asserted 'Hello...'
+through named values, which the OR.23 reader did not follow; it now follows them. (2) Not LF.2012-2015: every file was found and
+every test markable. The product's tests were wrong (fixture order, a wrong schema column) and kept their accounts in the product's
+`data/`; the set-aside's second run failed 13 other tests on what the first run had just written. The step now runs once more without
+the data only this run wrote, and the release says, as a note, that the tests leave data behind and what failed on it.

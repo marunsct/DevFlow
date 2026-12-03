@@ -24,10 +24,12 @@ folder, so the CI file no longer runs them, and the release names each with its 
 runs once more: measured on a service run, 26 tests of one class set aside by name stayed in the test folder, and the
 CI file's `mvn test` failed on them, so a product that passed every hidden test was refused. A failing test whose file
 also holds tests that pass is marked skipped in that file instead, where its framework has a known marker (LF.1991).
-A step that still fails, or a failure the quarantine cannot name to a file or mark, stays a gap that blocks.
+A step that still fails, or a failure the quarantine cannot name to a file or mark, stays a gap that blocks. A step
+that fails again only on data its first run wrote into the product's own folder (the release's own rule for the run's
+data) runs once more without it, and the release says the tests leave data behind and what failed on it (LF.2022).
 
 What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
-make, says nothing. One start and one test run at most (one more after a set-aside), no model call. In container mode both run in a command's own
+make, says nothing. One start and one test run at most (one more after a set-aside, two when it left data behind), no model call. In container mode both run in a command's own
 container, through the start probe's runner and the suite's own sandbox runner.
 """
 from __future__ import annotations
@@ -378,9 +380,25 @@ def _passes_once_set_aside(root: Path, project: str, argv: list[str], folder: st
             or not _the_locked_suite_passed_in_full(root):
         return False
 
-    def run_again() -> bool:
+    left: dict[str, Any] = {}
+
+    def ran() -> bool:
         outcome = runner(argv, "test", folder) or {}
         return "returncode" in outcome and _exit_code(outcome) == 0
+
+    def run_again() -> bool:
+        if ran():
+            return True
+        # The step's first run may have written data a stranger's fresh checkout does not have: tests that keep their
+        # records in the product's own data folder. Measured on a service run: 13 tests failed on the accounts the
+        # first run left, none of them failing at first. Once the data only this run wrote is gone (the release's own
+        # rule, `remove_the_run_s_own_data`), the step runs once more; what failed on it is said, never dropped.
+        failed_on_it = ci.unit_failure_messages_in_the_pack_s_report(root)
+        emptied = _the_data_the_run_wrote(root, project)
+        if not emptied or not ran():
+            return False
+        left.update(folders=emptied, failed=failed_on_it)
+        return True
 
     aside = unit_test_quarantine.set_aside_failing_at_release(
         root, {str(k): str(v) for k, v in outcomes.items()}, ci.unit_failure_messages_in_the_pack_s_report(root),
@@ -388,7 +406,29 @@ def _passes_once_set_aside(root: Path, project: str, argv: list[str], folder: st
     if aside is None:
         # What the run set aside but left in its file, the step still runs and fails on: not claimed set aside.
         unit_test_quarantine.not_set_aside_after_all(root, [str(k) for k, v in outcomes.items() if v == "failed"])
+    else:
+        if left:
+            unit_test_quarantine.record_the_data_left_behind(root, left["folders"], left["failed"])
+        # What the run set aside but left in its file, neither moved nor marked, the step that now passes ran and
+        # passed: it is not set aside (measured: 13 such tests failed in the run only on data earlier runs left).
+        unit_test_quarantine.not_set_aside_after_all(root, list(unit_test_quarantine.set_aside(root)))
     return aside is not None
+
+
+def _the_data_the_run_wrote(root: Path, project: str) -> list[str]:
+    """Remove the data only this run's tests wrote (`release_audits.remove_the_run_s_own_data`, from the run's start);
+    the folders and files removed, [] when none or the run's start is not known."""
+    from app.stacks import release_audits
+    from app.tools.repository import PROJECT_MARKER
+
+    try:
+        marker = root / PROJECT_MARKER
+        if not marker.is_file():
+            return []
+        return release_audits.remove_the_run_s_own_data(root, project, marker.stat().st_mtime)
+    except OSError:
+        logger.debug("Could not remove the data the run's tests wrote", exc_info=True)
+        return []
 
 
 def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None) -> list[str]:

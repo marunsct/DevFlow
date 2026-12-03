@@ -7221,6 +7221,12 @@ def write_approved_artifact(
         )
     if not by_the_workflow:
         content = _content_without_a_copied_gutter(content, 1)
+    else:
+        # The harness's own record quotes what commands printed: their paths are named from the project, so the
+        # guard against product files naming the sandbox's home never refuses the record (an owner feature).
+        from app.agents.workspace_paths import in_project_terms
+
+        content = in_project_terms(content, artifact_root)
 
     if is_secret_path(target):
         raise RepositoryToolError(_the_refusal_of_a_secret_path("write", relative_path))

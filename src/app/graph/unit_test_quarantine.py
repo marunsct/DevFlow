@@ -162,7 +162,7 @@ class _Finder:
 
     def _look(self, where: str) -> Path | None:
         for base in (self.root / self.project, self.root):
-            candidate = (base / where).resolve()
+            candidate = (base / _from_the_workspace(where)).resolve()
             if candidate.is_file() and candidate.is_relative_to(self.root.resolve()):
                 return candidate
         # A class, not a file: the runner's report names no file (LF.1954).
@@ -172,6 +172,20 @@ class _Finder:
             self._files = unit_test_home.unit_test_files(self.root)
         named = the_file_a_name_points_to(where, self._files)
         return (self.root / named).resolve() if named else None
+
+
+def _from_the_workspace(where: str) -> str:
+    """`where` from the workspace's root when a report names it by the sandbox's mount (`/workspace/<project>/...`,
+    as Node's JUnit reporter writes a test's file), else as given. Measured on a web run: the release looked for the
+    sandbox's path inside the worker, found no file, and set nothing aside. A path that leaves the mount is kept as
+    given, so it still names no file of the workspace."""
+    from app.agents.workspace_paths import THE_SANDBOX_S_MOUNT
+
+    path = PurePosixPath(where)
+    mount = PurePosixPath(THE_SANDBOX_S_MOUNT)
+    if not path.is_relative_to(mount) or path == mount or ".." in path.parts:
+        return where
+    return path.relative_to(mount).as_posix()
 
 
 def _the_file(root: Path, project: str, key: str) -> Path | None:

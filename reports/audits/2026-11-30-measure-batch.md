@@ -222,3 +222,9 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 ## RC batch rc-rc3 (tag at 9024714, 12-03 16:23 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+
+### Filed during rc-rc3: the sprint summary is not written when it quotes a harness path
+RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summary.md` refused (`RepositoryToolError`: it names `.agent-home`); the guard
+meant for product files also refuses the harness's own record when a quoted unit-test traceback carries the sandbox path. The delivered docs hold no sprint
+summary (an owner feature). Fix after the batch: write the harness's records with such paths reduced to project-relative ones, and keep the guard for
+product files. Same run: the byte-order-mark probe ran on both command lines (`.encoding-mark-sample`) in test rounds 2 and 3.

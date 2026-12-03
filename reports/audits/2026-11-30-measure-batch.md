@@ -229,3 +229,4 @@ RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summar
 meant for product files also refuses the harness's own record when a quoted unit-test traceback carries the sandbox path. The delivered docs hold no sprint
 summary (an owner feature). Fix after the batch: write the harness's records with such paths reduced to project-relative ones, and keep the guard for
 product files. Same run: the byte-order-mark probe ran on both command lines (`.encoding-mark-sample`) in test rounds 2 and 3.
+| RC expenses-api 1 | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~87 | the impossible-date edge lost on rc-rc1 is now held; locked suite 36/0; mutation: two changes unnoticed |

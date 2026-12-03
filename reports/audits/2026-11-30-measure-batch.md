@@ -271,3 +271,6 @@ passed, full suites not run).
 ### Filed during rc-rc3: two more false alarms
 (1) A wrong worked example in the interface contract blocks delivery of a right product (textkit-lib 1). (2) Unit tests the release set aside are still
 run by the CI step in the stranger replay (tasks-api 1; check against LF.2012-2015).
+
+Both fixed, not merged or deployed: branch `worktree-agent-a7eba9c24b5d9e798` (LF.2021-2023, carries LF.2012-2020; targeted and neighbouring tests passed, full
+suites not run). The tasks-api tests are themselves wrong and write into the product's own store; the fix names that in a non-blocking note (owner may want it blocking).

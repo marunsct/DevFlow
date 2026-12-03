@@ -205,3 +205,8 @@ Follow-up on the empty-store test: the harness did find it, and a second one (`[
 pass for any product that does what its criterion says" - but both shipped deferred because "the suite may not be repaired again in this run". So there are two
 faults: (a) the author writes empty-state tests over a shared store; (b) the one suite repair per run is spent before these are judged, and the fix rounds run
 against unpassable tests meanwhile. Four hidden tests were also lost to real product defects.
+
+Fix built, not merged or deployed: branch `worktree-agent-a9c5e403d496507d4`, commit 804dccea (LF.1997-1999; targeted tests only, full suites not run).
+The limit that deferred the two tests was the dispute's reclassification cap, not the suite-repair count: three AC-1 rulings filled it first.
+Filed from the same work, not fixed: (1) a page test reading a store-wide count as an absolute number is still not caught; (2) the run's first suite
+repair removed the badge assertions from two AC-1 tests after judgement-only rulings, which weakened the suite.

@@ -80,15 +80,30 @@ _STAGE = "implementation"
 #: "string (required)", and every product also refused an empty body: a hidden test writing one failed (LF.1273).
 #: And a hidden test writing a 26,000-character body failed in 17 of 95 scored runs; on one the specification alone
 #: added "body max 10000 characters" and the product refused it with 400 (LF.1298).
+#: And in one release-candidate batch (LF.2000): a service turned a list and an object sent as text fields into text
+#: and stored them, and another stored the 31st of a 30-day month as a date; each brief refused invalid input.
 REFUSE_WHAT_IT_CANNOT_USE = (
     "A request the service cannot use - no body, a body that is not JSON, a field of the wrong type, an id that is "
     "not of the kind the route takes or names no record - is refused with a 4xx before anything is read or stored; "
     "such a request never makes the server fail. "
+    "A value's type says which values are not of it: a list or an object where one value is due, a text that is no "
+    "number where a number is due, a calendar date that does not exist (the 31st of April) or a text that is no date "
+    "where a date is due - each is refused as a field of the wrong type, never converted to fit. "
     "A text field that neither the brief nor the specification says must not be empty is kept when empty: an empty "
     "string there is stored and answered back as sent, never refused - \"required\" means the field is present, not "
     "that it is non-empty. "
     "A length limit the brief does not set is not added: a long text in a field the brief sets no maximum for is "
     "stored and answered back whole, never refused."
+)
+
+
+#: Measured in one release-candidate batch (LF.2001): a command-line tool reading a spreadsheet's export kept the
+#: file's byte order mark in its first column's name. How a language drops it is its seed row's (`app.plugins.seed`).
+A_TEXT_FILE_S_ENCODING_MARK = (
+    "A text file the product reads - one a person gives it, or one it keeps - may begin with a byte order mark, as "
+    "files saved by spreadsheets and many editors do: the mark records the file's encoding and is not part of its "
+    "text, so it is dropped when the file is read, and the first value read (a first column's name, a first word) is "
+    "the same as in the file without it."
 )
 
 
@@ -143,6 +158,8 @@ _ROLE_DESCRIPTIONS: dict[SpecialistRole, str] = {
         "writing one creates a second data layer the product never talks to: "
         "implement the logic in the code the page loads instead. "
         + REFUSE_WHAT_IT_CANNOT_USE + " "
+        # LF.2001: a spreadsheet export's byte order mark kept in the first column's name.
+        + A_TEXT_FILE_S_ENCODING_MARK + " "
         # LF.1317: a count of words compared in lower case printed each as first read ("The 3").
         + A_GROUP_IN_ITS_NORMAL_FORM + " "
         # LF.1410: handlers answered 500 with no log line, and no fixer ever saw the exception.

@@ -251,3 +251,9 @@ up on both tests; a set-aside the release cannot mark is now withdrawn rather th
 ### Filed during rc-rc3: the run's time budget is not applied while one sprint is planned again
 RC fullstack-reading-list 1 (run-5448f7dd): 345 active minutes at 12-04 01:25 JST, past the green budget (240), still planning the same sprint again.
 `run_fit.past_the_budget` is called only from the sprint boundary (`graph/nodes/closing.py`), which a sprint that keeps being planned again never reaches.
+
+Checked against the run's state (12-04 01:24 JST): its fit is amber, budget 360, not green 240 (the brief states its criteria in prose, so none are
+numbered, and it has no interface section); at 347 active minutes it was still inside it. Every re-plan so far was allowed: the sprint's own budget
+(246: 7 criteria and 33 adopted items) stood at about 245 when the third attempt ended at 00:22 JST. The fault holds all the same: past 360 nothing
+reads the run's budget until a sprint is accepted. The sprint budget stops the attempt in flight at its end, unless a re-plan resets that clock.
+Fix built, not merged or deployed (LF.2016-2017): any node handing on to a new plan is held to the run's budget, and a resume past a budget stop is marked.

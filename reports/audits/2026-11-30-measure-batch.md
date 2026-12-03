@@ -274,3 +274,7 @@ run by the CI step in the stranger replay (tasks-api 1; check against LF.2012-20
 
 Both fixed, not merged or deployed: branch `worktree-agent-a7eba9c24b5d9e798` (LF.2021-2023, carries LF.2012-2020; targeted and neighbouring tests passed, full
 suites not run). The tasks-api tests are themselves wrong and write into the product's own store; the fix names that in a non-blocking note (owner may want it blocking).
+
+### Summed on rc-rc3: refused re-reads
+First 11 scored runs: 142 of 3,119 tool calls failed; at least 62 of the failures (44%, top signatures only) are `read_file` refusals ("already read"),
+29 of them in fullstack-reading-list 1. About 2% of calls: wasted turns, no outcome change seen. Not fixed; candidate for after the launch fixes.

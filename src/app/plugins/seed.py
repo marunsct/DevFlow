@@ -31,7 +31,10 @@ SEED_INSTRUCTIONS: dict[str, str] = {
         "- Dependency Management: Use `pip` inside the project's virtual environment. Declare each dependency from the release it is built on as that release or newer (`name>=1.4.2`); an exact `==` pin only where the brief names that version.\n"
         "- Environments: Do not install globally. Always use the project's virtual environment (`.venv`, made with `python3 -m venv .venv`).\n"
         "- Static checks: add a linter or formatter only when the brief names one.\n"
-        "- Execution: Run code locally via standard entrypoints (e.g., `python -m pytest` for testing)."
+        "- Execution: Run code locally via standard entrypoints (e.g., `python -m pytest` for testing).\n"
+        "- Text files a person gives the product: open them with `encoding=\"utf-8-sig\"` (and `newline=\"\"` for "
+        "the `csv` module), which reads a file with or without a byte order mark at its start as the same text; "
+        "`encoding=\"utf-8\"` keeps the mark as the first character."
     ),
     "react": (
         "You are working with React.\n"
@@ -43,7 +46,10 @@ SEED_INSTRUCTIONS: dict[str, str] = {
         "You are working with Node.js.\n"
         "- Async Flow: Use `async/await` extensively. Avoid raw Promises or callbacks unless absolutely necessary.\n"
         "- Error Handling: Always wrap async route handlers with `try/catch` or use an async wrapper to pass errors to the global error middleware.\n"
-        "- Module System: Be explicit about `require()` vs `import`. The default environment may be CJS unless `type: module` is in package.json."
+        "- Module System: Be explicit about `require()` vs `import`. The default environment may be CJS unless `type: module` is in package.json.\n"
+        "- Text files a person gives the product: `fs.readFileSync(path, 'utf8')` keeps a byte order mark at the "
+        "file's start as its first character; drop it from the text read (`text.replace(/^\\uFEFF/, '')`) before "
+        "parsing."
     ),
     "sqlite": (
         "You are working with SQLite.\n"

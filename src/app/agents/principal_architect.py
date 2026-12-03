@@ -147,6 +147,20 @@ def the_sections_a_specification_has(*, reader: str) -> str:
     )
 
 
+#: What a value's type rules out, which the error catalogue lists beside the missing and empty cases (LF.2000-2001).
+#: Measured in one release-candidate batch: three products lost an edge the brief only implied - a list or an object
+#: taken as a text field, the 31st of a 30-day month taken as a date, and a spreadsheet export's byte order mark kept
+#: in its first column's name; no specification had listed any of them.
+VALUES_NOT_OF_A_TYPE = (
+    "A value's type also rules out values the brief need not name, and each is listed as a failure with the status "
+    "or message the product gives: a list or an object where one value is due, a text that is no number where a "
+    "number is due, a calendar date that does not exist (the 31st of April) or a text that is no date where a date "
+    "is due. A value the brief calls a date is typed as a date in the data contracts, not as free text. A text file the product reads is "
+    "read the same whether or not it begins with a byte order mark, as files saved by spreadsheets and many editors "
+    "do: the mark is not part of the text."
+)
+
+
 class TechnicalSpecificationOutput(BaseModel):
     """Structured technical specification produced by the Principal Architect.
 
@@ -237,7 +251,7 @@ class TechnicalSpecificationOutput(BaseModel):
             "depends on, one entry each: the condition, the exact message or status the product "
             "gives, and what it leaves unchanged. A value the product requires is refused when it is "
             "empty or only whitespace once trimmed, exactly as when it is missing: list that with the "
-            "missing case, for every required text value."
+            "missing case, for every required text value. " + VALUES_NOT_OF_A_TYPE
         ),
     )
     implementation_order: list[str] = Field(

@@ -368,27 +368,132 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
                 sent.append(value)
     about_a_request: list[dict[str, Any]] = list(sent)
     others: list[dict[str, Any]] = []
+    answers: list[dict[str, Any]] = []
     for field in ("data_contracts", "api_and_event_contracts"):
         for entry in getattr(specification, field, None) or ():
             text, at = str(entry), 0
             while (at := text.find("{", at)) >= 0:
-                # JSON, or an example in a script's notation (`{ title: 'My Bookmark' }`, `object_literals`).
+                # JSON, or an example in a script's notation (`{ title: 'My Bookmark' }`, `object_literals`), or a
+                # shape naming each field's type (`{title: string, url: string}`), filled from the fields' examples.
                 try:
                     value, length = read_at(text[at:])
                 except ValueError:
-                    at += 1
-                    continue
+                    typed = _a_typed_shape(text[at:])
+                    if typed is None:
+                        at += 1
+                        continue
+                    value, length = _filled(typed[0], texts), typed[1]
+                lead = text[text.rfind("\n", 0, at) + 1:at]
                 at += length
                 if isinstance(value, dict) and value:
-                    kept = about_a_request if re.search(r"request|body|input|create", text, re.I) else others
+                    said = _what_the_example_is(lead)
+                    kept = (answers if said == "response" else about_a_request if said == "request"
+                            or re.search(r"request|body|input|create", text, re.I) else others)
                     if value not in kept:
                         kept.append(value)
     # A body a write was written with stays first; of the shapes found after, one carrying an `id` is a record as the
-    # store keeps it, read back, so the request examples go before it and the cap does not drop them.
+    # store keeps it, read back, so the request examples go before it and the cap does not drop them. An example the
+    # line itself calls a response or an error's answer comes last: measured on one run, the entry "Returns 400 with
+    # {"error": "Invalid JSON"} when request body is not valid JSON" made four error bodies the probes' only examples,
+    # and every field the write takes went unasked.
     written = len(sent)
     found = about_a_request[written:]
     found = [b for b in found if "id" not in b] + [b for b in found if "id" in b]
-    return _within_the_cap([*about_a_request[:written], *found, *others])
+    return _within_the_cap([*_covering([*about_a_request[:written], *found]), *others, *answers])
+
+
+#: A word before an example saying what it is; the one nearest the example decides. "input" is no such word: an
+#: error's shape describes "the input field that failed" right before its example.
+_A_REQUEST_WORD = re.compile(r"\b(?:request|payload)\b", re.I)
+_A_RESPONSE_WORD = re.compile(r"\b(?:response|responds?|returns?|answers?|replies|reply|errors?)\b|\b[1-5]\d\d\b", re.I)
+
+
+def _what_the_example_is(lead: str) -> str:
+    """"request" or "response" by the word nearest before an example on its line; "" when the line says neither."""
+    request = max((m.end() for m in _A_REQUEST_WORD.finditer(lead)), default=-1)
+    response = max((m.end() for m in _A_RESPONSE_WORD.finditer(lead)), default=-1)
+    if request == response:
+        return ""
+    return "request" if request > response else "response"
+
+
+def _covering(bodies: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`bodies` in their order, at most `MOST_EXAMPLE_BODIES` that carry no secret: first each that brings a field no
+    earlier one has, then the rest in order; every one carrying a secret is kept.
+
+    Measured on one run: four bodies the test cases wrote filled the cap, none with the optional date the brief's
+    records carry; the specification's whole example held it and was dropped, so no probe sent a date at all.
+    """
+    plain = [body for body in bodies if not _carries_a_secret(body)]
+    chosen: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for body in plain:
+        if len(chosen) < MOST_EXAMPLE_BODIES and set(body) - seen:
+            chosen.append(body)
+            seen |= set(body)
+    for body in plain:
+        if len(chosen) >= MOST_EXAMPLE_BODIES:
+            break
+        if not any(body is kept for kept in chosen):
+            chosen.append(body)
+    return [body for body in bodies if _carries_a_secret(body) or any(body is kept for kept in chosen)]
+
+
+#: A type a shape names a field with, and the kind of value it stands for.
+_TYPE_WORDS = {"string": "string", "str": "string", "text": "string", "integer": "integer", "int": "integer",
+               "number": "number", "float": "number", "double": "number", "decimal": "number", "boolean": "boolean",
+               "bool": "boolean"}
+_A_TYPED_FIELD = re.compile(
+    r"\s*[\"']?(?P<name>[A-Za-z_]\w*)[\"']?\s*(?P<optional>\?)?\s*:\s*"
+    r"(?P<type>[A-Za-z]+)(?:\s*\|\s*(?:null|undefined|None|nil))?\s*(?P<end>,|\})")
+
+
+def _a_typed_shape(text: str) -> tuple[dict[str, str], int] | None:
+    """({field: kind}, characters taken) for a shape that names each field's type - `{title: string, url: string,
+    tag?: string}` - opening at `text[0]`; None when it is no such shape or names a type that is not a plain one."""
+    if not text.startswith("{"):
+        return None
+    fields: dict[str, str] = {}
+    at = 1
+    while True:
+        found = _A_TYPED_FIELD.match(text, at)
+        if not found:
+            closed = re.match(r"\s*\}", text[at:])
+            return (fields, at + closed.end()) if closed and fields else None
+        kind = _TYPE_WORDS.get(found.group("type").lower())
+        if kind is None:
+            return None
+        fields[found.group("name")] = kind
+        at = found.end()
+        if found.group("end") == "}":
+            return fields, at
+
+
+def _filled(fields: dict[str, str], texts: list[str]) -> dict[str, Any]:
+    """A body with each field of a typed shape given the example the specification writes for that field (`url -
+    string, required, ..., example: "https://example.com"`) when its kind agrees, else a plain value of its kind.
+
+    Measured on one run: a write whose specification wrote its body only as `{title: string, url: string}` was given
+    no body, and a plain text in `url` is one the write refuses."""
+    body: dict[str, Any] = {}
+    for name, kind in fields.items():
+        # A plain value of its kind, for a field no example in the specification gives.
+        given: Any = {"string": PLACEHOLDER, "integer": 1, "number": 1, "boolean": False}[kind]
+        # The field's own clause - `url - string, ...` or `url (string, ...)` after a colon, a full stop, a comma or the
+        # start - up to its example, never past another example.
+        said = re.compile(rf"(?:^|[:.,;(]\s*|\s-\s)`?{re.escape(name)}`?\s*(?:[-–—:(])(?:(?!\bexample\b)[^\n]){{0,240}}?"
+                          r"\bexample\s*:?\s*(\"[^\"\n]*\"|-?\d+(?:\.\d+)?|true|false)(?=[\s.,;)]|$)", re.I)
+        for text in texts:
+            if (match := said.search(text)) is None:
+                continue
+            value = json.loads(match.group(1))
+            fits = (isinstance(value, str) if kind == "string" else isinstance(value, bool) if kind == "boolean"
+                    else isinstance(value, (int, float)) and not isinstance(value, bool))
+            if fits:
+                given = value
+                break
+        body[name] = given
+    return body
 
 
 #: Tried in turn for one record: each refused try is one more request at a check that takes seconds.
@@ -2223,6 +2328,10 @@ def still_raised(repo_root: str | Path, description: str, *, runner: Any = None)
 
     if text.startswith(foundation_smoke.FOUNDATION_FAILS):
         return foundation_smoke.still_raised(repo_root, text, runner=runner)
+    from app.acceptance import encoding_mark_probe
+
+    if text.startswith(encoding_mark_probe.ENCODING_MARK_READ):
+        return encoding_mark_probe.still_raised(repo_root, text, runner=runner)
     if text.startswith(KEPT_EMPTY_REFUSED):
         refused = kept_empty_errors(repo_root, runner=runner)
         return None if refused is None else any(_a_kept_empty_call(c) in text for c, _ in refused)

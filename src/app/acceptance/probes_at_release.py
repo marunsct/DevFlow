@@ -7,8 +7,9 @@ no fixer closed is still the product's at release, so each probe that applies is
 finds is carried into `completion_gaps` in the very words the round's defect gave a fixer.
 
 The probes are the round's own (`interface_contract`'s server-error, emptied-field and kept-when-empty probes,
-`wrong_shape_body_probe`, `concurrent_write_probe`, `edge_probe`, `round_trip_probe`, `page_probe`), each on its own
-switch as at a round (the round-trip and kept-when-empty probes have none); a probe that cannot run says nothing.
+`wrong_shape_body_probe`, `concurrent_write_probe`, `edge_probe`, `round_trip_probe`, `page_probe`,
+`encoding_mark_probe`), each on its own switch as at a round (the round-trip, kept-when-empty and byte-order-mark
+probes have none); a probe that cannot run says nothing.
 """
 from __future__ import annotations
 
@@ -24,11 +25,12 @@ STILL_FINDS = "At release a harness probe still finds: "
 
 def _the_openings() -> tuple[str, ...]:
     """How the defect of each probe asked here opens, as the round raises it."""
-    from app.acceptance import concurrent_write_probe, edge_probe, interface_contract, page_probe, round_trip_probe
+    from app.acceptance import (concurrent_write_probe, edge_probe, encoding_mark_probe, interface_contract, page_probe,
+                                round_trip_probe)
 
     return (interface_contract.SERVER_FAILED, interface_contract.EMPTIED_FIELD_ACCEPTED, interface_contract.KEPT_EMPTY_REFUSED,
             concurrent_write_probe.CONCURRENT_WRITES_LOST, edge_probe.EDGE_CASES_FAILED, page_probe.PAGE_CHECK_FAILED,
-            round_trip_probe.ROUND_TRIPS_FAILED)
+            round_trip_probe.ROUND_TRIPS_FAILED, encoding_mark_probe.ENCODING_MARK_READ)
 
 
 def carries_a_finding(defect: Any) -> bool:
@@ -107,6 +109,14 @@ def what_the_probes_still_find(repo_root: str | Path, *, runner: Any = None) -> 
             gaps.append(STILL_FINDS + page_probe.page_description(pages))
     except Exception:  # noqa: BLE001
         logger.debug("Could not ask the page checks again at release", exc_info=True)
+    try:
+        from app.acceptance import encoding_mark_probe
+
+        marked = encoding_mark_probe.encoding_mark_errors(repo_root, runner=runner) or []
+        if marked:
+            gaps.append(STILL_FINDS + encoding_mark_probe.encoding_mark_description(marked))
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not ask the byte-order-mark probe again at release", exc_info=True)
     if gaps:
         logger.warning("At release %d harness probe(s) still find a defect", len(gaps))
     return gaps

@@ -95,9 +95,9 @@ def _role_rules(role: str) -> str:
     from app.agents.stand_in_rule import FOR_TEST_WRITERS as STAND_INS
 
     if role == "backend":
-        from app.agents.specialists import REFUSE_WHAT_IT_CANNOT_USE
+        from app.agents.specialists import A_TEXT_FILE_S_ENCODING_MARK, REFUSE_WHAT_IT_CANNOT_USE
 
-        return REFUSE_WHAT_IT_CANNOT_USE + " " + A_GROUP_IN_ITS_NORMAL_FORM
+        return REFUSE_WHAT_IT_CANNOT_USE + " " + A_TEXT_FILE_S_ENCODING_MARK + " " + A_GROUP_IN_ITS_NORMAL_FORM
     if role == "ui_ux":
         return A_GROUP_IN_ITS_NORMAL_FORM
     if role == "testing":

@@ -3344,8 +3344,8 @@ def _with_the_contract_s_server_errors(state: Any, test_result: Any, milestone: 
             return test_result
         if any(str(d.description or "").startswith(interface_contract.SERVER_FAILED) for d in test_result.defects):
             # Writes made at once, and requests at the edges, are other probes' findings: asked whatever it says.
-            return _with_a_round_trip_defect(state, _with_an_edge_case_defect(
-                state, _with_a_concurrent_write_defect(state, test_result, milestone), milestone), milestone)
+            return _with_an_encoding_mark_defect(state, _with_a_round_trip_defect(state, _with_an_edge_case_defect(
+                state, _with_a_concurrent_write_defect(state, test_result, milestone), milestone), milestone), milestone)
         from app.acceptance import wrong_shape_body_probe
 
         errors = interface_contract.server_errors(root) or []
@@ -3358,6 +3358,7 @@ def _with_the_contract_s_server_errors(state: Any, test_result: Any, milestone: 
         test_result = _with_a_concurrent_write_defect(state, test_result, milestone)
         test_result = _with_an_edge_case_defect(state, test_result, milestone)
         test_result = _with_a_round_trip_defect(state, test_result, milestone)
+        test_result = _with_an_encoding_mark_defect(state, test_result, milestone)
         return _with_a_kept_empty_defect(state, _with_an_emptied_field_defect(state, test_result, milestone), milestone)
     except Exception as error:  # noqa: BLE001 - the round as measured stands
         degraded("round_check.contract_server_errors", error)
@@ -3468,6 +3469,30 @@ def _with_a_round_trip_defect(state: Any, test_result: Any, milestone: Any) -> A
         return test_result.model_copy(update={"defects": [*test_result.defects, defect]})
     except Exception as error:  # noqa: BLE001 - the round as measured stands
         degraded("round_check.round_trip", error)
+        return test_result
+
+
+def _with_an_encoding_mark_defect(state: Any, test_result: Any, milestone: Any) -> Any:
+    """`test_result` with one defect for the command lines that read a text file beginning with a byte order mark
+    otherwise than the same file without it (`app.acceptance.encoding_mark_probe`, LF.2002). A bug check, so on with
+    no switch. Never raises.
+
+    Measured: a command-line tool kept a spreadsheet export's mark in its first column's name, and no check ran its
+    command lines, which named their files as placeholders of a kind.
+    """
+    try:
+        from app.acceptance import encoding_mark_probe
+
+        if any(str(d.description or "").startswith(encoding_mark_probe.ENCODING_MARK_READ) for d in test_result.defects):
+            return test_result
+        found = encoding_mark_probe.encoding_mark_errors(state["repository"].root_path) or []
+        if not found:
+            return test_result
+        logger.warning("A green round's byte-order-mark probe: %d command line(s) read the mark as text", len(found))
+        defect = encoding_mark_probe.a_defect(found, _the_unit_tests_fail(milestone, "").owner)
+        return test_result.model_copy(update={"defects": [*test_result.defects, defect]})
+    except Exception as error:  # noqa: BLE001 - the round as measured stands
+        degraded("round_check.encoding_mark", error)
         return test_result
 
 

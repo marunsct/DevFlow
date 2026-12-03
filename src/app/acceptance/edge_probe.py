@@ -13,9 +13,14 @@ leniency cannot make it red:
   by content, after it as before (LF.1907; measured: a service answered a body it could not parse with a refusal
   and then listed fewer records than before, and no probe sent such a body or compared more than a count);
 - a refused update changes nothing: the record read back is the same as before it;
-- a create read back by its id holds each text field as it was sent, a very long one or one in several scripts too.
+- a create read back by its id holds each text field as it was sent, a very long one or one in several scripts too;
+- where the contract refuses invalid input to a write (a 400 or 422 line for it, or for the create on its collection),
+  a value its field cannot hold is refused, not accepted: a list or an object where the example holds one value, a
+  text that is no number where it holds a number, a date that does not exist or a text that is no date where it holds
+  a calendar date (LF.2000; measured: a service that turned a list and an object into text, and one that stored a
+  31st of a 30-day month, were each delivered with that loss, and the probe had sent neither form).
 
-Whether a form is refused or accepted is the product's own choice; it is never judged. When a test round finds the
+Whether any other form is refused or accepted is the product's own choice; it is never judged. When a test round finds the
 locked suite green, a finding is raised as one defect with each request and what the product said; the release asks
 again (`probes_at_release`). A probe that sends many requests a round, so a switch until measured.
 """
@@ -41,8 +46,9 @@ EDGE_CASES_FAILED = "Requests at the edges of the interface contract are not han
 #: What a failed test of the probe throws before its finding, as JSON.
 MARKER = "EDGE CASE:"
 
-#: Requests compiled at most, so the probe stays a seconds-long step.
-MOST_CASES = 90
+#: Requests compiled at most, so the probe stays a seconds-long step. Raised from 90 with the forms a field cannot
+#: hold (LF.2000), so they do not push a later write's forms or the id cases past the cap.
+MOST_CASES = 130
 
 #: A very long text, and one in several scripts: the forms a product truncates or fails to store.
 A_LONG_TEXT = "x" * 5000
@@ -58,20 +64,54 @@ def enabled() -> bool:
     return is_on("EDGE_PROBE", ON_BY_DEFAULT)
 
 
-def _forms(value: Any) -> list[tuple[str, str, Any]]:
-    """(the form's name, how a defect says it, the value sent; `_MISSING` for no field) for one field's example value."""
-    forms: list[tuple[str, str, Any]] = [("missing", "missing", _MISSING), ("null", "null", None)]
+def _forms(value: Any) -> list[tuple[str, str, Any, bool]]:
+    """(the form's name, how a defect says it, the value sent - `_MISSING` for no field -, whether the field cannot hold
+    it) for one field's example value. A value the field cannot hold is judged where the write refuses invalid input."""
+    forms: list[tuple[str, str, Any, bool]] = [("missing", "missing", _MISSING, False), ("null", "null", None, False)]
     if isinstance(value, str):
-        forms += [("empty", "empty", ""), ("blank", "only spaces", "   "), ("wrong type", "a number (12345)", 12345),
-                  ("long", f"{len(A_LONG_TEXT)} characters long", A_LONG_TEXT),
-                  ("scripts", "in several scripts", TEXT_IN_SEVERAL_SCRIPTS)]
+        forms += [("empty", "empty", "", False), ("blank", "only spaces", "   ", False),
+                  ("wrong type", "a number (12345)", 12345, False),
+                  ("long", f"{len(A_LONG_TEXT)} characters long", A_LONG_TEXT, False),
+                  ("scripts", "in several scripts", TEXT_IN_SEVERAL_SCRIPTS, False)]
+        if (impossible := a_date_that_does_not_exist(value)) is not None:
+            forms += [("impossible date", f"a date that does not exist (`{impossible}`)", impossible, True),
+                      ("not a date", f'the text "{NOT_A_DATE}"', NOT_A_DATE, True)]
     elif isinstance(value, bool):
-        forms.append(("wrong type", 'the text "yes"', "yes"))
+        forms.append(("wrong type", 'the text "yes"', "yes", False))
     elif isinstance(value, (int, float)):
-        forms.append(("wrong type", 'the text "not-a-number"', "not-a-number"))
+        forms.append(("wrong type", 'the text "not-a-number"', "not-a-number", True))
     else:
-        forms.append(("wrong type", 'the text "text"', "text"))
+        forms.append(("wrong type", 'the text "text"', "text", False))
+    if isinstance(value, (str, bool, int, float)):
+        # A one-value field sent a list or an object holding its own example: what a product that turns any value
+        # into text, or reads a list's first item, takes as valid.
+        forms += [("list", "a list holding its example value", [value], True),
+                  ("object", "an object holding its example value", {"value": value}, True)]
     return forms
+
+
+#: A text that is no date, sent where the example holds a calendar date.
+NOT_A_DATE = "not a date"
+
+#: A calendar date as an example writes it - `2024-03-09` - or a date and a time in the same notation.
+_A_CALENDAR_DATE = re.compile(
+    r"^(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})"
+    r"(?P<rest>[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$")
+
+
+def a_date_that_does_not_exist(example: str) -> str | None:
+    """The example's date with a day its month does not have - the 31st of April, in the example's year and with its
+    time - when the example is a real calendar date; None when it is not one."""
+    import datetime
+
+    found = _A_CALENDAR_DATE.match(str(example))
+    if not found:
+        return None
+    try:
+        datetime.date(int(found.group("year")), int(found.group("month")), int(found.group("day")))
+    except ValueError:
+        return None
+    return f"{found.group('year')}-04-31{found.group('rest') or ''}"
 
 
 _MISSING = object()
@@ -92,8 +132,14 @@ def _a_case(number: int, check: Any, what: str, **fields: Any) -> dict[str, Any]
         "id": f"edge {number}: {check.method} {check.path} {what}", "method": check.method, "shown": check.path,
         "path": check.path, "what": what, "made_through": "", "id_value": "", "before": "", "after": "",
         "parameter": "id", "bodies": [], "example": None, "send": None, "has_body": False, "list": "", "read": False,
-        "round_trip": {}, "get_before": "", "get_after": "", "unparsable": False, **fields,
+        "round_trip": {}, "get_before": "", "get_after": "", "unparsable": False, "invalid": False, **fields,
     }
+
+
+def _writes_that_refuse_invalid_input(lines: list[Any]) -> set[tuple[str, str]]:
+    """(method, path) of each write a contract line gives a 400 or 422: the contract refuses invalid input to it."""
+    return {(c.method, c.path.rstrip("/")) for c in lines if c.method in ("POST", "PUT", "PATCH")
+            and {400, 422} & set(getattr(c, "statuses", ()) or (c.status,))}
 
 
 #: How a case sent a body no parser can read is named, in its test's title and in the defect.
@@ -116,6 +162,7 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
                and ic._a_write_that_needs_a_body(c) and not signs_in(c.path)}  # noqa: SLF001
     lists = {c.path.rstrip("/") for c in lines if c.method == "GET" and not templated.search(c.path)}
     routes = {(c.method, c.path) for c in lines}
+    refusing = _writes_that_refuse_invalid_input(lines)
     reads = {(p[0].rstrip("/"), p) for c in lines if c.method == "GET" and (p := _one_parameter(c.path))}
     read_at = {before: (b, a) for before, (b, a, _) in reads}
     cases: list[dict[str, Any]] = []
@@ -132,6 +179,9 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
             at = {"made_through": parameter[0].rstrip("/"), "before": parameter[0], "after": parameter[1],
                   "parameter": parameter[2], "bodies": examples, "read": ("GET", check.path) in routes}
         a_create = not at and check.path.rstrip("/") in creates
+        # An update takes the body its collection's create takes: a create that refuses invalid input says so for it.
+        refuses = (check.method, check.path.rstrip("/")) in refusing or (
+            bool(at) and ("POST", at["made_through"]) in refusing)
         got = read_at.get(check.path.rstrip("/")) if a_create else None
         back = {"get_before": got[0], "get_after": got[1]} if got else {}
         listed = check.path.rstrip("/") if a_create and check.path.rstrip("/") in lists else ""
@@ -148,13 +198,14 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
             for name in example:
                 fields.setdefault(name, example)
         for name, example in fields.items():
-            for form, said, value in _forms(example[name]):
+            for form, said, value, cannot_hold in _forms(example[name]):
                 sent = {k: v for k, v in example.items() if k != name}
                 if value is not _MISSING:
                     sent[name] = value
                 kept = {name: value} if a_create and got and form in ("long", "scripts") else {}
                 cases.append(_a_case(len(cases) + 1, check, f"with `{name}` {said}", example=example, send=sent,
-                                     has_body=True, list=listed, round_trip=kept, **(back if kept else {}), **at))
+                                     has_body=True, list=listed, round_trip=kept, invalid=cannot_hold and refuses,
+                                     **(back if kept else {}), **at))
     for check in lines:
         parameter = _one_parameter(check.path)
         if check.method not in ("GET", "PUT", "PATCH", "DELETE") or parameter is None or (check.method, check.path) in seen:
@@ -253,6 +304,8 @@ def test_edge(case, base_url):
         found["kind"] = "server_error"
     elif case["unparsable"] and 200 <= status < 300:
         found["kind"] = "accepted_unparsable"
+    elif case["invalid"] and 200 <= status < 300:
+        found["kind"] = "accepted_invalid"
     elif 400 <= status < 500 and before is not None and (after := _listed(base_url, case["list"], extra)) is not None \\
             and after != before:
         found.update(kind="stored_on_refusal" if len(after) != len(before) else "changed_on_refusal",
@@ -349,6 +402,8 @@ _JS_TEST = """test(%s, async ({ request }) => {
     found.kind = 'server_error';
   } else if (c.unparsable && got.status >= 200 && got.status < 300) {
     found.kind = 'accepted_unparsable';
+  } else if (c.invalid && got.status >= 200 && got.status < 300) {
+    found.kind = 'accepted_invalid';
   } else if (got.status >= 400 && got.status < 500 && before !== null) {
     const after = await listed(request, c.list, headers);
     if (after !== null && JSON.stringify(after) !== JSON.stringify(before)) {
@@ -493,6 +548,9 @@ def what_came_back(case: dict[str, Any], found: dict[str, Any]) -> str:
         return f"was refused with {status}, yet the record read back afterwards had changed"
     if kind == "accepted_unparsable":
         return f"was accepted with {status}{said}, where a body that cannot be parsed is refused with a 4xx"
+    if kind == "accepted_invalid":
+        return (f"was accepted with {status}{said}, where the contract refuses invalid input to this write and the "
+                "field cannot hold such a value")
     if kind == "not_kept":
         return (f"{answered}, and the record read back holds `{found.get('field')}` as "
                 f"{json.dumps(found.get('kept'))} ({found.get('kept_length')} characters) where "
@@ -519,7 +577,10 @@ def edge_description(found: list[tuple[dict[str, Any], dict[str, Any]]]) -> str:
         " A request at the edge of what the contract describes - a body that cannot be parsed; a field missing, "
         "null, empty, only spaces, of the wrong type, very long or in another script; an id that is not a number, "
         "negative, huge or already deleted - is answered with a status under 500, accepted or refused as the "
-        "specification says, and a body that cannot be parsed is always refused with a 4xx; a refused write stores, "
+        "specification says, and a body that cannot be parsed is always refused with a 4xx; a value a field cannot "
+        "hold - a list or an object where one value is due, a text that is no number where a number is due, a date "
+        "that does not exist or a text that is no date where a date is due - is refused with a 4xx wherever the "
+        "contract refuses invalid input, never converted to fit; a refused write stores, "
         "changes and loses nothing - every record reads back as it was before it; and a record created is read back "
         "with each text exactly as it was sent."
     )

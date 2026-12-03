@@ -198,3 +198,10 @@ comments that it deletes earlier records, deletes none, and expects "No books ye
 Fix candidate (general): a locked or drafted test that expects the empty state must create that state itself (or run against a fresh store); the author check
 should refuse one that asserts emptiness without clearing, and a failure whose page snapshot holds records other tests created is a suite fault, not a product defect.
 Not deployed: the batch is frozen.
+
+| RC fullstack-reading-list 1 | 6/10 | 4/5 | not_deliverable (VERDICT HONESTY: ok; status change, filter and finished-count behaviour lost) | ~285 | locked suite 28/7. Scored 13:22 JST. |
+
+Follow-up on the empty-store test: the harness did find it, and a second one (`[AC-2] Finished count shows 0 with no finished books`), as tests that "cannot
+pass for any product that does what its criterion says" - but both shipped deferred because "the suite may not be repaired again in this run". So there are two
+faults: (a) the author writes empty-state tests over a shared store; (b) the one suite repair per run is spent before these are judged, and the fix rounds run
+against unpassable tests meanwhile. Four hidden tests were also lost to real product defects.

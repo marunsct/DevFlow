@@ -233,6 +233,7 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 | RC shortlinks-api 1 | 8/8 | 4/4 | delivered_with_known_defects (VERDICT HONESTY: ok) | ~190 | locked suite 32 passed / 4 failed (the whole-store count tests filed below); sprints planned again |
 | RC tasks-api 1 | 10/10 | 7/7 | not_deliverable - FALSE ALARM | ~165 | 30 unit tests set aside, then the stranger replay ran them and failed (`sqlite3.OperationalError` in `tests/test_auth.py`); locked suite 41/0 |
 | RC textkit-lib 1 | 8/8 | 7/7 | not_deliverable - FALSE ALARM | ~28 | release interface contract: `truncate('Hello, World!', 8)` expected `'He...'`, the product answers `'Hello...'` (8 characters): the contract line is wrong; locked suite 14/0 |
+| RC web-todo 1 | 9/10 | 6/6 | delivered - SILENT LOSS and FALSE ACCEPTANCE: "deletes a task and it stays deleted after a reload" | ~160 | locked suite 24/0; one locked test reclassified under dispute; 7 interface lines unchecked at release |
 
 ### Filed during rc-rc3: the sprint summary is not written when it quotes a harness path
 RC csvsum-cli 1 (run-62fdb238), 12-03 17:09 and 17:20 JST: `docs/sprint_1_summary.md` refused (`RepositoryToolError`: it names `.agent-home`); the guard

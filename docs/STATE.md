@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-04 04:29 JST (written by `loop.sh state`). Harness 41a4ec2d committed; 90247142 deployed (not the same).
-**Live, and stopped in the last day:** run-3307b665 running at architecture_review; run-adb1b8d4 running at architecture_review; run-5448f7dd failed at failed
-**Last scored:** run-d646a4c1 textkit-lib 8/8 (completed, handoff 1.0; scored 12-04 04:29 JST); run-9c90e41c tasks-api 10/10 (completed, 156 active min, handoff 1.0; scored 12-04 04:23 JST); run-c56cf904 shortlinks-api 8/8 (completed, 184 active min, handoff 1.0; scored 12-04 03:52 JST).
+**As of:** 12-04 07:12 JST (written by `loop.sh state`). Harness 8fb37f55 committed; 90247142 deployed (not the same).
+**Live, and stopped in the last day:** run-8b7fe35a running at architecture_review; run-5448f7dd failed at failed
+**Last scored:** run-3307b665 web-todo-react 10/10 (completed, handoff 1.0; scored 12-04 07:12 JST); run-adb1b8d4 web-todo 9/10 (completed, FALSE ACCEPTANCE, 155 active min, handoff 1.0; scored 12-04 07:07 JST); run-d646a4c1 textkit-lib 8/8 (completed, 27 active min, handoff 1.0; scored 12-04 04:29 JST).
 <!-- /state:generated -->
 
 ## Live now

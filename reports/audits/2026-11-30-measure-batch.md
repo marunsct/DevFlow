@@ -247,3 +247,7 @@ Node's test report names the file as the sandbox sees it (`/workspace/...`), the
 Second false alarm (run-c14ff818): a separate cause, fixed on the same branch (0b2ef597, LF.2014-2015; neighbouring tests 5011 passed, full suites not run):
 Vitest's report names a test's file only as its suite and class name, so the key held the file twice joined and the release set-aside found no file and gave
 up on both tests; a set-aside the release cannot mark is now withdrawn rather than claimed.
+
+### Filed during rc-rc3: the run's time budget is not applied while one sprint is planned again
+RC fullstack-reading-list 1 (run-5448f7dd): 345 active minutes at 12-04 01:25 JST, past the green budget (240), still planning the same sprint again.
+`run_fit.past_the_budget` is called only from the sprint boundary (`graph/nodes/closing.py`), which a sprint that keeps being planned again never reaches.

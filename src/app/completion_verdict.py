@@ -53,6 +53,9 @@ _NOTES = re.compile(
         r"The product ships no unit tests:",
         # Unit tests that kept failing beside a green locked suite, set aside and named (B6).
         r"\d+ unit test\(s\) were set aside, not raised as defects:",
+        # Those tests leave data in the product's own folder a second run fails on (LF.2022): the step a stranger's
+        # fresh checkout runs passed without it; the reader is told what failed on it.
+        r"The project's unit tests leave data behind:",
         # Unit test files that did not compile, set aside by name at release so the rest could run (OR.16): before,
         # the same run shipped as "N of the project's own unit tests still fail", a note below.
         r"\d+ unit test file\(s\) did not compile and were set aside at release",

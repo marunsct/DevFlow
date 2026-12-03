@@ -1,0 +1,190 @@
+"""Acceptance tests for the wordsmith package.
+
+Each test proves one or more acceptance criteria from docs/acceptance_criteria.md.
+Tests are written as pytest functions that exercise the library only through
+the public import ``import wordsmith`` and the names in its ``__all__``, never
+reaching into internal modules.
+
+Naming convention: test_ac<N>_<what_it_checks> so every criterion id is visible
+in at least one test name for harness tracking.
+"""
+
+import pytest
+
+import wordsmith
+
+
+# ---------------------------------------------------------------------------
+# AC-1 / AC-5 / AC-6 — Package exists and slugify works
+# ---------------------------------------------------------------------------
+
+def test_ac1_ac5_ac6_package_and_slugify_example():
+    """slugify('Hello, World!') == 'hello-world'.
+
+    AC-1 (turn a title into a URL slug), AC-5 (package importable as
+    ``import wordsmith``) and AC-6 (exact behaviour of slugify).
+    """
+    text = "Hello, World!"
+    assert wordsmith.slugify(text) == "hello-world"  # type: ignore[attr-defined]
+
+
+def test_ac1_ac5_ac6_slugify_minimal():
+    """slugify('test') == 'test'.
+
+    Interface contract minimal example for slugify.
+    """
+    assert wordsmith.slugify("test") == "test"  # type: ignore[attr-defined]
+
+
+def test_ac6_slugify_collapses_multiple_runs_and_strips_hyphens():
+    """slugify collapses runs of non-alphanumeric characters to a single hyphen
+    and strips leading/trailing hyphens.
+
+    AC-6 (exact behaviour of slugify): 'each run of any other characters turned
+    into a single hyphen and no hyphen at either end'.
+
+    Checks:
+      - Multiple runs of separators collapse to one hyphen each
+        ('Hello---World' -> 'hello-world', not 'hello---world').
+      - Leading separators are stripped ('--hello--' -> 'hello').
+      - Trailing separators are stripped.
+      - A word made only of separators becomes an empty slug ''.
+    """
+    # Multiple runs collapse to single hyphen
+    assert wordsmith.slugify("Hello---World") == "hello-world"  # type: ignore[attr-defined]
+
+    # Leading and trailing separators stripped
+    assert wordsmith.slugify("--hello--world--") == "hello-world"  # type: ignore[attr-defined]
+
+    # Only separators -> empty slug
+    assert wordsmith.slugify("!!!") == ""  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# AC-2 / AC-7 — Word count
+# ---------------------------------------------------------------------------
+
+def test_ac2_ac7_word_count_multiline():
+    """word_count('a b\\nc') returns 3.
+
+    AC-2 (count the words in a text) and AC-7 (exact behaviour).
+    A word is a run of characters that are not whitespace.
+    """
+    text = "a b\nc"
+    assert wordsmith.word_count(text) == 3  # type: ignore[attr-defined]
+
+
+def test_ac2_ac7_word_count_empty():
+    """word_count('') returns 0.
+
+    AC-2 and AC-7 (exact behaviour).
+    """
+    assert wordsmith.word_count("") == 0  # type: ignore[attr-defined]
+
+
+def test_ac2_ac7_word_count_multiple_whitespace():
+    """word_count('a  b\\nc') returns 3 despite double space between 'a' and 'b'.
+
+    AC-2 and AC-7 (exact behaviour). The brief's interface gives this exact
+    example: word_count("a  b\nc") is 3. Confirms that multiple consecutive
+    whitespace characters do not produce extra words — a word is a maximal run
+    of non-whitespace characters.
+    """
+    text = "a  b\nc"
+    assert wordsmith.word_count(text) == 3  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# AC-3 / AC-8 — Truncate
+# ---------------------------------------------------------------------------
+
+def test_ac3_ac8_truncate_no_change_20():
+    """truncate('Hello, World!', 20) returns the original text (len 13 <= 20)."""
+    text = "Hello, World!"
+    assert wordsmith.truncate(text, 20) == text  # type: ignore[attr-defined]
+
+
+def test_ac3_ac8_truncate_no_change_13():
+    """truncate('Hello, World!', 13) returns the original text (len 13 <= 13)."""
+    text = "Hello, World!"
+    assert wordsmith.truncate(text, 13) == text  # type: ignore[attr-defined]
+
+
+def test_ac3_ac8_truncate_shorten():
+    """truncate('Hello, World!', 8) returns first 5 chars + '...' = 8 total.
+
+    The first (limit - len(suffix)) = 5 characters of the original text,
+    followed by the suffix '...', producing output exactly limit=8
+    characters long.
+    """
+    text = "Hello, World!"
+    result = wordsmith.truncate(text, 8)  # type: ignore[attr-defined]
+    expected = text[:5] + "..."
+    assert result == expected
+
+
+def test_ac3_ac8_ac10_truncate_limit_equals_suffix_length():
+    """truncate('Hello', 3) returns '...' when limit equals suffix length.
+
+    AC-3, AC-8 and AC-10. The interface says 'the first limit - len(suffix)
+    characters followed by suffix'. When limit == len(suffix) the prefix is
+    zero characters long, so the result is just the suffix — a valid output,
+    not an error. Only *smaller* than suffix length raises ValueError.
+    """
+    assert wordsmith.truncate("Hello", 3) == "..."  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# AC-4 / AC-9 — Title case with whitespace preservation
+# ---------------------------------------------------------------------------
+
+def test_ac4_ac9_title_case_preserves_whitespace():
+    """title_case('hello\\tworld\\n') returns 'Hello\\tWorld\\n'.
+
+    AC-4 (put a text in title case) and AC-9 (exact whitespace preservation).
+    """
+    text = "hello\tworld\n"
+    assert wordsmith.title_case(text) == "Hello\tWorld\n"  # type: ignore[attr-defined]
+
+
+def test_ac4_ac9_title_case_lowercases_non_first():
+    """title_case('hELLO wORLD') returns 'Hello World'.
+
+    AC-4 and AC-9. The criterion says 'upper-cases the first letter of every
+    word and lower-cases the rest'. This test uses mixed-case input so that
+    passing requires *both* upper-casing the first character AND lower-casing
+    the remainder — a product that only upper-cases the first character would
+    produce 'HELLO WORLD' and fail this assertion.
+    """
+    text = "hELLO wORLD"
+    assert wordsmith.title_case(text) == "Hello World"  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# AC-10 — Interface contract: every function, minimal example
+# ---------------------------------------------------------------------------
+
+def test_ac10_interface_contract_examples():
+    """Every function produces the exact output from the interface contract.
+
+    Checks the minimal examples given in the interface contract section:
+      - slugify('test') -> 'test'
+      - word_count('test') -> 1
+      - truncate('test', 4) -> 'test'  (len(text)=4, limit=4, text returned unchanged)
+      - title_case('test') -> 'Test'
+    """
+    assert wordsmith.slugify("test") == "test"  # type: ignore[attr-defined]
+    assert wordsmith.word_count("test") == 1  # type: ignore[attr-defined]
+    assert wordsmith.truncate("test", 4) == "test"  # type: ignore[attr-defined]
+    assert wordsmith.title_case("test") == "Test"  # type: ignore[attr-defined]
+
+
+# ---------------------------------------------------------------------------
+# AC-11 — Invalid limit raises ValueError
+# ---------------------------------------------------------------------------
+
+def test_ac11_invalid_limit_raises_valueerror():
+    """truncate('Hello, World!', 2) raises ValueError (limit < len(suffix))."""
+    text = "Hello, World!"
+    with pytest.raises(ValueError):
+        wordsmith.truncate(text, 2)  # type: ignore[attr-defined]

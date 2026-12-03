@@ -66,7 +66,9 @@ CEILINGS = {
     # one keeps the suite from locking, and the reviewer's findings had no severity to gate on.
     # 7,100 since a test of the state with no records makes that state itself (LF.1999): two locked tests expected an
     # empty store that other tests had filled, and no product could pass them.
-    "acceptance_reviewer": 7_100,
+    # 7,450 since a number of every record (a count shown, a list's length around a refused write) is compared before
+    # and after the test's own change (LF.2018): page and API tests on two runs expected only their own records counted.
+    "acceptance_reviewer": 7_450,
 }
 # 4,300 for the same read-only wording (LF.967).
 OTHERWISE = 4_300

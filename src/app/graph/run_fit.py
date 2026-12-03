@@ -15,8 +15,10 @@ report. A red brief is not stopped by itself: only with `FIT_CHECK_BLOCKS` on (o
 any work.
 
 The fit also gives the run its budget of active minutes (the same table), read at each sprint boundary
-(`past_the_budget`): past it, the run stops before another sprint starts, as not deliverable for its budget, and what
-the accepted sprints proved is delivered (`app.graph.partial_delivery`). The minutes are counted as the sprint's are
+(`past_the_budget`) and wherever a node hands on to a new plan (`held_to_the_budget`: a sprint planned again, a review's
+send-back, an escalation's re-plan, a release held back): past it, the run stops before that work starts, as not
+deliverable for its budget, and what the accepted sprints proved is delivered (`app.graph.partial_delivery`). A stage in
+flight is never cut, and a person's resume or decision to go on overrides it. The minutes are counted as the sprint's are
 (`sprint_time_budget.run_active_minutes`): silences over half an hour, the time between a stop and its resume, and
 streaks of failed model calls are not the run working.
 """
@@ -75,6 +77,8 @@ NOTICE = "This brief is larger than the measured envelope; expect a partial deli
 BLOCKED_SAID = "stopped before any work: the brief is outside the measured envelope and FIT_CHECK_BLOCKS is on"
 #: The words of a stop at the whole-run budget, in its verdict's reason and the transcript.
 BUDGET_SAID = "the run ran past its whole-run budget"
+#: How the error of a run stopped at its whole-run budget begins.
+STOPPED_SAID = "Not deliverable (budget)"
 #: The transcript record of a fit measured or acted on.
 RECORD_KIND = "run_fit"
 
@@ -261,7 +265,7 @@ def blocks(state: Any) -> str:
 
 
 def past_the_budget(state: Any, *, run_id: str | None = None, now: datetime | None = None) -> dict[str, Any] | None:
-    """At a sprint boundary: the run's stop for its whole-run budget, or None while it may start another sprint.
+    """Before new work starts: the run's stop for its whole-run budget, or None while it may start it.
 
     None when a person already resumed the run after such a stop (that resume is their choice to go on), when the
     run's minutes cannot be measured, or while they are inside the budget. Never raises.
@@ -286,10 +290,73 @@ def past_the_budget(state: Any, *, run_id: str | None = None, now: datetime | No
         degraded("run_fit.budget", error)
         return None
     why = (f"{BUDGET_SAID}: {minutes:.0f} active minutes against {budget:.0f} for a {fit.get('verdict')} brief, so no "
-           "further sprint was started")
+           "new work was started")
     stop = {"minutes": round(minutes, 1), "budget_minutes": budget, "verdict": fit.get("verdict"), "why": why}
     _record(state, why, fit, minutes=round(minutes, 1))
     return stop
+
+
+#: Where new work starts: the lead plans a sprint - its first plan, a plan again after an attempt, a revision a review
+#: sent back, the last sprint again for a release held back, an escalation's plan for the foundation.
+NEW_WORK_STAGES = frozenset({"technical_lead"})
+#: The nodes whose hand-on to new work the budget does not stop: the lead itself (its own retries of one plan are the
+#: stage in flight), the sprint boundary (it reads the budget itself, `nodes.closing.sprint_advance_node`), and a
+#: person's decisions - a change asked for, a stuck sprint sent back to be planned again - which, like a resume after a
+#: budget stop, are their choice to go on.
+NOT_STOPPED_BY_THE_BUDGET = frozenset({"technical_lead", "sprint_advance", "escalation_retry", "escalation_accept",
+                                       "change_request"})
+
+
+def stopped_by_the_budget(node: str) -> bool:
+    """Whether what `node` hands on is held to the whole-run budget."""
+    return node not in NOT_STOPPED_BY_THE_BUDGET and not node.startswith("user_review_")
+
+
+def held_to_the_budget(node: str, state: Any, update: Any) -> Any:
+    """What `node` hands on, or the run's budget stop when that would start new work past the whole-run budget.
+
+    Found on a run whose one sprint was planned again and again: the budget was read only before another sprint, which
+    a sprint planned again never reaches. So it is read wherever a plan would start (`NEW_WORK_STAGES`), after the node
+    has finished - no stage in flight is cut - and past it the run ends as the sprint boundary's stop ends it: failed,
+    not deliverable for its budget, with what accepted sprints proved delivered (`nodes.closing.failed_node`), and a
+    resume goes on to the plan that was not started. Never raises.
+    """
+    if not isinstance(update, dict) or update.get("stage") not in NEW_WORK_STAGES or not stopped_by_the_budget(node):
+        return update
+    seen = {**dict(state or {}), **update}
+    stop = past_the_budget(seen)
+    if stop is None:
+        return update
+    try:
+        index = int(seen.get("current_sprint_index") or 0)
+        planned = len(list(getattr(seen.get("sprint_plan"), "sprints", None) or []))
+        tried = any(isinstance(entry, dict) and int(entry.get("sprint_index") or 0) == index
+                    for entry in seen.get("sprint_attempts") or [])
+    except Exception as error:  # noqa: BLE001 - the stop stands without naming the sprint
+        degraded("run_fit.held", error)
+        index, planned, tried = 0, 0, False
+    what = (f"Sprint {index + 1} of {planned} was not {'planned again' if tried else 'started'}" if planned
+            else "No sprint was planned")
+    logger.warning("%s hands on to %s, but %s", node, update["stage"], stop["why"])
+    return {
+        **update,
+        "stage": "failed",
+        "error": f"{STOPPED_SAID}: {stop['why']}. {what}.",
+        "run_budget_stop": {**stop, "next_stage": update["stage"], "after_sprint": index, "stopped_by": node},
+    }
+
+
+def the_budget_stopped_it(state: Any) -> bool:
+    """Whether the run stands stopped at its whole-run budget: a stop recorded that no person has resumed past, and,
+    when the run names why it failed, that reason is the stop's (a run stopped and resumed before resumes were marked
+    may fail later for another reason)."""
+    if not hasattr(state, "get"):
+        return False
+    stop = state.get("run_budget_stop")
+    if not stop or (isinstance(stop, dict) and stop.get("resumed")):
+        return False
+    error = str(state.get("error") or "")
+    return not error or error.startswith(STOPPED_SAID)
 
 
 def _record(state: Any, message: str, fit: dict[str, Any], **fields: Any) -> None:
@@ -302,9 +369,11 @@ def _record(state: Any, message: str, fit: dict[str, Any], **fields: Any) -> Non
         degraded("record.run_fit", error)
 
 
-__all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "ENVELOPE", "GREEN", "MOST_ROUTES", "NOTICE",
-           "ON_BY_DEFAULT", "RECORD_KIND", "RED", "SIGNS_FOR_RED", "assess", "at_the_start", "band", "blocks",
-           "budget_minutes", "enabled", "fit_of", "measures_of", "of_the_run", "opening_line", "past_the_budget",
+__all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "ENVELOPE", "GREEN", "MOST_ROUTES", "NEW_WORK_STAGES",
+           "NOTICE", "NOT_STOPPED_BY_THE_BUDGET", "ON_BY_DEFAULT", "RECORD_KIND", "RED", "SIGNS_FOR_RED",
+           "STOPPED_SAID", "assess",
+           "at_the_start", "band", "blocks", "budget_minutes", "enabled", "fit_of", "held_to_the_budget", "measures_of",
+           "of_the_run", "opening_line", "past_the_budget", "stopped_by_the_budget", "the_budget_stopped_it",
            "with_the_plan"]
 
 

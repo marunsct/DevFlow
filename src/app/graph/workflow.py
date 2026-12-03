@@ -10490,7 +10490,7 @@ def build_workflow_graph(
     _add_node = graph.add_node
 
     def add_node(name: str, action: Any, **kwargs: Any) -> Any:
-        return _add_node(name, _snapshotting(name, action), **kwargs)
+        return _add_node(name, _held_to_the_run_budget(name, _snapshotting(name, action)), **kwargs)
 
     graph.add_node = add_node  # type: ignore[method-assign]
     from langgraph.types import RetryPolicy, default_retry_on
@@ -10812,6 +10812,35 @@ def _snapshotting(name: str, action: Any) -> Any:
     return node
 
 
+def _held_to_the_run_budget(name: str, action: Any) -> Any:
+    """`action`, with what it hands on held to the whole-run budget (`run_fit.held_to_the_budget`).
+
+    Every node that may hand on to a new plan, read after it finishes: the budget was read only before another sprint,
+    and a run whose one sprint was planned again after each failed attempt never reached it. The lead itself, the
+    sprint boundary and a person's decisions are left as they are (`run_fit.NOT_STOPPED_BY_THE_BUDGET`).
+    """
+    import inspect
+
+    from app.graph import run_fit
+
+    if not run_fit.stopped_by_the_budget(name) or not callable(action):
+        return action
+    try:
+        parameters = list(inspect.signature(action).parameters.values())
+    except (TypeError, ValueError):
+        return action
+    takes_config = len(parameters) >= 2
+
+    def node(state: Any, config: RunnableConfig) -> Any:
+        update = action(state, config) if takes_config else action(state)
+        return run_fit.held_to_the_budget(name, state, update)
+
+    if parameters and parameters[0].annotation is not inspect.Parameter.empty:
+        node.__annotations__ = {"state": parameters[0].annotation, "config": RunnableConfig}
+    node.__name__ = getattr(action, "__name__", name)
+    return node
+
+
 def _checkpoint_millis(snapshot: Any) -> int | None:
     created = getattr(snapshot, "created_at", None)
     if not created:
@@ -11056,13 +11085,22 @@ def resume_failed_run(
         target = _rewind_target(failed_node)
         # A stop at the whole-run budget had already moved on to the next sprint: a resume (a person's choice to go
         # on) starts that sprint where it starts, not at its lead when its tests are written first (launch plan L3).
+        # The same for a stop before any new plan (`run_fit.held_to_the_budget`): the resume goes on to the plan that
+        # was not started. Marked resumed, so a later failure of the run is neither read as this stop nor given its
+        # verdict.
         stopped = state_snapshot.values.get("run_budget_stop") or {}
-        if target and failed_node == "sprint_advance" and stopped.get("next_stage"):
+        from app.graph import run_fit
+
+        budget_stop = bool(target) and run_fit.the_budget_stopped_it(state_snapshot.values) and bool(
+            stopped.get("next_stage"))
+        if budget_stop:
             target = _owning_node(str(stopped["next_stage"]))
 
         if target:
             rewind_values: dict[str, Any] = {"stage": target, "error": None}
             rewind_values.update(_REWIND_COUNTER_RESETS.get(failed_node, {}))
+            if budget_stop:
+                rewind_values["run_budget_stop"] = {**stopped, "resumed": True}
             # Written as the node that failed, so the entry router reads the new
             # stage on the next invoke instead of re-entering the failed node.
             graph.update_state(config, rewind_values, as_node=failed_node)

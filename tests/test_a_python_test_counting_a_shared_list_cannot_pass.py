@@ -294,3 +294,49 @@ def test_a_test_before_a_class_of_tests_is_not_the_class_s(tmp_path):
             '        notes = resp.json()\n        assert notes[0]["title"] == "First"\n')
     found = _client_suite(tmp_path, body)
     assert len(found) == 1 and "`test_order`" in found[0]
+
+
+# LF.2018, measured on one run: "nothing is stored when refused" tests read one value of every record of the list,
+# asserted with a message that the list held only their marker, and found eight records other tests made. The count
+# was never named: the message after the count, and the values taken from each record, hid it.
+MARKER_ONLY = ('def test_ac9_nothing_stored(base_url):\n'
+               '    resp = httpx.post(f"{base_url}/notes", json={"title": ""})\n'
+               '    assert resp.status_code in (400, 422)\n'
+               '    _create_note(base_url, "ac9v1", "b")\n'
+               '    list_resp = httpx.get(f"{base_url}/notes")\n'
+               '    titles = [n["title"] for n in list_resp.json()]\n'
+               '    assert "ac9v1" in titles, f"Valid note was not stored after invalid attempts; titles={titles}"\n'
+               '    assert len(titles) == 1, (\n'
+               '        f"Expected exactly one note (the marker); got {len(titles)}: {titles}"\n'
+               '    )\n')
+REFUSED_NOT_STORED = junit.TestResult(
+    name="acceptance.test_api.test_ac9_nothing_stored", outcome="failed",
+    message="AssertionError: Expected exactly one note (the marker); got 8: ['a', ...]\nassert 8 == 1\n +  where 8 = len([...])")
+
+
+@pytest.mark.parametrize("body", [
+    MARKER_ONLY,
+    MARKER_ONLY.replace('[n["title"] for n in list_resp.json()]', '[n["title"] for n in httpx.get(f"{base_url}/notes").json()]'),
+    MARKER_ONLY.replace('    titles = [n["title"] for n in list_resp.json()]\n',
+                        '    notes = list_resp.json()\n    titles = [n["title"] for n in notes]\n'),
+], ids=["from-the-response", "read-in-place", "through-a-name"])
+def test_one_value_of_every_record_counted_with_a_message_is_named_with_a_comparison(tmp_path, body):
+    [found] = _named(tmp_path, body)
+    assert "`test_ac9_nothing_stored` expects exactly 1 from the whole list at `/notes`" in found
+    assert "len(after) == len(before)" in found and ">=" not in found
+    assert not BANNED.search(found)
+
+
+def test_once_locked_more_records_than_the_marker_is_named(tmp_path):
+    passed = junit.TestResult(name="acceptance.test_api.test_ac1_create_note", outcome="passed")
+    assert len(_named(tmp_path, MARKER_ONLY, _ran(REFUSED_NOT_STORED, passed))) == 1
+
+
+@pytest.mark.parametrize("change", [
+    # Only its own records kept: the count is of them.
+    ('[n["title"] for n in list_resp.json()]', '[n["title"] for n in list_resp.json() if n["title"] == "ac9v1"]'),
+    # Compared with the list read before the refused write.
+    ('    assert len(titles) == 1, (\n', '    assert len(titles) == before + 1, (\n'),
+])
+def test_a_count_of_its_own_records_or_against_a_count_read_first_is_left_alone(tmp_path, change):
+    assert _named(tmp_path, MARKER_ONLY.replace(*change)) == []

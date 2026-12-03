@@ -2839,10 +2839,12 @@ def _the_fit_shown(fit: Any) -> RunFit | None:
 
 def _the_verdict(record: Any, state: Any = None) -> dict[str, Any]:
     """A completed run's verdict and its scope cuts (LR.21); a failed run stopped at its whole-run budget is
-    `not_deliverable_budget` (launch plan L3); empty for any other run."""
+    `not_deliverable_budget` (launch plan L3) - not one a person resumed past that stop and that failed later for another
+    reason; empty for any other run."""
     from app import completion_verdict
+    from app.graph import run_fit
 
-    if getattr(record, "status", "") == "failed" and hasattr(state, "get") and state.get("run_budget_stop"):
+    if getattr(record, "status", "") == "failed" and run_fit.the_budget_stopped_it(state):
         return {"verdict": completion_verdict.NOT_DELIVERABLE_BUDGET, "scope_cuts": []}
     if getattr(record, "status", "") != "completed":
         return {"verdict": "", "scope_cuts": []}

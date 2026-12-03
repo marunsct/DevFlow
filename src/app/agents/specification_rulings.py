@@ -101,9 +101,20 @@ def _the_specification(specification: Any, root: str | Path) -> str:
     return text[:_MOST_SPECIFICATION_CHARS]
 
 
+def _askable(findings: list[str]) -> dict[int, str]:
+    """The open findings the call can rule on, by their number among all of them.
+
+    Not the harness's own finding that contract lines follow none of the forms (LF.2030): measured on one run, the call
+    spent all five of its rulings on it, one per line, all rejected, and the two contradictions after it got none.
+    """
+    from app.acceptance.interface_contract import is_a_form_finding
+
+    return {n: finding for n, finding in enumerate(findings, start=1) if not is_a_form_finding(finding)}
+
+
 def the_request(findings: list[str], specification: str, brief: str, setup: Sequence[str] = ()) -> str:
     """What the one call is asked."""
-    numbered = "\n".join(f"{n}. {finding[:_MOST_FINDING_CHARS]}" for n, finding in enumerate(findings, start=1))
+    numbered = "\n".join(f"{n}. {finding[:_MOST_FINDING_CHARS]}" for n, finding in _askable(findings).items())
     # Measured on one run: the review called the setup's own start command impossible, and the call, told nothing of
     # the setup, ruled for another tool. Only its quotes, taken from the finding, stopped the ruling.
     the_setup = (
@@ -206,6 +217,7 @@ def verified(answer: Rulings, specification: str, findings: list[str], brief: st
     the second in the brief: a departure from the brief, and the brief's words stand whatever the ruling says.
     """
     text, said = _plain(specification), _plain(brief)
+    open_ = _askable(findings)
     kept: list[Ruling] = []
     seen: set[frozenset[str]] = set()
     for ruling in answer.rulings[:MOST_RULINGS]:
@@ -217,7 +229,7 @@ def verified(answer: Rulings, specification: str, findings: list[str], brief: st
         if from_the_brief:
             ruling = ruling.model_copy(update={"stands": "second", "from_the_brief": True})
         problem = (
-            "it names no open finding" if not 1 <= ruling.finding <= len(findings)
+            "it names no open finding" if ruling.finding not in open_
             else "it does not say which statement stands" if ruling.stands.strip().lower() not in ("first", "second")
             else "it gives no reason" if not ruling.why.strip()
             else "a quote is too short or too long to be one statement"
@@ -352,6 +364,8 @@ def settle(state: Any, update: dict[str, Any], model: Any, findings: list[str]) 
     try:
         from app.decisions import record_decision
 
+        if not _askable(findings):
+            return []
         root = state["repository"].root_path
         if _asked(root):
             return []

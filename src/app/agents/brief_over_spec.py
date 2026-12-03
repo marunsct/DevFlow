@@ -38,6 +38,27 @@ QA_RULE = (
     "the test holds the product to that, and leaves out what the specification added.\n"
 )
 
+# LF.2027. Measured on one run, a silent loss: the brief defined a count in plain words, the specification wrote a
+# formula giving one more on ordinary input and examples to match; the first review saw an example and the formula
+# disagree and told the architect to bring the example into line with the formula. The suite copied the examples, and
+# a green suite held a product whose hidden tests of that count failed. The rule above covers additions, not this.
+DEFINED_VALUE_REVIEW_RULE = (
+    "Where the brief defines a value - how it is counted, computed, compared, ordered or formatted - work out from the "
+    "brief's words alone what that value is for each worked example the specification gives, and what each formula it "
+    "states gives. An example or a formula that gives another value redefines the brief, a major finding: say so in "
+    "those words, quote the brief's definition "
+    "and the specification's statement, give the brief's value for the example's own input, and the remediation "
+    "states the value as the brief defines it. Where an example and a formula of the specification disagree, the "
+    "brief decides which is wrong, never the formula: a remediation that brings an example into line with a formula "
+    "the brief does not give carries the error into every test written from it.\n"
+)
+
+DEFINED_VALUE_QA_RULE = (
+    "- Where the brief defines how a value is counted, computed or formatted, a test's expected value is worked out "
+    "from the brief's words for that test's own input, never copied from an example or a formula of the "
+    "specification. Where the two give different values, the brief's value stands.\n"
+)
+
 
 #: Told to every stage that may fill a gap before the specification - the intake, its assumptions and the specialists'
 #: advice. Measured over 30 runs (per-role audit): all four false acceptances came from the brief's wording overridden
@@ -71,17 +92,19 @@ def review_section(brief: str) -> str:
         "Where the brief names a control and says what it does, a step the specification puts between them - a prompt "
         "to confirm, a second control to press, a question to answer first - is such a rule, however usual it is: the "
         "brief's control alone must do what the brief says.\n"
-        "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
+        + DEFINED_VALUE_REVIEW_RULE
+        + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
     )
 
 
 def qa_rule() -> str:
     """The line in QA's rules; "" when off."""
-    return QA_RULE if enabled() else ""
+    return QA_RULE + DEFINED_VALUE_QA_RULE if enabled() else ""
 
 
-__all__ = ["HEADING", "ON_BY_DEFAULT", "QA_RULE", "enabled", "explanation", "qa_rule", "review_section"]
+__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "HEADING", "ON_BY_DEFAULT", "QA_RULE", "enabled",
+           "explanation", "qa_rule", "review_section"]
 
 
 #: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,

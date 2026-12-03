@@ -9,6 +9,8 @@ This module alone writes `.harness/suite-repair.json`, and the suite's repair ch
 - `sent`: each test sent for repair with its code as the repair began (a sibling added later with its own);
 - `sent_on`: what sent each test, when its sender said - the harness's own checks (`ON_THE_CHECKS`), which can be run
   again, or a judgement (`ON_A_JUDGEMENT`: a dispute's ruling, a reviewer's finding), which cannot;
+- `shown`: the tests a dispute sent that the harness itself showed cannot pass as written (a settling check's finding, a
+  measured isolation fault); with those sent on the checks, the only tests a repair may take a check out of (LF.2010);
 - `versions`: version 0 is the lock as measured before the repair; each later one is a measured version of the suite
   - who left it (`writers`, or `put back` by the harness), its digest, the tests run (a skipped test did not run),
   passed and failed, whether the product started, the failing names, and the sent tests it had changed;
@@ -130,6 +132,25 @@ def sent_on_the_checks(repo_root: str | Path) -> set[str]:
     return {str(name) for name, on in (read(repo_root).get("sent_on") or {}).items() if on == ON_THE_CHECKS}
 
 
+def shown(repo_root: str | Path, tests: list[str]) -> None:
+    """Mark `tests`, already sent, as ones the harness itself showed cannot pass as written: a finding of a check that
+    settles a dispute, or a measured isolation fault - though the dispute sent them (LF.2010). Never raises."""
+    try:
+        record = read(repo_root)
+        if not record or not tests:
+            return
+        record["shown"] = sorted({*map(str, record.get("shown") or []), *map(str, tests)})
+        _write(repo_root, record)
+    except Exception as error:  # noqa: BLE001 - unmarked, the test keeps every check it had
+        logger.debug("The tests the harness showed could not be marked: %s", error)
+
+
+def shown_by_the_harness(repo_root: str | Path) -> set[str]:
+    """The tests under repair whose fault the harness itself showed - sent on its checks alone, or marked `shown` - and
+    so may lose a check the repair finds cannot hold; every other test keeps each check it was locked with (LF.2010)."""
+    return sent_on_the_checks(repo_root) | {str(name) for name in read(repo_root).get("shown") or []}
+
+
 def before(repo_root: str | Path) -> dict[str, Any]:
     """What the suite measured before the repair ({"tests", "passed"}); {} when that was never measured."""
     versions = read(repo_root).get("versions") or [{}]
@@ -224,4 +245,5 @@ def closed(repo_root: str | Path) -> None:
 
 
 __all__ = ["BY_A_PUT_BACK", "BY_THE_WRITERS", "FILE", "ON_A_JUDGEMENT", "ON_THE_CHECKS", "VERSIONS_DIR", "before", "best",
-           "closed", "did_not_start", "measured", "opened", "read", "sent", "sent_on_the_checks"]
+           "closed", "did_not_start", "measured", "opened", "read", "sent", "sent_on_the_checks", "shown",
+           "shown_by_the_harness"]

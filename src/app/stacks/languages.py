@@ -192,6 +192,11 @@ class LanguageSupport:
     #: check, a stand-in's expectation, or a test's own failure report - as opposed to an error raised before any
     #: assertion (`app.analysis.unit_failure_side`, PA.15). Each row also matches `_ANY_ASSERTION`.
     assertion_failed: tuple[str, ...] | Gap = Gap("no runner message is read for an assertion in this language")
+    #: Patterns over one line of a test file that make a check - an assertion, an expectation, a test's own failure
+    #: report - in the spellings its test libraries use (`app.acceptance.suite.checks_a_repair_dropped`, LF.2010).
+    #: Measured on one run: a repair of two locked page tests, sent on a ruling alone, deleted the check that the
+    #: shown status changed; a count of half the checks kept let it through, and the hidden tests of that area failed.
+    assertion_lines: tuple[str, ...] | Gap = Gap("no line of a test is read as a check in this language")
     #: Patterns (regular expressions over one line) of where a declaration of a type begins - a type alias, an
     #: interface, a struct, a record, an enum - whose lines to its end (its braces closed, or its indented block) say
     #: what a value may hold and never write a response (`app.analysis.product_quality`, LF.1591). Measured: a
@@ -414,6 +419,38 @@ _PHP_ASSERTION = (
     r"\bdoes not match expected value\b",
     r"\bExpectation failed for method\b",
 )
+
+
+#: LF.2010: a line of a test that makes a check, per language (`LanguageSupport.assertion_lines`).
+_JS_CHECKS = (
+    r"\bexpect(?:\.\w+)?\s*\(",
+    r"\bassert(?:\.\w+)*\s*\(",
+    r"\.should\b",
+    r"\bt\.(?:ok|notOk|is|not|equal|notEqual|deepEqual|same|match|throws\w*|rejects|assert\w*|true|false|like)\s*\(",
+)
+_PYTHON_CHECKS = (
+    r"^\s*assert\b",
+    r"\bself\.assert\w+\s*\(",
+    r"\bpytest\.(?:raises|fail)\s*\(",
+    r"\bexpect\s*\(",
+)
+_GO_CHECKS = (
+    r"\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\s*\(",
+    r"\b(?:assert|require)\.\w+\s*\(",
+    r"\bExpect\s*\(",
+)
+_RUST_CHECKS = (r"\b(?:debug_)?assert(?:_eq|_ne|_matches)?!\s*[(\[{]", r"\bpanic!\s*\(")
+_JVM_CHECKS = (
+    r"\bassert[A-Z]\w*\s*\(",
+    r"\bAssertions\.\w+\s*\(",
+    r"\bverify\s*\(",
+    r"\.andExpect\s*\(",
+    r"\bshould[A-Z]\w*\b",
+    r"\bfail\s*\(",
+)
+_CSHARP_CHECKS = (r"\bAssert\.\w+\s*\(", r"\.Should\w*\s*\(", r"\.Verify\s*\(")
+_RUBY_CHECKS = (r"\bexpect\s*[({]", r"\bis_expected\b", r"\bassert\w*\b", r"\.should\b", r"\b(?:must|wont)_\w+")
+_PHP_CHECKS = (r"(?:->|::)assert\w+\s*\(", r"\bexpect\s*\(", r"(?:->|::)fail\s*\(")
 
 
 #: KG.2: the syntax-tree readings. Definitions only for the languages whose imports `app.analysis.reachability`
@@ -712,6 +749,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
         test_starts=_JS_TEST_STARTS,
         more_than_expected=_JS_MORE_THAN_EXPECTED,
         assertion_failed=_JS_ASSERTION,
+        assertion_lines=_JS_CHECKS,
         fresh_store=_JS_FRESH_STORE,
         setting_read_at_load=_JS_READ_AT_LOAD,
         file_prints=_JS_FILE_PRINTS,
@@ -778,6 +816,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_COUNT_EXPECTED_GOT,
             ),
             assertion_failed=_PYTHON_ASSERTION,
+            assertion_lines=_PYTHON_CHECKS,
             type_declarations=_PYTHON_TYPES,
             text_blocks=(('"""', '"""'), ("'''", "'''")),
             package_markers=("__init__.py", "__main__.py"),
@@ -828,6 +867,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_COUNT_EXPECTED_GOT,
             ),
             assertion_failed=_GO_ASSERTION,
+            assertion_lines=_GO_CHECKS,
             type_declarations=_GO_TYPES,
             fresh_store=(
                 "In Go, each test makes its own folder with `t.TempDir()` and builds its store on it (or sets the "
@@ -878,6 +918,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_COUNT_EXPECTED_GOT,
             ),
             assertion_failed=_RUST_ASSERTION,
+            assertion_lines=_RUST_CHECKS,
             type_declarations=_RUST_TYPES,
             error_values=(r"\b(?:[A-Z]\w*)?Error::[A-Z]\w*",),
             fresh_store=(
@@ -911,6 +952,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             test_starts=_JVM_TEST_STARTS,
             more_than_expected=_JVM_MORE_THAN_EXPECTED,
             assertion_failed=_JVM_ASSERTION,
+            assertion_lines=_JVM_CHECKS,
             type_declarations=_JVM_TYPES,
             fresh_store=_JVM_FRESH_STORE,
             package_markers=("package-info.java", "module-info.java"),
@@ -940,6 +982,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             test_starts=_JVM_TEST_STARTS,
             more_than_expected=_JVM_MORE_THAN_EXPECTED,
             assertion_failed=_JVM_ASSERTION,
+            assertion_lines=_JVM_CHECKS,
             type_declarations=_KOTLIN_TYPES,
             fresh_store=_JVM_FRESH_STORE,
         ),
@@ -992,6 +1035,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_COUNT_EXPECTED_GOT,
             ),
             assertion_failed=_CSHARP_ASSERTION,
+            assertion_lines=_CSHARP_CHECKS,
             type_declarations=_CSHARP_TYPES,
             fresh_store=(
                 "With xUnit, the test class's constructor (run before each test) builds the store on a fresh folder "
@@ -1046,6 +1090,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_COUNT_EXPECTED_GOT,
             ),
             assertion_failed=_RUBY_ASSERTION,
+            assertion_lines=_RUBY_CHECKS,
             type_declarations=Gap("its source declares no types"),
             fresh_store=(
                 "With RSpec or Minitest, `before` (or `setup`) makes a fresh folder with `Dir.mktmpdir` and points the "
@@ -1098,6 +1143,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_COUNT_EXPECTED_GOT,
             ),
             assertion_failed=_PHP_ASSERTION,
+            assertion_lines=_PHP_CHECKS,
             type_declarations=_PHP_TYPES,
             keyed_literal=KeyedLiteral("[", "]", r"""(["'])(?P<key>[A-Za-z_]\w*)\1\s*=>""", keywords=False),
             fresh_store=(

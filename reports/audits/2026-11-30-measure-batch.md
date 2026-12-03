@@ -218,3 +218,7 @@ The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which th
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
 | (none scored) | | | rc-rc2 cancelled 12-03 15:37 JST, 9 minutes in: worker process restart loop (LF.2011); both runs cancelled, to be re-tagged | | |
+
+## RC batch rc-rc3 (tag at 9024714, 12-03 16:23 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

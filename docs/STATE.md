@@ -13,13 +13,13 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 ## Live now
 | | |
 |---|---|
-| Phase | LAUNCH PLAN (`reports/reviews/2026-12-02-launch-plan.md`, accepted 12-02): first users 12-10 / 12-15, medium run stopped until after launch. `rc-rc2` cancelled after 10 min for LF.2011 (worker process restart loop); next: both suites, deploy, tag `rc-rc3`, restart the 42 runs (names start `RC `). |
+| Phase | LAUNCH PLAN (`reports/reviews/2026-12-02-launch-plan.md`, accepted 12-02): first users 12-10 / 12-15, medium run stopped until after launch. `rc-rc3` (9024714) tagged 12-03 16:23 JST; its 42-run batch started 16:24 JST (names start `RC `). `rc-rc1` paused after 6 runs; `rc-rc2` cancelled for LF.2011. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | 974f7bc deployed 12-03 15:23 JST (LF.1997-2010: empty-store tests, proven-unpassable repair, input-validity edges, repairs keep checks). |
+| Harness | 9024714 deployed 12-03 16:22 JST (LF.1997-2011: empty-store tests, unpassable-test repair, input-validity edges, repairs keep checks, worker start-up limit). |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 24,437 passed on 974f7bc (12-03 15:19 JST); deployed 974f7bc; tag `rc-rc2` pushed. |
+| Suites | both green at 24,440 passed on 9024714 (12-03 16:20 JST); deployed 9024714; tag `rc-rc3` pushed. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

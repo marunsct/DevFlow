@@ -253,10 +253,11 @@ class StackPack:
     acceptance_selection: (
         Callable[[Sequence[str], Sequence[str], Sequence[str]], "tuple[str, ...] | None"] | None
     ) = None
-    #: (a suite file's text, the suite's other files' text) -> (line, the test's title, the assertion, the number) where
-    #: a page test asserts an exact number of every item of a list on the page while other tests make records. Read
-    #: only for a suite that runs against one service shared by every test.
-    counts_of_every_listed_record: Callable[[str, str], Sequence[tuple[int, str, str, int]]] | None = None
+    #: (a suite file's text, the suite's other files' text[, {test name: failure} once locked]) -> (line, the test's
+    #: title, the assertion, the number) where a page test asserts an exact number of every item of a list on the page,
+    #: or of every record the page counts, while other tests make records; given failures, only where a failure shows
+    #: other tests' records were counted. Read only for a suite that runs against one service shared by every test.
+    counts_of_every_listed_record: Callable[..., Sequence[tuple[int, str, str, int]]] | None = None
     #: (a suite file's text, the suite's other files' text) -> (line, the test's title, the words) where a page test
     #: opens the page and expects what it shows with no records at all, while other tests make records. Read only for
     #: a suite that runs against one service shared by every test.

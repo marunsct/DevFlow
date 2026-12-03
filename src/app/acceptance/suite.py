@@ -3748,14 +3748,25 @@ def tests_whose_text_found_several_of_their_own_records(repo_root: str | Path, r
         return []
 
 
-def counts_of_every_record_on_a_shared_page(repo_root: str | Path) -> list[str]:
-    """Where a page test asserts an exact number of every item listed on the page, on a suite whose tests share one
-    service and other tests make records. See the pack's `counts_of_every_listed_record`."""
+#: An assertion that the page shows a text, not one that counts what a locator finds.
+_SHOWS_A_TEXT = re.compile(r"\.\s*(?:toBeVisible|toBeAttached|toHaveText|toContainText)\s*\(")
+
+
+def counts_of_every_record_on_a_shared_page(repo_root: str | Path, result: Any = None) -> list[str]:
+    """Where a page test asserts an exact number of every item listed on the page, or of every record the page counts,
+    on a suite whose tests share one service and other tests make records. See the pack's
+    `counts_of_every_listed_record`.
+
+    Until the lock, the shape. Once the suite is locked and measured, a test is named only when it failed and its
+    failure shows other tests' records were counted - more than it expected, or a record another test writes on the
+    page it failed on (LF.2018): a failure that shows neither is the product's to answer for.
+    """
     from app.acceptance.requests import shares_one_service  # noqa: PLC0415 - requests imports this module
 
     found = contract.the_pack(repo_root)
     if found is None or found[0].counts_of_every_listed_record is None or not shares_one_service(repo_root):
         return []
+    failures = _the_failures_measured(repo_root, result) if is_locked(repo_root) else None
     root = Path(repo_root)
     texts: dict[Path, str] = {}
     for path in suite_files(repo_root):
@@ -3766,7 +3777,21 @@ def counts_of_every_record_on_a_shared_page(repo_root: str | Path) -> list[str]:
     problems = []
     for path, text in texts.items():
         others = "\n".join(other for elsewhere, other in texts.items() if elsewhere != path)
-        for line, title, assertion, number in list(found[0].counts_of_every_listed_record(text, others))[:3]:
+        counted = found[0].counts_of_every_listed_record(text, others, failures) if failures is not None else \
+            found[0].counts_of_every_listed_record(text, others)
+        for line, title, assertion, number in list(counted)[:3]:
+            if _SHOWS_A_TEXT.search(assertion):
+                problems.append(
+                    f"`{path.relative_to(root).as_posix()}` line {line}: `{title}` expects the whole page to show "
+                    f"{number} (`{assertion}`), a number of records counted over everything the service holds. The "
+                    "suite runs against one service, started once and never emptied between tests, and other tests "
+                    "save records to it, so the page counts theirs as well and the number is never only this test's, "
+                    "whatever the product does. Read the number the page shows before the test's own change and "
+                    "expect it to move by exactly what the test did (`before + 1`; unchanged after a refused save), "
+                    "or check this test's own records where they are listed. Keep what it checks: only which records "
+                    "it counts changes. This is about the test, not the product."
+                )
+                continue
             problems.append(
                 f"`{path.relative_to(root).as_posix()}` line {line}: `{title}` asserts that the page lists exactly "
                 f"{number} item(s) in all (`{assertion}`), counting every record on the list. The suite runs against "
@@ -5610,8 +5635,9 @@ def tests_that_count_a_list_other_tests_write_to(repo_root: str | Path, result: 
                     f"list at `{route}`, and other tests in the suite write to `{route}` as well. They all share one "
                     "service and its data for the whole run, so that count depends on what ran before it and no "
                     "product can be made to answer it. Keep only the records this test made - give them a value of "
-                    "its own and `.filter` on it - and count those, or compare with a count it read first "
-                    "(`before.length + 1`), or use `toBeGreaterThanOrEqual`."
+                    "its own and `.filter` on it - and count those, or read the list before and after what the test "
+                    "does and compare the two (`after.length` with `before.length + 1`; after a refused write, with "
+                    "`before.length`). Keep what the assertion checks: only which records it counts changes."
                 )
                 break
             # A position in the whole list: what sits at it depends on what ran before, as a count does. Measured on
@@ -5651,10 +5677,16 @@ _A_PYTHON_READ = re.compile(
     r"\b(\w+)\s*=\s*(?:await\s+)?[\w.]+\.get\(\s*(?:[\w.]+\s*\+\s*)?f?[\"'](?:\{[^}\"']*\})?(/[^\"'?{}]*)[\"']\s*"
     r"(?:,\s*(?:timeout|follow_redirects|allow_redirects|verify|stream)\s*=\s*[\w.]+(?:\([^()\n]*\))?\s*)*,?\s*\)"
     r"(?P<json>\.json\(\))?")
-#: `assert len(notes) == 2`, `assert len(resp.json()) == 2`, `assert notes == []`.
+#: `assert len(notes) == 2`, `assert len(resp.json()) == 2`, `assert notes == []`, each with or without the message
+#: pytest shows when it fails (`assert len(codes) == 1, f"got {codes}"`, or `, (` opening one over the next lines).
 _A_PYTHON_EXACT_COUNT = re.compile(
     r"^[ \t]*assert[ \t]+(?:len\((?P<read>[\w.]+(?:\(\))?)\)[ \t]*==[ \t]*(?P<count>\d+)"
-    r"|(?P<empty>[\w.]+(?:\(\))?)[ \t]*==[ \t]*\[\])[ \t]*$", re.M)
+    r"|(?P<empty>[\w.]+(?:\(\))?)[ \t]*==[ \t]*\[\])[ \t]*(?:,[^\n]*)?$", re.M)
+#: One value taken from each record of a list, none left out: `[n["code"] for n in resp.json()]`. A comprehension with
+#: an `if`, or a second `for`, is not one.
+#: A string on one line, quotes kept: `"x"`, `'x'`.
+_PYTHON_STRING = re.compile(r"""(["'])(?:\\.|(?!\1)[^\\\n])*\1""")
+_A_PYTHON_PROJECTION = re.compile(r"\[\s*(?P<each>[^\n]+?)\s+for\s+[\w, ()]+?\s+in\s+(?P<list>[^\n]+?)\s*\]")
 #: pytest's own words for a failed comparison: `assert 3 == 2`.
 _PYTHON_COMPARED = re.compile(r"\bassert (\d+) == (\d+)\b")
 #: `assert notes[0]["id"] == first`, `assert resp.json()[1]["title"] == "b"`: a position counted from the start.
@@ -5695,19 +5727,30 @@ def _python_route_counted(block: str, read: str, at: int) -> str | None:
     """The route a counted list was read from, when the test reads it straight from one; None otherwise.
 
     The name's last binding before the assert decides: `notes = resp.json()` or `notes = client.get(...).json()` is the
-    whole list, and anything bound after it (`notes = [n for n in notes if ...]`, `sorted(...)`) is not.
+    whole list, and anything bound after it (`notes = [n for n in notes if ...]`, `sorted(...)`) is not. One value of
+    every record (`codes = [n["code"] for n in resp.json()]`) is as many as the whole list (measured on one run: a test
+    asserted such a list held only its marker, found eight, and was never named).
     """
     before = block[:at]
     if read.endswith(".json()"):
         response = read.removesuffix(".json()")
     else:
         name = read.removesuffix("()")
+        # Found with what strings hold blanked: a message's "; codes={codes}" is no statement binding `codes`.
         bindings = [b for b in re.finditer(
             rf"(?:^|;)[ \t]*{re.escape(name)}[ \t]*(?::[^=\n;]+)?=(?!=)[ \t]*(?P<value>[^\n;#]*?)[ \t]*(?=[;#\n]|$)",
-            before, re.M) if not b.group("value").endswith(",")]
+            _PYTHON_STRING.sub(lambda s: s.group(0)[0] + " " * (len(s.group(0)) - 2) + s.group(0)[-1], before), re.M)
+            if not before[b.start("value"):b.end("value")].endswith(",")]
         if not bindings:
             return None
-        value = bindings[-1].group("value")
+        value = before[bindings[-1].start("value"):bindings[-1].end("value")]
+        projected = _A_PYTHON_PROJECTION.fullmatch(value)
+        if projected is not None and not re.search(r"\bif\b", value) and len(re.findall(r"\bfor\b", value)) == 1:
+            listed = projected.group("list").strip()
+            if re.fullmatch(r"\w+(?:\.json\(\))?", listed):
+                return _python_route_counted(block, listed, bindings[-1].start())
+            chained = _A_PYTHON_READ.fullmatch(f"{name} = {listed}")
+            return chained.group(2).rstrip("/") or "/" if chained is not None and chained.group("json") else None
         chained = _A_PYTHON_READ.fullmatch(f"{name} = {value}")
         if chained is not None and chained.group("json"):
             return chained.group(2).rstrip("/") or "/"
@@ -5874,7 +5917,9 @@ def python_tests_that_count_a_list_other_tests_write_to(
                 f"`{route}`, and other tests in the suite write to `{route}` as well. They all share one service and "
                 "its data for the whole run, so that count depends on what ran before it and no product can be made to "
                 "answer it. Keep only the records this test made - give them a value of its own and filter on it - "
-                "and count those, or compare with a count it read first (`len(before) + 1`), or assert `>=`."
+                "and count those, or read the list before and after what the test does and compare the two "
+                "(`len(after) == len(before) + 1`; after a refused write, `len(after) == len(before)`). Keep what "
+                "the assertion checks: only which records it counts changes."
             )
             break
         # A position in the whole list, as `tests_that_count_a_list_other_tests_write_to` reads it in JavaScript.
@@ -6844,7 +6889,7 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
              filters_that_also_match_another_of_their_own_records(repo_root)),
         # A line the measured page check above already names is named once.
         *_by(checks, "counts_of_every_record_on_a_shared_page",
-             _not_named_in(counts_of_every_record_on_a_shared_page(repo_root), measured)),
+             _not_named_in(counts_of_every_record_on_a_shared_page(repo_root, result), measured)),
         *_by(checks, "tests_that_wait_for_an_empty_store", tests_that_wait_for_an_empty_store(repo_root, result)),
         *_by(checks, "tests_with_module_system_mismatch", tests_with_module_system_mismatch(repo_root)),
         *_by(checks, "tests_with_unawaited_async_helpers", tests_with_unawaited_async_helpers(repo_root)),

@@ -3389,12 +3389,13 @@ def _actions(code: str) -> list[tuple[str, str, str]]:
     return found
 
 
-def _narrowed_before(body: str, blank: str, at: int) -> bool:
+def _narrowed_before(body: str, blank: str, at: int, empties: re.Pattern[str] = _MAY_EMPTY_THE_LIST) -> bool:
     """Whether what a test does before `at` may leave the list showing less than every record, or empty it: a filter
     or a search typed into or acted on and last left with a value, a page address with a query, a link followed, a
-    control named by a value of the test's own acted on, or anything that empties the list or repeats an action."""
+    control named by a value of the test's own acted on, or anything `empties` finds (by default, anything that empties
+    the list or repeats an action)."""
     before, blank_before = body[:at], blank[:at]
-    if _MAY_EMPTY_THE_LIST.search(blank_before):
+    if empties.search(blank_before):
         return True
     for goto in re.finditer(r"""\bgoto\s*\(""", before):
         closes = _the_closing_paren(before, goto.end())
@@ -3446,10 +3447,174 @@ def _the_counted_locator(body: str, read: str, before: int) -> str | None:
     return counted.group(1) if counted else None
 
 
-def counts_of_every_listed_record(text: str, others: str = "") -> list[tuple[int, str, str, int]]:
+#: What may empty the store before a number the page shows for every record: `_MAY_EMPTY_THE_LIST` without a choice
+#: made in a list (`selectOption`), which on such a page is most often a record's own state being changed.
+_MAY_EMPTY_THE_STORE = re.compile(
+    r"""\b\w*(?:clear|clean|reset|wipe|empty|purge|truncate|removeall|deleteall)\w*\s*\(|"""
+    r"""\b(?:for|while|do)\b|\.\s*(?:forEach|map)\s*\(|\brequest\s*\.\s*delete\s*\(""", re.I)
+#: A text that is a number of records: one whole number of at most two digits, alone or with a few words ("2",
+#: "Finished: 2", "2 books"); a digit inside a word ("AC3", "e2e") is no number of anything.
+_A_NUMBER_OF_RECORDS = re.compile(r"""(?P<words>[^\d\n]{0,24}?)(?<![\w.,])(?P<number>\d{1,2})(?![\w.,])[^\d\n]{0,24}""")
+#: Words that make a number something other than how many records there are: a length, a time, a rating, a limit.
+_NOT_A_NUMBER_OF_RECORDS = re.compile(
+    r"""char|letter|word|line|byte|second|minute|hour|\bdays?\b|week|month|year|star|point|percent|%|px|step|"""
+    r"""\bpage|version|\bof\b|error|attempt|\btr(?:y|ies)\b|\bmax|\bmin\b|least|most|limit|rating|score|\$|€|£""", re.I)
+#: The parts of a locator that find something on the whole page, given whole: no filter, no record's item, row or cell.
+_PAGE_WIDE_STEPS = frozenset({"getByText", "getByTestId", "getByLabel", "getByRole", "locator", "first", "last", "nth"})
+_A_RECORD_S_ROLE = re.compile(r"""\s*(['"`])(?:listitem|row|cell|gridcell|article)\1\s*""")
+_EXACT_ONLY = re.compile(r"""\s*\{\s*exact\s*:\s*(?:true|false)\s*,?\s*\}\s*""")
+
+
+def _a_page_wide_locator(expression: str) -> bool:
+    """Whether `expression` finds one thing on the whole page, not inside a record: from `page`, by texts, labels,
+    roles, test ids and plain selectors given whole, with no filter and no list's item, row or cell on the way."""
+    head = re.match(r"""\s*(?:await\s+)?page\b""", expression)
+    if head is None:
+        return False
+    at = head.end()
+    while expression[at:].strip():
+        step = _A_LOCATOR_STEP.match(expression, at)
+        if step is None or step.group(1) not in _PAGE_WIDE_STEPS:
+            return False
+        closes = _the_closing_paren(expression, step.end())
+        if closes < 0:
+            return False
+        method, given = step.group(1), _the_arguments(expression[step.end():closes])
+        if method not in ("first", "last", "nth"):
+            if not given or not re.fullmatch(_A_WHOLE_STRING, given[0]) or len(given) > 2:
+                return False
+            options = given[1] if len(given) == 2 else ""
+            if method == "getByRole":
+                if _A_RECORD_S_ROLE.fullmatch(given[0]) or (options and not _NAME_OPTIONS_ONLY.fullmatch(options)):
+                    return False
+            elif method == "locator":
+                selector = _the_string(given[0])
+                if options or not _A_PLAIN_SELECTOR.fullmatch(selector) or re.search(r"""(?:^|[\s>+~])(?:li|tr|td)\b""",
+                                                                                      selector):
+                    return False
+            elif options and not _EXACT_ONLY.fullmatch(options):
+                return False
+        at = closes + 1
+    return True
+
+
+def _a_number_of_records(text: str) -> int | None:
+    """The number `text` shows when it reads as how many records there are; None otherwise."""
+    found = _A_NUMBER_OF_RECORDS.fullmatch(text.strip())
+    if found is None or len(re.findall(r"""[^\W\d_]+""", text)) > 3 or _NOT_A_NUMBER_OF_RECORDS.search(text):
+        return None
+    return int(found.group("number"))
+
+
+def _numbers_the_test_gives(body: str) -> set[str]:
+    """Each number written in what a test types or chooses on the page, or sends to the service: a value of its own."""
+    strings = {m.group(1): _the_string(m.group(2)) for m in _A_BOUND_STRING.finditer(body)}
+    given: set[str] = set()
+    for call in re.finditer(r"""\.\s*(?:fill|type|pressSequentially|selectOption)\s*\(|"""
+                            r"""\b(?:request|api|client)\s*\.\s*(?:post|put|patch)\s*\(""", body):
+        closes = _the_closing_paren(body, call.end())
+        arguments = _the_arguments(body[call.end():closes if closes >= 0 else len(body)])
+        if "selectOption" not in call.group(0) and not re.search(r"""fill|type|pressSequentially""", call.group(0)):
+            arguments = arguments[1:]  # A request's first argument is where it goes, not what it sends.
+        for argument in arguments:
+            given.update(re.findall(r"""(?<![\w$.])\d+(?![\w$.])""", strings.get(argument.strip(), argument)))
+    return given
+
+
+def _records_it_may_make(code: str) -> int:
+    """At most how many records `code` makes: each field it types into, and each record it sends."""
+    return len(re.findall(r"""\.\s*(?:fill|type|pressSequentially)\s*\(|"""
+                          r"""\b(?:request|api|client)\s*\.\s*(?:post|put)\s*\(|\bfetch\s*\(""", code))
+
+
+def _a_number_shown_for_every_record(body: str, blank: str, read: str, closes: int, at: int) -> int | None:
+    """The number an assertion expects the whole page to show - the text a page-wide locator is found by, or the text
+    it holds - when it reads as how many records there are and the test made no fewer records itself; None else."""
+    shown = _SHOWN.match(body, closes + 1)
+    if shown is None:
+        return None
+    locator = _the_locator_named(body, read, at) if re.fullmatch(r"""[A-Za-z_$][\w$]*""", read) else read
+    if not locator or not _a_page_wide_locator(locator):
+        return None
+    if shown.group("matcher") in ("toHaveText", "toContainText"):
+        given = re.fullmatch(r"""\s*(""" + _A_WHOLE_STRING + r""")\s*(?:,\s*\{[^{}()]*\}\s*)?""", shown.group("args"))
+        texts = [_the_string(given.group(1))] if given else []
+    else:
+        texts = [_the_string(m.group(1)) for m in re.finditer(
+            r"""\bgetByText\s*\(\s*(""" + _A_WHOLE_STRING + r""")""", locator)]
+    number = _a_number_of_records(texts[-1]) if texts else None
+    if number is None or str(number) in _numbers_the_test_gives(body):
+        return None
+    made = _records_it_may_make(body[:at])
+    # Its own records or fewer: a number the test could only mean as a count of what it made. A bare "0" before the
+    # test made anything may be any page's starting display, and is left to the empty-state check.
+    if number > made or (not made and re.fullmatch(r"""\s*\d+\s*""", texts[-1])):
+        return None
+    if _narrowed_before(body, blank, at, _MAY_EMPTY_THE_STORE) or re.search(r"""\bgoto\s*\(\s*(?!['"]/?['"])""",
+                                                                             body[:at]):
+        return None
+    return number
+
+
+#: An exact value the runner expected and the one it received: `Expected: 0` then `Received: 3`, or as strings.
+_EXPECTED_AND_RECEIVED = re.compile(
+    r"""Expected(?: string| substring| length)?:\s*"?(?P<expected>[^"\n]*)"?[ \t]*\n\s*"""
+    r"""Received(?: string| length)?:\s*"?(?P<received>[^"\n]*)"?""")
+#: A line of what the page showed, as an accessibility snapshot gives it: `- strong [ref=e11]: Title 12`.
+_A_SNAPSHOT_TEXT = re.compile(r"""^[ \t]*- (?!waiting\b|Expect\b)[\w-]+(?: "[^"\n]*")?(?: \[[^\]\n]*\])*:[ \t]*(?P<text>[^\n]+)$""",
+                              re.M)
+_AN_ANSI_COLOUR = re.compile(r"""\x1b\[[0-9;]*m""")
+
+
+def _records_written(code: str) -> list[re.Pattern[str]]:
+    """The texts of records `code` writes: a text with a run-time part (`_texts_the_test_writes`), a text typed into a
+    field, and a text sent as a value to the service - each of at least `LEAST_WRITTEN` characters."""
+    patterns = _texts_the_test_writes(code)
+    strings = {m.group(1): _the_string(m.group(2)) for m in _A_BOUND_STRING.finditer(code)}
+    texts: list[str] = []
+    for typed in re.finditer(r"""\.\s*(?:fill|type|pressSequentially)\s*\(\s*(""" + _A_WHOLE_STRING
+                             + r"""|[A-Za-z_$][\w$]*)\s*[,)]""", code):
+        given = typed.group(1)
+        texts.append(_the_string(given) if given[0] in "'\"`" else strings.get(given, ""))
+    for sent in re.finditer(r"""\b(?:request|api|client)\s*\.\s*(?:post|put|patch)\s*\(""", code):
+        closes = _the_closing_paren(code, sent.end())
+        inside = code[sent.end():closes if closes >= 0 else len(code)]
+        texts += [_the_string(value) for value in re.findall(r""":\s*(""" + _A_WHOLE_STRING + r""")""", inside)]
+    patterns += [re.compile(re.escape(text.strip()), re.I) for text in texts if len(text.strip()) >= LEAST_WRITTEN]
+    return patterns
+
+
+def other_tests_records_in_a_failure(message: str, own: str, others: str) -> bool:
+    """Whether a failed count of every record shows other tests' records were counted: more received than expected
+    (`Expected: 0`, `Received: 3`), or the page - the elements a locator was refused for matching, or what the page
+    showed - holding a record another test writes (`others`) and this one (`own`) does not."""
+    text = _AN_ANSI_COLOUR.sub("", str(message or ""))
+    for compared in _EXPECTED_AND_RECEIVED.finditer(text):
+        expected, received = re.findall(r"""\d+""", compared.group("expected")), re.findall(r"""\d+""", compared.group("received"))
+        if len(expected) == 1 and len(received) == 1 and int(received[0]) > int(expected[0]):
+            return True
+    theirs = _records_written(others)
+    if not theirs:
+        return False
+    shown = [found.group("text") for found in _A_SNAPSHOT_TEXT.finditer(text)]
+    refused = _REFUSED_FOR_SEVERAL.search(text)
+    for listed in _A_LISTED_ELEMENT.finditer(refused.group("listed") if refused else ""):
+        whole = _ITS_OWN_TEXT.match(listed.group("markup").strip())
+        shown += [whole.group(2)] if whole else []
+    mine = _records_written(own)
+    return any(any(p.search(said) for p in theirs) and not any(p.search(said) for p in mine) for said in shown)
+
+
+def counts_of_every_listed_record(text: str, others: str = "",
+                                  failures: dict[str, str] | None = None) -> list[tuple[int, str, str, int]]:
     """(line, the test's title, the assertion, the number) where a page test asserts an exact number of every item of
     a list on the page - `expect(page.getByRole('listitem')).toHaveCount(0)`, or a `.count()` of one compared with
-    `toBe(0)` - while another test of the suite, in `text` or in `others` (the suite's other files), makes records.
+    `toBe(0)` - or a number of records the whole page shows (`expect(page.getByText('1')).toBeVisible()`,
+    `expect(page.getByTestId('done-count')).toHaveText('2')`), while another test of the suite, in `text` or in
+    `others` (the suite's other files), makes records.
+
+    Given `failures` ({test name: its failure} once the suite is locked and measured), only a test whose failure shows
+    other tests' records were counted (`other_tests_records_in_a_failure`) is named.
 
     For a suite that runs against one service started once and never emptied between tests: the list then shows the
     other tests' records as well, and no product can make the number come out. Measured on four full-stack runs:
@@ -3460,6 +3625,13 @@ def counts_of_every_listed_record(text: str, others: str = "") -> list[tuple[int
     address with a query; a file whose hooks may empty the store, or that answers for the service (`route`), signs
     in, makes a context of its own or starts a service of its own; and a list shown in parts of a set size, counted at
     anything but 0.
+
+    A number of records the page shows (LF.2018): measured on one full-stack run, five page tests each made a record
+    or two, set their state, and expected the page-wide "finished" count to show exactly their own number; the page
+    counted every test's records, the locked tests failed, and the sprint was planned again three times over them.
+    Read only from a locator of the whole page (no filter, item, row or cell), at no more than the records the test
+    made itself, and never a number the test typed, chose or sent, a length, time, rating or limit, a bare number
+    before the test made anything, or one read after the test opened any address but the start page.
     """
     code = code_only(text)
     blank = _blanked(code)
@@ -3475,17 +3647,30 @@ def counts_of_every_listed_record(text: str, others: str = "") -> list[tuple[int
             continue
         titled = re.match(r"""test\s*\(\s*(""" + _A_PLAIN_STRING + r""")""", body)
         title = _the_string(titled.group(1)) if titled else ""
+        if failures is not None:
+            fixed = title.split("${", 1)[0].strip()
+            messages = [message for name, message in failures.items() if fixed and fixed in name]
+            if not messages:
+                continue
+            theirs = code_only(others) + "\n" + "\n".join(other for n, (_, other, _) in enumerate(bodies) if n != index)
+            if not any(other_tests_records_in_a_failure(message, body, theirs) for message in messages):
+                continue
         for expect in _AN_EXPECT.finditer(blank_body):
             closes = _the_closing_paren(body, expect.end())
             if closes < 0:
                 continue
             read = body[expect.end():closes].strip()
+            line = code.count("\n", 0, begin + expect.start()) + 1
             counted = _AN_EXACT_COUNT_OF_A_LOCATOR.match(body, closes + 1)
             locator: str | None = read
             if counted is None:
                 counted = _AN_EXACT_NUMBER.match(body, closes + 1)
                 locator = _the_counted_locator(body, read, expect.start()) if counted else None
             if counted is None or locator is None:
+                shown = _a_number_shown_for_every_record(body, blank_body, read, closes, expect.start())
+                if shown is not None:
+                    assertion = body[expect.start():_SHOWN.match(body, closes + 1).end()]
+                    found.append((line, title, " ".join(assertion.split()), shown))
                 continue
             if re.fullmatch(r"""[A-Za-z_$][\w$]*""", locator):
                 locator = _the_locator_named(body, locator, expect.start())
@@ -3494,7 +3679,6 @@ def counts_of_every_listed_record(text: str, others: str = "") -> list[tuple[int
                 continue
             if number and _A_PART_OF_A_LIST.search(body):
                 continue
-            line = code.count("\n", 0, begin + expect.start()) + 1
             found.append((line, title, " ".join(body[expect.start():counted.end()].split()), number))
     return found
 

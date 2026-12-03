@@ -86,9 +86,7 @@ REFUSE_WHAT_IT_CANNOT_USE = (
     "A request the service cannot use - no body, a body that is not JSON, a field of the wrong type, an id that is "
     "not of the kind the route takes or names no record - is refused with a 4xx before anything is read or stored; "
     "such a request never makes the server fail. "
-    "A value's type says which values are not of it: a list or an object where one value is due, a text that is no "
-    "number where a number is due, a calendar date that does not exist (the 31st of April) or a text that is no date "
-    "where a date is due - each is refused as a field of the wrong type, never converted to fit. "
+    "So is a list or an object where one value is due, or a calendar date that does not exist, never converted to fit. "
     "A text field that neither the brief nor the specification says must not be empty is kept when empty: an empty "
     "string there is stored and answered back as sent, never refused - \"required\" means the field is present, not "
     "that it is non-empty. "
@@ -100,10 +98,7 @@ REFUSE_WHAT_IT_CANNOT_USE = (
 #: Measured in one release-candidate batch (LF.2001): a command-line tool reading a spreadsheet's export kept the
 #: file's byte order mark in its first column's name. How a language drops it is its seed row's (`app.plugins.seed`).
 A_TEXT_FILE_S_ENCODING_MARK = (
-    "A text file the product reads - one a person gives it, or one it keeps - may begin with a byte order mark, as "
-    "files saved by spreadsheets and many editors do: the mark records the file's encoding and is not part of its "
-    "text, so it is dropped when the file is read, and the first value read (a first column's name, a first word) is "
-    "the same as in the file without it."
+    "A byte order mark opening a file the product reads is not part of its text: drop it."
 )
 
 

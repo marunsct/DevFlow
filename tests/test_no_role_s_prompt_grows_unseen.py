@@ -21,7 +21,9 @@ CEILINGS = {
     # and "nothing to install" contradicted the testing rule's test-only install.
     # 14,000 since the testing role is told a unit test that stores data starts from an empty store of its own
     # (LF.1316): a store's tests shared one store file, and five tests-only rewrites never gave each its own.
-    "specialist": 14_000,
+    # 14,100 since the backend role is told which values a type rules out and that a byte order mark is not text
+    # (LF.2000-2001): three release-candidate runs each lost an input-validity edge the brief only implied.
+    "specialist": 14_100,
     # 4,450 since the security review is told which of its words are blocking and major, and which is a suggestion
     # (LR.54): the scope rule's "never a blocking or major finding" named no word of its scale, where high gates.
     # 4,800 since a finding names its harm, one that names none is a note about the code, and a finding the sprint
@@ -62,7 +64,9 @@ CEILINGS = {
     # runs passed their locked suite and printed "The 3".
     # 7,000 since each finding is given a severity by what it breaks (TG.2): in thorough delivery a blocking or major
     # one keeps the suite from locking, and the reviewer's findings had no severity to gate on.
-    "acceptance_reviewer": 7_000,
+    # 7,100 since a test of the state with no records makes that state itself (LF.1999): two locked tests expected an
+    # empty store that other tests had filled, and no product could pass them.
+    "acceptance_reviewer": 7_100,
 }
 # 4,300 for the same read-only wording (LF.967).
 OTHERWISE = 4_300

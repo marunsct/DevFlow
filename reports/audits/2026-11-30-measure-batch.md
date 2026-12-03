@@ -236,3 +236,6 @@ product files. Same run: the byte-order-mark probe ran on both command lines (`.
 RC fullstack-bookmarks 1 (run-0ae4318a), scored 19:37 JST. `tests/main.test.js › shows HTML-like title text as plain text` fails and ships failing while the locked
 suite passes in full and the product passes every hidden test; the release did not mark it skipped (LF.1981-1996) and the verdict is not_deliverable.
 `rc status` counts a false alarm against the family.
+
+Fix built, not merged or deployed: branch `worktree-agent-af2886a3c3d54a708`, commit 09b9c818 (LF.2012-2013; targeted tests only). Cause of the false alarm:
+Node's test report names the file as the sandbox sees it (`/workspace/...`), the release step looked for it under the worker's path, found nothing and set nothing aside.

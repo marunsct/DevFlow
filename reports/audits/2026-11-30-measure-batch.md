@@ -261,3 +261,6 @@ LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `meas
 RC shortlinks-api 1 (run-c56cf904), read 12-04 02:55 JST from `test-results/acceptance.xml`: a "nothing is stored when refused" test asserts
 "Expected exactly one link (the marker)" and finds 8 made by other tests (fault class 1; the shared-count checks did not catch it). The same file also shows
 a likely product fault (a 3-character code accepted where the test expects a refusal), whose record then fails a shape test over the whole list.
+
+Fix built, not merged or deployed: branch `worktree-agent-a2a8cf2d8a53a47b2`, 03007e60 (LF.2018-2020; carries LF.2012-2017; targeted and neighbouring tests
+passed, full suites not run).

@@ -385,6 +385,9 @@ def _passes_once_set_aside(root: Path, project: str, argv: list[str], folder: st
     aside = unit_test_quarantine.set_aside_failing_at_release(
         root, {str(k): str(v) for k, v in outcomes.items()}, ci.unit_failure_messages_in_the_pack_s_report(root),
         run_again, project)
+    if aside is None:
+        # What the run set aside but left in its file, the step still runs and fails on: not claimed set aside.
+        unit_test_quarantine.not_set_aside_after_all(root, [str(k) for k, v in outcomes.items() if v == "failed"])
     return aside is not None
 
 

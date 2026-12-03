@@ -212,3 +212,8 @@ Filed from the same work, not fixed: (1) a page test reading a store-wide count 
 repair removed the badge assertions from two AC-1 tests after judgement-only rulings, which weakened the suite.
 | RC fullstack-bookmarks-py 1 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | ~215 | locked suite 19/0; the first clean rc-rc1 run. Scored 14:07 JST; rc-rc1 paused by the owner. |
 | RC notes-api 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~80 | locked suite 18/0; mutation: one change unnoticed. The last rc-rc1 run. |
+
+## RC batch rc-rc2 (tag at 974f7bc, 12-03 15:25 JST)
+The first two starts (run-05a7b8ac, run-4058b18b) were named `RC2 ...`, which the report does not count; cancelled after about a minute and restarted.
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

@@ -25,7 +25,7 @@ import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from langchain_core.runnables import RunnableConfig
 
@@ -1167,6 +1167,11 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     suite.rename_files_the_runner_skips(root)
     # So is a read of `request.baseURL`, left through three rounds although each named the corrected line.
     suite.correct_reads_of_the_fixture_s_baseurl(root)
+    # At the review's limit, a repaired test left making fewer checks than it was locked with - the harness never having
+    # shown one cannot hold - goes back as locked rather than locked weaker: no round is left to send it back (LF.2010).
+    if rounds >= MAX_ACCEPTANCE_ROUNDS and (kept_whole := suite.put_back_tests_that_dropped_checks(root)):
+        logger.warning("At the review's limit, put back %d repaired test(s) that dropped checks: %s", len(kept_whole),
+                       ", ".join(kept_whole[:8]))
     # A repair changes only the tests it was sent for: any other it rewrote goes back as the review approved it.
     problems, result, worse = _the_repair_measured(root)
     problems = [*put_back_earlier, *problems]
@@ -1188,6 +1193,9 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     # later change that leaves it worse puts back (measured on one run: the harness's own rewrite of six tests was
     # lost to the lock that way, and the six went back for repair again).
     suite.keep_the_best_of_the_repair(root, result, put_back=bool(worse))
+    # A repair may correct a check, not drop one the harness never showed cannot hold (LF.2010). It says what the writers
+    # did, not what a check suspects, so it is never held back as a repeat; with it open the suite is never locked unread.
+    problems.extend(suite.repairs_that_dropped_checks(root))
     if not result.ran:
         problems.append(
             f"The suite does not run: {result.problem}.\n{result.output[-1500:]}".strip()
@@ -3254,13 +3262,16 @@ def _rewritten_in_one_call_each(state: Any, broken: list[str], model: Any) -> bo
 
 
 def reopen_the_suite_for(
-    state: Any, broken: list[str], return_to: str = "test_and_triage", *, reclassifying: bool = False, model: Any = None, causes: int | None = None) -> dict[str, Any] | None:
+    state: Any, broken: list[str], return_to: str = "test_and_triage", *, reclassifying: bool = False, model: Any = None,
+    causes: int | None = None, proven: Sequence[str] = ()) -> dict[str, Any] | None:
     """Send tests that can never pass back to QA, then back to `return_to`; None when spent.
 
     `reclassifying` marks the reopen a dispute's - a judgement about what the
     product is checked against, counted against the run's reclassification cap
     and named in its release gaps - rather than a repair the harness's own
-    checks sent for (Initiative J.2).
+    checks sent for (Initiative J.2). `proven` are the items of `broken` a dispute
+    sent that the harness itself showed cannot pass: their repair, like one sent on
+    the checks, may take out a check that cannot hold (LF.2010).
     """
     from app.acceptance.junit import tags_in
     from app.graph.workflow import _handing_on
@@ -3285,6 +3296,8 @@ def reopen_the_suite_for(
         # What sent them: a check's finding can be run again when the repair comes back, a dispute's ruling cannot.
         _suite.repairing(state["repository"].root_path, [name for item in broken for name in _which_tests(state, item)],
                          on=suite_repair.ON_A_JUDGEMENT if reclassifying else suite_repair.ON_THE_CHECKS)
+        suite_repair.shown(state["repository"].root_path,
+                           [name for item in proven if item in broken for name in _which_tests(state, item)])
     except Exception as error:  # noqa: BLE001 - the repair goes on without its guard
         degraded("guard.tests_under_repair", error)
     before = state.get("suite_reclassified_causes")

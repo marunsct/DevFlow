@@ -872,6 +872,135 @@ def put_back_tests_the_repair_was_not_sent_for(repo_root: str | Path) -> list[st
         return []
 
 
+#: A comment line, as the languages of the packs write one (a Rust or PHP attribute, `#[...]`, is not): a check
+#: commented out makes none.
+_A_COMMENT_LINE = re.compile(r"^\s*(?://|#(?!\[)|/\*|\*)")
+
+
+def _checks_in(path: str, block: str) -> list[str]:
+    """Each line of a test's text that makes a check, spacing evened, read in its file's language
+    (`LanguageSupport.assertion_lines`); in a language no row reads, by the spellings most runners share."""
+    from app.analysis.stand_in_tests import row_for
+    from app.stacks.languages import Gap
+
+    row = row_for(path)
+    patterns = ([re.compile(pattern) for pattern in row.assertion_lines]
+                if row is not None and not isinstance(row.assertion_lines, Gap) else [_ASSERTS])
+    return [" ".join(line.split()) for line in block.splitlines()
+            if not _A_COMMENT_LINE.match(line) and any(pattern.search(line) for pattern in patterns)]
+
+
+def checks_a_repair_dropped(path: str, locked: str, repaired: str) -> list[str]:
+    """The checks a repair of one test in the file `path` took out, as the locked test wrote them; [] when the repaired
+    test makes no fewer checks than it was locked with.
+
+    A check rewritten is a check corrected, not taken out: only a test left making fewer checks has dropped any, and
+    then every check of the locked test no longer in it is named (LF.2010).
+    """
+    before, after = _checks_in(path, locked), _checks_in(path, repaired)
+    if len(after) >= len(before):
+        return []
+    left, gone = list(after), []
+    for line in before:
+        if line in left:
+            left.remove(line)
+        else:
+            gone.append(line)
+    return gone
+
+
+def _same_test(title: str, name: str) -> bool:
+    return bool(title) and bool(name) and (title == name or title in name or name in title)
+
+
+def _tests_by_name(path: str, text: str) -> dict[str, str]:
+    """{name: its text, to where the next test begins} for each test of a suite file, read in its language."""
+    from app.analysis.shared_store_tests import tests_in
+
+    found: dict[str, str] = {}
+    for test in tests_in(path, text):
+        found.setdefault(test.name, text[test.start:test.end])
+    return found
+
+
+def _repaired_tests_that_dropped_checks(repo_root: str | Path) -> list[tuple[str, str, str, str, list[str]]]:
+    """(file, test, its text as locked, its text now, the checks dropped) for each test under repair that makes fewer
+    checks than it was locked with, where the harness never showed its fault itself (`suite_repair.shown_by_the_harness`).
+    """
+    from app.acceptance import suite_repair
+
+    state = _state(repo_root)
+    under_repair = [str(name) for name in state.get("repairing") or []]
+    if "lock" in state or not under_repair:
+        return []
+    shown = suite_repair.shown_by_the_harness(repo_root)
+    root = Path(repo_root)
+    locked = _the_files_of(root / SNAPSHOT_DIR)
+    found = []
+    for path in suite_files(repo_root):
+        relative = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if relative not in locked or text == locked[relative]:
+            continue
+        before, after = _tests_by_name(relative, locked[relative]), _tests_by_name(relative, text)
+        for title, block in after.items():
+            if title not in before or block == before[title]:
+                continue
+            if not any(_same_test(title, name) for name in under_repair) or any(_same_test(title, name) for name in shown):
+                continue
+            gone = checks_a_repair_dropped(relative, before[title], block)
+            if gone:
+                found.append((relative, title, before[title], block, gone))
+    return found
+
+
+def repairs_that_dropped_checks(repo_root: str | Path) -> list[str]:
+    """A finding for each test under repair left making fewer checks than it was locked with, the harness never having
+    shown that any of them cannot hold; [] when none. Never raises.
+
+    Measured on one run: a dispute ruled two locked page tests wrong because the brief did not say the shown status
+    changes at once - its judgement alone - and their repair deleted the check that the status shown changed. Each kept
+    three of four checks, over the half the re-lock asked for, so the suite was locked again unread, and the product
+    then failed the hidden tests of that very behaviour. A ruling may have what is wrong in a check corrected; what the
+    test proves about its criterion stays unless the harness itself showed a check cannot hold.
+    """
+    try:
+        return [
+            f"`{relative}`: the repair of `{title}` left it making {len(_checks_in(relative, now))} check(s) where it was "
+            f"locked with {len(_checks_in(relative, locked))}. No longer in it: "
+            + "; ".join(f"`{line[:200]}`" for line in gone[:4])
+            + ". What a locked test checks is what it proves about its criterion, and nothing the harness measured "
+            "shows that these cannot hold for a product that meets it: a ruling that the test is wrong is a judgement, "
+            "not that proof. Keep each of them, correcting what is wrong in it - check the same outcome in a way every "
+            "product that meets the criterion passes (a looser locator or wording, a wait for the change to show, the "
+            "outcome read where the criterion says it is seen). Take a check out only where the harness itself has "
+            "shown it cannot hold. This is about the test, not the product."
+            for relative, title, locked, now, gone in _repaired_tests_that_dropped_checks(repo_root)
+        ]
+    except Exception:  # noqa: BLE001 - the review reads the suite as it is
+        return []
+
+
+def put_back_tests_that_dropped_checks(repo_root: str | Path) -> list[str]:
+    """Each test `repairs_that_dropped_checks` names, put back as it was locked; the titles. Never raises.
+
+    At the review's limit the finding can no longer go back to the writers, and a test locked weaker than it was is the
+    loss this guards against: it stays as locked, as a ruling past the dispute's cap does (LF.2010).
+    """
+    try:
+        root = Path(repo_root)
+        put_back = []
+        for relative, title, locked, now, _ in _repaired_tests_that_dropped_checks(repo_root):
+            path = root / relative
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if text.count(now) == 1:
+                path.write_text(text.replace(now, locked, 1), encoding="utf-8")
+                put_back.append(title)
+        return put_back
+    except Exception:  # noqa: BLE001 - the review reads the suite as it is
+        return []
+
+
 def is_as_last_locked(repo_root: str | Path) -> bool:
     """Whether the suite's files are exactly those of its last lock; False with no lock kept. Never raises."""
     try:

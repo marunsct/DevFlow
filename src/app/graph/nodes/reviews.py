@@ -640,7 +640,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         logger.warning("The QA lead / harness identifies %d locked test(s)/missing criteria cannot pass; reopening the suite", len(to_repair))
         reopened = reopen_the_suite_for(
             state, to_repair, return_to=returns_to or SPRINT_REPLAN, reclassifying=True, model=ctx.judgement_model,
-            causes=causes + len(missing),
+            causes=causes + len(missing), proven=proven,
         )
         if reopened is not None:
             _the_outcome(True)

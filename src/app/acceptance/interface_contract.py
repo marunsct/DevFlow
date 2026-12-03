@@ -72,6 +72,10 @@ _COMMAND = re.compile(_CRITERION + r"\s+command\s+(.+?)\s*->\s*exit\s+(\d+)\s*$"
 #: `-> prints JSON counts and exits 0`. The printed text is checked; words are kept as the line's note.
 _COMMAND_WITH_OUTPUT = re.compile(
     _CRITERION + r"\s+command\s+(.+?)\s*->\s*(?:stdout\s+(['\"])(.*?)\3|(\w[^'\"]*?))\s+(?:and\s+)?exits?\s+(\d+)\s*$")
+#: The same with the exit code first: `-> exit 0 stdout 'words: 2'` (LF.2029). Measured on one run: all seven command
+#: lines were written so, none was read, and the release checked none of them.
+_COMMAND_EXIT_THEN_OUTPUT = re.compile(
+    _CRITERION + r"\s+command\s+(.+?)\s*->\s*exits?\s+(\d+)\s*,?\s+(?:and\s+)?stdout\s+(['\"])(.*?)\4\s*$")
 
 #: A page line in none of the forms, read by its quoted name and the role word before it (`_lenient_page`).
 _A_PAGE_LINE = re.compile(_CRITERION + r"\s+page\s+(?:(/\S*)\s+)?(.*?)\"([^\"]+)\"(.*)$")
@@ -685,6 +689,8 @@ def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
         elif match := _COMMAND_WITH_OUTPUT.match(line):
             checks.append(Check(match[1], "command", line, command=match[2], exit_code=int(match[6]),
                                 stdout=match[4] or "", note=(match[5] or "").strip()))
+        elif match := _COMMAND_EXIT_THEN_OUTPUT.match(line):
+            checks.append(Check(match[1], "command", line, command=match[2], exit_code=int(match[3]), stdout=match[5]))
         elif several := _several_controls(line):
             checks.extend(several)
         elif (lenient := _lenient_page(line)) is not None:
@@ -1755,6 +1761,11 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         # role may run it, since the sandbox decides on the argv given.
         if run_as and argv and argv[0] in names:
             argv = [*run_as, *argv[1:]]
+        # A lone `-` reads standard input, and the release gives a command none: what it prints then is not the line's
+        # case (LF.2029 - such lines, read once their exit code may come first, would otherwise fail a right product).
+        if check.stdout and "-" in argv[1:]:
+            unchecked.append(f"{check.line} (it reads standard input, which the release gives a command none of)")
+            continue
         outcome = runner(argv, "test", project) or {}
         if outcome.get("error") and "returncode" not in outcome:
             unchecked.append(f"{check.line} ({str(outcome['error'])[:120]})")
@@ -2636,6 +2647,18 @@ def commands_that_differ_only_in_order(text: str) -> list[tuple[str, str]]:
 
 #: A line written in the call form, read or not: `AC-7 call storage.loadTasks(): Task[]`.
 _WRITTEN_AS_A_CALL = re.compile(r"^\W*(?:AC|CR)-\d+\S*\s+call\s", re.I)
+
+
+#: The openings of what `unread_lines_finding` says: a finding about the form of contract lines, which no statement of
+#: the specification contradicts (LF.2030).
+_A_FORM_FINDING = re.compile(
+    r"\bline\(s\) of the interface contract (?:follow none of its forms|are calls of the product's own code)"
+    r"|\bpage line\(s\) name a control by a word that is no ARIA role")
+
+
+def is_a_form_finding(text: str) -> bool:
+    """Whether a finding is the harness's own about contract lines nothing can check (`unread_lines_finding`)."""
+    return _A_FORM_FINDING.search(str(text or "")) is not None
 
 
 def unread_lines_finding(lines: list[str] | tuple[str, ...], *, library: bool = False) -> str:

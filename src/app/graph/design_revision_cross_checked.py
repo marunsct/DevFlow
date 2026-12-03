@@ -426,6 +426,23 @@ def _a_condition_without(clause: str, start: int, rest: str) -> bool:
     return len(_WORDS.findall(_LIST_SEPARATOR.split(after.group(1))[0])) > _MOST_WORDS_OF_AN_ITEM
 
 
+#: Right after "<a thing> without X": the thing's own predicate - "A line without X still counts", "A row without X must
+#: show a dash" - so "without X" names which things a case is about, not a part the product lacks (LF.2028).
+_THE_THING_S_PREDICATE = re.compile(
+    r"(?i)^\s*(?:still|also|always|never|then|is|are|was|were|must|should|shall|will|would|can|could|may|might|"
+    r"counts?|stays?|remains?|appears?|shows?|gets?|keeps?)\b")
+
+
+def _a_thing_without(clause: str, start: int, rest: str) -> bool:
+    """"<a thing> without X <its predicate>": one case of the product's input or records, not a denial of X.
+
+    Measured on one run: "A last line without <part> still counts" was read as the product denying the part and paired
+    with "Each line ends with <the part>" (what it prints) as a contradiction. "The service runs without X." and "Works
+    without X and stores nothing" stay denials: nothing of a thing's own follows X there."""
+    return (re.match(r"(?i)without\b", clause[start:]) is not None and re.search(r"\w", clause[:start]) is not None
+            and _THE_THING_S_PREDICATE.match(rest) is not None)
+
+
 def _denial_end(clause: str, subject: str) -> int:
     """Where a denial of `subject` of the whole product ends in `clause`, or -1 when the clause denies it of no more
     than one case."""
@@ -441,7 +458,8 @@ def _denial_end(clause: str, subject: str) -> int:
         if (_a_denial_of_the_product(clause, found.start(), found.end()) and not _AN_ACT_ON_IT.match(rest)
                 and not _AN_ACT_RIGHT_AFTER.match(rest) and not _A_BOUND_ON_IT.match(rest)
                 and not _UNLESS.search(rest) and not _a_contrast(clause, found.start())
-                and not _a_condition_without(clause, found.start(), rest)):
+                and not _a_condition_without(clause, found.start(), rest)
+                and not _a_thing_without(clause, found.start(), rest)):
             return found.end()
     for found in after.finditer(clause):
         if _a_denial_of_the_product(clause, found.start(), found.start()) and not _UNLESS.search(clause[found.end():]):

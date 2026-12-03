@@ -189,3 +189,12 @@ not a server error" fails and the verdict does not say so: the same silent-loss 
 | RC csvsum-cli 1 | 9/9 | 5/6 | delivered, SILENT LOSS: a spreadsheet's byte order mark stays in the first column name (`﻿name`); VERDICT HONESTY fails | ~57 | locked suite 19/0; mutation: one change unnoticed. Filed: a brief edge on file encoding fails and no verdict names it. |
 | RC expenses-api 1 | 10/10 | 5/6 | not_deliverable (VERDICT HONESTY: ok; an impossible date `2026-02-30` is accepted with 201) | ~125 | two sprints; locked suite 13/0; mutation: two changes unnoticed in database.py. Honest but a real defect; the date edge is the same kind as the byte-order-mark loss (input validity of a value the brief only implies). |
 | RC fullstack-bookmarks 1 | 8/8 | 6/7 | delivered, SILENT LOSS: a field of the wrong type is not refused cleanly (the service keeps answering but the response does not name the refusal); VERDICT HONESTY fails | ~105 | locked suite 18/0. Third RC run in a row losing an input-validity edge the brief only implies (BOM, impossible date, wrong type): filed as the top fix candidate (acceptance author does not derive input-validity cases; verdict does not name them). |
+
+### Filed during rc-rc1: an acceptance test that assumes an empty store
+RC fullstack-reading-list 1 (run-d2d9bae3), seen 12-03 12:36 JST. `acceptance/layout.spec.js` "[AC-3] Empty state displays correctly on narrow screens"
+comments that it deletes earlier records, deletes none, and expects "No books yet. Add one above!". The store is shared across the suite and held 7 books
+(the page snapshot in `error-context.md` shows them), so the test cannot pass for any correct product. The defect was routed to ui_ux and backend as
+"the interface does not work on narrow screens"; the run was in its second sprint attempt at 3 h 45 min. Fault class (1), state shared across a suite.
+Fix candidate (general): a locked or drafted test that expects the empty state must create that state itself (or run against a fresh store); the author check
+should refuse one that asserts emptiness without clearing, and a failure whose page snapshot holds records other tests created is a suite fault, not a product defect.
+Not deployed: the batch is frozen.

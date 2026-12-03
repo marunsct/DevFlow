@@ -256,3 +256,8 @@ RC fullstack-reading-list 1 (run-5448f7dd): 345 active minutes at 12-04 01:25 JS
 Correction (12-04 01:30 JST): that run's fit is amber (360 minutes, not green 240), so at 345 minutes it was still inside its budget. The fault itself is real:
 the budget is read only before a new sprint. Fix built, not merged or deployed: branch `worktree-agent-aee57d2bf5f23ea88`, d12a50a9 (LF.2016-2017, includes
 LF.2012-2015; neighbouring tests passed, full suites not run). Also filed: `measures_of` counts no criteria in a brief that states them in prose.
+
+### Filed during rc-rc3: an interface test expecting its marker to be the only record on a shared service
+RC shortlinks-api 1 (run-c56cf904), read 12-04 02:55 JST from `test-results/acceptance.xml`: a "nothing is stored when refused" test asserts
+"Expected exactly one link (the marker)" and finds 8 made by other tests (fault class 1; the shared-count checks did not catch it). The same file also shows
+a likely product fault (a 3-character code accepted where the test expects a refusal), whose record then fails a shape test over the whole list.

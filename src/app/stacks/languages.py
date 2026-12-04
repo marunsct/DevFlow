@@ -140,6 +140,11 @@ class LanguageSupport:
     #: The reader of `app.analysis.resolved_packages` that lists what an install resolved (its lock file, the restore's
     #: assets or the installed packages) with the runtime each needs, for the toolchain-fit check (HK.2).
     resolved: str | Gap = Gap("no reader lists what its install resolved")
+    #: The writer of `app.stacks.measured_versions` that makes the product's own install take the versions the tests
+    #: ran with, where its install would otherwise resolve them afresh (LF.2074). A gap where its installer writes the
+    #: lock file the product ships (`lockfiles`) or its manifests name exact versions.
+    measured_versions: str | Gap = Gap("its installer writes the lock file the product ships, or its manifest names "
+                                       "the exact versions it installs")
     #: Patterns (regular expressions over a test file's text) of a stand-in the test puts in place of a component - a
     #: mock, stub, fake or patched name - each with a group naming what it replaces (`name`, or a second spelling's
     #: own group) and an optional group `attr`, the member replaced on it (`app.analysis.stand_in_tests`, LF.1312).
@@ -789,6 +794,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             development_server="python",
             package_cache=Gap(_INSTALLS_INTO_THE_PROJECT),
             resolved="python",
+            measured_versions="requirements",
             development_only="python",
             stand_ins=(
                 r"\bpatch\(\s*['\"](?P<name>[\w.]+)['\"]",

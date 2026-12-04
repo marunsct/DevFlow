@@ -93,6 +93,8 @@ class ReleaseFiles:
     #: True only when no pack covers the product: it was never promised release
     #: files, and its support tier says so already (Initiative AG).
     no_pack: bool = False
+    #: The manifests set to the versions the tests ran with, one note each (`measured_versions`, LF.2074).
+    pinned: list[str] = field(default_factory=list)
 
     @property
     def a_gap(self) -> str:
@@ -103,8 +105,8 @@ class ReleaseFiles:
         if self.missing:
             return self.missing
         if not self.written and not self.kept:
-            return ""
-        parts = []
+            return " ".join(self.pinned)
+        parts = list(self.pinned)
         if self.written:
             parts.append("Release files added from the stack pack: " + ", ".join(self.written) + ".")
         if self.kept:
@@ -144,10 +146,16 @@ def write(repo_root: str | Path) -> ReleaseFiles:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
             outcome.written.append(relative)
-        if outcome.written:
+        # What every install of the product takes - its README's, its container's, its CI file's - is what the tests
+        # ran with, not whatever its registry publishes later (LF.2074).
+        from app.stacks import measured_versions
+
+        outcome.pinned = measured_versions.pin(root / project if project else root, pack)
+        if outcome.written or outcome.pinned:
             from app.tools.version_control import commit_all
 
-            commit_all(root, f"Release: CI and deployment files from the {pack.title} pack")
+            commit_all(root, f"Release: CI and deployment files from the {pack.title} pack"
+                       + (", and the versions the tests ran with" if outcome.pinned else ""))
     except Exception as error:  # noqa: BLE001 - a release is not held back by its packaging
         logger.warning("Could not add the release files", exc_info=True)
         outcome.missing = (

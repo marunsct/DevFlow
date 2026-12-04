@@ -179,6 +179,19 @@ def is_repository(repo_root: str | Path) -> bool:
     return (Path(repo_root) / ".git").is_dir()
 
 
+def shipped_files(repo_root: str | Path, folder: str = "") -> list[str] | None:
+    """The files git tracks under `folder` (relative to the root, "" for all), as root-relative paths: what a clone of
+    the delivered repository holds once they are committed. None when the root is not a repository or git cannot list
+    it."""
+    root = Path(repo_root)
+    if not is_repository(root):
+        return None
+    listed = _git(root, "ls-files", "-z", "--", folder or ".")
+    if listed is None or listed.returncode != 0:
+        return None
+    return [name for name in listed.stdout.split("\0") if name]
+
+
 def initialise_repository(repo_root: str | Path) -> bool:
     """Make the workspace a git repository with one baseline commit.
 

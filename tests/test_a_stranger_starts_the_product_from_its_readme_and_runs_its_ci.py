@@ -192,10 +192,15 @@ def started_here(monkeypatch):
     monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "in-container")
 
 
+def _no_install(argv, category, where):
+    """A sandbox that runs no install: the start is replayed on what the workspace holds."""
+    return {"error": "no install is run here"}
+
+
 def test_a_readme_start_line_that_raises_on_an_unset_data_folder_fails_as_written(tmp_path, started_here):
     root = _a_service(tmp_path, _HARNESS_README)
 
-    gaps = stranger_replay.what_a_stranger_finds(root)
+    gaps = stranger_replay.what_a_stranger_finds(root, runner=_no_install)
 
     assert len(gaps) == 1, gaps
     assert gaps[0].startswith("At release the stranger replay fails: the README start line fails as written: ")
@@ -207,7 +212,7 @@ def test_a_readme_that_sets_the_data_folder_itself_starts_the_product(tmp_path, 
     readme = "# Notes\n\nStart it:\n\n```sh\nDATA_DIR=./data PORT=8000 sh start.sh\n```\n"
     root = _a_service(tmp_path, readme)
 
-    assert stranger_replay.what_a_stranger_finds(root) == []
+    assert stranger_replay.what_a_stranger_finds(root, runner=_no_install) == []
 
 
 def test_a_service_whose_readme_names_no_start_line_fails(tmp_path, started_here):
@@ -247,6 +252,7 @@ def test_the_release_names_a_failing_stranger_start_as_a_gap_that_blocks(tmp_pat
 
 
 @pytest.mark.parametrize("text", [stranger_replay.STRANGER_REPLAY_FAILS, stranger_replay.README_START_FAILS,
-                                  stranger_replay.NO_START_LINE, stranger_replay.CI_COMMAND_FAILS])
+                                  stranger_replay.NO_START_LINE, stranger_replay.CI_COMMAND_FAILS,
+                                  stranger_replay.FRESH_INSTALL_FAILS, stranger_replay.ON_A_FRESH_INSTALL])
 def test_the_gap_text_uses_none_of_the_banned_words(text):
     assert not _BANNED.search(text)

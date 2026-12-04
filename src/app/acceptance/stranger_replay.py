@@ -13,6 +13,14 @@ Here, once the release files are written:
   README writes out is replaced by that one, so two runs never collide). No `DATA_DIR`, no other variable: a value the
   README does not say how to set is not set. Its health route, else the first route the contract lists, else `/`,
   must answer. A service whose README names no start line fails.
+- **A fresh install (LF.2075).** The start runs in a fresh checkout of what ships - the files git tracks in the
+  project, nothing any install or build put there - after the pack's own install commands (the README's install
+  lines) ran in it, with the network an install has. Measured on a delivered Python service: the start was replayed
+  in the run's own workspace, on the packages installed at the start of the run, and passed; a package the service's
+  framework brings had a new release published six minutes before the release, which every fresh install then took,
+  and every request a user made answered 500. An install that exits non-zero on the fresh checkout is a gap that blocks
+  (a stranger cannot install the product); one the sandbox could not run, or the network stopped
+  (`unmeasured.why`), leaves the start to be replayed in the workspace, as before. The checkout is removed afterwards.
 - **The CI file.** The test steps of the product's CI workflow (`.github/workflows`), as written: the step that is the
   pack's unit test command, or, in a CI file the product wrote itself, each step that names a test. The acceptance
   suite's step is not run again: the release has just run the locked suite with that very command. A unit run of the
@@ -32,14 +40,16 @@ The data either writes into the product's own data folder is removed afterwards,
 run's data (LF.2062): a start with no `DATA_DIR` keeps it under `data` in the project, the kept start file's default.
 
 What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
-make, says nothing. One start and one test run at most (one more after a set-aside, two when it left data behind), no model call. In container mode both run in a command's own
+make, says nothing. The pack's install commands once on the fresh checkout, one start and one test run at most (one more after a set-aside, two when it left data behind), no model call. In container mode both run in a command's own
 container, through the start probe's runner and the suite's own sandbox runner.
 """
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shlex
+import shutil
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -53,6 +63,13 @@ README_START_FAILS = "the README start line fails as written: "
 NO_START_LINE = "the README names no line that starts the product, so a stranger cannot start it"
 #: What follows it when the CI file's test command fails.
 CI_COMMAND_FAILS = "the CI file's test command fails as written: "
+#: What follows it when the product's own install fails on a fresh checkout of what ships.
+FRESH_INSTALL_FAILS = "the product's install fails on a fresh checkout of what ships: "
+#: What a start gap adds when the start ran on a fresh checkout, installed by the product's own install commands.
+ON_A_FRESH_INSTALL = "on a fresh checkout of what ships, installed by its own install commands"
+
+#: Where the fresh checkout is made, from the workspace root: inside it, where the sandbox runs commands. Removed after.
+FRESH_CHECKOUT = ".harness/fresh-checkout"
 
 #: The most of what the product printed that a gap carries.
 MOST_PRINTED = 600
@@ -255,8 +272,82 @@ def _is_started(root: Path, pack: Any) -> bool:
     return start_output.command_for(root) is not None or any(c.kind == "http" for c in the_locked_contract(root))
 
 
-def _the_start(root: Path, project: str, pack: Any, record: dict[str, Any]) -> str:
-    """A gap when the README's start does not start the product; "" when it does or could not be tried."""
+def _checked_out(root: Path, source: Path, target: Path) -> bool:
+    """Copy into `target` what ships of `source`: the files git tracks there, else every file but what an install, a
+    build or the harness put there. Whether anything was copied."""
+    from app.stacks.contract import HARNESS_DIR
+    from app.stacks.languages import GENERATED_BESIDE, NOT_THE_PRODUCT, is_generated
+    from app.tools.version_control import shipped_files
+
+    folder = source.relative_to(root).as_posix() if source != root else ""
+    listed = shipped_files(root, folder)
+    if listed is not None:
+        relative = [Path(name).relative_to(folder) if folder else Path(name) for name in listed]
+    else:
+        relative = []
+        skipped = {*NOT_THE_PRODUCT, HARNESS_DIR}
+        for here, folders, files in os.walk(source):
+            folders[:] = [name for name in folders if name not in skipped
+                          and not (name in GENERATED_BESIDE and is_generated(name, files))]
+            relative += [Path(here, name).relative_to(source) for name in files]
+    copied = 0
+    for name in relative:
+        if name.parts and name.parts[0] == HARNESS_DIR:
+            continue
+        origin = source / name
+        if not origin.is_file():
+            continue
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(origin, destination)
+        copied += 1
+    return copied > 0
+
+
+def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None,
+                     source: Path) -> tuple[Path | None, str]:
+    """(a fresh checkout of what ships of `source`, installed by the pack's own install commands; a gap when an install
+    exits non-zero on it). (None, "") when there is no install to run, or the sandbox or the network did not run one:
+    the start is then replayed in the workspace, as before."""
+    from app.acceptance import unmeasured
+    from app.stacks.scaffold import _exit_code
+
+    install = [list(argv) for argv in pack.commands(project, record.get("package"))["install"]] if pack else []
+    if not install:
+        return None, ""
+    shutil.rmtree(root / FRESH_CHECKOUT, ignore_errors=True)
+    target = root / FRESH_CHECKOUT / (source.name if source != root else "product")
+    if not _checked_out(root, source, target):
+        return None, ""
+    if runner is None:
+        from app.stacks.scaffold import sandbox_runner
+
+        runner = sandbox_runner(root)
+    where = target.relative_to(root).as_posix()
+    for argv in install:
+        outcome = runner(argv, "install", where) or {}
+        if "returncode" not in outcome or unmeasured.why(outcome):
+            logger.info("The fresh install could not be made (%s): the start is replayed in the workspace",
+                        str(outcome.get("error") or unmeasured.why(outcome))[:200])
+            shutil.rmtree(root / FRESH_CHECKOUT, ignore_errors=True)
+            return None, ""
+        code = _exit_code(outcome)
+        if code != 0:
+            said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
+            return target, _gap(f"{FRESH_INSTALL_FAILS}`{shlex.join(argv)[:200]}` exited {code}: {_printed(said)}")
+    return target, ""
+
+
+def _the_start(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None = None) -> str:
+    """A gap when the README's start does not start the product; "" when it does or could not be tried. The fresh
+    checkout it is started in is removed afterwards, whatever happened."""
+    try:
+        return _the_start_in(root, project, pack, record, runner)
+    finally:
+        shutil.rmtree(root / FRESH_CHECKOUT, ignore_errors=True)
+
+
+def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:
     from app.acceptance import start_output, start_probe
     from app.acceptance.interface_contract import the_locked_contract
     from app.stacks import release_docs
@@ -282,7 +373,17 @@ def _the_start(root: Path, project: str, pack: Any, record: dict[str, Any]) -> s
     script = on_this_port(lines, port)
     route, strict = the_route_to_ask(the_locked_contract(root))
     # Where the README is read from: its own folder when it changes folder itself, else the project's.
-    where = readme.parent if any(line.startswith("cd ") for line in lines) else (root / project if project else root)
+    source = root / project if project else root
+    where = readme.parent if any(line.startswith("cd ") for line in lines) else source
+    # On a fresh checkout of what ships, installed by its own install commands, where the start runs in the project's
+    # folder (LF.2075): what a stranger's install resolves today, not what the run installed hours before.
+    fresh = None
+    if where == source or source in where.parents:
+        fresh, failed = _a_fresh_install(root, project, pack, record, runner, source)
+        if failed:
+            return failed
+        if fresh is not None:
+            where = fresh / where.relative_to(source)
     wait = max(5.0, float(timeout_for("start", root)) - 5.0)
     if product_code_runs_in_its_own_container():
         status, output = start_probe._probe_in_its_container(  # noqa: SLF001 - the start probe's runner
@@ -295,7 +396,8 @@ def _the_start(root: Path, project: str, pack: Any, record: dict[str, Any]) -> s
     if answered_well(status, strict):
         return ""
     shown = " && ".join(lines)
-    return _gap(f"{README_START_FAILS}`{shown[:300]}` (only `PORT` set) - {status}. It printed: {_printed(output)}")
+    return _gap(f"{README_START_FAILS}`{shown[:300]}` (only `PORT` set{', ' + ON_A_FRESH_INSTALL if fresh else ''}) - "
+                f"{status}. It printed: {_printed(output)}")
 
 
 def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:
@@ -453,7 +555,7 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
         return gaps
     try:
         if _is_started(root, pack):
-            started = _the_start(root, project, pack, record)
+            started = _the_start(root, project, pack, record, runner)
             if started:
                 gaps.append(started)
     except Exception:  # noqa: BLE001
@@ -474,5 +576,6 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
     return gaps
 
 
-__all__ = ["CI_COMMAND_FAILS", "NO_START_LINE", "README_START_FAILS", "STRANGER_REPLAY_FAILS", "answered_well",
+__all__ = ["CI_COMMAND_FAILS", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "NO_START_LINE", "ON_A_FRESH_INSTALL",
+           "README_START_FAILS", "STRANGER_REPLAY_FAILS", "answered_well",
            "ci_steps", "on_this_port", "the_route_to_ask", "the_start_lines", "the_test_steps", "what_a_stranger_finds"]

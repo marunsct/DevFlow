@@ -122,12 +122,17 @@ def started_here(monkeypatch):
     monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "in-container")
 
 
+def _no_install(argv, category, where):
+    """A sandbox that runs no install: the start is replayed on what the workspace holds."""
+    return {"error": "no install is run here"}
+
+
 def test_a_service_that_refuses_to_start_without_its_data_folder_starts_from_the_readme_through_the_kept_start(
         tmp_path, started_here):
     pack = pack_named("python-http-api")
     _a_released_service(tmp_path, pack.filled_files(pack.files, "notes", "Notes", "notes")["start.sh"])
 
-    gaps = stranger_replay.what_a_stranger_finds(tmp_path)
+    gaps = stranger_replay.what_a_stranger_finds(tmp_path, runner=_no_install)
 
     assert gaps == []
 
@@ -137,7 +142,7 @@ def test_the_data_the_stranger_s_start_wrote_does_not_ship(tmp_path, started_her
         tmp_path, '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexport DATA_DIR="${DATA_DIR:-data}"\n'
                   'mkdir -p "$DATA_DIR"\nexec python3 server.py\n')
 
-    gaps = stranger_replay.what_a_stranger_finds(tmp_path)
+    gaps = stranger_replay.what_a_stranger_finds(tmp_path, runner=_no_install)
 
     assert gaps == []
     assert [p.name for p in (project / "data").rglob("*") if p.is_file()] == []

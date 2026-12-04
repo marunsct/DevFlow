@@ -336,6 +336,7 @@ minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one;
 | RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~47 | wholly on the new server setup; the byte-order-mark edge holds; locked suite 20/0; 6 interface lines unchecked (placeholders); mutation: two changes unnoticed |
 | RC expenses-api 1 | 10/10 | 6/6 | not_deliverable - FALSE ALARM | ~92 | release interface contract: four requests answer 500 (GET /expenses, GET /categories/totals, PUT and DELETE /expenses/{id}) while the locked suite passes 19/0 and every hidden test passes; cause not yet traced |
 | RC web-todo 1 (mixed server setup) | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~180 | the removal lost silently on rc-rc3 now holds; one unit test set aside |
+| RC fullstack-bookmarks 1 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | ~150 | a false alarm on rc-rc3, now delivered; one sprint re-plan with the suite fully green, escalated once; 6 interface lines unchecked; locked suite 19/0 |
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.

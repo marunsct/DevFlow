@@ -332,3 +332,4 @@ show the model follows it.
 Server change during rc-rc4: both runs paused 12-04 10:50 JST, the owner restarted the two llama.cpp servers with `-c 372736 -np 2` (186,368 tokens a slot,
 was 93,184), resumed 10:55. The harness window is now 180,000 (input ceiling 142,000, reply 32,000). web-todo 1 and wordstats-cli 1 ran their first ~13
 minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one; compare with rc-rc3 knowing the context doubled.
+| RC wordstats-cli 1 (mixed server setup) | 8/8 | 6/6 | not_deliverable - FALSE ALARM | ~40 | the silent loss of rc-rc3 is gone; the release ran the contract line `wordstats - (stdin) -> stdout identical to file mode exit 0` with no standard input, got exit 2 and blocked (LF.2029 left only lines that say what they print unchecked) |

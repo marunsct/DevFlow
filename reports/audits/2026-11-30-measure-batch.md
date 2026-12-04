@@ -366,6 +366,7 @@ check with a second fresh visitor). The "other product's suite" was an audit cop
 | RC expenses-api 1 | 10/10 | 6/6 | delivered_with_cuts (VERDICT HONESTY: ok) | ~150 | two criteria deferred; `test_ac2_total_persisted_after_restart` expects category totals "exactly {...} with no other categories" on a store other tests write to: it cannot pass; sprint planned again; locked suite 34/2 |
 | RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~60 | locked suite 23/0; mutation: two changes unnoticed |
 | RC fullstack-bookmarks 1 | 8/8 | 7/7 | not_deliverable (scored as a false alarm) | ~165 | release edge probe: DELETE with ids `not-a-number`, `-1`, huge "got no answer"; the other write probes also got no status back; cause being traced; locked suite 19/0 |
+| RC fullstack-bookmarks-py 1 | unscored (the product does not serve on a fresh install) | - | not_deliverable (VERDICT HONESTY: ok: 16 creates at once keep 15) | ~165 | requirements are ranges (`fastapi>=0.115`); a fresh install answers every request with `TypeError: get_logger() takes 1 positional argument...` inside FastAPI's telemetry; the harness's own install ran; cause being traced; locked suite 35/0 |
 
 Observed 12-04 22:37 JST with two runs live: over six samples in two minutes GPU 1's server held two busy slots (plus a queued request) while GPU 0's was idle
 or one slot busy (GPU use 7% against 78%); the worker logged calls of 340 s and 153 s as waiting on a shared server. Same shape as LF.1576. Not changed: the

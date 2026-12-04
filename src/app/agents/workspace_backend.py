@@ -1512,11 +1512,13 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
             raise
         _SEARCHED.note = ""
         matches = getattr(result, "matches", None)
-        if not matches and not getattr(result, "error", None):
-            result = self._each_alternative(result, *args, **kwargs)
-            matches = getattr(result, "matches", None)
+        # The whole pattern as an expression before its `|` sides as plain text: split first, a plain side that
+        # matched hid a side written as an expression (`create_note|^class `), with no note (LF.2032).
         if not matches and not getattr(result, "error", None):
             result = self._as_an_expression(result, *args, **kwargs)
+            matches = getattr(result, "matches", None)
+        if not matches and not getattr(result, "error", None):
+            result = self._each_alternative(result, *args, **kwargs)
             matches = getattr(result, "matches", None)
         if not matches:
             return result
@@ -1538,9 +1540,11 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
         `editBtn|edit-btn|editing` and `taskList.addEventListener|deleteBtn|editBtn`
         and their like a dozen times, each answered "No matches found".
 
-        Only after the literal search found nothing, so a pattern that really
-        contains `|` still matches itself first; and never for `||`, which is
-        code, not alternation.
+        Only after the literal search, and the whole pattern as a regular
+        expression, found nothing - so a pattern that really contains `|` still
+        matches itself first, and this is left for a pattern that is not a valid
+        expression or whose sides carry spaces round the `|`; never for `||`,
+        which is code, not alternation. The result says it matched by side.
         """
         pattern = kwargs.get("pattern", args[0] if args else None)
         if not isinstance(pattern, str) or "|" not in pattern or "||" in pattern:
@@ -1562,7 +1566,11 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
                 if key not in seen:
                     seen.add(key)
                     found.append(match)
-        return replace(result, matches=found) if found else result
+        if not found:
+            return result
+        _SEARCHED.note = (f"No line holds `{pattern}` as plain text, or matches it as a regular expression; these "
+                          "lines hold one side of its `|` as plain text.")
+        return replace(result, matches=found)
 
     def _as_an_expression(self, result: Any, *args: Any, **kwargs: Any) -> Any:
         """A plain-text miss on a pattern written as a regular expression, matched as one (TR.5, LF.1521).
@@ -1571,9 +1579,11 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
         expression. Measured over 26 runs: 31 of 69 such patterns found nothing (45%), against 15 of 74 plain ones,
         and one architecture review asked `^## ` of its specification seven times, each answered "No matches found".
 
-        Only after the plain-text search (and each side of a `|`) found nothing, so plain text behaves as before.
-        The result says which way it matched (`searched_note`). A pattern that is not a valid expression, such as
-        `a.b(`, stays a plain-text search and the note says so.
+        Only after the plain-text search found nothing, so plain text behaves as before; ahead of each side of a
+        `|` as plain text, so an expression's side is not hidden by a plain side that matched (LF.2032). The result
+        says which way it matched (`searched_note`). A pattern that is not a valid expression, such as `a.b(`, or
+        one that matches an empty string and so every line, such as `x || y`, stays a plain-text search and the
+        note says so.
         """
         pattern = kwargs.get("pattern", args[0] if args else None)
         if not isinstance(pattern, str) or not _AN_EXPRESSION_S_CHARACTERS.search(pattern):
@@ -1584,6 +1594,13 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
             _SEARCHED.note = (
                 f"No line holds `{pattern}` as plain text, and as a regular expression it is not valid ({error}), "
                 "so it was searched as plain text only."
+            )
+            return result
+        if expression.search("") is not None:
+            # `x || y` compiles with an empty side, and an empty match is on every line (LF.2032).
+            _SEARCHED.note = (
+                f"No line holds `{pattern}` as plain text. As a regular expression it matches an empty string, so "
+                "every line, and it was searched as plain text only."
             )
             return result
         path = kwargs.get("path", args[1] if len(args) > 1 else None)

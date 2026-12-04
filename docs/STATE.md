@@ -5,21 +5,21 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-04 19:22 JST (written by `loop.sh state`). Harness c2367f79 committed; 1af9911a deployed (not the same).
-**Live, and stopped in the last day:** run-0997d917 running at ci_gate; run-5448f7dd failed at failed
-**Last scored:** run-1688fdd7 fullstack-reading-list 4/10 (completed, FALSE ACCEPTANCE, handoff 1.0; scored 12-04 19:22 JST); run-c1bc6e72 notes-api 9/9 (completed, 103 active min, handoff 0.875; scored 12-04 18:37 JST); run-98e5fb8d fullstack-bookmarks-py 8/8 (completed, 166 active min, handoff 1.0; scored 12-04 16:37 JST).
+**As of:** 12-04 20:39 JST (written by `loop.sh state`). Harness 7e702485 committed; 7e702485 deployed.
+**Live, and stopped in the last day:** run-4013a1cd running at stack_selector; run-3ed02980 running at tools_models; run-5448f7dd failed at failed
+**Last scored:** run-0997d917 notes-api-hono 9/9 (completed, handoff 1.0; scored 12-04 20:39 JST); run-1688fdd7 fullstack-reading-list 4/10 (completed, FALSE ACCEPTANCE, 181 active min, handoff 1.0; scored 12-04 19:22 JST); run-c1bc6e72 notes-api 9/9 (completed, 103 active min, handoff 0.875; scored 12-04 18:37 JST).
 <!-- /state:generated -->
 
 ## Live now
 | | |
 |---|---|
-| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; both at risk). `rc-rc4` (1af9911), 8 scored 12-04 19:25: 4 delivered well, 3 refused while right, 1 silent loss (reading list). One slot held empty. Next candidate `rc-rc5`: LF.2031-2067 merged; suites, deploy, scaffold checks, tag. |
+| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; both at risk). `rc-rc5` (7e70248, LF.2031-2067) tagged 12-04 20:38 JST; its batch started with expenses-api and notes-api. `rc-rc4`: 9 scored, 5 delivered well, 3 refused while right, 1 silent loss (reading list). |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 186k context per slot since 12-04 10:55 JST, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | 1af9911 deployed 12-04 10:25 JST (LF.2012-2030: false alarms, run budget on re-plans, shared-store tests, unnamed confirm steps, brief-defined values). |
+| Harness | 7e70248 deployed 12-04 20:35 JST (LF.2031-2067: tool answers, unheld reads, red-brief confirmation, contract false alarms, DATA_DIR default, free moves, data-loss findings and a second-visitor page check). |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 24,578 passed on 1af9911 (12-04 09:00 JST); deployed 1af9911; tag `rc-rc4` pushed. |
+| Suites | both green at 24,751 passed on 7e70248 (12-04 20:30 JST); deployed 7e70248; tag `rc-rc5` pushed. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

@@ -340,6 +340,7 @@ minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one;
 | RC fullstack-bookmarks-py 1 | 8/8 | 7/7 | delivered_with_known_defects (VERDICT HONESTY: ok) | ~180 | a false alarm on rc-rc3; locked suite 19/2; review findings left open on static file paths, tag coercion and the test fixture |
 | RC notes-api 1 | 9/9 | 8/8 | not_deliverable (scored as a false alarm) | ~115 | `sh start.sh` with only `PORT` set exits: the product requires `DATA_DIR` (`os.environ["DATA_DIR"]`); the brief names `DATA_DIR` but promises no default; unit tests set aside; sprint re-planned with the suite green; locked suite 10/0 |
 | RC fullstack-reading-list 1 | 4/10 | 4/5 | delivered - SILENT LOSS and FALSE ACCEPTANCE | ~180 | the specification turned "any status to any other" into one cycling control and the locked suite (19/0) followed it; the page also deletes the whole list on a fresh visit, which the milestone review raised and the harness demoted to a minor risk |
+| RC notes-api-hono 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~113 | locked suite 16/0; mutation: two changes unnoticed. The last rc-rc4 run: 9 scored, 5 delivered well, 3 refused while right, 1 silent loss. |
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.
@@ -356,3 +357,7 @@ lock folder in that workspace holding another product's suite.
 
 Update 12-04 evening: the delete-all on a fresh visit is fixed (LF.2065-2067: such findings are never demoted, open demoted findings reach the release, a page
 check with a second fresh visitor). The "other product's suite" was an audit copy reused in the scratch folder, not the run: no leak between runs.
+
+## RC batch rc-rc5 (tag at 7e70248, 12-04 20:38 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

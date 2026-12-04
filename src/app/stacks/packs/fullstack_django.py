@@ -262,6 +262,7 @@ CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn {{package}
 PACK = StackPack(
     # The per-test time limit `pytest.ini` sets is this plugin's (`_python.PYTEST_INI`).
     setup_packages=("pytest-timeout",),
+    held_back=_python.HELD_BACK,
     sandbox_image=sandbox.PYTHON,
     name="fullstack-django",
     title="Browser app with its own HTTP service in Python on Django",

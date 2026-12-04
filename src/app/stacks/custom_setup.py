@@ -990,6 +990,10 @@ def prove(
         return result
     result.level = "declaration"
     run = run or sandbox_runner(root)
+    # A known-broken dependency release held back before the setup's own install, as at a pack's scaffold (LF.2076).
+    from app.stacks import held_back
+
+    held_back.apply(project_root, declared.install)
 
     for argv in declared.install:
         code = _step(result.steps, argv, run(list(argv), "install", project))

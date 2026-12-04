@@ -112,6 +112,9 @@ def before(repo_root: str | Path, command: Sequence[str], runner: Any = None) ->
             notes = contract.install_if_the_manifests_changed(repo_root, runner)
             if not notes:
                 return ""
+            # The manifests as they are after the install: the install may write one first (a held-back release,
+            # `held_back`, LF.2078), and what it then installed is that.
+            now = contract.the_manifests_now(repo_root)
             if contract.the_manifests_installed(repo_root) == now:
                 return (f"Before this command the harness installed the project's dependencies with the network "
                         f"({_the_install_in_words(record)}), as it does once whenever a manifest changes; this "

@@ -19,7 +19,8 @@ def _project(tmp_path):
     contract.write(tmp_path, pack, "shop", "Shop")
     (tmp_path / "shop").mkdir()
     (tmp_path / "shop" / "package.json").write_text(json.dumps({"dependencies": {"react": "18.3.1"}}))
-    (tmp_path / "shop" / "requirements.txt").write_text("fastapi\n")
+    # As the scaffold leaves it: with the release known to break FastAPI held back (`held_back`, LF.2076).
+    (tmp_path / "shop" / "requirements.txt").write_text("fastapi\nopentelemetry-api<1.46\n")
     return pack
 
 

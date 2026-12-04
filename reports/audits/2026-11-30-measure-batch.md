@@ -381,4 +381,6 @@ answers those requests correctly. Fixed (LF.2071-2073), merged for the next cand
 fullstack-bookmarks-py 1 traced 12-05: `opentelemetry-api` 1.46.0 (published 12-05 02:20 JST) breaks FastAPI 0.165.1, which asks only for `>=1.44.0`. The
 product shipped ranges; the harness had installed 1.45.3. Three of three other recent FastAPI products answer 500 on a fresh install; a Flask one serves.
 Fixed for delivery (LF.2074-2075: the release pins the measured versions; the stranger replay installs fresh). Not yet fixed: new FastAPI runs install the
-broken release at scaffold.
+broken release at scaffold. Built 12-05 (LF.2076-2078, not yet deployed): `opentelemetry-api<1.46` is held back wherever `fastapi` is declared, at the
+scaffold and before every install (a resumed run gets it at its next measurement), with its reason and removal condition in the delivered file. Re-checked
+12-05: no newer FastAPI or opentelemetry-api published; the break reproduces on a fresh venv and the held line serves 200.

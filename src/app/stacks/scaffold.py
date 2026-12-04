@@ -681,6 +681,11 @@ def scaffold(
     # the pack's needs from it (`sandbox._process_memory`), and a toolchain
     # that needs more than every pack gets failed its own smoke test without.
     _unproven(root, pack, project, title, package, result)
+    # A dependency release known to break what the requirements declare is held back before the first install
+    # (`held_back`, LF.2076): the scaffold would otherwise install it and the run fail inside the framework.
+    from app.stacks import held_back
+
+    held_back.apply(project_root, pack.commands(project, package)["install"])
 
     for argv in pack.commands(project, package)["install"]:
         code = _step(result.steps, argv, run(argv, "install", project))

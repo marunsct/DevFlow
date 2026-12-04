@@ -400,6 +400,11 @@ class StackPack:
     #: LF.1877). Measured over the stored transcripts: drafts dropped `pytest-timeout` 16 times, `phpstan` 9, `slim/psr7`
     #: 5, and the axum test helpers 12.
     setup_packages: tuple[str, ...] = ()
+    #: Dependency releases known to break a package this stack declares (`app.stacks.held_back.HeldBack`): each is
+    #: held back in the requirements file that declares the package that brings it, at the scaffold and before every
+    #: install, with its reason and removal condition written beside it (LF.2076). The entries of every pack apply to
+    #: every project, so one named once covers each pack and proven setup that declares the package.
+    held_back: tuple[Any, ...] = ()
     #: Commands run with the network once the tests exist, when tests themselves run without it (each command in a
     #: container of its own), whose failure is ignored: they fetch what a toolchain downloads only the first time a
     #: test runs, into the run's own caches. Measured on one run: Maven's test runner fetches its JUnit provider at

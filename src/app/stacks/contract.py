@@ -297,6 +297,12 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
         if record is None or not commands:
             return []
         project = str(record.get("project") or "")
+        # A dependency release known to break what the manifests declare, held back before every install (LF.2076): a
+        # line a stage removed is written back, and a project scaffolded before the entry existed gets it here - its
+        # manifest changes, so the install below runs and moves the environment off the broken release.
+        from app.stacks import held_back
+
+        loosened: list[str] = held_back.apply(Path(repo_root) / project, commands)
         now = _the_manifests(repo_root, project)
         try:
             kept = json.loads((Path(repo_root) / INSTALLED_FILE).read_text(encoding="utf-8")).get("manifests")
@@ -308,7 +314,6 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
             from app.stacks.scaffold import sandbox_runner
 
             runner = sandbox_runner(repo_root)
-        loosened: list[str] = []
         for argv in commands:
             outcome = runner(argv, "install", project) or {}
             dropped = _a_lock_file_the_installer_cannot_trust(repo_root, project, outcome)
@@ -924,6 +929,11 @@ def describe(repo_root: str | Path | None, *, with_reference_code: bool = True) 
     from app.stacks import scaffold_pins
 
     pinned = scaffold_pins.section(repo_root)
+    # A known-broken dependency release the harness holds back in the requirements, so no stage removes it (LF.2077).
+    from app.stacks import held_back
+
+    pinned = "\n".join(part for part in (pinned, held_back.section(
+        Path(str(repo_root)) / project, project, record.get("install") or [])) if part)
     return (
         "--- Project setup (already done; the harness owns it) ---\n"
         f"`{project}/` was scaffolded as: {pack.title}. Its tests already run.\n"

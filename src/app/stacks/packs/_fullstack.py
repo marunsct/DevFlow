@@ -725,6 +725,7 @@ def fullstack_pack(frontend: Frontend, service: Service) -> StackPack:
     return StackPack(
         # The per-test time limit a Python service's `pytest.ini` sets is this plugin's (`_python.PYTEST_INI`).
         setup_packages=("pytest-timeout",),
+        held_back=_python.HELD_BACK if service.language == "python" else (),
         name=f"fullstack-{frontend.name}-{service.name}",
         # Node and the browsers for the page, and the service's own runtime beside them.
         sandbox_image=sandbox.PYTHON if service.language == "python" else sandbox.NODE,

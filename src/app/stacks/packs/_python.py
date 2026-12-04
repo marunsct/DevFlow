@@ -5,6 +5,26 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable, Sequence
 
+from app.stacks.held_back import HeldBack
+
+#: Dependency releases known to break a framework a Python product declares (`app.stacks.held_back`, LF.2076).
+#: Measured 2026-12-05: FastAPI 0.160-0.165.1 ask for `opentelemetry-api>=1.44.0` with no upper bound and call
+#: `opentelemetry._logs.get_logger(...)` with positional arguments in `fastapi/telemetry/_asgi.py`; opentelemetry-api
+#: 1.46.0 (published 2026-12-04) made them keyword-only, so on a fresh install every request answers 500
+#: ("get_logger() takes 1 positional argument but 3 positional arguments ... were given"). With 1.45.3 the same
+#: product serves; `fastapi[standard]` resolves under the range too. Starlette does not make that call.
+HELD_BACK = (
+    HeldBack(
+        brought_by=("fastapi",),
+        package="opentelemetry-api",
+        requirement="<1.46",
+        broken="1.46.0",
+        reason="opentelemetry-api 1.46.0 breaks FastAPI's request telemetry (TypeError in get_logger on every request)",
+        remove_when="a FastAPI release works with opentelemetry-api 1.46 or bounds it itself",
+        review_by="2027-01-15",
+    ),
+)
+
 PYTEST_INI = """[pytest]
 pythonpath = .
 addopts = -p no:cacheprovider

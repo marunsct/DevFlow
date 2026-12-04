@@ -390,3 +390,4 @@ scaffold and before every install (a resumed run gets it at its next measurement
 ## RC batch rc-rc6 (tag at 674fbf14, 12-05 05:43 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+| RC expenses-api 1 | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~53 | the scorer's fresh install serves (opentelemetry-api held below 1.46, then pinned); the fastest run of this family; locked suite 21/0 |

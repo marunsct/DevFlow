@@ -620,7 +620,19 @@ export const RunDashboard: React.FC = () => {
     if (!runId) return;
     setActionLoading(true);
     try {
-      await startRun(runId, {});
+      try {
+        await startRun(runId, {});
+      } catch (err: any) {
+        // A brief too large for what has been measured starts only on the person's confirmation (owner, 2026-12-04).
+        if (err.response?.status !== 428) throw err;
+        const yes = await askConfirm({
+          title: 'Start a brief larger than what has been measured?',
+          message: `${String(err.response?.data?.detail ?? '').split(' To start it anyway')[0]} It may end in a partial delivery.`,
+          confirmLabel: 'Start it anyway',
+        });
+        if (!yes) return;
+        await startRun(runId, { confirm_large_brief: true });
+      }
       await fetchState();
     } catch (err: any) {
       notify("Failed to start: " + (err.response?.data?.detail || err.message));

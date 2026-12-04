@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -177,6 +177,65 @@ describe('starting a build', () => {
 
     await waitFor(() => expect(mocks.deleteRun).toHaveBeenCalledWith('run-new'));
     expect(await screen.findByText('the worker is down')).toBeTruthy();
+  });
+});
+
+// Owner 2026-12-04: a brief too large for what has been measured (red) starts only once the person confirms it.
+describe('a brief too large for what has been measured', () => {
+  const red = {
+    verdict: 'red', reasons: ['a database server (PostgreSQL)', 'a page with its own service and accounts'],
+    budget_minutes: 480, notice: 'This brief is larger than the measured envelope; expect a partial delivery.',
+    needs_confirmation: true, size: '17 numbered acceptance criteria', confirmed_by: '', confirmed_at: '',
+  };
+  const payloadOf = (call: unknown) => (call as [string, Record<string, any>])[1];
+
+  it('starts only after the person confirms it, and sends that confirmation', async () => {
+    const before = mocks.previewBrief.getMockImplementation()!;
+    mocks.previewBrief.mockImplementation(async () => ({ criteria: [], from_brief: false, fit: red }) as any);
+    onTestFinished(() => { mocks.previewBrief.mockImplementation(before); });
+    show();
+    await userEvent.type(screen.getByLabelText(/Write the brief/), 'A shop with accounts and a database server.');
+    const confirm = await screen.findByTestId('large-brief-confirm', {}, { timeout: 3000 });
+    expect(confirm.textContent).toContain('PostgreSQL');
+    expect(confirm.textContent).toContain('480 active minutes');
+    const start = screen.getByRole('button', { name: /Start Workflow Run/ }) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+
+    await userEvent.click(screen.getByLabelText(/Start it anyway/));
+    expect(start.disabled).toBe(false);
+    await userEvent.click(start);
+
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalled());
+    expect(payloadOf(mocks.startRun.mock.calls.at(-1)).confirm_large_brief).toBe(true);
+  });
+
+  it('asks for the confirmation when the server refuses an unconfirmed start, and sends it on the next start', async () => {
+    mocks.startRun.mockRejectedValueOnce(Object.assign(new Error('Request failed with status code 428'), {
+      response: { status: 428, data: { detail: 'This brief is larger than the measured envelope (red), so its run starts only when you confirm it. Why: a database server (PostgreSQL). It would be tried for at most 480 active minutes, and what was proven by then is delivered. To start it anyway, start it again with confirm_large_brief set to true.' } },
+    }));
+    show();
+    await userEvent.type(screen.getByLabelText(/Write the brief/), 'A brief read from its documents');
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+
+    const confirm = await screen.findByTestId('large-brief-confirm');
+    expect(confirm.textContent).toContain('PostgreSQL');
+    expect(confirm.textContent).not.toContain('confirm_large_brief');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(payloadOf(mocks.startRun.mock.calls.at(-1)).confirm_large_brief).toBeUndefined();
+
+    await userEvent.click(screen.getByLabelText(/Start it anyway/));
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalledTimes(2));
+    expect(payloadOf(mocks.startRun.mock.calls.at(-1)).confirm_large_brief).toBe(true);
+  });
+
+  it('asks nothing of a brief that is not too large', async () => {
+    show();
+    await userEvent.type(screen.getByLabelText(/Write the brief/), '## Features\n- Add a note');
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalled());
+    expect(screen.queryByTestId('large-brief-confirm')).toBeNull();
+    expect(payloadOf(mocks.startRun.mock.calls.at(-1)).confirm_large_brief).toBeUndefined();
   });
 });
 

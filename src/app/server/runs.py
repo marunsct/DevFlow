@@ -489,6 +489,16 @@ def create_runs_router(
         except (FileNotFoundError, DocumentReadError) as exc:
             raise HTTPException(status_code=422, detail=f"Could not read the uploaded document: {exc}")
 
+        # A brief the fit check calls too large (red) starts only on its person's explicit confirmation (owner,
+        # 2026-12-04), refused before anything is prepared; the brief is measured as the run will measure it.
+        from app.graph import run_fit
+
+        fit = await asyncio.to_thread(run_fit.at_the_start, getattr(document, "text", "") or "")
+        refused = run_fit.start_refused(fit, confirmed=body.confirm_large_brief)
+        if refused:
+            raise HTTPException(status_code=428, detail=refused)
+        confirmed = run_fit.needs_confirmation(fit) and body.confirm_large_brief
+
         # The workspace is allocated server-side from the run id. It used to come
         # from the request body, which let a caller point every agent tool and
         # the sandbox bind-mount at any directory on the host, including "/".
@@ -531,6 +541,11 @@ def create_runs_router(
         except RepositoryToolError as exc:
             raise HTTPException(status_code=500, detail=f"Could not prepare the workspace: {exc}")
 
+        if confirmed:
+            # Kept before the run is dispatched, so its worker's first message can say whose confirmation it ran on.
+            kept = run_fit.confirmation(fit, by=user.username, at=datetime.now(timezone.utc).isoformat())
+            await asyncio.to_thread(lambda: runner.run_store.set_fit_confirmation(run_id, kept))
+
         try:
             await runner.start_run(
                 run_id,
@@ -572,6 +587,7 @@ def create_runs_router(
                 "auto_approve": record.auto_approve if body.auto_approve is None else body.auto_approve,
                 "reviewer": body.reviewer,
                 "workspace_source": seeded.provenance,
+                **({"large_brief_confirmed": True, "fit_reasons": list(fit.get("reasons") or [])} if confirmed else {}),
             },
         )
         return {"message": f"Run {run_id} started."}
@@ -2830,9 +2846,14 @@ def _the_fit_shown(fit: Any) -> RunFit | None:
     """The run's fit as the API shows it (launch plan L3), or None before one was measured."""
     if not isinstance(fit, dict) or not fit.get("verdict"):
         return None
+    from app.graph import run_fit
+
+    confirmed = fit.get("confirmed") if isinstance(fit.get("confirmed"), dict) else {}
     try:
         return RunFit(verdict=str(fit["verdict"]), reasons=[str(r) for r in fit.get("reasons") or []],
-                      budget_minutes=int(fit.get("budget_minutes") or 0), notice=str(fit.get("notice") or ""))
+                      budget_minutes=int(fit.get("budget_minutes") or 0), notice=str(fit.get("notice") or ""),
+                      needs_confirmation=run_fit.needs_confirmation(fit), size=str(fit.get("size") or ""),
+                      confirmed_by=str(confirmed.get("by") or ""), confirmed_at=str(confirmed.get("at") or ""))
     except Exception:  # noqa: BLE001 - a status response is never failed by the fit
         return None
 

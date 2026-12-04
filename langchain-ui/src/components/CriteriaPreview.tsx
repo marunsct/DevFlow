@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ListChecks } from 'lucide-react';
 import { previewBrief } from '../api';
-import type { BriefPreview } from '../types';
+import type { BriefPreview, RunFit } from '../types';
 
 /** How long typing must pause before the brief is read again. */
 const PAUSE_MS = 600;
@@ -15,11 +15,16 @@ export const CriteriaPreview: React.FC<{
   brief: string;
   /** How many criteria the brief gives the run, or null when it lists too few: the start form's estimate scales with it. */
   onCount?: (count: number | null) => void;
-}> = ({ brief, onCount }) => {
+  /** The brief's size against the measured envelope, or null before it is read: a red one asks for confirmation. */
+  onFit?: (fit: RunFit | null) => void;
+}> = ({ brief, onCount, onFit }) => {
   const [preview, setPreview] = useState<BriefPreview | null>(null);
 
   useEffect(() => {
-    if (!brief.trim()) return;
+    if (!brief.trim()) {
+      onFit?.(null);
+      return;
+    }
     let live = true;
     const timer = setTimeout(() => {
       previewBrief(brief)
@@ -27,6 +32,7 @@ export const CriteriaPreview: React.FC<{
           if (!live) return;
           setPreview(found);
           onCount?.(found.from_brief ? found.criteria.length : null);
+          onFit?.(found.fit ?? null);
         })
         .catch(() => undefined);
     }, PAUSE_MS);
@@ -34,7 +40,7 @@ export const CriteriaPreview: React.FC<{
       live = false;
       clearTimeout(timer);
     };
-  }, [brief, onCount]);
+  }, [brief, onCount, onFit]);
 
   if (!brief.trim() || !preview) return null;
   return (
@@ -73,6 +79,14 @@ export const CriteriaPreview: React.FC<{
       {preview.stack_support && (
         <p role="note" className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning" data-testid="stack-experimental">
           {preview.stack_support.said}
+        </p>
+      )}
+      {/* What the brief's size was measured by: its criteria, its sentences when it is prose, or that it was not. */}
+      {preview.fit?.size && (
+        <p className="mt-3 text-sm text-text-secondary" data-testid="brief-size">
+          {preview.fit.size.startsWith('size not measured')
+            ? `Size not measured: ${preview.fit.size.replace(/^size not measured:\s*/, '')}.`
+            : `Size: ${preview.fit.size}.`}
         </p>
       )}
       {/* Launch plan L3: a brief past the measured envelope is told so before the run starts, with its budget. */}

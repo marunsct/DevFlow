@@ -226,6 +226,14 @@ class StartRunRequest(BaseModel):
             "of an unattended run needs."
         ),
     )
+    confirm_large_brief: bool = Field(
+        default=False,
+        description=(
+            "The person's confirmation that a brief the fit check calls too large (red) should be run anyway. "
+            "A red brief started without it is refused with HTTP 428, naming the reasons and the run's budget; "
+            "it is kept on the run. Green and amber briefs need none."
+        ),
+    )
 
 
 class RunStage(BaseModel):
@@ -378,6 +386,16 @@ class RunFit(BaseModel):
     reasons: list[str] = Field(default_factory=list, description="What puts the brief past the envelope, if anything.")
     budget_minutes: int = Field(description="The whole run's budget of active minutes, read at each sprint boundary.")
     notice: str = Field(default="", description="For a red brief, what the person should expect; '' otherwise.")
+    needs_confirmation: bool = Field(
+        default=False, description="True for a red brief: its run starts only with `confirm_large_brief`.",
+    )
+    size: str = Field(
+        default="",
+        description="What the brief's size was measured by (its numbered criteria, or its statements in prose), or "
+                    "that it was not measured.",
+    )
+    confirmed_by: str = Field(default="", description="Who confirmed a red brief's run before it started; '' if no one.")
+    confirmed_at: str = Field(default="", description="When that confirmation was given (UTC, ISO 8601).")
 
 
 class BriefPreview(BaseModel):

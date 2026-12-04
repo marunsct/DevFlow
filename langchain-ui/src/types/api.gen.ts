@@ -493,10 +493,18 @@ export interface RunEvent {
 export interface RunFit {
   /** The whole run's budget of active minutes, read at each sprint boundary. */
   budget_minutes: number;
+  /** When that confirmation was given (UTC, ISO 8601). */
+  confirmed_at: string;
+  /** Who confirmed a red brief's run before it started; '' if no one. */
+  confirmed_by: string;
+  /** True for a red brief: its run starts only with `confirm_large_brief`. */
+  needs_confirmation: boolean;
   /** For a red brief, what the person should expect; '' otherwise. */
   notice: string;
   /** What puts the brief past the envelope, if anything. */
   reasons: string[];
+  /** What the brief's size was measured by (its numbered criteria, or its statements in prose), or that it was not measured. */
+  size: string;
   /** `green` (inside the envelope), `amber` (past it in one way) or `red`. */
   verdict: string;
 }
@@ -877,6 +885,8 @@ export interface StartRunRequest {
   approval_timeout_minutes?: number | null;
   /** Approve artifact writes automatically. Does not bypass execution gates. Omit to keep whatever the run was registered with - which is what a clone of an unattended run needs. */
   auto_approve?: boolean | null;
+  /** The person's confirmation that a brief the fit check calls too large (red) should be run anyway. A red brief started without it is refused with HTTP 428, naming the reasons and the run's budget; it is kept on the run. Green and amber briefs need none. */
+  confirm_large_brief?: boolean;
   /** Fast: fewer, leaner stages. Thorough: every stage in full. Omit to keep what the run was registered with, else the deployment's default. */
   delivery_mode?: "fast" | "thorough" | null;
   /** What the agents may look up on the internet in this run. 'off': nothing - no lookup of a stuck error and no web search or page reader (the package registries and official documentation stay: they are package metadata). 'when_stuck': the harness looks up an error a fix did not close. 'always': that, and the web search and page reader offered to every stage that reads documentation. Kept as the run's own switch settings; a switch named in `switches` beats it. Omitted, the run follows the deployment's switches. */

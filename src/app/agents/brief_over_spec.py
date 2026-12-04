@@ -53,6 +53,18 @@ DEFINED_VALUE_REVIEW_RULE = (
     "the brief does not give carries the error into every test written from it.\n"
 )
 
+# LF.2063. Measured on two runs of one brief, each a lost run: the brief let a thing move from any of its three values to
+# any other; one specification offered from the first value only the second, the other one control stepping through
+# all three in a fixed order, and the review let both stand. The workflow finds the fixed order in the specification's
+# words (`workflow._free_moves_held_to_an_order`); only the review can see a design that offers some values and not
+# others.
+FREE_MOVES_REVIEW_RULE = (
+    "Where the brief lets a person move something from any of its values to any other, every other value is one "
+    "choice away from each value. A design that goes through them in a fixed order, or offers from some value only "
+    "some of the others, narrows what the brief allows - a major finding, however tidy it looks: the remediation is "
+    "one choice per value that says the value it sets, from every value.\n"
+)
+
 DEFINED_VALUE_QA_RULE = (
     "- Where the brief defines how a value is counted, computed or formatted, a test's expected value is worked out "
     "from the brief's words for that test's own input, never copied from an example or a formula of the "
@@ -92,6 +104,7 @@ def review_section(brief: str) -> str:
         "Where the brief names a control and says what it does, a step the specification puts between them - a prompt "
         "to confirm, a second control to press, a question to answer first - is such a rule, however usual it is: the "
         "brief's control alone must do what the brief says.\n"
+        + FREE_MOVES_REVIEW_RULE
         + DEFINED_VALUE_REVIEW_RULE
         + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
@@ -103,7 +116,7 @@ def qa_rule() -> str:
     return QA_RULE + DEFINED_VALUE_QA_RULE if enabled() else ""
 
 
-__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "HEADING", "ON_BY_DEFAULT", "QA_RULE", "enabled",
+__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "ON_BY_DEFAULT", "QA_RULE", "enabled",
            "explanation", "qa_rule", "review_section"]
 
 

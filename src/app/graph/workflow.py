@@ -533,6 +533,7 @@ class WorkflowGraphState(TypedDict, total=False):
     specification_kept_files_checked: bool
     specification_signatures_checked: bool
     specification_limits_checked: bool
+    specification_free_moves_checked: bool
     specification_command_order_checked: bool
     # The workflow's own design checks that sent back a specification the reviewer approved (`HARNESS_FINDINGS_RECHECKED`).
     approved_but_for_the_harness: list[str]
@@ -5983,11 +5984,12 @@ _THE_HARNESS_S_DESIGN_CHECKS = {
     "order": lambda state, spec: _the_same_command_in_another_order(state, spec),
     "signature": lambda state, spec: _a_kept_signature_the_specification_calls_otherwise(state, spec),
     "limits": lambda state, spec: _a_limit_the_brief_never_sets(state, spec),
+    "free_moves": lambda state, spec: _free_moves_held_to_an_order(state, spec),
 }
 _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_deferrals_checked",
                           "specification_contract_lines_checked", "specification_kept_files_checked",
                           "specification_command_order_checked", "specification_signatures_checked",
-                          "specification_limits_checked")
+                          "specification_limits_checked", "specification_free_moves_checked")
 
 
 def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence[str]) -> list[Any]:
@@ -6246,6 +6248,52 @@ def _a_limit_the_brief_never_sets(state: Any, spec_text: str) -> Any:
         )
     except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
         degraded("spec_check.limit_the_brief_never_sets", error)
+        return None
+
+
+def _free_moves_held_to_an_order(state: Any, spec_text: str) -> Any:
+    """A major finding for a specification that steps, in a fixed order, through values the brief lets a thing move
+    between freely (LF.2063).
+
+    Measured on one run, a silent loss: the brief said a book moves from any of its three statuses to any other; the
+    specification wrote "Clicking status button cycles: 'want to read' -> 'reading' -> 'finished' -> 'want to read'",
+    the design review let it stand, the suite pressed that one control again and again, and 6 of 10 hidden tests
+    failed. Read from the brief's quoted values alone (`interface_checks.values_the_brief_lets_move_freely`). Raised
+    once per run like the other checks here, and never on the revision that would exhaust `MAX_ARCHITECTURE_REVISIONS`.
+    Never raises.
+    """
+    try:
+        if state.get("specification_free_moves_checked"):
+            return None
+        if state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit():
+            return None
+        from app.analysis.interface_checks import a_fixed_order_through, values_the_brief_lets_move_freely
+
+        values, sentence = values_the_brief_lets_move_freely(getattr(state.get("document"), "text", "") or "")
+        found = a_fixed_order_through(values, spec_text or _as_text(state.get("technical_specification"))) if values else []
+        if not found:
+            return None
+        from app.agents.architecture_reviewer import ArchitectureReviewFinding
+
+        listed = ", ".join(f'"{value}"' for value in values)
+        return ArchitectureReviewFinding(
+            severity="major",
+            description=(
+                f"The specification narrows what the brief lets a person do: the brief says \"{sentence}\", and the "
+                "specification goes through " + listed + " in a fixed order - "
+                + "; ".join(f"\"{where}\"" for where in found[:3])
+                + ". From some value another is then reached only through the ones between, so a person cannot set it "
+                "directly, and going back passes through values the brief never asks for."
+            ),
+            evidence="Compared by the workflow: the brief's quoted values and its words letting any move to any other.",
+            required_remediation=(
+                f"Let a person set each of {listed} directly from each of the others - one choice that says the value "
+                "it sets (a list of the values to choose from, or one control per value) - and change every section, "
+                "contract line, criterion and test case that steps through them in order."
+            ),
+        )
+    except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
+        degraded("spec_check.free_moves_held_to_an_order", error)
         return None
 
 

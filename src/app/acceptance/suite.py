@@ -4331,7 +4331,7 @@ def controls_held_to_a_step_the_brief_never_names(repo_root: str | Path, brief_t
             logger.debug("Could not read the steps of %s", path, exc_info=True)
             continue
         for _, title, steps in tests:
-            for index, (_, kind, name) in enumerate(steps):
+            for index, (_, kind, name, *_) in enumerate(steps):
                 key = " ".join(name.split()).casefold()
                 if kind != "press" or key not in said:
                     continue
@@ -4358,6 +4358,82 @@ def controls_held_to_a_step_the_brief_never_names(repo_root: str | Path, brief_t
             f'brief does not ask for: a product where "{name}" alone does what the brief says never shows "{then}" and '
             f'fails these tests, and one that asks for the extra step passes them. Press "{name}" and check what the '
             "brief says it does, with no other control pressed between; leave out what the brief never asks for."
+        )
+    return problems
+
+
+#: How the release's gap opens when the locked suite still does so; it blocks (`completion_verdict` lists no such note).
+STEPPED_AT_RELEASE = "The locked suite moves a thing the brief lets move freely through one stepping control: "
+
+
+def values_reached_by_stepping_one_control(repo_root: str | Path, brief_text: str) -> list[str]:
+    """Each control whose name says none of the values the brief lets a thing move freely between, and whose tests
+    reach two or more of those values by pressing it again with nothing typed or chosen between, as one problem per
+    control (LF.2063).
+
+    Measured on one run, a silent loss: the brief said a book moves from any of its three statuses to any other; the
+    specification made one control that steps through them in a fixed order, and every locked test pressed it once,
+    twice or three times and checked the status it landed on. The suite was green over 5 criteria; a person cannot set
+    a status directly, going back from "reading" passes through "finished", and 6 of 10 hidden tests failed. A product
+    where each value is chosen by a control or choice that says it has no such control, so these tests cannot pass on
+    it. Only the brief's quoted values, three or more, are read; a control the brief names is its own to keep.
+    """
+    from app.analysis.interface_checks import a_value_said, names_the_brief_quotes, values_the_brief_lets_move_freely
+
+    values, sentence = values_the_brief_lets_move_freely(brief_text)
+    if not values:
+        return []
+    try:
+        pack = _page_checks(repo_root)
+    except Exception:  # noqa: BLE001 - a pack this check cannot read raises no finding, and never stops a release
+        logger.debug("Could not read the pack's page checks", exc_info=True)
+        return []
+    reader = getattr(pack, "page_steps", None) if pack is not None else None
+    if reader is None:
+        return []
+    named = names_the_brief_quotes(brief_text)
+    reached: dict[str, tuple[str, list[str], list[str]]] = {}
+    for path in suite_files(repo_root):
+        try:
+            tests = reader(path.read_text(encoding="utf-8", errors="replace"))
+        except Exception:  # noqa: BLE001 - a file this reader cannot follow is no finding, and never stops a release
+            logger.debug("Could not read the steps of %s", path, exc_info=True)
+            continue
+        for _, title, steps in tests:
+            for index, step in enumerate(steps):
+                kind, name = step[1], step[2]
+                key = " ".join(name.split()).casefold()
+                if kind != "press" or not key or key in named or a_value_said(name, values):
+                    continue
+                # Something typed or chosen since the last press chose the value; the press only kept it.
+                last = max((i for i in range(index) if steps[i][1] == "press"), default=-1)
+                if last < 0 or any(s[1] in ("other", "empty") for s in steps[last + 1:index]):
+                    continue
+                after = index + 1
+                while after < len(steps) and steps[after][1] == "expect":
+                    value = a_value_said(steps[after][3] if len(steps[after]) > 3 else "", values)
+                    if value:
+                        _, landed, titles = reached.setdefault(key, (name, [], []))
+                        if value not in landed:
+                            landed.append(value)
+                        if title not in titles:
+                            titles.append(title)
+                        break
+                    after += 1
+    problems = []
+    for name, landed, titles in reached.values():
+        if len(landed) < 2:
+            continue
+        shown = ", ".join(f"`{title}`" for title in titles[:MOST_TESTS_NAMED])
+        more = f" and {len(titles) - MOST_TESTS_NAMED} more" if len(titles) > MOST_TESTS_NAMED else ""
+        reach = ", ".join(f'"{value}"' for value in landed)
+        problems.append(
+            f'The brief says: "{sentence}" {shown}{more} reach {reach} by pressing "{name}" again and again, with '
+            f"nothing chosen between: one control that steps through the values in a fixed order. That holds the "
+            f"product to the steps, not to what the brief lets a person do: from some value another is reached only "
+            f'through the ones between, and a product where each value is chosen directly has no "{name}" and fails '
+            "these tests. Move the thing to each value with a control or a choice that says that value - from each of "
+            "the others, back as well as on - and check it shows that value."
         )
     return problems
 

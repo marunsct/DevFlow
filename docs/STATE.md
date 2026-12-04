@@ -5,15 +5,15 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-04 23:07 JST (written by `loop.sh state`). Harness c2e69268 committed; 7e702485 deployed (not the same).
-**Live, and stopped in the last day:** run-1f882a26 running at acceptance_author_1; run-a901e02b running at tools_models; run-5448f7dd failed at failed
-**Last scored:** run-4013a1cd expenses-api 10/10 (completed, handoff 1.0; scored 12-04 23:07 JST); run-e54ef977 wordstats-cli 8/8 (completed, 67 active min, handoff 1.0; scored 12-04 22:52 JST); run-3ed02980 notes-api 9/9 (completed, 55 active min, handoff 1.0; scored 12-04 21:37 JST).
+**As of:** 12-04 23:52 JST (written by `loop.sh state`). Harness 70c77cf9 committed; 7e702485 deployed (not the same).
+**Live, and stopped in the last day:** run-b441297b running at tools_models; run-a901e02b running at acceptance_author_1; run-5448f7dd failed at failed
+**Last scored:** run-1f882a26 csvsum-cli 9/9 (completed, handoff 1.0; scored 12-04 23:52 JST); run-4013a1cd expenses-api 10/10 (completed, 147 active min, handoff 1.0; scored 12-04 23:07 JST); run-e54ef977 wordstats-cli 8/8 (completed, 67 active min, handoff 1.0; scored 12-04 22:52 JST).
 <!-- /state:generated -->
 
 ## Live now
 | | |
 |---|---|
-| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; both at risk). `rc-rc5` (7e70248) from 12-04 20:38: 3 scored by 23:07, all hidden tests passed (2 delivered, 1 delivered with cuts). LF.2068-2070 (exact totals over a shared store) merged for the next candidate, not deployed. |
+| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; both at risk). `rc-rc5` (7e70248) from 12-04 20:38: 4 scored by 23:55, all hidden tests and edges passed (3 delivered, 1 with cuts). Next candidate 70c77cf9 (LF.2068-2070, suites green) not deployed. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 186k context per slot since 12-04 10:55 JST, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | 7e70248 deployed 12-04 20:35 JST (LF.2031-2067: tool answers, unheld reads, red-brief confirmation, contract false alarms, DATA_DIR default, free moves, data-loss findings and a second-visitor page check). |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |

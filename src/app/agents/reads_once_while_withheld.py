@@ -25,7 +25,7 @@ The same bounds hold a read of lines the request does not hold while reading is 
 last calls, a stall, the notices ignored): it runs too, unless only the answer is left
 (`settled_answer.a_read_withheld_whole`, LF.2040).
 
-Behind `REREAD_AFTER_A_SUMMARY` (off until measured, LF.1862), lines run already in this visit are given again: they
+Behind `REREAD_AFTER_A_SUMMARY` (LF.1862; off in code, deployed on since LF.2041), lines run already in this visit are given again: they
 reach this module only when the conversation the call sends no longer holds them (a summary or a fitted request took
 them out), and they still count against the two bounds, so the stage is asked for its answer or its blockers at the
 fourth read of one file and the sixteenth of the visit. Measured over 54 runs (reading-limits review 2026-11-30): 17 of
@@ -38,7 +38,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.switches import declare_switch, is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +64,7 @@ RECORD_KIND = "reread_after_a_summary"
 
 
 class _Switch:
-    """`REREAD_AFTER_A_SUMMARY` as the switch registry reads one: off in code until measured."""
+    """`REREAD_AFTER_A_SUMMARY` as the switch registry reads one: off in code, deployed on (LF.2041)."""
 
     ON_BY_DEFAULT = ON_BY_DEFAULT
     #: What the admin page says this switch does.
@@ -217,4 +217,5 @@ __all__ = ["MOST_READS", "MOST_READS_OF_ONE_FILE", "NAME", "NOT_GIVEN_AGAIN", "O
            "written"]
 
 
-declare_switch("REREAD_AFTER_A_SUMMARY", "Efficiency", reader="reread_switch", signal=SAID, record=RECORD_KIND)
+declare_switch("REREAD_AFTER_A_SUMMARY", "Efficiency", reader="reread_switch", on=BUILT_SWITCHES_GO_ON, signal=SAID,
+               record=RECORD_KIND)

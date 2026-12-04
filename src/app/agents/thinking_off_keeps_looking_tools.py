@@ -1,6 +1,6 @@
 """With thinking off for the rest of a stage, the stage keeps the tools that look (LF.1863).
 
-Behind `THINKING_OFF_KEEPS_LOOKING_TOOLS`, off until measured.
+Behind `THINKING_OFF_KEEPS_LOOKING_TOOLS`: off in code, deployed on since LF.2041 and measured from there.
 
 Once thinking is off for the rest of a stage that writes, each call is offered only what changes a file, runs a
 command or gives the answer (`worked_out.acting_tools_only`, LF.1421), and a read sent anyway is decided file by file
@@ -18,7 +18,7 @@ With the switch on:
   longer keep thinking off for the rest of the stage (`deliberated_reads.stays_off_in`), the rule that put most of
   those stages there. Its own records (`thinking_off_after_a_read`) still count each reply it acts on.
 
-Off in code until measured: with the looking tools kept, a stage without thinking may look more and write later, and
+Off in code, deployed on (LF.2041) with the stop rule of `BUILT_SWITCHES_GO_ON`: with the looking tools kept, a stage without thinking may look more and write later, and
 the one-reply form may bring back long deliberations the stage-long form cut.
 """
 
@@ -27,7 +27,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from app.switches import declare_switch, is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +61,7 @@ NOTICE = (
 
 
 class _Switch:
-    """`THINKING_OFF_KEEPS_LOOKING_TOOLS` as the switch registry reads one: off in code until measured."""
+    """`THINKING_OFF_KEEPS_LOOKING_TOOLS` as the switch registry reads one: off in code, deployed on (LF.2041)."""
 
     ON_BY_DEFAULT = ON_BY_DEFAULT
     explanation = explanation
@@ -108,4 +108,5 @@ __all__ = ["LOOKING_TOOLS", "NAME", "NOTICE", "ON_BY_DEFAULT", "RECORD_KIND", "S
            "note", "switch"]
 
 
-declare_switch("THINKING_OFF_KEEPS_LOOKING_TOOLS", "Efficiency", reader="switch", signal=SAID, record=RECORD_KIND)
+declare_switch("THINKING_OFF_KEEPS_LOOKING_TOOLS", "Efficiency", reader="switch", on=BUILT_SWITCHES_GO_ON, signal=SAID,
+               record=RECORD_KIND)

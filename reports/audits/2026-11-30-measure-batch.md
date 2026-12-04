@@ -345,3 +345,7 @@ LF.2029 did not cause it (the older form read the line the same way); its guard 
 
 expenses-api 1's refusal traced: a harness fault. The contract held lines such as `GET /expenses -> 500` (a failure answer the specification lists) and the
 release demanded a 500 from a working product. Fixed (LF.2061), merged for the next candidate, not deployed.
+
+notes-api 1 judged: the refusal was right for a user (the kept start file set no DATA_DIR) and a false alarm against the brief. Fixed (LF.2062: start files give
+DATA_DIR a default), merged for the next candidate; scaffold checks to run after its deploy. Filed, not fixed: a sprint whose acceptance suite was green was
+planned again twice over edge-probe defects (about an hour); the product shipped debug scripts and a database file in the project root.

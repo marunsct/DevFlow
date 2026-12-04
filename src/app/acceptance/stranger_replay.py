@@ -28,6 +28,9 @@ A step that still fails, or a failure the quarantine cannot name to a file or ma
 that fails again only on data its first run wrote into the product's own folder (the release's own rule for the run's
 data) runs once more without it, and the release says the tests leave data behind and what failed on it (LF.2022).
 
+The data either writes into the product's own data folder is removed afterwards, by the release's own rule for the
+run's data (LF.2062): a start with no `DATA_DIR` keeps it under `data` in the project, the kept start file's default.
+
 What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
 make, says nothing. One start and one test run at most (one more after a set-aside, two when it left data behind), no model call. In container mode both run in a command's own
 container, through the start probe's runner and the suite's own sandbox runner.
@@ -461,6 +464,11 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
             gaps.append(ran)
     except Exception:  # noqa: BLE001
         logger.debug("Could not replay the CI file's test command", exc_info=True)
+    # The replay runs after the release cleared the run's own data, and a start with no `DATA_DIR` keeps its data in the
+    # product's own `data` folder (the kept start file's default, LF.2062): what the replay wrote does not ship either.
+    emptied = _the_data_the_run_wrote(root, project)
+    if emptied:
+        logger.info("Left out of the release the data the stranger replay wrote: %s", ", ".join(emptied))
     if gaps:
         logger.warning("At release the stranger replay fails: %d gap(s)", len(gaps))
     return gaps

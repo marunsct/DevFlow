@@ -45,7 +45,8 @@ CONFTEST = fastapi.CONFTEST.replace(
 assert CONFTEST != fastapi.CONFTEST, "the FastAPI conftest no longer starts the service the way this replaces"
 
 START = """#!/bin/sh
-cd "$(dirname "$0")" && exec .venv/bin/python -m gunicorn {{package}}.wsgi:app --bind "${HOST:-127.0.0.1}:${PORT:-8000}"
+cd "$(dirname "$0")" || exit 1
+""" + fastapi.DATA_FOLDER + """exec .venv/bin/python -m gunicorn {{package}}.wsgi:app --bind "${HOST:-127.0.0.1}:${PORT:-8000}"
 """
 
 SMOKE_UNIT = '''from {{package}}.app import create_app

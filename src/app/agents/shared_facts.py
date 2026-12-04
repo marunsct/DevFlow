@@ -83,7 +83,9 @@ def layout_facts(pack: Any, project: str, package: str | None) -> list[str]:
         # and one - `exec python tasks_api/app.py`, a Python without the
         # product's dependencies - was drafted over the working one: every
         # locked test passed and the service did not start for anyone else.
-        command = next((line.strip() for line in pack.filled(started, project, "", package).splitlines()
+        # Its last line is the one that starts the service; the lines before it change folder and make the data
+        # folder (shown as `cd "$(dirname "$0")" || exit 1` while the first line was taken).
+        command = next((line.strip() for line in reversed(pack.filled(started, project, "", package).splitlines())
                         if line.strip() and not line.startswith("#")), "")
         # Kept, it is put back after any change (LF.1733): "changes it only for something the brief asks" let one
         # run's architect adopt advice for a default port in it, which no work order could then be given.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.stacks import StackPack
 from app.stacks.packs import _javascript as js
-from app.stacks.packs._service import FACTORY_GUIDE, RESTART_GUIDE, SERVICE_HELPER
+from app.stacks.packs._service import DATA_FOLDER, FACTORY_GUIDE, RESTART_GUIDE, SERVICE_HELPER
 from app.stacks.packs import _sandbox as sandbox
 
 PACKAGE_JSON = """{
@@ -58,7 +58,8 @@ SERVE_COMMAND = "node src/index.js"
 #: How a person (or anything that deploys it) starts the service: the port in
 #: PORT, the interface in HOST (default 127.0.0.1), its data under DATA_DIR.
 START = f"""#!/bin/sh
-cd "$(dirname "$0")" && exec {SERVE_COMMAND}
+cd "$(dirname "$0")" || exit 1
+{DATA_FOLDER}exec {SERVE_COMMAND}
 """
 
 #: Where the kept request helper lives, beside the unit tests that import it (its name is no unit test file's name).

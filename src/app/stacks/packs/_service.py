@@ -196,10 +196,17 @@ it yourself: the acceptance suite's configuration builds and starts it."""
 
 GITIGNORE = js.GITIGNORE
 
+#: The kept start file's own default for the service's data folder (LF.2062): `DATA_DIR` when it is given, else `data`
+#: in the project (every pack's code and guide name that default, every pack's ignore file lists it), made before the
+#: service starts. The brief and every start the harness makes hand the service `DATA_DIR`; a person following the
+#: README runs `sh start.sh` with none. Measured on two Python service releases that passed every hidden test: one
+#: product read `DATA_DIR` with no default (adopted advice: refuse to start without it), the other opened its database
+#: under a default folder it never made; both stopped at the README's own start line and were not deliverable. The
+#: full-stack start file did this already.
+DATA_FOLDER = 'export DATA_DIR="${DATA_DIR:-data}"\nmkdir -p "$DATA_DIR"\n'
+
 #: How a person (or anything that deploys it) starts the service: the pack's own start command, from the project.
-START_SCRIPT = """#!/bin/sh
-cd "$(dirname "$0")" && %s
-"""
+START_SCRIPT = '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\n' + DATA_FOLDER + "%s\n"
 
 
 def runs_what_it_built(build: str, output: str, run: str, *, clears: str = "", where: str = "") -> str:

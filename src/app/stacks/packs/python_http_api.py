@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.stacks import StackPack
 from app.stacks.packs import _python
 from app.stacks.packs import _sandbox as sandbox
+from app.stacks.packs._service import DATA_FOLDER
 
 REQUIREMENTS = """fastapi>=0.115
 uvicorn>=0.30
@@ -126,9 +127,10 @@ def base_url(service) -> str:
 '''
 
 #: How a person (or anything that deploys it) starts the service: the port in
-#: PORT, the interface in HOST (default 127.0.0.1), its data under DATA_DIR.
+#: PORT, the interface in HOST (default 127.0.0.1), its data under DATA_DIR (default `data`, made here: LF.2062).
 START = """#!/bin/sh
-cd "$(dirname "$0")" && exec .venv/bin/python -m uvicorn {{package}}.main:app --host "${HOST:-127.0.0.1}" --port "${PORT:-8000}"
+cd "$(dirname "$0")" || exit 1
+""" + DATA_FOLDER + """exec .venv/bin/python -m uvicorn {{package}}.main:app --host "${HOST:-127.0.0.1}" --port "${PORT:-8000}"
 """
 
 SMOKE_UNIT = '''from fastapi.testclient import TestClient
@@ -176,8 +178,9 @@ PACK = StackPack(
             'answers 200 with {"status": "ok"}'
         ),
         "start.sh": (
-            'starts the service from the project folder with `.venv/bin/python`: `cd "$(dirname "$0")" && exec '
-            '.venv/bin/python ...`, listening on "${HOST:-127.0.0.1}" and "${PORT:-8000}"'
+            'starts the service from the project folder with `.venv/bin/python`: `cd "$(dirname "$0")" || exit 1`, '
+            'then `export DATA_DIR="${DATA_DIR:-data}"` and `mkdir -p "$DATA_DIR"`, then `exec .venv/bin/python ...`, '
+            'listening on "${HOST:-127.0.0.1}" and "${PORT:-8000}"'
         ),
         "tests/test_scaffold_smoke.py": (
             "one unit test of the application that passes as written, through the framework's own test client"

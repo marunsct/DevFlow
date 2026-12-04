@@ -515,7 +515,12 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
                     shlex.join(argv) for argv in getattr(pack, "install", ()) or ()],
                     test if pack is None else [shlex.join(getattr(pack, name, ()) or ()) for name in ("unit_test", "acceptance_test")])
         # The specification's variables, else the ones the start script reads with their defaults (HR2.G.4).
-        declared = _the_configuration(root) or _what_the_start_script_reads(root / project if project else root)
+        started = _what_the_start_script_reads(root / project if project else root)
+        # A variable the specification gives no default takes the one the start script gives it (LF.2062): measured on
+        # one release, the README said `DATA_DIR` had none, and that the service refuses to start without it.
+        given = {name: default for name, default, _ in started}
+        declared = [(name, default or given.get(name, ""), meaning)
+                    for name, default, meaning in _the_configuration(root)] or started
         variables = [v for v in declared if v[0] not in text]
         if variables:
             # What the product reads, from the specification's own Configuration (HR2.PR.2): 3 of 63 READMEs named

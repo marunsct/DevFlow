@@ -339,6 +339,7 @@ minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one;
 | RC fullstack-bookmarks 1 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | ~150 | a false alarm on rc-rc3, now delivered; one sprint re-plan with the suite fully green, escalated once; 6 interface lines unchecked; locked suite 19/0 |
 | RC fullstack-bookmarks-py 1 | 8/8 | 7/7 | delivered_with_known_defects (VERDICT HONESTY: ok) | ~180 | a false alarm on rc-rc3; locked suite 19/2; review findings left open on static file paths, tag coercion and the test fixture |
 | RC notes-api 1 | 9/9 | 8/8 | not_deliverable (scored as a false alarm) | ~115 | `sh start.sh` with only `PORT` set exits: the product requires `DATA_DIR` (`os.environ["DATA_DIR"]`); the brief names `DATA_DIR` but promises no default; unit tests set aside; sprint re-planned with the suite green; locked suite 10/0 |
+| RC fullstack-reading-list 1 | 4/10 | 4/5 | delivered - SILENT LOSS and FALSE ACCEPTANCE | ~180 | the specification turned "any status to any other" into one cycling control and the locked suite (19/0) followed it; the page also deletes the whole list on a fresh visit, which the milestone review raised and the harness demoted to a minor risk |
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.
@@ -349,3 +350,6 @@ release demanded a 500 from a working product. Fixed (LF.2061), merged for the n
 notes-api 1 judged: the refusal was right for a user (the kept start file set no DATA_DIR) and a false alarm against the brief. Fixed (LF.2062: start files give
 DATA_DIR a default), merged for the next candidate; scaffold checks to run after its deploy. Filed, not fixed: a sprint whose acceptance suite was green was
 planned again twice over edge-probe defects (about an hour); the product shipped debug scripts and a database file in the project root.
+
+Traced: LF.2063-2064 (`worktree-agent-adc14adb8e8c85a09`) catch the cycling control. Not fixed, filed: the delete-all on a fresh visit and its demotion; a
+lock folder in that workspace holding another product's suite.

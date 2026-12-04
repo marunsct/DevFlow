@@ -372,3 +372,7 @@ or one slot busy (GPU use 7% against 78%); the worker logged calls of 340 s and 
 balancing is olla's (sticky sessions) and the session scope is a deployment setting.
 
 Filed on rc-rc5: a totals map asserted as exact over a shared store (not caught by LF.2018-2020).
+
+fullstack-bookmarks 1's refusal traced 12-05: a harness fault. A fix round removed the package's `"type": "module"` on the module-type check's own advice; the
+release probes' config then lost the suite's server, no request was sent, and the product's routes were blamed (about 45 minutes of re-plans on it). The product
+answers those requests correctly. Fixed (LF.2071-2073), merged for the next candidate.

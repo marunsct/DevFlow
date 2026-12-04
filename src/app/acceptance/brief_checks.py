@@ -452,10 +452,15 @@ BRIEF_CASES = json.loads(%r)
 MARKER = %r
 
 
+#: What the last request that got no answer failed with, carried into the finding.
+_NO_ANSWER = {"error": ""}
+
+
 def _ask(base_url, method, path, body, extra, has_body):
     try:
         return _call(base_url, method, path, body if has_body else None, extra)
-    except Exception:
+    except Exception as error:
+        _NO_ANSWER["error"] = " ".join(f"{type(error).__name__}: {error}".split())[:200]
         return 0, b""
 
 
@@ -524,6 +529,8 @@ def test_brief(case, base_url):
             after = _listed(base_url, case["list"], extra)
             if after is not None and after != before:
                 found = {"status": status, "said": "", "stored": True, "before": len(before), "after": len(after)}
+    if found is not None and found.get("status") == 0:
+        found["error"] = _NO_ANSWER["error"]
     assert found is None, MARKER + " " + json.dumps(found)
 '''
 
@@ -547,8 +554,10 @@ async function ask(request, method, path, body, headers, hasBody) {
     options.headers['content-type'] = 'application/json';
     options.data = Buffer.from(JSON.stringify(body));
   }
-  const answer = await request.fetch(path, options).catch(() => null);
-  if (!answer) return { status: 0, text: '' };
+  let failed = '';
+  const answer = await request.fetch(path, options)
+    .catch((error) => { failed = String((error && error.message) || error); return null; });
+  if (!answer) return { status: 0, text: '', error: failed.split('\\n')[0].slice(0, 200) };
   return { status: answer.status(), text: await answer.text().catch(() => '') };
 }
 function canonical(value) {
@@ -578,12 +587,12 @@ _JS_TEST = """test(%s, async ({ request }) => {
   if (c.kind === 'status') {
     const got = await ask(request, c.method, c.path, null, headers, false);
     test.skip([401, 403].includes(got.status) && !c.expect.includes(got.status), %s);
-    if (!c.expect.includes(got.status)) found = { status: got.status, said: said(got.text) };
+    if (!c.expect.includes(got.status)) found = { status: got.status, said: said(got.text), error: got.error };
     else if (c.array && !Array.isArray(parsed(got.text))) found = { status: got.status, said: said(got.text), not_array: true };
   } else if (c.kind === 'create') {
     const got = await ask(request, 'POST', c.path, unique(c.body), headers, true);
     test.skip([401, 403].includes(got.status) && !c.expect.includes(got.status), %s);
-    if (!c.expect.includes(got.status)) found = { status: got.status, said: said(got.text) };
+    if (!c.expect.includes(got.status)) found = { status: got.status, said: said(got.text), error: got.error };
   } else {
     const plain = await ask(request, 'POST', c.path, unique(c.body), headers, true);
     test.skip([401, 403].includes(plain.status), %s);
@@ -593,7 +602,7 @@ _JS_TEST = """test(%s, async ({ request }) => {
     if (c.form === 'missing') delete sent[c.field]; else sent[c.field] = '';
     const got = await ask(request, 'POST', c.path, sent, headers, true);
     if (!expected(got.status, c.expect)) {
-      found = { status: got.status, said: said(got.text) };
+      found = { status: got.status, said: said(got.text), error: got.error };
     } else if (before !== null) {
       const after = await listed(request, c.list, headers);
       if (after !== null && JSON.stringify(after) !== JSON.stringify(before)) {
@@ -645,7 +654,10 @@ def _answer(found: dict[str, Any]) -> str:
 
     status = int(found.get("status") or 0)
     said = defanged(what_went_wrong.the_page_in_words(str(found.get("said") or "")), MOST_ANSWER)
-    return ("nothing" if status == 0 else str(status)) + (f" (`{said}`)" if said else "")
+    # The error a request that got no answer failed with (LF.2072): a refused connection is not a silent route.
+    failed = defanged(" ".join(str(found.get("error") or "").split()), MOST_ANSWER) if status == 0 else ""
+    return (("nothing" + (f" (the request failed: {failed})" if failed else "")) if status == 0 else str(status)) + (
+        f" (`{said}`)" if said else "")
 
 
 def request_finding(case: dict[str, Any], found: dict[str, Any]) -> str:
@@ -826,13 +838,25 @@ def _requests_tried(root: Path, project: str, pack: Any, brief: str, runner: Any
     if report is None or not report.found:
         coverage["skipped"] = "the probe's runner wrote no report"
         return [], coverage
+    from app.acceptance import what_went_wrong
+
     gaps: list[str] = []
+    unsent: list[str] = []
     for test in report.tests:
         case = the_case_of(test, cases)
         if case is not None and getattr(test, "outcome", "") == "failed" and (found := what_the_test_found(test)):
+            # A request that never left the probe - it had no address for the product - says nothing of the product
+            # (LF.2072: "the product answered `GET /api/...` with nothing" blocked a release the probe never reached).
+            if not int(found.get("status") or 0) and what_went_wrong.never_sent(str(found.get("error") or "")):
+                unsent.append(str(found.get("error")))
+                continue
             gaps.append(request_finding(case, found))
     coverage.update(tried=sum(1 for t in report.tests if getattr(t, "outcome", "") in ("passed", "failed")),
                     found=len(gaps))
+    if unsent:
+        coverage.update(never_sent=len(unsent), never_sent_because=unsent[0][:200])
+        logger.warning("The brief checks never reached the product: %d request(s) were not sent (%s)", len(unsent),
+                       unsent[0][:200])
     return list(dict.fromkeys(gaps)), coverage
 
 

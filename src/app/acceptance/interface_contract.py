@@ -1272,10 +1272,29 @@ def playwright_kept_empty_checks(checks: list[Check], bodies: list[Any] | None =
                             sign_in_plan(checks, bodies))
 
 
+def the_suite_s_config_js(specifier: str) -> str:
+    """JavaScript that sets `base` to the suite's own Playwright configuration at `specifier`, in whichever module
+    form Playwright loaded it.
+
+    Playwright compiles a `.js` configuration to CommonJS when the package does not declare `"type": "module"`, and an
+    ES-module import of it then gives `{ default: <the configuration> }`, not the configuration. Measured on one run
+    (LF.2071): a fixer dropped the package's `"type"` line, the probes' configuration spread that wrapper, lost the
+    suite's server and its base address, and every probe request failed with "Invalid URL" before it was sent - the
+    release then called the product's own routes unanswered.
+    """
+    return (
+        f"import * as theSuite from '{specifier}';\n\n"
+        "// The suite's own configuration, whether it was loaded as an ES module or compiled to CommonJS.\n"
+        "let base = theSuite.default ?? theSuite;\n"
+        "while (base && typeof base === 'object' && base.default && typeof base.default === 'object'\n"
+        "       && !('use' in base) && !('webServer' in base) && !('testDir' in base)) base = base.default;\n"
+    )
+
+
 def playwright_config(suite_config: str) -> str:
     """A configuration that is the suite's own, pointed at the compiled checks and their own report."""
     return (
-        f"import base from './{suite_config}';\n\n"
+        the_suite_s_config_js(f"./{suite_config}") + "\n"
         "// Written by the harness for one release check, then removed.\n"
         "export default {\n"
         "  ...base,\n"

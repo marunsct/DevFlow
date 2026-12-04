@@ -44,6 +44,17 @@ def the_errors_stated(output: str) -> list[str]:
     return out
 
 
+#: What a probe's HTTP client throws when the request has no address to go to - a path with no base address - so it
+#: was never sent to any server: Playwright's "Invalid URL", urllib's "unknown url type" or "no host given".
+_NEVER_SENT = re.compile(r"\binvalid url\b|\bunknown url type\b|\bno host given\b", re.I)
+
+
+def never_sent(error: str) -> bool:
+    """Whether a probe request that got no answer failed before it was sent: the probe had no address for the product,
+    so nothing about the product - running or not - can be read from it (LF.2071)."""
+    return bool(_NEVER_SENT.search(str(error or "")))
+
+
 #: How a defect introduces what the product's server printed while a probe's request failed.
 THE_SERVER_PRINTED = "the server printed:"
 #: Characters of what the server printed that a defect carries for one request.

@@ -61,7 +61,7 @@ def test_it_starts_the_product_as_the_suite_does_and_says_what_is_on_the_page(tm
 
     assert captured[0]["argv"] == ["npx", "playwright", "test", "--config", "test-results/page-view/playwright.config.mjs"]
     assert captured[0]["where"] == "notes" and captured[0]["category"] == "test"
-    assert "import base from '../../playwright.config.js'" in captured[0]["config"]
+    assert "from '../../playwright.config.js'" in captured[0]["config"], "the suite's own configuration"
     assert "reporter: [['list']]" in captured[0]["config"], "never the suite's JUnit report"
     assert captured[0]["asked"] == {"path": "/settings", "width": 390, "height": 844}
     assert found["accessibility_tree"] == seen["tree"]

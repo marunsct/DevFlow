@@ -42,8 +42,7 @@ _CONFIG_NAMES = ("playwright.config.js", "playwright.config.ts", "playwright.con
 _VIEWPORTS = {"desktop": (1280, 800), "phone": (390, 844)}
 
 OVERLAY_CONFIG = """import { fileURLToPath } from 'node:url';
-import base from '../../%(config)s';
-
+%(suite)s
 const project = fileURLToPath(new URL('../../', import.meta.url));
 
 export default {
@@ -148,7 +147,11 @@ def look(repo_root: str | Path, path: str = "/", viewport: str = "desktop", *, r
         shutil.rmtree(overlay, ignore_errors=True)
         overlay.mkdir(parents=True, exist_ok=True)
         try:
-            (overlay / "playwright.config.mjs").write_text(OVERLAY_CONFIG % {"config": config}, encoding="utf-8")
+            # The suite's configuration in whichever module form Playwright loads it (LF.2071).
+            from app.acceptance.interface_contract import the_suite_s_config_js
+
+            (overlay / "playwright.config.mjs").write_text(
+                OVERLAY_CONFIG % {"suite": the_suite_s_config_js(f"../../{config}")}, encoding="utf-8")
             (overlay / "look.spec.mjs").write_text(LOOK_SPEC, encoding="utf-8")
             (overlay / "look.json").write_text(json.dumps({"path": path, "width": width, "height": height}), encoding="utf-8")
             if run is None:

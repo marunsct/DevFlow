@@ -88,7 +88,7 @@ def test_a_failed_check_at_release_is_a_gap_and_the_files_are_removed(tmp_path, 
     assert "the notes page lists every note (follows none of the contract's three forms)" in gaps[1]
     assert seen["command"] == ["notes", "add", "milk"]
     assert not BANNED.search(gaps[0])
-    assert "import base from './playwright.config.js'" in seen["config"]
+    assert "from './playwright.config.js'" in seen["config"], "the suite's own configuration"
     assert not (tmp_path / "app" / ic.CHECK_DIR).exists() and not (tmp_path / "app" / ic.CONFIG_FILE).exists()
 
 

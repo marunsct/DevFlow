@@ -2558,6 +2558,7 @@ def _files_that_contradict_the_declared_module_type(
     for manifest in declaring:
         package = manifest.parent
         offenders: list[str] = []
+        modules: list[str] = []
         for path in files:
             if path.suffix.lower() != ".js" or not _is_within(path, package):
                 continue
@@ -2573,6 +2574,8 @@ def _files_that_contradict_the_declared_module_type(
                 # `_scratch_scripts_left_behind`, which names it with that.
                 continue
             body = _read(path)
+            if _ESM.search(_only_the_code(body)):
+                modules.append(str(path.relative_to(root)))
             if _uses_commonjs(_only_the_code(body)) and not (
                 # Raw text for the guard: see `_commonjs_loaded_as_a_module`.
                 _FEATURE_DETECTS_COMMONJS.search(body)
@@ -2592,15 +2595,28 @@ def _files_that_contradict_the_declared_module_type(
             if len(offenders) <= MAX_CONTRADICTING_FILES
             else f" and {len(offenders) - MAX_CONTRADICTING_FILES} more"
         )
+        # Dropping the declaration is a remedy only for a package of CommonJS. Measured on one run (LF.2071): the file
+        # named used `import` and one `require`; a fixer dropped the `"type"` line as offered, Node went on guessing ES
+        # modules from the syntax, but the test runner's loader compiled the `.js` configuration to CommonJS, and the
+        # harness's probes, which import that configuration, lost its server - a product passing every hidden test
+        # was refused at release.
+        if modules:
+            remedy = (
+                "either convert every listed file to `import`/`export` or rename each to `.cjs`. Keep the `\"type\"` "
+                f"line: {', '.join(sorted(modules)[:3])}{' and others' if len(modules) > 3 else ''} use "
+                "`import`/`export`, and without the declaration the tools that read it - a test runner loading its "
+                "configuration among them - load those files as CommonJS."
+            )
+        else:
+            remedy = ("either convert every listed file to `import`/`export`, rename each to `.cjs`, or drop the "
+                      "`\"type\"` line.")
         problems.append(
             f"{manifest.relative_to(root)} declares `\"type\": \"module\"`, "
             f"which makes every `.js` file in it an ES module, but {shown}"
             f"{more} still use `require` or `module.exports`. Those throw "
             "`ReferenceError: require is not defined in ES module scope` the "
             "moment they load, so the suite cannot run. The declaration governs "
-            "all of them at once: either convert every listed file to "
-            "`import`/`export`, rename each to `.cjs`, or drop the `\"type\"` "
-            "line. Changing them one at a time costs a failing test run per file."
+            f"all of them at once: {remedy} Changing them one at a time costs a failing test run per file."
         )
     return problems
 

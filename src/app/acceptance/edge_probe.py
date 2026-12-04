@@ -227,10 +227,15 @@ EDGE_CASES = json.loads(%r)
 MARKER = %r
 
 
+#: What the last request that got no answer failed with, carried into the finding.
+_NO_ANSWER = {"error": ""}
+
+
 def _ask(base_url, method, path, body, extra, has_body):
     try:
         return _call(base_url, method, path, body if has_body else None, extra)
-    except Exception:
+    except Exception as error:
+        _NO_ANSWER["error"] = " ".join(f"{type(error).__name__}: {error}".split())[:200]
         return 0, b""
 
 
@@ -300,6 +305,8 @@ def test_edge(case, base_url):
     if status in (401, 403):
         pytest.skip(%r)
     found = {"status": status, "said": " ".join((raw or b"").decode("utf-8", "replace")[:200].split())}
+    if status == 0:
+        found["error"] = _NO_ANSWER["error"]
     if status == 0 or status >= 500:
         found["kind"] = "server_error"
     elif case["unparsable"] and 200 <= status < 300:
@@ -355,8 +362,10 @@ async function ask(request, method, path, body, headers, hasBody) {
     options.headers['content-type'] = 'application/json';
     options.data = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
   }
-  const answer = await request.fetch(path, options).catch(() => null);
-  if (!answer) return { status: 0, text: '' };
+  let failed = '';
+  const answer = await request.fetch(path, options)
+    .catch((error) => { failed = String((error && error.message) || error); return null; });
+  if (!answer) return { status: 0, text: '', error: failed.split('\\n')[0].slice(0, 200) };
   return { status: answer.status(), text: await answer.text().catch(() => '') };
 }
 function canonical(value) {
@@ -398,6 +407,7 @@ _JS_TEST = """test(%s, async ({ request }) => {
   const got = await ask(request, c.method, path, c.send, headers, c.has_body);
   test.skip([401, 403].includes(got.status), %s);
   const found = { status: got.status, said: got.text.slice(0, 200).replace(/\\s+/g, ' ') };
+  if (got.status === 0) found.error = got.error;
   if (got.status === 0 || got.status >= 500) {
     found.kind = 'server_error';
   } else if (c.unparsable && got.status >= 200 && got.status < 300) {
@@ -494,10 +504,36 @@ def edge_errors(repo_root: str | Path, *, runner: Any = None) -> list[tuple[dict
             if case is not None and getattr(test, "outcome", "") == "failed" \
                     and (finding := what_the_test_found(test)) is not None:
                 errors.append((case, finding))
-        return with_what_the_server_printed(errors, ic.what_the_server_printed(root / project_name))
+        kept = the_product_s(errors)
+        from app.acceptance import probe_coverage
+
+        # Requests that never left the probe are the probe's own failure, recorded where the audit reads coverage.
+        unsent = [str(f.get("error")) for c, f in errors if not any(c is k for k, _ in kept)]
+        probe_coverage.write(root, "edges", {
+            "asked": len(cases), "failed": len(kept), "never_sent": len(unsent),
+            **({"never_sent_because": unsent[0][:200]} if unsent else {}),
+        })
+        return with_what_the_server_printed(kept, ic.what_the_server_printed(root / project_name))
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         logger.debug("Could not probe the contract at its edges", exc_info=True)
         return None
+
+
+def the_product_s(errors: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """`errors` less each request that was never sent - the probe had no address for the product - which says nothing
+    of the product and is logged as the probe's own failure. Measured on one run (LF.2071): the probes' configuration
+    lost the suite's server and base address, every request failed with "Invalid URL" before it left the probe, and
+    the defect said three routes "got no answer"; the fixer found the routes right, and the harness rewrote them twice
+    and re-planned the sprint twice before the release refused a product that passes every hidden test."""
+    from app.acceptance import what_went_wrong
+
+    unsent = [case for case, found in errors if not int(found.get("status") or 0)
+              and what_went_wrong.never_sent(str(found.get("error") or ""))]
+    if unsent:
+        said = next(str(found.get("error")) for _, found in errors if what_went_wrong.never_sent(str(found.get("error") or "")))
+        logger.warning("The edge probe never reached the product: %d request(s) were not sent (%s); not the product's "
+                       "routes", len(unsent), said)
+    return [(case, found) for case, found in errors if not any(case is c for c in unsent)]
 
 
 def with_what_the_server_printed(errors: list[tuple[dict[str, Any], dict[str, Any]]],
@@ -531,7 +567,13 @@ def what_came_back(case: dict[str, Any], found: dict[str, Any]) -> str:
     from app.acceptance import what_went_wrong
 
     status = int(found.get("status") or 0)
-    answered = "got no answer" if status == 0 else f"answered {status}"
+    # The error the request failed with: a refused connection says nothing was listening, a reset that the server
+    # dropped it - not that this route was reached and stayed silent.
+    from app.tools.untrusted_text import defanged
+
+    failed = defanged(" ".join(str(found.get("error") or "").split()), 200) if found.get("error") else ""
+    answered = (f"got no answer (the request failed: {failed})" if failed else "got no answer") if status == 0 \
+        else f"answered {status}"
     said = f" (it said: {what_went_wrong.the_page_in_words(found['said'])})" if found.get("said") else ""
     if found.get("printed"):
         said += f" ({what_went_wrong.THE_SERVER_PRINTED} {found['printed']})"

@@ -333,7 +333,7 @@ Server change during rc-rc4: both runs paused 12-04 10:50 JST, the owner restart
 was 93,184), resumed 10:55. The harness window is now 180,000 (input ceiling 142,000, reply 32,000). web-todo 1 and wordstats-cli 1 ran their first ~13
 minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one; compare with rc-rc3 knowing the context doubled.
 | RC wordstats-cli 1 (mixed server setup) | 8/8 | 6/6 | not_deliverable - FALSE ALARM | ~40 | the silent loss of rc-rc3 is gone; the release ran the contract line `wordstats - (stdin) -> stdout identical to file mode exit 0` with no standard input, got exit 2 and blocked (LF.2029 left only lines that say what they print unchecked) |
+| RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~47 | wholly on the new server setup; the byte-order-mark edge holds; locked suite 20/0; 6 interface lines unchecked (placeholders); mutation: two changes unnoticed |
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.
-| RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~47 | wholly on the new server setup; the byte-order-mark edge holds; locked suite 20/0; 6 interface lines unchecked (placeholders); mutation: two changes unnoticed |

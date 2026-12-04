@@ -2559,9 +2559,55 @@ def where_a_withheld_read_is(path: str, in_the_conversation: bool, repo_root: st
     if held == "memory":
         return (f"{named} is held whole in the project memory at the start of this conversation, as it is now: use it "
                 "from there.")
-    return (f"This conversation does not hold the lines it asks for of {named} - a summary may have taken an earlier "
+    return (f"{NOT_HELD} {named} - a summary may have taken an earlier "
             "read of them out - and they are not given here. Work from what you know of the file, or say in "
             "`blockers` what you could not read.")
+
+
+#: How a refusal of a read withheld whole opens its account of lines the request does not hold (LF.1861); since
+#: LF.2040 only a stage left nothing but its answer is refused so. `loop.sh effects` counts it.
+NOT_HELD = "This conversation does not hold the lines it asks for of"
+#: What every refusal of a read withheld whole says, whichever tool reads (`loop.sh effects` counts them by it).
+WITHHELD_AT_THIS_POINT = "withheld at this point of the stage"
+
+
+def a_read_withheld_whole(path: str, offset: int, limit: int, in_the_conversation: bool, repo_root: str = "",
+                          answer_now: bool = False) -> tuple[str, str] | None:
+    """How a read is decided while reading is withheld whole (LF.2040): None when the withholding stands - the request
+    holds the lines (in the conversation since its last summary, whole in the project memory, or quoted whole) or only
+    the answer is left; else (refusal, how it was decided) at the visit's bounds, or ("", how) when it runs.
+
+    The bounds are the visit's for reads made while reading is withheld (`reads_once_while_withheld`): 4 reads of one
+    file and 16 in a visit, then the stage is asked for its answer or its blockers; lines already run in the visit are
+    refused unless `REREAD_AFTER_A_SUMMARY`. A read that runs is no refusal, so it counts toward no rung that withholds.
+
+    Measured over 60 finished runs (external review verification 2026-12-04): reading was withheld whole 142 times, and
+    86 of them (61%) refused lines the request did not hold - a summary had taken them out, or the file was never read.
+    60 of the 86 left the stage only tools that change a file; after such a refusal the next call was an edit or a
+    write 29 times and no further call 36 times: files changed by a stage that could not read them.
+    """
+    if answer_now or in_the_conversation:
+        return None
+    from app.agents.project_memory import held_whole_now
+
+    if held_whole_now(repo_root, path) in ("quoted", "memory"):
+        return None
+    from app.agents import reads_once_while_withheld, withheld_records
+
+    refused = reads_once_while_withheld.refusal(path, offset, limit)
+    return refused if refused is not None else ("", withheld_records.RAN_NOT_HELD)
+
+
+def only_the_answer_is_left() -> bool:
+    """Whether the stage's latest call left it only its answer: a rung that leaves only the answer fired, or the call
+    withheld every tool it offered (its refusals say "No tool is left to you"). False outside a stage."""
+    try:
+        from app.agents.stage_memory import store
+
+        kept = store("withheld tools", {})
+        return bool(kept.get("answer_now")) or kept.get("usable") == []
+    except Exception:  # noqa: BLE001 - then the withholding is decided as before
+        return False
 
 
 def _usable_on_the_next_call(messages: list[Any], limit: int, schema: Any, every: set[str],
@@ -3116,6 +3162,7 @@ def build_settled_answer_middleware(
                             {repeated[0]} if repeated is not None else set()),
                         budget=(withheld_records.LAST_CALLS if last_writes
                                 else withheld_records.ANSWER_ONLY if answer_due and answer_only else ""),
+                        answer_now=bool(answer_only),
                     )
                 request = request.override(messages=corrected, **overrides)
             except Exception:  # noqa: BLE001 - never fail the call over a hint
@@ -3147,7 +3194,7 @@ def build_settled_answer_middleware(
                 return handler(refused_fallback)
 
         def _set_withheld(self, names: Any, every: Any = None, per_file: Any = (), in_conversation: Any = (),
-                          next_usable: Any = None, budget: str = "") -> None:
+                          next_usable: Any = None, budget: str = "", answer_now: bool = False) -> None:
             """The tools this call withholds, on the instance and in the stage's memory.
 
             A call that needs approval pauses the graph, and the node builds the
@@ -3158,12 +3205,13 @@ def build_settled_answer_middleware(
             `per_file` are the read tools withheld file by file, with the reads the conversation holds in
             `in_conversation` (TR.2); `next_usable`, the tools the next call will allow when that is known (TR.3);
             `budget`, what the call budget left this call (`withheld_records.LAST_CALLS` or `ANSWER_ONLY`), for the
-            record of its writes.
+            record of its writes; `answer_now`, that the call left only the answer, whatever the cause (LF.2040).
             """
             from app.agents.stage_memory import store
 
             self._withheld = set(names)
             self._budget = budget
+            self._answer_now = bool(answer_now)
             self._per_file = set(per_file)
             self._in_conversation = {tuple(read) for read in in_conversation}
             self._next_usable = None if next_usable is None else sorted(next_usable)
@@ -3173,6 +3221,7 @@ def build_settled_answer_middleware(
             kept["in_conversation"] = sorted(self._in_conversation)
             kept["next_usable"] = self._next_usable
             kept["budget"] = budget
+            kept["answer_now"] = self._answer_now
             if every is not None:
                 self._usable = sorted(set(every) - (self._withheld - self._per_file))
                 kept["usable"] = self._usable
@@ -3201,6 +3250,13 @@ def build_settled_answer_middleware(
             from app.agents.stage_memory import store
 
             return str(store("withheld tools", {}).get("budget") or "")
+
+        def _answer_now_left(self) -> bool:
+            """Whether the latest call left only the answer (LF.2040): a rung that leaves only the answer, or every tool
+            the call offered withheld; from the stage's memory after a pause."""
+            if "_answer_now" in self.__dict__:
+                return bool(self._answer_now) or self.__dict__.get("_usable") == []
+            return only_the_answer_is_left()
 
         def _read_per_file(self) -> tuple[set[str], set[tuple]]:
             """The read tools withheld file by file on this call, and the reads its conversation holds."""
@@ -3284,6 +3340,15 @@ def build_settled_answer_middleware(
                 where = "Use what this conversation already holds."
                 if name in _READ_TOOLS:
                     read = _the_read_asked(call.get("args"))
+                    # Lines the request does not hold are read, within the visit's bounds, unless only the answer is
+                    # left (LF.2040).
+                    unheld = a_read_withheld_whole(*read, read in in_conversation, repo_root, self._answer_now_left())
+                    if unheld is not None:
+                        withheld_records.noted_read(unheld[1], read[0], name)
+                        if not unheld[0]:
+                            return handler(request)
+                        return ToolMessage(content=unheld[0], tool_call_id=str(call.get("id") or ""), name=name,
+                                           status="error")
                     withheld_records.noted_read(withheld_records.WITHHELD_WHOLE, read[0], name)
                     # Where its lines are, checked; never "this conversation already holds" unchecked (LF.1861).
                     where = where_a_withheld_read_is(read[0], read in in_conversation, repo_root)
@@ -3300,7 +3365,7 @@ def build_settled_answer_middleware(
                         else f"The tools you may call now: {', '.join(f'`{tool}`' for tool in usable)}." if usable
                         else "No tool is left to you: return your structured response now.")
                 return ToolMessage(
-                    content=f"Refusing: `{name}` is withheld at this point of the stage and was not run. {where} {left}",
+                    content=f"Refusing: `{name}` is {WITHHELD_AT_THIS_POINT} and was not run. {where} {left}",
                     tool_call_id=str(call.get("id") or ""),
                     name=name,
                     status="error",
@@ -3583,6 +3648,10 @@ __all__ = [
     "withheld_now",
     "withhold_writes_to",
     "READ_TOOLS",
+    "NOT_HELD",
+    "WITHHELD_AT_THIS_POINT",
+    "a_read_withheld_whole",
+    "only_the_answer_is_left",
     "already_in_the_conversation",
     "reads_decided_per_file",
     "reads_in_the_conversation",

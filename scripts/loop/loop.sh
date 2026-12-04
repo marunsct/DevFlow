@@ -12,7 +12,8 @@
 #                                            CONFIRM_LARGE=1 on start/bench confirms a brief the fit check calls too large (red): the start refuses one without it (HTTP 428)
 #   scripts/loop/loop.sh wait [minutes] [run] block until the run (default: current) ends or N minutes pass (default 18),
 #                                            then print status, key log lines and the audit
-#   scripts/loop/loop.sh audit [run-id]      failure / redundancy audit of a run (audit_live.py)
+#   scripts/loop/loop.sh audit [run-id]      failure / redundancy audit of a run (audit_live.py), after each blocking
+#                                            gap kind's precision over the scored runs (gap_precision.py --blocking)
 #   scripts/loop/loop.sh stage <stage> [HH:MM]  trace one stage (stage_trace.py; HH:MM is UTC)
 #   scripts/loop/loop.sh reads [run-id]      redundant reads by stage and file (redundant_reads.py)
 #   scripts/loop/loop.sh deploy [commit]     rebuild app and worker from a commit (default HEAD), at a stage boundary
@@ -438,7 +439,13 @@ wait)
   fi
   ;;
 
-audit)  "$PY" "$HERE/disk_ready.py" || true; in_worker audit_live.py "${2:-$(current)}" ;;
+audit)
+  "$PY" "$HERE/disk_ready.py" || true
+  # A standing figure, read on the host where the scored results are: how often each kind of blocking gap blocked a
+  # run that really lost something (LF.2042).
+  "$PY" "$HERE/gap_precision.py" --blocking data/bench 2>/dev/null || true
+  in_worker audit_live.py "${2:-$(current)}"
+  ;;
 deep-audit) shift; in_worker deep_audit.py "$@" ;;
 defects) in_worker defects.py "${2:-$(current)}" ;;
 asked)

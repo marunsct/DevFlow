@@ -108,6 +108,95 @@ def verdict_lines(weeks: list[dict]) -> list[str]:
     return out
 
 
+#: Where `app` is, for the verdict's own split of gaps when this runs on the host.
+_SOURCE = Path(__file__).resolve().parents[2] / "src"
+#: A blocking gap's escalation prefix: the same kind of gap, left open at an escalation.
+_ESCALATION = re.compile(r"^An escalation left this open(?: \(DR-\d+\))?: ")
+#: Blocking gaps whose kind is told apart by the clause after their opening: the stranger replay fails in several
+#: ways, and one of them (the CI file's test command) predicted a loss far less often than the others.
+SPLIT_BY_THEIR_CLAUSE = ("At release the stranger replay fails",)
+#: The runs a recent window counts: a kind that stops predicting is seen there first.
+RECENT_RUNS = 50
+
+
+def blocking_kind(gap: str) -> str:
+    """A blocking gap's kind: its opening up to the first colon or the end of its first sentence, the escalation prefix
+    taken out and numbers, quoted and backticked names made N; for the stranger replay, its failing step too."""
+    text = _ESCALATION.sub("", str(gap).strip())
+    head, colon, rest = text.partition(": ")
+    sentence = re.split(r"(?<=[a-z)])\.\s+", head, maxsplit=1)
+    if len(sentence) > 1:
+        head, colon = sentence[0], ""
+    if head in SPLIT_BY_THEIR_CLAUSE and colon and rest:
+        head = f"{head}: {re.split(r'[:,]', rest, maxsplit=1)[0].strip()}"
+    plain = re.sub(r"`[^`]*`|\"[^\"]*\"|\d+", "N", head)
+    return " ".join(plain.split())
+
+
+def lost_something(result: dict) -> bool:
+    """Whether a scored run lost a hidden test or an edge (a quality test)."""
+    hidden = int(result.get("failed") or 0) > 0 or float(result.get("score") or 0) < 1
+    edges = int(result.get("quality_total") or 0) > int(result.get("quality_passed") or 0)
+    return hidden or edges
+
+
+def _blocking_split():
+    if str(_SOURCE) not in sys.path:
+        sys.path.insert(0, str(_SOURCE))
+    from app.completion_verdict import split
+
+    return split
+
+
+def blocking_table(results: list[dict]) -> tuple[dict[str, tuple[int, int]], int, int]:
+    """Over scored runs' results, oldest first: ({blocking kind: (runs it blocked that lost something, runs it
+    blocked)}, runs that lost something, runs). The gaps are split by the verdict as it is now, so a run scored
+    before a kind became a note no longer counts for it."""
+    split = _blocking_split()
+    carried: collections.Counter = collections.Counter()
+    lost: collections.Counter = collections.Counter()
+    losing = 0
+    for result in results:
+        lost_here = lost_something(result)
+        losing += lost_here
+        for kind in {blocking_kind(gap) for gap in split(result.get("completion_gaps") or [])[0]}:
+            carried[kind] += 1
+            lost[kind] += lost_here
+    return {kind: (lost[kind], n) for kind, n in carried.items()}, losing, len(results)
+
+
+def scored_results(bench: Path) -> list[dict]:
+    """Every scored run's result in `bench`, oldest first by when it was scored: a score, not marked unscored."""
+    found = []
+    for path in bench.glob("run-*.json"):
+        try:
+            result = json.loads(path.read_text(encoding="utf-8"))
+            float(result["score"])
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+        if not result.get("unscored"):
+            found.append((path.stat().st_mtime, path.name, result))
+    return [result for _, _, result in sorted(found, key=lambda item: item[:2])]
+
+
+def blocking_lines(results: list[dict], recent: int = RECENT_RUNS) -> list[str]:
+    """The standing audit figure (external review verification 2026-12-04, claim 3): for each kind of gap that blocks
+    the verdict, how often a run it blocked really lost a hidden test or an edge, over every scored run and over the
+    latest `recent`, beside the share of all runs that lost one. A blocking kind below that share predicts nothing."""
+    every, losing, runs = blocking_table(results)
+    latest, latest_losing, latest_runs = blocking_table(results[-recent:])
+    if not runs:
+        return ["blocking gaps: no scored run"]
+    out = [f"blocking gaps: runs each blocked, and how many of them really lost a hidden test or an edge "
+           f"(all {runs} scored runs lost one in {losing / runs:.0%}; the latest {latest_runs} in "
+           f"{latest_losing / latest_runs:.0%})"]
+    for kind, (lost, n) in sorted(every.items(), key=lambda item: (-item[1][1], item[0])):
+        recent_lost, recent_n = latest.get(kind, (0, 0))
+        out.append(f"  {lost:>3}/{n:<3} {lost / n:>4.0%}  latest {recent_lost}/{recent_n}  {kind}"
+                   + ("  (too few to say)" if n < LEAST_RUNS else ""))
+    return out
+
+
 def _scored_with_day(path: Path) -> tuple[date, float, str, list[str]] | None:
     found = _scored(path)
     if found is None:
@@ -120,6 +209,10 @@ def _scored_with_day(path: Path) -> tuple[date, float, str, list[str]] | None:
 
 
 def main(argv: list[str]) -> int:
+    if len(argv) > 1 and argv[1] == "--blocking":
+        # `loop.sh audit`: the blocking kinds' precision, a standing figure.
+        print("\n".join(blocking_lines(scored_results(Path(argv[2]) if len(argv) > 2 else Path("data/bench")))))
+        return 0
     bench = Path(argv[1]) if len(argv) > 1 else Path("data/bench")
     precision, base, runs = table(bench)
     if len(argv) > 2:

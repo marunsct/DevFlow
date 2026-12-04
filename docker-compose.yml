@@ -109,12 +109,12 @@ x-app-env: &app-env
   # LF.1762: a stage that only reads, with thinking off for the rest of it, has its reads decided file by file (off
   # until measured).
   READS_PER_FILE_IN_READ_ONLY_STAGES: ${READS_PER_FILE_IN_READ_ONLY_STAGES:-off}
-  # LF.1862: lines a summary took out are read again within the bounds while reading is decided file by file (off
-  # until measured).
-  REREAD_AFTER_A_SUMMARY: ${REREAD_AFTER_A_SUMMARY:-off}
+  # LF.1862: lines a summary took out are read again within the bounds while reading is decided file by file (on
+  # since LF.2041, measured from there; off at once on a hidden loss or 1.5x a family's minutes).
+  REREAD_AFTER_A_SUMMARY: ${REREAD_AFTER_A_SUMMARY:-on}
   # LF.1863: with thinking off for the rest of a stage it keeps the tools that look, and a long deliberation over a
-  # read turns thinking off for one reply only (off until measured).
-  THINKING_OFF_KEEPS_LOOKING_TOOLS: ${THINKING_OFF_KEEPS_LOOKING_TOOLS:-off}
+  # read turns thinking off for one reply only (on since LF.2041, measured from there, the same stop rule).
+  THINKING_OFF_KEEPS_LOOKING_TOOLS: ${THINKING_OFF_KEEPS_LOOKING_TOOLS:-on}
   # KG.5-KG.8: the code graph's answers - definitions past a memory's room, the graph in search and read answers, the
   # files still using what a write changed, a review's changed definitions with their uses (owner 11-17: on).
   DEFINITIONS_BEFORE_FILES: ${DEFINITIONS_BEFORE_FILES:-on}

@@ -79,7 +79,8 @@ def test_reads_decided_file_by_file_are_counted_by_class_against_reads_run(tmp_p
 def test_a_read_withheld_whole_and_a_write_on_a_last_call_are_counted(tmp_path, monkeypatch):
     with stage_memory.remembering("a-fixer-thread"), transcript.asked_for("defect_fix_2_1", RUN):
         memory, guard = _a_fixer(tmp_path, monkeypatch, calls_left=2)
-        _through_both(memory, guard, "read_file", {"file_path": "tasks-api/tests/test_models.py"})
+        # Lines the conversation holds: refused whole. A file it does not hold runs (LF.2040).
+        _through_both(memory, guard, "read_file", {"file_path": "tasks-api/tasks_api/auth.py"})
         ran = _through_both(memory, guard, "write_artifact", {"relative_path": HELD[2], "content": "x = 1\n"})
     stage_memory.forget_everything()
 

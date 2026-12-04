@@ -35,14 +35,15 @@ class _Request(SimpleNamespace):
         return _Request(**{**self.__dict__, **changes})
 
 
-def _on_its_last_two_calls() -> list:
-    """A writing stage with four of its six calls spent; its conversation holds one read of `app/models.py`."""
+def _with_only_the_answer_left() -> list:
+    """A writing stage with all six of its calls spent; its conversation holds one read of `app/models.py`. Only here
+    is a read of lines the request does not hold refused (LF.2040): with more left, it runs."""
     messages: list = [HumanMessage(content="Build the routes"),
                       AIMessage(content="", tool_calls=[{"name": "read_file", "id": "m1",
                                                          "args": {"file_path": MODELS}}]),
                       ToolMessage(content="     1\tclass Item:\n     2\t    pass\n", tool_call_id="m1",
                                   name="read_file")]
-    for number in range(3):
+    for number in range(5):
         messages.append(AIMessage(content="", tool_calls=[{"name": "ls", "id": f"l{number}", "args": {"path": f"d{number}"}}]))
         messages.append(ToolMessage(content=f"d{number}/a.py", tool_call_id=f"l{number}", name="ls"))
     return messages
@@ -55,7 +56,7 @@ def a_stage_with_reading_withheld(monkeypatch):
     monkeypatch.setenv("FIX_STAGE_CALL_CAP", "off")
     guard = build_settled_answer_middleware(Answer, "specialist_backend", 6)
     with stage_memory.remembering("a-stage-thread"):
-        guard.wrap_model_call(_Request(messages=_on_its_last_two_calls(),
+        guard.wrap_model_call(_Request(messages=_with_only_the_answer_left(),
                                        tools=[SimpleNamespace(name=n) for n in OFFERED], model=None,
                                        model_settings={}), lambda request: None)
         yield guard
@@ -106,7 +107,9 @@ def _stalled_on(results: list[str]) -> str:
     return str(sent[-1].messages[-1]["content"])
 
 
-def test_a_command_that_only_reads_a_file_not_held_is_not_said_to_be_held(tmp_path, monkeypatch):
+def test_a_command_that_only_reads_a_file_the_conversation_holds_is_said_to_be_there(tmp_path, monkeypatch):
+    """Stalled, the stage keeps its commands and reading is withheld whole: a command reading lines the conversation
+    holds is refused and says where they are (a file it does not hold is read, LF.2040)."""
     monkeypatch.setenv("STABLE_TOOLS", "on")
     monkeypatch.setenv("FIX_STAGE_CALL_CAP", "off")
     (tmp_path / "app").mkdir()
@@ -115,7 +118,10 @@ def test_a_command_that_only_reads_a_file_not_held_is_not_said_to_be_held(tmp_pa
     call = SimpleNamespace(tool_call={"name": "run_terminal_command", "id": "c1",
                                       "args": {"command": ["cat", ROUTES]}})
     with stage_memory.remembering("a-stalled-thread"):
-        request = _Request(messages=_stalled(ALREADY_READ), tools=[SimpleNamespace(name=n) for n in OFFERED],
+        held = [AIMessage(content="", tool_calls=[{"name": "read_file", "id": "h1", "args": {"file_path": ROUTES}}]),
+                ToolMessage(content="     1\tdef create():\n     2\t    pass\n", tool_call_id="h1", name="read_file")]
+        stalled = _stalled(ALREADY_READ)
+        request = _Request(messages=[stalled[0], *held, *stalled[1:]], tools=[SimpleNamespace(name=n) for n in OFFERED],
                            model=None, model_settings={})
         build_settled_answer_middleware(Answer, "specialist_backend", 40).wrap_model_call(request, lambda r: None)
         shell.wrap_model_call(request, lambda r: None)
@@ -123,7 +129,8 @@ def test_a_command_that_only_reads_a_file_not_held_is_not_said_to_be_held(tmp_pa
         refused = str(shell.wrap_tool_call(call, lambda r: ToolMessage(content="ran", tool_call_id="c1")).content)
     stage_memory.forget_everything()
 
-    assert ROUTES in refused and "does not hold" in refused and "already holds" not in refused
+    assert refused != "ran"
+    assert ROUTES in refused and "in this conversation" in refused and "does not hold" not in refused
 
 
 def test_a_stall_on_reads_the_memory_does_not_hold_does_not_name_the_memory(monkeypatch):

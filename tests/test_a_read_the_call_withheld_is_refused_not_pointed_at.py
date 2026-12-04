@@ -42,7 +42,8 @@ def a_fixer(tmp_path, monkeypatch):
     (tmp_path / "proj" / "app").mkdir(parents=True)
     (tmp_path / HELD).write_text("engine = None\n")
     memory = project_memory.build_project_memory_middleware(str(tmp_path))
-    guard = build_settled_answer_middleware(Answer, "specialist_backend", 40)
+    # The workspace both are built with, as `role_agent` builds them: the guard asks the memory what it holds there.
+    guard = build_settled_answer_middleware(Answer, "specialist_backend", 40, repo_root=str(tmp_path))
     with stage_memory.remembering("a-fixer-thread"):
         memory.wrap_model_call(_Request(messages=[HumanMessage(content="Fix the sign-up")], model=None),
                                lambda request: None)

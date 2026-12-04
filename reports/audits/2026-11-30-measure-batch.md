@@ -367,6 +367,8 @@ check with a second fresh visitor). The "other product's suite" was an audit cop
 | RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~60 | locked suite 23/0; mutation: two changes unnoticed |
 | RC fullstack-bookmarks 1 | 8/8 | 7/7 | not_deliverable (scored as a false alarm) | ~165 | release edge probe: DELETE with ids `not-a-number`, `-1`, huge "got no answer"; the other write probes also got no status back; cause being traced; locked suite 19/0 |
 | RC fullstack-bookmarks-py 1 | unscored (the product does not serve on a fresh install) | - | not_deliverable (VERDICT HONESTY: ok: 16 creates at once keep 15) | ~165 | requirements are ranges (`fastapi>=0.115`); a fresh install answers every request with `TypeError: get_logger() takes 1 positional argument...` inside FastAPI's telemetry; the harness's own install ran; cause being traced; locked suite 35/0 |
+| RC notes-api-hono 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~140 | paused about 20 min while the model servers were restarted; locked suite 14/0 |
+| RC fullstack-reading-list 1 | 10/10 | 5/5 | delivered (VERDICT HONESTY: ok) | ~210 | the first time this family passes every hidden test; paused with the batch during the server restart; locked suite 25/0. The last rc-rc5 run: 8 finished, 7 passed every hidden test (6 delivered, 1 refused wrongly), 1 unusable on a fresh install, no silent loss. |
 
 Observed 12-04 22:37 JST with two runs live: over six samples in two minutes GPU 1's server held two busy slots (plus a queued request) while GPU 0's was idle
 or one slot busy (GPU use 7% against 78%); the worker logged calls of 340 s and 153 s as waiting on a shared server. Same shape as LF.1576. Not changed: the
@@ -384,3 +386,7 @@ Fixed for delivery (LF.2074-2075: the release pins the measured versions; the st
 broken release at scaffold. Built 12-05 (LF.2076-2078, not yet deployed): `opentelemetry-api<1.46` is held back wherever `fastapi` is declared, at the
 scaffold and before every install (a resumed run gets it at its next measurement), with its reason and removal condition in the delivered file. Re-checked
 12-05: no newer FastAPI or opentelemetry-api published; the break reproduces on a fresh venv and the held line serves 200.
+
+## RC batch rc-rc6 (tag at 674fbf14, 12-05 05:43 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

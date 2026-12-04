@@ -353,3 +353,6 @@ planned again twice over edge-probe defects (about an hour); the product shipped
 
 Traced: LF.2063-2064 (`worktree-agent-adc14adb8e8c85a09`) catch the cycling control. Not fixed, filed: the delete-all on a fresh visit and its demotion; a
 lock folder in that workspace holding another product's suite.
+
+Update 12-04 evening: the delete-all on a fresh visit is fixed (LF.2065-2067: such findings are never demoted, open demoted findings reach the release, a page
+check with a second fresh visitor). The "other product's suite" was an audit copy reused in the scratch folder, not the run: no leak between runs.

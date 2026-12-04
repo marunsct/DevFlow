@@ -1707,6 +1707,36 @@ def _with_sample_values(command: str) -> tuple[str | None, bool, bool]:
     return filled, decided, reads_the_sample
 
 
+#: Quoted text in a command line, and a placeholder such as `<file>`: neither is a shell operator.
+_QUOTED_OR_A_PLACEHOLDER = re.compile(r"'[^']*'|\"[^\"]*\"|<[\w .-]{1,40}>")
+#: A flag or word naming standard input in the command itself: `--stdin`, `(stdin)`, `(standard input)`,
+#: `/dev/stdin`; never `--no-stdin`.
+_A_WORD_FOR_STANDARD_INPUT = re.compile(
+    r"/dev/(?:stdin|fd/0)\b|(?<![\w-])(?:--?)?(?:stdin|standard[-_ ]input)(?![\w-])", re.I)
+#: An option whose value names where the output goes, so a `-` after it is standard output, not input.
+_AN_OUTPUT_OPTION = re.compile(r"^--?(?:o|out(?:put)?(?:[-_]?file)?)$")
+
+
+def _reads_standard_input(command: str) -> bool:
+    """Whether a contract command line depends on standard input, however it is written.
+
+    A lone `-` for a file (not the value of an output option), `/dev/stdin`, a flag or word naming it (`--stdin`,
+    `(stdin)`), a pipe into the command or a redirect from a file or text (`|`, `<`, `<<<`, outside quotes and
+    placeholders). Only the command is read: words after `->` about standard input decide nothing.
+    """
+    import shlex
+
+    bare = _QUOTED_OR_A_PLACEHOLDER.sub(" ", command)
+    if "|" in bare or "<" in bare or _A_WORD_FOR_STANDARD_INPUT.search(bare):
+        return True
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    return any(word == "-" and not _AN_OUTPUT_OPTION.match(before)
+               for before, word in zip(words[:-1], words[1:]))
+
+
 #: A capital letter standing alone in a command line, a value left open (`--top N`, `--top=N`).
 _A_BARE_LETTER = re.compile(r"(?<![\w-])[A-Z](?![\w-])")
 
@@ -1745,6 +1775,15 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
 
     run_as, names = program
     for check in checks:
+        # The release gives a command no standard input, so a line that depends on it - a lone `-`, `--stdin`, a pipe
+        # or a redirect into it - says nothing of the product when run: unchecked, never failed. Measured on one
+        # release: `<program> - (stdin) -> stdout identical to file mode exit 0` was run with `-` and `(stdin)` as
+        # arguments, exited 2, and a product passing every hidden test was called not deliverable (LF.2060; LF.2029
+        # had covered only a lone `-` on a line giving its printed text). Its input text is not fed: the sandbox
+        # takes no standard input.
+        if _reads_standard_input(check.command):
+            unchecked.append(f"{check.line} (it reads standard input, which the release gives a command none of)")
+            continue
         # A command that names a placeholder (`<file>`, a bare `N`) cannot be run as written: measured on one release,
         # `python -m wordstats --top N <file>` ran with those words, the product rightly exited 2, and the line was
         # reported as a broken contract. A file, a missing file and a number are given values; any other stays open.
@@ -1761,11 +1800,6 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         # role may run it, since the sandbox decides on the argv given.
         if run_as and argv and argv[0] in names:
             argv = [*run_as, *argv[1:]]
-        # A lone `-` reads standard input, and the release gives a command none: what it prints then is not the line's
-        # case (LF.2029 - such lines, read once their exit code may come first, would otherwise fail a right product).
-        if check.stdout and "-" in argv[1:]:
-            unchecked.append(f"{check.line} (it reads standard input, which the release gives a command none of)")
-            continue
         outcome = runner(argv, "test", project) or {}
         if outcome.get("error") and "returncode" not in outcome:
             unchecked.append(f"{check.line} ({str(outcome['error'])[:120]})")

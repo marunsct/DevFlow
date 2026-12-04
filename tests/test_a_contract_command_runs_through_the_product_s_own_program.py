@@ -92,17 +92,18 @@ def _the_contract_gaps(gaps: list[str]) -> list[str]:
 def test_every_line_naming_the_program_and_a_file_is_checked_through_its_own_entry_point(tmp_path, monkeypatch):
     runner, ran = _a_released_tool(tmp_path, monkeypatch)
 
-    gaps = ic.what_the_contract_checks_find(tmp_path, runner=runner)
+    gaps = _the_contract_gaps(ic.what_the_contract_checks_find(tmp_path, runner=runner))
 
-    assert _the_contract_gaps(gaps) == []
-    assert len(ran) == 4 and all(argv[:3] == [".venv/bin/python", "-m", "wordstats"] for argv in ran)
+    # The `-` line reads standard input, which the release gives a command none of: named unchecked, not run (LF.2060).
+    assert len(gaps) == 1 and "not checked" in gaps[0] and "AC-4" in gaps[0] and "standard input" in gaps[0]
+    assert len(ran) == 3 and all(argv[:3] == [".venv/bin/python", "-m", "wordstats"] for argv in ran)
     assert not (tmp_path / "tool" / ic.SAMPLE_FILE).exists()
 
 
 def test_a_missing_file_answered_with_another_exit_is_a_broken_contract(tmp_path, monkeypatch):
     runner, _ = _a_released_tool(tmp_path, monkeypatch, missing_exit=1)
 
-    gaps = _the_contract_gaps(ic.what_the_contract_checks_find(tmp_path, runner=runner))
+    gaps = [g for g in ic.what_the_contract_checks_find(tmp_path, runner=runner) if "does not keep" in g]
 
     assert len(gaps) == 1
     assert "does not keep its interface contract" in gaps[0] and "AC-5" in gaps[0] and "exited 1" in gaps[0]

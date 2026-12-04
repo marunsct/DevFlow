@@ -334,6 +334,8 @@ was 93,184), resumed 10:55. The harness window is now 180,000 (input ceiling 142
 minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one; compare with rc-rc3 knowing the context doubled.
 | RC wordstats-cli 1 (mixed server setup) | 8/8 | 6/6 | not_deliverable - FALSE ALARM | ~40 | the silent loss of rc-rc3 is gone; the release ran the contract line `wordstats - (stdin) -> stdout identical to file mode exit 0` with no standard input, got exit 2 and blocked (LF.2029 left only lines that say what they print unchecked) |
 | RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~47 | wholly on the new server setup; the byte-order-mark edge holds; locked suite 20/0; 6 interface lines unchecked (placeholders); mutation: two changes unnoticed |
+| RC expenses-api 1 | 10/10 | 6/6 | not_deliverable - FALSE ALARM | ~92 | release interface contract: four requests answer 500 (GET /expenses, GET /categories/totals, PUT and DELETE /expenses/{id}) while the locked suite passes 19/0 and every hidden test passes; cause not yet traced |
+| RC web-todo 1 (mixed server setup) | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~180 | the removal lost silently on rc-rc3 now holds; one unit test set aside |
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.

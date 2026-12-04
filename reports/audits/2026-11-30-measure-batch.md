@@ -328,3 +328,7 @@ show the model follows it.
 ## RC batch rc-rc4 (tag at 1af9911, 12-04 10:37 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+
+Server change during rc-rc4: both runs paused 12-04 10:50 JST, the owner restarted the two llama.cpp servers with `-c 372736 -np 2` (186,368 tokens a slot,
+was 93,184), resumed 10:55. The harness window is now 180,000 (input ceiling 142,000, reply 32,000). web-todo 1 and wordstats-cli 1 ran their first ~13
+minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one; compare with rc-rc3 knowing the context doubled.

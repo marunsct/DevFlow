@@ -30,6 +30,9 @@ ALREADY_READ = "already read this stage"
 RAN = "ran"
 #: Run although reading was withheld: the file on disk is not the version the stage last saw (LF.1851).
 CHANGED_SINCE_SEEN = "changed since this stage saw it"
+#: Run although reading was withheld whole: the request did not hold its lines, and more than the answer was left
+#: (LF.2040).
+RAN_NOT_HELD = "ran though withheld whole: not held"
 READ_REFUSALS = (HELD_WHOLE, IN_THE_CONVERSATION, QUOTED_WHOLE, WITHHELD_WHOLE, ALREADY_READ)
 
 #: How a write on the budget's last calls went.

@@ -20,7 +20,8 @@ LF.1527):
   `read_file`'s are (`reads_once_while_withheld`, LF.1577);
 - any other file is answered as a ranged read: the window and numbering `read_file` gives, from the file on disk.
 
-Where every read is withheld whole by another rule, it is refused as `read_file` is. Each is recorded as a
+Where every read is withheld whole by another rule, it is decided as `read_file` is: refused where the request holds
+its lines or only the answer is left, else read within the same bounds (LF.2040). Each is recorded as a
 `read_while_withheld` with the command tool as its `tool`. With reading not withheld, a shell read runs as any command
 does, except one sent again for the same lines while its first answer is still in the conversation: that is answered
 from the first, as `read_file`'s repeats are.
@@ -414,7 +415,19 @@ def _decided(call: dict, repo_root: str) -> Any:
             read_after_a_change.seen_now(repo_root, read.path)
             return ToolMessage(content=answer, tool_call_id=call_id, name=COMMAND_TOOL)
     if not reading_withheld & _per_file():
-        # Withheld whole by another rule (its last calls, a stall, the notices ignored): refused as `read_file` is.
+        # Withheld whole by another rule (its last calls, a stall, the notices ignored): decided as `read_file` is -
+        # lines the request does not hold are read within the visit's bounds unless only the answer is left (LF.2040).
+        if not read.counts:
+            from app.agents.settled_answer import a_read_withheld_whole, only_the_answer_is_left
+
+            unheld = a_read_withheld_whole(*read.key, read.key in _held("reads"), str(repo_root),
+                                           only_the_answer_is_left())
+            if unheld is not None:
+                withheld_records.noted_read(unheld[1], read.path, COMMAND_TOOL)
+                if unheld[0]:
+                    return refused(unheld[0])
+                answer = answered_as_a_read(repo_root, read)
+                return None if answer is None else ToolMessage(content=answer, tool_call_id=call_id, name=COMMAND_TOOL)
         withheld_records.noted_read(withheld_records.WITHHELD_WHOLE, read.path, COMMAND_TOOL)
         # Where its lines are, checked against the request (LF.1861).
         where = where_a_withheld_read_is(read.path, read.key in _held("reads"), str(repo_root))

@@ -91,11 +91,13 @@ def test_no_sentence_says_a_tool_works_that_the_call_refuses(monkeypatch):
 
 
 def test_a_refusal_lists_what_the_next_call_allows(monkeypatch):
-    """Three calls left: the reads are withheld on this one, and the next is one of the budget's last two."""
+    """Three calls left: the reads are withheld on this one, and the next is one of the budget's last two. The read is
+    of lines the conversation holds: one it does not hold runs (LF.2040)."""
     with stage_memory.remembering("a-fixer-thread"):
         guard, _ = _sent(monkeypatch, calls_left=3)
         refusal = guard.wrap_tool_call(
-            SimpleNamespace(tool_call={"name": "read_file", "id": "r9", "args": {"file_path": "tasks-api/README.md"}}),
+            SimpleNamespace(tool_call={"name": "read_file", "id": "r9",
+                                       "args": {"file_path": "tasks-api/tasks_api/auth.py"}}),
             lambda request: "ran")
     stage_memory.forget_everything()
 

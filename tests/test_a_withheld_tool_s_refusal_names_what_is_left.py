@@ -27,7 +27,7 @@ def _refusal(middleware, name):
 def test_the_refusal_names_the_tools_still_left():
     middleware = build_settled_answer_middleware(Answer, "defect_fix_1_0", 60)
     middleware._set_withheld({"read_file", "ls"}, {"read_file", "ls", "edit_artifact", "run_terminal_command"})
-    said = _refusal(middleware, "read_file")
+    said = _refusal(middleware, "ls")
     assert "is withheld at this point of the stage and was not run" in said, "the stall guards still read it"
     assert "The tools you may call now: `edit_artifact`, `run_terminal_command`." in said
     assert not BANNED.search(said)
@@ -41,6 +41,6 @@ def test_with_none_left_it_says_to_answer():
 
 def test_with_what_is_left_unrecorded_the_refusal_says_so_plainly():
     middleware = build_settled_answer_middleware(Answer, "defect_fix_1_0", 60)
-    middleware._set_withheld({"read_file"})
-    said = _refusal(middleware, "read_file")
+    middleware._set_withheld({"ls"})
+    said = _refusal(middleware, "ls")
     assert "Use the tools you were offered on this call." in said and "No tool is left" not in said

@@ -21,6 +21,10 @@ new visit):
 A read made before reading was withheld is not remembered here: TR.2's measured case - a test file read once,
 summarised away, and read once more after the withholding - still runs.
 
+The same bounds hold a read of lines the request does not hold while reading is withheld whole by another rule (its
+last calls, a stall, the notices ignored): it runs too, unless only the answer is left
+(`settled_answer.a_read_withheld_whole`, LF.2040).
+
 Behind `REREAD_AFTER_A_SUMMARY` (off until measured, LF.1862), lines run already in this visit are given again: they
 reach this module only when the conversation the call sends no longer holds them (a summary or a fitted request took
 them out), and they still count against the two bounds, so the stage is asked for its answer or its blockers at the
@@ -131,30 +135,38 @@ def spent() -> bool:
         return False
 
 
+#: What each refusal here says of the lines it refuses; `loop.sh effects` counts refusals by them (LF.2040). Lines run
+#: already in this visit and no longer held: a summary took them out.
+NOT_GIVEN_AGAIN = "A summary may have taken their text out of this conversation; they are not given again."
+#: One file past its bound in the visit.
+THE_MOST_ONE_FILE_IS_GIVEN = "the most one file is given"
+#: The visit past its bound.
+THE_MOST_A_STAGE_IS_GIVEN = "the most a stage is given"
+
+
 def _already_read(path: str) -> str:
     from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER
 
     return (f"{READ_REFUSED_MARKER} '{path}' again: these lines were already read in this stage while reading was "
-            "withheld, and the file has not been written since. A summary may have taken their text out of this "
-            "conversation; they are not given again. Use what you took from them: make the change, run the check, "
-            f"or say in `blockers` what is missing. {READ_REFUSED_FOR_ITS_FILE}: a file not yet read in this stage can "
-            "still be read.")
+            f"withheld, and the file has not been written since. {NOT_GIVEN_AGAIN} Use what you took from them: make "
+            f"the change, run the check, or say in `blockers` what is missing. {READ_REFUSED_FOR_ITS_FILE}: a file not "
+            "yet read in this stage can still be read.")
 
 
 def _read_its_most(path: str, times: int) -> str:
     from app.agents.workspace_backend import READ_REFUSED_FOR_ITS_FILE, READ_REFUSED_MARKER
 
     return (f"{READ_REFUSED_MARKER} '{path}' again: it was already read {times} times in this stage while reading was "
-            "withheld, the most one file is given. Use what you took from it: make the change, run the check, or say "
+            f"withheld, {THE_MOST_ONE_FILE_IS_GIVEN}. Use what you took from it: make the change, run the check, or say "
             f"in `blockers` what is missing. {READ_REFUSED_FOR_ITS_FILE}: another file can still be read.")
 
 
 def _reading_spent(path: str, times: int) -> str:
     from app.agents.workspace_backend import READ_REFUSED_MARKER
 
-    return (f"{READ_REFUSED_MARKER} '{path}': {times} reads have run in this stage while reading was withheld, the "
-            "most a stage is given, so reading is withheld for the rest of it. Make the change, run the check, or "
-            "return your structured response, and say in `blockers` what is missing.")
+    return (f"{READ_REFUSED_MARKER} '{path}': {times} reads have run in this stage while reading was withheld, "
+            f"{THE_MOST_A_STAGE_IS_GIVEN}, so reading is withheld for the rest of it. Make the change, run the check, "
+            "or return your structured response, and say in `blockers` what is missing.")
 
 
 def refusal(path: str, offset: int = 0, limit: int = 0) -> tuple[str, str] | None:
@@ -200,8 +212,9 @@ def written(path: str) -> None:
         pass
 
 
-__all__ = ["MOST_READS", "MOST_READS_OF_ONE_FILE", "NAME", "ON_BY_DEFAULT", "PURPOSE", "RECORD_KIND", "SAID", "refusal",
-           "reread_switch", "spent", "written"]
+__all__ = ["MOST_READS", "MOST_READS_OF_ONE_FILE", "NAME", "NOT_GIVEN_AGAIN", "ON_BY_DEFAULT", "PURPOSE", "RECORD_KIND",
+           "SAID", "THE_MOST_A_STAGE_IS_GIVEN", "THE_MOST_ONE_FILE_IS_GIVEN", "refusal", "reread_switch", "spent",
+           "written"]
 
 
 declare_switch("REREAD_AFTER_A_SUMMARY", "Efficiency", reader="reread_switch", signal=SAID, record=RECORD_KIND)

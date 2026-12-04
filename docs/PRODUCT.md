@@ -595,6 +595,16 @@ are not the product's, LF.1390). Counted, not scored: comment lines in product c
 ("Let's assume...", "Spec says...", two such lines make a block count, LF.1391). Each part is the share of its
 applicable checks passed; the overall score is their mean. It gates nothing.
 
+**Two standing audit figures** (LF.2042, from the external review verification of 2026-12-04). `loop.sh audit` first
+prints, on the host from `data/bench`, each kind of gap that blocks the verdict (split by `completion_verdict` as it is
+now; an escalation's prefix is the same kind; the stranger replay's kinds told apart by their failing step) with how
+many runs it blocked and how many of them really lost a hidden test or an edge, over every scored run and the latest
+50, beside the share of all runs that lost one (`gap_precision.py --blocking`): a blocking kind at or below that share
+predicts nothing. `loop.sh effects` gives, per run, the reads refused although the request did not hold their text -
+refused whole saying so, of all reads refused whole; refused as already run this visit after a summary; and, apart,
+those at the visit's bounds - counted from the refusals' own words in the run's tool results, so a stored transcript
+gives it too (`withheld_records.not_held_lines`).
+
 ---
 
 ## 7. Fix machinery

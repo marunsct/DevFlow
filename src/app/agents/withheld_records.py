@@ -74,9 +74,12 @@ def effects_lines(records: list[dict]) -> list[str]:
         lines.append(f"  {sum(reads.values()):>4}  {label}: {reads[RAN]} ran, {refused} refused ("
                      + ", ".join(f"{how} {reads[how]}" for how in READ_REFUSALS) + ")"
                      + (f"; {reads[CHANGED_SINCE_SEEN]} run because the file {CHANGED_SINCE_SEEN} (LF.1851)"
-                        if reads[CHANGED_SINCE_SEEN] else ""))
+                        if reads[CHANGED_SINCE_SEEN] else "")
+                     + (f"; {reads[RAN_NOT_HELD]} run though withheld whole, the request not holding them (LF.2040)"
+                        if reads[RAN_NOT_HELD] else ""))
     else:
         lines.append(f"     -  {label}: not reached")
+    lines.extend(not_held_lines(records))
     label = "LF.1519 writes on the calls the budget keeps for the answer"
     if writes:
         lines.append(f"  {sum(writes.values()):>4}  {label}: {writes[RAN]} run on a last call, "
@@ -86,7 +89,47 @@ def effects_lines(records: list[dict]) -> list[str]:
     return lines
 
 
+#: The tools a read's refusal comes back from: the read tools, and a command that only reads.
+_READING_TOOLS = frozenset({"read_file", "read_repository_file", "run_terminal_command"})
+
+
+def not_held_lines(records: list[dict]) -> list[str]:
+    """A standing figure (LF.2042): reads refused although the request did not hold their text, counted from the
+    refusals' own words in the run's tool results, so a stored transcript gives it too. Refused whole saying the
+    request does not hold the lines (`settled_answer.NOT_HELD`), of every read refused whole; refused as already run
+    this visit after a summary took them out; and, apart, those refused at the visit's bounds (by design).
+
+    Measured by hand in the external review verification of 2026-12-04: 86 of 142 reads refused whole over 60 runs
+    were of text the request did not hold. Since LF.2040 only a stage left nothing but its answer is refused so.
+    """
+    from app.agents.reads_once_while_withheld import NOT_GIVEN_AGAIN, THE_MOST_A_STAGE_IS_GIVEN, THE_MOST_ONE_FILE_IS_GIVEN
+    from app.agents.settled_answer import NOT_HELD, WITHHELD_AT_THIS_POINT
+    from app.agents.shell_reads import WITHHELD_WHOLE_REFUSAL
+
+    a_command_reading = WITHHELD_WHOLE_REFUSAL.split("{path}", 1)[0]
+    whole = not_held = again = bounds = 0
+    for record in records:
+        if not isinstance(record, dict) or record.get("kind") != "tool_result":
+            continue
+        tool = str(record.get("tool") or "")
+        said = str(record.get("content") or "")
+        if tool not in _READING_TOOLS or not said.startswith("Refusing"):
+            continue
+        if WITHHELD_AT_THIS_POINT in said and (tool != "run_terminal_command" or said.startswith(a_command_reading)):
+            whole += 1
+            not_held += NOT_HELD in said
+        elif NOT_GIVEN_AGAIN in said:
+            again += 1
+        elif THE_MOST_ONE_FILE_IS_GIVEN in said or THE_MOST_A_STAGE_IS_GIVEN in said:
+            bounds += 1
+    label = "LF.2042 reads refused though the request did not hold their text"
+    if not (whole or again or bounds):
+        return [f"     -  {label}: not reached"]
+    return [f"  {not_held + again:>4}  {label}: {not_held} of {whole} reads refused whole, {again} already run this "
+            f"visit (a summary took them out); {bounds} more at the visit's bounds"]
+
+
 __all__ = [
-    "ALREADY_READ", "ANSWER_ONLY", "CHANGED_SINCE_SEEN", "HELD_WHOLE", "IN_THE_CONVERSATION", "LAST_CALLS", "QUOTED_WHOLE", "RAN", "READ_KIND",
+    "ALREADY_READ", "ANSWER_ONLY", "CHANGED_SINCE_SEEN", "RAN_NOT_HELD", "not_held_lines", "HELD_WHOLE", "IN_THE_CONVERSATION", "LAST_CALLS", "QUOTED_WHOLE", "RAN", "READ_KIND",
     "READ_REFUSALS", "REFUSED", "WITHHELD_WHOLE", "WRITE_KIND", "effects_lines", "noted_read", "noted_write",
 ]

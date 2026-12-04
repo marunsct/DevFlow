@@ -339,3 +339,6 @@ minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one;
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.
+
+expenses-api 1's refusal traced: a harness fault. The contract held lines such as `GET /expenses -> 500` (a failure answer the specification lists) and the
+release demanded a 500 from a working product. Fixed (LF.2061), merged for the next candidate, not deployed.

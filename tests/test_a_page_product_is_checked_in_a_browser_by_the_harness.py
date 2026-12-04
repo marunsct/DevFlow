@@ -77,7 +77,7 @@ const results = [];
 for (const t of globalThis.__tests) {
   const context = await browser.newContext({ baseURL: process.argv[3] });
   const page = await context.newPage();
-  try { await t.fn({ page }); results.push({ name: t.title, outcome: 'passed' }); }
+  try { await t.fn({ page, browser }); results.push({ name: t.title, outcome: 'passed' }); }
   catch (e) { results.push({ name: t.title, outcome: e.constructor.name === 'Skip' ? 'skipped' : 'failed', message: String(e.message) }); }
   await context.close();
 }
@@ -137,7 +137,7 @@ def test_a_page_failing_each_check_is_found_and_one_keeping_them_passes(tmp_path
 
     safe = _checked(tmp_path / "safe", SAFE, persists=True)
 
-    assert [t.outcome for t in safe] == ["passed"] * 5, safe
+    assert [t.outcome for t in safe] == ["passed"] * 6, safe
 
 
 @pytest.mark.skipif(shutil.which("node") is None or not CORE.is_file(), reason="no browser driver here")
@@ -477,3 +477,85 @@ def test_the_finding_of_text_escaped_twice_names_what_was_shown_and_no_banned_wo
 
     assert "after a reload" in said and "&lt;img src=x" in said
     assert not BANNED.search(said)
+
+
+def _a_page_kept_by_its_service(clears_on_a_fresh_visit: bool) -> str:
+    """A page whose items its service keeps; `clears_on_a_fresh_visit` sends a delete-everything request whenever the
+    browser's session storage lacks a flag, as the measured page did to clear what its tests left behind."""
+    first_visit = ("if (!sessionStorage.getItem('ready')) { sessionStorage.setItem('ready', '1');\n"
+                   "  await fetch('/api/items', { method: 'DELETE' }); }\n") if clears_on_a_fresh_visit else ""
+    return f"""<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body>
+<form id="f"><input id="t" type="text" aria-label="Title"><button type="submit">Add</button></form><ul id="l"></ul>
+<script>
+const shown = (items) => {{ const l = document.getElementById('l'); l.textContent = '';
+  for (const item of items) {{ const li = document.createElement('li'); li.textContent = item.title; l.appendChild(li); }} }};
+const load = async () => shown(await (await fetch('/api/items')).json());
+document.getElementById('f').addEventListener('submit', async (e) => {{
+  e.preventDefault();
+  await fetch('/api/items', {{ method: 'POST', body: JSON.stringify({{ title: document.getElementById('t').value }}) }});
+  await load();
+}});
+(async () => {{ {first_visit} await load(); }})();
+</script></body></html>"""
+
+
+def _serve_a_store(html: str):
+    items: list[dict] = []
+
+    class Service(BaseHTTPRequestHandler):
+        def log_message(self, *args):  # noqa: D401 - quiet
+            pass
+
+        def _answer(self, status: int, raw: bytes, kind: str = "application/json"):
+            self.send_response(status)
+            self.send_header("content-type", kind)
+            self.send_header("content-length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self):  # noqa: N802
+            if self.path in ("/", "/index.html"):
+                self._answer(200, html.encode(), "text/html")
+            elif self.path == "/api/items":
+                self._answer(200, json.dumps(items).encode())
+            else:
+                self._answer(404, b"{}")
+
+        def do_POST(self):  # noqa: N802
+            items.append(json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}"))
+            self._answer(201, b"{}")
+
+        def do_DELETE(self):  # noqa: N802
+            items.clear()
+            self._answer(200, b"{}")
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Service)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _the_check(found: list[SimpleNamespace], number: int) -> SimpleNamespace:
+    return next(t for t in found if t.name.startswith(f"page check {number}"))
+
+
+@pytest.mark.skipif(shutil.which("node") is None or not CORE.is_file(), reason="no browser driver here")
+def test_a_page_that_clears_the_store_on_a_fresh_visit_is_found_though_a_reload_keeps_the_item(tmp_path):
+    """Measured on one run: a fresh visit deleted every stored record, so a second computer erased the person's list;
+    the reload check passed (the same browser keeps its session flag) and so did every locked test."""
+    found = _checked(tmp_path, _a_page_kept_by_its_service(clears_on_a_fresh_visit=True), persists=True,
+                     serve=_serve_a_store)
+
+    assert _the_check(found, 4).outcome == "passed", found
+    finding = page_probe.what_the_test_found(_the_check(found, 6)) or {}
+    assert finding.get("kind") == "lost_on_a_new_visit", found
+    said = page_probe.page_description([finding])
+    assert "new visitor" in said and finding["text"] in said
+    assert not BANNED.search(said)
+
+
+@pytest.mark.skipif(shutil.which("node") is None or not CORE.is_file(), reason="no browser driver here")
+def test_a_page_whose_service_keeps_every_item_passes_the_new_visitor_check(tmp_path):
+    found = _checked(tmp_path, _a_page_kept_by_its_service(clears_on_a_fresh_visit=False), persists=True,
+                     serve=_serve_a_store)
+
+    assert _the_check(found, 6).outcome == "passed", found

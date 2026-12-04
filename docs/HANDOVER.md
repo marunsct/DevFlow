@@ -288,6 +288,10 @@ deploy wipes the worker's `/tmp` and `docker logs`.
 
 ## 6. Things that bite
 
+- **Copy a workspace for an audit into a new, empty folder.** `docker cp` or `tar x` into a folder that holds an
+  earlier copy merges the two: on 12-04 an audit's reused scratch folder showed a word-statistics suite and a `v2.diff`
+  among a page product's lock versions, read as a leak between runs; the run's own workspace, and every other one in
+  the worker, held only its own product.
 - **There is no source mount.** A restart deploys nothing; only `build`/`deploy` do, and `deploy` verifies the image.
   A deploy wipes `docker logs` and the worker `/tmp`. `docker compose restart worker` does not pick up a Dockerfile change.
 - **Database lock queue during backup:** `backup`/`nightly` run `pg_dump` beside live runs; a deploy, pause or rewind

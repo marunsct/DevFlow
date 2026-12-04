@@ -534,6 +534,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         for issue in left_open
     )
     gaps.extend(_findings_recorded_as_risks(state))
+    # A review finding still open at the end that a filter moved below its severity, or that says the product destroys
+    # stored data: named at the severity it was raised at (`app.graph.open_findings_at_release`).
+    from app.graph import open_findings_at_release
+
+    gaps.extend(open_findings_at_release.at_release({**state, **update}, root))
     # A reviewer's gating finding no check confirmed, made a note at its gate (L6): named, never dropped.
     from app.graph import confirmed_findings
 

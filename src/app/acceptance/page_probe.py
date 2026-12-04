@@ -23,6 +23,13 @@ wrapping it) and that label element, given `aria-label` with the same name; the 
 role and passed, and three hidden tests finding it by its label failed on two matches. A label is read the way a
 browser reads one for a label lookup: `aria-labelledby`, `aria-label`, and each label element linked to the element or
 wrapping it. The same control shown once in each of several items is not a repeat: each item is its own place.
+
+Check 6 (LF.2067): an item one visitor added, and saw kept over a reload, is still there once a new visitor - a browser
+holding nothing from the first visit - has opened the page. Measured on one run: the page sent a delete-everything
+request whenever its session storage lacked a flag, to clear what the run's own tests left behind, so a second
+computer erased the person's list. Check 4 reloads in the same browser, which keeps the flag, and passed; every
+locked test passed too. The check reads only what the first visitor sees, so a page whose data stays in its own
+browser, or one a new visitor must sign in to, is never held to another visitor's view of it.
 """
 from __future__ import annotations
 
@@ -62,6 +69,7 @@ CHECKS = (
     (3, "overflow", f"the page fits a {PHONE[0]}px-wide screen"),
     (4, "not_kept", "an item added is still shown after a reload"),
     (5, "repeated_label", "each control the contract names is the only element carrying its label where it sits"),
+    (6, "lost_on_a_new_visit", "an item kept over a reload is still there after a new visitor opens the page"),
 )
 
 
@@ -278,12 +286,40 @@ test('page check 5: each control the contract names is the only element carrying
   }
   if (repeated.length) found('repeated_label', { controls: repeated.slice(0, 6) });
 });
+
+// Whether the item is shown, waiting for the page to draw it.
+async function stillShown(page, text) {
+  return page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true, () => false);
+}
+
+test('page check 6: an item kept over a reload is still there after a new visitor opens the page', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.waitForLoadState('networkidle').catch(() => {});
+  const text = await addAnItem(page, `probe kept for the next visitor ${Date.now()}`);
+  test.skip(!text, 'the page has no text field');
+  test.skip(!(await stillShown(page, text)), 'the item added is not shown');
+  await page.reload();
+  test.skip(!(await stillShown(page, text)), 'the item added is not kept over a reload');
+  // A new visitor: a browser holding nothing from the first visit - no cookie, no local or session storage.
+  const other = await browser.newContext();
+  try {
+    const visitor = await other.newPage();
+    await visitor.goto(new URL('/', page.url()).href);
+    await visitor.waitForLoadState('networkidle').catch(() => {});
+    await visitor.waitForTimeout(600);
+  } finally {
+    await other.close();
+  }
+  await page.reload();
+  if (!(await stillShown(page, text))) found('lost_on_a_new_visit', { text });
+});
 """
 
 
 def playwright_page_checks(_web: list[Any], *, persists: bool = False, small_screens: bool = False,
                            controls: Any = ()) -> str:
-    """The spec: the five checks, each throwing `MARKER` and its finding when the page fails it.
+    """The spec: the six checks, each throwing `MARKER` and its finding when the page fails it.
 
     Check 3 (the phone width) is asked only when the brief asks for small screens, as the pack's own 375px check is
     (`interface_checks.asks_for_small_screens`): a brief that never asks for a phone is not held to one. Check 5 is
@@ -434,6 +470,7 @@ _OPENINGS = {
     "overflow": f"at a {PHONE[0]}px-wide screen the page is",
     "not_kept": "an item added was gone after the page was reloaded",
     "repeated_label": "more than one element carries the label of a control the contract names",
+    "lost_on_a_new_visit": "was gone once a new visitor had opened the page",
 }
 
 
@@ -461,6 +498,10 @@ def _said(finding: dict[str, Any]) -> str:
                     f'{"within one item" if c.get("where") == "item" else "on the page"} - '
                     + ", ".join(str(x) for x in c.get("carriers") or [])
                     for c in finding.get("controls") or [] if isinstance(c, dict))[:900])
+    if kind == "lost_on_a_new_visit":
+        return (f"an item one visitor added (\"{str(finding.get('text') or '')[:80]}\"), and saw kept over a reload, "
+                "was gone once a new visitor had opened the page - a browser holding nothing from the first visit, "
+                "as on a second computer: opening the page deleted or replaced what was stored")
     return str(kind)
 
 
@@ -471,7 +512,9 @@ def page_description(found: list[dict[str, Any]]) -> str:
         "added to the page as markup, and shown exactly as typed: set it as text content, or escape it where it is "
         "added as markup - one of the two, never both, and the service stores and returns it unescaped; the page reports no error and every "
         f"request it makes is answered under 500; it fits a {PHONE[0]}px-wide screen without scrolling sideways; "
-        "what the brief says persists is shown again after a reload; and each control the contract names is the only "
+        "what the brief says persists is shown again after a reload; opening the page never deletes or replaces "
+        "what is stored, so a new visitor leaves every record where it was - nothing the page does on loading clears "
+        "the store, whatever the product's own tests left in it; and each control the contract names is the only "
         "element carrying its label within its item, or on the page for a control shown once: the label names the "
         "control (a label element around it or linked to it, or `aria-label` on the control itself) and is never "
         "given again to that label element or to anything around the control."

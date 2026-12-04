@@ -6526,6 +6526,15 @@ def _milestone_findings_that_block(state: Any, review: Any) -> list[Any]:
     if not blocking or not milestone_evidence.enabled():
         return blocking
     shown, unshown = milestone_evidence.shown_and_not(state, blocking)
+    # A finding that the product destroys what a person stored holds the sprint though no test shows it: no test was
+    # written for a destructive step nobody asked for (`app.agents.data_loss_findings`).
+    from app.agents.data_loss_findings import says_stored_data_is_destroyed
+
+    held = [finding for finding in unshown if says_stored_data_is_destroyed(
+        " ".join(str(getattr(finding, key, "") or "") for key in ("description", "required_remediation", "evidence")))]
+    if held:
+        shown = [finding for finding in blocking if finding in shown or finding in held]
+        unshown = [finding for finding in unshown if finding not in held]
     if unshown:
         logger.warning("Milestone review: %d blocking finding(s) no test, check or underline shows; advice, not a "
                        "send-back (MILESTONE_EVIDENCE_GATE)", len(unshown))

@@ -169,8 +169,12 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     root = state["repository"].root_path
     review_round = int(state.get("milestone_revision_count", 0) or 0) + 1
 
+    from app.agents.data_loss_findings import kept_through
+
     def _through(name: str, before: Any, after: Any) -> Any:
-        return _what_it_filtered(root, review_round, f"milestone:{name}", before, after)
+        # A finding that the product destroys what a person stored keeps its severity through every filter: a green
+        # suite says nothing about a destructive step no test asked for (`app.agents.data_loss_findings`).
+        return _what_it_filtered(root, review_round, f"milestone:{name}", before, kept_through(before, after))
 
     review = update.pop("__milestone_review__")
     review = _through("a_later_sprint_builds", review, _findings_a_later_sprint_builds(review, state))

@@ -64,6 +64,12 @@ _NOTES = re.compile(
         r"The plan was dispatched with this noted against it:",
         # A reviewer's gating finding about the suite or the specification no check confirmed (L6).
         r"Review note, not confirmed \(",
+        # A review finding still open at release that a filter moved below its severity, one of a gating severity the
+        # sprint was accepted past, or one that says stored data is lost but was never of a gating severity (`app.graph.open_findings_at_release`): named with the severity it was
+        # raised at. One that says the product destroys stored data and was ever gating is not listed here: it blocks.
+        r"A review finding filtered below its severity is still open at release",
+        r"A review finding of a gating severity is still open at release",
+        r"A review finding says the product loses stored data, still open at release",
         r"(An escalation left this open(?: \(DR-\d+\))?: )?" + re.escape(SETTLED_DESIGN_FINDING),
         r"An escalation left this open(?: \(DR-\d+\))?: Design review left open:",
         r"An escalation left this open(?: \(DR-\d+\))?: The sprint plan is ",

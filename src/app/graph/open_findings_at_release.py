@@ -1,0 +1,120 @@
+"""The review findings still open when the product is released, at the severity they were first raised at.
+
+Measured on one run: the milestone review raised "the page deletes every record on a fresh visit" as blocking; a
+filter recorded it as minor because every test passed; the next two rounds' reviewer, shown it as a recorded risk,
+called it minor itself; the Sprint Record listed it as a known issue at release - and the release's gaps, its verdict
+and its delivery notes said nothing. The product was delivered, and a second computer erased the person's list.
+
+A review finding open at the end of the last sprint reaches the release here when either
+
+- a filter of the review moved it below the severity its reviewer gave it, or the gate went on past it while it was
+  of a gating severity: the release names the severity it was raised at; or
+- its words say the product destroys what a person stored (`app.agents.data_loss_findings`).
+
+Such a finding that was ever of a gating severity, and says stored data is destroyed, blocks (`DESTROYS_STORED_DATA`):
+a reviewer said it must not ship and nothing since showed otherwise. Every other one is a note
+(`LEFT_BELOW_ITS_SEVERITY`, `ACCEPTED_PAST`, `SAYS_STORED_DATA_IS_LOST`), named to the reader in the reviewer's own
+words, since a finding filtered on a green suite was more often wrong than right (`app.completion_verdict`). Adopted
+specialist advice still not built has its own release line, and is named here only when it says stored data is
+destroyed. Only the last attempt of the last sprint is read: an earlier sprint's finding may have been taken and fixed
+by the sprint after it. Never raises.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+from app.agents.data_loss_findings import GATING, says_stored_data_is_destroyed
+
+logger = logging.getLogger(__name__)
+
+#: How each kind of line opens; `app.completion_verdict` reads them.
+DESTROYS_STORED_DATA = "A review finding that the product destroys stored data is still open at release"
+LEFT_BELOW_ITS_SEVERITY = "A review finding filtered below its severity is still open at release"
+ACCEPTED_PAST = "A review finding of a gating severity is still open at release"
+SAYS_STORED_DATA_IS_LOST = "A review finding says the product loses stored data, still open at release"
+
+#: Sources whose open findings reach the release by their own line already: adopted specialist advice still not built
+#: (`advice_open_gaps`). Named here only when they say stored data is destroyed.
+_NAMED_ELSEWHERE = frozenset({"advice"})
+
+#: The Sprint Record's dispositions of a finding no later round settled.
+_STILL_OPEN = ("open", "known issue at release")
+
+
+def _last_attempt(attempts: Iterable[Any]) -> Mapping[str, Any] | None:
+    """The last recorded attempt of the last sprint."""
+    recorded = [a for a in attempts or () if isinstance(a, Mapping)]
+    if not recorded:
+        return None
+    last = max(int(a.get("sprint_index", 0) or 0) for a in recorded)
+    return [a for a in recorded if int(a.get("sprint_index", 0) or 0) == last][-1]
+
+
+def _filtered_from_gating(root: str | Path) -> list[dict[str, Any]]:
+    """Each finding a review filter moved from a gating severity to one below it, or dropped."""
+    from app.acceptance.check_findings import FILE
+
+    path = Path(root) / FILE
+    if not root or not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if (isinstance(row, dict) and row.get("kind") == "filtered"
+                and str(row.get("severity_before") or "").lower() in GATING
+                and str(row.get("severity_after") or "").lower() not in GATING):
+            rows.append(row)
+    return rows
+
+
+def at_release(state: Mapping[str, Any], root: str | Path) -> list[str]:
+    """One release line per review finding still open at the end that was filtered below its severity, or that says
+    the product destroys stored data; [] when none. Never raises."""
+    try:
+        attempt = _last_attempt(state.get("sprint_attempts") or [])
+        if attempt is None:
+            return []
+        from app.agents.repeated_findings import same_finding
+
+        filtered = _filtered_from_gating(root)
+        lines: list[str] = []
+        said: list[str] = []
+        for finding in attempt.get("findings") or []:
+            if not isinstance(finding, Mapping) or finding.get("disposition") not in _STILL_OPEN:
+                continue
+            text = " ".join(str(finding.get("description") or "").split())
+            if not text or any(same_finding(text, earlier) for earlier in said):
+                continue
+            severity = str(finding.get("severity") or "unrated").lower()
+            row = next((row for row in filtered if same_finding(text, str(row.get("text") or ""))), None)
+            # The reviewer's own words: a filter may have put its reason in front of them.
+            words = " ".join(str(row.get("text") or "").split()) if row is not None else text
+            raised = str(row.get("severity_before")).lower() if row is not None else ""
+            source = str(finding.get("source") or "review")
+            destroys = says_stored_data_is_destroyed(f"{words} {finding.get('remediation') or ''}")
+            if source in _NAMED_ELSEWHERE and not destroys:
+                continue
+            # Accepted past while of a gating severity: the gate held no longer, not the reviewer.
+            gated = raised or (severity if severity in GATING else "")
+            if not gated and not destroys:
+                continue
+            said.append(text)
+            at = f"[{gated or severity}]" + (f", recorded {severity}" if raised and raised != severity else "")
+            opening = (DESTROYS_STORED_DATA if destroys and gated else SAYS_STORED_DATA_IS_LOST if destroys
+                       else LEFT_BELOW_ITS_SEVERITY if raised else ACCEPTED_PAST)
+            remediation = " ".join(str(finding.get("remediation") or "").split())
+            lines.append(f"{opening} ({source} review, {at}): {words}"[:900]
+                         + (f" - suggested: {remediation}"[:300] if remediation else ""))
+        return lines
+    except Exception:  # noqa: BLE001 - the release goes on with the gaps it has
+        logger.debug("Could not read the review findings still open at release", exc_info=True)
+        return []
+
+
+__all__ = ["ACCEPTED_PAST", "DESTROYS_STORED_DATA", "LEFT_BELOW_ITS_SEVERITY", "SAYS_STORED_DATA_IS_LOST", "at_release"]

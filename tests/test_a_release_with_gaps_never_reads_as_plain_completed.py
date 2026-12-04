@@ -159,3 +159,28 @@ def test_the_release_evidence_page_carries_the_gaps(tmp_path, monkeypatch) -> No
     # A deferred criterion is a scope cut since LR.21: on the page under its own heading, not as a completion gap.
     assert "## Scope cuts" in page and "## Completion gaps" not in page
     assert "AC-2 ships deferred" in page.split("## Scope cuts")[1]
+
+
+def test_a_finding_that_the_product_destroys_stored_data_left_open_blocks_the_release_at_its_severity(
+        tmp_path, monkeypatch) -> None:
+    """Measured on one run: the milestone review's blocking "a fresh visit deletes every record" was filtered to minor
+    on a green suite, listed only as a known issue in the Sprint Record, and the release and its notes never said it."""
+    import json
+
+    from app import completion_verdict
+
+    _locked_suite(tmp_path)
+    wipes = ("The page sends a request on each fresh visit that clears ALL notes from the database, so a person "
+             "opening it on a second computer loses every note.")
+    (tmp_path / ".harness" / "check-findings.jsonl").write_text(json.dumps({
+        "kind": "filtered", "check": "milestone:no_measure_holds", "round": 1, "severity_before": "blocking",
+        "severity_after": "minor", "text": wipes}) + "\n")
+    attempt = {"sprint_index": 0, "status": "Completed", "findings": [{
+        "round": 2, "source": "milestone", "severity": "minor", "description": wipes, "remediation": "Remove it.",
+        "gating": False, "disposition": "known issue at release"}]}
+
+    update = _release(tmp_path, monkeypatch, {"sprint_attempts": [attempt]})
+
+    named = [gap for gap in update["completion_gaps"] if "clears ALL notes" in gap]
+    assert len(named) == 1 and "[blocking], recorded minor" in named[0]
+    assert completion_verdict.verdict(update["completion_gaps"]) == completion_verdict.NOT_DELIVERABLE

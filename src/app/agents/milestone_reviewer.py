@@ -38,7 +38,9 @@ class MilestoneReviewFinding(BaseModel):
         ..., description=(
             "How serious this finding is. While every test passes, a blocking or major finding names "
             "the acceptance criterion or test case (AC-n, TC-...) it holds the sprint to; one that "
-            "names none is recorded as minor."
+            "names none is recorded as minor. The exception: the product deleting, overwriting or losing "
+            "what a person stored, or doing something destructive nobody asked for, is blocking whatever "
+            "the tests say and however an earlier round recorded it."
         )
     )
 

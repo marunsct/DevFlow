@@ -336,3 +336,4 @@ minutes on the old setting (mixed). Later rc-rc4 runs are wholly on the new one;
 
 Fixed on `worktree-agent-a3a77a2ede9bd0e6e` (LF.2060, e5ea9184), not merged or deployed: every contract line whose command reads standard input is left unchecked.
 LF.2029 did not cause it (the older form read the line the same way); its guard was too narrow.
+| RC csvsum-cli 1 | 9/9 | 6/6 | delivered (VERDICT HONESTY: ok) | ~47 | wholly on the new server setup; the byte-order-mark edge holds; locked suite 20/0; 6 interface lines unchecked (placeholders); mutation: two changes unnoticed |

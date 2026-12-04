@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-04 11:20 JST (written by `loop.sh state`). Harness bd955caf committed; 1af9911a deployed (not the same).
-**Live, and stopped in the last day:** run-6eca9260 running at stack_selector; run-e59f37ee running at acceptance_review_3; run-5448f7dd failed at failed
-**Last scored:** run-7f23f773 wordstats-cli 8/8 (completed, handoff 1.0; scored 12-04 11:20 JST); run-8b7fe35a wordstats-cli 6/8 (completed, FALSE ACCEPTANCE, 69 active min, handoff 1.0; scored 12-04 08:21 JST); run-3307b665 web-todo-react 10/10 (completed, 159 active min, handoff 1.0; scored 12-04 07:12 JST).
+**As of:** 12-04 12:07 JST (written by `loop.sh state`). Harness e9ea241b committed; 1af9911a deployed (not the same).
+**Live, and stopped in the last day:** run-e59f37ee running at defect_fix_1_3; run-675d0694 running at tools_models; run-5448f7dd failed at failed
+**Last scored:** run-6eca9260 csvsum-cli 9/9 (completed, handoff 1.0; scored 12-04 12:07 JST); run-7f23f773 wordstats-cli 8/8 (completed, 27 active min, handoff 1.0; scored 12-04 11:20 JST); run-8b7fe35a wordstats-cli 6/8 (completed, FALSE ACCEPTANCE, 69 active min, handoff 1.0; scored 12-04 08:21 JST).
 <!-- /state:generated -->
 
 ## Live now

@@ -36,6 +36,26 @@ def enabled() -> bool:
     return is_on("PACKAGE_EXPORTS_NAMED", ON_BY_DEFAULT)
 
 
+class Exports(list):
+    """The names a package's files declare, sorted; `whole` is False when its files gather or make names this reading
+    cannot follow, so a name not in it may still be exported (LF.2031).
+
+    That is: a star import (`from .x import *`, `export * from 'pkg'`) of a module not there or past `MOST_DEPTH`, a
+    module-level `__getattr__` with no literal `__all__`, an `__all__` grown from another module, or `export =`.
+    Measured against real packages, a reading that said "These are all 29 names" of PyYAML, which exports 104, called
+    `SafeLoader` missing.
+    """
+
+    def __init__(self, names: object = (), whole: bool = True) -> None:
+        super().__init__(names)  # type: ignore[arg-type]
+        self.whole = whole
+
+
+def is_whole(names: list[str]) -> bool:
+    """Whether `names` is all a package exports, as far as its files say; True for a plain list."""
+    return getattr(names, "whole", True)
+
+
 # --- JavaScript and TypeScript ---------------------------------------------------
 
 _DECLARED = re.compile(
@@ -72,24 +92,45 @@ def _types_of(entry: object) -> str:
     return ""
 
 
+_CODE_FILES = (".js", ".mjs", ".cjs")
+
+
+def _code_of(entry: object) -> str:
+    """The first code path in an `exports` entry, however its conditions nest: its type file may sit beside it."""
+    if isinstance(entry, str):
+        return entry if entry.endswith(_CODE_FILES) and "*" not in entry else ""
+    if isinstance(entry, dict):
+        for value in entry.values():
+            found = _code_of(value)
+            if found:
+                return found
+    return ""
+
+
 def _type_file(package: Path, subpath: str) -> Path | None:
     try:
         manifest = json.loads((package / "package.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         manifest = {}
     exports = manifest.get("exports")
-    found = ""
+    found = code = ""
     if isinstance(exports, dict):
-        found = _types_of(exports.get(subpath)) if subpath in exports else (
-            _types_of(exports) if subpath == "." and not any(k.startswith(".") for k in exports) else ""
-        )
+        entry = exports.get(subpath) if subpath in exports else (
+            exports if subpath == "." and not any(k.startswith(".") for k in exports) else None)
+        found, code = _types_of(entry), _code_of(entry)
     if not found and subpath == ".":
         found = str(manifest.get("types") or manifest.get("typings") or "")
+        code = code or str(manifest.get("main") or "")
     candidates = [package / found] if found else []
     stem = subpath[2:] if subpath != "." else ""
     candidates += [package / f"{stem}{ext}" for ext in _TYPE_FILES] if stem else []
     candidates += [package / stem / f"index{ext}" for ext in _TYPE_FILES]
-    return next((path for path in candidates if path.is_file()), None)
+    chosen = next((path for path in candidates if path.is_file()), None)
+    if chosen is None and code:
+        # The type file beside the code an entry names (`./dist/index.js` -> `./dist/index.d.ts`), as TypeScript
+        # finds it: without this a package such as `vite` was answered "not installed" (LF.2031).
+        chosen = _resolve(package / "package.json", code if code.startswith(".") else "./" + code)
+    return chosen
 
 
 def _resolve(importer: Path, specifier: str) -> Path | None:
@@ -99,15 +140,80 @@ def _resolve(importer: Path, specifier: str) -> Path | None:
     return next((path for path in options if path.is_file()), None)
 
 
-def _names_of_type_file(path: Path, depth: int, seen: set[Path]) -> list[str]:
-    if path in seen or depth > MOST_DEPTH:
-        return []
+#: `export = name;`: the module is one value; its names are the members of `declare namespace name { ... }`.
+_ASSIGNED = re.compile(r"^\s*export\s*=\s*([A-Za-z_$][\w$]*)?", re.M)
+_COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
+_MEMBER = re.compile(
+    r"^\s*(?:export\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?"
+    r"(?:function\*?|class|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)",
+    re.M,
+)
+
+
+def _namespace_members(text: str, name: str) -> list[str] | None:
+    """The names `declare namespace name { ... }` declares at its own level - each is exported, `export` written or
+    not - or None when the file declares no such namespace (LF.2031: `@types/react` gives `useState` this way)."""
+    bare = _COMMENT.sub("", text)
+    opening = re.compile(rf"^\s*(?:export\s+)?(?:declare\s+)?namespace\s+{re.escape(name)}\s*\{{", re.M)
+    members: list[str] | None = None
+    for found in opening.finditer(bare):
+        depth, level = 1, []
+        for character in bare[found.end():]:
+            if character == "{":
+                depth += 1
+            elif character == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            if (depth == 1 and character not in "{}") or character == "\n":
+                level.append(character)
+        members = (members or []) + _MEMBER.findall("".join(level))
+    return members
+
+
+def _entry_of(node_modules: Path, specifier: str) -> Path | None:
+    """The type file `specifier` names in one `node_modules` folder where it is installed; with no type file of its
+    own, its `@types` package's."""
+    name, subpath = _split(specifier)
+    package = node_modules / name
+    if not package.is_dir():
+        return None
+    entry = _type_file(package, subpath)
+    if entry is None:
+        # A subpath too (`react-dom/client` is `@types/react-dom/client.d.ts`), LF.2031.
+        entry = _type_file(node_modules / "@types" / name.replace("@", "").replace("/", "__"), subpath)
+    return entry
+
+
+def _installed_entry(importer: Path, specifier: str) -> Path | None:
+    """The type file of the package `specifier` as `importer` would find it: the nearest `node_modules` up from it."""
+    for folder in importer.parents:
+        if folder.name == "node_modules":
+            continue
+        entry = _entry_of(folder / "node_modules", specifier)
+        if entry is not None:
+            return entry
+    return None
+
+
+def _names_of_type_file(path: Path, depth: int, seen: set[Path]) -> tuple[list[str], bool]:
+    """The names a type file exports and whether the reading followed all of them (see `Exports`)."""
+    if path in seen:
+        return [], True
+    if depth > MOST_DEPTH:
+        return [], False
     seen.add(path)
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return []
+        return [], False
     names = list(_DECLARED.findall(text))
+    whole = True
+    assigned = _ASSIGNED.search(text)
+    if assigned:
+        members = _namespace_members(text, assigned.group(1)) if assigned.group(1) else None
+        whole = members is not None
+        names += members or []
     for listed, _source in _LISTED.findall(text):
         for part in listed.split(","):
             name = re.split(r"\s+as\s+", re.sub(r"^\s*type\s+", "", part.strip()))[-1].strip()
@@ -118,26 +224,27 @@ def _names_of_type_file(path: Path, depth: int, seen: set[Path]) -> list[str]:
     for alias, source in _STAR.findall(text):
         if alias:
             names.append(alias)
-        elif source.startswith("."):
-            target = _resolve(path, source)
-            if target is not None:
-                names += _names_of_type_file(target, depth + 1, seen)
-    return names
+            continue
+        # `export * from 'other-package'` passes on that package's names (LF.2031): read where it is installed.
+        target = _resolve(path, source) if source.startswith(".") else _installed_entry(path, source)
+        if target is None:
+            whole = False
+            continue
+        more, followed = _names_of_type_file(target, depth + 1, seen)
+        names += more
+        whole = whole and followed
+    return names, whole
 
 
-def script_package_exports(project: Path, specifier: str) -> list[str] | None:
+def script_package_exports(project: Path, specifier: str) -> Exports | None:
     """The names a JavaScript or TypeScript package's entry exports, or None when it cannot be read here."""
     if not enabled() or not specifier or specifier.startswith((".", "/", "node:")):
         return None
-    name, subpath = _split(specifier)
     for base in (project, project.parent):
-        package = base / "node_modules" / name
-        if package.is_dir():
-            entry = _type_file(package, subpath)
-            if entry is None and subpath == ".":
-                entry = _type_file(base / "node_modules" / "@types" / name.replace("@", "").replace("/", "__"), ".")
-            if entry is not None:
-                return sorted(dict.fromkeys(_names_of_type_file(entry, 0, set())))
+        entry = _entry_of(base / "node_modules", specifier)
+        if entry is not None:
+            names, whole = _names_of_type_file(entry, 0, set())
+            return Exports(sorted(dict.fromkeys(names)), whole)
     return None
 
 
@@ -150,39 +257,140 @@ def _site_packages(project: Path) -> list[Path]:
     return found
 
 
-def python_package_exports(project: Path, dotted: str) -> list[str] | None:
-    """The public names an installed Python module defines at its top level, or None when it cannot be read here."""
+def _module_file(site: Path, parts: list[str]) -> Path | None:
+    stem = site.joinpath(*parts)
+    return next((c for c in (stem / "__init__.py", stem.with_suffix(".py")) if c.is_file()), None)
+
+
+def _top_level(body: list[ast.stmt]):
+    """The statements a module runs at its top level, those under an `if`, `try` or `with` there included.
+
+    A version check (`if sys.version_info >= ...`) or an optional speed-up (`try: from ._c import f`) defines names
+    a reading of the bare top level lost (LF.2031); every branch's names are taken.
+    """
+    for node in body:
+        if isinstance(node, ast.If):
+            yield from _top_level(node.body)
+            yield from _top_level(node.orelse)
+        elif isinstance(node, (ast.Try, getattr(ast, "TryStar", ast.Try))):
+            yield from _top_level(node.body)
+            for handler in node.handlers:
+                yield from _top_level(handler.body)
+            yield from _top_level(node.orelse)
+            yield from _top_level(node.finalbody)
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            yield from _top_level(node.body)
+        else:
+            yield node
+
+
+def _literal_names(value: ast.expr | None) -> list[str] | None:
+    """The strings of a literal list or tuple (or a sum of them), or None when it is built some other way."""
+    if isinstance(value, (ast.List, ast.Tuple)):
+        if all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in value.elts):
+            return [e.value for e in value.elts]  # type: ignore[attr-defined]
+        return None
+    if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add):
+        left, right = _literal_names(value.left), _literal_names(value.right)
+        return left + right if left is not None and right is not None else None
+    return None
+
+
+def _python_names(site: Path, parts: list[str], depth: int, seen: set[Path]) -> tuple[list[str], bool] | None:
+    """The names module `parts` exports - its `__all__`, else its public top-level names - and whether the reading
+    followed all of them (see `Exports`); None when it is not under `site` or cannot be parsed."""
+    candidate = _module_file(site, parts)
+    if candidate is None:
+        return None
+    if candidate in seen:
+        return [], True
+    seen.add(candidate)
+    try:
+        tree = ast.parse(candidate.read_text(encoding="utf-8", errors="replace"))
+    except (SyntaxError, OSError, ValueError):
+        return None
+    package = parts if candidate.name == "__init__.py" else parts[:-1]
+    names: list[str] = []
+    listed: list[str] | None = None
+    listed_whole = True
+    followed = True
+    lazy = False
+
+    def to_all(value: ast.expr | None, replace_it: bool) -> None:
+        nonlocal listed, listed_whole
+        literal = _literal_names(value)
+        if literal is None:
+            listed_whole = False
+            literal = []
+        listed = literal if replace_it else (listed or []) + literal
+
+    for node in _top_level(tree.body):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.append(node.name)
+            lazy = lazy or node.name == "__getattr__"
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "__all__":
+                    to_all(node.value, replace_it=True)
+                elif isinstance(target, ast.Name):
+                    names.append(target.id)
+                elif isinstance(target, (ast.Tuple, ast.List)):
+                    names += [e.id for e in target.elts if isinstance(e, ast.Name)]
+        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) and node.target.id == "__all__":
+            to_all(node.value, replace_it=False)
+        elif (isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+              and isinstance(node.value.func, ast.Attribute) and isinstance(node.value.func.value, ast.Name)
+              and node.value.func.value.id == "__all__" and node.value.func.attr in ("extend", "append")):
+            argument = node.value.args[0] if node.value.args else None
+            if node.value.func.attr == "append" and argument is not None:
+                argument = ast.List(elts=[argument], ctx=ast.Load())
+            to_all(argument, replace_it=False)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.append(node.target.id)
+        elif isinstance(node, ast.Import):
+            names += [(a.asname or a.name).split(".")[0] for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names += [a.asname or a.name for a in node.names if a.name != "*"]
+            if any(a.name == "*" for a in node.names):
+                # `from .loader import *` gathers that module's names (LF.2031): read them where they are.
+                base = package[:len(package) - (node.level - 1)] if node.level else []
+                target = base + (node.module.split(".") if node.module else [])
+                read = _python_names(site, target, depth + 1, seen) if depth < MOST_DEPTH and target else None
+                if read is None:
+                    followed = False
+                else:
+                    names += read[0]
+                    followed = followed and read[1]
+    if listed and listed_whole:
+        return list(listed), True
+    public = [n for n in names if not n.startswith("_")]
+    if listed:
+        return list(listed) + public, False
+    return public, followed and not lazy
+
+
+def python_package_exports(project: Path, dotted: str) -> Exports | None:
+    """The public names an installed Python module exports, or None when it cannot be read here."""
     if not enabled() or not dotted or dotted.startswith("."):
         return None
     parts = dotted.split(".")
     for site in _site_packages(project):
-        stem = site.joinpath(*parts)
-        for candidate in (stem / "__init__.py", stem.with_suffix(".py")):
-            if not candidate.is_file():
-                continue
-            try:
-                tree = ast.parse(candidate.read_text(encoding="utf-8", errors="replace"))
-            except (SyntaxError, OSError):
-                return None
-            names: list[str] = []
-            listed: list[str] | None = None
-            for node in tree.body:
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                    names.append(node.name)
-                elif isinstance(node, ast.Assign):
-                    for target in node.targets:
-                        if isinstance(target, ast.Name):
-                            if target.id == "__all__" and isinstance(node.value, (ast.List, ast.Tuple)):
-                                listed = [e.value for e in node.value.elts if isinstance(e, ast.Constant)]
-                            else:
-                                names.append(target.id)
-                elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-                    names.append(node.target.id)
-                elif isinstance(node, (ast.Import, ast.ImportFrom)):
-                    names += [(a.asname or a.name).split(".")[0] for a in node.names if a.name != "*"]
-            chosen = listed if listed else [n for n in names if not n.startswith("_")]
-            return sorted(dict.fromkeys(chosen))
+        if _module_file(site, parts) is None:
+            continue
+        read = _python_names(site, parts, 0, set())
+        if read is None:
+            return None
+        return Exports(sorted(dict.fromkeys(read[0])), read[1])
     return None
+
+
+def python_submodule(project: Path, dotted: str, name: str) -> bool:
+    """Whether the installed Python package `dotted` has a module `name`, which `from dotted import name` imports."""
+    if not enabled() or not dotted or not name or dotted.startswith(".") or not name.isidentifier():
+        return False
+    parts = dotted.split(".")
+    return any(_module_file(site, parts) is not None and (site.joinpath(*parts) / "__init__.py").is_file()
+               and _module_file(site, parts + [name]) is not None for site in _site_packages(project))
 
 
 # --- the tool a model can look with ------------------------------------------------
@@ -217,11 +425,17 @@ def exports_said(names: list[str], most: int, wanted: str = "", quote: bool = Fa
     shown = (lambda n: f"`{n}`") if quote else (lambda n: n)
     if not names:
         return "nothing readable"
+    # A partial reading is never "only" these (LF.2031).
+    whole = is_whole(names)
     if len(names) <= most:
-        return "only: " + ", ".join(shown(n) for n in names)
+        return ("only: " if whole else f"{_PARTIAL_SAID}: ") + ", ".join(shown(n) for n in names)
     first = list(dict.fromkeys(nearest_names(names, wanted) + names))[:most]
-    return (f"{len(names)} names, among them: " + ", ".join(shown(n) for n in first)
-            + f" and {len(names) - most} more")
+    return (f"{len(names)} names" + ("" if whole else f" ({_PARTIAL_SAID})") + ", among them: "
+            + ", ".join(shown(n) for n in first) + f" and {len(names) - most} more")
+
+
+#: How a sentence names a partial reading's list.
+_PARTIAL_SAID = "at least these, read from its files; it may export more that they gather or make as it loads"
 
 
 def _fitted(names: list[str], most: int = MOST_ANSWER_CHARACTERS) -> list[str]:
@@ -236,26 +450,44 @@ def _fitted(names: list[str], most: int = MOST_ANSWER_CHARACTERS) -> list[str]:
     return kept
 
 
-def _answer(module: str, names: list[str], name: str) -> dict:
-    """The tool's answer: the whole list, a list that says it is cut, or, asked for one `name`, whether it is there."""
+#: What an answer from a partial reading adds (LF.2031).
+_PARTIAL_NOTE = ("Its files also gather or make names as it loads that this reading cannot follow, so a name not "
+                 "here may still be exported: a one-line import of it in a command settles it.")
+
+
+def _answer(module: str, names: list[str], name: str, submodule: bool = False) -> dict:
+    """The tool's answer: the whole list, a list that says it is cut or partial, or, asked for one `name`, whether
+    it is there - `exported` None when a partial reading does not have it."""
+    whole = is_whole(names)
     if name:
         if name in names:
             return {"module": module, "name": name, "exported": True,
                     "note": f"`{module}` exports `{name}`: import it from `{module}`."}
+        if submodule:
+            return {"module": module, "name": name, "exported": True,
+                    "note": f"`{name}` is a module of `{module}`: `from {module} import {name}` imports it, and "
+                            f"`{module}.{name}` names it for this tool."}
         near = nearest_names(names, name)
+        nearest = f"; the nearest: {', '.join(f'`{n}`' for n in near)}" if near else ""
+        if not whole:
+            return {"module": module, "name": name, "exported": None, "nearest": near,
+                    "note": f"`{module}`'s files declare no `{name}` among the {len(names)} names read{nearest}. "
+                            + _PARTIAL_NOTE}
         return {"module": module, "name": name, "exported": False, "nearest": near,
-                "note": f"`{module}` exports no `{name}` (it exports {len(names)} names)"
-                        + (f"; the nearest: {', '.join(f'`{n}`' for n in near)}" if near else "")
-                        + ". Import one of those, or write the function yourself."}
+                "note": f"`{module}` exports no `{name}` (it exports {len(names)} names){nearest}. "
+                        "Import one of those, or write the function yourself."}
     shown = _fitted(names)
     if len(shown) == len(names):
-        return {"module": module, "exports": names, "count": len(names),
+        if not whole:
+            return {"module": module, "exports": list(names), "count": len(names), "complete": False,
+                    "note": f"These are the {len(names)} names its files declare. " + _PARTIAL_NOTE}
+        return {"module": module, "exports": list(names), "count": len(names), "complete": True,
                 "note": f"These are all {len(names)} names it exports; import from this list or write the function "
                         "yourself."}
-    return {"module": module, "exports": shown, "count": len(names), "cut": True,
+    return {"module": module, "exports": shown, "count": len(names), "cut": True, "complete": False,
             "note": f"The list is cut: {len(shown)} of its {len(names)} names are shown, so a name not shown may "
                     "still be exported. Ask again with `name` set to the name you mean to import to learn whether it "
-                    "is exported, and its nearest names if not."}
+                    "is exported, and its nearest names if not." + ("" if whole else " " + _PARTIAL_NOTE)}
 
 
 def exports_of(repo_root: str | Path, module: str, name: str = "") -> dict:
@@ -270,10 +502,13 @@ def exports_of(repo_root: str | Path, module: str, name: str = "") -> dict:
         return {"error": "Name an installed package or one of its subpaths, as an import writes it "
                          "(`hono/testing`, `@hono/node-server`, `fastapi`, `jwt`); for a file of this project, read it."}
     project = _project_of(repo_root)
-    for read in (script_package_exports, python_package_exports):
-        names = read(project, module)
-        if names is not None:
-            return _answer(module, names, name)
+    names = script_package_exports(project, module)
+    if names is not None:
+        return _answer(module, names, name)
+    names = python_package_exports(project, module)
+    if names is not None:
+        submodule = bool(name) and name not in names and python_submodule(project, module, name)
+        return _answer(module, names, name, submodule)
     return {"error": f"`{module}` is not installed in this project, or its files cannot be read. "
                      "Install it first, or check the name with look_up_package."}
 

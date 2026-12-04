@@ -376,6 +376,7 @@ def architecture_review_node(state: WorkflowGraphState, config: RunnableConfig, 
         _a_pass_over_its_own_findings, _a_success_measure_the_specification_drops,
         _approved_once_the_harness_s_findings_are_settled, _as_text,
         _a_kept_signature_the_specification_calls_otherwise, _a_limit_the_brief_never_sets,
+        _free_moves_held_to_an_order,
         _behaviour_the_specification_gives_kept_files, _contract_lines_nothing_can_read,
         _decided_after_one_revision, _findings_that_block, _format_finding, _hand_back, _missing_upstream,
         _record_document, _review_enabled, _run_gated_agent, _the_harness_s_findings_now, _the_revision_limit,
@@ -486,9 +487,20 @@ def architecture_review_node(state: WorkflowGraphState, config: RunnableConfig, 
         update["specification_limits_checked"] = True
         fired.append("limits")
 
+    # Values the brief lets a thing move between freely, gone through in a fixed order (LF.2063).
+    free_moves_finding = _free_moves_held_to_an_order(state, spec_text)
+    if free_moves_finding is not None:
+        review = review.model_copy(
+            update={"findings": [*review.findings, free_moves_finding], "status": "changes_required"}
+        )
+        update["architecture_review"] = review
+        update["specification_free_moves_checked"] = True
+        fired.append("free_moves")
+
     raised_by_checks = {
         "coverage": coverage_finding, "deferrals": deferral_finding, "contract": unread_finding,
         "order": order_finding, "kept": kept_finding, "signature": signature_finding, "limits": limits_finding,
+        "free_moves": free_moves_finding,
     }
     if design_gate.applies():
         # Thorough delivery: each of the workflow's own checks is asked again on every review, so one it raised is open

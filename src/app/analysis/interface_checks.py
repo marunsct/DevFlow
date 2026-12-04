@@ -102,6 +102,83 @@ def names_the_brief_quotes(brief_text: str) -> set[str]:
     return {" ".join(name.split()).casefold() for name in _A_QUOTED_NAME.findall(brief_text or "") if name.strip()}
 
 
+#: Words letting a person move a thing from any of its values to any other, in one step: `any status to any other`,
+#: `from any stage to any other`, `between any two`, `in either direction`, `back and forth`.
+_FREE_MOVES = re.compile(
+    r"\bany\s+(?:[a-z-]+\s+){0,2}?(?:to|into)\s+any\b|\bbetween\s+any\b|\bin\s+(?:any|either)\s+direction\b"
+    r"|\bback\s+and\s+forth\b",
+    re.I,
+)
+#: A quoted value is a few words, not a sentence.
+_MOST_WORDS_IN_A_VALUE = 4
+#: With two values, a control that swaps them is already a move from either to the other.
+FEWEST_FREE_VALUES = 3
+
+
+def values_the_brief_lets_move_freely(brief_text: str) -> tuple[list[str], str]:
+    """(the values, the brief's sentence) when the brief lets a person move a thing from any of its values to any
+    other; ([], "") when it does not, or names fewer than `FEWEST_FREE_VALUES` of them.
+
+    The values are the short quoted texts of the paragraph that says so - `A new book starts as "want to read". I can
+    move it to "reading" and then to "finished" ... any status to any other is fine.` - leaving out the names it gives
+    controls. Quoted only: a brief that names its values without quotes asks nothing here, by design (a value read
+    wrong would hold a right product to it). Lines are evened first, since a brief wraps inside a quote.
+    """
+    controls = {" ".join(name.split()).casefold() for name in controls_the_brief_names(brief_text)}
+    for paragraph in re.split(r"\n\s*\n", brief_text or ""):
+        flat = " ".join(paragraph.split())
+        said = _FREE_MOVES.search(flat)
+        if said is None:
+            continue
+        values: list[str] = []
+        for quoted in _A_QUOTED_NAME.findall(flat):
+            value = " ".join(quoted.split()).strip(" .,;:!?")
+            folded = value.casefold()
+            if (value and len(value.split()) <= _MOST_WORDS_IN_A_VALUE and folded not in controls
+                    and folded not in (known.casefold() for known in values)):
+                values.append(value)
+        if len(values) >= FEWEST_FREE_VALUES:
+            sentences = re.split(r"(?<=[.;!?])\s+", flat)
+            sentence = next((s for s in sentences if _FREE_MOVES.search(s)), flat)
+            return values, sentence.lstrip("-*+ ")
+    return [], ""
+
+
+def a_value_said(text: str, values: list[str]) -> str:
+    """The value of `values` that `text` says as whole words (the longest when it says more than one), else ""."""
+    folded = " ".join(str(text or "").split()).casefold()
+    said = [value for value in values
+            if re.search(r"(?<![\w-])" + re.escape(" ".join(value.split()).casefold()) + r"(?![\w-])", folded)]
+    return max(said, key=len) if said else ""
+
+
+#: A text saying values are gone through in a fixed order: `cycles`, `steps through`, `rotates through`, `the next
+#: status in order`. A noun ("the status cycle control", "lifecycle") is not one.
+_A_FIXED_ORDER = re.compile(
+    r"(?<![\w-])cycl(?:es|ed|ing)\b|(?<![\w-])cycle\s+(?:through|between|among|from)\b|\bsteps?\s+through\b|\brotat(?:e|es|ed|ing)\s+(?:through|between|among)\b"
+    r"|\bnext\s+(?:status|state|stage|step|value|one)\s+in\s+(?:order|turn|sequence)\b|\badvanc(?:e|es|ed|ing)\s+"
+    r"(?:it\s+|them\s+|the\s+\w+\s+)?to\s+the\s+next\b",
+    re.I,
+)
+
+
+def a_fixed_order_through(values: list[str], text: str) -> list[str]:
+    """Each sentence of `text` that moves through two or more of `values` in a fixed order (LF.2063).
+
+    `Clicking status button cycles: 'want to read' -> 'reading' -> 'finished' -> 'want to read'.` A sentence that
+    itself lets the values move freely, or says "any", is not one: it describes the moves the brief allows.
+    """
+    found = []
+    for line in str(text or "").splitlines():
+        for sentence in re.split(r"(?<=[.;!?])\s+", " ".join(line.split())):
+            if not _A_FIXED_ORDER.search(sentence) or _FREE_MOVES.search(sentence) or re.search(r"\bany\b", sentence, re.I):
+                continue
+            named = {value for value in values if a_value_said(sentence, [value])}
+            if len(named) >= 2 and sentence not in found:
+                found.append(sentence.lstrip("-*+ "))
+    return found
+
+
 def _same(one: str, other: str) -> bool:
     return " ".join(one.split()) == " ".join(other.split())
 
@@ -259,6 +336,8 @@ def named_controls_renamed(brief_text: str, shows: str) -> list[tuple[str, str]]
 
 
 __all__ = [
+    "a_fixed_order_through",
+    "a_value_said",
     "asks_for_small_screens",
     "controls_the_brief_names",
     "named_controls_disabled_on_load",
@@ -266,4 +345,5 @@ __all__ = [
     "where_controls_are_disabled",
     "where_selectors_are_defined",
     "nobody_styled_it",
+    "values_the_brief_lets_move_freely",
 ]

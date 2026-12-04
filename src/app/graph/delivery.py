@@ -603,6 +603,10 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # pass proves nothing of the control alone, and a product that passes them asks for that step, so it blocks.
     gaps.extend(suite.HELD_TO_A_STEP_AT_RELEASE + problem for problem in suite.controls_held_to_a_step_the_brief_never_names(
         root, str(getattr(state.get("document"), "text", "") or "")))
+    # Values the brief lets a thing move between freely, reached in the locked tests only by pressing one control that
+    # steps through them (LF.2063): a product that passes them cannot set a value directly, so it blocks.
+    gaps.extend(suite.STEPPED_AT_RELEASE + problem for problem in suite.values_reached_by_stepping_one_control(
+        root, str(getattr(state.get("document"), "text", "") or "")))
     _clear_the_run_s_own_data(root)
     if gaps:
         update["completion_gaps"] = gaps

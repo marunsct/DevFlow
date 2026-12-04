@@ -2317,14 +2317,31 @@ def _the_control_named(expression: str, held: dict[str, str]) -> str:
     return held.get(head.group(1), "") if head else ""
 
 
-def page_steps(text: str) -> list[tuple[int, str, list[tuple[int, str, str]]]]:
-    """(line, title, steps) of each test of a Playwright spec file; each step (line, kind, name) in the test's order.
+#: A quoted text or a pattern literal in a matcher's arguments: `.toContainText('reading')`, `.toHaveText(/done/i)`.
+_A_MATCHER_TEXT = re.compile(r"""(['"`])((?:\\.|(?!\1)[^\\\n])*)\1|(?<=[(,\s])/((?:\\.|[^/\\\n])+)/[a-z]*""")
+
+
+def _what_a_matcher_says(matcher: str) -> str:
+    """The texts an assertion's matcher holds the page to, joined by " | "; "" when it names none."""
+    found = []
+    for literal in _A_MATCHER_TEXT.finditer(matcher):
+        text = literal.group(2) if literal.group(2) is not None else re.sub(r"\\(.)", r"\1", literal.group(3) or "")
+        if text.strip():
+            found.append(text.strip())
+    return " | ".join(found)
+
+
+def page_steps(text: str) -> list[tuple[int, str, list[tuple[int, str, str, str]]]]:
+    """(line, title, steps) of each test of a Playwright spec file; each step (line, kind, name, said) in the test's
+    order.
 
     `kind` is "press" for a control pressed or ticked, "expect" for an assertion, "empty" for a field emptied or given
-    only blanks, "other" for typing, a key, a visit or a reload, or a call of the suite's own helper; a locator only
-    bound to a name is no step. `name` is the name the
+    only blanks, "other" for typing, a key, a choice, a visit or a reload, or a call of the suite's own helper; a
+    locator only bound to a name is no step. `name` is the name the
     control was found by (`getByRole('button', { name: 'Save' })`, `getByLabel('Done')`, or a name bound to one), ""
-    when it was found by none - a list item narrowed by its text, a class."""
+    when it was found by none - a list item narrowed by its text, a class. `said` is, for an assertion, the texts its
+    matcher holds the page to (`toContainText('reading')` says "reading"; the subject's own lookup is not said), and
+    "" for every other step."""
     found = []
     for line, title, whole in _the_spec_tests(code_only(text)):
         arrow = whole.find("=>")
@@ -2333,7 +2350,7 @@ def page_steps(text: str) -> list[tuple[int, str, list[tuple[int, str, str]]]]:
             continue
         body = _the_block(whole[opens + 1:])
         held: dict[str, str] = {}
-        steps: list[tuple[int, str, str]] = []
+        steps: list[tuple[int, str, str, str]] = []
         for offset, statement in _statements(body):
             at = line + whole.count("\n", 0, opens + 1 + offset + len(statement) - len(statement.lstrip()))
             bound = _A_LOCATOR_BOUND.match(statement)
@@ -2342,15 +2359,16 @@ def page_steps(text: str) -> list[tuple[int, str, list[tuple[int, str, str]]]]:
             if expects:
                 closes = _the_closing_paren(statement, expects.end())
                 subject = statement[expects.end():closes if closes > 0 else len(statement)]
-                steps.append((at, "expect", _the_control_named(subject, held)))
+                said = _what_a_matcher_says(statement[closes + 1:]) if closes > 0 else ""
+                steps.append((at, "expect", _the_control_named(subject, held), said))
             elif pressed:
                 expression = re.sub(r"^\s*(?:(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*)?(?:await\s+)?", "",
                                     statement[:pressed.start()])
-                steps.append((at, "press", _the_control_named(expression, held)))
+                steps.append((at, "press", _the_control_named(expression, held), ""))
             elif _AN_EMPTYING.search(statement):
-                steps.append((at, "empty", ""))
+                steps.append((at, "empty", "", ""))
             elif _ANOTHER_STEP.search(statement) or _AN_AWAITED_CALL.search(statement):
-                steps.append((at, "other", ""))
+                steps.append((at, "other", "", ""))
             elif bound:
                 held[bound.group(1)] = _the_control_named(bound.group(2), held)
         found.append((line, title, steps))

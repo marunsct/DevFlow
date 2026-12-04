@@ -1300,6 +1300,10 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     problems.extend(_noted("controls_held_to_a_step_the_brief_never_names",
         suite.controls_held_to_a_step_the_brief_never_names(root, whole_brief)
     ))
+    # Values the brief lets a thing move between freely, reached by pressing one stepping control again (LF.2063).
+    problems.extend(_noted("values_reached_by_stepping_one_control",
+        suite.values_reached_by_stepping_one_control(root, whole_brief)
+    ))
     problems.extend(_noted("records_never_found_as_the_brief_shows_them",
         suite.records_never_found_as_the_brief_shows_them(root, whole_brief)
     ))

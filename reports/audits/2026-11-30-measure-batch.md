@@ -324,3 +324,7 @@ No general check is built for a count the test itself got wrong. Filed: the judg
 wordstats-cli silent loss traced 12-04: the architect's formula overcounts a final newline, the design review told the specification's examples to follow the
 formula, and QA copied them. Fixed on `worktree-agent-a23969be918d35e28` (LF.2027-2030), merged, not deployed. The root fix is a prompt rule: only runs can
 show the model follows it.
+
+## RC batch rc-rc4 (tag at 1af9911, 12-04 10:37 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

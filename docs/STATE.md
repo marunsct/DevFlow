@@ -13,13 +13,13 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 ## Live now
 | | |
 |---|---|
-| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15). `rc-rc3` round 1 done 12-04 08:21: 14 scored: 6 pass, 5 false alarms, 2 silent losses, 1 failed run. No run live. Fixes LF.2012-2030 merged, not deployed; owner decides the deploy, `rc-rc4` and the beta scope. |
+| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-10 now unlikely). `rc-rc4` (1af9911, LF.2012-2030) tagged 12-04 10:37 JST; its batch started with the two silent-loss families (web-todo, wordstats-cli). `rc-rc3` round 1: 6 of 14 clean. |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 93k context per slot, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | 9024714 deployed 12-03 16:22 JST (LF.1997-2011: empty-store tests, unpassable-test repair, input-validity edges, repairs keep checks, worker start-up limit). |
+| Harness | 1af9911 deployed 12-04 10:25 JST (LF.2012-2030: false alarms, run budget on re-plans, shared-store tests, unnamed confirm steps, brief-defined values). |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green at 24,552 passed on 49644bae (12-04 08:20 JST), not deployed; deployed 9024714 (`rc-rc3`). |
+| Suites | both green at 24,578 passed on 1af9911 (12-04 09:00 JST); deployed 1af9911; tag `rc-rc4` pushed. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

@@ -377,3 +377,8 @@ Filed on rc-rc5: a totals map asserted as exact over a shared store (not caught 
 fullstack-bookmarks 1's refusal traced 12-05: a harness fault. A fix round removed the package's `"type": "module"` on the module-type check's own advice; the
 release probes' config then lost the suite's server, no request was sent, and the product's routes were blamed (about 45 minutes of re-plans on it). The product
 answers those requests correctly. Fixed (LF.2071-2073), merged for the next candidate.
+
+fullstack-bookmarks-py 1 traced 12-05: `opentelemetry-api` 1.46.0 (published 12-05 02:20 JST) breaks FastAPI 0.165.1, which asks only for `>=1.44.0`. The
+product shipped ranges; the harness had installed 1.45.3. Three of three other recent FastAPI products answer 500 on a fresh install; a Flask one serves.
+Fixed for delivery (LF.2074-2075: the release pins the measured versions; the stranger replay installs fresh). Not yet fixed: new FastAPI runs install the
+broken release at scaffold.

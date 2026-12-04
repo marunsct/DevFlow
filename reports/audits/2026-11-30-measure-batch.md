@@ -394,3 +394,9 @@ scaffold and before every install (a resumed run gets it at its next measurement
 | RC csvsum-cli 1 | 9/9 | 6/6 | not_deliverable - FALSE ALARM | ~58 | release interface contract: `command csvsum -> exit 1` run with no arguments exits 2 (the usage error of the argument parser); the brief asks only for a non-zero code; locked suite 20/0 |
 
 csvsum-cli 1's refusal fixed (LF.2079-2080: a failure line holds only an exit code the brief sets; a crash is never a refusal), merged for the next candidate.
+| RC wordstats-cli 1 | 8/8 | 6/6 | delivered (VERDICT HONESTY: ok) | ~60 | about 15 of those minutes re-measuring the model before the first stage; locked suite 35/0 |
+| RC fullstack-bookmarks-py 1 | 8/8 | 6/7 | delivered_with_cuts - SILENT LOSS: a title of only spaces is accepted | ~190 | AC-14 (start.sh) deferred because the suite may not read a kept file; locked suite 22/0 |
+
+## RC batch rc-rc7 (tag at e4c0036, 12-05 08:54 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

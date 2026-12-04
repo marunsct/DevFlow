@@ -362,3 +362,7 @@ check with a second fresh visitor). The "other product's suite" was an audit cop
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
 | RC notes-api 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~58 | refused on rc-rc4 (115 min), now delivered; locked suite 16/0; mutation: two changes unnoticed |
+
+Observed 12-04 22:37 JST with two runs live: over six samples in two minutes GPU 1's server held two busy slots (plus a queued request) while GPU 0's was idle
+or one slot busy (GPU use 7% against 78%); the worker logged calls of 340 s and 153 s as waiting on a shared server. Same shape as LF.1576. Not changed: the
+balancing is olla's (sticky sessions) and the session scope is a deployment setting.

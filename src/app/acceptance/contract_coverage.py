@@ -133,7 +133,8 @@ def lines_with_no_test(repo_root: str | Path, lines: Sequence[str] = ()) -> list
         if not checks or not files:
             return []
         whole = "\n".join("\n".join(each) for each in files)
-        routes = [c for c in checks if c.kind == "http"]
+        # A line naming only a server failure asks no test: no black-box request makes a working product's store fail.
+        routes = [c for c in checks if c.kind == "http" and not interface_contract.a_server_failure_only(c)]
         missing: list[Any] = []
         uncalled = [c for c in routes if not _called(c, files, whole)]
         if len(uncalled) < len(routes) and not any(c.kind == "page" for c in checks):

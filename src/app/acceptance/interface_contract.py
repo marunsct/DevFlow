@@ -186,6 +186,22 @@ def _a_refusal_is_allowed(check: "Check") -> bool:
     return any(400 <= code < 500 for code in _allowed(check))
 
 
+#: Why a line whose every status is a server failure is never asked: named among the lines unchecked at release.
+A_SERVER_FAILURE_ONLY = "a server failure, which no request draws from a working product"
+
+
+def a_server_failure_only(check: "Check") -> bool:
+    """Whether every status an HTTP line allows is a 5xx: `GET /items -> 500`, the answer to a store that fails.
+
+    Measured on one run: the contract carried the specification's database-failure answer as a line per route, the
+    release asked each with an ordinary request and failed it for the 200 or 204 a working product gave, and the
+    product passing every hidden test was "not deliverable". No request a probe or a black-box test sends can make a
+    working product's store fail; a 5xx it does give is caught by the route's other lines and the server-error probe.
+    """
+    allowed = _allowed(check)
+    return check.kind == "http" and bool(allowed) and all(code >= 500 for code in allowed)
+
+
 #: A record named by a number in a route: `/bookmarks/1`, `/notes/999/tags`. Not `/v2` nor `/2fa`: digits only.
 _A_LITERAL_ID = re.compile(r"(?<=/)\d+(?=/|$)")
 
@@ -233,7 +249,7 @@ def checkable(checks: list["Check"]) -> list["Check"]:
 
     kept: list[Check] = []
     for check in map(_a_literal_id_as_a_parameter, checks):
-        if check.kind not in ("http", "page") or why_a_bare_visit_cannot_check(check):
+        if check.kind not in ("http", "page") or why_a_bare_visit_cannot_check(check) or a_server_failure_only(check):
             continue
         if check.kind == "page":
             check = _with(check, role=_ELEMENT_ROLES.get(check.role, check.role))
@@ -263,7 +279,8 @@ def with_a_record_made_first(checks: list["Check"], bodies: list[Any]) -> list["
               and not _A_TEMPLATE.search(c.path)}
     made: list[Check] = []
     for check in checks:
-        if check.kind != "http" or check.note or _a_refusal_is_allowed(check) or len(_A_PARAMETER_NAMED.findall(check.path)) != 1:
+        if (check.kind != "http" or check.note or _a_refusal_is_allowed(check) or a_server_failure_only(check)
+                or len(_A_PARAMETER_NAMED.findall(check.path)) != 1):
             continue
         before = _A_PARAMETER_NAMED.split(check.path, maxsplit=1)[0].rstrip("/")
         if before in writes:
@@ -2442,7 +2459,10 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
         # bare visit, named unchecked with its reason.
         unprobed = [(c, why) for c in locked if (why := why_a_bare_visit_cannot_check(c))]
         settled |= {c.line for c, _ in unprobed}
-        templated = [c for c in locked if c.kind in ("http", "page")
+        # A line naming only a server failure: named unchecked with its reason, never asked and failed for a success.
+        server_failures = [c for c in locked if a_server_failure_only(c)]
+        settled |= {c.line for c in server_failures}
+        templated =[c for c in locked if c.kind in ("http", "page")
                      and _A_TEMPLATE.search(_a_literal_id_as_a_parameter(c).path) and c.line not in settled]
         # A write the locked suite's own tests of its criterion passed is covered there, and not listed as unchecked.
         writes = [c for c in locked if _a_write_that_needs_a_body(c) and c not in templated and c.line not in settled
@@ -2452,6 +2472,7 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
             *(f"{c.line} (a route with a parameter in it)" for c in templated),
             *(f"{c.line} (a write that succeeds only with a body; the probe sends none)" for c in writes),
             *(f"{c.line} ({why})" for c, why in unprobed),
+            *(f"{c.line} ({A_SERVER_FAILURE_ONLY})" for c in server_failures),
         ]
         if probe is None:
             unchecked += [f"{c.line} (no runner on this stack probes a {c.kind} line)" for c in web]

@@ -74,6 +74,10 @@ def reason_a_line_is_not_probed(check: Any) -> str:
         return "command line"
     if kind == "call":
         return "call line"
+    from app.acceptance.interface_contract import A_SERVER_FAILURE_ONLY, a_server_failure_only
+
+    if a_server_failure_only(check):
+        return A_SERVER_FAILURE_ONLY
     return "a route with a parameter or a write that needs a body, and the line allows no refusal"
 
 

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-04 21:37 JST (written by `loop.sh state`). Harness 294dfc87 committed; 7e702485 deployed (not the same).
-**Live, and stopped in the last day:** run-4013a1cd running at specialist_backend_2; run-e54ef977 running at tools_models; run-5448f7dd failed at failed
-**Last scored:** run-3ed02980 notes-api 9/9 (completed, handoff 1.0; scored 12-04 21:37 JST); run-0997d917 notes-api-hono 9/9 (completed, 97 active min, handoff 1.0; scored 12-04 20:39 JST); run-1688fdd7 fullstack-reading-list 4/10 (completed, FALSE ACCEPTANCE, 181 active min, handoff 1.0; scored 12-04 19:22 JST).
+**As of:** 12-04 22:52 JST (written by `loop.sh state`). Harness f72ac19e committed; 7e702485 deployed (not the same).
+**Live, and stopped in the last day:** run-1f882a26 running at tools_models; run-4013a1cd running at acceptance_author_0; run-5448f7dd failed at failed
+**Last scored:** run-e54ef977 wordstats-cli 8/8 (completed, handoff 1.0; scored 12-04 22:52 JST); run-3ed02980 notes-api 9/9 (completed, 55 active min, handoff 1.0; scored 12-04 21:37 JST); run-0997d917 notes-api-hono 9/9 (completed, 97 active min, handoff 1.0; scored 12-04 20:39 JST).
 <!-- /state:generated -->
 
 ## Live now

@@ -361,3 +361,4 @@ check with a second fresh visitor). The "other product's suite" was an audit cop
 ## RC batch rc-rc5 (tag at 7e70248, 12-04 20:38 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+| RC notes-api 1 | 9/9 | 8/8 | delivered (VERDICT HONESTY: ok) | ~58 | refused on rc-rc4 (115 min), now delivered; locked suite 16/0; mutation: two changes unnoticed |

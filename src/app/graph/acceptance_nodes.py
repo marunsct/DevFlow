@@ -1578,7 +1578,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     from app.acceptance.interface_contract import probe_at_the_lock, record_at_lock
 
     record_at_lock(root, getattr(state.get("technical_specification"), "interface_contract", None) or (),
-                   specification=state.get("technical_specification"))
+                   specification=state.get("technical_specification"),
+                   brief=str(getattr(state.get("document"), "text", "") or "") or None)
     contract_coverage.record_at_lock(root)
     from app.graph.engineering import suite_locked
 

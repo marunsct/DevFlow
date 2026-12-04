@@ -773,15 +773,21 @@ def lines_from_the_criteria(criteria: Any) -> list[str]:
 
 #: Where the lock keeps the call lines it held to the locked suite, said as the lines were and why.
 HELD_TO_THE_SUITE = "interface_contract_held_to_the_suite"
+#: Where the lock keeps the command lines whose failure code the brief never sets: any non-zero exit keeps them.
+HELD_TO_ANY_FAILURE = "interface_contract_held_to_any_failure"
 
 
-def record_at_lock(repo_root: str | Path, lines: list[str] | tuple[str, ...], *, specification: Any = None) -> list[Check]:
+def record_at_lock(repo_root: str | Path, lines: list[str] | tuple[str, ...], *, specification: Any = None,
+                   brief: str | None = None) -> list[Check]:
     """Keep the contract beside the locked suite, with the example bodies its write lines can make a record from; what was kept.
 
     A specification that gives no contract lines has them read from the criteria (`lines_from_the_criteria`).
+    `brief` is kept for the release, which reads from it which exit codes a command line holds exactly.
     """
     from app.acceptance import suite
 
+    if brief:
+        the_brief_kept(repo_root, brief)
     if not lines:
         lines = lines_from_the_criteria(suite.criteria(repo_root))
     checks, unreadable = parse(lines)
@@ -793,6 +799,11 @@ def record_at_lock(repo_root: str | Path, lines: list[str] | tuple[str, ...], *,
     state = suite._state(repo_root)  # noqa: SLF001 - one state file for the suite and its contract
     state["interface_contract"] = [asdict(check) for check in checks]
     state[HELD_TO_THE_SUITE] = held
+    codes = exit_codes_the_brief_sets(state.get(KEPT_EMPTY_BRIEF))
+    state[HELD_TO_ANY_FAILURE] = [c.line for c in checks if held_to_any_failure(c, codes)]
+    if state[HELD_TO_ANY_FAILURE]:
+        logger.info("Contract command line(s) held to any non-zero exit, the brief setting no such code: %s",
+                    "; ".join(state[HELD_TO_ANY_FAILURE]))
     state["interface_contract_bodies"] = example_bodies(specification, [c.text for c in suite.criteria(repo_root)])
     # Kept too, so the release names them rather than losing them at the lock.
     state["interface_contract_unreadable"] = list(unreadable)
@@ -1658,8 +1669,10 @@ def _put_back_what_the_commands_wrote(root: Path, before: dict[str, str]) -> Non
         logger.debug("Could not put back what the contract's commands wrote", exc_info=True)
 
 
-def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: Any) -> tuple[list[str], list[str]]:
-    """(failures, unchecked) for the contract's command lines, each run as itself in the project."""
+def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: Any,
+                       brief: str | None = None) -> tuple[list[str], list[str]]:
+    """(failures, unchecked) for the contract's command lines, each run as itself in the project; `brief` decides
+    which failure codes are exact (`held_to_any_failure`)."""
     failed: list[str] = []
     unchecked: list[str] = []
     before = _what_git_sees_changed(root) if checks else {}
@@ -1670,7 +1683,7 @@ def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: An
                 sample.write_text(SAMPLE_TEXT, encoding="utf-8")
             except OSError:  # a line reading it then exits otherwise, and is unchecked
                 logger.debug("Could not write the contract's sample file", exc_info=True)
-        _run_each_command(checks, project, runner, failed, unchecked, _the_product_s_program(root))
+        _run_each_command(checks, project, runner, failed, unchecked, _the_product_s_program(root), brief=brief)
     finally:
         sample.unlink(missing_ok=True)
         if checks:
@@ -1805,11 +1818,76 @@ def _it_printed(output: str, expected: str) -> bool:
     return re.search("\n".join(lines), output.strip(), re.M) is not None
 
 
+#: Small exit codes written as words: "exits with code one".
+_CODE_WORDS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+               "nine": 9}
+_A_CODE = r"(\d{1,3}|" + "|".join(_CODE_WORDS) + r")\b"
+#: An exit code a text sets: "exit code 2", "exits with status 3", "an exit code of 1", "`exit 1`", "sys.exit(2)",
+#: "return code 4", "exit codes 1 and 2". "a non-zero exit code" sets none.
+_AN_EXIT_CODE_SET = re.compile(
+    r"(?:\bexit(?:s|ed|ing)?(?:\s+(?:with|an?|the|its))*(?:\s+(?:code|status|value)s?)?"
+    r"|\b(?:return|status|error)\s+codes?)"
+    r"(?:\s+(?:of|is|as))?\s*[=:]?\s*[`'\"(]?\s*" + _A_CODE
+    + r"((?:\s*(?:,|/|\bor\b|\band\b)\s*" + _A_CODE + r")*)", re.I)
+
+
+#: In a sentence that sets an exit code, another code given for a case: "exit 0 on success and 2 on a usage error".
+_ANOTHER_CODE_FOR_A_CASE = re.compile(r"(?<![\w.-])" + _A_CODE + r"(?=\s+(?:on|for|when|if|after)\b)", re.I)
+
+
+def exit_codes_the_brief_sets(brief: str | None) -> frozenset[int]:
+    """Every exit code the brief's own text sets; empty when it sets none or no brief is known."""
+    codes: set[int] = set()
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n", str(brief or "")):
+        found = list(_AN_EXIT_CODE_SET.finditer(sentence))
+        words = [word for match in found
+                 for word in re.findall(_A_CODE, match.group(0)[match.start(1) - match.start(0):], re.I)]
+        if found:
+            words += _ANOTHER_CODE_FOR_A_CASE.findall(sentence)
+        codes.update(int(word) if word.isdigit() else _CODE_WORDS[word.lower()] for word in words)
+    return frozenset(codes)
+
+
+def held_to_any_failure(check: Check, codes_the_brief_sets: frozenset[int]) -> bool:
+    """Whether a command line's failure code stands for any non-zero exit: the brief never sets that code.
+
+    Measured on one release of a command-line tool: the brief asked for "a short error message and a non-zero exit
+    code", the specification wrote `command <tool> -> exit 1` for a call with no arguments, the product exited 2 - an
+    argument parser's usage error - and a product passing every hidden test was called not deliverable. Which failure
+    code a refusal gets is seldom the brief's to say, as with a malformed request's 400, 404 or 422
+    (`_refused_another_way`). A success line stays held to 0, and a locked test asserting an exact code binds the
+    product through the locked suite itself.
+    """
+    return check.kind == "command" and check.exit_code != 0 and check.exit_code not in codes_the_brief_sets
+
+
+#: The first line of a crash's report in a language's runtime: never a program's own refusal.
+_A_CRASH = re.compile(
+    r"^\s*Traceback \(most recent call last\):|\bpanicked at\b|^\s*Exception in thread \"|^\s*Unhandled [Ee]xception"
+    r"|^goroutine \d+ \[|^panic: |^\s*(?:PHP )?Fatal error: Uncaught", re.M)
+
+
+def _a_crash(output: str) -> bool:
+    """Whether a command's output carries a crash's report: a runtime's crash line, or two lines of stack frames."""
+    from app.analysis.tracebacks import is_a_frame
+
+    text = str(output or "")
+    return bool(_A_CRASH.search(text)) or sum(1 for line in text.splitlines() if is_a_frame(line)) >= 2
+
+
 def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str],
-                      program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset())) -> None:
+                      program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset()), *,
+                      brief: str | None = None) -> None:
+    """Each command line run as itself, its failures and the lines left unchecked added to `failed` and `unchecked`.
+
+    A failure line (a non-zero exit) holds its exact code only where `brief` sets that code; otherwise any non-zero
+    exit keeps it (`held_to_any_failure`). A success never keeps a failure line, and neither does a crash: an exit
+    whose output carries a runtime's crash report or stack frames is no refusal.
+    """
     import shlex
 
     run_as, names = program
+    codes = exit_codes_the_brief_sets(brief)
     for check in checks:
         # The release gives a command no standard input, so a line that depends on it - a lone `-`, `--stdin`, a pipe
         # or a redirect into it - says nothing of the product when run: unchecked, never failed. Measured on one
@@ -1847,9 +1925,19 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             continue
         charged = f"[{check.criterion}] " if check.criterion else ""
         with_a_sample = f"run with a sample text file for its file, it exited {code}"
-        if code != check.exit_code:
+        refuses = check.exit_code != 0
+        crashed = refuses and code != 0 and _a_crash(
+            f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}")
+        kept = code != 0 if held_to_any_failure(check, codes) else code == check.exit_code
+        if crashed:
             if decided:
-                failed.append(f"{charged}{check.line} - it exited {code}")
+                failed.append(f"{charged}{check.line} - it exited {code} with a crash's traceback, which is no refusal")
+            else:
+                unchecked.append(f"{check.line} ({with_a_sample} with a crash's traceback)")
+        elif not kept:
+            if decided:
+                failed.append(f"{charged}{check.line} - it exited {code}"
+                              + (", a success where the line requires a failure" if refuses and code == 0 else ""))
             else:
                 unchecked.append(f"{check.line} ({with_a_sample})")
         elif check.stdout and not _it_printed(str(outcome.get("stdout") or outcome.get("output") or ""), check.stdout):
@@ -2500,7 +2588,8 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
             project, project_name, probe, web, run,
             bodies=bodies_for_the_probes(repo_root),
         ) if web else None
-        failures, not_run = _the_commands_kept([c for c in locked if c.kind == "command"], root, project_name, run)
+        failures, not_run = _the_commands_kept([c for c in locked if c.kind == "command"], root, project_name, run,
+                                               the_brief_kept(root))
         unchecked += not_run
         # A library's calls, made the way its caller makes them (`contract_calls`), each first held to the locked
         # suite's result of the same call, for a lock recorded before that was done (OR.23).

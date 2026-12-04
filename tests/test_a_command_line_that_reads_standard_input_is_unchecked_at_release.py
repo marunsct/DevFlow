@@ -16,7 +16,7 @@ from app.acceptance import suite
 from app.stacks import contract, pack_named
 
 #: A line that reads no standard input and that the product breaks: it must still fail.
-BROKEN = "AC-3 command tally <missing_file> -> exit 2"
+BROKEN = "AC-3 command tally --version -> exit 0"
 
 
 def _released(tmp_path, monkeypatch, lines: list[str]) -> list[str]:

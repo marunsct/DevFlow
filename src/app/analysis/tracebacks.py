@@ -78,6 +78,11 @@ def _the_file(line: str) -> str | None:
     return None
 
 
+def is_a_frame(line: str) -> bool:
+    """Whether `line` is one frame of a stack trace, in any of the shapes this module reads."""
+    return _the_file(line) is not None
+
+
 class _Workspace:
     """Which files a frame may be in, read from the workspace once and only when a frame needs it."""
 

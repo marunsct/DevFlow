@@ -58,7 +58,7 @@ PROGRAM = textwrap.dedent('''
 ''')
 
 
-def _a_released_tool(tmp_path, monkeypatch, missing_exit: int = 2):
+def _a_released_tool(tmp_path, monkeypatch, missing_exit: int = 2, brief: str | None = None):
     package = tmp_path / "tool" / "wordstats"
     package.mkdir(parents=True)
     (package / "__init__.py").write_text("")
@@ -67,7 +67,7 @@ def _a_released_tool(tmp_path, monkeypatch, missing_exit: int = 2):
     state: dict = {}
     monkeypatch.setattr(suite, "_state", lambda root: state)
     monkeypatch.setattr(suite, "_save_state", lambda root, data: state.update(data))
-    ic.record_at_lock(tmp_path, LINES)
+    ic.record_at_lock(tmp_path, LINES, brief=brief)
     ran: list[list[str]] = []
 
     def runner(argv, category, working_directory):
@@ -100,8 +100,9 @@ def test_every_line_naming_the_program_and_a_file_is_checked_through_its_own_ent
     assert not (tmp_path / "tool" / ic.SAMPLE_FILE).exists()
 
 
-def test_a_missing_file_answered_with_another_exit_is_a_broken_contract(tmp_path, monkeypatch):
-    runner, _ = _a_released_tool(tmp_path, monkeypatch, missing_exit=1)
+def test_a_missing_file_answered_with_another_exit_the_brief_sets_is_a_broken_contract(tmp_path, monkeypatch):
+    runner, _ = _a_released_tool(tmp_path, monkeypatch, missing_exit=1,
+                                 brief="A file that does not exist prints an error and exits with status 2.")
 
     gaps = [g for g in ic.what_the_contract_checks_find(tmp_path, runner=runner) if "does not keep" in g]
 

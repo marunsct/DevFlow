@@ -392,3 +392,5 @@ scaffold and before every install (a resumed run gets it at its next measurement
 |---|---|---|---|---|---|
 | RC expenses-api 1 | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~53 | the scorer's fresh install serves (opentelemetry-api held below 1.46, then pinned); the fastest run of this family; locked suite 21/0 |
 | RC csvsum-cli 1 | 9/9 | 6/6 | not_deliverable - FALSE ALARM | ~58 | release interface contract: `command csvsum -> exit 1` run with no arguments exits 2 (the usage error of the argument parser); the brief asks only for a non-zero code; locked suite 20/0 |
+
+csvsum-cli 1's refusal fixed (LF.2079-2080: a failure line holds only an exit code the brief sets; a crash is never a refusal), merged for the next candidate.

@@ -9,6 +9,7 @@
 #   scripts/loop/loop.sh measuring             one row per switch in docs/measuring.md, from the ledger and scores
 #   scripts/loop/loop.sh pin on|off [run-id] keep a run on its model / let it follow the settings (PIN_URL, PIN_MODEL_NAME pin it to an endpoint); PIN_MODEL=1 on start/bench pins at the start; RUN_NAME="..." on start/bench names the run
 #                                            SWITCHES_OFF="A B" / SWITCHES_ON="C" on start/bench set this run's own switches (an arm on one SHA, HR2.E.1)
+#                                            CONFIRM_LARGE=1 on start/bench confirms a brief the fit check calls too large (red): the start refuses one without it (HTTP 428)
 #   scripts/loop/loop.sh wait [minutes] [run] block until the run (default: current) ends or N minutes pass (default 18),
 #                                            then print status, key log lines and the audit
 #   scripts/loop/loop.sh audit [run-id]      failure / redundancy audit of a run (audit_live.py)
@@ -191,11 +192,12 @@ start)
   for name in ${SWITCHES_ON:-}; do switches="$switches${switches:+, }\"$name\": true"; done
   [ -z "$switches" ] || switches=", \"switches\": {$switches}"
   answer=$(curl -s -w '\n%{http_code}' -X POST "$API/api/runs/$run/start" -H "Authorization: Bearer $token" \
-       -H "Content-Type: application/json" -d "{\"auto_approve\": true${DELIVERY:+, \"delivery_mode\": \"$DELIVERY\"}${FRONTIER:+, \"use_frontier_model\": $FRONTIER}${RUN_NAME:+, \"name\": \"$RUN_NAME\"}${PIN_MODEL:+, \"pin_model\": true}${PIN_MODEL:+${PIN_URL:+, \"pin_base_url\": \"$PIN_URL\"}}${PIN_MODEL:+${PIN_MODEL_NAME:+, \"pin_model_name\": \"$PIN_MODEL_NAME\"}}$switches$source}")
+       -H "Content-Type: application/json" -d "{\"auto_approve\": true${DELIVERY:+, \"delivery_mode\": \"$DELIVERY\"}${FRONTIER:+, \"use_frontier_model\": $FRONTIER}${RUN_NAME:+, \"name\": \"$RUN_NAME\"}${PIN_MODEL:+, \"pin_model\": true}${PIN_MODEL:+${PIN_URL:+, \"pin_base_url\": \"$PIN_URL\"}}${PIN_MODEL:+${PIN_MODEL_NAME:+, \"pin_model_name\": \"$PIN_MODEL_NAME\"}}${CONFIRM_LARGE:+, \"confirm_large_brief\": true}$switches$source}")
   code=$(echo "$answer" | tail -n 1)
   echo "$answer" | sed '$d'
   if [ "$code" != "202" ]; then
     echo "not started: the server answered HTTP $code" >&2
+    [ "$code" != "428" ] || echo "the brief is red (too large): CONFIRM_LARGE=1 starts it anyway" >&2
     curl -s -X DELETE "$API/api/runs/$run" -H "Authorization: Bearer $token" >/dev/null
     exit 1
   fi

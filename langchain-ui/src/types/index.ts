@@ -15,6 +15,7 @@ export type {
   RemediationInfo,
   ReviewInfo,
   RunCostSummary,
+  RunFit,
   RunListResponse,
   RunStage,
   RunStatusResponse,

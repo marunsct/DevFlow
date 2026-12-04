@@ -103,6 +103,9 @@ _MIGRATIONS = (
     # only (harness review HR2.E.1: both arms of a measurement on one harness version). Owned by
     # `set_switch_overrides` / `switch_overrides`, not by `save`.
     "ALTER TABLE runs ADD COLUMN IF NOT EXISTS switch_overrides TEXT NOT NULL DEFAULT '{}'",
+    # The person's confirmation that a brief the fit check called too large (red) be run anyway (owner, 2026-12-04):
+    # who, when, and the fit confirmed, as JSON. Owned by `set_fit_confirmation` / `fit_confirmation`, not by `save`.
+    "ALTER TABLE runs ADD COLUMN IF NOT EXISTS fit_confirmation TEXT",
     # Whether the run's review policy was changed while it ran (plan WS.3, `set_review_policy`): then the row's
     # policy is the owner's, and a worker saving the record it loaded before the change does not undo it.
     "ALTER TABLE runs ADD COLUMN IF NOT EXISTS review_policy_live BOOLEAN NOT NULL DEFAULT FALSE",
@@ -521,6 +524,28 @@ class RunStore:
             with conn.cursor() as cur:
                 cur.execute("UPDATE runs SET switch_overrides = %s WHERE run_id = %s",
                             (json.dumps({str(k): bool(v) for k, v in overrides.items()}), run_id))
+                changed = cur.rowcount
+            conn.commit()
+        return changed == 1
+
+    def fit_confirmation(self, run_id: str) -> dict[str, Any]:
+        """The confirmation a red brief's run was started on; {} when there is none. Never raises."""
+        try:
+            with self.get_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT fit_confirmation FROM runs WHERE run_id = %s", (run_id,))
+                    row = cur.fetchone()
+            found = json.loads(row[0]) if row and row[0] else {}
+        except Exception:  # noqa: BLE001 - a run is never failed by its confirmation's record
+            return {}
+        return found if isinstance(found, dict) else {}
+
+    def set_fit_confirmation(self, run_id: str, confirmation: dict[str, Any]) -> bool:
+        """Keep the confirmation a red brief's run is started on; True when the run exists."""
+        with self.get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE runs SET fit_confirmation = %s WHERE run_id = %s",
+                            (json.dumps(confirmation, default=str), run_id))
                 changed = cur.rowcount
             conn.commit()
         return changed == 1

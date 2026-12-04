@@ -2190,6 +2190,24 @@
       "title": "Budget Minutes",
       "type": "integer"
      },
+     "confirmed_at": {
+      "default": "",
+      "description": "When that confirmation was given (UTC, ISO 8601).",
+      "title": "Confirmed At",
+      "type": "string"
+     },
+     "confirmed_by": {
+      "default": "",
+      "description": "Who confirmed a red brief's run before it started; '' if no one.",
+      "title": "Confirmed By",
+      "type": "string"
+     },
+     "needs_confirmation": {
+      "default": false,
+      "description": "True for a red brief: its run starts only with `confirm_large_brief`.",
+      "title": "Needs Confirmation",
+      "type": "boolean"
+     },
      "notice": {
       "default": "",
       "description": "For a red brief, what the person should expect; '' otherwise.",
@@ -2203,6 +2221,12 @@
       },
       "title": "Reasons",
       "type": "array"
+     },
+     "size": {
+      "default": "",
+      "description": "What the brief's size was measured by (its numbered criteria, or its statements in prose), or that it was not measured.",
+      "title": "Size",
+      "type": "string"
      },
      "verdict": {
       "description": "`green` (inside the envelope), `amber` (past it in one way) or `red`.",
@@ -3781,6 +3805,12 @@
       ],
       "description": "Approve artifact writes automatically. Does not bypass execution gates. Omit to keep whatever the run was registered with - which is what a clone of an unattended run needs.",
       "title": "Auto Approve"
+     },
+     "confirm_large_brief": {
+      "default": false,
+      "description": "The person's confirmation that a brief the fit check calls too large (red) should be run anyway. A red brief started without it is refused with HTTP 428, naming the reasons and the run's budget; it is kept on the run. Green and amber briefs need none.",
+      "title": "Confirm Large Brief",
+      "type": "boolean"
      },
      "delivery_mode": {
       "anyOf": [

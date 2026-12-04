@@ -14,6 +14,19 @@ is kept in the run's state and shown on the run; a red one puts `NOTICE` in the 
 report. A red brief is not stopped by itself: only with `FIT_CHECK_BLOCKS` on (off by default) does it stop before
 any work.
 
+A red brief needs the person's explicit confirmation before its run starts (owner, 2026-12-04): not a block, not only a
+warning. The start API refuses a red brief without it (`start_refused`, naming the reasons and the budget), the page
+asks for it in a plain confirm step, and the confirmation is kept on the run (`confirmation`). Green and amber start as
+before.
+
+A brief written as plain prose lists no criteria, so its size was not measured at all: it counted 0 criteria and could
+never be red for its size. It is sized by its statements instead (`statements_of`: its sentences and list items),
+against the same bands as criteria. Calibrated on the briefs in the repository: on every brief that lists its criteria,
+the statements are at least the criteria (1.2 to 1.8 times as many), and the three small prose briefs measured say 12
+or 13 - about one behaviour a sentence when counted by hand - so a small prose brief stays well inside green. A prose
+brief of fewer than `LEAST_STATEMENTS` says too little to be sized ("a shop like the big ones" is one sentence): its
+size is shown as not measured, never as small.
+
 The fit also gives the run its budget of active minutes (the same table), read at each sprint boundary
 (`past_the_budget`) and wherever a node hands on to a new plan (`held_to_the_budget`: a sprint planned again, a review's
 send-back, an escalation's re-plan, a release held back): past it, the run stops before that work starts, as not
@@ -85,6 +98,15 @@ RECORD_KIND = "run_fit"
 #: `FIT_CHECK_BLOCKS` is off in code like every switch; the compose file says whether it is on.
 ON_BY_DEFAULT = False
 
+#: Fewer statements than this in a brief that lists no criteria, and its size is not measured: half the 12 of the
+#: smallest prose brief measured. Below it a brief can name a product of any size in a few sentences.
+LEAST_STATEMENTS = 6
+#: What the fit says of a brief whose size it could not measure.
+SIZE_NOT_MEASURED = ("size not measured: the brief lists no criteria and says too little in prose to size; list what "
+                     "the product must do, one behaviour per line, to have it measured")
+#: What the start API answers a red brief started without its confirmation, before the reasons and the budget.
+CONFIRMATION_NEEDED = "This brief is larger than the measured envelope (red), so its run starts only when you confirm it"
+
 #: Database servers a brief may name (a table of names, read only to measure the brief's size; no guidance follows).
 _DATABASE_SERVER = re.compile(
     r"\b(postgres(?:ql)?|mysql|mariadb|mongo(?:db)?|redis|sql server|mssql|oracle database|cassandra|couchdb"
@@ -99,6 +121,44 @@ _ACCOUNTS = re.compile(r"\b(sign(?:s|ing)?[- ]?(?:up|in)|log(?:s|ging)?[- ]?in|l
 _NOT_WANTED = re.compile(r"\b(?:no|not|without|never|nor)\b", re.I)
 #: A route the brief names: a method and a path.
 _ROUTE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[^\s`'\"),;]*)")
+#: The parts of a brief's text a statement is read from.
+_A_HEADING = re.compile(r"^\s*#{1,6}\s")
+_A_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
+_A_FENCE = re.compile(r"^\s*(?:```|~~~)")
+_A_TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
+#: Where one sentence ends and the next begins: a full stop, question or exclamation mark, then a capital, a digit, a
+#: quote, a backtick or a bracket ("e.g. a note" goes on).
+_SENTENCE_END = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z0-9\"'`(\[])")
+
+
+def statements_of(brief: str) -> int:
+    """How many statements the brief makes: each list item or table row is one, and each sentence of its paragraphs.
+    Headings, blank lines and fenced code are not. Pure."""
+    count = 0
+    paragraph: list[str] = []
+    fenced = False
+
+    def close() -> int:
+        said = " ".join(paragraph).strip()
+        paragraph.clear()
+        return len([part for part in _SENTENCE_END.split(said) if part.strip()]) if said else 0
+
+    for line in (brief or "").splitlines():
+        if _A_FENCE.match(line):
+            count += close()
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if not line.strip() or _A_HEADING.match(line):
+            count += close()
+            continue
+        if _A_LIST_ITEM.match(line) or line.lstrip().startswith("|"):
+            count += close()
+            count += 0 if _A_TABLE_RULE.match(line) else 1
+            continue
+        paragraph.append(line.strip())
+    return count + close()
 
 
 def enabled() -> bool:
@@ -129,9 +189,14 @@ def measures_of(brief: str, *, tier: str = "") -> dict[str, Any]:
     text = brief or ""
     found: dict[str, Any] = {}
     try:
-        from app.acceptance.criteria import number
+        from app.acceptance.criteria import from_brief, number
 
-        found["criteria"] = len(number(text))
+        # The run numbers criteria from the brief's own lists only when it lists two or more (`number`); a brief that
+        # does not is prose, sized by its statements, or - saying too little - not sized at all.
+        if len(from_brief(text)) >= 2:
+            found["criteria"] = len(number(text))
+        else:
+            found["statements"] = statements_of(text)
     except Exception as error:  # noqa: BLE001 - the fit without the count
         degraded("run_fit.criteria", error)
     try:
@@ -159,14 +224,20 @@ def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
     green, amber = ENVELOPE[0], ENVELOPE[1]
     red_reasons: list[str] = []
     signs: list[str] = []
-    criteria = measures.get("criteria")
+    criteria, statements = measures.get("criteria"), measures.get("statements")
+    size = ""
     if isinstance(criteria, int):
-        if amber.most_criteria is not None and criteria > amber.most_criteria:
-            red_reasons.append(f"{criteria} numbered acceptance criteria, past the {amber.most_criteria} anything "
-                               "measured here held")
-        elif green.most_criteria is not None and criteria > green.most_criteria:
-            signs.append(f"{criteria} numbered acceptance criteria, past the {green.most_criteria} of the largest "
-                         "brief measured to deliver")
+        size = f"{criteria} numbered acceptance criteria"
+    elif isinstance(statements, int) and statements >= LEAST_STATEMENTS:
+        size = f"{statements} statements in prose (it lists no criteria)"
+    elif isinstance(statements, int):
+        size = SIZE_NOT_MEASURED
+    if size and size != SIZE_NOT_MEASURED:
+        count = criteria if isinstance(criteria, int) else statements
+        if amber.most_criteria is not None and count > amber.most_criteria:
+            red_reasons.append(f"{size}, past the {amber.most_criteria} anything measured here held")
+        elif green.most_criteria is not None and count > green.most_criteria:
+            signs.append(f"{size}, past the {green.most_criteria} of the largest brief measured to deliver")
     sprints = measures.get("sprints")
     if isinstance(sprints, int) and sprints > 0:
         if amber.most_sprints is not None and sprints > amber.most_sprints:
@@ -196,8 +267,32 @@ def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
         "budget_minutes": budget,
         "notice": (f"{NOTICE} It is tried for at most {budget} active minutes, and what was proven by then is "
                    "delivered.") if verdict == RED else "",
+        # What the brief's size was measured by, or that it was not ("" when nothing was read).
+        "size": size,
         "measures": dict(measures),
     }
+
+
+def needs_confirmation(fit: dict[str, Any]) -> bool:
+    """Whether a run of a brief with this fit starts only on its person's explicit confirmation: a red one."""
+    return isinstance(fit, dict) and fit.get("verdict") == RED
+
+
+def start_refused(fit: dict[str, Any], *, confirmed: bool) -> str:
+    """Why a run may not start yet, or "": a red brief whose person has not confirmed it, said with its reasons and its
+    budget. Green, amber and an unmeasured fit start as before. Pure."""
+    if confirmed or not needs_confirmation(fit):
+        return ""
+    reasons = "; ".join(fit.get("reasons") or []) or "past the measured envelope"
+    return (f"{CONFIRMATION_NEEDED}. Why: {reasons}. It would be tried for at most "
+            f"{fit.get('budget_minutes') or budget_minutes(RED)} active minutes, and what was proven by then is "
+            "delivered. To start it anyway, start it again with confirm_large_brief set to true.")
+
+
+def confirmation(fit: dict[str, Any], *, by: str, at: str) -> dict[str, Any]:
+    """What is kept on a run started on its person's confirmation: who, when, and the fit they confirmed."""
+    return {"by": by, "at": at, "verdict": fit.get("verdict"), "reasons": list(fit.get("reasons") or []),
+            "budget_minutes": fit.get("budget_minutes")}
 
 
 def assess(brief: str, *, tier: str = "") -> dict[str, Any]:
@@ -221,7 +316,8 @@ def with_the_plan(fit: dict[str, Any], sprints: int) -> dict[str, Any]:
     """The fit again, with the sprints the plan has; the fit as it was when there is no plan or no measures."""
     if not fit or not isinstance(fit.get("measures"), dict) or sprints <= 0:
         return fit
-    return fit_of({**fit["measures"], "sprints": int(sprints)})
+    again = fit_of({**fit["measures"], "sprints": int(sprints)})
+    return {**again, "confirmed": fit["confirmed"]} if fit.get("confirmed") else again
 
 
 def of_the_run(state: Any) -> dict[str, Any]:
@@ -242,10 +338,14 @@ def opening_line(fit: dict[str, Any]) -> str:
     """The run's first message about its brief's size: the notice for a red brief, the verdict and budget otherwise."""
     if not fit or not fit.get("verdict"):
         return ""
+    confirmed = fit.get("confirmed") if isinstance(fit.get("confirmed"), dict) else {}
+    after = f" Started on the confirmation of {confirmed.get('by') or 'its starter'}." if confirmed else ""
+    if fit.get("size") == SIZE_NOT_MEASURED:
+        after += f" {SIZE_NOT_MEASURED[:1].upper()}{SIZE_NOT_MEASURED[1:]}."
     if fit.get("notice"):
-        return f"{fit['notice']} Why: {'; '.join(fit.get('reasons') or [])}."
+        return f"{fit['notice']} Why: {'; '.join(fit.get('reasons') or [])}.{after}"
     said = f"Brief size: {fit['verdict']} against the measured envelope; budget {fit['budget_minutes']} active minutes"
-    return said + (f" ({'; '.join(fit['reasons'])})." if fit.get("reasons") else ".")
+    return said + (f" ({'; '.join(fit['reasons'])})." if fit.get("reasons") else ".") + after
 
 
 def blocks(state: Any) -> str:
@@ -369,12 +469,12 @@ def _record(state: Any, message: str, fit: dict[str, Any], **fields: Any) -> Non
         degraded("record.run_fit", error)
 
 
-__all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "ENVELOPE", "GREEN", "MOST_ROUTES", "NEW_WORK_STAGES",
-           "NOTICE", "NOT_STOPPED_BY_THE_BUDGET", "ON_BY_DEFAULT", "RECORD_KIND", "RED", "SIGNS_FOR_RED",
-           "STOPPED_SAID", "assess",
-           "at_the_start", "band", "blocks", "budget_minutes", "enabled", "fit_of", "held_to_the_budget", "measures_of",
-           "of_the_run", "opening_line", "past_the_budget", "stopped_by_the_budget", "the_budget_stopped_it",
-           "with_the_plan"]
+__all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED", "ENVELOPE", "GREEN",
+           "LEAST_STATEMENTS", "MOST_ROUTES", "NEW_WORK_STAGES", "NOTICE", "NOT_STOPPED_BY_THE_BUDGET", "ON_BY_DEFAULT",
+           "RECORD_KIND", "RED", "SIGNS_FOR_RED", "SIZE_NOT_MEASURED", "STOPPED_SAID", "assess",
+           "at_the_start", "band", "blocks", "budget_minutes", "confirmation", "enabled", "fit_of", "held_to_the_budget",
+           "measures_of", "needs_confirmation", "of_the_run", "opening_line", "past_the_budget", "start_refused",
+           "statements_of", "stopped_by_the_budget", "the_budget_stopped_it", "with_the_plan"]
 
 
 declare_switch("FIT_CHECK_BLOCKS", "Run scope", signal=BLOCKED_SAID, record=RECORD_KIND)

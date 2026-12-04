@@ -1030,6 +1030,14 @@ class WorkflowRunner:
         from app.graph import run_fit
 
         fit = await asyncio.to_thread(run_fit.at_the_start, getattr(document, "text", "") or "")
+        # A red brief started on its person's confirmation carries it (kept by the start API, owner 2026-12-04).
+        read = getattr(getattr(self, "run_store", None), "fit_confirmation", None)
+        try:
+            confirmed = await asyncio.to_thread(read, record.run_id) if fit and callable(read) else {}
+        except Exception:  # noqa: BLE001 - the run starts whether or not its confirmation is read
+            confirmed = {}
+        if confirmed:
+            fit = {**fit, "confirmed": confirmed}
         line = run_fit.opening_line(fit)
         if not line:
             return fit

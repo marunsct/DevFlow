@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { UploadCloud, FileText, PlayCircle, FolderOpen } from 'lucide-react';
 import { api, createRun, deleteRun, startRun, getFrontierStatus, getOperatorHealth, getOutcomes, pullRequestDeliveryOn, uploadCodebase, type FrontierStatus, type RunForecast, type WaitingRun } from '../api';
+import type { RunFit } from '../types';
 import { Link } from 'react-router-dom';
 import { typicalTime } from '../lib/runSummary';
 import { describeServer, holdingTheModel, useServerHealth } from '../lib/serverHealth';
@@ -185,6 +186,11 @@ export const Home: React.FC = () => {
   }, []);
   // The brief's size, from its criteria preview: the estimates scale with it.
   const [criteriaCount, setCriteriaCount] = useState<number | null>(null);
+  // A brief too large for what has been measured (red) starts only once the person confirms it (owner, 2026-12-04):
+  // seen in the preview, or in the server's refusal for a brief the preview could not read (a PDF, say).
+  const [fit, setFit] = useState<RunFit | null>(null);
+  const [refusedForSize, setRefusedForSize] = useState<string | null>(null);
+  const [largeConfirmed, setLargeConfirmed] = useState(false);
   // Whether the frontier model is configured and answering, asked when the box is ticked.
   const [frontier, setFrontier] = useState<FrontierStatus | null>(null);
   // With no frontier model configured the box starts unticked (owner, 2026-10-20):
@@ -233,10 +239,17 @@ export const Home: React.FC = () => {
   const [searchParams] = useSearchParams();
   const changeOf = searchParams.get('changeOf');
   const hasBrief = files.length > 0 || briefText.trim().length > 0;
+  // A confirmation is for the brief it was given on: a changed brief asks again.
+  const briefChanged = () => {
+    setLargeConfirmed(false);
+    setRefusedForSize(null);
+  };
+  const needsConfirmation = Boolean(fit?.needs_confirmation) || refusedForSize !== null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       setFiles(Array.from(e.target.files));
+      briefChanged();
       setError(null);
     }
   };
@@ -259,6 +272,7 @@ export const Home: React.FC = () => {
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       setFiles(Array.from(e.dataTransfer.files));
+      briefChanged();
       setError(null);
     }
   };
@@ -315,6 +329,7 @@ export const Home: React.FC = () => {
         product_research: internetLookups !== 'off' && productResearch,
         approval_timeout_minutes:
           !unattended && parseInt(approvalTimeout, 10) > 0 ? parseInt(approvalTimeout, 10) : undefined,
+        confirm_large_brief: needsConfirmation && largeConfirmed ? true : undefined,
         review_policy: unattended
           ? { product_intake: false, technical_specification: false, acceptance_tests: false, sprint_plan: false, sprint: false, release: false, escalation: false }
           : {
@@ -367,7 +382,14 @@ export const Home: React.FC = () => {
       // The message only: a request error carries the request it failed on, tokens included.
       console.error(err?.message ?? 'The run could not start.');
       if (created) await deleteRun(created).catch(() => undefined);
-      setError(err.response?.data?.detail || err.message || "An error occurred during upload.");
+      if (err.response?.status === 428) {
+        // Too large to start unconfirmed: the confirm step below the preview says why and asks.
+        setRefusedForSize(String(err.response?.data?.detail ?? '').split(' To start it anyway')[0]);
+        setLargeConfirmed(false);
+        setError(null);
+      } else {
+        setError(err.response?.data?.detail || err.message || "An error occurred during upload.");
+      }
       setIsUploading(false);
     }
   };
@@ -398,7 +420,9 @@ export const Home: React.FC = () => {
   }, []);
   const commandsOff = commands !== null && commands.ready === false;
   const estimate = typicalTime(forecast[deliveryMode], criteriaCount);
-  const whyNotYet = !hasBrief ? 'Write the brief or add its documents to start.' : null;
+  const unconfirmed = needsConfirmation && !largeConfirmed;
+  const whyNotYet = !hasBrief ? 'Write the brief or add its documents to start.'
+    : unconfirmed ? 'This brief is larger than what has been measured: confirm it above to start.' : null;
   const summary = [
     deliveryMode === 'fast' ? 'Fast' : 'Thorough',
     estimate || null,
@@ -444,7 +468,7 @@ export const Home: React.FC = () => {
             hint="Kept in this browser until a run starts. Documents can be added beside it or instead of it."
             rows={8}
             value={briefText}
-            onChange={(event) => { setBriefText(event.target.value); keepDraft(event.target.value); }}
+            onChange={(event) => { setBriefText(event.target.value); keepDraft(event.target.value); briefChanged(); }}
             placeholder={'# What to build\n\n## Features\n- ...'}
           />
           <div
@@ -474,11 +498,28 @@ export const Home: React.FC = () => {
               <>
                 <FileText className="h-5 w-5 text-success" />
                 <span className="flex-1 min-w-0 truncate text-text-primary">{files.map((f) => f.name).join(', ')}</span>
-                <button type="button" className="text-danger hover:underline" onClick={(e) => { e.stopPropagation(); setFiles([]); }}>Remove</button>
+                <button type="button" className="text-danger hover:underline" onClick={(e) => { e.stopPropagation(); setFiles([]); briefChanged(); }}>Remove</button>
               </>
             )}
           </div>
-          <CriteriaPreview onCount={setCriteriaCount} brief={[briefText, fileText].filter((part) => part.trim()).join('\n\n')} />
+          <CriteriaPreview onCount={setCriteriaCount} onFit={setFit} brief={[briefText, fileText].filter((part) => part.trim()).join('\n\n')} />
+          {needsConfirmation && (
+            <div role="group" aria-labelledby="large-brief" className="rounded-xl border border-danger/30 bg-danger/5 p-4 space-y-2" data-testid="large-brief-confirm">
+              <h3 id="large-brief" className="text-sm font-semibold text-text-primary">
+                This brief is larger than what has been measured to deliver
+              </h3>
+              <p className="text-sm text-text-secondary">
+                {refusedForSize
+                  ?? `Why: ${fit?.reasons.join('; ')}. The run is tried for at most ${fit?.budget_minutes} active minutes, and what was proven by then is delivered.`}
+              </p>
+              <Checkbox
+                label="Start it anyway"
+                hint="I understand it may end in a partial delivery. Splitting it into smaller briefs is more likely to deliver."
+                checked={largeConfirmed}
+                onChange={(e) => setLargeConfirmed(e.target.checked)}
+              />
+            </div>
+          )}
           <Input
             label="Run name"
             aside={<span className="text-xs text-text-muted">optional</span>}
@@ -691,7 +732,7 @@ export const Home: React.FC = () => {
                 <p className="truncate text-text-secondary" title={summary}>{whyNotYet ?? summary}</p>
               )}
             </div>
-            <Button type="submit" variant="primary" disabled={!hasBrief || isUploading || commandsOff} loading={isUploading} icon={<PlayCircle className="h-5 w-5" />} className="px-6 py-2.5 text-base">
+            <Button type="submit" variant="primary" disabled={!hasBrief || isUploading || commandsOff || unconfirmed} loading={isUploading} icon={<PlayCircle className="h-5 w-5" />} className="px-6 py-2.5 text-base">
               {isUploading ? 'Starting...' : 'Start Workflow Run'}
             </Button>
           </div>

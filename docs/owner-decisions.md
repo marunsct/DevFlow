@@ -135,3 +135,12 @@ contradiction check false 31 of 31). The owner can revert it by asking.
 - **Pause `rc-rc1` after its two live runs** (owner 2026-12-03 ~14:00 JST, "go with your recommendation"): `rc-rc1` already holds two silent losses.
   Start no further RC run; let the live ones finish and score them; merge the fixes (shared-store tests, proven-unpassable repair, input-validity
   cases), run both suites, deploy, tag a new release candidate and restart the batch.
+
+## 2026-12-04 (external review follow-up)
+
+Owner, 12-04 ~11:30 JST, "go with the recommendations" (`reports/reviews/2026-12-04-external-review-verification.md`):
+- **Failing unit tests beside a locked suite that passes in full** may become `delivered_with_known_defects` (naming the failing tests) instead of a refusal,
+  but only once `rc-rc4` shows the false-alarm fixes of 12-04 are not enough. Until then the verdict is unchanged.
+- **A brief the fit check calls too large (red)** needs the user's explicit confirmation before a run starts (not a block, not a bare warning). A brief
+  written as plain prose must be sized properly too.
+- Rejected: a hard per-run call/token ceiling, forcing one model slot or a session scope, reviewer-attached checks as the false-alarm fix.

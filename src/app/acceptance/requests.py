@@ -65,6 +65,10 @@ TESTS_ASSUME_ONLY_WHAT_THEY_MADE = (
     "A number the product gives for all records together - how many there are, how many are in one state, a total - "
     "counts other tests' records too: a test reads it before its own change and expects it to move by exactly what "
     "the test did, and shows a refused write stored nothing by the length of the list before and after it. "
+    # LF.2068: measured on one service run, tests held a total per category to exactly their own sums - on categories
+    # other tests also wrote, or as the whole object ("no other categories") - and no product could pass them.
+    "A summary by a value records carry - a total per category, a count per state - is checked only at the entries "
+    "of values no other test uses, never as a whole or by its whole set of keys. "
     # LF.1997: measured on one run, a test of the page's words for "nothing yet" said in a comment that it removed
     # earlier records, removed none, and failed on a page listing seven records other tests made.
     "A test of the state with no records removes every record through the product before it opens the page. "

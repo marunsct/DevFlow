@@ -3355,7 +3355,15 @@ def beyond_repair(state: Any, broken: list[str]) -> list[str]:
     return sorted({tag for item in named for tag in tags_in(item) if tag.startswith("AC-")})
 
 
-def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[str]) -> None:
+#: Why a test beyond repair is deferred, unless its caller knows better.
+NOT_REPAIRED_AGAIN = "it may not be repaired again in this run"
+#: Why a test the dispute judged wrong past its cap is deferred: never sent for repair, the cap on judgement is spent.
+PAST_THE_JUDGEMENT_CAP = ("the dispute judged it wrong on its judgement alone after this run's room for that was "
+                          "spent, so it was never sent for repair")
+
+
+def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[str], *,
+                                because: str = NOT_REPAIRED_AGAIN) -> None:
     """Defer the criteria `beyond_repair` names, each with why; never raises.
 
     Measured on one run: the persistence criteria's only test was beyond
@@ -3363,6 +3371,9 @@ def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[st
     work yet" for them, and the sprint was planned again three times for
     criteria no fix could prove. Deferred, the next measurement reads them as
     deferred, and the release names them among what it did not prove.
+
+    `because` says why, ahead of the ruling (LF.2068): measured on one run, tests past the dispute's cap shipped saying
+    they "may not be repaired again", though none had been repaired, and the ruling's own reason was cut off.
     """
     if not criteria:
         return
@@ -3374,8 +3385,7 @@ def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[st
             why = next((item for item in broken if criterion in tags_in(item)), "")
             # The test, not the suite: past the dispute's cap the suite may still be repaired for others (LF.1998).
             reasons[criterion] = (
-                "its locked test cannot pass whatever is built, and it may not be repaired again in "
-                "this run" + (f": {why[:300]}" if why else "")
+                f"its locked test cannot pass whatever is built, and {because}" + (f": {why[:300]}" if why else "")
             )
         suite.defer(_root(state), reasons)
         # Which tests each was judged on, as they stand: the lock keeps the deferral while they stay so.

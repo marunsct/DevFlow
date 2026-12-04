@@ -6120,6 +6120,14 @@ def python_tests_that_count_a_list_other_tests_write_to(
     return problems[:6]
 
 
+def tests_that_hold_a_summary_of_a_shared_store_exactly(repo_root: str | Path, result: AcceptanceResult | None = None) -> list[str]:
+    """Python tests that hold a summary of the whole store (an entry other tests also write, a total, the whole object
+    or its keys) to exact values while every test writes to that store (LF.2068); `whole_store_summaries` says how."""
+    from app.acceptance import whole_store_summaries  # noqa: PLC0415 - it reads this module's Python readers
+
+    return whole_store_summaries.findings(repo_root, result)
+
+
 #: A test's title, from its declaration.
 _A_TEST_TITLE = re.compile(r"""test\s*\(\s*['"`]([^'"`]*)['"`]""")
 
@@ -7042,6 +7050,9 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
         *_by(checks, "counts_of_every_record_on_a_shared_page",
              _not_named_in(counts_of_every_record_on_a_shared_page(repo_root, result), measured)),
         *_by(checks, "tests_that_wait_for_an_empty_store", tests_that_wait_for_an_empty_store(repo_root, result)),
+        # Read from text: once locked, it acts only on a test that fails in a measurement (LF.2068).
+        *_by(checks, "tests_that_hold_a_summary_of_a_shared_store_exactly",
+             tests_that_hold_a_summary_of_a_shared_store_exactly(repo_root, result)),
         *_by(checks, "tests_with_module_system_mismatch", tests_with_module_system_mismatch(repo_root)),
         *_by(checks, "tests_with_unawaited_async_helpers", tests_with_unawaited_async_helpers(repo_root)),
         *_by(checks, "tests_whose_value_and_length_disagree", tests_whose_value_and_length_disagree(repo_root)),
@@ -7168,10 +7179,12 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
 #: page lists, on a service every test shares, holds for no product either; nor does one element found by a text two of
 #: the test's own records hold (LF.1614): a dispute named such a test wrong and the repair it asked for kept the locator.
 #: Nor an id a file counted for itself on a store other files write to (LF.1710), nor the page's empty state expected
-#: on a store other tests write to (LF.1997).
+#: on a store other tests write to (LF.1997), nor a summary of that store held to exact values (LF.2068): measured on
+#: one run, six such rulings rested on the lead's judgement alone, three went past the cap and shipped deferred.
 _SETTLE_A_DISPUTE = (absences_a_longer_text_also_meets, picks_of_their_own_records_that_miss_one,
                      counts_of_every_record_on_a_shared_page, filters_that_also_match_another_of_their_own_records,
-                     tests_that_expect_the_ids_they_counted, tests_that_wait_for_an_empty_store)
+                     tests_that_expect_the_ids_they_counted, tests_that_wait_for_an_empty_store,
+                     tests_that_hold_a_summary_of_a_shared_store_exactly)
 
 
 #: The characters of the suite's code a dispute is shown.

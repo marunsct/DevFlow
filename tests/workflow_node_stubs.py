@@ -307,7 +307,7 @@ def run_a_dispute(monkeypatch, tmp_path, *, called_wrong: list[str], pass_alone:
         "app.graph.acceptance_nodes.by_shared_cause": lambda named, code: list(named),
         "app.graph.acceptance_nodes.within_the_cap_by_cause": within_the_cap,
         "app.graph.acceptance_nodes.defer_what_is_beyond_repair":
-            lambda state, beyond, why: seen.deferred.append((list(beyond), list(why))),
+            lambda state, beyond, why, **_: seen.deferred.append((list(beyond), list(why))),
         "app.graph.acceptance_nodes.reopen_the_suite_for": reopen,
     }, **state).update
     return seen

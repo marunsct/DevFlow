@@ -170,7 +170,7 @@ def _dispute(tmp_path, monkeypatch, repairs, *, causes_so_far, run=None, switch=
     patches = {
         "app.graph.workflow._run_gated_agent": lambda state, config, **kwargs: {"__suite_dispute__": answer},
         "app.graph.acceptance_nodes.defer_what_is_beyond_repair":
-            lambda state, beyond, why: deferred.append((list(beyond), list(why))),
+            lambda state, beyond, why, **_: deferred.append((list(beyond), list(why))),
     }
     if run is not None:
         # The project's runner, its contract and its product, as `_product_runner` simulates them.

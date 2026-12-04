@@ -31,6 +31,7 @@ CHECKS = (
     "tests_that_sign_in_as_nobody", "tests_that_assert_a_kept_file_s_text",
     "tests_that_count_a_list_other_tests_write_to", "absences_a_longer_text_also_meets",
     "items_found_again_after_an_action", "tests_that_expect_the_ids_they_counted",
+    "tests_that_hold_a_summary_of_a_shared_store_exactly",
 )
 
 

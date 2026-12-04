@@ -57,7 +57,7 @@ def _dispute(monkeypatch, tmp_path, *, reopens: bool):
         "app.graph.acceptance_nodes.tests_that_fail_alone": lambda root, named: (list(named), []),
         "app.graph.acceptance_nodes.tests_whose_service_stayed_up": lambda root, named: (list(named), []),
         "app.graph.acceptance_nodes.defer_what_is_beyond_repair":
-            lambda state, beyond, why: seen.deferred.append((list(beyond), list(why))),
+            lambda state, beyond, why, **_: seen.deferred.append((list(beyond), list(why))),
         "app.graph.acceptance_nodes.reopen_the_suite_for": reopen,
     }, current_sprint_index=0, suite_reclassified_causes=3)
     seen.outcome = json.loads((tmp_path / OUTCOMES_FILE).read_text().splitlines()[-1])

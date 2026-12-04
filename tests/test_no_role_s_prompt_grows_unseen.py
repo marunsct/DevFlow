@@ -68,7 +68,9 @@ CEILINGS = {
     # empty store that other tests had filled, and no product could pass them.
     # 7,450 since a number of every record (a count shown, a list's length around a refused write) is compared before
     # and after the test's own change (LF.2018): page and API tests on two runs expected only their own records counted.
-    "acceptance_reviewer": 7_450,
+    # 7,650 since a summary by a value records carry is checked only at entries of values no other test uses (LF.2068):
+    # a service run locked totals per category held to the test's own sums, and no product could pass them.
+    "acceptance_reviewer": 7_650,
 }
 # 4,300 for the same read-only wording (LF.967).
 OTHERWISE = 4_300

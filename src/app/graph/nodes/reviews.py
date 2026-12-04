@@ -605,7 +605,8 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         if beyond:
             acceptance_nodes.defer_what_is_beyond_repair(state, beyond, [
                 f"{line}: the dispute judged it wrong, and this run may reclassify no more tests"
-                for line in past_the_cap_with_their_criteria(failing, past_the_cap)])
+                for line in past_the_cap_with_their_criteria(failing, past_the_cap)],
+                because=acceptance_nodes.PAST_THE_JUDGEMENT_CAP)
     missing = [
         f"`{name}` is missing from the locked suite; no test checks what the criterion says. Add a test for `{name.split()[0]}` or tag an existing test that proves it."
         for name, _, _ in failing

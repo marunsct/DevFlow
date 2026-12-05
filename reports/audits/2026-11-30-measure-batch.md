@@ -404,3 +404,10 @@ csvsum-cli 1's refusal fixed (LF.2079-2080: a failure line holds only an exit co
 Spaces-only title traced: the emptied-field probe read only rules worded "empty"/"blank" and asked nothing for "without a title is not saved", and the
 milestone review's major finding on it never reached the release (the last sprint is recorded after the release). Fixed (LF.2081-2082), merged for the next
 candidate. Filed: the kept-file wording that made QA defer the start-script criterion (`stacks/contract.py` "do not change them, test them").
+| RC csvsum-cli 1 | 9/9 | 5/6 | delivered - SILENT LOSS: the spreadsheet byte order mark stays in the first column name again | ~72 | held on rc-rc3..rc-rc6 after LF.2000-2003; locked suite 56/0 |
+| RC fullstack-bookmarks 1 | 7/8 | 7/7 | delivered - SILENT LOSS and FALSE ACCEPTANCE: "the API creates, lists newest first and deletes" | ~90 | locked suite 23/0; being traced |
+| RC textkit-lib 1 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | ~19 | locked suite 29/0 |
+
+## RC batch rc-rc8 (tag at dfbf4bb, 12-05 10:29 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

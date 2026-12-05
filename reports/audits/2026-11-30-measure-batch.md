@@ -415,3 +415,11 @@ candidate. Filed: the kept-file wording that made QA defer the start-script crit
 fullstack-bookmarks 1 (rc7) traced: a code review read specialist advice as "refuse an empty tag" and the fix after the escalation added the refusal; the
 kept-empty probe did not ask because a filter sentence ("if tagFilter is ... non-empty") read as a rule on the field. Fixed (LF.2086, with LF.2083-2085),
 merged for the next candidate. Filed: same-millisecond creates list in the wrong order.
+| RC expenses-api 1 | 10/10 | 6/6 | delivered (VERDICT HONESTY: ok) | ~110 | locked suite 25/0 |
+| RC textkit-lib 1 | 8/8 | 7/7 | delivered (VERDICT HONESTY: ok) | ~28 | locked suite 24/0 |
+
+web-todo 1 (run-5e5ce9f3) was carried across the deploy of 967cdd06 at 12:54 JST (mixed versions); it does not count for rc-rc8 or rc-rc9.
+
+## RC batch rc-rc9 (tag at 967cdd0, 12-05 12:56 JST)
+| Run | Hidden | Edges | Verdict | Min | Notes |
+|---|---|---|---|---|---|

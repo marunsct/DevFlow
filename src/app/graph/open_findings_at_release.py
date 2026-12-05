@@ -53,6 +53,25 @@ def _last_attempt(attempts: Iterable[Any]) -> Mapping[str, Any] | None:
     return [a for a in recorded if int(a.get("sprint_index", 0) or 0) == last][-1]
 
 
+def _the_sprint_released(state: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The attempt of the sprint being released: as recorded, or - when its record is not written yet - its findings
+    disposed of as the record will dispose of them.
+
+    The release runs after the last sprint is accepted and before the run's end records that sprint's attempt
+    (`nodes.closing.complete_node`). Measured on one release candidate: the last sprint's milestone review raised a
+    major finding no test showed, the sprint was accepted past it, and the release read no attempt for that sprint and
+    named nothing; on a run of several sprints it read the sprint before, whose findings the last may have fixed.
+    """
+    recorded = [a for a in state.get("sprint_attempts") or () if isinstance(a, Mapping)]
+    current = int(state.get("current_sprint_index", 0) or 0)
+    if any(int(a.get("sprint_index", 0) or 0) == current and a.get("status") == "Completed" for a in recorded):
+        return _last_attempt(recorded)
+    from app.sprint.record import with_dispositions
+
+    findings = [f for f in state.get("sprint_findings") or () if isinstance(f, Mapping)]
+    return {"sprint_index": current, "findings": with_dispositions(findings, completed=True, more_sprints=False)}
+
+
 def _filtered_from_gating(root: str | Path) -> list[dict[str, Any]]:
     """Each finding a review filter moved from a gating severity to one below it, or dropped."""
     from app.acceptance.check_findings import FILE
@@ -77,7 +96,7 @@ def at_release(state: Mapping[str, Any], root: str | Path) -> list[str]:
     """One release line per review finding still open at the end that was filtered below its severity, or that says
     the product destroys stored data; [] when none. Never raises."""
     try:
-        attempt = _last_attempt(state.get("sprint_attempts") or [])
+        attempt = _the_sprint_released(state)
         if attempt is None:
             return []
         from app.agents.repeated_findings import same_finding

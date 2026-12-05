@@ -966,6 +966,33 @@ _REFUSED_WHEN_EMPTY = (
     re.compile(r"\b(?:the\s+)?`?(\w+)`?\s+(?:must|may)\s+not\s+be\s+(?:empty|blank)", re.I),
 )
 
+#: What a record that is refused is said to be: "is refused", "is not saved", "is never stored".
+_IS_REFUSED = (r"(?:is|are)\s+(?:(?:not|never)\s+(?:saved|stored|added|created|accepted|kept)|refused|rejected)\b")
+#: An article before a field's name, as a brief writes it: "without a title", "with no `name`"; a bare word is never a
+#: verb's -ing form ("refused without storing anything"), while "without a heading" names one.
+_AN = r"(?:(?:a|an|any|its)\s+`?|`?(?!\w+ing\b))"
+#: The same, the article required: after "refused ... without" a bare word is how it is refused, not what it lacks.
+_AN_ARTICLE = r"(?:a|an|any|its)\s+`?"
+#: A record refused for lacking a field, in a brief's plain words - a record "without" the field has none whether it is
+#: empty or only spaces: "A <record> without a title, or whose URL ..., is not saved", "a note with no title is
+#: refused", "cannot be added without a title", "refuse it, and the same for an <record> without a category", "needs a
+#: title, so don't add empty ones". Measured on one release candidate: the brief said the first; the emptied-field
+#: probe read only rules worded "empty" or "blank", asked nothing, and a title of only spaces was taken with 201 and
+#: named nowhere. The record's own refusal must be the first thing said of it: "a note without a tag is kept, and one
+#: with a bad date is refused" refuses nothing, and neither does a request "without a valid token" that "answers 401".
+_REFUSED_WITHOUT = (
+    # The record is never the message itself: "a request with no body is refused" says nothing of a `body` field.
+    re.compile(r"\b(?:a|an|the|any|each|every)\s+(?!(?:request|call|response|reply|answer|message|post|put|patch)s?\b)"
+               r"\w+\s+(?:without|with\s+no|lacking)\s+" + _AN + r"(\w+)`?"
+               r"(?:(?!\b(?:is|are|answers?|returns?|gets?|has|have|still|counts?)\b)[^.;!?])*?\b" + _IS_REFUSED, re.I),
+    re.compile(r"\b(?:(?:cannot|can\s*not|can't|may\s+not|must\s+not)\s+be|(?:is|are)\s+(?:not|never))\s+"
+               r"(?:saved|stored|added|created|accepted|submitted)\s+without\s+" + _AN + r"(\w+)", re.I),
+    re.compile(r"\b(?:refuse|reject)\w*\b(?:(?!\b(?:but|while|whereas|except|unless)\b)[^.;!?])*?\bwithout\s+"
+               + _AN_ARTICLE + r"(\w+)", re.I),
+    re.compile(r"\b(?:needs|must\s+have)\s+(?:a|an)\s+`?(\w+)`?,?\s+(?:so|and)\s+(?:don't|do\s+not|never)\s+"
+               r"(?:add|save|store|keep|accept)\s+(?:empty|blank)", re.I),
+)
+
 
 #: Several fields refused together: "a missing or empty username or password is refused", "an empty title, body or
 #: tag is rejected". Measured on one run: only the single-field forms were read, and the sign-up fields went unprobed.
@@ -978,7 +1005,7 @@ def fields_refused_when_empty(texts: Any) -> list[str]:
     """The fields the specification's rules refuse when empty, in the order first named."""
     found: list[str] = []
     for text in texts or ():
-        names = [match.group(1) for rule in _REFUSED_WHEN_EMPTY for match in rule.finditer(str(text))]
+        names = [match.group(1) for rule in (*_REFUSED_WHEN_EMPTY, *_REFUSED_WITHOUT) for match in rule.finditer(str(text))]
         for match in _SEVERAL_REFUSED_WHEN_EMPTY.finditer(str(text)):
             names += [match.group(1), *re.findall(r"`?(\w+)`?", re.sub(r"\b(?:or|and)\b", ",", match.group(2)))]
         for name in names:

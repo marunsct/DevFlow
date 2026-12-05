@@ -400,3 +400,7 @@ csvsum-cli 1's refusal fixed (LF.2079-2080: a failure line holds only an exit co
 ## RC batch rc-rc7 (tag at e4c0036, 12-05 08:54 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+
+Spaces-only title traced: the emptied-field probe read only rules worded "empty"/"blank" and asked nothing for "without a title is not saved", and the
+milestone review's major finding on it never reached the release (the last sprint is recorded after the release). Fixed (LF.2081-2082), merged for the next
+candidate. Filed: the kept-file wording that made QA defer the start-script criterion (`stacks/contract.py` "do not change them, test them").

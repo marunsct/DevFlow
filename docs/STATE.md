@@ -13,7 +13,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 ## Live now
 | | |
 |---|---|
-| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; both at risk). `rc-rc7` (e4c0036, LF.2079-2080) tagged 12-05 08:54 JST. `rc-rc6`: 4 finished, all hidden tests passed, 1 refused wrongly (fixed), 1 silent edge loss (spaces-only title; being traced). |
+| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; both at risk). `rc-rc7` (e4c0036) from 12-05 08:54. `rc-rc6`: 4 finished, all hidden tests passed, 1 refused wrongly, 1 silent edge loss; both fixed (LF.2079-2082; 2081-2082 merged for the next candidate). |
 | Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 186k context per slot since 12-04 10:55 JST, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
 | Harness | e4c0036 deployed 12-05 08:52 JST (LF.2079-2080: a failure line holds only an exit code the brief sets; a crash is never a refusal). |
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |

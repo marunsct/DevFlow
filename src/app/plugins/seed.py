@@ -499,5 +499,23 @@ INTERFACE_TEMPLATE_SUFFIXES: tuple[str, ...] = (
     ".liquid", ".cshtml", ".razor", ".blade.php", ".gohtml", ".tmpl", ".heex", ".eex", ".leex",
 )
 
+#: The seed row whose line on text files a person gives the product applies to a file of each suffix; a Node row only
+#: where the stack runs on Node (a page's script reads no file from disk). Told to each product file's draft (LF.2083).
+_TEXT_FILE_ROWS = {".py": "python", ".js": "node", ".mjs": "node", ".cjs": "node", ".ts": "node", ".mts": "node",
+                   ".cts": "node"}
+_TEXT_FILE_LINE = "- Text files a person gives the product:"
+
+
+def how_to_read_a_text_file(path: str, stack_words: str = "") -> str:
+    """The seed's line on how a file of `path`'s language reads a text file a person gives the product, so that a
+    byte order mark at its start is not part of the text; "" for a language with none."""
+    suffix = "." + path.rsplit(".", 1)[-1].lower() if "." in path else ""
+    row = _TEXT_FILE_ROWS.get(suffix, "")
+    if row == "node" and "node" not in stack_words.lower():
+        return ""
+    line = next((line for line in SEED_INSTRUCTIONS.get(row, "").splitlines() if line.startswith(_TEXT_FILE_LINE)), "")
+    return line[2:].strip()
+
+
 __all__ = ["DATA_LAYER_FILES", "DEVELOPMENT_SERVERS", "HOW_TO_LABELS", "HOW_TO_TEXTS", "INTERFACE_TEMPLATE_SUFFIXES",
-           "SEED_INSTRUCTIONS", "SETUP", "TESTING_LABELS", "TESTING_TEXTS"]
+           "SEED_INSTRUCTIONS", "SETUP", "TESTING_LABELS", "TESTING_TEXTS", "how_to_read_a_text_file"]

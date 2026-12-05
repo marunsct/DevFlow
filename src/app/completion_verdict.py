@@ -50,6 +50,8 @@ _NOTES = re.compile(
         # What was not checked: no reading against the product.
         r"\d+ line\(s\) of the interface contract were not checked at release",
         r"\d+ write line\(s\) of the interface contract were not asked with an unparsable body",
+        # A product that reads text files the byte-order-mark probe could not ask (LF.2085): named, not held against it.
+        r"Not checked whether the product reads a text file that begins with a byte order mark:",
         r"The product ships no unit tests:",
         # Unit tests that kept failing beside a green locked suite, set aside and named (B6).
         r"\d+ unit test\(s\) were set aside, not raised as defects:",

@@ -411,3 +411,7 @@ candidate. Filed: the kept-file wording that made QA defer the start-script crit
 ## RC batch rc-rc8 (tag at dfbf4bb, 12-05 10:29 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+
+fullstack-bookmarks 1 (rc7) traced: a code review read specialist advice as "refuse an empty tag" and the fix after the escalation added the refusal; the
+kept-empty probe did not ask because a filter sentence ("if tagFilter is ... non-empty") read as a rule on the field. Fixed (LF.2086, with LF.2083-2085),
+merged for the next candidate. Filed: same-millisecond creates list in the wrong order.

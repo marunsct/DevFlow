@@ -9,7 +9,8 @@ finds is carried into `completion_gaps` in the very words the round's defect gav
 The probes are the round's own (`interface_contract`'s server-error, emptied-field and kept-when-empty probes,
 `wrong_shape_body_probe`, `concurrent_write_probe`, `edge_probe`, `round_trip_probe`, `page_probe`,
 `encoding_mark_probe`), each on its own switch as at a round (the round-trip, kept-when-empty and byte-order-mark
-probes have none); a probe that cannot run says nothing.
+probes have none); a probe that cannot run says nothing, except the byte-order-mark probe: a product that reads text
+files it could not ask is named in a note (LF.2085).
 """
 from __future__ import annotations
 
@@ -112,9 +113,12 @@ def what_the_probes_still_find(repo_root: str | Path, *, runner: Any = None) -> 
     try:
         from app.acceptance import encoding_mark_probe
 
-        marked = encoding_mark_probe.encoding_mark_errors(repo_root, runner=runner) or []
+        marked, unasked = encoding_mark_probe.encoding_mark_report(repo_root, runner=runner)
         if marked:
             gaps.append(STILL_FINDS + encoding_mark_probe.encoding_mark_description(marked))
+        elif unasked:
+            # A product that reads text files and could not be asked is named, never passed in silence (LF.2085).
+            gaps.append(unasked)
     except Exception:  # noqa: BLE001
         logger.debug("Could not ask the byte-order-mark probe again at release", exc_info=True)
     if gaps:

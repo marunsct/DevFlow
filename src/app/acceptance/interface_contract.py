@@ -1136,7 +1136,13 @@ def _fields_a_rule_names(texts: Any, wanted: list[str], rule: re.Pattern[str]) -
                 while j < len(at) and _JOINED.match(clause[at[j - 1].end():at[j].start()]):
                     j += 1
                 end = len(clause) if j >= len(at) else at[j].start()
-                for said in rule.finditer(clause[at[j - 1].end():end]):
+                own = clause[at[j - 1].end():end]
+                for said in rule.finditer(own):
+                    # A rule inside a condition on another subject is that subject's: measured on one run, "Filters
+                    # where record.label === labelFilter if labelFilter is provided and non-empty" held a free `label`
+                    # to a floor, the kept-when-empty probe left it unasked, and the product refused an empty one unnamed.
+                    if _a_condition_on_another_subject(own[:said.start()], [m.group(1) for m in at[i:j]]):
+                        continue
                     # A rule standing just before the next field's name is that field's ("with non-empty title"):
                     # measured on one run, "a JSON body with non-empty title and string body" held a free `body`.
                     if j < len(at) and _BEFORE_A_NAME.fullmatch(clause[at[j - 1].end() + said.end():end]):
@@ -1148,6 +1154,24 @@ def _fields_a_rule_names(texts: Any, wanted: list[str], rule: re.Pattern[str]) -
                     and _BEFORE_A_NAME.fullmatch(clause[said.end():first.start()]):
                 found.add(first.group(1))
     return [n for n in wanted if n in found]
+
+
+#: A condition with a subject of its own: "if tagFilter is provided", "when the query is", "unless `q` equals".
+_A_CONDITION = re.compile(
+    r"\b(?:if|when|whenever|unless|while|where)\s+(?:(?:the|a|an|its|their|this|that)\s+)?[`\"']?([A-Za-z_][\w.]*)[`\"']?"
+    r"\s+(?:is|are|was|were|has|have|equals?|exists?|matches)\b", re.I)
+#: A condition's subject that is the field itself: "title, when it is given, must be non-empty".
+_THE_FIELD_ITSELF = frozenset({"it", "they", "value", "field", "one", "this", "that"})
+
+
+def _a_condition_on_another_subject(words: str, fields: list[str]) -> bool:
+    """True when the last condition in `words` - those between a field's name and a rule - has a subject other than
+    `fields`: the rule then holds that subject ("if tagFilter is provided and non-empty"), not the field."""
+    said = _last_match(_A_CONDITION, words)
+    if said is None:
+        return False
+    subject = said.group(1).rsplit(".", 1)[-1].lower()
+    return subject not in _THE_FIELD_ITSELF and subject not in {f.lower() for f in fields}
 
 
 #: What may stand between a rule and the field it describes when it comes first: "non-empty `title`", "a non-empty title".

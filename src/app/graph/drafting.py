@@ -440,6 +440,7 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
     domain, and that domain's guidance, are shown with the work order (`domain_advice`, SK.1).
     """
     from app.agents import domain_advice, domain_craft
+    from app.agents.encoding_mark_rule import for_a_draft as _a_text_file_s_mark
     from app.agents.normal_form import for_a_draft as _a_group_in_its_normal_form
     from app.agents.shared_facts import the_facts_section
     from app.agents.specialists import specification_for_the_work_order
@@ -475,6 +476,8 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
         _names_of_its_own(path),
         # A product file is told a group of values compared in a normal form is reported in that form (LF.1317).
         _a_group_in_its_normal_form(path),
+        # A product file is told a byte order mark opening a text file it reads is not part of the text (LF.2083).
+        _a_text_file_s_mark(path, stack),
         detail.strip(),
         f"--- The work order it belongs to ---\n{getattr(task, 'task_description', '')}"
         + (f"\nDone when:\n{criteria}" if criteria else ""),

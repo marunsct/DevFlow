@@ -233,7 +233,9 @@ def test_a_command_line_product_is_not_smoked(tmp_path, monkeypatch):
 
     defects = _the_round(SimpleNamespace(root=tmp_path), CRITERION_DEFECTS)
 
-    assert runs == [] and not [d for d in defects if smoke.is_a_smoke_defect(d)]
+    # The byte-order-mark probe runs a command that reads a text file whatever the round holds (LF.2084): not a smoke.
+    smoke_runs = [run for run in runs if not any(".encoding-mark-sample" in str(part) for part in run[0])]
+    assert smoke_runs == [] and not [d for d in defects if smoke.is_a_smoke_defect(d)]
     assert start_first.held_back(defects) == set()
 
 

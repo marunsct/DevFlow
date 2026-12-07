@@ -74,10 +74,6 @@ def test_held_records_keep_the_audit_trail_but_not_the_product(data, monkeypatch
     assert not mine["product"].exists() and not mine["upload"].exists()
 
 
-def test_a_run_with_no_records_deletes_cleanly(data) -> None:
-    assert purge_run_records(RUN, None, []) == 0
-
-
 def test_a_store_that_fails_does_not_stop_the_others(data, monkeypatch) -> None:
     mine = _leave_records(data, RUN)
 

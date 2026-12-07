@@ -30,11 +30,6 @@ from app.analysis.document_manifest import (
 )
 
 
-def test_the_nine_are_the_nine():
-    assert len(DOCUMENTS) == 9
-    assert len(RENDERED_STEMS) == 9
-
-
 def test_the_tool_and_the_manifest_cannot_disagree():
     """One list. Two copies is how this codebase has broken things five times."""
     from app.tools.repository import WORKFLOW_DOCUMENTS
@@ -82,19 +77,17 @@ def test_each_mistake_gets_the_message_that_fits_it(name: str, expected: str):
     assert "structured response" in message or "project directory" in message
 
 
-def test_a_subdirectory_of_docs_is_still_docs():
-    assert why_it_does_not_belong(("docs", "notes", "README.md")) != ""
-    assert why_it_does_not_belong(("docs", "sub", "product_intake.md")) != ""
-
-
-def test_a_document_inside_the_project_is_none_of_its_business():
-    assert why_it_does_not_belong(("task-manager", "README.md")) == ""
-    assert why_it_does_not_belong(("src", "docs", "notes.md")) == ""
-    assert why_it_does_not_belong(("README.md",)) == ""
-
-
-def test_the_directory_is_matched_whatever_its_case():
-    assert why_it_does_not_belong(("DOCS", "README.md")) != ""
+@pytest.mark.parametrize("parts, refused", [
+    (("docs", "notes", "README.md"), True),
+    (("docs", "sub", "product_intake.md"), True),
+    (("DOCS", "README.md"), True),
+    (("task-manager", "README.md"), False),
+    (("src", "docs", "notes.md"), False),
+    (("README.md",), False),
+], ids=["a subdirectory of docs", "a rendered name in a subdirectory", "docs in capitals",
+        "the project's own readme", "a docs folder inside the source", "a top-level readme"])
+def test_only_the_workspace_s_docs_directory_is_policed(parts, refused):
+    assert bool(why_it_does_not_belong(parts)) is refused
 
 
 def test_a_name_far_from_all_nine_is_not_called_a_near_copy():

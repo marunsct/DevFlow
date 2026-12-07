@@ -11,11 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.analysis.integration_checks import (
-    _a_test_server_on_another_port,
-    _source_files,
-    summarise_integration,
-)
+from app.analysis.integration_checks import summarise_integration
 
 CONFIG = """import { defineConfig } from '@playwright/test';
 export default defineConfig({
@@ -47,22 +43,16 @@ def _project(tmp_path, server: str):
     return tmp_path
 
 
-def test_the_two_ports_are_named(tmp_path) -> None:
+def _blocking(summary: str) -> str:
+    return summary.split("DOES NOT WORK")[1].split("untidy")[0]
+
+
+def test_the_two_ports_are_named_as_blocking(tmp_path) -> None:
     root = _project(tmp_path, SERVER.replace("{port}", "3000"))
 
-    problems = _a_test_server_on_another_port(_source_files(root), root)
+    blocking = _blocking(summarise_integration(root))
 
-    assert len(problems) == 1
-    assert "waits for it on port 3002" in problems[0]
-    assert "listens on 3000" in problems[0]
-
-
-def test_it_blocks(tmp_path) -> None:
-    root = _project(tmp_path, SERVER.replace("{port}", "3000"))
-
-    summary = summarise_integration(root)
-
-    assert "listens on 3000" in summary.split("DOES NOT WORK")[1].split("untidy")[0]
+    assert "waits for it on port 3002" in blocking and "listens on 3000" in blocking
 
 
 @pytest.mark.parametrize("server", [
@@ -73,4 +63,4 @@ def test_it_blocks(tmp_path) -> None:
 def test_a_server_that_agrees_or_takes_its_port_from_outside_is_left_alone(tmp_path, server: str) -> None:
     root = _project(tmp_path, server)
 
-    assert _a_test_server_on_another_port(_source_files(root), root) == []
+    assert "waits for it on port" not in summarise_integration(root)

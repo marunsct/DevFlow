@@ -81,35 +81,19 @@ def test_a_write_while_the_fix_stage_runs_is_answered_with_the_defect_s_tests(tm
 
 def test_a_write_that_did_not_happen_runs_no_check():
     """An edit whose text was not found answers as a successful message with an error in it."""
-    import os as _os
-    from unittest import mock as _mock
-
-    from langchain_core.messages import ToolMessage
-
-    from app.graph import verify_after_write as module
-
     ran = []
-    with _mock.patch.dict(_os.environ, {"VERIFY_AFTER_WRITE": "on"}), \
-         module.watching("run", "defect_fix_1_0", lambda: ran.append(1) or False):
+    with mock.patch.dict(os.environ, ON), vaw.watching("run", "defect_fix_1_0", lambda: ran.append(1) or False):
         for content in ('{"error": "Could not find that text"}', "Refusing this write: unchanged"):
             message = ToolMessage(content=content, tool_call_id="1")
-            assert module.after_a_write("edit_artifact", message, "run", "defect_fix_1_0").content == content
-        module.after_a_write("edit_artifact", ToolMessage(content='{"status": "edited"}', tool_call_id="2"), "run", "defect_fix_1_0")
+            assert vaw.after_a_write("edit_artifact", message, "run", "defect_fix_1_0").content == content
+        vaw.after_a_write("edit_artifact", ToolMessage(content='{"status": "edited"}', tool_call_id="2"), "run", "defect_fix_1_0")
     assert ran == [1], "only the write that happened is measured"
 
 
 def test_a_write_that_changed_nothing_runs_no_check_and_a_line_edit_is_a_write():
-    import os as _os
-    from unittest import mock as _mock
-
-    from langchain_core.messages import ToolMessage
-
-    from app.graph import verify_after_write as module
-
     ran = []
-    with _mock.patch.dict(_os.environ, {"VERIFY_AFTER_WRITE": "on"}), \
-         module.watching("run", "defect_fix_1_0", lambda: ran.append(1) or False):
+    with mock.patch.dict(os.environ, ON), vaw.watching("run", "defect_fix_1_0", lambda: ran.append(1) or False):
         for content in ('{"path": "a.py", "status": "unchanged"}', '{"path": "a.py", "status": "already_applied"}'):
-            module.after_a_write("edit_artifact", ToolMessage(content=content, tool_call_id="1"), "run", "defect_fix_1_0")
-        module.after_a_write("replace_lines", ToolMessage(content='{"path": "a.py", "status": "edited"}', tool_call_id="2"), "run", "defect_fix_1_0")
+            vaw.after_a_write("edit_artifact", ToolMessage(content=content, tool_call_id="1"), "run", "defect_fix_1_0")
+        vaw.after_a_write("replace_lines", ToolMessage(content='{"path": "a.py", "status": "edited"}', tool_call_id="2"), "run", "defect_fix_1_0")
     assert ran == [1]

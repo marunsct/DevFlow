@@ -8,18 +8,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.stacks import contract, pack_named
 from app.tools import sandbox
 
 
-def test_the_service_packs_name_their_data_directory_variable():
-    assert pack_named("node-hono-native-api").data_dir_env == "DATA_DIR"
-    assert pack_named("node-http-api").data_dir_env == "DATA_DIR"
-    assert pack_named("browser-javascript").data_dir_env == ""
-
-
-def test_a_test_run_gets_a_fresh_directory_under_test_results_and_nothing_else_does(tmp_path):
-    contract.write(tmp_path, pack_named("node-hono-native-api"), "notes", "Notes")
+@pytest.mark.parametrize("pack", ["node-hono-native-api", "node-http-api"])
+def test_a_test_run_gets_a_fresh_directory_under_test_results_and_nothing_else_does(tmp_path, pack):
+    contract.write(tmp_path, pack_named(pack), "notes", "Notes")
     given = sandbox._a_fresh_data_directory(str(tmp_path), "test")
     assert set(given) == {"DATA_DIR"}
     fresh = Path(given["DATA_DIR"])

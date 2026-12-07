@@ -22,9 +22,11 @@ no such step, so the only thing bounding it was the stage's model-call budget.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from app.agents.settled_answer import (
     IDENTICAL_FAILURES_BEFORE_WITHHOLDING_THE_TOOL,
@@ -70,6 +72,30 @@ def _conversation(
     return messages
 
 
+class _Answer(BaseModel):
+    ok: bool = True
+
+
+class _Request:
+    def __init__(self, messages, tools):
+        self.messages, self.tools, self.model, self.model_settings = messages, tools, None, {}
+
+    def override(self, **changes):
+        return _Request(changes.get("messages", self.messages), changes.get("tools", self.tools))
+
+
+def _sent_after(monkeypatch, messages: list, tools: list, stage: str, step_limit: int):
+    """The request the middleware sends on, with STABLE_TOOLS off: these check the bound tool list, which that fix
+    keeps whole (it refuses a withheld call instead)."""
+    monkeypatch.setenv("STABLE_TOOLS", "off")
+    from app.agents.settled_answer import build_settled_answer_middleware
+
+    sent: list = []
+    build_settled_answer_middleware(_Answer, stage, step_limit=step_limit).wrap_model_call(
+        _Request(messages, tools), sent.append)
+    return sent[0]
+
+
 class TestCountingTheRepeats:
     def test_a_call_repeated_to_the_threshold_is_named(self) -> None:
         enough = _conversation(IDENTICAL_FAILURES_BEFORE_WITHHOLDING_THE_TOOL)
@@ -79,11 +105,22 @@ class TestCountingTheRepeats:
             IDENTICAL_FAILURES_BEFORE_WITHHOLDING_THE_TOOL,
         )
 
-    def test_one_short_of_the_threshold_is_left_alone(self) -> None:
-        """The guard's own note is what lets a stage fix nearly-right arguments."""
-        nearly = _conversation(IDENTICAL_FAILURES_BEFORE_WITHHOLDING_THE_TOOL - 1)
-
-        assert _a_tool_refused_identically(nearly) is None
+    @pytest.mark.parametrize("messages", [
+        # One short of the threshold: the guard's own note is what lets a stage fix nearly-right arguments.
+        _conversation(IDENTICAL_FAILURES_BEFORE_WITHHOLDING_THE_TOOL - 1),
+        # The same tool with different arguments: a stage working through a file calls one tool many times.
+        _conversation(7, vary=True),
+        # Calls that succeeded.
+        _conversation(7, result="@@ lines 1-20 of 20 @@\nconst a = 1;"),
+        # An ordinary conversation.
+        [_ToolMessage("@@ lines 1-3 of 3 @@")],
+        # Two different tools do not add up: each call is counted on its own.
+        [*_conversation(2), *_conversation(2, tool="ls", args={"path": "app"}, result="Error: Path 'app': path_not_found")],
+        # A trimmed conversation can open on a result whose call is gone.
+        [_ToolMessage('{"error": "nope"}', "missing")] * 9,
+    ], ids=["one-short", "varying-arguments", "succeeded", "ordinary", "two-tools", "orphan-results"])
+    def test_what_is_not_a_dead_call_repeated_is_left_alone(self, messages) -> None:
+        assert _a_tool_refused_identically(messages) is None
 
     def test_any_guard_s_wording_counts(self) -> None:
         """The first version matched one phrase and missed every other guard.
@@ -120,12 +157,6 @@ class TestCountingTheRepeats:
 
         assert _a_tool_refused_identically(noted) is not None
 
-    def test_the_same_tool_with_different_arguments_is_not_a_loop(self) -> None:
-        """A stage working through a file calls one tool many times, legitimately."""
-        working = _conversation(7, vary=True)
-
-        assert _a_tool_refused_identically(working) is None
-
     def test_an_unoffered_tool_refused_across_varying_arguments_counts(self) -> None:
         """Calling an unoffered tool cannot succeed on any arguments; refusals count by tool name."""
         unoffered = _conversation(
@@ -139,24 +170,6 @@ class TestCountingTheRepeats:
             IDENTICAL_FAILURES_BEFORE_WITHHOLDING_THE_TOOL,
         )
 
-
-    def test_calls_that_succeeded_are_not_counted(self) -> None:
-        answered = _conversation(7, result="@@ lines 1-20 of 20 @@\nconst a = 1;")
-
-        assert _a_tool_refused_identically(answered) is None
-
-    def test_an_ordinary_conversation_withholds_nothing(self) -> None:
-        assert _a_tool_refused_identically([_ToolMessage("@@ lines 1-3 of 3 @@")]) is None
-
-    def test_two_different_tools_do_not_add_up(self) -> None:
-        """Each call is counted on its own; a stage using two is not looping."""
-        messages = [
-            *_conversation(2),
-            *_conversation(2, tool="ls", args={"path": "app"}, result="Error: Path 'app': path_not_found"),
-        ]
-
-        assert _a_tool_refused_identically(messages) is None
-
     def test_the_busiest_offender_is_the_one_named(self) -> None:
         messages = [
             *_conversation(5),
@@ -165,12 +178,6 @@ class TestCountingTheRepeats:
         named = _a_tool_refused_identically(messages)
 
         assert named is not None and named[0] == "replace_lines"
-
-    def test_a_result_with_no_call_to_pair_with_is_ignored(self) -> None:
-        """A trimmed conversation can open on a result whose call is gone."""
-        orphan = [_ToolMessage('{"error": "nope"}', "missing")] * 9
-
-        assert _a_tool_refused_identically(orphan) is None
 
 
 class TestWhatIsTakenAway:
@@ -207,19 +214,18 @@ class TestWhatIsTakenAway:
         assert both is not None
         assert [tool["name"] for tool in both] == ["write_artifact", "replace_lines"]
 
-    def test_removing_the_only_tool_is_declined(self) -> None:
-        """Leaving the model nothing to call is worse than the loop."""
-        assert _without_that_tool_in([{"name": "edit_artifact"}], "edit_artifact") is None
-
-    def test_a_tool_that_is_not_there_is_not_reported_as_removed(self) -> None:
-        assert _without_that_tool_in(self.TOOLS, "run_terminal_command") is None
-
-    def test_no_tools_at_all_is_declined(self) -> None:
-        assert _without_that_tool_in([], "edit_artifact") is None
-        assert _without_the_read_tools_in([]) is None
-
-    def test_a_list_with_no_readers_is_left_alone(self) -> None:
-        assert _without_the_read_tools_in([{"name": "edit_artifact"}]) is None
+    @pytest.mark.parametrize("kept", [
+        # Removing the only tool: leaving the model nothing to call is worse than the loop.
+        lambda: _without_that_tool_in([{"name": "edit_artifact"}], "edit_artifact"),
+        # A tool that is not there is not reported as removed.
+        lambda: _without_that_tool_in(TestWhatIsTakenAway.TOOLS, "run_terminal_command"),
+        lambda: _without_that_tool_in([], "edit_artifact"),
+        lambda: _without_the_read_tools_in([]),
+        # A list with no readers is left alone.
+        lambda: _without_the_read_tools_in([{"name": "edit_artifact"}]),
+    ], ids=["only-tool", "not-there", "no-tools", "no-tools-to-read-with", "no-readers"])
+    def test_a_removal_that_takes_nothing_or_everything_is_declined(self, kept) -> None:
+        assert kept() is None
 
     def test_a_tool_object_is_named_like_a_mapping(self) -> None:
         """Providers hand these over as objects as well as dicts."""
@@ -331,24 +337,6 @@ def test_the_read_rung_does_not_starve_the_repeat_rung(monkeypatch) -> None:
     One run repeated an `edit_artifact` past the threshold and was never
     withheld it once.
     """
-    # STABLE_TOOLS off: this checks the bound tool list, which that fix keeps whole (it refuses a withheld call).
-    monkeypatch.setenv("STABLE_TOOLS", "off")
-    from types import SimpleNamespace
-
-    from pydantic import BaseModel
-
-    from app.agents.settled_answer import build_settled_answer_middleware
-
-    class _Answer(BaseModel):
-        ok: bool = True
-
-    class _Request:
-        def __init__(self, messages, tools):
-            self.messages, self.tools, self.model, self.model_settings = messages, tools, None, {}
-
-        def override(self, **changes):
-            return _Request(changes.get("messages", self.messages), changes.get("tools", self.tools))
-
     refused_reads = [TestTheReadOrdinalIsNotTheStages._refusal(n) for n in ("1st", "2nd", "3rd")]
     messages = [
         SimpleNamespace(type="human", content="Fix the defect."),
@@ -358,13 +346,11 @@ def test_the_read_rung_does_not_starve_the_repeat_rung(monkeypatch) -> None:
     ]
     tools = [SimpleNamespace(name="read_file"), SimpleNamespace(name="edit_artifact"),
              SimpleNamespace(name="write_artifact")]
-    sent: list = []
-    middleware = build_settled_answer_middleware(_Answer, "defect_fix", step_limit=60)
 
-    middleware.wrap_model_call(_Request(messages, tools), sent.append)
+    sent = _sent_after(monkeypatch, messages, tools, "defect_fix", step_limit=60)
 
-    assert "edit_artifact" not in [tool.name for tool in sent[0].tools]
-    assert "`edit_artifact` has been withheld" in str(sent[0].messages[-1]["content"])
+    assert "edit_artifact" not in [tool.name for tool in sent.tools]
+    assert "`edit_artifact` has been withheld" in str(sent.messages[-1]["content"])
 
 
 def test_the_budget_warning_does_not_starve_the_repeat_rung(monkeypatch) -> None:
@@ -373,38 +359,19 @@ def test_the_budget_warning_does_not_starve_the_repeat_rung(monkeypatch) -> None
     looping stage is. One run's fix stage sent one identical `read_command_output`
     eight times running under that warning and was never stopped. The warning
     still goes out; the notice goes with it."""
-    # STABLE_TOOLS off: this checks the bound tool list, which that fix keeps whole (it refuses a withheld call).
-    monkeypatch.setenv("STABLE_TOOLS", "off")
-    from types import SimpleNamespace
-
-    from pydantic import BaseModel
-
-    from app.agents.settled_answer import build_settled_answer_middleware
-
-    class _Answer(BaseModel):
-        ok: bool = True
-
-    class _Request:
-        def __init__(self, messages, tools):
-            self.messages, self.tools, self.model, self.model_settings = messages, tools, None, {}
-
-        def override(self, **changes):
-            return _Request(changes.get("messages", self.messages), changes.get("tools", self.tools))
-
     same = "48: failed\n\n[This `read_command_output` returned exactly what it returned the 3 previous times ...]"
     messages = [
         SimpleNamespace(type="human", content="Fix the defect."),
         *_conversation(8, tool="read_command_output", args={"reference": "x.log", "search": "AC-9"}, result=same),
     ]
     tools = [SimpleNamespace(name="read_command_output"), SimpleNamespace(name="edit_artifact")]
-    sent: list = []
-    middleware = build_settled_answer_middleware(_Answer, "defect_fix", step_limit=12)
-    middleware.wrap_model_call(_Request(messages, tools), lambda request: sent.append(request))
 
-    told = str(sent[0].messages[-1]["content"])
+    sent = _sent_after(monkeypatch, messages, tools, "defect_fix", step_limit=12)
+
+    told = str(sent.messages[-1]["content"])
     assert "model calls this stage is allowed" in told
     assert "`read_command_output` has been withheld" in told
-    assert [tool.name for tool in sent[0].tools] == ["edit_artifact"]
+    assert [tool.name for tool in sent.tools] == ["edit_artifact"]
 
 
 class TestAQueryThatKeepsAnsweringTheSame:
@@ -433,36 +400,16 @@ class TestAQueryThatKeepsAnsweringTheSame:
         assert _a_query_answered_identically(messages) is None
 
     def test_the_middleware_takes_that_tool_away(self, monkeypatch) -> None:
-        # STABLE_TOOLS off: this checks the bound tool list, which that fix keeps whole (it refuses a withheld call).
-        monkeypatch.setenv("STABLE_TOOLS", "off")
-        from types import SimpleNamespace
-
-        from pydantic import BaseModel
-
-        from app.agents.settled_answer import build_settled_answer_middleware
-
-        class _Answer(BaseModel):
-            ok: bool = True
-
-        class _Request:
-            def __init__(self, messages, tools):
-                self.messages, self.tools, self.model, self.model_settings = messages, tools, None, {}
-
-            def override(self, **changes):
-                request = _Request(changes.get("messages", self.messages), changes.get("tools", self.tools))
-                return request
-
-        sent: list = []
         tools = [SimpleNamespace(name="ls"), SimpleNamespace(name="read_file"), SimpleNamespace(name="glob")]
         messages = [
             SimpleNamespace(type="human", content="Plan the milestone."),
             *_conversation(5, tool="ls", args={"path": "./"}, result=self.SAME),
         ]
-        middleware = build_settled_answer_middleware(_Answer, "technical_lead", step_limit=60)
-        middleware.wrap_model_call(_Request(messages, tools), lambda request: sent.append(request))
 
-        assert [tool.name for tool in sent[0].tools] == ["read_file", "glob"]
-        assert "`ls` has been withheld" in str(sent[0].messages[-1]["content"])
+        sent = _sent_after(monkeypatch, messages, tools, "technical_lead", step_limit=60)
+
+        assert [tool.name for tool in sent.tools] == ["read_file", "glob"]
+        assert "`ls` has been withheld" in str(sent.messages[-1]["content"])
 
 
 class TestAnEditAlreadyInTheFileKeptBeingSent:

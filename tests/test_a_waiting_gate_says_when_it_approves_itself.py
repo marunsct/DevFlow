@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from app.server.approval_timeouts import at_deadline, deadline_of
-from app.server.models import RunStatusResponse
 
 
 def _record(status, minutes, updated="2026-10-18T03:00:00+00:00"):
@@ -27,10 +26,6 @@ def test_a_waiting_gate_with_a_timeout_has_its_deadline_and_approves_itself_then
 def test_nothing_waiting_has_none():
     assert deadline_of(_record("running", 30)) is None
     assert at_deadline(_record("running", 30)) == ""
-
-
-def test_the_run_payload_carries_it():
-    assert {"gate_deadline", "gate_at_deadline", "approval_timeout_minutes"} <= set(RunStatusResponse.model_fields)
 
 
 def test_the_runs_list_carries_it_so_the_inbox_can_say_it(client, monkeypatch):

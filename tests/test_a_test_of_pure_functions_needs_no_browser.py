@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from app.analysis.test_discovery import _function_bodies, a_test_that_needs_a_dom
+from app.analysis.test_discovery import a_test_that_needs_a_dom
 
 APP = """\
 export function createTask(title, description = '') {
@@ -42,58 +42,38 @@ export function init() {
   renderTasks([]);
 }
 
+export function heading() { const s = '}'; if (s) { s.trim(); } return document.title; }
+
 if (typeof document !== 'undefined') { init(); }
 """
 
 
-@pytest.fixture
-def project(tmp_path: Path) -> Path:
+def _note(tmp_path: Path, imports: str) -> str | None:
     (tmp_path / "app.js").write_text(APP, encoding="utf-8")
     (tmp_path / "tests").mkdir()
-    return tmp_path
-
-
-def _note(project: Path, imports: str) -> str | None:
     test = f"import {{ test }} from 'node:test';\n{imports}\ntest('x', () => {{}});\n"
-    return a_test_that_needs_a_dom("tests/logic.test.mjs", test, project / "tests")
+    return a_test_that_needs_a_dom("tests/logic.test.mjs", test, tmp_path / "tests")
 
 
-class TestWhatIsNotFlagged:
-    def test_the_run_s_imports(self, project: Path) -> None:
-        """The regression."""
-        assert _note(project, "import { createTask, editTask, serialize } from '../app.js';") is None
-
-    def test_an_aliased_import(self, project: Path) -> None:
-        assert _note(project, "import { createTask as make } from '../app.js';") is None
-
-
-class TestWhatIsStillFlagged:
-    def test_a_function_that_uses_the_dom(self, project: Path) -> None:
-        assert "document" in _note(project, "import { renderTasks } from '../app.js';")
-
-    def test_one_that_reaches_it_through_another(self, project: Path) -> None:
-        """`addTask` never names `document`; the render it calls does."""
-        assert _note(project, "import { addTask } from '../app.js';") is not None
-
-    def test_a_namespace_import_is_assumed_to_reach_everything(self, project: Path) -> None:
-        assert _note(project, "import * as app from '../app.js';") is not None
-
-    def test_a_name_that_is_not_a_readable_function(self, project: Path) -> None:
-        """Unknown is not safe; the old behaviour stands."""
-        assert _note(project, "import { Store } from '../app.js';") is not None
-
-    def test_a_test_that_provides_a_dom_is_left_alone(self, project: Path) -> None:
-        assert _note(project, "import { JSDOM } from 'jsdom';\nimport { renderTasks } from '../app.js';") is None
+@pytest.mark.parametrize("imports", [
+    "import { createTask, editTask, serialize } from '../app.js';",  # the regression
+    "import { createTask as make } from '../app.js';",
+    "import { JSDOM } from 'jsdom';\nimport { renderTasks } from '../app.js';",  # the test provides a DOM
+], ids=["the-run-s-imports", "an-aliased-import", "a-test-that-provides-a-dom"])
+def test_a_test_of_functions_that_never_reach_the_dom_is_not_flagged(tmp_path, imports):
+    assert _note(tmp_path, imports) is None
 
 
-class TestReadingTheBodies:
-    def test_each_kind_of_function_is_found(self) -> None:
-        bodies = _function_bodies(APP)
-
-        assert {"createTask", "editTask", "serialize", "renderTasks", "addTask", "init"} <= set(bodies)
-
-    def test_a_body_ends_at_its_own_brace(self) -> None:
-        """Braces inside strings and nested blocks do not end it early."""
-        body = _function_bodies("function f() { const s = '}'; if (x) { y(); } return 1; }\nfunction g() {}")["f"]
-
-        assert body.endswith("return 1; }")
+@pytest.mark.parametrize("imports", [
+    "import { renderTasks } from '../app.js';",
+    # `addTask` never names `document`; the render it calls does.
+    "import { addTask } from '../app.js';",
+    "import * as app from '../app.js';",
+    # Unknown is not safe; the old behaviour stands.
+    "import { Store } from '../app.js';",
+    # Braces inside strings and nested blocks do not end a function's body early.
+    "import { heading } from '../app.js';",
+], ids=["uses-the-dom", "reaches-it-through-another", "a-namespace-import", "not-a-readable-function",
+        "dom-after-a-brace-in-a-string"])
+def test_a_test_of_a_function_that_reaches_the_dom_is_still_flagged(tmp_path, imports):
+    assert "document" in _note(tmp_path, imports)

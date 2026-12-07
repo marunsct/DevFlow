@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app import ci, completion_verdict
 from app.acceptance import junit, suite
 from app.acceptance.criteria import number
@@ -93,19 +95,13 @@ def test_the_files_the_compiler_names_are_set_aside_and_named_and_the_rest_stay(
     assert not any("did not compile or start" in g for g in gaps), "the unit tests ran once the files were aside"
 
 
-def test_a_product_file_the_compiler_names_leaves_every_file_where_it_is(tmp_path, monkeypatch):
-    _a_rust_service(tmp_path, monkeypatch, A_PRODUCT_FILE)
-
-    update = _release(tmp_path)
-
-    assert all((tmp_path / name).exists() for name in BROKEN)
-    gaps = [str(g) for g in update.get("completion_gaps") or []]
-    assert any("did not compile or start" in g for g in gaps)
-    assert not any("did not compile and were set aside" in g for g in gaps)
-
-
-def test_tests_that_still_do_not_compile_once_aside_are_put_back(tmp_path, monkeypatch):
-    _a_rust_service(tmp_path, monkeypatch, TWO_TEST_FILES, still_broken=True)
+@pytest.mark.parametrize("compiler_says, still_broken", [
+    (A_PRODUCT_FILE, False),  # a file of the product named: nothing moves
+    (TWO_TEST_FILES, True),  # tests still not compiling once aside: put back
+], ids=["a-product-file-named", "still-not-compiling"])
+def test_every_file_stays_or_comes_back_unless_setting_the_tests_aside_lets_the_rest_compile(
+        tmp_path, monkeypatch, compiler_says, still_broken):
+    _a_rust_service(tmp_path, monkeypatch, compiler_says, still_broken=still_broken)
 
     update = _release(tmp_path)
 

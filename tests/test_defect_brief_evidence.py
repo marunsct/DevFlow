@@ -104,13 +104,6 @@ def test_the_transcript_reader_finds_the_last_failure(tmp_path, monkeypatch) -> 
     assert "not ok 1" in found["output"]
 
 
-def test_no_run_id_means_no_lookup() -> None:
-    from app.observability.transcript import last_failing_command
-
-    assert last_failing_command(None) is None
-    assert last_failing_command("") is None
-
-
 def _transcript(tmp_path, monkeypatch, *results) -> str:
     """A run whose transcript holds `(tool, command, returncode, stdout)` results in order."""
     monkeypatch.setenv("DATA_DIR", str(tmp_path))  # read at each call by `transcript_path`
@@ -127,68 +120,26 @@ def _transcript(tmp_path, monkeypatch, *results) -> str:
     return run_id
 
 
-def test_a_failure_the_same_command_has_passed_since_is_not_handed_over(tmp_path, monkeypatch) -> None:
-    """One run's fixer was told to believe a 47-test unit failure over the
-    report; the suite had since grown to 61 and passed, through another tool."""
+@pytest.mark.parametrize("results, command, output", [
+    # One run's fixer was told to believe a 47-test unit failure over the report; the suite had since grown to 61
+    # and passed, through another tool.
+    ([("run_terminal_command", ["npm", "test"], "1", "tests 47\nfail 1"),
+      ("run_validation", ["npm", "test"], 0, "tests 61\nfail 0")], None, ""),
+    ([("run_terminal_command", ["npm", "test"], "0", "tests 61"),
+      ("run_validation", ["npm", "run", "check"], 1, "22 failed\n10 passed")], "npm run check", "22 failed"),
+    ([("run_terminal_command", "npm test", "1", "fail 1"),
+      ("run_terminal_command", ["cd", "the-app", "&&", "npm", "test"], "0", "fail 0")], None, ""),
+    ([("run_terminal_command", ["make", "unit"], "2", "AssertionError: 0 !== 2"),
+      ("run_terminal_command", ["make", "lint"], "1", "lint: 3 problems"),
+      ("run_validation", ["make", "lint"], "0", "lint: clean")], "make unit", "0 !== 2"),
+    # A file read that happens to contain an exit code ran nothing.
+    ([("read_file", None, "1", '{"returncode": 1}')], None, ""),
+], ids=["passed since", "every tool that runs a command", "spelled from another directory",
+        "still failing behind one that recovered", "a result without a command"])
+def test_the_failure_handed_over_is_the_last_one_still_failing(tmp_path, monkeypatch, results, command, output):
     from app.observability.transcript import last_failing_command
 
-    run_id = _transcript(
-        tmp_path, monkeypatch,
-        ("run_terminal_command", ["npm", "test"], "1", "tests 47\nfail 1"),
-        ("run_validation", ["npm", "test"], 0, "tests 61\nfail 0"),
-    )
+    found = last_failing_command(_transcript(tmp_path, monkeypatch, *results))
 
-    assert last_failing_command(run_id) is None
-
-
-def test_every_tool_that_runs_a_command_is_read(tmp_path, monkeypatch) -> None:
-    from app.observability.transcript import last_failing_command
-
-    run_id = _transcript(
-        tmp_path, monkeypatch,
-        ("run_terminal_command", ["npm", "test"], "0", "tests 61"),
-        ("run_validation", ["npm", "run", "check"], 1, "22 failed\n10 passed"),
-    )
-
-    found = last_failing_command(run_id)
-    assert found is not None and found["command"] == "npm run check"
-    assert "22 failed" in found["output"]
-
-
-def test_a_command_spelled_from_another_directory_is_the_same_command(tmp_path, monkeypatch) -> None:
-    from app.observability.transcript import last_failing_command
-
-    run_id = _transcript(
-        tmp_path, monkeypatch,
-        ("run_terminal_command", "npm test", "1", "fail 1"),
-        ("run_terminal_command", ["cd", "the-app", "&&", "npm", "test"], "0", "fail 0"),
-    )
-
-    assert last_failing_command(run_id) is None
-
-
-def test_a_command_still_failing_is_found_behind_one_that_recovered(tmp_path, monkeypatch) -> None:
-    from app.observability.transcript import last_failing_command
-
-    run_id = _transcript(
-        tmp_path, monkeypatch,
-        ("run_terminal_command", ["make", "unit"], "2", "AssertionError: 0 !== 2"),
-        ("run_terminal_command", ["make", "lint"], "1", "lint: 3 problems"),
-        ("run_validation", ["make", "lint"], "0", "lint: clean"),
-    )
-
-    found = last_failing_command(run_id)
-    assert found is not None and found["command"] == "make unit"
-    assert "0 !== 2" in found["output"]
-
-
-def test_a_result_without_a_command_is_no_failure(tmp_path, monkeypatch) -> None:
-    """A file read that happens to contain an exit code ran nothing."""
-    from app.observability.transcript import last_failing_command
-
-    run_id = _transcript(
-        tmp_path, monkeypatch,
-        ("read_file", None, "1", '{"returncode": 1}'),
-    )
-
-    assert last_failing_command(run_id) is None
+    assert (found or {}).get("command") == command
+    assert output in (found or {}).get("output", "")

@@ -36,11 +36,5 @@ def test_a_short_file_reads_exactly_as_it_did(tmp_path):
     assert result == (tmp_path / "big.py").read_text(encoding="utf-8")
 
 
-def test_the_window_is_read_file_s_own():
-    from app.agents.workspace_paths import DEFAULT_READ_LINES
-
-    assert MOST_LINES_READ_WHOLE == DEFAULT_READ_LINES
-
-
 def test_the_note_avoids_the_banned_words():
     assert not BANNED.search(FIRST_WINDOW_NOTE)

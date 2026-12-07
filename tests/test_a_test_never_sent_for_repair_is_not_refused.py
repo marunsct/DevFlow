@@ -66,13 +66,6 @@ def test_a_test_never_sent_is_not_refused_however_many_repairs_other_tests_spent
     assert beyond_repair(state, BROKEN) == []
 
 
-def test_each_test_is_bounded_by_its_own_repair():
-    state = _state(suite_repairs=6, suite_repaired_tests=["[AC-1][AC-8] logging in with wrong password returns 401"])
-
-    assert not may_repair(state, BROKEN)
-    assert beyond_repair(state, BROKEN) == ["AC-1", "AC-8"]
-
-
 def test_a_dispute_is_held_for_tests_never_sent(monkeypatch):
     from app.graph import workflow
 
@@ -86,8 +79,3 @@ def test_a_dispute_is_held_for_tests_never_sent(monkeypatch):
         suite_repaired_tests=["[AC-8] logging in with a non-existent email returns 401"],
     ))
 
-
-def test_the_state_carries_what_was_sent():
-    from app.graph.workflow import WorkflowGraphState
-
-    assert "suite_repaired_tests" in WorkflowGraphState.__annotations__

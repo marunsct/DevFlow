@@ -34,7 +34,7 @@ class TestItCountsTheWayWcDoes:
             ("", 0),
             ("one", 1),
             ("one\n", 1),
-            ("one\ntwo", 2),
+            ("one\ntwo", 2),  # `wc -l` says 1: a last line with no newline still counts
             ("one\ntwo\n", 2),
             ("one\ntwo\nthree\n", 3),
             ("\n", 1),
@@ -43,15 +43,6 @@ class TestItCountsTheWayWcDoes:
     )
     def test_line_counts(self, content, expected):
         assert _line_count(content) == expected
-
-    def test_a_file_without_a_final_newline_counts_its_last_line(self):
-        """`wc -l` counts newlines and would report 2 here.
-
-        Reporting 3 is the truthful answer for an agent asking "how long is this
-        file", and the discrepancy only ever appears on a malformed file.
-        """
-        assert _line_count("a\nb\nc") == 3
-
 
 class TestTheCountIsReturned:
     def test_a_write_returns_it(self, tmp_path):

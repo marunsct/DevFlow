@@ -50,28 +50,17 @@ def test_the_preference_for_a_built_in_runner_is_scoped(environment: str):
     assert "ships with the language's runtime" in environment
 
 
-def test_the_answer_the_prompt_recommends_actually_validates():
-    """A prompt that recommends a value the schema rejects is worse than none."""
-    stack = TechnologyStack(
-        language="JavaScript",
-        framework="Vanilla HTML/CSS/JavaScript",
-        database="Browser localStorage",
-        testing_framework="node --test for the logic, Playwright for the page",
-    )
-
-    assert "node --test" in stack.testing_framework
-    assert "Playwright" in stack.testing_framework
-
-
 @pytest.mark.parametrize(
     "answer",
     [
+        "node --test for the logic, Playwright for the page",  # the answer the prompt recommends
         "node --test and Playwright",
         "Playwright (page) + node --test (logic)",
         "pytest for the logic, Playwright for the page",
     ],
 )
 def test_every_shape_of_naming_both_is_accepted(answer: str):
+    """A prompt that recommends a value the schema rejects is worse than none."""
     stack = TechnologyStack(
         language="Python",
         framework="FastAPI",

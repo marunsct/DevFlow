@@ -44,16 +44,11 @@ def project(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_review_works_out_each_example_and_formula_from_the_brief_s_definition():
+def test_the_review_works_out_each_example_and_formula_from_the_brief_and_the_brief_decides():
     said = _plain(build_architecture_review_request("The specification.", "/nowhere", BRIEF)["messages"][0]["content"])
 
     assert "each worked example" in said and "each formula" in said
     assert "from the brief's words alone" in said
-
-
-def test_the_review_is_told_the_brief_not_the_formula_decides_which_side_is_wrong():
-    said = _plain(build_architecture_review_request("The specification.", "/nowhere", BRIEF)["messages"][0]["content"])
-
     assert "the brief decides which is wrong, never the formula" in said
 
 

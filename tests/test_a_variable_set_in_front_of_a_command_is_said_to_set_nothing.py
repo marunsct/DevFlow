@@ -30,9 +30,11 @@ def test_the_plan_check_leaves_a_plain_command_alone(tmp_path):
     assert commands_the_sandbox_would_refuse("`node acceptance/run.mjs`", "testing_specialist", tmp_path) == []
 
 
-def test_a_stage_s_refused_assignment_says_why(tmp_path):
+@pytest.mark.parametrize("argv", [["SECRET_VALUE=abc", "node", "x.mjs"], ["env", "SECRET_VALUE=abc", "node", "x.mjs"]],
+                         ids=["an assignment", "env and an assignment"])
+def test_a_stage_s_refused_assignment_says_why(tmp_path, argv):
     with pytest.raises(sandbox.CommandNotAllowed) as refused:
-        sandbox.validate_command(["SECRET_VALUE=abc", "node", "x.mjs"], "testing_specialist", tmp_path)
+        sandbox.validate_command(argv, "testing_specialist", tmp_path)
 
     assert "sets nothing" in str(refused.value)
 
@@ -40,9 +42,3 @@ def test_a_stage_s_refused_assignment_says_why(tmp_path):
 def test_the_advice_uses_none_of_the_banned_words():
     assert not BANNED.search(sandbox.ASSIGNMENT_ADVICE)
 
-
-def test_env_in_front_of_a_command_is_refused_with_the_same_advice(tmp_path):
-    with pytest.raises(sandbox.CommandNotAllowed) as refused:
-        sandbox.validate_command(["env", "SECRET_VALUE=abc", "node", "x.mjs"], "testing_specialist", tmp_path)
-
-    assert "sets nothing" in str(refused.value)

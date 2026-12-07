@@ -15,6 +15,8 @@ One problem, three wordings, three attempts, each closed as done.
 
 from __future__ import annotations
 
+import pytest
+
 from app.sprint import (
     Defect,
     build_defect_report,
@@ -36,43 +38,29 @@ def _defect(description: str, status: str = "open") -> Defect:
     )
 
 
-def test_the_same_problem_in_different_words_is_recognised():
-    earlier = _defect("Regression test fails due to missing y18n module import", "fixed")
-    again = _defect("Regression tests fail due to y18n module import issues.")
-
-    assert recurrence_of(again, [earlier]) is earlier
+Y18N = "Regression test fails due to missing y18n module import"
+AGAIN = "Regression tests fail due to y18n module import issues."
 
 
-def test_a_third_wording_is_still_recognised():
-    history = [
-        _defect("Regression test fails due to missing y18n module import", "fixed"),
-        _defect("Regression test fails due to improper import of y18n module.", "fixed"),
-    ]
-    again = _defect("Regression tests fail due to y18n module import issues.")
+@pytest.mark.parametrize("history", [
+    [(Y18N, "fixed")],
+    [(Y18N, "fixed"), ("Regression test fails due to improper import of y18n module.", "fixed")],
+], ids=["second wording", "third wording"])
+def test_the_same_problem_in_different_words_is_recognised(history):
+    earlier = [_defect(text, status) for text, status in history]
 
-    assert recurrence_of(again, history) is not None
-
-
-def test_a_genuinely_different_defect_is_not_a_recurrence():
-    earlier = _defect("Regression test fails due to missing y18n module import", "fixed")
-    other = _defect("Cypress integration test failing due to undefined cy")
-
-    assert recurrence_of(other, [earlier]) is None
+    assert recurrence_of(_defect(AGAIN), earlier) is earlier[0]
 
 
-def test_a_still_open_defect_is_not_a_recurrence():
-    """Only a defect someone claimed to have fixed can come back."""
-    earlier = _defect("Regression test fails due to missing y18n module import")
-    again = _defect("Regression tests fail due to y18n module import issues.")
-
-    assert recurrence_of(again, [earlier]) is None
-
-
-def test_a_description_with_almost_no_content_is_not_matched():
-    """Two vague defects are not evidence of anything."""
-    earlier = _defect("tests fail", "fixed")
-
-    assert recurrence_of(_defect("tests fail"), [earlier]) is None
+@pytest.mark.parametrize("earlier, again", [
+    ((Y18N, "fixed"), "Cypress integration test failing due to undefined cy"),
+    # Only a defect someone claimed to have fixed can come back.
+    ((Y18N, "open"), AGAIN),
+    # Two vague defects are not evidence of anything.
+    (("tests fail", "fixed"), "tests fail"),
+], ids=["a different defect", "still open", "almost no content"])
+def test_what_is_not_a_recurrence(earlier, again):
+    assert recurrence_of(_defect(again), [_defect(*earlier)]) is None
 
 
 def test_the_report_tells_the_specialist_its_fix_did_not_work():

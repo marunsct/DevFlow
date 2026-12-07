@@ -95,13 +95,27 @@ def _budget(messages: list, tools: list[dict] = WORKING, cap: int = 32_000) -> i
     return payload["extra_body"]["reasoning_budget_tokens"]
 
 
-def test_a_step_that_follows_tool_results_is_held_to_a_step_s_budget():
-    """The call that reasoned 20,076 tokens before `ls .venv`: it followed the results of a 95-token listing."""
-    assert _budget(_after(1, 2, 3, 4)) == 8_000
-
-
-def test_the_stage_s_first_call_keeps_the_stage_s_budget():
-    assert _budget(_opening()) == 20_000
+@pytest.mark.parametrize(("replies", "tools", "budget"), [
+    # The call that reasoned 20,076 tokens before `ls .venv`: it followed the results of a 95-token listing.
+    ((1, 2, 3, 4), WORKING, 8_000),
+    ((), WORKING, 20_000),
+    ((1, 2, 3, 4), READING, 20_000),
+    # The 17,427-token reply that ended in `ls` and `glob`: held to 8,000 it would have been cut and only read.
+    ((1, 2), WORKING, 16_000),
+    ((1, 2, 3, 4, 5), WORKING, 8_000),
+    ((1, 2, 3), WORKING, 8_000),
+    ((1, 2, 2), WORKING, 20_000),
+], ids=[
+    "a step that follows tool results is held to a step's budget",
+    "the stage's first call keeps the stage's budget",
+    "a stage offered only reads and its answer keeps the stage's budget",
+    "a step cut at its budget that only read raises the next one",
+    "a step cut at its budget that ran a command does not raise the next one",
+    "a step after one that was not cut is back at a step's budget",
+    "the raises never pass the stage's budget",
+])
+def test_a_step_s_reasoning_budget(replies, tools, budget):
+    assert _budget(_after(*replies), tools=tools) == budget
 
 
 def test_a_call_where_only_the_answer_is_allowed_keeps_the_stage_s_budget():
@@ -109,27 +123,6 @@ def test_a_call_where_only_the_answer_is_allowed_keeps_the_stage_s_budget():
 
     with naming("SpecialistOutput"):
         assert _budget(_after(1, 2, 3, 4)) == 20_000
-
-
-def test_a_stage_offered_only_reads_and_its_answer_keeps_the_stage_s_budget():
-    assert _budget(_after(1, 2, 3, 4), tools=READING) == 20_000
-
-
-def test_a_step_cut_at_its_budget_that_only_read_raises_the_next_one():
-    """The 17,427-token reply that ended in `ls` and `glob`: held to 8,000 it would have been cut and only read."""
-    assert _budget(_after(1, 2)) == 16_000
-
-
-def test_a_step_cut_at_its_budget_that_ran_a_command_does_not_raise_the_next_one():
-    assert _budget(_after(1, 2, 3, 4, 5)) == 8_000
-
-
-def test_a_step_after_one_that_was_not_cut_is_back_at_a_step_s_budget():
-    assert _budget(_after(1, 2, 3)) == 8_000
-
-
-def test_the_raises_never_pass_the_stage_s_budget():
-    assert _budget(_after(1, 2, 2)) == 20_000
 
 
 def test_the_raises_stop_after_two():

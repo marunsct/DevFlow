@@ -1,4 +1,5 @@
-"""`loop.sh audit` reports, as a standing figure, each kind of blocking gap with how often a run it blocked really lost
+"""Each completion-gap kind is printed with how often it preceded a lost hidden test (harness review HR2.G.3), and
+`loop.sh audit` reports, as a standing figure, each kind of blocking gap with how often a run it blocked really lost
 a hidden test or an edge (LF.2042).
 
 The external review verification of 2026-12-04 built the table by hand over 212 scored runs: a harness probe's defect
@@ -78,3 +79,25 @@ def test_the_audit_command_prints_it_from_a_bench_directory(tmp_path, capsys):
 
     printed = capsys.readouterr().out
     assert printed.startswith("blocking gaps:") and f"latest 2/3  {PROBE}" in printed
+
+
+def test_a_fixture_bench_directory_yields_the_table(tmp_path) -> None:
+    gaps = _module()
+    for n, (score, carried) in enumerate([
+        (1.0, ["3 line(s) of the interface contract were not checked at release"]),
+        (0.5, ["7 line(s) of the interface contract were not checked at release", "At release the product does not start"]),
+        (0.8, ["2 line(s) of the interface contract were not checked at release"]),
+        (1.0, []),
+    ]):
+        (tmp_path / f"run-{n}.json").write_text(json.dumps({"score": score, "completion_gaps": carried}))
+
+    precision, base, runs = gaps.table(tmp_path)
+
+    assert runs == 4 and base == 0.5
+    assert precision["N line(s) of the interface contract"] == (2, 3)
+    assert precision["At release the product does not"] == (1, 1)
+    lines = gaps.lines_for(["9 line(s) of the interface contract were not checked", "At release the product does not start"],
+                           precision, base)
+    assert lines[0] == "gap kinds (runs that lost a hidden test: 50% of all scored runs):"
+    assert lines[1].endswith("preceded a lost hidden test in 2 of 3 runs (67%)")
+    assert lines[2].endswith("too few runs to say (1)")

@@ -5,6 +5,8 @@ import uuid
 
 import pytest
 
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
+
 
 @pytest.mark.parametrize("lines", [3, 80], ids=["a short file, shown", "a long file, to be read"])
 def test_no_banned_words_in_unseen_file_refusal_prompt(tmp_path, monkeypatch, lines) -> None:
@@ -26,36 +28,24 @@ def test_no_banned_words_in_unseen_file_refusal_prompt(tmp_path, monkeypatch, li
 
     message = str(refused.value)
     assert "'specialist_backend_4' wrote the version there now" in message
-    for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-        assert not re.search(rf"\b{re.escape(word)}\b", message, re.IGNORECASE), word
+    assert not BANNED.search(message)
 
+
+def _lines_with(text: str, *markers: str) -> list[str]:
+    return [line for line in text.splitlines() if any(marker in line for marker in markers)]
 
 
 def test_no_banned_words_in_read_only_rules() -> None:
     from app.agents import role_agent
-    banned = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
-    found = False
-    for line in role_agent._READ_ONLY_RULES.splitlines():
-        if "Do not call tools to edit or write files" in line or "Any code or verification changes" in line:
-            found = True
-            for word in banned:
-                assert not re.search(
-                    rf"\b{re.escape(word)}\b", line, re.IGNORECASE
-                ), f"Found banned word '{word}' in line: {line}"
-    assert found
+
+    lines = _lines_with(role_agent._READ_ONLY_RULES, "Do not call tools to edit or write files",
+                        "Any code or verification changes")
+    assert lines and not [line for line in lines if BANNED.search(line)]
 
 
 def test_no_banned_words_in_technical_lead_file_modification_rules() -> None:
     from app.agents import technical_lead
-    banned = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
-    found = False
-    for line in technical_lead._SYSTEM_PROMPT.splitlines():
-        if "Do not modify application source code" in line or "Do not attempt to change repository files directly" in line:
-            found = True
-            for word in banned:
-                assert not re.search(
-                    rf"\b{re.escape(word)}\b", line, re.IGNORECASE
-                ), f"Found banned word '{word}' in line: {line}"
-    assert found
 
-
+    lines = _lines_with(technical_lead._SYSTEM_PROMPT, "Do not modify application source code",
+                        "Do not attempt to change repository files directly")
+    assert lines and not [line for line in lines if BANNED.search(line)]

@@ -13,6 +13,8 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.graph.workflow import _findings_about_a_server_only_the_tests_start
 
 TRAVERSAL = (
@@ -21,14 +23,11 @@ TRAVERSAL = (
 )
 
 
-class _Finding(SimpleNamespace):
-    def model_copy(self, update):
-        return _Finding(**{**self.__dict__, **update})
+class _Model(SimpleNamespace):
+    """A finding or a review, as the review's model hands them over."""
 
-
-class _Review(SimpleNamespace):
     def model_copy(self, update):
-        return _Review(**{**self.__dict__, **update})
+        return _Model(**{**self.__dict__, **update})
 
 
 def _project(root: Path, config_command: str) -> None:
@@ -44,7 +43,7 @@ def _project(root: Path, config_command: str) -> None:
 
 
 def _after(root: Path, *descriptions: str, severity: str = "blocking"):
-    review = _Review(findings=[_Finding(severity=severity, description=d) for d in descriptions])
+    review = _Model(findings=[_Model(severity=severity, description=d) for d in descriptions])
     return _findings_about_a_server_only_the_tests_start(review, str(root))
 
 
@@ -58,25 +57,14 @@ def test_the_finding_is_kept_and_stops_gating(tmp_path: Path) -> None:
     assert TRAVERSAL in after.findings[0].description
 
 
-def test_a_server_nothing_in_the_tests_starts_is_the_product_s(tmp_path: Path) -> None:
-    _project(tmp_path, "npx http-server . -p 3000")
+@pytest.mark.parametrize("command, finding", [
+    ("npx http-server . -p 3000", TRAVERSAL),
+    ("node serve.js", "`serve.js` and `index.html` both expose user input without escaping it."),
+    ("node serve.js", "The server does not validate its input."),
+], ids=["a-server-nothing-in-the-tests-starts", "a-finding-that-also-names-a-product-file", "a-finding-naming-no-file"])
+def test_a_finding_about_the_product_s_own_server_still_gates(tmp_path: Path, command: str, finding: str) -> None:
+    _project(tmp_path, command)
 
-    after = _after(tmp_path, TRAVERSAL)
-
-    assert [finding.severity for finding in after.findings] == ["blocking"]
-
-
-def test_a_finding_that_also_names_a_product_file_is_left_alone(tmp_path: Path) -> None:
-    _project(tmp_path, "node serve.js")
-
-    after = _after(tmp_path, "`serve.js` and `index.html` both expose user input without escaping it.")
-
-    assert [finding.severity for finding in after.findings] == ["blocking"]
-
-
-def test_a_finding_that_names_no_file_is_left_alone(tmp_path: Path) -> None:
-    _project(tmp_path, "node serve.js")
-
-    after = _after(tmp_path, "The server does not validate its input.")
+    after = _after(tmp_path, finding)
 
     assert [finding.severity for finding in after.findings] == ["blocking"]

@@ -60,18 +60,6 @@ def test_a_looped_check_over_a_delete_is_found(tmp_path):
     assert not BANNED.search(found[0])
 
 
-def test_a_direct_check_on_a_delete_is_found(tmp_path):
-    assert len(suite.tests_that_want_json_from_a_204(_suite(tmp_path, DIRECT), CONTRACT)) == 1
-
-
-def test_json_checked_on_other_answers_and_a_204_checked_by_status_are_left(tmp_path):
-    assert suite.tests_that_want_json_from_a_204(_suite(tmp_path, RIGHT), CONTRACT) == []
-
-
-def test_a_contract_whose_delete_answers_200_says_nothing(tmp_path):
-    assert suite.tests_that_want_json_from_a_204(_suite(tmp_path, DIRECT), ["AC-5 DELETE /notes/{id} -> 200"]) == []
-
-
 def test_the_rounds_ask_it_against_the_locked_contract(tmp_path):
     from app.acceptance import interface_contract
 
@@ -114,11 +102,6 @@ test('[AC-7] create answers json', async ({ request }) => {
 """
 
 
-def test_a_loop_in_the_previous_test_does_not_count(tmp_path):
-    """Deep review, acceptance A6: the loop detection reached a `for (` in the previous test and flagged a right check."""
-    assert suite.tests_that_want_json_from_a_204(_suite(tmp_path, AFTER_A_LOOP), CONTRACT) == []
-
-
 #: Measured on one run: a lifecycle test read the list's content type and later sent a DELETE. The right check was
 #: called wrong, and a locked suite was reopened for it.
 ANOTHER_ANSWER = """test('[AC-16] lifecycle', async ({ request }) => {
@@ -130,16 +113,6 @@ ANOTHER_ANSWER = """test('[AC-16] lifecycle', async ({ request }) => {
 """
 
 
-def test_the_content_type_of_another_answer_in_a_test_that_also_deletes_is_right(tmp_path):
-    _suite(tmp_path, ANOTHER_ANSWER)
-    assert suite.tests_that_want_json_from_a_204(tmp_path, CONTRACT) == []
-
-
-def test_the_delete_s_own_content_type_beside_another_answer_s_is_still_found(tmp_path):
-    _suite(tmp_path, ANOTHER_ANSWER.replace("expect(delRes.status()).toBe(204);", "expect(delRes.headers()['content-type']).toContain('json');"))
-    assert suite.tests_that_want_json_from_a_204(tmp_path, CONTRACT)
-
-
 #: Measured on one run: a delete of a note that does not exist, asserted to answer 404, with the JSON content type read
 #: on that 404 - the very check the finding tells QA to make instead. It was called a JSON check on a 204 and the
 #: suite was reopened for it.
@@ -149,21 +122,6 @@ THE_404_ANSWER = """test('[AC-5] delete of a missing note answers 404 as json', 
   expect(resp.headers()['content-type']).toContain('application/json');
 });
 """
-
-
-def test_the_content_type_of_a_delete_asserted_to_answer_404_is_right(tmp_path):
-    _suite(tmp_path, THE_404_ANSWER)
-    assert suite.tests_that_want_json_from_a_204(tmp_path, CONTRACT) == []
-
-
-def test_a_delete_asserted_to_answer_204_with_a_content_type_is_still_found(tmp_path):
-    _suite(tmp_path, THE_404_ANSWER.replace("toBe(404)", "toBe(204)"))
-    assert suite.tests_that_want_json_from_a_204(tmp_path, CONTRACT)
-
-
-def test_a_delete_with_no_status_asserted_is_still_found(tmp_path):
-    _suite(tmp_path, THE_404_ANSWER.replace("  expect(resp.status()).toBe(404);\n", ""))
-    assert suite.tests_that_want_json_from_a_204(tmp_path, CONTRACT)
 
 
 #: Per-role audit 2026-11-20: a test sent the JSON content type with its create and asserted only the DELETE's 204.
@@ -187,12 +145,27 @@ SETS_THE_HEADER = """test('[AC-5] deletes a note', async () => {
 """
 
 
-@pytest.mark.parametrize("spec", [SENDS_THE_HEADER, SETS_THE_HEADER], ids=["request options", "a set header"])
-def test_a_content_type_the_test_sends_with_its_request_is_not_an_assertion_on_the_204(tmp_path, spec):
-    assert suite.tests_that_want_json_from_a_204(_suite(tmp_path, spec), CONTRACT) == []
+@pytest.mark.parametrize("spec, contract_lines", [
+    (RIGHT, CONTRACT),  # JSON checked on other answers, the 204 checked by its status
+    (DIRECT, ["AC-5 DELETE /notes/{id} -> 200"]),  # the contract's delete answers 200
+    (AFTER_A_LOOP, CONTRACT),  # deep review A6: a `for (` in the previous test flagged a right check
+    (ANOTHER_ANSWER, CONTRACT),
+    (THE_404_ANSWER, CONTRACT),
+    (SENDS_THE_HEADER, CONTRACT),  # the header sent with a request is no assertion on the 204
+    (SETS_THE_HEADER, CONTRACT),
+], ids=["right", "delete-answers-200", "loop-in-the-previous-test", "another-answer-s-content-type", "asserted-404",
+        "header-in-request-options", "header-set"])
+def test_a_check_that_can_pass_is_left(tmp_path, spec, contract_lines):
+    assert suite.tests_that_want_json_from_a_204(_suite(tmp_path, spec), contract_lines) == []
 
 
-def test_a_test_that_sends_the_header_and_asserts_json_from_the_204_is_still_found(tmp_path):
-    asserted = SENDS_THE_HEADER.replace(
-        "expect(res.status()).toBe(204);", "expect(res.headers()['content-type']).toContain('application/json');")
-    assert len(suite.tests_that_want_json_from_a_204(_suite(tmp_path, asserted), CONTRACT)) == 1
+@pytest.mark.parametrize("spec", [
+    DIRECT,
+    ANOTHER_ANSWER.replace("expect(delRes.status()).toBe(204);", "expect(delRes.headers()['content-type']).toContain('json');"),
+    THE_404_ANSWER.replace("toBe(404)", "toBe(204)"),
+    THE_404_ANSWER.replace("  expect(resp.status()).toBe(404);\n", ""),
+    SENDS_THE_HEADER.replace(
+        "expect(res.status()).toBe(204);", "expect(res.headers()['content-type']).toContain('application/json');"),
+], ids=["direct", "the-delete-s-own-beside-another", "asserted-204", "no-status-asserted", "sends-and-asserts"])
+def test_json_asserted_on_the_delete_s_own_204_is_found(tmp_path, spec):
+    assert len(suite.tests_that_want_json_from_a_204(_suite(tmp_path, spec), CONTRACT)) == 1

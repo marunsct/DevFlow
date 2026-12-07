@@ -4,6 +4,8 @@ Measured on one run: `const bm = await (await request.post('/api/bookmarks', { d
 then `hasText: bm.title` was read as a value the test made and never gave; the locked suite went back to its writers
 four times for it, over an hour.
 """
+import pytest
+
 from app.stacks.packs import _javascript as js
 
 GIVEN = """
@@ -21,14 +23,6 @@ test('[AC-1] add', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: title })).toBeVisible();
 });
 """
-
-
-def test_a_value_sent_in_its_own_making_is_given():
-    assert js.expects_what_it_never_gave(GIVEN) == []
-
-
-def test_a_value_never_given_is_still_found():
-    assert [value for _, _, value in js.expects_what_it_never_gave(NEVER_GIVEN)] == ["title"]
 
 
 def test_a_text_locator_with_regex_escapes_is_a_pattern_given_as_text():
@@ -70,9 +64,11 @@ test('[AC-1] add', async ({ page }) => {
 """
 
 
-def test_a_record_a_helper_sends_and_hands_back_is_the_product_s():
-    assert js.expects_what_it_never_gave(SENT_BY_A_HELPER) == []
+@pytest.mark.parametrize("spec", [GIVEN, SENT_BY_A_HELPER], ids=["sent in its own making", "sent by a helper"])
+def test_a_value_sent_to_the_product_is_given(spec):
+    assert js.expects_what_it_never_gave(spec) == []
 
 
-def test_a_value_a_helper_only_makes_is_still_found():
-    assert [value for _, _, value in js.expects_what_it_never_gave(MADE_BY_A_HELPER)] == ["title"]
+@pytest.mark.parametrize("spec", [NEVER_GIVEN, MADE_BY_A_HELPER], ids=["made in the test", "made by a helper"])
+def test_a_value_never_given_is_still_found(spec):
+    assert [value for _, _, value in js.expects_what_it_never_gave(spec)] == ["title"]

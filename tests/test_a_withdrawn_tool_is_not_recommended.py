@@ -55,35 +55,46 @@ def test_another_stage_is_not_affected(tmp_path: Path) -> None:
     assert "read it with `read_file`" in hint
 
 
+class _Request:
+    def __init__(self, messages, tools):
+        self.messages, self.tools, self.model, self.model_settings = messages, tools, None, {}
+
+    def override(self, **changes):
+        return _Request(changes.get("messages", self.messages), changes.get("tools", self.tools))
+
+
+def _three_refused_reads() -> list:
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    from app.agents.workspace_backend import READ_REFUSED_MARKER
+
+    refusal = (f"{READ_REFUSED_MARKER} 'app.js' again: this returns nothing you have not already been given, and it "
+               "is the 3rd time this stage has asked for content it already has.")
+    messages: list = [HumanMessage(content="Fix the defect.")]
+    for n in range(3):
+        messages.append(AIMessage(content="", tool_calls=[{"name": "read_file", "args": {"file_path": "app/app.js"},
+                                                           "id": f"c{n}"}]))
+        messages.append(ToolMessage(content=refusal, tool_call_id=f"c{n}"))
+    return messages
+
+
 def test_while_reads_are_decided_per_file_the_stage_is_sent_to_the_read_tool(tmp_path: Path, monkeypatch) -> None:
     from types import SimpleNamespace
 
     from pydantic import BaseModel
-
-    from tests.test_a_tool_that_only_ever_fails_is_taken_away import TestTheReadOrdinalIsNotTheStages, _conversation
 
     monkeypatch.setenv("STABLE_TOOLS", "off")  # the bound tool list is what is withheld from
 
     class _Answer(BaseModel):
         ok: bool = True
 
-    class _Request:
-        def __init__(self, messages, tools):
-            self.messages, self.tools, self.model, self.model_settings = messages, tools, None, {}
-
-        def override(self, **changes):
-            return _Request(changes.get("messages", self.messages), changes.get("tools", self.tools))
-
     root = _workspace(tmp_path)
-    refusal = TestTheReadOrdinalIsNotTheStages._refusal("3rd").content
-    refused = _conversation(3, tool="read_file", args={"file_path": "app/app.js"}, result=refusal)
-    messages = [SimpleNamespace(type="human", content="Fix the defect."), *refused]
     tools = [SimpleNamespace(name="read_file"), SimpleNamespace(name="edit_artifact")]
     sent: list = []
     middleware = settled_answer.build_settled_answer_middleware(_Answer, "defect_fix", step_limit=60)
 
     with remembering(f"stage-{uuid.uuid4().hex}"):
-        middleware.wrap_model_call(_Request(messages, tools), sent.append)
+        middleware.wrap_model_call(_Request(_three_refused_reads(), tools), sent.append)
         hint = _and_a_path_is_read_with_read_file("app/app.js (1 lines)", str(root))
 
     # Since TR.2 the read rung decides reads file by file: the tool stays, and a file not held can still be read.

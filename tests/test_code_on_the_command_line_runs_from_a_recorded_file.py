@@ -6,15 +6,22 @@ one run, 35 on another, each a model call - and the advice was rarely followed.
 The harness now does what the advice says: the snippet is saved as a `tmp-`
 file in the project, where it is readable afterwards and swept before the next
 test round and at release, and that file is run.
+
+The stack note says so too (deep review 2026-11-25, item 6): over 10 runs, 526 requests said such code "is refused
+every time"; of 209 inline commands sent anyway, 207 ran from a `tmp-inline-*` file, and the models that obeyed wrote,
+ran and deleted 28 scratch files of their own - about 70 extra calls.
 """
 from __future__ import annotations
 
 import re
+import shutil
+from types import SimpleNamespace
 
 import pytest
 
+from app.agents.specialists import describe_stack
 from app.analysis.file_kinds import is_scratch
-from app.tools.agent_toolkit import build_terminal_command_tool
+from app.tools.agent_toolkit import _code_on_the_command_line_as_a_file, build_terminal_command_tool
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
@@ -88,13 +95,44 @@ def test_the_saved_file_is_swept_before_the_next_test_round(workspace, ran):
     assert not (workspace / argv[1]).exists()
 
 
-def test_the_tool_says_what_it_does_with_code_on_the_command_line(workspace):
+def test_the_tool_says_what_it_does_with_code_on_the_command_line_in_every_language_it_rewrites(workspace):
     """It said such code was refused and to write, run and delete a file - three
     calls for what one now does."""
     description = build_terminal_command_tool(str(workspace), "backend").description
 
     assert "are refused" not in description and "tmp-inline-" in description
     assert not BANNED.search(description[description.index("Code passed"):description.index("the harness removes the file")])
+    for named in ("`python -c`", "`node -e`", "`ruby -e`", "`php -r`"):
+        assert named in description
+    assert "{code_flags}" not in description
+
+
+@pytest.mark.skipif(not (shutil.which("python") or shutil.which("python3")), reason="no Python on PATH to name")
+def test_the_stack_note_says_the_code_runs_from_a_saved_file(tmp_path):
+    stack = SimpleNamespace(language="Python", framework="FastAPI", frontend_framework="React on Vite",
+                            database="PostgreSQL", testing_framework="pytest", additional_tools=())
+    described = describe_stack(stack, str(tmp_path))
+    note = described[described.index("Code passed to a program"):]
+    note = note[:note.index("\n")]
+
+    assert "refused" not in note
+    assert "`tmp-inline-*`" in note and "removes" in note
+    assert "python -c" in note
+    assert not BANNED.search(note)
+
+
+def test_what_the_note_says_is_what_the_command_tool_does(tmp_path):
+    """The call and the note its answer carried are a real builder's."""
+    (tmp_path / "task-management-dashboard").mkdir()
+    command = [".venv/bin/python", "-c", "import sqlalchemy; print(sqlalchemy.__version__)"]
+
+    rewritten, said = _code_on_the_command_line_as_a_file(command, str(tmp_path), "task-management-dashboard")
+
+    assert rewritten[0] == ".venv/bin/python" and re.fullmatch(r"tmp-inline-[0-9a-f]{8}\.py", rewritten[1])
+    assert said == (
+        "Ran the code you passed on the command line from `task-management-dashboard/tmp-inline-24ed957b.py`. It was "
+        "saved there so what ran can be read afterwards; the harness removes the file itself before the next test "
+        "round and at release - do not delete it.")
 
 
 def test_every_language_the_sandbox_refuses_code_for_runs_it_from_a_file(workspace, ran):
@@ -116,14 +154,6 @@ def test_the_table_covers_every_program_refused_for_code_in_an_argument():
     refused = {program for program, why in _WHY_THE_ARGUMENT_IS_REFUSED.items() if why == "eval"}
     # Code beside a build: a file is not the same command, so the refusal stands.
     assert refused - set(CODE_AS_A_FILE) == {"rake", "mix"}
-
-
-def test_the_description_names_every_language_it_rewrites(workspace):
-    description = build_terminal_command_tool(str(workspace), "backend").description
-
-    for named in ("`python -c`", "`node -e`", "`ruby -e`", "`php -r`"):
-        assert named in description
-    assert "{code_flags}" not in description
 
 
 def _released(monkeypatch, root):

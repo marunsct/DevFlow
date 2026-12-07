@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app import ci
 
 
@@ -15,35 +17,24 @@ def _test(name, outcome="passed", file="acceptance/test_signup.py"):
     return SimpleNamespace(name=name, outcome=outcome, file=file, within="", suite="")
 
 
-def test_the_random_part_of_a_name_does_not_make_a_new_test():
-    before = ci.outcomes_of([_test("test_ac1_signup[user_02dc5292-password123]")])
-    after = ci.outcomes_of([_test("test_ac1_signup[user_9f3a71b0-password123]")])
+BEFORE = "test_ac1_signup[user_02dc5292-password123]"
+AFTER = "test_ac1_signup[user_9f3a71b0-password123]"
 
-    assert before == after
+
+@pytest.mark.parametrize("before, outcome, regressions", [
+    (ci.outcomes_of([_test(BEFORE)]), "passed", []),
+    (ci.outcomes_of([_test(BEFORE)]), "failed",
+     ["acceptance: acceptance/test_signup.py › test_ac1_signup[user_~-password123]"]),
+    # A snapshot kept before keys were stable still matches.
+    ({f"acceptance/test_signup.py › {BEFORE}": "passed"}, "passed", []),
+], ids=["the-random-part-makes-no-new-test", "really-stopped-passing", "a-snapshot-from-before-stable-keys"])
+def test_a_test_is_matched_across_runs_whatever_random_value_its_name_carries(before, outcome, regressions):
+    after = ci.outcomes_of([_test(AFTER, outcome=outcome)])
+
     assert ci.regressions(
         ci.Snapshot(label="b", acceptance=before, acceptance_ran=True),
         ci.Snapshot(label="a", acceptance=after, acceptance_ran=True),
-    ) == []
-
-
-def test_a_test_that_really_stopped_passing_is_still_a_regression():
-    before = ci.outcomes_of([_test("test_ac1_signup[user_02dc5292-password123]")])
-    after = ci.outcomes_of([_test("test_ac1_signup[user_9f3a71b0-password123]", outcome="failed")])
-
-    assert ci.regressions(
-        ci.Snapshot(label="b", acceptance=before, acceptance_ran=True),
-        ci.Snapshot(label="a", acceptance=after, acceptance_ran=True),
-    ) == ["acceptance: acceptance/test_signup.py › test_ac1_signup[user_~-password123]"]
-
-
-def test_a_snapshot_kept_before_keys_were_stable_still_matches():
-    old = {"acceptance/test_signup.py › test_ac1_signup[user_02dc5292-password123]": "passed"}
-    now = ci.outcomes_of([_test("test_ac1_signup[user_9f3a71b0-password123]")])
-
-    assert ci.regressions(
-        ci.Snapshot(label="b", acceptance=old, acceptance_ran=True),
-        ci.Snapshot(label="a", acceptance=now, acceptance_ran=True),
-    ) == []
+    ) == regressions
 
 
 def test_ordinary_names_are_left_alone():

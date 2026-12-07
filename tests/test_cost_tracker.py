@@ -128,7 +128,9 @@ class TestALocalModelReportsNone:
     presented as a measurement.
     """
 
-    def test_a_local_provider_costs_nothing(self):
+    def test_a_local_provider_costs_a_confident_zero(self):
+        """$0.00 on a local model is a measurement, not a gap: it must not carry the warning of a model missing from
+        the table (`fully_priced`), and its tokens are still counted."""
         handler = CostTrackingCallbackHandler(
             "run-local", provider="local", model="openai/gpt-oss-20b"
         )
@@ -137,20 +139,6 @@ class TestALocalModelReportsNone:
         total = run_cost("run-local")
         assert total.usd == 0.0
         assert total.total_tokens == 10_000_000, "tokens are still counted"
-
-    def test_a_local_zero_is_a_measurement_not_a_gap(self):
-        """$0.00 on a local model is confident, not unknown.
-
-        The distinction is the whole point of `fully_priced`: a local run
-        reporting nothing should not carry the same warning as a run whose
-        model was missing from the table.
-        """
-        handler = CostTrackingCallbackHandler(
-            "run-local", provider="local", model="openai/gpt-oss-20b"
-        )
-        handler.on_llm_end(_response(1_000, 1_000))
-
-        total = run_cost("run-local")
         assert total.fully_priced
         assert total.unpriced_requests == 0
         assert total.priced_requests == 1
@@ -191,24 +179,21 @@ class TestAnUnknownModelIsNotGuessedAt:
 
 
 class TestThePriceTable:
-    def test_a_dated_model_id_prices_as_its_family(self):
-        """Providers append date stamps; a new one must not fall through."""
-        assert price_for("anthropic", "claude-haiku-4-5-20251001") == PRICES["claude-haiku-4-5"]
-
-    def test_a_vendor_prefixed_id_is_matched(self):
-        assert price_for("openai", "openai/gpt-4o-mini") == PRICES["gpt-4o-mini"]
-
-    def test_the_longest_matching_key_wins(self):
-        """Not dict order: `gpt-4.1-mini` must not price as `gpt-4.1`."""
-        assert price_for("openai", "gpt-4.1-mini") == PRICES["gpt-4.1-mini"]
+    @pytest.mark.parametrize("provider, model, key", [
+        ("anthropic", "claude-haiku-4-5-20251001", "claude-haiku-4-5"),  # a provider's date stamp must not fall through
+        ("openai", "openai/gpt-4o-mini", "gpt-4o-mini"),  # a vendor prefix is matched
+        ("openai", "gpt-4.1-mini", "gpt-4.1-mini"),  # the longest matching key wins, not dict order
+    ])
+    def test_a_model_id_prices_as_its_family(self, provider, model, key):
+        assert price_for(provider, model) == PRICES[key]
 
     def test_an_unknown_model_has_no_price(self):
         assert price_for("openai", "not-a-real-model") is None
 
-    def test_every_local_provider_alias_is_free(self):
-        for provider in ("local", "ollama", "vllm", "LM-Studio"):
-            price = price_for(provider, "anything-at-all")
-            assert price is not None and price.usd_for(10**6, 10**6) == 0.0
+    @pytest.mark.parametrize("provider", ["local", "ollama", "vllm", "LM-Studio"])
+    def test_every_local_provider_alias_is_free(self, provider):
+        price = price_for(provider, "anything-at-all")
+        assert price is not None and price.usd_for(10**6, 10**6) == 0.0
 
     def test_an_operator_can_correct_a_rate_without_a_release(self, monkeypatch):
         monkeypatch.setenv(
@@ -254,33 +239,34 @@ class TestAccountingNeverCostsARunItsModelCall:
         assert total.total_tokens == 0, "it must not invent numbers"
 
 
+@pytest.fixture
+def transcribed(tmp_path, monkeypatch):
+    """Records a `model_response` line the way a worker does; the API reads the same files."""
+    from app.observability import transcript
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("RUN_TRANSCRIPT", "true")
+
+    def record(run_id, stage, tokens_in, tokens_out, **fields):
+        usage = {"input_tokens": tokens_in, "output_tokens": tokens_out, "total_tokens": tokens_in + tokens_out}
+        transcript.record(run_id, stage, "model_response", usage=usage, **fields)
+
+    return record
+
+
 class TestTheCostSurvivesTheProcessBoundary:
     """`_RUN_COSTS` is per-process; the API is a different container.
 
-    Found on 2026-09-21 watching a live run: the worker made the calls and
-    `/api/runs/{id}` reported `cost: null`, because the API process has no entry
-    for a run it did not execute. The accounting was correct and invisible,
-    which is the same shape as the defect item 3 set out to fix.
-
-    The transcript is the shared copy - both containers mount
-    `DATA_DIR/transcripts/` - and every `model_response` line already carries
-    its `usage`, so it is reduced rather than duplicated into a new store.
+    Found watching a live run: the worker made the calls and `/api/runs/{id}` reported `cost: null`, because the API
+    process has no entry for a run it did not execute. The transcript is the shared copy - both containers mount
+    `DATA_DIR/transcripts/` - and every `model_response` line already carries its `usage`.
     """
 
-    def test_a_transcript_is_reduced_to_a_total(self, tmp_path, monkeypatch):
-        from app.observability import transcript as transcript_module
+    def test_a_transcript_is_reduced_to_a_total(self, transcribed):
         from app.observability.cost_tracker import cost_from_transcript
 
-        monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        monkeypatch.setenv("RUN_TRANSCRIPT", "true")
-        transcript_module.record(
-            "run-x", "product_manager", "model_response",
-            usage={"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1_000_000},
-        )
-        transcript_module.record(
-            "run-x", "tools_models", "model_response",
-            usage={"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1_000_000},
-        )
+        transcribed("run-x", "product_manager", 1_000_000, 0)
+        transcribed("run-x", "tools_models", 1_000_000, 0)
 
         total = cost_from_transcript("run-x", "openai", "gpt-4o-mini")
         assert total is not None
@@ -288,39 +274,27 @@ class TestTheCostSurvivesTheProcessBoundary:
         assert total.total_tokens == 2_000_000
         assert total.usd == pytest.approx(0.30)
 
-    def test_a_call_the_line_says_a_hosted_model_answered_is_priced_by_it(self, tmp_path, monkeypatch):
+    def test_a_call_the_line_says_a_hosted_model_answered_is_priced_by_it(self, transcribed):
         """LF.1115: a hybrid run's judgement calls on a hosted model were priced at the local default's $0."""
-        from app.observability import transcript as transcript_module
         from app.observability.cost_tracker import cost_from_transcript
 
-        monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        monkeypatch.setenv("RUN_TRANSCRIPT", "true")
-        transcript_module.record("run-hybrid", "principal_architect", "model_response", answered_by="claude-haiku-5-5",
-                                 usage={"input_tokens": 50_000, "output_tokens": 2_000, "total_tokens": 52_000})
-        transcript_module.record("run-hybrid", "drafting", "model_response", answered_by="local-coder",
-                                 usage={"input_tokens": 50_000, "output_tokens": 2_000, "total_tokens": 52_000})
+        transcribed("run-hybrid", "principal_architect", 50_000, 2_000, answered_by="claude-haiku-5-5")
+        transcribed("run-hybrid", "drafting", 50_000, 2_000, answered_by="local-coder")
 
         total = cost_from_transcript("run-hybrid", "local", "local-coder")
 
         assert total.usd == pytest.approx((50_000 * 0.10 + 2_000 * 0.50) / 1_000_000)
         assert total.fully_priced
 
-    def test_no_transcript_reports_absent_not_zero(self, tmp_path, monkeypatch):
+    def test_no_transcript_reports_absent_not_zero(self, transcribed):
         from app.observability.cost_tracker import cost_from_transcript
 
-        monkeypatch.setenv("DATA_DIR", str(tmp_path))
         assert cost_from_transcript("a-run-with-no-transcript", "openai", "gpt-4o-mini") is None
 
-    def test_a_local_model_reduces_to_a_confident_zero(self, tmp_path, monkeypatch):
-        from app.observability import transcript as transcript_module
+    def test_a_local_model_reduces_to_a_confident_zero(self, transcribed):
         from app.observability.cost_tracker import cost_from_transcript
 
-        monkeypatch.setenv("DATA_DIR", str(tmp_path))
-        monkeypatch.setenv("RUN_TRANSCRIPT", "true")
-        transcript_module.record(
-            "run-local-t", "product_manager", "model_response",
-            usage={"input_tokens": 5_000, "output_tokens": 500, "total_tokens": 5_500},
-        )
+        transcribed("run-local-t", "product_manager", 5_000, 500)
 
         total = cost_from_transcript("run-local-t", "local", "openai/gpt-oss-20b")
         assert total is not None

@@ -32,6 +32,7 @@ from app.agents.specialists import build_specialist_task_request
 from app.tools.sandbox import SandboxExecutor
 
 PROJECT = "notes"
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 CRITERIA = [
     Criterion("AC-1", "Notes can be added with a heading", "brief"),
@@ -121,7 +122,7 @@ class TestWhichFilesAreALaterSprints:
 
 
 class TestTheBuildersRequest:
-    def test_it_names_the_sprint_and_each_later_criterion(self, root):
+    def test_it_names_the_sprint_each_later_criterion_and_the_files_wholly_later(self, root):
         _sprint_one(root)
 
         text = sprint_scope.brief(root)
@@ -130,11 +131,7 @@ class TestTheBuildersRequest:
         assert "- AC-3: A note can be renamed" in text
         assert "- AC-4: Notes survive a reload" in text
         assert "AC-1" not in text
-
-    def test_it_names_the_files_that_are_wholly_later(self, root):
-        _sprint_one(root)
-
-        assert "renaming.spec.js" in sprint_scope.brief(root)
+        assert "renaming.spec.js" in text
 
     def test_it_carries_what_the_sprint_plan_leaves_out(self, root):
         _sprint_one(root)
@@ -152,10 +149,7 @@ class TestTheBuildersRequest:
         """The harness's own words must suit any product, not the one it was measured on."""
         sprint_scope.record(root, sprint=1, of=2, not_yet_due=["AC-9"])
 
-        text = sprint_scope.brief(root).lower()
-
-        for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-            assert not re.search(rf"\b{re.escape(word)}\b", text), word
+        assert not BANNED.search(sprint_scope.brief(root))
 
     def test_it_reaches_the_request_after_the_criteria(self, tmp_path):
         request = build_specialist_task_request(
@@ -256,22 +250,24 @@ class TestWhatAStageIsShown:
         assert "read it for what the product must do" in line
 
 
-class TestTheWorkflowRecordsIt:
-    def _state(self, root: Path, index: int) -> dict:
-        sprints = [
-            SimpleNamespace(criteria=["AC-1", "AC-2"], out_of_scope=["Renaming (deferred to Sprint 2)"]),
-            SimpleNamespace(criteria=["AC-3", "AC-4"], out_of_scope=[]),
-        ]
-        return {
-            "repository": SimpleNamespace(root_path=str(root)),
-            "sprint_plan": SimpleNamespace(sprints=sprints),
-            "current_sprint_index": index,
-        }
+def _state(root: Path, index: int, attempts=()) -> dict:
+    sprints = [
+        SimpleNamespace(criteria=["AC-1", "AC-2"], out_of_scope=["Renaming (deferred to Sprint 2)"]),
+        SimpleNamespace(criteria=["AC-3", "AC-4"], out_of_scope=[]),
+    ]
+    return {
+        "repository": SimpleNamespace(root_path=str(root)),
+        "sprint_plan": SimpleNamespace(sprints=sprints),
+        "current_sprint_index": index,
+        "sprint_attempts": list(attempts),
+    }
 
+
+class TestTheWorkflowRecordsIt:
     def test_sprint_one_records_what_it_does_not_owe(self, root):
         from app.graph.workflow import _the_later_sprints_brief
 
-        text = _the_later_sprints_brief(self._state(root, 0))
+        text = _the_later_sprints_brief(_state(root, 0))
 
         assert sprint_scope.not_yet_due(root) == ["AC-3", "AC-4"]
         assert "Renaming (deferred to Sprint 2)" in text
@@ -280,7 +276,7 @@ class TestTheWorkflowRecordsIt:
         from app.graph.workflow import _the_later_sprints_brief
 
         _sprint_one(root)
-        text = _the_later_sprints_brief(self._state(root, 1))
+        text = _the_later_sprints_brief(_state(root, 1))
 
         assert sprint_scope.not_yet_due(root) == []
         assert text == ""
@@ -291,25 +287,13 @@ class TestAFixStageIsToldToo:
     command, ran the whole suite and began building later sprints' features into
     sprint 1 "to fix the 6 failing tests"."""
 
-    def _state(self, root: Path, index: int, attempts=()) -> dict:
-        sprints = [
-            SimpleNamespace(criteria=["AC-1", "AC-2"], out_of_scope=["Renaming (deferred to Sprint 2)"]),
-            SimpleNamespace(criteria=["AC-3", "AC-4"], out_of_scope=[]),
-        ]
-        return {
-            "repository": SimpleNamespace(root_path=str(root)),
-            "sprint_plan": SimpleNamespace(sprints=sprints),
-            "current_sprint_index": index,
-            "sprint_attempts": list(attempts),
-        }
-
     def _defect(self, files=("notes/styles.css",)):
         return SimpleNamespace(affected_files=list(files), owner="ui_ux")
 
     def test_what_later_sprints_build_and_to_fix_this_defect_only(self, root):
         from app.graph.workflow import _what_a_fix_stage_must_leave_alone
 
-        text = _what_a_fix_stage_must_leave_alone(self._state(root, 0), self._defect())
+        text = _what_a_fix_stage_must_leave_alone(_state(root, 0), self._defect())
 
         assert "--- What later sprints build - not this sprint's work ---" in text
         assert "- AC-3: A note can be renamed" in text
@@ -323,7 +307,7 @@ class TestAFixStageIsToldToo:
             "files": ["notes/styles.css"], "owner": "ui_ux", "resolution": "Darkened it to #555555",
         }]}]
 
-        text = _what_a_fix_stage_must_leave_alone(self._state(root, 1, attempts), self._defect())
+        text = _what_a_fix_stage_must_leave_alone(_state(root, 1, attempts), self._defect())
 
         assert "--- Fixed earlier - keep these fixes ---" in text
         assert "Fix this defect only" not in text
@@ -331,14 +315,13 @@ class TestAFixStageIsToldToo:
     def test_nothing_to_say_in_the_last_sprint_with_nothing_fixed(self, root):
         from app.graph.workflow import _what_a_fix_stage_must_leave_alone
 
-        assert _what_a_fix_stage_must_leave_alone(self._state(root, 1), self._defect()) == ""
+        assert _what_a_fix_stage_must_leave_alone(_state(root, 1), self._defect()) == ""
 
     def test_the_words_name_no_product(self, root):
         from app.graph.workflow import _what_a_fix_stage_must_leave_alone
 
         sprint_scope.record(root, sprint=1, of=2, not_yet_due=["AC-9"])
-        text = _what_a_fix_stage_must_leave_alone(self._state(root, 0), self._defect()).split("This sprint's plan leaves out")[0]
-        text = "\n".join(line for line in text.splitlines() if not line.startswith("- AC-")).lower()
+        text = _what_a_fix_stage_must_leave_alone(_state(root, 0), self._defect()).split("This sprint's plan leaves out")[0]
+        text = "\n".join(line for line in text.splitlines() if not line.startswith("- AC-"))
 
-        for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-            assert not re.search(rf"\b{re.escape(word)}\b", text), word
+        assert not BANNED.search(text)

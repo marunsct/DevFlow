@@ -63,23 +63,23 @@ def _ended_in_its_own_container(monkeypatch, printed: str = PRINTED) -> None:
     monkeypatch.setattr(sandbox.subprocess, "run", docker)
 
 
-def test_a_run_ended_in_its_own_container_answers_with_what_it_printed(workspace, monkeypatch):
+def test_a_unit_run_ended_in_its_own_container_answers_with_what_it_printed_and_what_held_it(workspace, monkeypatch):
     _ended_in_its_own_container(monkeypatch)
 
     outcome = SandboxExecutor.execute(["npm", "test"], str(workspace), "testing_specialist", working_directory="notes-api")
 
-    assert "timed out" in outcome["error"]
+    said = outcome["error"]
+    assert "timed out" in said
     assert "POST /notes with missing title returns 400 (20003.9ms)" in outcome["stdout"]
-
-
-def test_a_unit_run_is_not_told_about_browsers(workspace, monkeypatch):
-    _ended_in_its_own_container(monkeypatch)
-
-    said = SandboxExecutor.execute(["npm", "test"], str(workspace), "testing_specialist",
-                                   working_directory="notes-api")["error"]
-
+    # Not told about browsers: this run drives none.
     assert "--project=" not in said and "webServer" not in said
     assert "drives no browser" in said and "never closes" in said
+    # The tests that ran to a limit, and the file that declares them.
+    assert "`POST /notes with missing title returns 400`" in said
+    assert "`POST /notes with empty string title returns 400`" in said
+    assert "`notes-api/tests/routes.test.js`" in said
+    assert "initDB creates a database" not in said and "db.test.js" not in said
+    assert not BANNED.search(said)
 
 
 def test_the_refusal_to_run_it_again_says_the_same(workspace, monkeypatch):
@@ -93,18 +93,6 @@ def test_the_refusal_to_run_it_again_says_the_same(workspace, monkeypatch):
     assert "drives no browser" in refused and "--project=" not in refused
 
 
-def test_it_names_the_tests_that_ran_to_a_limit_and_the_file_that_declares_them(workspace, monkeypatch):
-    _ended_in_its_own_container(monkeypatch)
-
-    said = SandboxExecutor.execute(["npm", "test"], str(workspace), "testing_specialist",
-                                   working_directory="notes-api")["error"]
-
-    assert "`POST /notes with missing title returns 400`" in said
-    assert "`POST /notes with empty string title returns 400`" in said
-    assert "`notes-api/tests/routes.test.js`" in said
-    assert "initDB creates a database" not in said and "db.test.js" not in said
-
-
 def test_a_run_of_the_browser_suite_is_still_told_about_browsers(workspace, monkeypatch):
     _ended_in_its_own_container(monkeypatch, printed="Running 18 tests using 1 worker\n")
 
@@ -113,7 +101,3 @@ def test_a_run_of_the_browser_suite_is_still_told_about_browsers(workspace, monk
 
     assert "--project=" in said and "drives no browser" not in said
 
-
-def test_the_advice_for_a_test_run_uses_no_banned_word():
-    assert not BANNED.search(sandbox._TIMEOUT_ADVICE_FOR_A_TEST_RUN)
-    assert not BANNED.search(sandbox._tests_that_ran_to_a_limit("✖ a b (9000ms)\n", "/nowhere", None))

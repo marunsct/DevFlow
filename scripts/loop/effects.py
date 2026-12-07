@@ -206,6 +206,9 @@ def effects(records: list[dict], decisions: str = "") -> list[str]:
         ("LF.1524", "app.graph.fast_design_gate", lambda m: m.effects_lines(decisions)),
         # LF.1547: rewrites after a revert told what broke, repeats stopped, doubtful schema findings set aside.
         ("LF.1547", "app.graph.what_a_revert_broke", lambda m: m.effects_lines(records)),
+        # LF.2090: the fixer per visit - the rewrite's yield per call, the candidates after a failed fix, the fixing
+        # visits that wrote no file, and those whose after-write check could not say.
+        ("LF.2090", "app.observability.fixing_visits", lambda m: m.effects_lines(records)),
         # Beside what fired: a switch that was on, had its chance and did nothing (`CHANCES`); and the switches whose
         # acting the records cannot show at all: each needs a signal of its own before it can be judged.
         ("switch chances", "app.observability.switch_firing",

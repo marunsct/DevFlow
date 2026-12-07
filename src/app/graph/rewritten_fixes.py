@@ -912,8 +912,11 @@ def fix_by_candidates(
     may_write: Callable[[str], bool] | None = None, write: Callable[[str, str, str], Any] | None = None,
     candidates: int = CANDIDATES, files: list[str] | None = None, co_defects: Sequence[Any] = (), kept: str = "",
     holds: Callable[[list[str]], bool] | None = None, seed_base: int | None = None,
+    told: dict[str, Any] | None = None,
 ) -> Any | None:
     """A defect fixed by several candidate rewrites asked for at once, the first its tests pass kept; or None.
+
+    `told`, when given, is told under "calls" how many requests were sent (LF.2090: the candidates' cost per attempt).
 
     `holds`, for a stuck defect (`candidate_fixes_when_stuck`, PF.2): a candidate whose own tests pass is kept only
     when it is also given its changed files and answers True - the regression set still passes - else the files are
@@ -1006,6 +1009,8 @@ def fix_by_candidates(
 
     with ThreadPoolExecutor(max_workers=max(1, candidates * len(files))) as pool:
         written = mapped_in_this_context(pool, one, [(path, index) for index in range(candidates) for path in files])
+    if told is not None:
+        told["calls"] = len(sent)
     versions: list[dict[str, str]] = [{} for _ in range(candidates)]
     for index, path, content in written:
         if content.strip():

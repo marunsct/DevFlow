@@ -90,6 +90,18 @@ def _the_check(
         return entry[0], entry[2], entry[4], entry[5]
 
 
+def _unmeasured(run_id: str | None, stage: str, tool: str, *, told: bool) -> None:
+    """One transcript record of a write whose check could not say (LF.2090): it left the fixer told nothing, or told
+    only that, and no count saw it. Never raises; nothing in the run reads it."""
+    try:
+        from app.observability.fixing_visits import AFTER_WRITE_UNMEASURED
+        from app.observability.transcript import record
+
+        record(run_id, stage, AFTER_WRITE_UNMEASURED, tool=tool, told=told)
+    except Exception:  # noqa: BLE001 - the write's reply stands as it is
+        logger.debug("Could not record an after-write check that could not say", exc_info=True)
+
+
 def after_a_write(tool: str, result: Any, run_id: str | None, stage: str) -> Any:
     """`result` with the defect's test outcome appended, when it is a watched stage's successful write."""
     if tool not in WRITES or getattr(result, "status", None) == "error" or not isinstance(getattr(result, "content", None), str):
@@ -107,6 +119,8 @@ def after_a_write(tool: str, result: Any, run_id: str | None, stage: str) -> Any
     except Exception as failure:  # noqa: BLE001 - the write stands as it was
         degraded("verify_after_write", failure)
         return result
+    if outcome is None:
+        _unmeasured(run_id, stage, tool, told=len(says) >= 3)
     if outcome is None and len(says) < 3:
         return result
     if outcome and checkpoints_in is not None:

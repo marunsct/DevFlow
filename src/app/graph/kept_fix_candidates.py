@@ -50,10 +50,25 @@ MOST_FILES = 8
 MOST_PATCH_CHARACTERS = 60_000
 #: Paths a candidate never carries: the harness's own, and what installs put in the workspace.
 _NOT_A_CHANGE = (".harness/", "node_modules/", ".agent-home/")
+#: The transcript record of a candidate kept or replayed, and its words: the switch's firing signal (LF.2090).
+RECORD_KIND = "kept_fix_candidate"
+SAID = "A reverted fix whose own tests passed, kept for a second measurement"
 
 
 def enabled() -> bool:
     return is_on("KEPT_FIX_CANDIDATES", ON_BY_DEFAULT)
+
+
+def _recorded(action: str, stage_name: str, files: list[str], **more: Any) -> None:
+    """The switch's firing record (`RECORD_KIND`) in this run's transcript: a candidate `kept` or `replayed`. Never
+    raises; nothing in the run reads it."""
+    try:
+        from app.observability.transcript import _run_id_from_config, record
+
+        record(_run_id_from_config(), stage_name, RECORD_KIND, message=f"{SAID}: {action} ({', '.join(files)})",
+               action=action, files=list(files), **more)
+    except Exception:  # noqa: BLE001 - the candidate is kept or replayed as it was
+        logger.debug("Could not record a kept fix candidate", exc_info=True)
 
 
 def defect_key(defect: Any) -> str:
@@ -129,6 +144,7 @@ def keep(
             return False
         logger.warning("Kept %s as a candidate for its defect: its tests pass, and it broke %d test(s) that passed before",
                        stage_name, len(broke))
+        _recorded("kept", stage_name, sorted(patches), broke=len(broke))
         return True
     except Exception as error:  # noqa: BLE001 - the fix is reverted as before
         degraded("kept_candidates.keep", error)
@@ -183,6 +199,7 @@ def keep_from_the_tree(root: str | Path, defect: Any, stage_name: str, paths: li
             return False
         logger.warning("Kept a candidate rewrite of %s for its defect: its tests pass, and it broke %d test(s) that "
                        "passed before", ", ".join(sorted(patches)), len(broke))
+        _recorded("kept", stage_name, sorted(patches), broke=len(broke))
         return True
     except Exception as error:  # noqa: BLE001 - the candidate is dropped as before
         degraded("kept_candidates.keep_from_the_tree", error)
@@ -262,6 +279,7 @@ def replayed(root: str | Path, defect: Any, stage_name: str) -> Any | None:
         from app.agents.specialists import SpecialistOutput
 
         logger.warning("Replaying %d kept candidate(s) for a defect before a fixer is sent: %s", len(used), ", ".join(used))
+        _recorded("replayed", stage_name, applied_files, kept_by=used)
         return SpecialistOutput(
             changed_files=applied_files,
             tests=["the defect's own tests passed when this change was first made; the whole suite measures it again"],
@@ -272,9 +290,10 @@ def replayed(root: str | Path, defect: Any, stage_name: str) -> Any | None:
         return None
 
 
-__all__ = ["MOST_KEPT", "ON_BY_DEFAULT", "defect_key", "enabled", "held_for", "keep", "keep_from_the_tree", "replayed"]
+__all__ = ["MOST_KEPT", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "defect_key", "enabled", "held_for", "keep",
+           "keep_from_the_tree", "replayed"]
 
 
 #: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
 #: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
-declare_switch("KEPT_FIX_CANDIDATES", BUILT)
+declare_switch("KEPT_FIX_CANDIDATES", BUILT, signal=SAID, record=RECORD_KIND)

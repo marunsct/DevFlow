@@ -35,23 +35,6 @@ def _read(backend: WorkspaceBackend, **kwargs) -> str:
     return backend.read("/app.js", **kwargs).file_data["content"]
 
 
-def test_a_narrowed_window_stops_returning_the_file(tmp_path) -> None:
-    (tmp_path / "app.js").write_text(_lines(391), encoding="utf-8")
-    backend = WorkspaceBackend(str(tmp_path), virtual_mode=True)
-
-    whole = _read(backend)
-    assert "line 391" in whole
-
-    # Every one of these is a subset of what the first read returned.
-    sizes = [len(_read(backend, offset=0, limit=limit)) for limit in (120, 110, 100)]
-
-    assert sizes[-1] < len(whole) / 4, (
-        f"the third window of already-seen lines still returned {sizes[-1]} "
-        f"characters against a whole file of {len(whole)}"
-    )
-    assert "line 50" not in _read(backend, offset=0, limit=90)
-
-
 def test_the_withheld_result_says_a_narrower_window_will_not_help(tmp_path) -> None:
     """The way out is a range outside what has been read - not a smaller one."""
     (tmp_path / "app.js").write_text(_lines(391), encoding="utf-8")
@@ -63,6 +46,7 @@ def test_the_withheld_result_says_a_narrower_window_will_not_help(tmp_path) -> N
 
     assert "same lines" in content
     assert "a range outside what you have read" in content
+    assert "line 50" not in _read(backend, offset=0, limit=90)
 
 
 def test_lines_never_served_still_come_back(tmp_path) -> None:

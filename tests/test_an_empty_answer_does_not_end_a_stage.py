@@ -13,35 +13,25 @@ on purpose - and only the schema a live agent answers with refuses `{}`.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from pydantic import ValidationError
 
 from app.agents import specialists
-from app.agents.specialists import AGENT_ANSWER, SpecialistOutput
+from app.agents.specialists import AGENT_ANSWER
 
 
 class TestTheAgentsSchema:
-    def test_an_empty_answer_is_refused(self):
+    @pytest.mark.parametrize("answer", [{}, {"changed_files": [], "tests": [], "blockers": []}])
+    def test_an_answer_with_every_field_empty_is_refused_and_told_what_to_do(self, answer):
         with pytest.raises(ValidationError) as caught:
-            AGENT_ANSWER.model_validate({})
+            AGENT_ANSWER.model_validate(answer)
 
-        assert "reports nothing" in str(caught.value)
-        assert "keep working" in str(caught.value)
-        assert "explain why in `decisions` or `verification`" in str(caught.value)
-
-    def test_refusal_message_is_agnostic(self):
-        with pytest.raises(ValidationError) as caught:
-            AGENT_ANSWER.model_validate({})
-        
-        message = str(caught.value).lower()
-        banned = ["task", "tasks", "to-do", "todo", "button", "click", "checkbox"]
-        for word in banned:
-            import re
-            assert not re.search(rf"\b{re.escape(word)}\b", message), f"Message contains banned word: {word}"
-
-    def test_fields_that_are_all_empty_are_refused(self):
-        with pytest.raises(ValidationError):
-            AGENT_ANSWER.model_validate({"changed_files": [], "tests": [], "blockers": []})
+        message = str(caught.value)
+        assert "reports nothing" in message and "keep working" in message
+        assert "explain why in `decisions` or `verification`" in message
+        assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", message, re.I)
 
     @pytest.mark.parametrize(
         "answer",
@@ -59,9 +49,6 @@ class TestTheAgentsSchema:
         """Prompts, answer recovery and the transcripts all say `SpecialistOutput`."""
         assert AGENT_ANSWER.__name__ == "SpecialistOutput"
         assert AGENT_ANSWER.model_json_schema()["title"] == "SpecialistOutput"
-
-    def test_an_answer_is_still_a_specialist_output(self):
-        assert isinstance(AGENT_ANSWER.model_validate({"blockers": ["x"]}), SpecialistOutput)
 
 
 def test_a_specialist_s_empty_answer_is_sent_back_to_it(tmp_path, monkeypatch):

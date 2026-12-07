@@ -1,27 +1,10 @@
-"""The doubled-directory guard could not decide a command that creates the path.
+"""A command that creates a path repeating its working directory has the repeat dropped.
 
-`strip_a_doubled_working_directory` drops a project directory an argument repeats
-from `working_directory`, and rewrites "only when the path as given does NOT
-exist and the stripped one DOES". That rule is what makes it safe: a project that
-genuinely contains a directory of its own name resolves as written.
-
-It cannot decide a command that *creates* the path, because then neither version
-exists yet - and such a command succeeds, so no failure and no location hint ever
-follows it.
-
-Measured live on one run:
-
-    06:29:00  test_round_0  wd='task-manager'  mkdir -p task-manager/e2e
-
-which made `task-manager/task-manager/e2e`, an empty directory still in the
-shipped workspace. The stage then wrote `task-manager/e2e/todo.spec.ts` -
-`write_artifact` paths are workspace-relative - so the file landed in the right
-place, the run carried a stray directory, and two later `ls /task-manager/e2e`
-calls were answered with a hint pointing at the doubled path.
-
-Across the 27 current-generation runs, 42 commands name a path repeating their
-working directory. Most fail, and the existing failure hint names where the file
-really is. These are the ones that silently succeed.
+`strip_a_doubled_working_directory` rewrites only when the path as given does not exist and the stripped one does, so a
+project that really holds a directory of its own name resolves as written. A command that *creates* the path fits
+neither case and succeeds, so no failure or hint ever follows it. Measured on one run: `mkdir -p task-manager/e2e` with
+working directory `task-manager` made `task-manager/task-manager/e2e`, a stray empty directory shipped in the workspace,
+and later `ls` calls were answered with a hint pointing at the doubled path.
 """
 
 from __future__ import annotations
@@ -37,153 +20,53 @@ def a_project(tmp_path):
     return tmp_path
 
 
-class TestTheCommandThatMadeTheStrayDirectory:
-    def test_the_prefix_is_dropped(self, a_project):
-        command, _ = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/e2e"], str(a_project), "task-manager"
-        )
+@pytest.mark.parametrize("project, command, expected", [
+    ("task-manager", ["mkdir", "-p", "task-manager/e2e"], ["mkdir", "-p", "e2e"]),
+    ("task-manager", ["mkdir", "-p", "./task-manager/e2e"], ["mkdir", "-p", "e2e"]),
+    ("task-manager", ["mkdir", "-p", "/task-manager/e2e"], ["mkdir", "-p", "e2e"]),
+    ("task-manager", ["install", "-d", "task-manager/e2e"], ["install", "-d", "e2e"]),
+    ("task-manager", ["mkdir", "-p", "task-manager/tests/e2e/fixtures"], ["mkdir", "-p", "tests/e2e/fixtures"]),
+    ("todo-app", ["mkdir", "-p", "todo-app/e2e"], ["mkdir", "-p", "e2e"]),
+    ("my_service", ["mkdir", "-p", "my_service/migrations"], ["mkdir", "-p", "migrations"]),
+    ("backend", ["mkdir", "-p", "backend/internal/store"], ["mkdir", "-p", "internal/store"]),
+    ("crate-name", ["mkdir", "-p", "crate-name/benches"], ["mkdir", "-p", "benches"]),
+])
+def test_a_command_that_creates_a_doubled_path_has_the_repeat_dropped(tmp_path, project, command, expected):
+    (tmp_path / project).mkdir()
 
-        assert command == ["mkdir", "-p", "e2e"]
-
-    def test_the_note_says_why(self, a_project):
-        _, note = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/e2e"], str(a_project), "task-manager"
-        )
-
-        assert "this command creates the path" in note
-        assert "task-manager/task-manager/" in note
-
-    def test_the_note_names_the_working_directory(self, a_project):
-        _, note = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/e2e"], str(a_project), "task-manager"
-        )
-
-        assert "the working directory is already 'task-manager'" in note
-
-    @pytest.mark.parametrize(
-        "argument", ["task-manager/e2e", "./task-manager/e2e", "/task-manager/e2e"]
-    )
-    def test_every_spelling_of_the_prefix(self, a_project, argument):
-        command, _ = strip_a_doubled_working_directory(
-            ["mkdir", "-p", argument], str(a_project), "task-manager"
-        )
-
-        assert command == ["mkdir", "-p", "e2e"]
-
-    def test_install_d_is_the_same_intent(self, a_project):
-        """`install -d` makes a directory too, spelled differently."""
-        command, _ = strip_a_doubled_working_directory(
-            ["install", "-d", "task-manager/e2e"], str(a_project), "task-manager"
-        )
-
-        assert command == ["install", "-d", "e2e"]
-
-    def test_a_nested_path_keeps_its_tail(self, a_project):
-        command, _ = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/tests/e2e/fixtures"],
-            str(a_project),
-            "task-manager",
-        )
-
-        assert command == ["mkdir", "-p", "tests/e2e/fixtures"]
+    assert strip_a_doubled_working_directory(command, str(tmp_path), project)[0] == expected
 
 
-class TestWhatMustNotChange:
-    def test_a_reading_command_is_left_alone_when_neither_path_exists(self, a_project):
-        """The original rule: it cannot tell, so it does not guess.
+def test_the_note_says_the_command_creates_the_path_and_names_the_working_directory(a_project):
+    _, note = strip_a_doubled_working_directory(["mkdir", "-p", "task-manager/e2e"], str(a_project), "task-manager")
 
-        The failure that follows is answered by
-        `_where_the_files_it_named_actually_are`, which names where the file is.
-        """
-        command, note = strip_a_doubled_working_directory(
-            ["node", "--test", "task-manager/app.test.mjs"],
-            str(a_project),
-            "task-manager",
-        )
-
-        assert command == ["node", "--test", "task-manager/app.test.mjs"]
-        assert note is None
-
-    def test_the_original_rule_still_fires(self, a_project):
-        """Path as given absent, stripped one present - unchanged behaviour."""
-        (a_project / "task-manager" / "app.test.mjs").write_text("x")
-
-        command, note = strip_a_doubled_working_directory(
-            ["node", "--test", "task-manager/app.test.mjs"],
-            str(a_project),
-            "task-manager",
-        )
-
-        assert command == ["node", "--test", "app.test.mjs"]
-        assert "the shortened one does" in note
-
-    def test_a_path_that_does_not_repeat_the_directory(self, a_project):
-        command, note = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "src/components"], str(a_project), "task-manager"
-        )
-
-        assert command == ["mkdir", "-p", "src/components"]
-        assert note is None
-
-    def test_no_working_directory_means_no_prefix_to_repeat(self, a_project):
-        command, note = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/e2e"], str(a_project), None
-        )
-
-        assert command == ["mkdir", "-p", "task-manager/e2e"]
-        assert note is None
-
-    def test_a_genuine_directory_of_the_same_name_is_respected(self, a_project):
-        """`X/X` really existing is the case the original rule protects."""
-        (a_project / "task-manager" / "task-manager").mkdir()
-
-        command, note = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/e2e"], str(a_project), "task-manager"
-        )
-
-        assert command == ["mkdir", "-p", "task-manager/e2e"]
-        assert note is None
-
-    def test_the_program_name_is_never_rewritten(self, a_project):
-        """argv[0] is a program, not a path, even if it looks like one."""
-        command, _ = strip_a_doubled_working_directory(
-            ["mkdir", "task-manager/e2e"], str(a_project), "task-manager"
-        )
-
-        assert command[0] == "mkdir"
-
-    def test_a_string_command_is_returned_untouched(self, a_project):
-        """A string is refused downstream with a message that says so."""
-        command, note = strip_a_doubled_working_directory(
-            "mkdir -p task-manager/e2e", str(a_project), "task-manager"
-        )
-
-        assert command == "mkdir -p task-manager/e2e"
-        assert note is None
-
-    def test_an_unreadable_workspace_does_not_raise(self, tmp_path):
-        command, _ = strip_a_doubled_working_directory(
-            ["mkdir", "-p", "task-manager/e2e"], str(tmp_path / "gone"), "task-manager"
-        )
-
-        assert command[0] == "mkdir"
+    assert "this command creates the path" in note
+    assert "task-manager/task-manager/" in note
+    assert "the working directory is already 'task-manager'" in note
 
 
-class TestItIsNotAboutAnyOneStack:
-    @pytest.mark.parametrize(
-        "project,made",
-        [
-            ("todo-app", "e2e"),
-            ("my_service", "migrations"),
-            ("backend", "internal/store"),
-            ("crate-name", "benches"),
-        ],
-    )
-    def test_any_project_name(self, tmp_path, project, made):
-        (tmp_path / project).mkdir()
+def test_a_path_given_absent_and_present_shortened_is_still_rewritten(a_project):
+    (a_project / "task-manager" / "app.test.mjs").write_text("x")
 
-        command, _ = strip_a_doubled_working_directory(
-            ["mkdir", "-p", f"{project}/{made}"], str(tmp_path), project
-        )
+    command, note = strip_a_doubled_working_directory(
+        ["node", "--test", "task-manager/app.test.mjs"], str(a_project), "task-manager")
 
-        assert command == ["mkdir", "-p", made]
+    assert command == ["node", "--test", "app.test.mjs"]
+    assert "the shortened one does" in note
+
+
+@pytest.mark.parametrize("command, working_directory", [
+    (["node", "--test", "task-manager/app.test.mjs"], "task-manager"),  # reads; neither path exists: no guess
+    (["mkdir", "-p", "src/components"], "task-manager"),
+    (["mkdir", "-p", "task-manager/e2e"], None),
+    ("mkdir -p task-manager/e2e", "task-manager"),  # a string is refused downstream with its own message
+], ids=["a-read-neither-path-exists", "no-repeat", "no-working-directory", "a-string-command"])
+def test_a_command_with_nothing_to_strip_is_left_alone(a_project, command, working_directory):
+    assert strip_a_doubled_working_directory(command, str(a_project), working_directory) == (command, None)
+
+
+def test_a_genuine_directory_of_the_same_name_is_respected(a_project):
+    (a_project / "task-manager" / "task-manager").mkdir()
+    command = ["mkdir", "-p", "task-manager/e2e"]
+
+    assert strip_a_doubled_working_directory(command, str(a_project), "task-manager") == (command, None)

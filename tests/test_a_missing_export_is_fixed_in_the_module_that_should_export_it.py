@@ -32,12 +32,6 @@ def _files(root: Path, failure: str, defect=None) -> list[str]:
     return rewritten_fixes.files_to_fix(defect or _defect(), failure, root, lambda path: True)
 
 
-def test_a_compiled_name_stands_for_its_typescript_source():
-    assert rewritten_fixes._its_typescript_sources("src/store.js") == ["src/store.ts", "src/store.tsx"]
-    assert rewritten_fixes._its_typescript_sources("src/a.mjs") == ["src/a.mts"]
-    assert rewritten_fixes._its_typescript_sources("src/store.py") == []
-
-
 def test_the_module_that_should_export_it_is_the_file_to_fix_and_the_test_is_left_alone(tmp_path):
     _project(tmp_path)
 

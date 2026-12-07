@@ -134,10 +134,17 @@ def test_a_registry_that_cannot_be_reached_lets_the_install_through_and_says_so_
     assert json.loads((tmp_path / dependency_gate.RECORD).read_text())["npm:left-pad"]["verdict"] == "unverified"
 
 
-def test_a_value_given_to_an_option_is_not_taken_for_a_package(world):
+@pytest.mark.parametrize("command", [
+    ("npm", "install", "--save-prefix", "~", "typescript@5"),
+    # Measured on one medium run (LF.1313): the editable install of the project's own folder was refused twice as
+    # "the pypi registry has no package of that name", and the stack setup lost its calls to it.
+    ("pip", "install", "-e", "task-management-dashboard/backend[test]", "requests==2.32.3"),
+    ("pip", "install", "--editable", "backend"),
+], ids=["an-option-value", "an-editable-folder", "an-editable-folder-long-form"])
+def test_a_value_given_to_an_option_is_not_taken_for_a_package(world, command):
     install, containers = world
 
-    install(_Registry(npm={"typescript": LONG_AGO}), "npm", "install", "--save-prefix", "~", "typescript@5")
+    install(_Registry(npm={"typescript": LONG_AGO}, pypi={"requests": LONG_AGO}), *command)
 
     assert len(containers) == 1
 

@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from app.tools.repository import edit_approved_artifact, replace_approved_lines
 
 TEST = "import { test } from 'node:test';\nimport assert from 'node:assert';\n\ntest('x', () => assert.ok(true));\n"
@@ -25,24 +27,18 @@ def _package(tmp_path):
     return project
 
 
-def test_replace_lines_says_require_will_not_run_here(tmp_path) -> None:
+@pytest.mark.parametrize("edit", [
+    pytest.param(lambda root: replace_approved_lines(
+        root, "app/tests/a.test.js", 1, 2,
+        "const { test } = require('node:test');\nconst assert = require('node:assert');"), id="replace_lines"),
+    pytest.param(lambda root: edit_approved_artifact(
+        root, "app/tests/a.test.js", "import assert from 'node:assert';", "const assert = require('node:assert');"),
+        id="edit_artifact"),
+])
+def test_an_edit_that_brings_require_into_an_es_module_package_is_told_it_will_not_run(tmp_path, edit) -> None:
     _package(tmp_path)
 
-    result = replace_approved_lines(
-        tmp_path, "app/tests/a.test.js", 1, 2,
-        "const { test } = require('node:test');\nconst assert = require('node:assert');",
-    )
-
-    assert "require is not defined in ES module scope" in result.get("note", "")
-
-
-def test_edit_artifact_says_it_too(tmp_path) -> None:
-    _package(tmp_path)
-
-    result = edit_approved_artifact(
-        tmp_path, "app/tests/a.test.js",
-        "import assert from 'node:assert';", "const assert = require('node:assert');",
-    )
+    result = edit(tmp_path)
 
     assert "require is not defined in ES module scope" in result.get("note", "")
 

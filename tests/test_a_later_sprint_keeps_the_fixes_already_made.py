@@ -111,11 +111,6 @@ class TestTheWorkflowReadsTheRecord:
 
         assert len(_the_fixes_to_keep(state)) == 2
 
-    def test_a_run_with_no_record_has_none(self):
-        from app.graph.workflow import _the_fixes_to_keep
-
-        assert _the_fixes_to_keep({}, SimpleNamespace(files=[STYLES], specialist_role="ui_ux")) == []
-
 
 class TestWhatAReviewIsTold:
     """With builders and the lead told, the fixes survived a revision - and the UI

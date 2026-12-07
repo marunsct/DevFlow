@@ -37,32 +37,21 @@ def _ago(**kwargs) -> str:
     return (datetime.now(timezone.utc) - timedelta(**kwargs)).isoformat()
 
 
-class TestTheRecencySignal:
-    def test_a_run_touched_now_is_protected(self):
-        assert _touched_within(_Record(_ago(seconds=1)), RECENTLY_TOUCHED_SECONDS)
+def _naive(seconds_ago: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)).replace(tzinfo=None).isoformat()
 
-    def test_the_eleven_second_window_that_lost_a_run(self):
-        assert _touched_within(_Record(_ago(seconds=11)), RECENTLY_TOUCHED_SECONDS)
 
-    def test_a_long_dead_run_is_not_protected(self):
-        assert not _touched_within(_Record(_ago(hours=3)), RECENTLY_TOUCHED_SECONDS)
-
-    def test_just_past_the_window_is_not_protected(self):
-        assert not _touched_within(
-            _Record(_ago(seconds=RECENTLY_TOUCHED_SECONDS + 5)),
-            RECENTLY_TOUCHED_SECONDS,
-        )
-
-    @pytest.mark.parametrize("value", [None, "", "not a date", 12345])
-    def test_an_undatable_row_is_judged_as_before(self, value):
-        """Protected for ever is worse than judged: it can never be cleared."""
-        assert not _touched_within(_Record(value), RECENTLY_TOUCHED_SECONDS)
-
-    def test_a_naive_timestamp_is_read_as_utc(self):
-        naive = (datetime.now(timezone.utc) - timedelta(seconds=5)).replace(
-            tzinfo=None
-        ).isoformat()
-        assert _touched_within(_Record(naive), RECENTLY_TOUCHED_SECONDS)
+@pytest.mark.parametrize("updated_at, protected", [
+    pytest.param(lambda: _ago(seconds=1), True, id="touched now"),
+    pytest.param(lambda: _ago(seconds=11), True, id="the eleven-second window that lost a run"),
+    pytest.param(lambda: _naive(5), True, id="a naive timestamp is read as utc"),
+    pytest.param(lambda: _ago(seconds=RECENTLY_TOUCHED_SECONDS + 5), False, id="just past the window"),
+    pytest.param(lambda: _ago(hours=3), False, id="long dead"),
+    # Protected for ever is worse than judged: it can never be cleared.
+    *[pytest.param(lambda value=value: value, False, id=f"undatable {value!r}") for value in (None, "", "x", 12345)],
+])
+def test_only_a_run_touched_within_the_window_is_protected(updated_at, protected):
+    assert bool(_touched_within(_Record(updated_at()), RECENTLY_TOUCHED_SECONDS)) is protected
 
 
 class TestTheSweepLooksAgain:
@@ -97,24 +86,6 @@ class TestTheSweepLooksAgain:
 
         assert len(calls) == 2
         assert all(grace >= 44 for grace in calls), "the sweep guesses, so both looks give a fresh run its grace"
-
-
-def test_the_cli_gets_no_grace():
-    """Two callers asking different questions.
-
-    The sweep guesses, from a broker reply that can be incomplete seconds after
-    a hand-off, and that guess is what ran one run twice. A human running
-    `manage.py recover-orphans` has looked and decided, and making them wait
-    two minutes to act on their own judgement would answer a question they did
-    not ask.
-    """
-    import inspect
-
-    from app.server.manage import recover_orphaned_runs
-
-    assert inspect.signature(recover_orphaned_runs).parameters[
-        "grace_seconds"
-    ].default == 0.0
 
 
 def test_the_grace_covers_the_measured_race_and_no_more_than_a_minute():

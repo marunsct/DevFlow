@@ -177,11 +177,11 @@ def test_the_dispute_is_told_and_cannot_keep_the_test(tmp_path):
     assert "strict mode violation" in text
 
 
-def test_every_pack_that_reads_locked_suites_reads_this_too():
-    for name in ("fullstack-node", "browser-javascript", "browser-react"):
-        pack = pack_named(name)
-        assert pack.own_records_a_text_filter_matches is js.own_records_a_text_filter_also_matches
-        assert pack.several_of_its_own_records_matched is js.several_of_its_own_records_matched
+@pytest.mark.parametrize("name", ["fullstack-node", "browser-javascript", "browser-react"])
+def test_every_pack_that_reads_locked_suites_reads_this_too(name):
+    pack = pack_named(name)
+    assert pack.own_records_a_text_filter_matches(AS_LOCKED)
+    assert pack.several_of_its_own_records_matched(REFUSED, AS_LOCKED) is not None
 
 
 # --- at test time: the runner's own refusal (LF.1615) -----------------------------------------------------------------

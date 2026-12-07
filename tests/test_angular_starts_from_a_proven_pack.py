@@ -87,25 +87,17 @@ def _contracted(tmp_path: Path, name: str) -> Path:
     return tmp_path
 
 
-def test_a_project_gets_the_data_limit_its_pack_needs(tmp_path, monkeypatch):
-    monkeypatch.setattr(sandbox, "MEMORY_LIMIT", "1g")
+@pytest.mark.parametrize("configured, pack, limit", [
+    ("1g", None, 1024**3),  # no pack: the configured limit
+    ("1g", "browser-angular", 4 * 1024**3),
+    ("6g", "browser-angular", 6 * 1024**3),  # a larger configured limit stands
+    # A pack that runs no Node; one that does is given room for its threads (a test of its own).
+    ("1g", "python-http-api", 1024**3),
+], ids=["no-pack", "angular", "larger-configured", "a-pack-that-says-nothing"])
+def test_a_project_gets_the_data_limit_its_pack_needs(tmp_path, monkeypatch, configured, pack, limit):
+    monkeypatch.setattr(sandbox, "MEMORY_LIMIT", configured)
 
-    assert sandbox._process_memory(tmp_path) == 1024**3, "no pack: the configured limit"
-    assert sandbox._process_memory(_contracted(tmp_path, "browser-angular")) == 4 * 1024**3
-
-
-def test_a_larger_configured_limit_stands(tmp_path, monkeypatch):
-    monkeypatch.setattr(sandbox, "MEMORY_LIMIT", "6g")
-
-    assert sandbox._process_memory(_contracted(tmp_path, "browser-angular")) == 6 * 1024**3
-
-
-def test_a_pack_that_says_nothing_gets_the_configured_limit(tmp_path, monkeypatch):
-    """A pack that runs no Node; one that does is given room for its threads
-    (`tests/test_a_node_toolchain_gets_room_for_its_threads.py`)."""
-    monkeypatch.setattr(sandbox, "MEMORY_LIMIT", "1g")
-
-    assert sandbox._process_memory(_contracted(tmp_path, "python-http-api")) == 1024**3
+    assert sandbox._process_memory(_contracted(tmp_path, pack) if pack else tmp_path) == limit
 
 
 @pytest.mark.skipif(not hasattr(__import__("resource"), "RLIMIT_DATA"), reason="Linux only")

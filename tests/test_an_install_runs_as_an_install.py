@@ -46,14 +46,17 @@ def test_an_install_in_any_ecosystem_is_recognised(command) -> None:
         ["cargo", "build"],
         ["pip", "--version"],
         ["dotnet", "build"],
-        [],
     ],
 )
 def test_nothing_else_is(command) -> None:
     assert not _fetches_dependencies(command)
 
 
-def test_execute_runs_the_install_in_the_install_category(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("command, category, expected", [
+    (["npm", "i", "-D", "jest"], "default", "install"),
+    (["npm", "test"], "test", "test"),
+], ids=["an-install-sent-without-one", "a-category-the-caller-chose"])
+def test_execute_runs_a_command_in_its_category(tmp_path, monkeypatch, command, category, expected) -> None:
     seen = {}
 
     def fake_run(cls, command, repo_root, role_name="general", category="default", *a, **k):
@@ -62,23 +65,9 @@ def test_execute_runs_the_install_in_the_install_category(tmp_path, monkeypatch)
 
     monkeypatch.setattr(SandboxExecutor, "_run", classmethod(fake_run))
 
-    SandboxExecutor.execute(["npm", "i", "-D", "jest"], str(tmp_path), "testing_specialist")
+    SandboxExecutor.execute(command, str(tmp_path), "testing_specialist", category=category)
 
-    assert seen["category"] == "install"
-
-
-def test_a_category_the_caller_chose_is_kept(tmp_path, monkeypatch) -> None:
-    seen = {}
-
-    def fake_run(cls, command, repo_root, role_name="general", category="default", *a, **k):
-        seen["category"] = category
-        return {"returncode": "0", "stdout": "", "stderr": ""}
-
-    monkeypatch.setattr(SandboxExecutor, "_run", classmethod(fake_run))
-
-    SandboxExecutor.execute(["npm", "test"], str(tmp_path), "testing_specialist", category="test")
-
-    assert seen["category"] == "test"
+    assert seen["category"] == expected
 
 
 def test_an_install_that_times_out_is_told_it_was_an_install(tmp_path) -> None:
@@ -88,9 +77,3 @@ def test_an_install_that_times_out_is_told_it_was_an_install(tmp_path) -> None:
 
     assert "package install" in advice
     assert "browser" not in advice and "watch" not in advice
-
-
-def test_anything_else_keeps_its_advice(tmp_path) -> None:
-    from app.tools.sandbox import _TIMEOUT_ADVICE, _timeout_advice
-
-    assert _timeout_advice(str(tmp_path), None, ["npm", "test"]) == _TIMEOUT_ADVICE

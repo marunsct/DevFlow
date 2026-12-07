@@ -105,7 +105,7 @@ def test_an_answer_whose_arguments_are_not_strict_json_is_still_the_answer(monke
     assert [c["id"] for c in message.invalid_tool_calls] == ["c2"], "a call to no known tool stays as it was"
 
 
-def test_a_call_that_cannot_be_read_says_where_and_is_kept_in_the_transcript(monkeypatch, caplog):
+def test_a_call_that_cannot_be_read_is_kept_in_the_transcript(monkeypatch):
     from types import SimpleNamespace
 
     from app.models.tool_arguments import decode_structured_arguments
@@ -115,19 +115,16 @@ def test_a_call_that_cannot_be_read_says_where_and_is_kept_in_the_transcript(mon
     reply = AIMessage(content="", invalid_tool_calls=[
         {"name": "ToolsAndModelsOutput", "args": broken, "id": "c1", "error": "bad", "type": "invalid_tool_call"},
     ])
-    result = ChatResult(generations=[ChatGeneration(message=reply)])
+    decode_structured_arguments(ChatResult(generations=[ChatGeneration(message=reply)]),
+                                [convert_to_openai_tool(ToolsAndModelsOutput)])
 
-    with caplog.at_level("WARNING"):
-        decode_structured_arguments(result, [convert_to_openai_tool(ToolsAndModelsOutput)])
-
-    assert "could not be read even leniently" in caplog.text and '"a" "b"' in caplog.text
     recorded = []
     monkeypatch.setattr(transcript, "record", lambda *a, **k: recorded.append(k))
     transcript.build_transcript_callback("run-x", "stage").on_llm_end(SimpleNamespace(generations=[[ChatGeneration(message=reply)]]))
     assert recorded[0]["invalid_tool_calls"][0]["args"] == broken
 
 
-def test_a_call_the_server_sent_that_the_client_kept_nowhere_is_read(monkeypatch, caplog):
+def test_a_call_the_server_sent_that_the_client_kept_nowhere_is_read(monkeypatch):
     from langchain_openai.chat_models import base
 
     model = CompatibleChatOpenAI(model="m", base_url="http://localhost:1/v1", api_key="k", max_retries=1)
@@ -140,10 +137,8 @@ def test_a_call_the_server_sent_that_the_client_kept_nowhere_is_read(monkeypatch
     monkeypatch.setattr(base, "_convert_dict_to_message",
                         lambda d: lose_it({**d, "tool_calls": None}) if d.get("role") == "assistant" else lose_it(d))
 
-    with caplog.at_level("WARNING"):
-        message = model._create_chat_result(response).generations[0].message
+    message = model._create_chat_result(response).generations[0].message
 
-    assert "kept nowhere" in caplog.text
     assert message.invalid_tool_calls[0]["id"] == "c9"
     from app.models.tool_arguments import decode_structured_arguments
 

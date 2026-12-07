@@ -5,23 +5,19 @@ ordered by id ASC`; each followed no form, so nothing checked them and the archi
 """
 from __future__ import annotations
 
+import pytest
+
 from app.acceptance import interface_contract as ic
 
 
-def test_a_content_type_after_the_status_is_a_note():
-    checks, unread = ic.parse(["AC-7 POST /notes -> 201 application/json"])
+@pytest.mark.parametrize(("line", "method", "path", "statuses"), [
+    ("AC-7 POST /notes -> 201 application/json", "POST", "/notes", (201,)),
+    ("AC-9 GET /notes -> 200 ordered by id ASC", "GET", "/notes", (200,)),
+    ('AC-8 POST /notes -> 201 {"id": <integer>, "title": <string>}', "POST", "/notes", (201,)),
+    ("AC-4 POST /notes -> 400 or 422", "POST", "/notes", (400, 422)),
+], ids=["a content type", "an ordering", "a body shape", "a second status after or"])
+def test_what_follows_the_status_is_a_note_and_the_line_is_read(line, method, path, statuses):
+    [check], unread = ic.parse([line])
 
-    assert not unread and (checks[0].method, checks[0].path, checks[0].status) == ("POST", "/notes", 201)
-
-
-def test_an_ordering_and_a_body_shape_after_the_status_are_notes():
-    checks, unread = ic.parse(["AC-9 GET /notes -> 200 ordered by id ASC",
-                               'AC-8 POST /notes -> 201 {"id": <integer>, "title": <string>}'])
-
-    assert not unread and [c.status for c in checks] == [200, 201]
-
-
-def test_a_second_status_after_or_is_still_a_status():
-    checks, unread = ic.parse(["AC-4 POST /notes -> 400 or 422"])
-
-    assert not unread and checks[0].statuses == (400, 422)
+    assert not unread
+    assert (check.method, check.path, check.statuses) == (method, path, statuses)

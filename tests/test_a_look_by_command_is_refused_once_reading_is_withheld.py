@@ -13,7 +13,6 @@ import pytest
 
 from app.agents import settled_answer
 from app.tools import seen_content
-from app.tools import agent_toolkit
 from app.tools.agent_toolkit import build_terminal_command_tool
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
@@ -55,92 +54,64 @@ def test_a_look_is_refused_once_reading_is_withheld(tmp_path, monkeypatch, ran):
     assert not BANNED.search(result["error"])
 
 
-def test_other_commands_still_run(tmp_path, monkeypatch, ran):
-    monkeypatch.setattr(settled_answer, "the_read_tool_is_withheld", lambda: True)
-
-    _run(tmp_path, ["npm", "run", "build"])
-
-    assert ran == [["npm", "run", "build"]]
-
-
 def test_a_look_runs_while_reading_is_allowed(tmp_path, monkeypatch, ran):
     monkeypatch.setattr(settled_answer, "the_read_tool_is_withheld", lambda: False)
+    _workspace(tmp_path)
 
-    _run(tmp_path, ["ls", "app"])
+    _run(tmp_path, ["cat", "app/src/App.tsx"])
 
-    assert ran == [["ls", "app"]]
-
-
-class TestALookAtWhatTheMemoryDoesNotHoldStillRuns:
-    """Measured live: 49 of 70 refused looks were at what the memory never shows -
-    `ls .venv/bin/python`, `ls dist` (the build's output), `find data -type f` (where
-    a stale database was) - and each was told it only showed what it already had."""
-
-    @pytest.fixture(autouse=True)
-    def _withheld(self, monkeypatch):
-        monkeypatch.setattr(settled_answer, "the_read_tool_is_withheld", lambda: True)
-
-    def test_a_folder_of_files_the_memory_holds_is_refused(self, tmp_path, ran):
-        _workspace(tmp_path)
-        assert "reading is done" in _run(tmp_path, ["ls", "app/src"])["error"]
-        assert "reading is done" in _run(tmp_path, ["head", "-n", "20", "app/src/main.tsx"])["error"]
-        assert ran == []
-
-    def test_an_installed_or_built_folder_runs(self, tmp_path, ran):
-        _workspace(tmp_path)
-        (tmp_path / "app" / ".venv" / "bin").mkdir(parents=True)
-        (tmp_path / "app" / ".venv" / "bin" / "python").write_text("")
-        (tmp_path / "app" / "dist").mkdir()
-        (tmp_path / "app" / "dist" / "index.js").write_text("x")
-
-        _run(tmp_path, ["ls", "app/.venv/bin/python"])
-        _run(tmp_path, ["ls", "app/dist"])
-
-        assert ran == [["ls", "app/.venv/bin/python"], ["ls", "app/dist"]]
-
-    def test_a_folder_holding_what_is_not_text_runs(self, tmp_path, ran):
-        _workspace(tmp_path)
-        (tmp_path / "app" / "data").mkdir()
-        (tmp_path / "app" / "data" / "app.db").write_bytes(b"SQLite format 3\x00")
-
-        _run(tmp_path, ["find", "app/data", "-type", "f"])
-
-        assert ran == [["find", "app/data", "-type", "f"]]
-
-    def test_a_path_that_is_not_there_runs_and_says_so_itself(self, tmp_path, ran):
-        _workspace(tmp_path)
-        _run(tmp_path, ["ls", "app/missing"])
-        assert ran == [["ls", "app/missing"]]
-
-    def test_the_working_directory_is_where_a_path_is_looked_up(self, tmp_path, ran):
-        _workspace(tmp_path)
-        tool = build_terminal_command_tool(str(tmp_path), "ui_ux")
-        assert "reading is done" in tool.func(command=["ls", "src"], working_directory="app")["error"]
-
-    def test_a_file_the_memory_names_but_this_stage_never_saw_is_read(self, tmp_path, ran):
-        _workspace(tmp_path)
-        (tmp_path / "app" / "src" / "store.ts").write_text("export const store = {};\n")
-
-        _run(tmp_path, ["cat", "app/src/store.ts"])
-
-        assert ran == [["cat", "app/src/store.ts"]]
-
-    def test_a_file_changed_since_the_stage_saw_it_is_read(self, tmp_path, ran):
-        _workspace(tmp_path)
-        (tmp_path / "app" / "src" / "App.tsx").write_text("export const App = () => 'changed';\n")
-
-        _run(tmp_path, ["cat", "app/src/App.tsx"])
-
-        assert ran == [["cat", "app/src/App.tsx"]]
+    assert ran == [["cat", "app/src/App.tsx"]]
 
 
-    def test_an_empty_folder_is_listed(self, tmp_path, ran):
-        """Measured live: `ls -la tests/` on an empty folder was refused four times
-        running, and the stage spent the rest of its calls telling itself to stop
-        trying the command. Listing nothing shows nothing held, and costs nothing."""
-        _workspace(tmp_path)
-        (tmp_path / "app" / "tests").mkdir()
+def _installed_and_built(root):
+    (root / "app" / ".venv" / "bin").mkdir(parents=True)
+    (root / "app" / ".venv" / "bin" / "python").write_text("")
+    (root / "app" / "dist").mkdir()
+    (root / "app" / "dist" / "index.js").write_text("x")
 
-        _run(tmp_path, ["ls", "-la", "app/tests/"])
 
-        assert ran == [["ls", "-la", "app/tests/"]]
+def _a_database(root):
+    (root / "app" / "data").mkdir()
+    (root / "app" / "data" / "app.db").write_bytes(b"SQLite format 3\x00")
+
+
+@pytest.mark.parametrize("arrange, argv", [
+    pytest.param(lambda root: None, ["npm", "run", "build"], id="a command that is not a look"),
+    pytest.param(_installed_and_built, ["ls", "app/.venv/bin/python"], id="an installed folder"),
+    pytest.param(_installed_and_built, ["ls", "app/dist"], id="a built folder"),
+    pytest.param(_a_database, ["find", "app/data", "-type", "f"], id="a folder holding what is not text"),
+    pytest.param(lambda root: None, ["ls", "app/missing"], id="a path that is not there"),
+    pytest.param(lambda root: (root / "app" / "src" / "store.ts").write_text("export const store = {};\n"),
+                 ["cat", "app/src/store.ts"], id="a file this stage never saw"),
+    pytest.param(lambda root: (root / "app" / "src" / "App.tsx").write_text("export const App = () => 'changed';\n"),
+                 ["cat", "app/src/App.tsx"], id="a file changed since this stage saw it"),
+    pytest.param(lambda root: (root / "app" / "tests").mkdir(), ["ls", "-la", "app/tests/"], id="an empty folder"),
+])
+def test_once_reading_is_withheld_a_command_showing_what_the_memory_does_not_hold_still_runs(
+        tmp_path, monkeypatch, ran, arrange, argv):
+    """Measured live: 49 of 70 refused looks were at what the memory never shows - `ls .venv/bin/python`, `ls dist`
+    (the build's output), `find data -type f` (where a stale database was) - and each was told it only showed what it
+    already had. `ls -la tests/` on an empty folder was refused four times running."""
+    monkeypatch.setattr(settled_answer, "the_read_tool_is_withheld", lambda: True)
+    _workspace(tmp_path)
+    arrange(tmp_path)
+
+    _run(tmp_path, argv)
+
+    assert ran == [argv]
+
+
+@pytest.mark.parametrize("argv, working_directory", [
+    (["ls", "app/src"], None),
+    (["head", "-n", "20", "app/src/main.tsx"], None),
+    (["ls", "src"], "app"),
+])
+def test_once_reading_is_withheld_a_look_at_what_the_memory_holds_is_refused(
+        tmp_path, monkeypatch, ran, argv, working_directory):
+    monkeypatch.setattr(settled_answer, "the_read_tool_is_withheld", lambda: True)
+    _workspace(tmp_path)
+    tool = build_terminal_command_tool(str(tmp_path), "ui_ux")
+
+    result = tool.func(command=argv, working_directory=working_directory)
+
+    assert "reading is done" in result["error"] and ran == []

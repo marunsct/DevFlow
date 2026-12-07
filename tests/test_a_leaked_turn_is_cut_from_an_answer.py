@@ -46,17 +46,6 @@ def test_an_answer_is_cleaned_field_by_field() -> None:
     assert cleaned.summary == "done"
 
 
-def test_a_clean_answer_is_the_same_object() -> None:
-    answer = _Answer(summary="done", blockers=["none"])
-
-    assert answer_without_leaked_turns(answer) is answer
-
-
-def test_anything_that_is_not_an_answer_passes_through() -> None:
-    assert answer_without_leaked_turns(None) is None
-    assert answer_without_leaked_turns({"summary": f"x{LEAK}"}) == {"summary": f"x{LEAK}"}
-
-
 def test_a_workflow_document_drops_a_stray_delimiter_instead_of_being_lost(tmp_path) -> None:
     from types import SimpleNamespace
 

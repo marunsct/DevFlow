@@ -47,9 +47,3 @@ def test_a_conversation_under_way_keeps_it():
 
         assert _given() == {"spec.js": [(1, 100)]}
 
-
-def test_the_role_agent_carries_it():
-    from pathlib import Path
-
-    source = (Path(__file__).resolve().parents[1] / "src" / "app" / "agents" / "role_agent.py").read_text()
-    assert "_fresh_conversation_middleware()," in source

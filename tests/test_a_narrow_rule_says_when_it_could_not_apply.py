@@ -122,17 +122,14 @@ def test_a_state_beside_its_opposite_is_not_counted(run):
     assert _noted(run, rule_coverage.ACTION_VERBS) == []
 
 
-def test_a_list_with_a_comma_before_its_last_member_reads_every_member(run):
-    """"archive, sort, and duplicate": the comma before "and" ended the list at "and", dropping its last member."""
-    required = _actions_required_in("## Acceptance criteria\n- Users can archive, sort, and duplicate entries\n", {})
-    assert set(required) == {"archive", "sort", "duplicate"}
-    assert _noted(run, rule_coverage.ACTION_VERBS) == []
-
-
-def test_toggle_is_an_action_a_user_takes(run):
-    """A list app's own verb: "add, toggle and delete" required add and delete only, and noted toggle as unknown."""
-    required = _actions_required_in("## Acceptance criteria\n- Users can add, toggle and delete entries\n", {})
-    assert set(required) == {"add", "toggle", "delete"}
+@pytest.mark.parametrize("line, required", [
+    # "archive, sort, and duplicate": the comma before "and" ended the list at "and", dropping its last member.
+    ("- Users can archive, sort, and duplicate entries\n", {"archive", "sort", "duplicate"}),
+    # A list app's own verb: "add, toggle and delete" required add and delete only, and noted toggle as unknown.
+    ("- Users can add, toggle and delete entries\n", {"add", "toggle", "delete"}),
+], ids=["a-comma-before-the-last-member", "toggle"])
+def test_every_member_of_a_list_of_known_verbs_is_read(run, line, required):
+    assert set(_actions_required_in("## Acceptance criteria\n" + line, {})) == required
     assert _noted(run, rule_coverage.ACTION_VERBS) == []
 
 

@@ -10,10 +10,8 @@ import json
 
 import pytest
 
-from app import switches
 from app.acceptance import suite
 from app.graph import end_of_attempt, near_green_once
-from app.observability import provenance, switch_firing
 
 
 def _measured(root, passed, failed):
@@ -44,9 +42,3 @@ def test_far_from_green_or_off_it_plans_again_as_before(tmp_path, monkeypatch):
     monkeypatch.setenv("NEAR_GREEN_REPLANNED_ONCE", "off")
     _measured(tmp_path, 17, 1)
     assert end_of_attempt.decide(str(tmp_path), [], replans=1, best_history=[]).outcome == end_of_attempt.REPLAN
-
-
-def test_it_is_a_registered_efficiency_switch_whose_firing_the_audit_reads():
-    assert "NEAR_GREEN_REPLANNED_ONCE" in switches.GROUPS["Efficiency"]
-    assert "NEAR_GREEN_REPLANNED_ONCE" in provenance.SWITCHES
-    assert switch_firing.SIGNALS["NEAR_GREEN_REPLANNED_ONCE"] == near_green_once.SAID

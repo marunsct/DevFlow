@@ -1,32 +1,10 @@
 """A required parameter the suite always passes and the product never does.
 
-The signature of code that was unit-tested and never wired. A module written to
-take its collaborator as an argument is testable by construction - the suite
-hands it a fake and every case passes - and the application is the one caller
-that has to hand it the real thing.
-
-Found on one run of 2026-09-20. `app-logic.mjs` exported
-
-    export function addTaskAndPersist(title, description = '', storage)
-
-`app-logic.test.mjs` called `appLogic.addTaskAndPersist('New Task', 'desc',
-storage)` with a mock and passed. `index.html` called
-`addTaskAndPersist(title, description)`, so `storage` was `undefined` on every
-path a user could reach: `saveTasks(tasks, undefined)` reached
-`undefined.setItem` and threw. `loadPersistedTasks()` took the quieter path -
-`loadTasks(undefined)` throws inside a `try` that returns `[]` - so the page
-simply never restored anything.
-
-The brief's acceptance criteria required "Tasks persist between page refreshes".
-That product never wrote a byte, and its suite was green.
-
-No reviewer caught it either. The security review and the milestone review both
-dissected the import clause of the same file in the same sprint without once
-mentioning `storage`, and the milestone review's acceptance evidence praised the
-"mock-storage adapter pattern" and "thorough test coverage of the data layer" -
-the arrangement that hid it. When the imports were later fixed,
-`loadPersistedTasks(localStorage)` was corrected and all three write paths were
-left as they were, so the product could read a saved list and never write one.
+The signature of code that was unit-tested and never wired. Measured on one run: `app-logic.mjs` exported
+`addTaskAndPersist(title, description = '', storage)`; the suite called it with a mock `storage` and passed, and
+`index.html` called `addTaskAndPersist(title, description)`, so `storage` was `undefined` on every path a user could
+reach and the product never wrote a byte. The brief required that entries persist; the suite was green, and both the
+security and the milestone review read the same file without mentioning `storage`.
 """
 
 from __future__ import annotations
@@ -164,63 +142,39 @@ def test_a_commented_out_call_is_not_a_call(site):
     assert _problems(site) == []
 
 
-class TestCountingArguments:
-    """The counter is the evidence, so it is tested on its own."""
-
-    def _count(self, source: str, name: str) -> list[int]:
-        return _argument_counts(
-            _only_the_code(source), name,
-            _namespace_bindings(source), _without_comments(source),
-        )
-
-    def test_blanked_string_literals_are_still_arguments(self):
-        """The defect that made this check silent on the run that motivated it.
-
-        `_only_the_code` empties string literals. Counting the pieces that are
-        left read a three-argument call as one, and the comparison it exists to
-        make never happened.
-        """
-        assert self._count("f('New Task', 'desc', storage);", "f") == [3]
-
-    def test_a_comma_inside_a_string_does_not_split_an_argument(self):
-        assert self._count("f('a, b', c);", "f") == [2]
-
-    def test_a_bracket_inside_a_string_does_not_close_the_call(self):
-        assert self._count("f('a)b', c);", "f") == [2]
-
-    def test_an_escaped_quote_does_not_end_the_string(self):
-        assert self._count(r"f('a\'b, c', d);", "f") == [2]
-
-    def test_no_arguments_counts_as_none(self):
-        assert self._count("f();", "f") == [0]
-
-    def test_nested_calls_count_once_at_the_top_level(self):
-        assert self._count("f(g(a, b), c);", "f") == [2]
-
-    def test_an_object_literal_is_one_argument(self):
-        assert self._count("f({ a: 1, b: 2 }, c);", "f") == [2]
-
-    def test_a_member_call_needs_a_namespace_receiver(self):
-        """`storage.getItem(x)` is not a call of an exported `getItem`."""
-        assert self._count("storage.getItem('t');", "getItem") == []
-        source = (
-            "import * as appLogic from './m.mjs';\nappLogic.getItem('t', s);\n"
-        )
-        assert self._count(source, "getItem") == [2]
-
-    def test_an_unclosed_call_is_skipped_rather_than_half_read(self):
-        assert self._count("f(a, b", "f") == []
+def _count(source: str, name: str) -> list[int]:
+    return _argument_counts(_only_the_code(source), name, _namespace_bindings(source), _without_comments(source))
 
 
-class TestSplitting:
-    def test_a_trailing_comma_leaves_an_empty_final_piece(self):
-        """Documented, not silently absorbed: it overcounts by one, and an
-        overcount can only ever make this check quieter, never wrong."""
-        assert len(_split_at_top_level("a, b,")) == 3
+@pytest.mark.parametrize("source, name, counts", [
+    # The defect that made this check silent on the measured run: blanked string literals read as one argument.
+    ("f('New Task', 'desc', storage);", "f", [3]),
+    ("f('a, b', c);", "f", [2]),
+    ("f('a)b', c);", "f", [2]),
+    (r"f('a\'b, c', d);", "f", [2]),
+    ("f();", "f", [0]),
+    ("f(g(a, b), c);", "f", [2]),
+    ("f({ a: 1, b: 2 }, c);", "f", [2]),
+    # `storage.getItem(x)` is not a call of an exported `getItem`; a namespace receiver is.
+    ("storage.getItem('t');", "getItem", []),
+    ("import * as appLogic from './m.mjs';\nappLogic.getItem('t', s);\n", "getItem", [2]),
+    # An unclosed call is skipped rather than half read.
+    ("f(a, b", "f", []),
+], ids=["blanked-strings", "comma-in-a-string", "bracket-in-a-string", "escaped-quote", "no-arguments", "nested-call",
+        "object-literal", "member-call", "namespace-call", "unclosed"])
+def test_the_arguments_of_each_call_are_counted(source, name, counts):
+    """The counter is the evidence the finding gives."""
+    assert _count(source, name) == counts
 
-    def test_an_empty_list_has_no_pieces(self):
-        assert _split_at_top_level("") == []
-        assert _split_at_top_level("   ") == []
+
+@pytest.mark.parametrize("text, pieces", [
+    # It overcounts by one, and an overcount can only ever make this check quieter, never wrong.
+    ("a, b,", 3),
+    ("", 0),
+    ("   ", 0),
+])
+def test_a_list_splits_at_its_top_level_commas(text, pieces):
+    assert len(_split_at_top_level(text)) == pieces
 
 
 @pytest.mark.parametrize("binding", [

@@ -57,18 +57,14 @@ def _intake(**over: Any) -> ProductManagerOutput:
 
 
 class TestTheRepair:
-    def test_the_dropped_capability_becomes_a_workflow(self) -> None:
+    def test_the_dropped_capability_becomes_a_workflow_after_the_model_s_own(self) -> None:
         repaired = with_the_workflows_its_measures_require(_intake())
 
+        assert repaired.core_workflows[: len(WORKFLOWS)] == WORKFLOWS
         added = repaired.core_workflows[len(WORKFLOWS):]
         assert len(added) == 1
         assert added[0].startswith(MEASURES[0])
         assert "edit" in added[0]
-
-    def test_the_model_s_workflows_are_kept_and_come_first(self) -> None:
-        repaired = with_the_workflows_its_measures_require(_intake())
-
-        assert repaired.core_workflows[: len(WORKFLOWS)] == WORKFLOWS
 
     def test_measures_the_workflows_already_cover_add_nothing(self) -> None:
         """Filtering active and completed covers "active-only, or completed-only"."""

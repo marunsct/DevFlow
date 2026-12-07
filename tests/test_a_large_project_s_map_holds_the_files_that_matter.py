@@ -5,14 +5,21 @@ the localiser's map held `api/` and `app/` and never the `src/` the failure
 was in, and the memory's list of files left out named every one of them,
 larger than the memory and outside its budget. A small project's map is
 unchanged.
+
+The map holds C#, Java and PHP product files too (deep review of the parsers, finding 2): a definition line was read
+only when it began with `export`, `pub`, `async` or the keyword itself, so `public class`, `final class` and `public
+function` were not definitions. Measured on real product files: no C# file of 42, no Java file of 91 and 39 PHP files
+of 55 were in the map - the localiser named no product file on a C# run. The sources here are those runs' own files.
 """
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from app.agents import project_memory
 from app.agents.project_memory import map_of
 
+SOURCES = Path(__file__).parent / "captured" / "sources"
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 
@@ -60,3 +67,13 @@ def test_a_large_project_s_left_out_files_are_counted_not_all_named(tmp_path):
     assert listed.count(".py") == project_memory.MOST_NAMED_LEFT_OUT
     assert re.search(r"and \d+ more \(list a folder or search to find them\)", listed)
     assert not BANNED.search(listed)
+
+
+def test_each_csharp_java_and_php_file_is_in_the_map_with_what_it_declares():
+    shown = map_of({f"src/{path.name}": path.read_text(encoding="utf-8") for path in sorted(SOURCES.iterdir())})
+    entries = {line.split(": ", 1)[0][2:]: line.split(": ", 1)[1] for line in shown.splitlines()}
+
+    assert "class NoteService" in entries["src/NoteService.java"]
+    assert "class SQLiteRepository" in entries["src/SQLiteRepository.cs"]
+    assert "final class PdoNoteRepository" in entries["src/PdoNoteRepository.php"]
+    assert "public function findById(NoteId $id): ?Note" in entries["src/PdoNoteRepository.php"]

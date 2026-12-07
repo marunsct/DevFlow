@@ -12,6 +12,8 @@ never show a task.
 
 from __future__ import annotations
 
+import pytest
+
 from app.agents.product_manager import ProductManagerOutput
 from app.agents.scrum_master import (
     SprintDefinition,
@@ -135,19 +137,15 @@ def test_a_measure_s_list_is_still_checked() -> None:
     assert capabilities_the_plan_never_names(plan, checklist)[1] == ["edit"]
 
 
-def test_a_verb_after_and_is_not_a_capability() -> None:
-    """"shows an empty list and does not error" asked the plan to deliver "does"."""
+@pytest.mark.parametrize(("measure", "capabilities"), [
+    # "shows an empty list and does not error" asked the plan to deliver "does".
+    ("opening the page shows an empty list and does not error", []),
+    # A plan was handed back because no sprint delivered "confirming".
+    ("Tasks persist between page refreshes (verified by refreshing the browser and confirming data remains)", []),
+    ("Supports sorting and filtering", [(True, ["sorting", "filtering"])]),
+    ("Responsive design for mobile and desktop", [(True, ["mobile", "desktop"])]),
+], ids=["a verb after and", "a clause after and", "two capabilities", "two targets"])
+def test_only_a_list_of_capabilities_is_read_as_one(measure, capabilities) -> None:
     from app.agents.success_measures import enumerations
 
-    assert enumerations("opening the page shows an empty list and does not error") == []
-
-
-def test_a_clause_after_and_is_not_a_second_capability() -> None:
-    """A plan was handed back because no sprint delivered "confirming"."""
-    from app.agents.success_measures import enumerations
-
-    measure = "Tasks persist between page refreshes (verified by refreshing the browser and confirming data remains)"
-
-    assert enumerations(measure) == []
-    assert enumerations("Supports sorting and filtering") == [(True, ["sorting", "filtering"])]
-    assert enumerations("Responsive design for mobile and desktop") == [(True, ["mobile", "desktop"])]
+    assert enumerations(measure) == capabilities

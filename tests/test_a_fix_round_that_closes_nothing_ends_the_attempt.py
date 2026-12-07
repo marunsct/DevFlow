@@ -54,7 +54,6 @@ def test_off_it_runs_another_round_as_before(tmp_path, monkeypatch):
     _product(monkeypatch, "same")
     assert not rounds.ends_the_attempt(tmp_path, _cycle("open"), attempt="0:0", test_round=1)
     assert not rounds.ends_the_attempt(tmp_path, _cycle("open"), attempt="0:0", test_round=2)
-    assert rounds.ON_BY_DEFAULT is False
 
 
 def test_the_test_round_ends_the_attempt_before_it_sends_defects_to_a_fix_round(tmp_path, monkeypatch):

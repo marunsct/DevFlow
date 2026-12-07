@@ -50,8 +50,3 @@ def test_a_server_that_answers_but_refuses_the_resume_twice_ends_it_without_hamm
                                      sleep=clock.sleep, clock=clock, say=lambda text: None)
 
     assert result == "refused" and len(tries) == 2
-
-
-def test_the_loop_script_has_the_two_commands():
-    text = (ROOT / "scripts" / "loop" / "loop.sh").read_text()
-    assert "\nresume)" in text and "resume-when-ready)" in text

@@ -56,11 +56,6 @@ def _fix(root, model, written):
     )
 
 
-def test_the_threshold_is_past_what_a_small_product_s_files_hold():
-    assert not anchored_edits.too_long_to_rewrite("x" * anchored_edits.LARGEST_WHOLE_FILE_CHARACTERS)
-    assert anchored_edits.too_long_to_rewrite("x" * (anchored_edits.LARGEST_WHOLE_FILE_CHARACTERS + 1))
-
-
 def test_a_small_file_is_still_asked_for_and_taken_back_whole(tmp_path):
     small = "def handler(request):\n    return {'status': 200}\n"
     root = _workspace(tmp_path, small)

@@ -84,15 +84,14 @@ RUN = (
 
 
 class TestWhichTestsWait:
-    def test_a_test_that_drives_a_later_control_waits(self, root):
+    @pytest.mark.parametrize(("title", "waits_on"), [
+        pytest.param("[AC-1] removing a note survives a reload", ["AC-3"], id="it drives a later control"),
+        pytest.param("[AC-1][AC-2] a pinned note keeps its heading", ["AC-2"], id="it carries a later criterion"),
+    ])
+    def test_a_test_waits_on_the_later_criterion_it_needs(self, root, title, waits_on):
         _sprint_one(root)
 
-        assert sprint_scope.waiting_tests(root)["[AC-1] removing a note survives a reload"] == ["AC-3"]
-
-    def test_a_test_that_carries_a_later_criterion_waits(self, root):
-        _sprint_one(root)
-
-        assert sprint_scope.waiting_tests(root)["[AC-1][AC-2] a pinned note keeps its heading"] == ["AC-2"]
+        assert sprint_scope.waiting_tests(root)[title] == waits_on
 
     def test_a_control_a_due_criterion_names_never_makes_one_wait(self, root):
         """"Add note" is quoted by AC-1 and AC-4 alike; AC-1 is due."""
@@ -123,9 +122,7 @@ class TestTheJudgement:
         assert [t["name"] for t in judged.criteria["AC-1"].tests] == ["[AC-1] an empty heading is refused"]
 
     def test_without_a_sprint_every_test_counts(self, root):
-        judged = suite._judged(root, _ran(*RUN), save=False)
-
-        assert judged.criteria["AC-1"].status == "failed"
+        assert suite._judged(root, _ran(*RUN), save=False).criteria["AC-1"].status == "failed"
 
     def test_in_the_last_sprint_every_test_counts(self, root):
         sprint_scope.record(root, sprint=2, of=2, not_yet_due=[])
@@ -189,6 +186,10 @@ def _reports(root: Path, *cases: tuple[str, bool], unit: tuple[tuple[str, bool],
         path.write_text(f'<testsuites><testsuite name="s">{body}</testsuite></testsuites>')
 
 
+#: What is not yet due in each sprint of two.
+LATER = {1: ["AC-2", "AC-3"], 2: []}
+
+
 class TestOnlyLaterSprintsFail:
     """One run's `npm test` ran the whole acceptance suite after the unit tests,
     so sprint 2's round ended "exited 1" on sprint 3's tests alone - and the
@@ -200,37 +201,22 @@ class TestOnlyLaterSprintsFail:
         contract.update({"unit_report": "r/unit.xml", "acceptance_report": "r/acceptance.xml"})
         (root / ".harness" / "stack-pack.json").write_text(json.dumps(contract))
 
-    def test_failures_that_all_wait(self, root):
-        _sprint_one(root)
-        _reports(root, ("[AC-1] an empty heading is refused", True), ("[AC-1] removing a note survives a reload", False),
-                 unit=(("unit test", True),))
+    @pytest.mark.parametrize(("sprint", "acceptance", "unit", "only_later"), [
+        pytest.param(1, (("[AC-1] an empty heading is refused", True), ("[AC-1] removing a note survives a reload", False)),
+                     (("unit test", True),), True, id="failures that all wait"),
+        pytest.param(1, (("[AC-1] an empty heading is refused", False), ("[AC-1] removing a note survives a reload", False)),
+                     (), False, id="a failure due now"),
+        pytest.param(1, (("[AC-1] removing a note survives a reload", False),), (("unit test", False),), False,
+                     id="a failing unit test"),
+        # A run that crashed lists nothing failed; that is its own failure.
+        pytest.param(1, (("[AC-1] an empty heading is refused", True),), (), False, id="no failure listed"),
+        pytest.param(2, (("[AC-1] removing a note survives a reload", False),), (), False, id="the last sprint"),
+    ])
+    def test_only_later_sprints_fail(self, root, sprint, acceptance, unit, only_later):
+        sprint_scope.record(root, sprint=sprint, of=2, not_yet_due=LATER[sprint])
+        _reports(root, *acceptance, unit=unit)
 
-        assert sprint_scope.only_later_sprints_fail(root)
-
-    def test_a_failure_due_now(self, root):
-        _sprint_one(root)
-        _reports(root, ("[AC-1] an empty heading is refused", False), ("[AC-1] removing a note survives a reload", False))
-
-        assert not sprint_scope.only_later_sprints_fail(root)
-
-    def test_a_failing_unit_test(self, root):
-        _sprint_one(root)
-        _reports(root, ("[AC-1] removing a note survives a reload", False), unit=(("unit test", False),))
-
-        assert not sprint_scope.only_later_sprints_fail(root)
-
-    def test_no_failure_listed_is_not_only_later_failures(self, root):
-        """A run that crashed lists nothing failed; that is its own failure."""
-        _sprint_one(root)
-        _reports(root, ("[AC-1] an empty heading is refused", True))
-
-        assert not sprint_scope.only_later_sprints_fail(root)
-
-    def test_the_last_sprint_has_no_later_failures(self, root):
-        sprint_scope.record(root, sprint=2, of=2, not_yet_due=[])
-        _reports(root, ("[AC-1] removing a note survives a reload", False))
-
-        assert not sprint_scope.only_later_sprints_fail(root)
+        assert sprint_scope.only_later_sprints_fail(root) is only_later
 
     def test_the_round_records_no_defect_for_them(self, root, monkeypatch):
         from app.graph.workflow import _a_suite_failure_the_round_did_not_report

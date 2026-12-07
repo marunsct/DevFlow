@@ -19,7 +19,7 @@ from app.agents.suite_dispute import SuiteDispute, _SYSTEM_PROMPT, build_dispute
 from app.agents.suite_dispute import tests_it_names as named_by
 from app.graph import acceptance_nodes, workflow
 
-BANNED = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 
 def _measured(root, **criteria) -> None:
@@ -58,8 +58,7 @@ class TestWhatTheQaLeadSays:
         assert "### [AC-5] filters" in text and "Expected: 2" in text and "test('x')" in text
 
     def test_the_prompt_names_no_product(self) -> None:
-        for word in BANNED:
-            assert not re.search(rf"\b{word}\b", _SYSTEM_PROMPT.lower()), word
+        assert not BANNED.search(_SYSTEM_PROMPT)
 
 
 class TestWhenADisputeIsDue:

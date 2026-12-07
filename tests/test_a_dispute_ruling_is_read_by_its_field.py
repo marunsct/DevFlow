@@ -101,21 +101,49 @@ def test_an_answer_without_rulings_does_not_satisfy_the_schema():
     assert SuiteDisputeWithRulings(rulings=[right]).rulings == [right]
 
 
-def _ruling(quote):
-    return DisputeRuling(test=FAILING[0], the_test_is_wrong=True, the_test_asserts="it asserts a thing", the_standard_says=quote)
+def _named_quoting(monkeypatch, quoted, standard):
+    """The tests the dispute reopens when its one ruling quotes `quoted` as the standard."""
+    monkeypatch.setenv("STRUCTURED_DISPUTE_VERDICT", "on")
+    ruling = DisputeRuling(test=FAILING[0], the_test_is_wrong=True, the_test_asserts="it asks for six characters",
+                           the_standard_says=quoted)
+    return suite_dispute.tests_it_names(_answer(ruling), FAILING, standard=standard)
 
 
-def test_a_quote_that_is_not_in_the_standard_reopens_nothing(monkeypatch):
+NOTE_STANDARD = "AC-4 Update a note's\ntitle and body."
+STANDARD = (
+    "`textkit.truncate(text, limit, suffix='...')` takes a string `text`, an integer `limit`, and an optional string "
+    "`suffix` (default '...'). Returns the original text if its length is at most limit. Otherwise returns the first "
+    "(limit - len(suffix)) characters of text followed by suffix, producing exactly limit characters total."
+)
+
+
+@pytest.mark.parametrize("quoted, standard", [
+    pytest.param("update a note's  title and body", NOTE_STANDARD, id="another case and spacing"),
+    # Measured on one run: a right ruling joined two sentences of the specification and left out its backticks, the
+    # whole-string match refused it, and fixers went after a product doing what the standard says.
+    pytest.param("textkit.truncate(text, limit, suffix='...') takes a string text, an integer limit, and an optional "
+                 "string suffix (default '...'). Otherwise returns the first (limit - len(suffix)) characters of text "
+                 "followed by suffix, producing exactly limit characters total.", STANDARD,
+                 id="several sentences without the marks"),
+    # Measured on the same run: the next ruling put the function's signature before the specification's own sentence.
+    pytest.param("textkit.truncate(text, limit, suffix='...') returns the original text if its length is at most "
+                 "limit. Otherwise returns the first (limit - len(suffix)) characters of text followed by suffix, "
+                 "producing exactly limit characters total.", STANDARD, id="a signature put before a true sentence"),
+])
+def test_a_quote_the_standard_holds_reopens_the_test(monkeypatch, quoted, standard):
+    assert len(_named_quoting(monkeypatch, quoted, standard)) == 1
+
+
+@pytest.mark.parametrize("quoted, standard", [
     # Measured on one run: the ruling's "standard" was a sentence of the harness's own instructions to it.
-    monkeypatch.setenv("STRUCTURED_DISPUTE_VERDICT", "on")
-    answer = _answer(_ruling("A line with no reason is not counted."))
-    assert suite_dispute.tests_it_names(answer, FAILING, standard="AC-4 Update a note's title and body.") == []
-
-
-def test_a_quote_from_the_standard_reopens_the_test_whatever_its_case_and_spacing(monkeypatch):
-    monkeypatch.setenv("STRUCTURED_DISPUTE_VERDICT", "on")
-    answer = _answer(_ruling("update a note's  title and body"))
-    assert len(suite_dispute.tests_it_names(answer, FAILING, standard="AC-4 Update a note's\ntitle and body.")) == 1
+    pytest.param("A line with no reason is not counted.", NOTE_STANDARD, id="not in the standard"),
+    pytest.param("Otherwise returns the first characters of text. The result must never be shorter than ten "
+                 "characters.", STANDARD, id="one sentence the standard does not hold"),
+    pytest.param("Returns the first characters unless the caller asks for a shorter result of any length at all.",
+                 STANDARD, id="only a few words shared"),
+])
+def test_a_quote_the_standard_does_not_hold_reopens_nothing(monkeypatch, quoted, standard):
+    assert _named_quoting(monkeypatch, quoted, standard) == []
 
 
 def test_the_node_gives_the_standard_to_the_reading_of_the_dispute(tmp_path):
@@ -131,48 +159,3 @@ def test_the_node_gives_the_standard_to_the_reading_of_the_dispute(tmp_path):
     assert "AC-4 PUT /notes/:id answers 200 with the changed note" in reading["standard"]
     assert reading["names"] == ["[AC-4] updates a note"]
 
-
-STANDARD = (
-    "`textkit.truncate(text, limit, suffix='...')` takes a string `text`, an integer `limit`, and an optional string "
-    "`suffix` (default '...'). Returns the original text if its length is at most limit. Otherwise returns the first "
-    "(limit - len(suffix)) characters of text followed by suffix, producing exactly limit characters total."
-)
-
-
-def _named_quoting(monkeypatch, quoted):
-    """The tests the dispute reopens when its one ruling quotes `quoted` as the standard."""
-    monkeypatch.setenv("STRUCTURED_DISPUTE_VERDICT", "on")
-    ruling = DisputeRuling(test=FAILING[0], the_test_is_wrong=True, the_test_asserts="it asks for six characters",
-                           the_standard_says=quoted)
-    return suite_dispute.tests_it_names(_answer(ruling), FAILING, standard=STANDARD)
-
-
-def test_a_quote_of_several_sentences_without_the_marks_still_counts(monkeypatch):
-    # Measured on one run: a right ruling joined two sentences of the specification and left out its backticks, the
-    # whole-string match refused it, and fixers went after a product doing what the standard says.
-    quoted = (
-        "textkit.truncate(text, limit, suffix='...') takes a string text, an integer limit, and an optional string "
-        "suffix (default '...'). Otherwise returns the first (limit - len(suffix)) characters of text followed by "
-        "suffix, producing exactly limit characters total."
-    )
-    assert _named_quoting(monkeypatch, quoted)
-
-
-def test_a_quote_with_any_sentence_the_standard_does_not_hold_is_refused(monkeypatch):
-    made_up = "Otherwise returns the first characters of text. The result must never be shorter than ten characters."
-    assert _named_quoting(monkeypatch, made_up) == []
-
-
-def test_a_true_sentence_with_a_signature_put_before_it_still_counts(monkeypatch):
-    # Measured on the same run: the next ruling put the function's signature before the specification's own sentence.
-    quoted = (
-        "textkit.truncate(text, limit, suffix='...') returns the original text if its length is at most limit. "
-        "Otherwise returns the first (limit - len(suffix)) characters of text followed by suffix, producing exactly "
-        "limit characters total."
-    )
-    assert _named_quoting(monkeypatch, quoted)
-
-
-def test_a_sentence_sharing_only_a_few_words_with_the_standard_is_refused(monkeypatch):
-    quoted = "Returns the first characters unless the caller asks for a shorter result of any length at all."
-    assert _named_quoting(monkeypatch, quoted) == []

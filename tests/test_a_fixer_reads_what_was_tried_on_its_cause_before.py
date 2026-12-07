@@ -91,22 +91,18 @@ class _Spy:
                                        '"hypothesis": "The count is read before the write is saved."}')
 
 
-def _failed_twice(root, defect):
-    for n in (1, 2):
+def _failed(root, defect, times=2):
+    for n in range(1, times + 1):
         cause_journal.record(root, defect, {"stage": f"defect_fix_{n}_0", "files": ["app/count.js"],
                                             "did": "Counted again", "outcome": "left open: its tests still fail"})
 
 
-@pytest.fixture
-def on(monkeypatch):
+def test_a_cause_that_failed_twice_is_diagnosed_once_and_the_fixer_is_given_the_diagnosis(tmp_path, monkeypatch):
     monkeypatch.setenv("DIAGNOSE_A_RECURRING_CAUSE", "on")
-
-
-def test_a_cause_that_failed_twice_is_diagnosed_once_and_the_fixer_is_given_the_diagnosis(tmp_path, on):
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "count.js").write_text("export function count() {}\n")
     defect, spy = _a_cause(), _Spy()
-    _failed_twice(tmp_path, defect)
+    _failed(tmp_path, defect)
 
     said = cause_journal.diagnosed(tmp_path, defect, "expected 3, got 2", spy)
     cause_journal.diagnosed(tmp_path, defect, "expected 3, got 2", spy)
@@ -120,18 +116,12 @@ def test_a_cause_that_failed_twice_is_diagnosed_once_and_the_fixer_is_given_the_
     assert cause_journal.DIAGNOSIS in shown and "read before the write is saved" in shown
 
 
-def test_a_cause_that_failed_once_is_not_diagnosed(tmp_path, on):
+@pytest.mark.parametrize("switch, failures", [("on", 1), ("off", 2)],
+                         ids=["a cause that failed once", "the switch off"])
+def test_otherwise_nothing_is_diagnosed(tmp_path, monkeypatch, switch, failures):
+    monkeypatch.setenv("DIAGNOSE_A_RECURRING_CAUSE", switch)
     defect, spy = _a_cause(), _Spy()
-    cause_journal.record(tmp_path, defect, {"stage": "s", "files": [], "did": "", "outcome": "reverted"})
-
-    assert cause_journal.diagnosed(tmp_path, defect, "f", spy) == ""
-    assert spy.asked == []
-
-
-def test_nothing_is_diagnosed_with_the_switch_off(tmp_path, monkeypatch):
-    monkeypatch.setenv("DIAGNOSE_A_RECURRING_CAUSE", "off")
-    defect, spy = _a_cause(), _Spy()
-    _failed_twice(tmp_path, defect)
+    _failed(tmp_path, defect, failures)
 
     assert cause_journal.diagnosed(tmp_path, defect, "f", spy) == ""
     assert spy.asked == []

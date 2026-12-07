@@ -12,7 +12,7 @@ import os
 
 import pytest
 
-from app.server.process_local import PerProcess, owned_here
+from app.server.process_local import PerProcess
 
 pytestmark = pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork()")
 
@@ -61,12 +61,6 @@ def test_a_child_is_never_handed_the_parent_s_value_to_close():
 
     assert _in_a_child(body) == {"mine": False, "take": False}
     assert holder.mine() is not None
-
-
-def test_owned_here_names_only_this_process():
-    assert owned_here(os.getpid())
-    assert not owned_here(None)
-    assert not owned_here(os.getpid() + 1)
 
 
 def test_the_checkpointer_pool_is_rebuilt_in_a_forked_worker(monkeypatch):

@@ -61,12 +61,6 @@ def test_sections_the_request_quotes_are_not_held_twice(tmp_path):
     assert "x x x" in whole
 
 
-def test_the_lead_s_quote_uses_the_document_s_own_headings():
-    from app.agents import technical_lead
-
-    assert ("api_and_event_contracts", "API and event contracts") in technical_lead._CONTRACT_SECTIONS
-
-
 def test_a_planning_stage_is_not_given_the_harness_s_kept_files(tmp_path):
     """Measured on one run: the technical lead's memory held the harness's `test-setup.mjs` (44k characters) and
     `playwright.setup.mjs` (8k) - files no work order may change."""

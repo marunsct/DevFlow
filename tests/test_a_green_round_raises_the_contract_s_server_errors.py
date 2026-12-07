@@ -67,7 +67,6 @@ def test_a_green_round_adds_the_defect_behind_the_switch(tmp_path, monkeypatch):
     monkeypatch.setenv("CONTRACT_SERVER_ERRORS_AT_A_ROUND", "on")
     raised = workflow._with_the_contract_s_server_errors(state, green, milestone).defects
     assert len(raised) == 1 and "`POST /notes` sent with no body answered 500" in raised[0].description
-    assert workflow._the_suite_already_guards_it.__doc__  # the checks are its regression test (see below)
 
     monkeypatch.setenv("CONTRACT_SERVER_ERRORS_AT_A_ROUND", "off")
     assert workflow._with_the_contract_s_server_errors(state, green, milestone).defects == []

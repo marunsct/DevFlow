@@ -73,8 +73,7 @@ def test_far_past_its_budget_the_round_sends_no_fixer_and_the_attempt_ends(
     assert sprint_time_budget.SAID in json.dumps(update, default=str)
     [entry] = _recorded(tmp_path)
     assert entry["message"].startswith(sprint_time_budget.SAID)
-    for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-        assert not re.search(rf"\b{re.escape(word)}\b", entry["message"], re.IGNORECASE), word
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", entry["message"], re.I)
 
 
 @pytest.mark.parametrize("switch, minutes", [("on", PAST_BUT_NOT_TWICE), ("off", FAR_PAST)])

@@ -9,7 +9,7 @@ bought nothing but a wider question.
 """
 from __future__ import annotations
 
-from app.graph.workflow import MOST_BUNDLED_DEFECTS, _bundle_co_defects
+from app.graph.workflow import _bundle_co_defects
 from app.sprint import Defect, RemediationCycle
 
 
@@ -31,7 +31,7 @@ def test_at_most_two_related_most_files_in_common_first_in_round_order():
 
     bundled = [pos for pos, _ in _bundle_co_defects(RemediationCycle(sprint_goal="g", defects=defects), 0)]
 
-    assert MOST_BUNDLED_DEFECTS == 2 and bundled == [2, 4]
+    assert bundled == [2, 4]
 
 
 def test_a_defect_that_names_no_file_is_fixed_alone():

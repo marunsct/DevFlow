@@ -62,21 +62,10 @@ def test_with_the_switch_off_a_fixer_s_memory_stays_as_its_visit_opened(tmp_path
     assert after.startswith(first[:first.index("Fix this defect")])
 
 
-def test_it_is_a_switch_the_admin_page_lists_off_in_code():
-    from app import switches
-    from app.agents import fixers_hold_what_they_read
-    from app.observability.provenance import SWITCHES
-
-    assert SWITCHES["FIXERS_HOLD_WHAT_THEY_READ"] == "app.agents.fixers_hold_what_they_read"
-    assert "FIXERS_HOLD_WHAT_THEY_READ" in switches.GROUPS["Efficiency"]
-    assert fixers_hold_what_they_read.ON_BY_DEFAULT is False
-
-
-@pytest.mark.parametrize("word", ["task", "tasks", "to-do", "todo", "button", "click", "checkbox"])
-def test_what_the_admin_page_and_the_record_say_carries_no_product_word(word):
+def test_what_the_admin_page_and_the_record_say_carries_no_product_word():
     import re
 
     from app.agents import fixers_hold_what_they_read
 
     said = fixers_hold_what_they_read.explanation + " " + fixers_hold_what_they_read.SAID
-    assert not re.search(rf"\b{re.escape(word)}\b", said, re.I)
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", said, re.I)

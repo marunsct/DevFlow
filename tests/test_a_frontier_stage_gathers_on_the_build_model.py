@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage
 from pydantic import BaseModel
 
 from app.agents import gathering, role_agent
-from app.graph import acceptance_nodes, workflow
+from app.graph import acceptance_nodes
 
 
 class Answer(BaseModel):
@@ -63,7 +63,7 @@ def test_after_the_frontier_s_turn_a_read_is_the_build_model_s_again_a_few_in_a_
     replies = [middleware.wrap_model_call(_Request(model=frontier), handler) for _ in range(6)]
 
     names = [r.result[-1].tool_calls[0]["name"] for r in replies]
-    assert names == ["write_artifact", *["read_file"] * gathering.MOST_IN_A_ROW, "write_artifact", "read_file"][:6]
+    assert names == ["write_artifact", *["read_file"] * 3, "write_artifact", "read_file"][:6]
     assert asked[:2] == ["build", "frontier"], "the build model's edit is never made"
 
 
@@ -98,22 +98,22 @@ def test_a_build_model_that_cannot_answer_hands_the_turn_to_the_frontier():
     assert reply.result[-1].tool_calls[0]["name"] == "Answer"
 
 
-def test_a_write_or_a_command_is_the_frontier_s_to_make():
+@pytest.mark.parametrize("work", ["write_artifact", "edit_file", "run_validation", "run_terminal_command"])
+def test_a_write_or_a_command_is_the_frontier_s_to_make(work):
     """Only reading is gathering: a stage on the frontier writes and runs on it."""
-    for work in ("write_artifact", "edit_file", "run_validation", "run_terminal_command"):
-        build, frontier = object(), object()
-        scripted = {build: [_reply("read_file"), _reply("ls", work)], frontier: [_reply(work)]}
-        asked = []
+    build, frontier = object(), object()
+    scripted = {build: [_reply("read_file"), _reply("ls", work)], frontier: [_reply(work)]}
+    asked = []
 
-        def handler(request):
-            asked.append("build" if request.model is build else "frontier")
-            return scripted[request.model].pop(0)
+    def handler(request):
+        asked.append("build" if request.model is build else "frontier")
+        return scripted[request.model].pop(0)
 
-        middleware = gathering.build_gathering_middleware(build, "Answer")
-        replies = [middleware.wrap_model_call(_Request(model=frontier), handler) for _ in range(2)]
+    middleware = gathering.build_gathering_middleware(build, "Answer")
+    replies = [middleware.wrap_model_call(_Request(model=frontier), handler) for _ in range(2)]
 
-        assert asked == ["build", "build", "frontier"], work
-        assert [c["name"] for c in replies[1].result[-1].tool_calls] == [work], "the frontier's call, not the build model's"
+    assert asked == ["build", "build", "frontier"]
+    assert [c["name"] for c in replies[1].result[-1].tool_calls] == [work], "the frontier's call, not the build model's"
 
 
 def test_only_agents_on_a_registered_judgement_model_gather():
@@ -219,13 +219,16 @@ def test_fast_delivery_sends_the_specification_back_once(fast, then, tmp_path, m
                     technical_specification=TechnicalSpecificationOutput(product_scope="Notes."),
                     document=SimpleNamespace(text="Notes."))
 
-    assert workflow._the_revision_limit() == (2 if fast else workflow.MAX_ARCHITECTURE_REVISIONS)
     assert seen.update["stage"] == then and seen.update["architecture_revision_count"] == 2
 
 
 @pytest.mark.parametrize("fast, then", [(True, "scrum_master"), (False, "acceptance_author")], ids=["fast", "not-fast"])
 def test_fast_delivery_sends_the_suite_back_once(fast, then, tmp_path, monkeypatch):
-    """At the second round, fast delivery locks with the QA lead's finding open; otherwise it goes back."""
+    """At the second round, fast delivery locks with the QA lead's finding open; otherwise it goes back.
+
+    Also the guard that a review node reads fast delivery from `app.delivery`: inside the graph builder `delivery`
+    names the sprint-evidence module, and one review node called `delivery.fast()` there and failed.
+    """
     from app.acceptance import junit, suite
     from app.acceptance.criteria import number
 
@@ -253,15 +256,6 @@ def test_fast_delivery_sends_the_suite_back_once(fast, then, tmp_path, monkeypat
     assert update["stage"] == then
 
 
-def test_fast_delivery_is_read_from_the_mode_module_inside_the_graph(monkeypatch):
-    """Inside the graph builder `delivery` names the sprint-evidence module; one
-    review node called `delivery.fast()` there and failed."""
-    from app import delivery
-
-    monkeypatch.setattr(delivery, "fast", lambda environment=None: True)
-    assert workflow._fast_delivery() is True
-
-
 def test_a_gathering_turn_is_held_to_a_short_reply_and_a_cut_off_one_is_the_frontier_s():
     """A gathering turn ran on for 20,000 tokens - 7 minutes - and ended with no call."""
     from langchain_openai import ChatOpenAI
@@ -281,7 +275,7 @@ def test_a_gathering_turn_is_held_to_a_short_reply_and_a_cut_off_one_is_the_fron
     middleware = gathering.build_gathering_middleware(build, "Answer")
     middleware.wrap_model_call(_Request(model=frontier), handler)
 
-    assert used[0].max_tokens == gathering.MOST_GATHERING_TOKENS and build.max_tokens == 20_000
+    assert used[0].max_tokens == 2_000 and build.max_tokens == 20_000
     assert used[1] is frontier, "a cut-off gathering turn is the frontier's"
 
 

@@ -17,6 +17,7 @@ from app.graph import workflow
 from app.graph.workflow import (
     _findings_the_command_record_contradicts,
     _the_passing_command_it_says_fails,
+    _the_passing_suite_it_says_fails,
 )
 
 STANDING = {"npm test": True, "npm run test:e2e": False}
@@ -27,13 +28,13 @@ STALE = (
 
 
 class _Finding(SimpleNamespace):
+    """A review or one of its findings: only `model_copy` is read."""
+
     def model_copy(self, update):
         return _Finding(**{**self.__dict__, **update})
 
 
-class _Review(SimpleNamespace):
-    def model_copy(self, update):
-        return _Review(**{**self.__dict__, **update})
+_Review = _Finding
 
 
 def test_a_command_said_to_fail_whose_last_run_passed_is_named() -> None:
@@ -73,21 +74,14 @@ def test_the_finding_is_kept_and_stops_gating(monkeypatch) -> None:
     assert STALE in after.findings[0].description
 
 
-def test_a_finding_that_does_not_gate_is_not_touched(monkeypatch) -> None:
-    monkeypatch.setattr(workflow, "_where_each_command_stands", lambda root: STANDING)
-    review = _Review(findings=[_Finding(severity="minor", description=STALE)])
+@pytest.mark.parametrize("severity, record", [("minor", STANDING), ("major", {})],
+                         ids=["a finding that does not gate", "no command record"])
+def test_otherwise_the_review_stands(monkeypatch, severity, record) -> None:
+    monkeypatch.setattr(workflow, "_where_each_command_stands", lambda root: record)
+    review = _Review(findings=[_Finding(severity=severity, description=STALE)])
 
     assert _findings_the_command_record_contradicts(review, "/somewhere") is review
 
-
-def test_with_no_command_record_the_review_stands(monkeypatch) -> None:
-    monkeypatch.setattr(workflow, "_where_each_command_stands", lambda root: {})
-    review = _Review(findings=[_Finding(severity="major", description=STALE)])
-
-    assert _findings_the_command_record_contradicts(review, "/somewhere") is review
-
-
-from app.graph.workflow import _the_passing_suite_it_says_fails
 
 PASSING = {"npm test": True}
 

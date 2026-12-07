@@ -47,7 +47,7 @@ from test_graph_routing import (  # noqa: F401 - `agents` is a fixture
     responds_with,
 )
 
-BANNED = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 ADVICE = {
     "ui_ux": ["Stack the form above the list below 600px.", "Confirm each change in a status line."],
@@ -65,8 +65,7 @@ def _plan(*placed: list[str], declined: list[str] | None = None) -> SprintPlanOu
 
 
 def _no_banned_word(text: str) -> None:
-    for word in BANNED:
-        assert not re.search(rf"\b{word}\b", text.lower()), word
+    assert not BANNED.search(text), BANNED.findall(text)
 
 
 class TestAnItemFoundNotBuiltIsAGatingFinding:

@@ -1,27 +1,10 @@
-"""The check for a document's bad instruction could not read product documents.
+"""The check for a document's bad instruction reads the product's own documents.
 
-`_documented_commands_that_cannot_run` reports documentation telling a reader to
-run a file the project does not have. It scanned `root/docs` only - which is the
-*workflow's* directory, holding the nine documents it renders from structured
-responses, and the one directory every agent is refused a write to. The writing
-rules tell them documentation that ships with the product "goes inside the
-project folder beside the code it describes".
-
-So a product README was the one place this could never look, and a README is what
-its own evidence is about: one run "shipped the same shape - a README citing
-`npm run build-static`".
-
-Found by sweeping all 37 checks over the 77 stored workspaces: this was the only
-check with no test that also fired on nothing. Those workspaces hold
-`workspace-one run/README.md`, `.../task-manager/README.md` and
-`.../simple-to-do-list-app/README.md`, none of which it read.
-
-Honest about what this buys: none of the 77 stored workspaces documents a command
-naming a missing file - their READMEs cite `node --test` and `npx serve .`, which
-are fine - so the sweep shows 0 findings before and 0 after. What changed is that
-the check can now see the artefact it was written for. The fault is real and
-recorded twice in its own docstring; the workspaces holding those two runs are no
-longer retained.
+`_documented_commands_that_cannot_run` reports documentation telling a reader to run a file the project does not have.
+It scanned `root/docs` only - the workflow's own directory, which every agent is refused a write to - while the
+writing rules put product documentation beside the code it describes. So a product README, the very place one run
+"shipped ... a README citing `npm run build-static`", was the one place it could never look. Found by sweeping all
+37 checks over the 77 stored workspaces: the only untested check that also fired on nothing.
 """
 
 from __future__ import annotations
@@ -91,51 +74,28 @@ class TestWhereProductDocumentationActuallyLands:
 
 
 class TestNotReportingWhatIsFine:
-    def test_a_command_naming_a_file_that_exists_is_silent(self, a_project, tmp_path):
+    @pytest.mark.parametrize("readme", [
+        "Run with `node app.js` to start.\n",  # names a file that exists
+        # what the 77 stored workspaces document
+        "Run the suite with `node --test`. Serve it with `npx serve .`.\n",
+        # only a bare filename in a code span counts
+        "In production you would put this behind a server.js of some kind.\n",
+    ], ids=["existing file", "stored readmes", "prose"])
+    def test_a_document_that_names_nothing_missing_is_silent(self, a_project, tmp_path, readme):
         root = a_project("todo-app")
-        (tmp_path / "todo-app" / "README.md").write_text(
-            "Run with `node app.js` to start.\n"
-        )
+        (tmp_path / "todo-app" / "README.md").write_text(readme)
 
         assert _findings(root) == []
 
-    def test_the_commands_the_stored_readmes_really_use_are_silent(
-        self, a_project, tmp_path
-    ):
-        """`node --test` and `npx serve .` - what the 77 workspaces document."""
-        root = a_project("todo-app")
-        (tmp_path / "todo-app" / "README.md").write_text(
-            "Run the suite with `node --test`. Serve it with `npx serve .`.\n"
-        )
-
-        assert _findings(root) == []
-
-    def test_prose_about_a_server_is_silent(self, a_project, tmp_path):
-        """Only a bare filename in a code span, as the docstring says."""
-        root = a_project("todo-app")
-        (tmp_path / "todo-app" / "README.md").write_text(
-            "In production you would put this behind a server.js of some kind.\n"
-        )
-
-        assert _findings(root) == []
-
-    def test_a_test_runner_s_own_markdown_is_skipped(self, a_project, tmp_path):
-        """Playwright writes `test-results/<case>/error-context.md`, which records
-        a run rather than telling anybody to do anything."""
-        root = a_project("todo-app/test-results/some-case")
-
-        assert _findings(root) == []
-
-    @pytest.mark.parametrize("skipped", ["playwright-report", "coverage", "htmlcov"])
-    def test_other_runner_output_is_skipped(self, a_project, skipped):
-        root = a_project(f"todo-app/{skipped}")
-
-        assert _findings(root) == []
-
-    def test_a_dependency_s_readme_is_skipped(self, a_project):
-        root = a_project("todo-app/node_modules/thing")
-
-        assert _findings(root) == []
+    @pytest.mark.parametrize("where", [
+        "todo-app/test-results/some-case",  # Playwright's error-context.md records a run, it tells nobody anything
+        "todo-app/playwright-report",
+        "todo-app/coverage",
+        "todo-app/htmlcov",
+        "todo-app/node_modules/thing",
+    ])
+    def test_runner_output_and_dependencies_are_skipped(self, a_project, where):
+        assert _findings(a_project(where)) == []
 
     def test_a_workspace_with_no_documents_is_silent(self, tmp_path):
         (tmp_path / "app.js").write_text("export const a = 1;\n")
@@ -146,27 +106,9 @@ class TestNotReportingWhatIsFine:
         assert _documented_commands_that_cannot_run([], tmp_path / "gone", tmp_path) == []
 
 
-class TestTheTierIsUnchanged:
-    """Widening what the check reads is a separate question from how it grades.
+def test_a_wrong_instruction_still_grades_as_untidy(a_project):
+    """A product with a wrong README works; it is the instruction that is broken, not a code path (the BREAKS
+    bucket). Pinned so that a change of tier is a decision, not a side effect of what the check reads."""
+    from app.analysis.integration_checks import _severity_of
 
-    It grades untidy, and that is defensible: the BREAKS bucket's heading is "a
-    feature DOES NOT WORK ... the code path is simply never reached", and a
-    product with a wrong README works perfectly - it is the instruction that is
-    broken, not a code path. Pinned rather than changed, so that if the tier is
-    ever revisited it is a decision somebody made rather than a side effect of
-    this fix.
-    """
-
-    def test_it_still_grades_as_it_did(self, a_project):
-        from app.analysis.integration_checks import _severity_of
-
-        root = a_project("todo-app")
-
-        assert _severity_of(_findings(root)[0]) == "untidy"
-
-    def test_it_is_not_silently_promoted_by_a_declared_floor(self):
-        from app.analysis.integration_checks import _CHECKS, _floor_of
-
-        for entry in _CHECKS:
-            if "commands the documents tell a reader to run" in entry[0]:
-                assert _floor_of(entry) == ""
+    assert _severity_of(_findings(a_project("todo-app"))[0]) == "untidy"

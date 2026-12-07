@@ -18,8 +18,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app import ci
 from app.agents.specialists import SpecialistOutput
+from app.ci import WHERE
 from app.graph.workflow import _settle_the_fix
 from app.sprint import Defect, RemediationCycle
 
@@ -53,67 +56,6 @@ def _settle(tmp_path, acceptance: dict[str, str], *, label: str = LABEL, defect:
     return update["remediation"].defects[0]
 
 
-def test_a_fix_whose_own_test_still_fails_is_left_open(tmp_path) -> None:
-    defect = _settle(tmp_path, {"tests/acceptance/ac-3.spec.ts::AC-3 lists a new note": "failed"})
-    assert defect.status != "fixed"
-
-
-def test_the_failed_attempt_is_counted_at_once(tmp_path) -> None:
-    defect = _settle(tmp_path, {"tests/acceptance/ac-3.spec.ts::AC-3 lists a new note": "failed"})
-    assert defect.fix_attempts == 1
-
-
-def test_a_fix_whose_own_tests_pass_is_fixed(tmp_path) -> None:
-    defect = _settle(tmp_path, {
-        "tests/acceptance/ac-3.spec.ts::AC-3 lists a new note": "passed",
-        "tests/acceptance/ac-4.spec.ts::AC-4 deletes a note": "failed",
-    })
-    assert defect.status == "fixed"
-
-
-def test_a_snapshot_from_another_moment_does_not_decide(tmp_path) -> None:
-    """A stale snapshot measured some other change: it neither fails the fix nor closes it."""
-    defect = _settle(
-        tmp_path, {"tests/acceptance/ac-3.spec.ts::AC-3 lists a new note": "failed"}, label="before defect_fix_1_0",
-    )
-    assert defect.status == "open"
-
-
-def test_a_defect_naming_no_criterion_is_measured_by_the_unit_tests(tmp_path) -> None:
-    defect = _settle(
-        tmp_path, {}, defect=_defect("The note store loses the last note on save"),
-        unit={"tests/store.test.ts::keeps every note": "failed"},
-    )
-    assert defect.status != "fixed"
-
-
-# --- Initiative AO.1: the edges of the measurement -------------------------------
-
-from app.ci import WHERE  # noqa: E402
-
-
-def test_a_skipped_test_is_neither_the_fixer_s_failure_nor_its_proof(tmp_path) -> None:
-    """Only skipped tests name the criterion: the snapshot cannot say, so the fix is not closed on it."""
-    defect = _settle(tmp_path, {f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 lists a new note": "skipped"})
-    assert defect.status == "open"
-
-
-def test_a_skipped_test_beside_a_passing_one_does_not_hold_the_fix_open(tmp_path) -> None:
-    defect = _settle(tmp_path, {
-        f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 lists a new note": "passed",
-        f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 on a phone": "skipped",
-    })
-    assert defect.status == "fixed"
-
-
-def test_a_failing_test_is_still_a_failure_beside_a_skipped_one(tmp_path) -> None:
-    defect = _settle(tmp_path, {
-        f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 lists a new note": "failed",
-        f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 on a phone": "skipped",
-    })
-    assert defect.status != "fixed"
-
-
 def _about(files, description="The note store loses the last note on save"):
     # Raised from the failing unit tests about its file, which are what answer for it (LF.1443).
     return _defect(description).model_copy(update={
@@ -121,37 +63,42 @@ def _about(files, description="The note store loses the last note on save"):
         "evidence": [{"test": "keeps every note"}]})
 
 
-def test_another_file_s_failing_unit_test_does_not_hold_this_defect_open(tmp_path) -> None:
-    defect = _settle(
-        tmp_path, {}, defect=_about(["src/store.ts"]),
-        unit={f"tests/store.test.ts{WHERE}keeps every note": "passed",
-              f"tests/render.test.ts{WHERE}draws the list": "failed"},
-    )
-    assert defect.status == "fixed"
+LISTS = "tests/acceptance/ac-3.spec.ts::AC-3 lists a new note"
+AC3 = f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 lists a new note"
+ON_A_PHONE = f"tests/acceptance/ac-3.spec.ts{WHERE}AC-3 on a phone"
+STORE = f"tests/store.test.ts{WHERE}keeps every note"
+RENDER = f"tests/render.test.ts{WHERE}draws the list"
 
 
-def test_a_failing_unit_test_about_this_defect_s_file_holds_it_open(tmp_path) -> None:
-    defect = _settle(
-        tmp_path, {}, defect=_about(["src/store.ts"]),
-        unit={f"tests/store.test.ts{WHERE}keeps every note": "failed"},
-    )
-    assert defect.status != "fixed"
+@pytest.mark.parametrize(("acceptance", "unit", "defect", "label", "status"), [
+    pytest.param({LISTS: "failed"}, None, None, LABEL, "open", id="its own test still fails"),
+    pytest.param({LISTS: "passed", "tests/acceptance/ac-4.spec.ts::AC-4 deletes a note": "failed"}, None, None, LABEL,
+                 "fixed", id="its own tests pass"),
+    # A stale snapshot measured some other change: it neither fails the fix nor closes it.
+    pytest.param({LISTS: "failed"}, None, None, "before defect_fix_1_0", "open", id="a snapshot of another moment"),
+    pytest.param({}, {"tests/store.test.ts::keeps every note": "failed"},
+                 _defect("The note store loses the last note on save"), LABEL, "open",
+                 id="naming no criterion it is measured by the unit tests"),
+    # Only skipped tests name the criterion: the snapshot cannot say, so the fix is not closed on it.
+    pytest.param({AC3: "skipped"}, None, None, LABEL, "open", id="a skipped test is neither failure nor proof"),
+    pytest.param({AC3: "passed", ON_A_PHONE: "skipped"}, None, None, LABEL, "fixed",
+                 id="a skipped test beside a passing one does not hold it open"),
+    pytest.param({AC3: "failed", ON_A_PHONE: "skipped"}, None, None, LABEL, "open",
+                 id="a failing test beside a skipped one still fails"),
+    pytest.param({}, {STORE: "passed", RENDER: "failed"}, _about(["src/store.ts"]), LABEL, "fixed",
+                 id="another file s failing unit test does not hold it open"),
+    pytest.param({}, {STORE: "failed"}, _about(["src/store.ts"]), LABEL, "open",
+                 id="a failing unit test about its file holds it open"),
+    pytest.param({}, {RENDER: "failed"}, _about(["src/store.ts"]), LABEL, "open",
+                 id="no unit test about its files means the snapshot cannot say"),
+    pytest.param({}, {RENDER: "failed"}, _about([]), LABEL, "open", id="naming no file every unit test measures it"),
+])
+def test_a_fix_is_closed_only_by_its_own_tests_passing_after_it(tmp_path, acceptance, unit, defect, label, status):
+    assert _settle(tmp_path, acceptance, label=label, defect=defect, unit=unit).status == status
 
 
-def test_no_unit_test_about_its_files_means_the_snapshot_cannot_say(tmp_path) -> None:
-    defect = _settle(
-        tmp_path, {}, defect=_about(["src/store.ts"]),
-        unit={f"tests/render.test.ts{WHERE}draws the list": "failed"},
-    )
-    assert defect.status == "open"
-
-
-def test_a_defect_naming_no_file_is_still_measured_by_every_unit_test(tmp_path) -> None:
-    defect = _settle(
-        tmp_path, {}, defect=_about([]),
-        unit={f"tests/render.test.ts{WHERE}draws the list": "failed"},
-    )
-    assert defect.status != "fixed"
+def test_the_failed_attempt_is_counted_at_once(tmp_path) -> None:
+    assert _settle(tmp_path, {LISTS: "failed"}).fix_attempts == 1
 
 
 def test_a_fix_whose_own_tests_still_fail_is_recorded_as_that_even_naming_no_test(tmp_path, monkeypatch) -> None:

@@ -144,3 +144,7 @@ Owner, 12-04 ~11:30 JST, "go with the recommendations" (`reports/reviews/2026-12
 - **A brief the fit check calls too large (red)** needs the user's explicit confirmation before a run starts (not a block, not a bare warning). A brief
   written as plain prose must be sized properly too.
 - Rejected: a hard per-run call/token ceiling, forcing one model slot or a session scope, reviewer-attached checks as the false-alarm fix.
+
+## 2026-12-07 - qwen4 is the new baseline
+
+Owner: "use qwen4 as the new baseline". The endpoint (:4001/olla) serves `qwen4-35b-a3b`; learning and RC runs pin `PIN_MODEL_NAME=qwen4-35b-a3b` from now on. Earlier qwen3.6 results stay as history; the rc-rc9 count restarts on qwen4 (a run on another model does not count). The new model gets its diagnosis before it is trusted for tuning.

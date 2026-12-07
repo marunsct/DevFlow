@@ -45,151 +45,43 @@ MEASURED_PAGE_HTML = """<!DOCTYPE html>
 """
 
 
-def test_an_id_no_page_declares_is_reported(tmp_path: Path) -> None:
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": MEASURED_PAGE_HTML,
-            "app/app.js": 'const form = document.getElementById("task-form");\n',
-        },
-    )
+@pytest.mark.parametrize("script, hook", [
+    ('const form = document.getElementById("task-form");\n', "task-form"),
+    ("const s = btn.dataset.status;\n", "data-status"),
+    ("const el = document.getElementById('task-list');\nconst found = el.querySelector('[data-status=\"done\"]');\n",
+     "data-status"),
+])
+def test_a_hook_the_page_does_not_declare_is_reported(tmp_path: Path, script: str, hook: str) -> None:
+    (finding,) = _findings(tmp_path, {"app/index.html": MEASURED_PAGE_HTML, "app/app.js": script})
 
-    assert any("task-form" in f for f in findings)
-
-
-def test_a_data_attribute_no_element_sets_is_reported(tmp_path: Path) -> None:
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": MEASURED_PAGE_HTML,
-            "app/app.js": "const s = btn.dataset.status;\n",
-        },
-    )
-
-    assert any("data-status" in f for f in findings)
+    assert hook in finding
 
 
-def test_an_id_the_page_declares_is_fine(tmp_path: Path) -> None:
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": MEASURED_PAGE_HTML,
-            "app/app.js": (
-                'document.getElementById("add-task-form");\n'
-                'document.getElementById("task-list");\n'
-                'document.querySelector("#filter-all");\n'
-            ),
-        },
-    )
-
-    assert findings == []
-
-
-def test_an_id_the_script_creates_is_fine(tmp_path: Path) -> None:
-    """A script that builds an element and names it does not need a page to."""
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": MEASURED_PAGE_HTML,
-            "app/app.js": (
-                'const el = document.createElement("div");\n'
-                'el.id = "toast";\n'
-                'document.getElementById("toast").textContent = "hi";\n'
-            ),
-        },
-    )
-
-    assert findings == []
-
-
-def test_a_data_attribute_the_script_sets_is_fine(tmp_path: Path) -> None:
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": MEASURED_PAGE_HTML,
-            "app/app.js": "btn.dataset.taskId = task.id;\nconst id = btn.dataset.taskId;\n",
-        },
-    )
-
-    assert findings == []
-
-
-def test_a_camel_case_dataset_name_maps_to_its_attribute(tmp_path: Path) -> None:
-    """`dataset.taskId` reads `data-task-id`; that is the platform's rule."""
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": '<div id="a" data-task-id="1"></div>',
-            "app/app.js": "const id = el.dataset.taskId;\n",
-        },
-    )
-
-    assert findings == []
-
-
-def test_a_project_with_no_html_ids_is_left_alone(tmp_path: Path) -> None:
-    """React and Vue build their DOM from templates this cannot read, and a
-    script-only page declares its own ids as it goes. Flagging either is noise.
-    """
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": '<div class="root"></div><script src="./app.js"></script>',
-            "app/app.js": 'document.getElementById("anything");\n',
-        },
-    )
-
-    assert findings == []
-
-
-def test_a_test_file_is_not_judged(tmp_path: Path) -> None:
-    """A test may name an id it is about to create in a fixture."""
-    findings = _findings(
-        tmp_path,
-        {
-            "app/index.html": MEASURED_PAGE_HTML,
-            "app/app.test.mjs": 'document.getElementById("fixture-root");\n',
-        },
-    )
-
-    assert findings == []
-
-
-def test_a_root_relative_script_src_is_resolved_against_the_project(tmp_path):
-    """`Path("proj") / "/src/main.jsx"` is `/src/main.jsx` - pathlib drops the left.
-
-    Every root-relative reference therefore resolved outside the workspace and
-    was reported missing. That is Vite's own convention for an entry point, so
-    a React or Vue product tripped a blocking finding on its first file -
-    which is what `tests/brief_medium.md` invites, naming React or Vue.js in
-    its constraints.
-    """
-    from app.analysis.integration_checks import summarise_integration
-
-    project = tmp_path / "dashboard"
-    (project / "src").mkdir(parents=True)
-    (project / "index.html").write_text(
-        '<!DOCTYPE html><div id="root"></div>'
-        '<script type="module" src="/src/main.jsx"></script>',
-        encoding="utf-8",
-    )
-    (project / "src" / "main.jsx").write_text(
-        "import { createRoot } from 'react-dom/client';\n"
-        "createRoot(document.getElementById('root')).render(null);\n",
-        encoding="utf-8",
-    )
-
-    assert "does not exist in the workspace" not in summarise_integration(str(tmp_path))
-
-
-def test_a_root_relative_reference_to_nothing_is_still_reported(tmp_path):
-    from app.analysis.integration_checks import summarise_integration
-
-    project = tmp_path / "dashboard"
-    project.mkdir()
-    (project / "index.html").write_text(
-        '<!DOCTYPE html><script type="module" src="/src/main.jsx"></script>',
-        encoding="utf-8",
-    )
-
-    assert "does not exist in the workspace" in summarise_integration(str(tmp_path))
+@pytest.mark.parametrize("files", [
+    pytest.param({"app/app.js": 'document.getElementById("add-task-form");\ndocument.getElementById("task-list");\n'
+                                'document.querySelector("#filter-all");\n'}, id="an id the page declares"),
+    # A script that builds an element and names it does not need a page to.
+    pytest.param({"app/app.js": 'const el = document.createElement("div");\nel.id = "toast";\n'
+                                'document.getElementById("toast").textContent = "hi";\n'}, id="an id the script creates"),
+    pytest.param({"app/app.js": "btn.dataset.taskId = task.id;\nconst id = btn.dataset.taskId;\n"},
+                 id="a data attribute the script sets"),
+    # `dataset.taskId` reads `data-task-id`; that is the platform's rule.
+    pytest.param({"app/index.html": '<div id="a" data-task-id="1"></div>', "app/app.js": "const id = el.dataset.taskId;\n"},
+                 id="a camel case dataset name maps to its attribute"),
+    # One run's inline editing set `setAttribute('data-field', 'title')` and read `[data-field="title"]`, and was
+    # reported as reading an attribute "which no HTML element sets", as a blocking finding against working code.
+    pytest.param({"app/app.js": "const input = document.createElement('input');\ninput.setAttribute('data-field', 'title');\n"
+                                "const found = el.querySelector('[data-field=\"title\"]');\n"},
+                 id="an attribute set with setattribute then read by selector"),
+    pytest.param({"app/app.js": "el.dataset.field = 'title';\nconst found = el.querySelector('[data-field=\"title\"]');\n"},
+                 id="a dataset write then read by selector"),
+    pytest.param({"app/app.js": "el.dataset.taskId = '1';\nconst found = el.querySelector('[data-task-id=\"1\"]');\n"},
+                 id="a camel cased dataset write matches the dashed selector"),
+    # React and Vue build their DOM from templates this cannot read, and a script-only page declares its own ids.
+    pytest.param({"app/index.html": '<div class="root"></div><script src="./app.js"></script>',
+                  "app/app.js": 'document.getElementById("anything");\n'}, id="a project with no html ids"),
+    # A test may name an id it is about to create in a fixture.
+    pytest.param({"app/app.test.mjs": 'document.getElementById("fixture-root");\n'}, id="a test file"),
+])
+def test_a_hook_the_page_or_the_script_provides_is_not_reported(tmp_path: Path, files: dict[str, str]) -> None:
+    assert _findings(tmp_path, {"app/index.html": MEASURED_PAGE_HTML, **files}) == []

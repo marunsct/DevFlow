@@ -73,34 +73,14 @@ def test_the_reviewer_no_longer_throws_the_review_away(written):
     assert finding.category in ALLOWED
 
 
-def test_other_can_never_hold_a_sprint(tmp_path):
-    """The composition that makes `other` safe."""
+@pytest.mark.parametrize("category", ["other", "code_quality", "Code Quality"])
+def test_other_and_code_quality_can_never_hold_a_sprint(tmp_path, category):
+    """`other` is safe because it cannot block. Both sides of the table are normalised, or neither: stripping only
+    the incoming value left `code_quality` as `codequality`, which matched no key, so every such finding was allowed
+    to block - silently, in the category this model reaches for most after testing and security."""
     from app.analysis.scope_attestation import categories_in_scope, out_of_scope_reason
 
     (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "product_intake.md").write_text(
-        "Build a to-do list with tests.\n", encoding="utf-8"
-    )
+    (tmp_path / "docs" / "product_intake.md").write_text("Build a to-do list with tests.\n", encoding="utf-8")
 
-    in_scope = categories_in_scope(tmp_path)
-    assert out_of_scope_reason("other", in_scope)
-
-
-def test_a_category_with_an_underscore_is_matched_against_the_table(tmp_path):
-    """Both sides normalised, or neither.
-
-    Stripping only the incoming value left `code_quality` as `codequality`,
-    which matches no key, so every such finding was treated as a category the
-    module does not know and allowed to block - silently, in exactly the
-    category this model reaches for most after testing and security.
-    """
-    from app.analysis.scope_attestation import categories_in_scope, out_of_scope_reason
-
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "product_intake.md").write_text(
-        "Build a to-do list with tests.\n", encoding="utf-8"
-    )
-
-    in_scope = categories_in_scope(tmp_path)
-    assert out_of_scope_reason("code_quality", in_scope)
-    assert out_of_scope_reason("Code Quality", in_scope)
+    assert out_of_scope_reason(category, categories_in_scope(tmp_path))

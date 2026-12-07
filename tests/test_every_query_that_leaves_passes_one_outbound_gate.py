@@ -83,16 +83,11 @@ def _searched_by_a_model(monkeypatch, query: str) -> list[str]:
 MODEL_QUERY = "LinkShelf sqlalchemy.exc.IntegrityError E1101 on ReadingList bookmark_tags 2.0.36"
 
 
-def test_a_model_s_web_search_leaves_without_the_product_s_name_or_its_nouns(run, monkeypatch):
+def test_a_model_s_web_search_leaves_without_the_product_s_words_and_is_recorded_as_sent(run, monkeypatch, tmp_path):
     asked = _searched_by_a_model(monkeypatch, MODEL_QUERY)
 
     assert asked and not PRIVATE.search(asked[0]), asked
     assert "sqlalchemy.exc.IntegrityError" in asked[0] and "E1101" in asked[0] and "2.0.36" in asked[0]
-
-
-def test_a_model_s_web_search_is_recorded_as_it_was_sent(run, monkeypatch, tmp_path):
-    asked = _searched_by_a_model(monkeypatch, MODEL_QUERY)
-
     records = _outbound(tmp_path / "data")
     assert [(r["channel"], r["sent"]) for r in records] == [("web search", asked[0])]
     assert records[0]["removed"] >= 3 and not PRIVATE.search(json.dumps(records))

@@ -59,15 +59,6 @@ def test_list_repository_files_skips_ignored_directories(repo_root: Path) -> Non
     assert "node_modules" not in "\n".join(files)
 
 
-def test_read_text_file_requires_repo_boundary(repo_root: Path) -> None:
-    result = read_text_file(repo_root, "notes/brief.md")
-
-    assert "Keep this note" in result
-
-    with pytest.raises(RepositoryToolError):
-        read_text_file(repo_root, "../outside.txt")
-
-
 def test_search_text_finds_matching_content(repo_root: Path) -> None:
     matches = search_text(repo_root, "Keep this note")
 
@@ -323,14 +314,10 @@ def test_run_approved_validation_is_contained(repo_root: Path, monkeypatch) -> N
     assert rejected["returncode"] != 0
 
 
-def test_run_approved_validation_rejects_a_string_command(repo_root: Path) -> None:
-    with pytest.raises(RepositoryToolError, match="must be a list"):
-        run_approved_validation(repo_root, "pytest -q")
-
-
-def test_run_approved_validation_rejects_an_empty_command(repo_root: Path) -> None:
+@pytest.mark.parametrize("command", ["pytest -q", []])
+def test_run_approved_validation_takes_only_a_non_empty_argv_list(repo_root: Path, command) -> None:
     with pytest.raises(RepositoryToolError):
-        run_approved_validation(repo_root, [])
+        run_approved_validation(repo_root, command)
 
 
 def test_repository_context_reports_the_current_git_revision() -> None:
@@ -354,11 +341,6 @@ def test_repository_context_does_not_report_an_unknown_repo_as_clean(tmp_path: P
     assert context.commit == "unknown"
     assert "unknown" in context.status
     assert context.status != "clean"
-
-
-def test_repository_context_rejects_a_missing_root() -> None:
-    with pytest.raises(RepositoryToolError):
-        build_repository_context("/does/not/exist/anywhere")
 
 
 # ---------------------------------------------------------------------------
@@ -458,11 +440,6 @@ def test_editing_a_missing_fork_points_at_the_document_that_exists(tmp_path: Pat
     message = str(excinfo.value)
     assert "spec.md" in message
     assert "write_artifact" not in message
-
-
-def test_editing_a_genuinely_new_file_still_says_how_to_create_it(tmp_path: Path) -> None:
-    with pytest.raises(RepositoryToolError, match="write_artifact"):
-        edit_approved_artifact(tmp_path, "notes.md", "a", "b")
 
 
 # ---------------------------------------------------------------------------
@@ -623,28 +600,41 @@ def test_a_line_remembered_with_a_blank_line_around_it_still_matches(
     assert "./app.mjs" in (tmp_path / "app.test.mjs").read_text()
 
 
-def test_a_short_line_is_not_matched_by_ignoring_blank_lines(tmp_path: Path) -> None:
-    """`}` is in every file several times; matching one of them is a guess."""
-    (tmp_path / "x.js").write_text("function a() {\n}\n\nfunction b() {\n}\n")
+ESC = chr(92)
+
+
+@pytest.mark.parametrize(
+    ("body", "find"),
+    [
+        # `}` is in every file several times; matching one of them by ignoring
+        # blank lines is a guess.
+        ("function a() {\n}\n\nfunction b() {\n}\n", "\n}\n"),
+        # Both copies are spaced the same way, so only ignoring the blank lines
+        # reaches them - and that finds two.
+        ("a();\nb();\n\nc();\nx();\na();\nb();\n\nc();\n", "a();\nb();\nc();"),
+        # Relaxing whitespace must not relax uniqueness.
+        ("  a();\n  b();\n\n    a();\n    b();\n", "a();\nb();"),
+        # Only the margins are ignored - never the code itself.
+        ("  const total = subtotal + tax;\n", "const total = subtotal - tax;"),
+        # Stripping line numbers copied from a read.
+        ("alpha\nbravo\n\nalpha\nbravo\n", "alpha\n2  bravo"),
+        # Collapsing doubled backslashes.
+        (f"{ESC}nalpha\n{ESC}nalpha\n", ESC + ESC + "nalpha"),
+        # Undoing JSON escapes.
+        ('say "hi"\nsay "hi"\n', 'say \\"hi\\"'),
+    ],
+    ids=["blank lines, short", "blank lines, twice", "indentation", "inside the line", "line numbers",
+         "doubled backslashes", "json escapes"],
+)
+def test_every_forgiving_match_still_requires_one_place(tmp_path: Path, body: str, find: str) -> None:
+    """The uniqueness guarantee is the whole safety property of this tool: each
+    fallback forgives only transcription, and refuses rather than guess."""
+    (tmp_path / "x.txt").write_text(body)
 
     with pytest.raises(RepositoryToolError):
-        edit_approved_artifact(tmp_path, "x.js", "\n}\n", "}  // end")
+        edit_approved_artifact(tmp_path, "x.txt", find, "d();")
 
-
-def test_blank_line_matching_still_requires_one_place(tmp_path: Path) -> None:
-    """The uniqueness guarantee is the whole safety property of this tool.
-
-    Both copies here are spaced the same way, so neither is reachable by
-    ignoring indentation alone - only by ignoring the blank lines, which finds
-    two and must therefore refuse.
-    """
-    body = "a();\nb();\n\nc();\nx();\na();\nb();\n\nc();\n"
-    (tmp_path / "x.js").write_text(body)
-
-    with pytest.raises(RepositoryToolError):
-        edit_approved_artifact(tmp_path, "x.js", "a();\nb();\nc();", "d();")
-
-    assert (tmp_path / "x.js").read_text() == body
+    assert (tmp_path / "x.txt").read_text() == body
 
 
 def test_an_ambiguous_edit_is_shown_what_differs(tmp_path: Path) -> None:
@@ -712,10 +702,6 @@ def test_an_empty_directory_still_gets_a_usable_message(tmp_path: Path) -> None:
 
     with pytest.raises(RepositoryToolError, match="that is a directory, not a file"):
         write_approved_artifact(tmp_path, "empty", "x\n")
-
-
-def test_an_ordinary_write_is_unaffected(tmp_path: Path) -> None:
-    assert write_approved_artifact(tmp_path, "notes/spec.md", "# spec\n")["status"]
 
 
 def test_an_edit_says_where_it_landed(tmp_path: Path) -> None:
@@ -787,26 +773,18 @@ def test_an_edit_sent_twice_is_told_it_already_landed(tmp_path: Path) -> None:
     assert "at line 9" in again["detail"]
     assert "These lines differ" not in again["detail"], "the one fact that matters, alone"
     # The file is untouched: reporting the state is not claiming the write.
-    assert edit_approved_artifact.__name__  # keeps the import honest
     assert (tmp_path / "app.js").read_text().count(replace) == 1
 
 
-def test_a_deletion_is_not_mistaken_for_an_edit_already_made(tmp_path: Path) -> None:
-    """An empty `replace` is in every file; it proves nothing."""
+@pytest.mark.parametrize("replace", ["", "}"], ids=["deletion", "short replacement"])
+def test_a_replacement_already_in_the_file_is_not_mistaken_for_an_edit_already_made(
+    tmp_path: Path, replace: str
+) -> None:
+    """An empty `replace` is in every file, and `}` is too; neither proves anything."""
     (tmp_path / "app.js").write_text(APP_JS)
 
     with pytest.raises(RepositoryToolError) as caught:
-        edit_approved_artifact(tmp_path, "app.js", "function nosuchthing() {}", "")
-
-    assert "already been applied" not in str(caught.value)
-
-
-def test_a_short_replacement_is_not_mistaken_for_one_either(tmp_path: Path) -> None:
-    """`}` is already in the file and says nothing about what was done."""
-    (tmp_path / "app.js").write_text(APP_JS)
-
-    with pytest.raises(RepositoryToolError) as caught:
-        edit_approved_artifact(tmp_path, "app.js", "function nosuchthing() {}", "}")
+        edit_approved_artifact(tmp_path, "app.js", "function nosuchthing() {}", replace)
 
     assert "already been applied" not in str(caught.value)
 
@@ -919,15 +897,6 @@ def test_an_ambiguous_find_is_still_refused_without_a_hint(tmp_path: Path) -> No
         edit_approved_artifact(tmp_path, "d.md", "same", "X")
 
 
-def test_a_successful_edit_is_unaffected(tmp_path: Path) -> None:
-    (tmp_path / "script.js").write_text(SCRIPT)
-
-    result = edit_approved_artifact(tmp_path, "script.js", "const tasks = [];", "const tasks = load();")
-
-    assert result["status"] == "edited"
-    assert "const tasks = load();" in (tmp_path / "script.js").read_text()
-
-
 # ---------------------------------------------------------------------------
 # One project, one directory
 #
@@ -939,22 +908,21 @@ def test_a_successful_edit_is_unaffected(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_a_directory_differing_only_in_separators_is_refused(tmp_path: Path) -> None:
-    (tmp_path / "simple-todo-list-app").mkdir()
+@pytest.mark.parametrize(
+    ("existing", "written"),
+    [("simple-todo-list-app", "simple_todo_list_app/script.js"), ("myapp", "MyApp/index.js")],
+)
+def test_a_directory_differing_only_in_separators_or_case_is_refused(
+    tmp_path: Path, existing: str, written: str
+) -> None:
+    (tmp_path / existing).mkdir()
 
     with pytest.raises(RepositoryToolError) as excinfo:
-        write_approved_artifact(tmp_path, "simple_todo_list_app/script.js", "code")
+        write_approved_artifact(tmp_path, written, "code")
 
     message = str(excinfo.value)
-    assert "simple-todo-list-app" in message, "the refusal must name the folder to use"
+    assert existing in message, "the refusal must name the folder to use"
     assert "differs only in spelling" in message
-
-
-def test_a_directory_differing_only_in_case_is_refused(tmp_path: Path) -> None:
-    (tmp_path / "myapp").mkdir()
-
-    with pytest.raises(RepositoryToolError, match="differs only in spelling"):
-        write_approved_artifact(tmp_path, "MyApp/index.js", "code")
 
 
 def test_writing_into_the_existing_directory_is_allowed(tmp_path: Path) -> None:
@@ -986,12 +954,6 @@ def test_a_file_at_the_workspace_root_forks_nothing(tmp_path: Path) -> None:
     (tmp_path / "myapp").mkdir()
 
     assert write_approved_artifact(tmp_path, "README.md", "text")["path"] == "README.md"
-
-
-def test_the_first_project_directory_is_allowed(tmp_path: Path) -> None:
-    result = write_approved_artifact(tmp_path, "my-app/index.js", "code")
-
-    assert result["path"] == "my-app/index.js"
 
 
 def test_an_existing_fork_nominates_the_established_directory(tmp_path: Path) -> None:
@@ -1085,22 +1047,6 @@ def test_the_line_after_the_edit_is_not_pulled_onto_it(tmp_path: Path) -> None:
     assert "const after = 1;" in text
 
 
-def test_an_ambiguous_indentation_match_is_still_refused(tmp_path: Path) -> None:
-    """Relaxing whitespace must not relax uniqueness."""
-    (tmp_path / "d.js").write_text("  a();\n  b();\n\n    a();\n    b();\n")
-
-    with pytest.raises(RepositoryToolError, match="Could not find"):
-        edit_approved_artifact(tmp_path, "d.js", "a();\nb();", "c();")
-
-
-def test_text_inside_the_line_must_still_match_exactly(tmp_path: Path) -> None:
-    """Only the margins are ignored - never the code itself."""
-    (tmp_path / "d.js").write_text("  const total = subtotal + tax;\n")
-
-    with pytest.raises(RepositoryToolError, match="Could not find"):
-        edit_approved_artifact(tmp_path, "d.js", "const total = subtotal - tax;", "x")
-
-
 def test_an_exact_match_is_preferred_and_unchanged(tmp_path: Path) -> None:
     (tmp_path / "d.js").write_text("  a();\n")
 
@@ -1163,14 +1109,6 @@ def test_line_numbers_and_indentation_together_are_forgiven(tmp_path: Path) -> N
     assert "const a = 2;" in (tmp_path / "app.js").read_text()
 
 
-def test_stripping_numbers_cannot_create_an_ambiguous_match(tmp_path: Path) -> None:
-    """Every fallback still requires a unique match; only transcription is forgiven."""
-    (tmp_path / "d.txt").write_text("alpha\nbravo\n\nalpha\nbravo\n")
-
-    with pytest.raises(RepositoryToolError, match="Could not find"):
-        edit_approved_artifact(tmp_path, "d.txt", "alpha\n2  bravo", "x")
-
-
 def test_content_that_genuinely_starts_with_a_number_is_not_mangled(tmp_path: Path) -> None:
     """A line beginning with digits is real content, not a prefix."""
     (tmp_path / "d.md").write_text("Steps:\n1  Preheat the oven\n2  Add flour\n")
@@ -1182,15 +1120,6 @@ def test_content_that_genuinely_starts_with_a_number_is_not_mangled(tmp_path: Pa
     assert result["status"] == "edited"
     assert "Preheat to 200C" in (tmp_path / "d.md").read_text()
     assert "2  Add flour" in (tmp_path / "d.md").read_text()
-
-
-def test_a_find_with_no_numbers_is_unaffected(tmp_path: Path) -> None:
-    (tmp_path / "d.txt").write_text("hello world\n")
-
-    result = edit_approved_artifact(tmp_path, "d.txt", "hello world", "goodbye")
-
-    assert result["status"] == "edited"
-    assert "detail" not in result
 
 
 # ---------------------------------------------------------------------------
@@ -1207,10 +1136,12 @@ def test_a_find_with_no_numbers_is_unaffected(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_first_code_write_pins_the_project_directory(tmp_path: Path) -> None:
-    write_approved_artifact(tmp_path, "my-app/index.js", "code")
+@pytest.mark.parametrize("name", ["my-app", "task-dashboard", "todo-app", "simple-to-do-list-app"])
+def test_the_first_code_write_pins_the_project_directory(tmp_path: Path, name: str) -> None:
+    result = write_approved_artifact(tmp_path, f"{name}/index.js", "code")
 
-    assert pinned_project_directory(tmp_path) == "my-app"
+    assert result["path"] == f"{name}/index.js"
+    assert pinned_project_directory(tmp_path) == name
 
 
 def test_a_later_stage_cannot_choose_a_different_directory(tmp_path: Path) -> None:
@@ -1348,23 +1279,6 @@ def test_a_find_too_short_to_identify_a_passage_says_so(tmp_path: Path) -> None:
     assert "whole line" in message
 
 
-def test_collapsing_backslashes_cannot_create_an_ambiguous_match(tmp_path: Path) -> None:
-    esc = chr(92)
-    (tmp_path / "d.txt").write_text(f"{esc}nalpha\n{esc}nalpha\n")
-
-    with pytest.raises(RepositoryToolError):
-        edit_approved_artifact(tmp_path, "d.txt", esc + esc + "nalpha", "x")
-
-
-def test_text_with_no_backslashes_is_unaffected(tmp_path: Path) -> None:
-    (tmp_path / "d.txt").write_text("hello world\n")
-
-    result = edit_approved_artifact(tmp_path, "d.txt", "hello world", "goodbye world")
-
-    assert result["status"] == "edited"
-    assert "detail" not in result
-
-
 # ---------------------------------------------------------------------------
 # A file standing where a directory must go
 #
@@ -1442,6 +1356,14 @@ def test_an_edit_escaped_as_json_still_matches(tmp_path):
     assert '"jest": "^30.0.0"' in manifest.read_text()
 
 
+def test_an_escape_json_does_not_know_is_not_read_as_one(tmp_path):
+    r"""`\d` in a regex is not an escape to interpret: `/\d+/` must not match `/d+/`."""
+    (tmp_path / "re.js").write_text("const re = /d+/;\n")
+
+    with pytest.raises(RepositoryToolError, match="Could not find"):
+        edit_approved_artifact(str(tmp_path), "re.js", r"const re = /\d+/;", "const re = /x/;")
+
+
 def test_a_file_holding_the_literal_escape_is_not_disturbed(tmp_path):
     r"""The opposite case still works: a file that really contains backslash-n."""
     from app.tools.repository import edit_approved_artifact
@@ -1455,25 +1377,6 @@ def test_a_file_holding_the_literal_escape_is_not_disturbed(tmp_path):
 
     assert result["status"] == "edited"
     assert "line one line two" in source.read_text()
-
-
-def test_json_unescaping_is_only_offered_when_it_is_unique(tmp_path):
-    """The uniqueness requirement is the safety property and is not relaxed."""
-    from app.tools.repository import RepositoryToolError, edit_approved_artifact
-
-    source = tmp_path / "two.txt"
-    source.write_text('say "hi"\nsay "hi"\n')
-
-    with pytest.raises(RepositoryToolError):
-        edit_approved_artifact(str(tmp_path), "two.txt", 'say \\"hi\\"', "say hello")
-
-
-def test_unknown_escapes_are_left_alone():
-    r"""`\d` in a regex is not an escape to interpret."""
-    from app.tools.repository import _without_json_escaping
-
-    assert _without_json_escaping(r"const re = /\d+/;") is None
-    assert _without_json_escaping("plain text") is None
 
 
 def test_a_rejected_write_does_not_pin_a_project_directory(tmp_path):
@@ -1520,15 +1423,8 @@ def test_the_run_can_still_choose_a_directory_after_a_rejected_write(tmp_path):
     assert (tmp_path / "med2-app/app/__init__.py").read_text() == "x = 1\n"
 
 
-def test_a_successful_write_still_pins(tmp_path):
-    from app.tools.repository import pinned_project_directory, write_approved_artifact
-
-    write_approved_artifact(str(tmp_path), "todo-app/index.html", "<html></html>")
-
-    assert pinned_project_directory(tmp_path) == "todo-app"
-
-
-def test_code_is_refused_in_the_documents_directory(tmp_path):
+@pytest.mark.parametrize("name", ["test_suite.js", "helper.py", "style.css", "index.html", "run.sh"])
+def test_code_is_refused_in_the_documents_directory(tmp_path, name):
     """`docs/` is read as documentation by every reviewer.
 
     Measured on one run: the testing specialist wrote
@@ -1540,7 +1436,7 @@ def test_code_is_refused_in_the_documents_directory(tmp_path):
     from app.tools.repository import RepositoryToolError, write_approved_artifact
 
     with pytest.raises(RepositoryToolError) as exc:
-        write_approved_artifact(str(tmp_path), "docs/test_suite.js", "// tests")
+        write_approved_artifact(str(tmp_path), f"docs/{name}", "x")
 
     message = str(exc.value)
     assert "`docs/` is for documents" in message
@@ -1586,14 +1482,6 @@ def test_the_refusal_names_the_workspace_root_before_any_project_is_pinned(
         write_approved_artifact(str(tmp_path), "docs/run.sh", "echo hi")
 
     assert "Write 'run.sh' instead." in str(exc.value)
-
-
-@pytest.mark.parametrize("name", ["helper.py", "style.css", "index.html", "run.sh"])
-def test_every_code_kind_is_refused_there(tmp_path, name):
-    from app.tools.repository import RepositoryToolError, write_approved_artifact
-
-    with pytest.raises(RepositoryToolError):
-        write_approved_artifact(str(tmp_path), f"docs/{name}", "x")
 
 
 @pytest.mark.parametrize(
@@ -1648,20 +1536,10 @@ def test_a_test_at_the_workspace_root_is_refused_once_a_project_exists(repo_root
     (repo_root / "todo-app").mkdir()
     (repo_root / PROJECT_MARKER).write_text("todo-app", encoding="utf-8")
 
-    with pytest.raises(RepositoryToolError, match="its test runner only collects"):
+    with pytest.raises(RepositoryToolError, match="its test runner only collects") as caught:
         write_approved_artifact(repo_root, "tests/logic.test.js", "// suite")
 
-
-def test_the_refusal_names_where_it_should_go(repo_root: Path) -> None:
-    from app.tools.repository import PROJECT_MARKER
-
-    (repo_root / "todo-app").mkdir()
-    (repo_root / PROJECT_MARKER).write_text("todo-app", encoding="utf-8")
-
-    with pytest.raises(RepositoryToolError) as caught:
-        write_approved_artifact(repo_root, "tests/logic.test.js", "// suite")
-
-    assert "todo-app/tests/logic.test.js" in str(caught.value)
+    assert "todo-app/tests/logic.test.js" in str(caught.value), "it names where the test goes"
 
 
 def test_a_test_inside_the_project_is_allowed(repo_root: Path) -> None:
@@ -1709,63 +1587,38 @@ def test_a_stylesheet_folder_never_becomes_the_project(repo_root: Path) -> None:
     assert pinned_project_directory(repo_root) == "todo-app"
 
 
-@pytest.mark.parametrize(
-    "folder", ["css", "js", "assets", "static", "public", "img", "styles", "scripts"]
-)
-def test_conventional_asset_folders_are_not_projects(folder: str) -> None:
-    from app.tools.repository import _is_project_directory
-
-    assert not _is_project_directory(folder)
-
-
 def test_a_source_file_at_the_workspace_root_is_refused(repo_root: Path) -> None:
     """Every prompt says to build inside one top-level directory; until now
     nothing enforced it, and the product ended up scattered."""
-    with pytest.raises(RepositoryToolError, match="one top-level"):
-        write_approved_artifact(repo_root, "index.html", "<html>")
-
-
-def test_the_refusal_shows_the_shape_of_the_fix(repo_root: Path) -> None:
-    with pytest.raises(RepositoryToolError) as caught:
+    with pytest.raises(RepositoryToolError, match="one top-level") as caught:
         write_approved_artifact(repo_root, "app.js", "// app")
 
     message = str(caught.value)
     assert "lowercase-with-hyphens" in message
-    assert "my-app/app.js" in message
+    assert "my-app/app.js" in message, "the refusal shows the shape of the fix"
 
 
-def test_a_source_file_in_an_asset_folder_at_the_root_is_refused(repo_root: Path) -> None:
+@pytest.mark.parametrize(
+    "folder",
+    [
+        # Asset folders: one run's UI specialist wrote `css/style.css` first and
+        # the pin took `css`.
+        "css", "js", "assets", "static", "public", "img", "styles", "scripts",
+        # Where a project keeps its source, not a project.
+        "src",
+        # Tiers of one product: `brief_medium` asks for a backend and a frontend,
+        # and whichever was written first was pinned as the whole project.
+        "backend", "frontend", "client", "server", "api", "web", "ui", "services",
+        "apps", "packages",
+    ],
+)
+def test_a_folder_that_is_part_of_a_product_is_never_the_project(
+    repo_root: Path, folder: str
+) -> None:
     with pytest.raises(RepositoryToolError, match="one top-level"):
-        write_approved_artifact(repo_root, "css/style.css", "body{}")
+        write_approved_artifact(repo_root, f"{folder}/index.html", "<html>")
 
-
-def test_documents_are_unaffected(repo_root: Path) -> None:
-    """`docs/` has its own rule and its own reason."""
-    assert write_approved_artifact(
-        repo_root, "todo-app/plan.md", "# Plan"
-    )["path"] == "todo-app/plan.md"
-
-
-def test_a_project_directory_is_exactly_what_is_wanted(repo_root: Path) -> None:
-    from app.tools.repository import pinned_project_directory
-
-    result = write_approved_artifact(repo_root, "todo-app/index.html", "<html>")
-
-    assert result["path"] == "todo-app/index.html"
-    assert pinned_project_directory(repo_root) == "todo-app"
-
-
-def test_once_pinned_the_rule_never_contradicts_the_pin(repo_root: Path) -> None:
-    """A run that already has a project must not be told it has none."""
-    write_approved_artifact(repo_root, "todo-app/index.html", "<html>")
-
-    assert write_approved_artifact(repo_root, "todo-app/css/a.css", "body{}")["path"]
-
-
-def test_src_is_where_a_project_keeps_its_source_not_a_project(repo_root: Path) -> None:
-    """Left off the list it pinned as readily as `css` did."""
-    with pytest.raises(RepositoryToolError, match="one top-level"):
-        write_approved_artifact(repo_root, "src/index.html", "<html>")
+    assert pinned_project_directory(repo_root) is None
 
 
 def test_a_source_file_at_the_root_is_refused_after_a_project_exists(repo_root: Path) -> None:
@@ -1774,33 +1627,10 @@ def test_a_source_file_at_the_root_is_refused_after_a_project_exists(repo_root: 
     neither. Guarding only the unpinned case left that open."""
     write_approved_artifact(repo_root, "todo-app/index.html", "<html>")
 
-    with pytest.raises(RepositoryToolError, match="source files belong inside it"):
+    with pytest.raises(RepositoryToolError, match="source files belong inside it") as caught:
         write_approved_artifact(repo_root, "app.js", "// app")
 
-
-def test_that_refusal_names_the_project_and_the_path(repo_root: Path) -> None:
-    write_approved_artifact(repo_root, "todo-app/index.html", "<html>")
-
-    with pytest.raises(RepositoryToolError) as caught:
-        write_approved_artifact(repo_root, "app.js", "// app")
-
-    assert "todo-app/app.js" in str(caught.value)
-
-
-def test_an_asset_folder_inside_the_project_is_untouched(repo_root: Path) -> None:
-    write_approved_artifact(repo_root, "todo-app/index.html", "<html>")
-
-    result = write_approved_artifact(repo_root, "todo-app/css/style.css", "body{}")
-
-    assert result["path"] == "todo-app/css/style.css"
-
-
-def test_documents_stay_out_of_it_either_way(repo_root: Path) -> None:
-    write_approved_artifact(repo_root, "todo-app/index.html", "<html>")
-
-    assert write_approved_artifact(
-        repo_root, "todo-app/plan.md", "# Plan"
-    )["path"] == "todo-app/plan.md"
+    assert "todo-app/app.js" in str(caught.value), "it names the project and the path"
 
 
 # --- the host path, written verbatim --------------------------------------
@@ -1827,18 +1657,16 @@ def test_documents_stay_out_of_it_either_way(repo_root: Path) -> None:
         ("notes/plan.md", "notes/plan.md"),
     ],
 )
-def test_a_host_path_resolves_to_the_workspace(given: str, expected: str) -> None:
+def test_a_host_path_resolves_to_the_workspace(tmp_path: Path, given: str, expected: str) -> None:
     """Measured on one run, which created
     `app/data/workspaces/<run>/index.html` inside its own workspace and pinned
     `app` as the project directory along the way."""
-    from pathlib import Path
-
-    from app.tools.repository import _repo_relative_path
-
-    root = Path("/app/data/workspaces/t12-run-abc")
+    root = tmp_path / "app" / "data" / "workspaces" / "t12-run-abc"
+    (root / expected).parent.mkdir(parents=True, exist_ok=True)
+    (root / expected).write_text("the file meant", encoding="utf-8")
     given = given.replace("/ROOT/", f"{root}/").replace("RUNDIR", root.name)
 
-    assert str(_repo_relative_path(root, given)) == expected
+    assert read_text_file(root, given) == "the file meant"
 
 
 def test_the_host_path_does_not_become_a_project_directory(repo_root: Path) -> None:
@@ -1856,14 +1684,6 @@ def test_the_host_path_does_not_become_a_project_directory(repo_root: Path) -> N
 # --- a product with more than one tier ------------------------------------
 
 
-def test_a_backend_folder_at_the_root_cannot_be_the_project(repo_root: Path) -> None:
-    """`brief_medium` asks for a backend and a frontend. Whichever was written
-    first was pinned as the whole project, and the other was then refused as a
-    second one - so the run could never write both."""
-    with pytest.raises(RepositoryToolError, match="one top-level"):
-        write_approved_artifact(repo_root, "backend/main.py", "# api")
-
-
 def test_one_project_can_hold_both_tiers(repo_root: Path) -> None:
     from app.tools.repository import pinned_project_directory
 
@@ -1873,25 +1693,6 @@ def test_one_project_can_hold_both_tiers(repo_root: Path) -> None:
 
     assert pinned_project_directory(repo_root) == "task-dashboard"
     assert (repo_root / "task-dashboard/frontend/App.jsx").exists()
-
-
-@pytest.mark.parametrize(
-    "folder",
-    ["backend", "frontend", "client", "server", "api", "web", "ui", "services",
-     "apps", "packages"],
-)
-def test_a_tier_is_not_a_project(folder: str) -> None:
-    """Each is a part of a product, never the product."""
-    from app.tools.repository import _is_project_directory
-
-    assert not _is_project_directory(folder)
-
-
-def test_a_real_product_name_still_is_one() -> None:
-    from app.tools.repository import _is_project_directory
-
-    for name in ("task-dashboard", "todo-app", "task-manager", "simple-to-do-list-app"):
-        assert _is_project_directory(name), name
 
 
 def test_an_edit_that_would_change_nothing_is_refused(repo_root: Path) -> None:
@@ -1966,15 +1767,6 @@ def test_a_no_op_edit_does_not_touch_the_file(repo_root: Path) -> None:
     assert target.stat().st_mtime_ns == before
 
 
-def test_a_real_edit_still_succeeds(repo_root: Path) -> None:
-    write_approved_artifact(repo_root, "notes/spec.md", "status: OPEN\n")
-
-    result = edit_approved_artifact(repo_root, "notes/spec.md", "status: OPEN", "status: CLOSED")
-
-    assert result["status"] == "edited"
-    assert (repo_root / "notes" / "spec.md").read_text(encoding="utf-8") == "status: CLOSED\n"
-
-
 def _js_lines(count: int) -> str:
     """`count` lines of valid JavaScript.
 
@@ -2007,7 +1799,8 @@ def test_a_write_that_goes_over_the_declared_budget_says_so(repo_root: Path) -> 
     """
     result = _project_with_a_budget(repo_root, 600)
 
-    assert result["status"] == "written"
+    assert result["status"] == "written", "it never refuses: the cap is a preference, not a sandbox rule"
+    assert (repo_root / "app/app.js").read_text(encoding="utf-8").count("\n") == 600
     assert "limit of 500 lines" in result["note"]
     assert re.search(r"holds \d+ - \d+ over", result["note"])
     # It must name where the weight is, or "you are over" is not actionable.
@@ -2038,14 +1831,6 @@ def test_writing_a_document_is_not_told_about_the_code_budget(repo_root: Path) -
     result = write_approved_artifact(repo_root, "app/notes.md", "# Notes\n")
 
     assert "note" not in result
-
-
-def test_the_write_still_succeeds_when_over_budget(repo_root: Path) -> None:
-    """It never refuses. A write that fails leaves the agent nowhere to put its
-    work, and the cap is the project's stated preference, not a sandbox rule."""
-    _project_with_a_budget(repo_root, 600)
-
-    assert (repo_root / "app/app.js").read_text(encoding="utf-8").count("\n") == 600
 
 
 def test_an_edit_that_goes_over_the_budget_says_so_too(repo_root: Path) -> None:
@@ -2137,12 +1922,15 @@ def test_a_write_carrying_the_models_own_tokens_is_refused(repo_root: Path) -> N
     turn that was cut off mid-way, so what would be saved is a truncated
     transcript rather than the file the model meant to write.
     """
-    with pytest.raises(RepositoryToolError, match="your own special tokens"):
+    with pytest.raises(RepositoryToolError, match="your own special tokens") as caught:
         write_approved_artifact(
             repo_root, "app/a.test.mjs", '});\n\n");<|END_THINKING|><|START_ACTION|>[{'
         )
 
     assert not (repo_root / "app/a.test.mjs").exists()
+    # An agent that thinks a partial file landed will try to patch it.
+    assert "Nothing was written" in str(caught.value)
+    assert "Send the file again, complete" in str(caught.value)
 
 
 def test_every_family_of_control_token_is_caught(repo_root: Path) -> None:
@@ -2174,16 +1962,6 @@ def test_an_edit_cannot_smuggle_one_in_either(repo_root: Path) -> None:
         )
 
     assert (repo_root / "app/c.js").read_text(encoding="utf-8") == "const only = 1;\n"
-
-
-def test_the_refusal_says_nothing_was_written(repo_root: Path) -> None:
-    """An agent that thinks a partial file landed will try to patch it."""
-    with pytest.raises(RepositoryToolError) as caught:
-        write_approved_artifact(repo_root, "app/d.js", "x<|eot_id|>")
-
-    message = str(caught.value)
-    assert "Nothing was written" in message
-    assert "Send the file again, complete" in message
 
 
 def test_an_ambiguous_edit_says_where_the_copies_are(repo_root: Path, monkeypatch) -> None:

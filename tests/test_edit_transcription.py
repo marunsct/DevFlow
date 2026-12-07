@@ -24,8 +24,8 @@ import pytest
 from app.tools.repository import (
     RepositoryToolError,
     _only_the_whitespace_differs,
-    _transcription_repairs,
     edit_approved_artifact,
+    replace_approved_lines,
 )
 
 
@@ -65,16 +65,6 @@ def test_line_numbers_and_escaping_together_are_repaired(workspace):
     )
 
     assert result.get("status") == "edited"
-
-
-def test_the_repairs_are_composed_not_merely_listed():
-    candidates = [c for c, _ in _transcription_repairs("a\\\\nb")]
-    assert "a\\nb" in candidates, "the single collapse must still be offered"
-    assert "a\nb" in candidates, "the composed collapse-then-decode must be offered"
-
-
-def test_a_repair_never_invents_a_candidate_for_clean_text():
-    assert _transcription_repairs("def add(a, b):") == []
 
 
 def test_a_whitespace_only_difference_is_described_in_words(workspace):
@@ -154,23 +144,24 @@ def test_exactness_is_unchanged_by_the_repairs(workspace):
 # gutter, tells the model to copy from there, and then rejects what it copied.
 # ---------------------------------------------------------------------------
 
-from app.tools.repository import _READ_LINE_NUMBER, _without_read_line_numbers
-
-
 @pytest.mark.parametrize(
-    "line,expected",
+    "gutter",
     [
-        ("  21  content", "content"),          # deepagents read_file
-        ("   21 | content", "content"),        # this module's _closest_passage
-        (">   21 | content", "content"),       # ditto, nearest-line marker
-        ("21: content", "content"),            # the filesystem tool's documented shape
-        ("21\tcontent", "content"),
+        "    1  ",   # deepagents read_file
+        "     1 | ",  # this module's _closest_passage
+        ">    1 | ",  # ditto, nearest-line marker
+        "1: ",        # the filesystem tool's documented shape
+        "1\t",
     ],
 )
-def test_every_line_number_gutter_this_harness_emits_is_stripped(line, expected):
-    found = _READ_LINE_NUMBER.match(line)
-    assert found, f"{line!r} is a gutter this harness produces and is not recognised"
-    assert line[found.end():] == expected
+def test_every_line_number_gutter_this_harness_emits_is_taken_off(workspace, gutter):
+    target = workspace / "p" / "gutter.js"
+    target.write_text("const first = 1;\nconst second = 2;\n", encoding="utf-8")
+
+    result = edit_approved_artifact(workspace, "p/gutter.js", f"{gutter}const first = 1;", "const first = 9;")
+
+    assert result.get("status") == "edited"
+    assert target.read_text(encoding="utf-8") == "const first = 9;\nconst second = 2;\n"
 
 
 def test_a_passage_copied_out_of_our_own_error_message_is_repaired(workspace):
@@ -190,11 +181,6 @@ def test_a_passage_copied_out_of_our_own_error_message_is_repaired(workspace):
     assert target.read_text(encoding="utf-8").strip() == "replaced"
 
 
-def test_ordinary_code_is_not_mistaken_for_a_gutter():
-    assert _without_read_line_numbers("x = 1") is None
-    assert _without_read_line_numbers("return a + b") is None
-
-
 # ---------------------------------------------------------------------------
 # The structural answer: a line range has nothing to transcribe.
 #
@@ -205,9 +191,6 @@ def test_ordinary_code_is_not_mistaken_for_a_gutter():
 # model is not editing blind; byte-exact reproduction is simply the hard part,
 # and it is a requirement `edit_artifact` invented rather than one the task has.
 # ---------------------------------------------------------------------------
-
-from app.tools.repository import replace_approved_lines
-
 
 def test_a_line_range_needs_no_transcription(workspace):
     target = workspace / "p" / "g.py"
@@ -221,24 +204,22 @@ def test_a_line_range_needs_no_transcription(workspace):
     )
 
 
-def test_replacing_a_range_spanning_several_lines(workspace):
-    target = workspace / "p" / "h.go"
-    target.write_text("package main\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n", encoding="utf-8")
+@pytest.mark.parametrize(
+    "body,start,end,replacement,after",
+    [
+        ("package main\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n", 3, 5,
+         "func Add(a, b int) int { return a - b }", "package main\n\nfunc Add(a, b int) int { return a - b }\n"),
+        ("a = 1\nb = 2\nc = 3\n", 2, 2, "", "a = 1\nc = 3\n"),  # an empty replacement deletes the range
+        ("one\ntwo\n", 2, 99, "TWO", "one\nTWO\n"),  # a range past the end is clamped, not refused
+    ],
+)
+def test_a_range_of_lines_is_replaced_whole(workspace, body, start, end, replacement, after):
+    target = workspace / "p" / "range.txt"
+    target.write_text(body, encoding="utf-8")
 
-    replace_approved_lines(workspace, "p/h.go", 3, 5, "func Add(a, b int) int { return a - b }")
+    replace_approved_lines(workspace, "p/range.txt", start, end, replacement)
 
-    assert target.read_text(encoding="utf-8") == (
-        "package main\n\nfunc Add(a, b int) int { return a - b }\n"
-    )
-
-
-def test_an_empty_replacement_deletes_the_range(workspace):
-    target = workspace / "p" / "i.rb"
-    target.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
-
-    replace_approved_lines(workspace, "p/i.rb", 2, 2, "")
-
-    assert target.read_text(encoding="utf-8") == "a = 1\nc = 3\n"
+    assert target.read_text(encoding="utf-8") == after
 
 
 def test_a_stale_line_number_is_refused_rather_than_applied(workspace):
@@ -264,15 +245,6 @@ def test_the_expectation_ignores_whitespace(workspace):
     assert result["status"] == "edited"
 
 
-def test_a_range_past_the_end_is_clamped_not_refused(workspace):
-    target = workspace / "p" / "l.md"
-    target.write_text("one\ntwo\n", encoding="utf-8")
-
-    replace_approved_lines(workspace, "p/l.md", 2, 99, "TWO")
-
-    assert target.read_text(encoding="utf-8") == "one\nTWO\n"
-
-
 def test_a_start_past_the_end_is_refused_with_the_line_count(workspace):
     target = workspace / "p" / "m.md"
     target.write_text("one\ntwo\n", encoding="utf-8")
@@ -281,15 +253,6 @@ def test_a_start_past_the_end_is_refused_with_the_line_count(workspace):
         replace_approved_lines(workspace, "p/m.md", 9, 9, "x")
 
     assert "2 lines" in str(caught.value)
-
-
-def test_the_file_keeps_its_trailing_newline(workspace):
-    target = workspace / "p" / "n.txt"
-    target.write_text("one\ntwo\n", encoding="utf-8")
-
-    replace_approved_lines(workspace, "p/n.txt", 2, 2, "TWO")
-
-    assert target.read_text(encoding="utf-8").endswith("\n")
 
 
 @pytest.mark.parametrize(

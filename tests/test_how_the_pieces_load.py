@@ -34,28 +34,17 @@ def _stack(**kwargs) -> SimpleNamespace:
     return SimpleNamespace(**base)
 
 
-def test_a_javascript_stack_is_told_the_choice_is_shared():
+def test_a_javascript_stack_is_told_the_choice_is_shared_both_ways_that_work_and_why_tests_miss_it():
+    """Neither combination is prescribed - a stage may pick either, and one run did. Both mixtures throw on page load
+    while the suite stays green. The stack's own lines stay as they were."""
     note = describe_stack(_stack())
 
     assert "one choice, not three" in note
     assert "The page, the application file and the tests must share it" in note
-
-
-def test_both_working_combinations_are_named():
-    """Neither is prescribed - a stage may pick either, and one run did."""
-    note = describe_stack(_stack())
-
-    assert 'script type="module"' in note
-    assert "module.exports" in note
-    assert "`require` it" in note
-
-
-def test_it_says_why_the_tests_will_not_catch_it():
-    """Both mixtures throw on page load while the suite stays green."""
-    note = describe_stack(_stack())
-
-    assert "the tests still pass" in note
-    assert "never open the page" in note
+    assert 'script type="module"' in note and "module.exports" in note and "`require` it" in note
+    assert "the tests still pass" in note and "never open the page" in note
+    assert "- Language: JavaScript" in note and "- Testing framework: node --test" in note
+    assert "Build on exactly this" in note
 
 
 @pytest.mark.parametrize("language", ["TypeScript", "javascript", "JavaScript (ES6+)"])
@@ -70,11 +59,3 @@ def test_a_language_without_this_problem_is_not_told_about_it(language: str):
 
 def test_no_stack_recorded_is_unchanged():
     assert describe_stack(None) == ""
-
-
-def test_the_existing_stack_lines_survive():
-    note = describe_stack(_stack())
-
-    assert "- Language: JavaScript" in note
-    assert "- Testing framework: node --test" in note
-    assert "Build on exactly this" in note

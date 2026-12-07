@@ -95,19 +95,18 @@ def test_a_pipe_in_a_finding_does_not_break_the_table():
     assert "\\|" in table_rows[0]
 
 
-def test_what_was_reviewed_is_recorded():
-    document = render_milestone_review(_Review(), "x")
-
-    assert "Documentation reviewed: yes" in document
-    assert "Tests reviewed: no" in document
-
-
-def test_the_reviewer_is_not_told_to_write_a_document():
+@pytest.mark.parametrize("reviewer", ["architecture_reviewer", "milestone_reviewer"])
+def test_a_reviewer_is_told_to_return_its_decision_not_write_or_print_it(reviewer):
     """It wrote the findings into the artifact and returned an empty schema."""
-    from app.agents.milestone_reviewer import _SYSTEM_PROMPT
+    import importlib
 
-    assert "write_artifact" not in _SYSTEM_PROMPT
-    assert "Do not write a review document" in _SYSTEM_PROMPT
+    prompt = importlib.import_module(f"app.agents.{reviewer}")._SYSTEM_PROMPT
+    flat = " ".join(prompt.split())
+
+    assert "write_artifact" not in prompt
+    assert "Do not write a review document" in flat
+    assert "You have no write tool and need none" in flat
+    assert "a response written into the conversation is not returned" in flat
 
 
 class _ArchFinding:
@@ -150,40 +149,12 @@ def test_the_architecture_review_document_carries_its_findings():
     assert "## Status: changes_required" in document
 
 
-def test_the_architecture_table_column_is_evidence_not_category():
-    """Its findings carry `evidence`; a milestone finding carries `category`."""
-    from app.agents.review_document import render_architecture_review
-
-    document = render_architecture_review(
-        _ArchReview(findings=[_ArchFinding("major", "d", "ADR-03", "r")])
-    )
-
-    assert "| Severity | Evidence | Description | Required remediation |" in document
-
-
 def test_an_architecture_review_with_no_findings_says_so():
     from app.agents.review_document import render_architecture_review
 
     document = render_architecture_review(_ArchReview(status="changes_required"))
 
     assert "states no change" in document
-
-
-def test_the_architecture_reviewer_is_not_told_to_write_a_document():
-    from app.agents.architecture_reviewer import _SYSTEM_PROMPT
-
-    assert "docs/architecture_review.md`. Use that path verbatim" not in _SYSTEM_PROMPT
-    assert "Do not write a review document" in _SYSTEM_PROMPT
-
-
-def test_both_reviewers_are_told_to_return_rather_than_print():
-    from app.agents.architecture_reviewer import _SYSTEM_PROMPT as arch
-    from app.agents.milestone_reviewer import _SYSTEM_PROMPT as milestone
-
-    for prompt in (arch, milestone):
-        flat = " ".join(prompt.split())
-        assert "You have no write tool and need none" in flat
-        assert "a response written into the conversation is not returned" in flat
 
 
 def test_a_role_that_can_write_still_gets_its_tools(tmp_path, monkeypatch):

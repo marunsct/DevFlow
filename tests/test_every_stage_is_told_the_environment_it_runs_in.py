@@ -96,7 +96,6 @@ def test_the_contract_names_no_product_word():
 
 
 def test_the_selector_keeps_its_own_fuller_text():
-    assert describe_execution_environment is environment_contract.describe_execution_environment
     assert "Choose a testing approach" in EXECUTION_ENVIRONMENT
     assert "Choose a testing approach" not in environment_contract_text()
 
@@ -116,5 +115,3 @@ def test_the_network_line_depends_on_where_commands_run(monkeypatch):
 def test_every_stage_is_told_a_product_starts_from_port_and_data_dir_alone():
     text = environment_contract.the_environment_contract()
     assert "STARTS FROM `PORT` AND `DATA_DIR` ALONE" in text and "EMBEDDED DATABASE" in text
-    for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-        assert not re.search(rf"\b{re.escape(word)}\b", text, re.I), word

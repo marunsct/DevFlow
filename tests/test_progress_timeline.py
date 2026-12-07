@@ -149,42 +149,20 @@ def test_an_event_with_no_stage_is_ignored():
     assert _derive_stages([_event(None), _event("")], None) == []
 
 
-def test_narration_comes_only_from_a_stage_change():
+def test_narration_comes_only_from_a_stage_change_and_is_kept_once_it_arrives():
     """Other events carry tool payloads, which are not a description of the step."""
     events = [
         _event("test_round_0", "tool_call", _at(0), message="read_file: {...}"),
-        _event("awaiting_approval:test_round_0", "stage_change", _at(1),
-               message="Auto-approving: test_round_0"),
-    ]
-
-    assert _derive_stages(events, None)[0]["meaning"] == "Auto-approving: test_round_0"
-
-
-def test_a_stage_with_no_narration_yet_is_still_valid():
-    """`RunStage.meaning` is a string. Returning None for a stage whose first
-    event is a tool call failed validation for every such stage and took the
-    run-detail endpoint down with a 500."""
-    from app.server.models import RunStage
-
-    stages = _derive_stages([_event("product_manager", "tool_call", _at(0))], None)
-
-    assert stages[0]["meaning"] == ""
-    RunStage(**stages[0])  # must not raise
-
-
-def test_narration_arriving_later_is_kept():
-    events = [
-        _event("test_round_0", "tool_call", _at(0)),
-        _event("awaiting_approval:test_round_0", "stage_change", _at(1),
-               message="Auto-approving: test_round_0"),
+        _event("awaiting_approval:test_round_0", "stage_change", _at(1), message="Auto-approving: test_round_0"),
         _event("test_round_0", "tool_call", _at(2)),
     ]
 
     assert _derive_stages(events, None)[0]["meaning"] == "Auto-approving: test_round_0"
 
 
-def test_every_derived_stage_validates():
-    """The endpoint builds RunStage from each of these; one bad row is a 500."""
+def test_every_derived_stage_validates_one_with_no_narration_yet_included():
+    """The endpoint builds RunStage from each row; one bad row is a 500. `RunStage.meaning` is a string, and returning
+    None for a stage whose first event is a tool call took the run-detail endpoint down."""
     from app.server.models import RunStage
 
     events = [
@@ -193,9 +171,10 @@ def test_every_derived_stage_validates():
         _event("awaiting_approval:test_round_0", "approval_auto", _at(20)),
         _event("test_round_0", "tool_result", _at(30)),
     ]
+    stages = _derive_stages(events, None)
 
-    for row in _derive_stages(events, None):
-        RunStage(**row)
+    assert stages[0]["meaning"] == ""
+    assert [RunStage(**row).name for row in stages] == ["product_manager", "technical_lead", "test_round_0"]
 
 
 # --- what the run is doing now --------------------------------------------
@@ -205,43 +184,20 @@ def _record(status="running", stage=""):
     return SimpleNamespace(status=status, current_stage=stage, run_id="run-x")
 
 
-def test_a_running_run_reports_the_stage_it_is_actually_in():
-    """`current_stage` is written by the runner's gate loop, and that loop only
-    turns when the graph pauses. Measured on one run: ten minutes of steady
-    work, a model call every thirty seconds, and a blank stage on screen."""
+@pytest.mark.parametrize("record, events, shown", [
+    # `current_stage` is written only when the graph pauses: measured on one run, ten minutes of steady work and a
+    # blank stage on screen.
+    (_record(stage=""), [("product_manager", 0), ("principal_architect", 30)], "principal_architect"),
+    (_record(stage="product_manager"), [("product_manager", 0), ("technical_lead", 30)], "technical_lead"),
+    # A finished run's last event is the ending; the record is the authority on how it ended.
+    (_record("completed", "complete"), [("milestone_review", 0)], "complete"),
+    (_record("failed", "failed"), [("milestone_review", 0)], "failed"),
+    (_record(stage="product_manager"), [], "product_manager"),
+    (_record(stage=""), [], ""),
+], ids=["running-blank-record", "running-stale-record", "completed", "failed", "no-events", "nothing-at-all"])
+def test_the_stage_shown_is_the_one_the_run_is_in(record, events, shown):
     from app.server.runs import _stage_in_flight
 
-    stages = _derive_stages([
-        _event("product_manager", at=_at(0)),
-        _event("principal_architect", at=_at(30)),
-    ], None)
+    stages = _derive_stages([_event(name, at=_at(second)) for name, second in events], None)
 
-    assert _stage_in_flight(_record(stage=""), stages) == "principal_architect"
-
-
-def test_a_stale_record_does_not_win_over_the_events():
-    from app.server.runs import _stage_in_flight
-
-    stages = _derive_stages([
-        _event("product_manager", at=_at(0)),
-        _event("technical_lead", at=_at(30)),
-    ], None)
-
-    assert _stage_in_flight(_record(stage="product_manager"), stages) == "technical_lead"
-
-
-def test_a_finished_run_reports_what_the_record_says():
-    """Its last event is the ending; the record is the authority on how it ended."""
-    from app.server.runs import _stage_in_flight
-
-    stages = _derive_stages([_event("milestone_review", at=_at(0))], None)
-
-    assert _stage_in_flight(_record("completed", "complete"), stages) == "complete"
-    assert _stage_in_flight(_record("failed", "failed"), stages) == "failed"
-
-
-def test_a_run_with_no_events_yet_falls_back_to_the_record():
-    from app.server.runs import _stage_in_flight
-
-    assert _stage_in_flight(_record(stage="product_manager"), []) == "product_manager"
-    assert _stage_in_flight(_record(stage=""), []) == ""
+    assert _stage_in_flight(record, stages) == shown

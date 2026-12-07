@@ -35,8 +35,7 @@ def _defined_twice(source: str) -> list[str]:
             # An overload stub, or a property setter, shares its name on purpose.
             and not any(
                 (isinstance(d, ast.Name) and d.id == "overload")
-                or (isinstance(d, ast.Attribute) and d.attr in {"setter", "deleter", "overload"})
-                or (isinstance(d, ast.Attribute) and d.attr == "register")
+                or (isinstance(d, ast.Attribute) and d.attr in {"setter", "deleter", "overload", "register"})
                 for d in node.decorator_list
             )
         )
@@ -44,34 +43,19 @@ def _defined_twice(source: str) -> list[str]:
     return twice
 
 
-@pytest.mark.parametrize(
-    "path",
-    sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").rglob("*.py")]),
-    ids=lambda p: str(p.relative_to(ROOT)),
-)
-def test_no_function_is_defined_twice(path: Path) -> None:
-    twice = _defined_twice(path.read_text(encoding="utf-8"))
+def test_no_function_is_defined_twice() -> None:
+    found = {}
+    for path in sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").rglob("*.py")]):
+        if twice := _defined_twice(path.read_text(encoding="utf-8")):
+            found[str(path.relative_to(ROOT))] = twice
 
-    assert not twice, f"{path.relative_to(ROOT)} defines these twice: {twice}"
+    assert found == {}
 
 
-def test_the_check_finds_a_hidden_test() -> None:
-    source = "def test_a():\n    assert 1\n\n\ndef test_a():\n    assert 2\n"
-
-    assert _defined_twice(source) == ["test_a"]
-
-
-def test_the_check_finds_one_inside_a_class() -> None:
-    source = "class T:\n    def test_a(self): ...\n    def test_a(self): ...\n"
-
-    assert _defined_twice(source) == ["test_a"]
-
-
-def test_a_property_setter_is_not_a_duplicate() -> None:
-    source = (
-        "class T:\n"
-        "    @property\n    def x(self): ...\n"
-        "    @x.setter\n    def x(self, v): ...\n"
-    )
-
-    assert _defined_twice(source) == []
+@pytest.mark.parametrize("source, twice", [
+    ("def test_a():\n    assert 1\n\n\ndef test_a():\n    assert 2\n", ["test_a"]),
+    ("class T:\n    def test_a(self): ...\n    def test_a(self): ...\n", ["test_a"]),
+    ("class T:\n    @property\n    def x(self): ...\n    @x.setter\n    def x(self, v): ...\n", []),
+], ids=["in-a-module", "inside-a-class", "a-property-setter-is-not-one"])
+def test_the_check_finds_a_hidden_definition(source, twice) -> None:
+    assert _defined_twice(source) == twice

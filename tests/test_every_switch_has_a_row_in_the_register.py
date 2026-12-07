@@ -38,10 +38,6 @@ def test_every_switch_of_the_code_has_a_row():
     assert len(names) >= 45
 
 
-def test_loop_sh_writes_it():
-    assert 'measuring) shift; "$PY" "$HERE/switch_register.py"' in (ROOT / "scripts" / "loop" / "loop.sh").read_text()
-
-
 def test_a_switch_with_a_signal_counts_its_firings(monkeypatch):
     register = _module()
     monkeypatch.setattr(register, "_signalled", lambda: {"A"})

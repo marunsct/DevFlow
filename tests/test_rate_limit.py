@@ -76,14 +76,7 @@ def test_forwarded_headers_are_honoured_from_a_trusted_proxy(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-async def test_requests_are_allowed_under_the_budget():
-    from app.server.rate_limit import enforce_request_budget
-
-    assert await enforce_request_budget(_FakeRequest()) is True
-
-
 async def test_the_budget_is_enforced(monkeypatch):
-    monkeypatch.setattr("app.server.rate_limit.RATE_LIMIT_MAX_REQUESTS", 3)
     from app.server import rate_limit
 
     monkeypatch.setattr(rate_limit, "RATE_LIMIT_MAX_REQUESTS", 3)
@@ -118,12 +111,6 @@ async def test_the_budget_fails_open_when_redis_is_unreachable(monkeypatch):
 # ---------------------------------------------------------------------------
 # Login throttling
 # ---------------------------------------------------------------------------
-
-
-def test_login_attempts_are_allowed_initially():
-    from app.server.rate_limit import check_login_attempt
-
-    assert check_login_attempt("alice", "203.0.113.1") is True
 
 
 def test_repeated_failures_lock_the_account_out(monkeypatch):

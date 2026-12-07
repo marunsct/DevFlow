@@ -22,18 +22,7 @@ the same `appdata` volume, and `prometheus_fastapi_instrumentator` builds a
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-
-import pytest
-
-
-def test_it_is_a_no_op_without_the_variable(monkeypatch):
-    """Single-process use - the CLI and these tests - must stay on the plain registry."""
-    from app.observability.metrics import _prepare_multiprocess_dir
-
-    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
-    _prepare_multiprocess_dir()  # must not raise
 
 
 def test_it_creates_the_directory_when_set(tmp_path, monkeypatch):
@@ -71,25 +60,10 @@ def test_the_directory_is_not_wiped_on_startup(tmp_path, monkeypatch):
     assert [value for _, value, _, _ in MmapedDict.read_all_values_from_file(str(tmp_path / "counter_4242.db"))] == [7.0]
 
 
-def test_both_services_share_the_directory():
-    """One service configured and not the other is half a fix."""
-    import re
-
-    compose = Path(__file__).resolve().parents[1] / "docker-compose.yml"
-    text = compose.read_text()
-    assert "PROMETHEUS_MULTIPROC_DIR" in text
-
-    # It must sit in the shared environment block, not under one service, so
-    # that app and worker cannot drift apart.
+def test_both_services_share_one_directory_on_the_shared_volume():
+    """One service configured and not the other is half a fix, and `/app/data` is the mount both containers have."""
+    text = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text()
+    # In the shared environment block, not under one service, so that app and worker cannot drift apart.
     shared = text.split("services:")[0]
-    assert "PROMETHEUS_MULTIPROC_DIR" in shared, (
-        "the variable is set per-service; app and worker must share one directory"
-    )
-
-
-def test_the_shared_path_is_on_the_shared_volume():
-    """`/app/data` is the mount both containers have; anywhere else is private."""
-    compose = Path(__file__).resolve().parents[1] / "docker-compose.yml"
-    text = compose.read_text()
-    line = next(l for l in text.splitlines() if "PROMETHEUS_MULTIPROC_DIR:" in l)
+    line = next(line for line in shared.splitlines() if "PROMETHEUS_MULTIPROC_DIR:" in line)
     assert "/app/data" in line, f"not on the shared volume: {line.strip()}"

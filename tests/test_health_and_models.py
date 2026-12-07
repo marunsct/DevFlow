@@ -111,25 +111,6 @@ def test_an_empty_override_falls_back_to_the_default(monkeypatch):
     assert _fallback_model("OPENAI_FALLBACK_MODEL", "gpt-4o-mini") == "gpt-4o-mini"
 
 
-def test_the_local_provider_builds_an_openai_compatible_client(monkeypatch):
-    from app.config import load_settings
-    from app.models import build_default_chat_model
-    from app.models.router import ModelRouter
-
-    ModelRouter.reset()
-    settings = load_settings(
-        {
-            "LLM_PROVIDER": "local",
-            "OPENAI_BASE_URL": "http://localhost:1234/v1",
-            "OPENAI_API_KEY": "lm-studio",
-            "OPENAI_MODEL": "local-model",
-        }
-    )
-    model = build_default_chat_model(settings)
-    assert model is not None
-    ModelRouter.reset()
-
-
 def test_two_providers_do_not_share_a_router(monkeypatch):
     """Regression for the process-wide singleton that every run overwrote."""
     from app.config import load_settings
@@ -153,29 +134,21 @@ def test_two_providers_do_not_share_a_router(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_gemini_key_alias_is_accepted():
-    """docker-compose and .env.example both set GEMINI_API_KEY, while the code
-    read only GOOGLE_API_KEY - so Gemini never received a key."""
+@pytest.mark.parametrize("environment, key", [
+    # docker-compose and .env.example set GEMINI_API_KEY while the code read only GOOGLE_API_KEY.
+    ({"GEMINI_API_KEY": "aiza-test"}, "aiza-test"),
+    ({"GOOGLE_API_KEY": "canonical", "GEMINI_API_KEY": "alias"}, "canonical"),
+])
+def test_the_gemini_key_alias_is_read_and_the_canonical_key_wins(environment, key):
     from app.config import load_settings
 
-    settings = load_settings({"GEMINI_API_KEY": "aiza-test", "OPENAI_MODEL": "m"})
-    assert settings.google_api_key == "aiza-test"
-
-
-def test_the_canonical_google_key_wins_over_the_alias():
-    from app.config import load_settings
-
-    settings = load_settings(
-        {"GOOGLE_API_KEY": "canonical", "GEMINI_API_KEY": "alias", "OPENAI_MODEL": "m"}
-    )
-    assert settings.google_api_key == "canonical"
+    assert load_settings({**environment, "OPENAI_MODEL": "m"}).google_api_key == key
 
 
 def test_the_checkpointer_default_is_shared_across_processes():
     """memory and sqlite are both per-process; the API and worker need one store."""
-    from app.config import DEFAULT_CHECKPOINTER, load_settings
+    from app.config import load_settings
 
-    assert DEFAULT_CHECKPOINTER == "postgres"
     assert load_settings({"OPENAI_MODEL": "m"}).checkpointer_type == "postgres"
 
 

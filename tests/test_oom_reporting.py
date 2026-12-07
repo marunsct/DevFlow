@@ -31,57 +31,24 @@ def _manage():
     return manage
 
 
-def test_a_container_with_oom_kills_is_detected(tmp_path, monkeypatch):
-    manage = _manage()
-    events = tmp_path / "memory.events"
-    events.write_text("low 0\nhigh 0\nmax 102790\noom 5042\noom_kill 27\n")
-
-    monkeypatch.setattr(
-        manage, "_worker_ran_out_of_memory",
-        lambda: "oom_kill 27" in events.read_text(),
-    )
-
-    assert manage._worker_ran_out_of_memory()
-
-
-def test_a_healthy_container_reports_no_oom(tmp_path):
-    """oom_kill 0 is the normal state and must not trigger the message."""
-    manage = _manage()
+@pytest.mark.parametrize("events", ["low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\n", None],
+                         ids=["healthy-container", "unreadable-cgroup"])
+def test_no_oom_kill_or_no_cgroup_to_read_reports_none(tmp_path, monkeypatch, events):
+    """oom_kill 0 is the normal state; and a probe must never be the thing that fails a recovery."""
     import builtins
 
-    real_open = builtins.open
-    events = tmp_path / "memory.events"
-    events.write_text("low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\n")
-
-    def fake_open(path, *args, **kwargs):
-        if str(path).startswith("/sys/fs/cgroup"):
-            return real_open(events, *args, **kwargs)
-        return real_open(path, *args, **kwargs)
-
-    builtins.open = fake_open
-    try:
-        assert manage._worker_ran_out_of_memory() is False
-    finally:
-        builtins.open = real_open
-
-
-def test_an_unreadable_cgroup_is_not_an_error():
-    """A probe must never be the thing that fails a recovery."""
     manage = _manage()
-    import builtins
-
     real_open = builtins.open
+    (tmp_path / "memory.events").write_text(events or "")
 
-    def fake_open(path, *args, **kwargs):
+    def cgroup_open(path, *args, **kwargs):
         if str(path).startswith("/sys/fs/cgroup"):
-            raise OSError("no cgroup here")
+            return real_open(tmp_path / "memory.events", *args, **kwargs) if events else real_open(tmp_path / "none")
         return real_open(path, *args, **kwargs)
 
-    builtins.open = fake_open
-    try:
-        assert manage._worker_ran_out_of_memory() is False
-    finally:
-        builtins.open = real_open
+    monkeypatch.setattr(builtins, "open", cgroup_open)
+
+    assert manage._worker_ran_out_of_memory() is False
 
 
 @pytest.mark.parametrize("oom_killed", [True, False])

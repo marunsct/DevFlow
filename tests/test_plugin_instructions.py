@@ -115,7 +115,10 @@ class _Request:
 
 
 class TestTheInstructionsReachTheModel:
-    def test_they_are_appended_to_the_system_prompt_not_to_messages(self, wired):
+    @pytest.mark.parametrize("given", [{"system_message": "You are the backend specialist."},
+                                       {"system_prompt": "You are the backend specialist."}],
+                             ids=["system-message", "deprecated-system-prompt-string"])
+    def test_they_are_appended_to_the_system_prompt_not_to_messages(self, wired, given):
         """The bug that made the whole feature inert.
 
         `messages[0]` is the first *conversation* message. Appending there put
@@ -127,10 +130,7 @@ class TestTheInstructionsReachTheModel:
         received: dict[str, Any] = {}
 
         built = plugin_middleware.build_plugin_instructions_middleware(str(stack))
-        built.wrap_model_call(
-            _Request(system_message="You are the backend specialist."),
-            lambda request: received.setdefault("request", request),
-        )
+        built.wrap_model_call(_Request(**given), lambda request: received.setdefault("request", request))
 
         prompt = received["request"].system_message.content
         assert prompt.startswith("You are the backend specialist.")
@@ -138,18 +138,6 @@ class TestTheInstructionsReachTheModel:
         assert received["request"].messages == [{"role": "user", "content": "go"}], (
             "the conversation is left alone"
         )
-
-    def test_a_deprecated_system_prompt_string_is_handled_too(self, wired):
-        model, store, stack = wired
-        received: dict[str, Any] = {}
-
-        built = plugin_middleware.build_plugin_instructions_middleware(str(stack))
-        built.wrap_model_call(
-            _Request(system_prompt="You are the backend specialist."),
-            lambda request: received.setdefault("request", request),
-        )
-
-        assert "Use npm and respect the lockfile." in received["request"].system_message.content
 
     def test_a_stack_with_no_document_costs_nothing(self, wired, tmp_path):
         """Early stages have not chosen a stack; they must not pay for one."""

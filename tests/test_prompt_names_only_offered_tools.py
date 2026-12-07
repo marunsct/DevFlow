@@ -19,8 +19,12 @@ import typing
 import pytest
 
 #: Tools some role is offered or that the harness has offered at some point:
-#: the names a prompt could reasonably mention.
+#: the names a prompt could reasonably mention. One run's scrum master was told to
+#: write its documents, went looking for `write_artifact`, and reported it had no
+#: writing tool instead of returning its structured response.
 _KNOWN_ELSEWHERE = {
+    "inspect_repository",
+    "read_repository_file",
     "write_artifact",
     "edit_artifact",
     "replace_lines",

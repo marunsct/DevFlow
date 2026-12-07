@@ -20,8 +20,8 @@ import pytest
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 #: A page, a service and a command-line stack: the scaffold changes the layout section each prompt is built with.
 PACKS = ("browser-javascript", "csharp-aspnet-api", "python-cli")
-#: Text another change is rewording (the environment contract's description of the browser), cut before the scan.
-#: Remove an entry once its text no longer carries the word; nothing else may be added here.
+
+
 def _render(root) -> dict[str, str]:
     """{agent name: the system prompt it is built with}, for every role agent built in `root`."""
     from deepagents import create_deep_agent

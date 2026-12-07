@@ -32,29 +32,17 @@ THE_RUNS_ROUND = [
 ]
 
 
-class TestTheRunsRound:
-    def test_every_report_of_the_contrast_problem_is_one_defect(self):
-        merged = _one_defect_per_cause(THE_RUNS_ROUND)
+def test_every_report_of_the_run_s_contrast_problem_is_one_defect_carrying_what_every_check_said():
+    merged = _one_defect_per_cause(THE_RUNS_ROUND)
 
-        assert len(merged) == 2
-        assert merged[0].description.startswith("WCAG AA contrast failure: #add-task-btn")
-        assert merged[1].description.startswith("Acceptance test logic error")
-
-    def test_the_one_defect_carries_what_every_check_said(self):
-        merged = _one_defect_per_cause(THE_RUNS_ROUND)[0]
-
-        assert "The same problem, as other checks reported it:" in merged.description
-        for source in ("[regression]", "[code review]", "[page check]"):
-            assert source in merged.description
-
-    def test_it_is_as_severe_as_the_most_severe_report(self):
-        assert _one_defect_per_cause(THE_RUNS_ROUND)[0].severity == "blocking"
-
-    def test_it_keeps_the_first_report_s_owner_and_every_file(self):
-        merged = _one_defect_per_cause(THE_RUNS_ROUND)[0]
-
-        assert merged.owner == "ui_ux"
-        assert merged.affected_files == [STYLES]
+    assert len(merged) == 2
+    assert merged[0].description.startswith("WCAG AA contrast failure: #add-task-btn")
+    assert merged[1].description.startswith("Acceptance test logic error")
+    one = merged[0]
+    assert "The same problem, as other checks reported it:" in one.description
+    assert all(source in one.description for source in ("[regression]", "[code review]", "[page check]"))
+    # As severe as the most severe report; the first report's owner and every file.
+    assert (one.severity, one.owner, one.affected_files) == ("blocking", "ui_ux", [STYLES])
 
 
 class TestWhatStaysApart:

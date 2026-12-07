@@ -31,12 +31,6 @@ def _event(run_id: str, sequence: int, **kwargs) -> RunEvent:
 # ---------------------------------------------------------------------------
 
 
-async def test_sequences_are_monotonic(bus):
-    first = await bus.next_sequence("run-test")
-    second = await bus.next_sequence("run-test")
-    assert second == first + 1
-
-
 async def test_publish_stage_event_assigns_a_real_sequence(bus):
     """It used to hardcode 0, which collided every event and broke both the
     polling cursor and reconnect replay."""
@@ -55,34 +49,14 @@ async def test_publish_stage_event_assigns_a_real_sequence(bus):
 # ---------------------------------------------------------------------------
 
 
-async def test_history_round_trips(bus):
-    await bus.publish("run-test", _event("run-test", 1, message="one"))
-    await bus.publish("run-test", _event("run-test", 2, message="two"))
-
-    history = await bus.get_history("run-test")
-    assert [e.message for e in history] == ["one", "two"]
-
-
-async def test_history_pages_by_offset_and_limit(bus):
+async def test_history_is_read_whole_by_page_by_length_and_after_a_cursor(bus):
     for i in range(1, 11):
         await bus.publish("run-test", _event("run-test", i, message=f"m{i}"))
 
-    page = await bus.get_history("run-test", offset=2, limit=3)
-    assert [e.message for e in page] == ["m3", "m4", "m5"]
-
-
-async def test_history_length_is_reported_without_fetching_it(bus):
-    for i in range(1, 6):
-        await bus.publish("run-test", _event("run-test", i))
-    assert await bus.history_length("run-test") == 5
-
-
-async def test_replay_returns_only_events_after_a_cursor(bus):
-    for i in range(1, 6):
-        await bus.publish("run-test", _event("run-test", i, message=f"m{i}"))
-
-    missed = await bus.get_history("run-test", since_sequence=3)
-    assert [e.message for e in missed] == ["m4", "m5"]
+    assert [e.message for e in await bus.get_history("run-test")] == [f"m{i}" for i in range(1, 11)]
+    assert [e.message for e in await bus.get_history("run-test", offset=2, limit=3)] == ["m3", "m4", "m5"]
+    assert await bus.history_length("run-test") == 10
+    assert [e.message for e in await bus.get_history("run-test", since_sequence=8)] == ["m9", "m10"]
 
 
 async def test_history_is_capped(bus, monkeypatch):
@@ -109,26 +83,22 @@ async def test_purge_clears_history_and_the_counter(bus):
 # ---------------------------------------------------------------------------
 
 
-def test_sensitive_keys_are_redacted():
-    redacted = redact_metadata(
-        {
-            "api_key": "sk-secret",
-            "nested": {"auth_token": "t", "safe": "visible"},
-            "items": [{"password": "p"}],
-            "stage": "product_manager",
-        }
-    )
+def test_sensitive_keys_are_redacted_in_a_copy():
+    original = {
+        "api_key": "sk-secret",
+        "nested": {"auth_token": "t", "safe": "visible"},
+        "items": [{"password": "p"}],
+        "stage": "product_manager",
+    }
+
+    redacted = redact_metadata(original)
+
     assert redacted["api_key"] == "[REDACTED]"
     assert redacted["nested"]["auth_token"] == "[REDACTED]"
     assert redacted["nested"]["safe"] == "visible"
     assert redacted["items"][0]["password"] == "[REDACTED]"
     assert redacted["stage"] == "product_manager"
-
-
-def test_redaction_does_not_mutate_its_input():
-    original = {"api_key": "sk-secret"}
-    redact_metadata(original)
-    assert original["api_key"] == "sk-secret"
+    assert original["api_key"] == "sk-secret", "the input is not changed"
 
 
 # ---------------------------------------------------------------------------
@@ -200,12 +170,6 @@ def test_a_stage_re_entered_after_another_one_ran_is_counted():
     rounds = [s for s in stages if s["name"] == "test_round_0"]
     assert len(rounds) == 1
     assert rounds[0]["retry_count"] == 1
-
-
-def test_an_empty_history_yields_an_empty_timeline():
-    from app.server.runs import _derive_stages
-
-    assert _derive_stages([], None) == []
 
 
 # ---------------------------------------------------------------------------

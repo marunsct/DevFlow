@@ -69,12 +69,30 @@ def test_a_change_no_test_notices_becomes_one_finding_for_the_testing_role(produ
         assert not BANNED.search(text), text
 
 
-def test_a_change_the_unit_tests_notice_is_no_finding(product):
-    assert mutation_guided.probe(product, ["src/calc.py"], count=1, run_unit=_unit_tests_that_notice(product)) == []
+def _the_locked_suite_that_notices(product: Path):
+    """A locked suite whose one test fails while the comparison is turned round."""
+    return lambda: set() if "a <= b" in (product / "src" / "calc.py").read_text() else {"keeps the comparison"}
 
 
-def test_only_the_sources_the_sprint_changed_are_probed(product):
-    assert mutation_guided.probe(product, ["src/other.py"], run_unit=lambda: True) == []
+def _always(answer):
+    return lambda product: (lambda: answer)
+
+
+def _no_suite(product: Path):
+    return None
+
+
+@pytest.mark.parametrize("changed, run_unit, run_suite", [
+    (["src/calc.py"], _unit_tests_that_notice, _no_suite),
+    (["src/calc.py"], _always(True), _the_locked_suite_that_notices),
+    (["src/other.py"], _always(True), _no_suite),
+    (["src/calc.py"], _always(False), _no_suite),
+], ids=["the-unit-tests-notice", "the-locked-suite-notices", "a-source-the-sprint-did-not-change",
+        "unit-tests-failing-already"])
+def test_no_finding_where_a_test_notices_or_nothing_can_be_measured(product, changed, run_unit, run_suite):
+    found = mutation_guided.probe(product, changed, count=1, run_unit=run_unit(product), run_suite=run_suite(product))
+
+    assert found == []
 
 
 def test_a_suite_that_drives_a_browser_is_not_probed(product, monkeypatch):
@@ -83,16 +101,6 @@ def test_a_suite_that_drives_a_browser_is_not_probed(product, monkeypatch):
         lambda root: (SimpleNamespace(kind="browser_app", kept_files=[]), {"project": ""}),
     )
     assert mutation_guided.probe(product, ["src/calc.py"], run_unit=lambda: True) == []
-
-
-def test_unit_tests_failing_already_probe_nothing(product):
-    assert mutation_guided.probe(product, ["src/calc.py"], run_unit=lambda: False) == []
-
-
-def test_a_change_the_locked_suite_notices_is_no_finding(product):
-    held = {"keeps the comparison"}
-    suite = lambda: set() if "a <= b" in (product / "src" / "calc.py").read_text() else held  # noqa: E731
-    assert mutation_guided.probe(product, ["src/calc.py"], count=1, run_unit=lambda: True, run_suite=suite) == []
 
 
 def test_at_most_a_few_findings_a_sprint(product):

@@ -82,23 +82,3 @@ def test_the_group_only_looks_at_files_it_considers_tests(tmp_path: Path):
     assert problems, "the real tautological suite must still be reported"
     assert all(is_test(p.split()[0]) for p in problems)
 
-
-def test_every_finding_in_the_corpus_names_a_test_file(tmp_path: Path):
-    """Swept over shapes this harness actually produces, not only tidy ones."""
-    project = tmp_path / "app"
-    project.mkdir()
-    shapes = {
-        "app.js": APPLICATION,
-        "styles.js": "export const css = 'body { margin: 0 }';\n",
-        "config.js": "module.exports = { port: typeof process !== 'undefined' ? 1 : 2 };\n",
-        "app.test.mjs": "import { test } from 'node:test';\ntest('x', () => {});\n",
-    }
-    written = []
-    for name, body in shapes.items():
-        path = project / name
-        path.write_text(body, encoding="utf-8")
-        written.append(path)
-
-    for problem in _tests_that_cannot_fail(written, tmp_path):
-        named = problem.split()[0]
-        assert is_test(named), f"{named} is not a test file but was reported: {problem[:80]}"

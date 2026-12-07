@@ -55,13 +55,6 @@ def test_the_doubled_project_directory_in_a_script(tmp_path: Path) -> None:
     assert "does not exist from todo-app/" in problem
     assert "The file is at app.test.mjs" in problem
     assert "written into the manifest" in problem
-
-
-def test_it_counts_as_breaking_the_product(tmp_path: Path) -> None:
-    (problem,) = _project(
-        tmp_path, {"test": "node --test todo-app/app.test.mjs"}, ["app.test.mjs"]
-    )
-
     assert _severity_of(problem) == "BREAKS"
 
 

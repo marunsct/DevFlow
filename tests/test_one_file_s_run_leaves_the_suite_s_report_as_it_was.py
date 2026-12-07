@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import subprocess
 
+import pytest
+
 from app.acceptance import measured_once, per_file, suite, unstable
 
 SUITE = ('<testsuites><testsuite name="all" tests="3">'
@@ -37,16 +39,12 @@ def _writes_its_own(report):
     return run
 
 
-def test_a_file_s_run_puts_the_suite_s_report_back(tmp_path):
+@pytest.mark.parametrize("naming, outcomes", [({"AC-1"}, ["finished"]), (None, ["finished", "finished"])],
+                         ids=["one-file", "every-file"])
+def test_a_file_s_run_puts_the_suite_s_report_back(tmp_path, naming, outcomes):
     record, report = _project(tmp_path)
-    runs = per_file.each_file(tmp_path, record, _writes_its_own(report), naming={"AC-1"})
-    assert [run["outcome"] for run in runs] == ["finished"]
-    assert report.read_text() == SUITE
-
-
-def test_every_file_s_run_puts_it_back_too(tmp_path):
-    record, report = _project(tmp_path)
-    per_file.each_file(tmp_path, record, _writes_its_own(report))
+    runs = per_file.each_file(tmp_path, record, _writes_its_own(report), naming=naming)
+    assert [run["outcome"] for run in runs] == outcomes
     assert report.read_text() == SUITE
 
 

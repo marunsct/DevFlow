@@ -113,14 +113,12 @@ class TestConcurrentStagesAreIsolated:
 
 
 class TestItChangesNothingWhereItWasAlreadyRight:
-    def test_a_declared_key_is_preferred_over_the_config(self) -> None:
-        with remembering("thread:declared:aaaa"):
-            assert current_stage_key() == "thread:declared:aaaa"
-
-    def test_the_key_is_dropped_again_on_the_way_out(self) -> None:
+    def test_a_declared_key_holds_inside_its_block_only_and_nesting_restores_the_outer_one(self) -> None:
         """A leaked key would attribute the next stage's work to this one."""
-        with remembering("thread:declared:aaaa"):
-            pass
+        with remembering("thread:outer:aaaa"):
+            with remembering("thread:inner:bbbb"):
+                assert current_stage_key() == "thread:inner:bbbb"
+            assert current_stage_key() == "thread:outer:aaaa"
 
         assert current_stage_key() is None
 
@@ -128,12 +126,6 @@ class TestItChangesNothingWhereItWasAlreadyRight:
         """A caller without a thread id leaves the previous behaviour alone."""
         with remembering(""):
             assert current_stage_key() is None
-
-    def test_nesting_restores_the_outer_key(self) -> None:
-        with remembering("thread:outer:aaaa"):
-            with remembering("thread:inner:bbbb"):
-                assert current_stage_key() == "thread:inner:bbbb"
-            assert current_stage_key() == "thread:outer:aaaa"
 
     def test_a_raise_inside_the_block_still_restores(self) -> None:
         with pytest.raises(RuntimeError):

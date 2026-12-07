@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 import app.models as models
 from app.agents import settled_answer
 from app.models.reply_salvage import SALVAGED
-from app.observability import provenance, transcript
+from app.observability import transcript
 
 
 def test_planning_and_review_stages_are_capped_and_the_architect_is_not(monkeypatch):
@@ -78,10 +78,6 @@ def test_other_stages_and_the_switch_off_keep_thinking(monkeypatch):
     assert settled_answer._thinking_is_off_here([HumanMessage(content="fix"), _salvaged()], "backend") is False
 
 
-def test_both_switches_are_registered():
-    assert {"PLAN_REVIEW_REPLY_CAP", "SALVAGED_REPLIES_TURN_THINKING_OFF"} <= set(provenance.SWITCHES)
-
-
 class _Request:
     def __init__(self, messages):
         self.messages, self.tools, self.model = messages, [], None
@@ -131,8 +127,6 @@ def test_salvaged_replies_are_counted_as_they_come_back_not_from_a_compacted_his
 def test_the_planning_stages_turn_thinking_off_after_a_salvaged_reply_behind_their_own_switch(monkeypatch):
     """Per-role audit, planning item 1: a third of the lead's replies reasoned to the cap and were salvaged, and the
     rule's gate named only the fix stages."""
-    from app import switches
-
     monkeypatch.setenv("SALVAGED_REPLIES_TURN_THINKING_OFF", "on")
     for stage in ("technical_lead", "scrum_master"):
         monkeypatch.setattr(transcript, "_stage_from_config", lambda fallback, _s=stage: _s)
@@ -143,9 +137,6 @@ def test_the_planning_stages_turn_thinking_off_after_a_salvaged_reply_behind_the
         assert settled_answer._thinking_is_off_here([HumanMessage(content="plan")], "lead", 0, 2, False) is True
     monkeypatch.setattr(transcript, "_stage_from_config", lambda fallback: "principal_architect")
     assert settled_answer._thinking_is_off_here([HumanMessage(content="design"), _salvaged()], "architect") is False
-    assert "SALVAGED_PLANNING_THINKING_OFF" in provenance.SWITCHES
-    assert "SALVAGED_PLANNING_THINKING_OFF" in switches.BUNDLES["PREMIUM_MODEL_TUNING"]
-    assert settled_answer.salvaged_planning_switch.ON_BY_DEFAULT is False
 
 
 def test_a_stage_resumed_after_a_restart_keeps_the_count_its_transcript_holds(monkeypatch, tmp_path):

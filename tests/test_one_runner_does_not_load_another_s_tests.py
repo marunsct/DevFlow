@@ -70,14 +70,9 @@ def test_the_unit_runner_loading_the_browser_specs_is_named(tmp_path: Path) -> N
     assert "nothing tells `vitest` where to look" in problem
     assert "app/tests/e2e/page-load.spec.js" in problem and "app/tests/e2e/regression.test.js" in problem
     assert "not a defect in those files" in problem
-
-
-def test_it_is_a_blocking_finding(tmp_path: Path) -> None:
-    _project(tmp_path, TWO_RUNNERS, AS_THE_RUN_HAD_IT)
-
+    # And it blocks: it is among what breaks the product.
     breaking = checks.problems_that_break_the_product(tmp_path)
-
-    assert any("nothing tells `vitest` where to look" in problem for problem in breaking)
+    assert any("nothing tells `vitest` where to look" in found for found in breaking)
 
 
 @pytest.mark.parametrize("change", [

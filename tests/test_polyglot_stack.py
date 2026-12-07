@@ -24,6 +24,7 @@ from app.tools.sandbox import (
     FRAMEWORK_LANGUAGES,
     ROLE_EXECUTABLES,
     TOOLCHAINS,
+    _toolchain_key,
     allowed_executables,
     pin_project_stack,
     project_stack,
@@ -156,56 +157,34 @@ def test_the_pin_is_given_every_field_of_the_stack(tmp_path):
     )
 
 
-@pytest.mark.parametrize("role", sorted(ROLE_EXECUTABLES))
-def test_no_role_loses_an_executable_when_a_second_language_is_pinned(role, tmp_path):
+def test_no_role_loses_an_executable_when_a_second_language_is_pinned(tmp_path):
     """Adding a language may only widen the allowlist, never narrow it."""
-    pin_project_stack(tmp_path, "Go")
-    one = allowed_executables(role, tmp_path)
-    pin_project_stack(tmp_path, "Go", "React")
-    two = allowed_executables(role, tmp_path)
-    assert one <= two
+    narrowed = {}
+    for role in sorted(ROLE_EXECUTABLES):
+        pin_project_stack(tmp_path, "Go")
+        one = allowed_executables(role, tmp_path)
+        pin_project_stack(tmp_path, "Go", "React")
+        if lost := sorted(one - allowed_executables(role, tmp_path)):
+            narrowed[role] = lost
+    assert narrowed == {}
 
 
-# ---------------------------------------------------------------------------
-# B2's core harm, pinned as a matrix. The bug was a static per-role table:
-# `go` and `cargo` appeared under one role, and `dotnet`, `mvn`, `ruby`,
-# `php`, `swift` and `dart` under none, so a product in any of those could be
-# written and never run. Four separate fixes each added one executable to one
-# role before the toolchain table existed.
-#
-# This asserts the rule that generates all of them rather than any one member:
-# whatever language a run pins, every role holding an allowlist can run that
-# language's whole toolchain.
-# ---------------------------------------------------------------------------
+def test_every_role_can_run_every_pinned_toolchain(tmp_path):
+    """The static per-role table put `go` and `cargo` under one role and `dotnet`, `mvn`, `ruby`, `php`, `swift` and
+    `dart` under none, so a product in any of those could be written and never run. Whatever language a run pins,
+    every role holding an allowlist can run that language's whole toolchain."""
+    missing = {}
+    for language in sorted(TOOLCHAINS):
+        pin_project_stack(tmp_path, language)
+        for role in sorted(ROLE_EXECUTABLES):
+            if lacking := sorted(TOOLCHAINS[language] - allowed_executables(role, tmp_path)):
+                missing[(role, language)] = lacking
+    assert missing == {}
 
 
-@pytest.mark.parametrize("language", sorted(TOOLCHAINS))
-@pytest.mark.parametrize("role", sorted(ROLE_EXECUTABLES))
-def test_every_role_can_run_every_pinned_toolchain(tmp_path, language, role):
-    pin_project_stack(tmp_path, language)
-
-    missing = sorted(TOOLCHAINS[language] - allowed_executables(role, tmp_path))
-
-    assert not missing, (
-        f"{role} cannot run {', '.join(missing)} on a {language} product, so it "
-        "can write code it has no way to execute"
-    )
-
-
-# ---------------------------------------------------------------------------
-# The resolver took the leading word, which handled "JavaScript (ES6+)" and
-# failed on anything with a qualifier in front of the name.
-#
-# Measured live on one run: the stack selector answered "Plain JavaScript
-# (ES6+)", the head word was `plain`, nothing matched, and `.project-stack`
-# was written empty. Every role lost the JavaScript toolchain, so `tsc`,
-# `vitest` and `playwright` were on no allowlist - in a run whose own test
-# suite is Playwright. `node` and `npm` survived only because two roles
-# hard-code them, which is the accident the toolchain table exists to stop
-# relying on.
-# ---------------------------------------------------------------------------
-
-from app.tools.sandbox import _toolchain_key
+# The resolver took the leading word, which handled "JavaScript (ES6+)" and failed on anything with a qualifier in
+# front of the name. Measured live on one run: the stack selector answered "Plain JavaScript (ES6+)", nothing matched,
+# `.project-stack` was written empty, and `tsc`, `vitest` and `playwright` were on no allowlist.
 
 
 @pytest.mark.parametrize(

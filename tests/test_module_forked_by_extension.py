@@ -79,11 +79,6 @@ def test_a_different_module_that_shares_a_stem_is_written(project: Path) -> None
     )["status"]
 
 
-def test_the_first_file_is_unaffected(project: Path) -> None:
-    assert write_approved_artifact(project, "proj/app.mjs", MODULE)["status"]
-    assert (project / "proj" / "app.mjs").read_text() == MODULE
-
-
 @pytest.mark.parametrize("name", ["notes.md", "style.css", "data.json"])
 def test_other_kinds_of_file_are_not_judged_this_way(project: Path, name: str) -> None:
     # Each a valid file of its kind: a stylesheet is read by its grammar now,

@@ -58,45 +58,22 @@ def test_the_run_s_setup_is_named_with_the_script_that_works(tmp_path: Path) -> 
     assert any("starts Jest as" in p for p in checks.problems_that_break_the_product(tmp_path))
 
 
-@pytest.mark.parametrize("script", [
-    "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "NODE_OPTIONS=--experimental-vm-modules npx jest",
-])
-def test_jest_started_with_the_flag_is_left_alone(tmp_path: Path, script: str) -> None:
-    _project(tmp_path, {"type": "module", "scripts": {"test": script}}, {"tests/app.test.js": ESM_TEST})
-
-    assert _found(tmp_path) == []
-
-
-def test_a_project_with_a_babel_configuration_is_left_alone(tmp_path: Path) -> None:
-    _project(
-        tmp_path,
-        {"type": "module", "scripts": {"test": "jest"}},
-        {"tests/app.test.js": ESM_TEST, "babel.config.cjs": "module.exports = { presets: ['@babel/preset-env'] };\n"},
-    )
-
-    assert _found(tmp_path) == []
-
-
-def test_a_commonjs_project_runs_under_plain_jest(tmp_path: Path) -> None:
-    _project(tmp_path, {"scripts": {"test": "jest"}}, {"tests/app.test.js": CJS_TEST})
-
-    assert _found(tmp_path) == []
-
-
-def test_another_runner_s_spec_is_not_jest_s_to_load(tmp_path: Path) -> None:
-    spec = "import { test, expect } from '@playwright/test';\ntest('x', async ({ page }) => {});\n"
-    _project(
-        tmp_path,
-        {"type": "module", "scripts": {"test": "jest", "e2e": "playwright test"}},
-        {"tests/app.test.js": CJS_TEST.replace("const { add } = require('../app.js');", "// no imports"), "e2e/a.spec.js": spec},
-    )
-
-    assert _found(tmp_path) == []
-
-
-def test_another_runner_is_not_jest(tmp_path: Path) -> None:
-    _project(tmp_path, {"type": "module", "scripts": {"test": "vitest run"}}, {"tests/app.test.js": ESM_TEST})
+@pytest.mark.parametrize("manifest, files", [
+    ({"type": "module", "scripts": {"test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"}},
+     {"tests/app.test.js": ESM_TEST}),
+    ({"type": "module", "scripts": {"test": "NODE_OPTIONS=--experimental-vm-modules npx jest"}}, {"tests/app.test.js": ESM_TEST}),
+    ({"type": "module", "scripts": {"test": "jest"}},
+     {"tests/app.test.js": ESM_TEST, "babel.config.cjs": "module.exports = { presets: ['@babel/preset-env'] };\n"}),
+    # A CommonJS project runs under plain Jest.
+    ({"scripts": {"test": "jest"}}, {"tests/app.test.js": CJS_TEST}),
+    # Another runner's spec is not Jest's to load.
+    ({"type": "module", "scripts": {"test": "jest", "e2e": "playwright test"}},
+     {"tests/app.test.js": CJS_TEST.replace("const { add } = require('../app.js');", "// no imports"),
+      "e2e/a.spec.js": "import { test, expect } from '@playwright/test';\ntest('x', async ({ page }) => {});\n"}),
+    ({"type": "module", "scripts": {"test": "vitest run"}}, {"tests/app.test.js": ESM_TEST}),
+], ids=["node-flag", "node-options", "babel", "commonjs", "another-runner-s-spec", "another-runner"])
+def test_a_project_that_loads_its_tests_is_left_alone(tmp_path: Path, manifest: dict, files: dict) -> None:
+    _project(tmp_path, manifest, files)
 
     assert _found(tmp_path) == []
 

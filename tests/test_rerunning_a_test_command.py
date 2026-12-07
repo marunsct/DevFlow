@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.tools.repository import IGNORED_DIRECTORIES
+from app.tools.repository import read_text_file
 from app.tools.sandbox import _RUNNER_OUTPUT_DIRECTORIES, _written_since
 
 
@@ -77,10 +77,11 @@ def test_a_report_beside_a_real_edit_does_not_mask_it(project):
     assert _written_since(str(root), moment, "app")
 
 
-def test_runner_output_is_still_readable():
-    """Hiding these would remove the best diagnostic a browser suite produces."""
-    overlap = sorted(_RUNNER_OUTPUT_DIRECTORIES & IGNORED_DIRECTORIES)
-    assert not overlap, (
-        "these are excluded from the write-gate only; hiding them from listings "
-        f"would hide Playwright's error-context.md: {overlap}"
-    )
+@pytest.mark.parametrize("directory", sorted(_RUNNER_OUTPUT_DIRECTORIES))
+def test_runner_output_is_still_readable(tmp_path, directory):
+    """Hiding these would remove the best diagnostic a browser suite produces:
+    they are excluded from the write-gate, not from reads."""
+    (tmp_path / "app" / directory).mkdir(parents=True)
+    (tmp_path / "app" / directory / "error-context.md").write_text("why it failed", encoding="utf-8")
+
+    assert read_text_file(tmp_path, f"app/{directory}/error-context.md") == "why it failed"

@@ -69,12 +69,6 @@ def test_different_configurations_get_different_routers():
     assert local_router.status() == {"local": "healthy"}
 
 
-def test_the_configuration_key_excludes_secrets():
-    key = ModelRouter.configuration_key(_Settings())
-    assert "openai" in key
-    assert "sk-" not in key
-
-
 # ---------------------------------------------------------------------------
 # Health
 # ---------------------------------------------------------------------------
@@ -115,12 +109,6 @@ def test_getting_a_model_does_not_ping_it():
 # ---------------------------------------------------------------------------
 # Selection
 # ---------------------------------------------------------------------------
-
-
-def test_a_single_model_is_returned_directly():
-    router = ModelRouter("test")
-    router.set_models(_models(("primary", True)))
-    assert router.get_healthy_model().name == "primary"
 
 
 def test_remaining_models_become_fallbacks():

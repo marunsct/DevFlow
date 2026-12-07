@@ -26,27 +26,43 @@ def _call(middleware, name, args, content):
     ).content
 
 
-def test_a_third_identical_listing_is_told_so() -> None:
+QUERIES = [
+    ("ls", {"path": "task-manager"}, "app.js\nindex.html"),
+    ("grep", {"pattern": "taskList", "path": "index.html"}, "12: taskList"),
+    # `read_repository_file` is a parallel read path with no machinery of its
+    # own. Measured on one run: `specialist_testing_6` read one test file
+    # through it five times with identical arguments.
+    ("read_repository_file", {"relative_path": "app/app.test.js", "start_line": 1}, "const a = 1;"),
+    # It takes no arguments, so a repeat is always a repeat. One run called it
+    # seven times in one stage.
+    ("inspect_repository", {}, "app.js\nindex.html"),
+]
+
+
+@pytest.mark.parametrize(("tool", "args", "content"), QUERIES)
+def test_a_third_identical_query_is_told_it_returned_the_same(tool, args, content) -> None:
     middleware = build_repeated_query_middleware()
 
-    first = _call(middleware, "ls", {"path": "task-manager"}, "app.js\nindex.html")
-    second = _call(middleware, "ls", {"path": "task-manager"}, "app.js\nindex.html")
-    third = _call(middleware, "ls", {"path": "task-manager"}, "app.js\nindex.html")
+    first = _call(middleware, tool, args, content)
+    second = _call(middleware, tool, args, content)
+    third = _call(middleware, tool, args, content)
 
     assert "returned exactly what it returned" not in first
     assert "returned exactly what it returned" not in second
     assert "returned exactly what it returned" in third
+    assert "failed the same way" not in third
 
 
-def test_a_changed_listing_starts_the_count_again() -> None:
+@pytest.mark.parametrize(("tool", "args", "content"), QUERIES[:3])
+def test_a_changed_result_starts_the_count_again(tool, args, content) -> None:
     """A result that differs is evidence something moved, which is the whole
     signal - these results carry their own sizes and modification times."""
     middleware = build_repeated_query_middleware()
 
-    _call(middleware, "ls", {"path": "p"}, "a.js")
-    _call(middleware, "ls", {"path": "p"}, "a.js")
-    changed = _call(middleware, "ls", {"path": "p"}, "a.js\nb.js")
-    after = _call(middleware, "ls", {"path": "p"}, "a.js\nb.js")
+    _call(middleware, tool, args, content)
+    _call(middleware, tool, args, content)
+    changed = _call(middleware, tool, args, content + "\nmore")
+    after = _call(middleware, tool, args, content + "\nmore")
 
     assert "returned exactly what it returned" not in changed
     assert "returned exactly what it returned" not in after
@@ -60,16 +76,6 @@ def test_a_different_query_keeps_its_own_count() -> None:
     other = _call(middleware, "ls", {"path": "two"}, "y")
 
     assert "returned exactly what it returned" not in other
-
-
-def test_a_search_is_covered_too() -> None:
-    middleware = build_repeated_query_middleware()
-
-    for _ in range(2):
-        _call(middleware, "grep", {"pattern": "taskList", "path": "index.html"}, "12: taskList")
-    third = _call(middleware, "grep", {"pattern": "taskList", "path": "index.html"}, "12: taskList")
-
-    assert "returned exactly what it returned" in third
 
 
 def test_read_file_is_left_to_its_own_notice() -> None:
@@ -132,17 +138,6 @@ def test_a_repeated_failure_is_told_it_failed_not_that_it_returned() -> None:
     assert "returned exactly what it returned" not in third
     # The error itself must survive, or the agent loses what went wrong.
     assert "path_not_found" in third
-
-
-def test_a_successful_repeat_still_says_returned() -> None:
-    middleware = build_repeated_query_middleware()
-
-    for _ in range(2):
-        _call(middleware, "ls", {"path": "/p"}, "app.js\nindex.html")
-    third = _call(middleware, "ls", {"path": "/p"}, "app.js\nindex.html")
-
-    assert "returned exactly what it returned" in third
-    assert "failed the same way" not in third
 
 
 def test_the_query_notice_also_comes_first() -> None:
@@ -255,16 +250,6 @@ def test_edit_failures_are_scoped_to_their_file() -> None:
     assert "failed the same way" not in elsewhere
 
 
-def test_both_error_shapes_are_recognised() -> None:
-    """Filesystem tools return `Error: ...`; repository tools return JSON."""
-    from app.agents.repeated_queries import _looks_like_a_failure
-
-    assert _looks_like_a_failure("Error: Path '/x': path_not_found")
-    assert _looks_like_a_failure('{"error": "Could not find that text"}')
-    assert not _looks_like_a_failure('{"path": "a.mjs", "status": "written"}')
-    assert not _looks_like_a_failure("app.js\nindex.html")
-
-
 def _write(middleware, args, content):
     return _call(middleware, "write_artifact", args, content)
 
@@ -273,7 +258,18 @@ UNCHANGED = '{"path": "docs/spec.md", "status": "unchanged", "detail": "already 
 WRITTEN = '{"path": "docs/spec.md", "status": "written"}'
 
 
-def test_a_third_no_op_write_is_refused_not_noted() -> None:
+@pytest.mark.parametrize(
+    "unchanged",
+    [
+        UNCHANGED,
+        # Matching the literal string with one space passed locally and failed
+        # in the container, where the same dict came back without it.
+        '{"path":"a","status":"unchanged"}',
+        '{"path": "a",  "status" :  "unchanged" }',
+        '{"status":"unchanged","path":"a"}',
+    ],
+)
+def test_a_third_no_op_write_is_refused_not_noted(unchanged: str) -> None:
     """A note the model has ignored twice does not need rewording.
 
     One run: `specialist_backend_1` wrote docs/technical_specification.md,
@@ -287,9 +283,9 @@ def test_a_third_no_op_write_is_refused_not_noted() -> None:
     middleware = build_repeated_query_middleware()
 
     _write(middleware, {"p": "spec"}, WRITTEN)
-    second = _write(middleware, {"p": "spec"}, UNCHANGED)
-    third = _write(middleware, {"p": "spec"}, UNCHANGED)
-    fourth = _write(middleware, {"p": "spec"}, UNCHANGED)
+    second = _write(middleware, {"p": "spec"}, unchanged)
+    third = _write(middleware, {"p": "spec"}, unchanged)
+    fourth = _write(middleware, {"p": "spec"}, unchanged)
 
     assert "error" not in second
     assert "error" not in third
@@ -299,12 +295,16 @@ def test_a_third_no_op_write_is_refused_not_noted() -> None:
     assert "Move on" in fourth
 
 
-def test_a_write_that_changes_the_file_is_never_touched() -> None:
+@pytest.mark.parametrize(
+    "landed",
+    [WRITTEN, '{"path": "a", "status": "edited"}', '{"detail":"unchanged since yesterday"}'],
+)
+def test_a_write_that_changes_the_file_is_never_touched(landed: str) -> None:
     """Only a write that changed nothing is refused. A real one always lands."""
     middleware = build_repeated_query_middleware()
 
     for _ in range(5):
-        assert _write(middleware, {"p": "real"}, WRITTEN) == WRITTEN
+        assert _write(middleware, {"p": "real"}, landed) == landed
 
 
 def test_a_no_op_write_to_a_different_file_keeps_its_own_count() -> None:
@@ -315,101 +315,6 @@ def test_a_no_op_write_to_a_different_file_keeps_its_own_count() -> None:
     other = _write(middleware, {"p": "two"}, UNCHANGED)
 
     assert '"error"' not in other
-
-
-def test_the_unchanged_status_is_what_is_matched() -> None:
-    from app.agents.repeated_queries import _changed_nothing
-
-    assert _changed_nothing(UNCHANGED)
-    assert not _changed_nothing(WRITTEN)
-    assert not _changed_nothing('{"path": "a", "status": "edited"}')
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        '{"path":"a","status":"unchanged"}',
-        '{"path": "a", "status": "unchanged"}',
-        '{"path": "a",  "status" :  "unchanged" }',
-        '{"status":"unchanged","path":"a"}',
-    ],
-)
-def test_unchanged_is_matched_however_it_is_spaced(payload: str) -> None:
-    """Matching the literal string with one space passed locally and failed in
-    the container, where the same dict came back without it."""
-    from app.agents.repeated_queries import _changed_nothing
-
-    assert _changed_nothing(payload)
-
-
-def test_a_status_that_is_not_unchanged_is_not_matched() -> None:
-    from app.agents.repeated_queries import _changed_nothing
-
-    assert not _changed_nothing('{"status":"written"}')
-    assert not _changed_nothing('{"status":"edited"}')
-    assert not _changed_nothing('{"detail":"unchanged since yesterday"}')
-
-
-# --- the second way to read a file, which had none of this ----------------
-
-
-def test_a_repeated_repository_read_is_told_so() -> None:
-    """`read_repository_file` is a parallel read path with no machinery of its
-    own - no repeat notice, no span tracking. A model that used it paid for
-    every re-read in silence.
-
-    Measured on one run: `specialist_testing_6` read
-    `simple-to-do-list-app/app.test.js` through it five times with identical
-    arguments, and `specialist_backend_1` read `docs/architecture_review.md`
-    through it four times while reading the same file through `read_file`
-    eleven more.
-    """
-    middleware = build_repeated_query_middleware()
-    args = {"relative_path": "app/app.test.js", "start_line": 1, "line_count": 100}
-
-    for _ in range(2):
-        assert "returned exactly what it returned" not in _call(
-            middleware, "read_repository_file", args, "const a = 1;"
-        )
-
-    assert "returned exactly what it returned" in _call(
-        middleware, "read_repository_file", args, "const a = 1;"
-    )
-
-
-def test_a_repository_read_that_changed_starts_again() -> None:
-    middleware = build_repeated_query_middleware()
-    args = {"relative_path": "app/app.js"}
-
-    _call(middleware, "read_repository_file", args, "one")
-    _call(middleware, "read_repository_file", args, "one")
-    changed = _call(middleware, "read_repository_file", args, "one\ntwo")
-
-    assert "returned exactly what it returned" not in changed
-
-
-def test_a_repeated_inspection_is_told_so() -> None:
-    """`inspect_repository` takes no arguments, so a repeat is always a repeat.
-    One run called it seven times in one stage."""
-    middleware = build_repeated_query_middleware()
-
-    for _ in range(2):
-        _call(middleware, "inspect_repository", {}, "app.js\nindex.html")
-
-    assert "returned exactly what it returned" in _call(
-        middleware, "inspect_repository", {}, "app.js\nindex.html"
-    )
-
-
-def test_read_file_is_still_left_to_the_backend() -> None:
-    """It has a better notice, keyed on the file's identity as well as the
-    bytes; two notices on one result would be noise."""
-    middleware = build_repeated_query_middleware()
-
-    for _ in range(4):
-        content = _call(middleware, "read_file", {"file_path": "/a.js"}, "const a = 1;")
-
-    assert "returned exactly what it returned" not in content
 
 
 # ---------------------------------------------------------------------------
@@ -424,11 +329,7 @@ def test_read_file_is_still_left_to_the_backend() -> None:
 # spread across two paths and the third was only the second for its own.
 # ---------------------------------------------------------------------------
 
-from app.agents.repeated_queries import (
-    _POLICY_REFUSALS,
-    _is_about_the_kind_of_file,
-    _the_same_refusal,
-)
+from app.agents.repeated_queries import _POLICY_REFUSALS
 
 
 class _Request:
@@ -470,10 +371,17 @@ def test_the_same_policy_refusal_counts_across_different_files():
     )
 
 
-def test_a_content_refusal_still_counts_per_file():
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Could not find that text in a file. It must match exactly",
+        "the file already contained exactly this content",
+        "Node cannot parse this file on line 4",
+    ],
+)
+def test_a_content_refusal_still_counts_per_file(reason):
     """"Could not find that text" in one file says nothing about another."""
     middleware = build_repeated_query_middleware()
-    reason = "Could not find that text in a file. It must match exactly"
 
     fired = []
     for path in ("a.js", "b.js", "c.js"):
@@ -484,23 +392,6 @@ def test_a_content_refusal_still_counts_per_file():
         fired.append("failed the same way" in result.content)
 
     assert fired == [False, False, False], "three different files, three first attempts"
-
-
-@pytest.mark.parametrize("marker", _POLICY_REFUSALS)
-def test_every_policy_refusal_is_recognised(marker):
-    assert _is_about_the_kind_of_file(f"Refusing: {marker} and so on")
-
-
-@pytest.mark.parametrize(
-    "reason",
-    [
-        "Could not find that text in 'x'",
-        "the file already contained exactly this content",
-        "Node cannot parse this file on line 4",
-    ],
-)
-def test_a_refusal_about_content_is_not_treated_as_policy(reason):
-    assert not _is_about_the_kind_of_file(reason)
 
 
 def test_the_policy_markers_match_the_messages_they_come_from():

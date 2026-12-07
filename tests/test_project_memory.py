@@ -152,12 +152,6 @@ def test_a_very_long_parameter_list_is_cut():
 # --- who last changed it ---------------------------------------------------
 
 
-def test_the_authoring_stage_is_remembered(tmp_path: Path):
-    record(tmp_path, "app/main.go", "specialist_backend_0")
-
-    assert who_changed(tmp_path, "app/main.go") == "specialist_backend_0"
-
-
 def test_one_file_however_the_path_is_spelled(tmp_path: Path):
     """The same normalisation every other guard uses. See `the_same_place`."""
     record(tmp_path, "/app/main.go", "specialist_backend_0")

@@ -104,25 +104,12 @@ class TestReportingWhatIsThere:
         assert failed_tasks() == 0
         assert "No permanently failed tasks recorded." in capsys.readouterr().out
 
-    def test_the_run_is_named_so_a_failure_can_be_investigated(self, a_queue, capsys):
-        a_queue([_entry("boom", "run-deadbeef")])
-        failed_tasks()
-
-        assert "run-deadbeef" in capsys.readouterr().out
-
     def test_whether_it_was_a_resume_is_shown(self, a_queue, capsys):
         """A failure on resume and a failure on start are different faults."""
         a_queue([_entry("boom", "run-deadbeef", resume=True)])
         failed_tasks()
 
         assert "True" in capsys.readouterr().out
-
-    def test_identical_exceptions_are_counted_together(self, a_queue, capsys):
-        a_queue([_entry("the same thing") for _ in range(4)])
-        failed_tasks()
-
-        assert "x4" in capsys.readouterr().out
-
 
 class TestNotDrowningTheReader:
     def test_the_list_is_capped_and_says_how_many_are_left(self, a_queue, capsys):

@@ -7,111 +7,63 @@ deferring them to multi-minute test rounds and defect triage.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
+
+from app.analysis import language_service
+from app.graph import workflow
 
 BANNED = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
 
 
-def test_interceptor_prompt_contains_no_banned_words() -> None:
-    from app.graph import workflow
+def test_interceptor_prompt_contains_no_banned_words(monkeypatch) -> None:
+    asked: dict[str, str] = {}
+    monkeypatch.setattr(workflow, "_nudge_for_the_structured_response",
+                        lambda *args, text=None, **kwargs: asked.update(text=text))
 
-    asked: dict[str, Any] = {}
+    workflow._ask_about_high_confidence_diagnostics(
+        None, "test-thread", [], ["- In `src/app.js` line 12: `undefinedVar` is not defined"], None, "specialist_ui_ux_0"
+    )
 
-    def _mock_nudge(agent, thread, callbacks, previous, schema, run_id, stage, text=None):
-        asked["text"] = text
-        return None
-
-    original = workflow._nudge_for_the_structured_response
-    workflow._nudge_for_the_structured_response = _mock_nudge
-    try:
-        diagnostics = ["- In `src/app.js` line 12: `undefinedVar` is not defined"]
-        workflow._ask_about_high_confidence_diagnostics(
-            None, "test-thread", [], diagnostics, None, "specialist_ui_ux_0"
-        )
-    finally:
-        workflow._nudge_for_the_structured_response = original
-
-    text = asked.get("text", "")
-    assert text, "Prompt text must not be empty"
+    text = asked.get("text") or ""
     assert "undefinedVar" in text
-
     outside = re.sub(r"`[^`]*`", "", text).lower()
-    for word in BANNED:
-        assert not re.search(rf"\b{word}\b", outside), f"Banned word '{word}' found in prompt: {text}"
+    assert [word for word in BANNED if re.search(rf"\b{word}\b", outside)] == [], text
 
 
-def test_diagnostics_in_files_touched_finds_underlined_issues(tmp_path: Path) -> None:
-    from app.graph import workflow
-
-    js_file = tmp_path / "app.js"
-    # An undeclared global / missing import in strict context
-    js_file.write_text("export function run() { return nonExistentSymbol(); }\n", encoding="utf-8")
-
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-    }
-    result = {
-        "messages": [
-            AIMessage(content="", tool_calls=[{"name": "write_artifact", "id": "call-1", "args": {"relative_path": "app.js"}}]),
-            ToolMessage(content='{"status": "written"}', tool_call_id="call-1"),
-        ]
-    }
-    structured_response = SimpleNamespace(changed_files=["app.js"])
-
-    # If underlined_any flags nonExistentSymbol (diagnostic 2304 / 2552),
-    # _diagnostics_in_files_touched returns the finding.
-    # We mock underlined_any to verify the extraction logic.
-    mock_underlined = SimpleNamespace(
-        here=[{"line": 1, "message": "Cannot find name 'nonExistentSymbol'.", "code": 2304}]
-    )
-
-    import app.analysis.language_service as ls
-    orig_underlined = ls.underlined_any
-    ls.underlined_any = lambda repo_root, target, content, project=None: mock_underlined
-    try:
-        diagnostics = workflow._diagnostics_in_files_touched(state, result, structured_response)
-        assert len(diagnostics) == 1
-        assert "app.js" in diagnostics[0]
-        assert "nonExistentSymbol" in diagnostics[0]
-    finally:
-        ls.underlined_any = orig_underlined
+def _underlined(monkeypatch, *findings: dict) -> None:
+    """The language service's answer for every file asked about (it needs a compiler this suite does not run)."""
+    monkeypatch.setattr(language_service, "underlined_any",
+                        lambda repo_root, target, content, project=None: SimpleNamespace(here=list(findings)))
 
 
-def test_diagnostics_in_files_touched_ignores_clean_and_scratch_files(tmp_path: Path) -> None:
-    from app.graph import workflow
+def _written(tmp_path: Path, name: str, content: str) -> list[str]:
+    (tmp_path / name).write_text(content, encoding="utf-8")
+    result = {"messages": [
+        AIMessage(content="", tool_calls=[{"name": "write_artifact", "id": "call-1", "args": {"relative_path": name}}]),
+        ToolMessage(content='{"status": "written"}', tool_call_id="call-1"),
+    ]}
+    state = {"repository": SimpleNamespace(root_path=str(tmp_path))}
+    return workflow._diagnostics_in_files_touched(state, result, SimpleNamespace(changed_files=[name]))
 
-    scratch_file = tmp_path / "tmp-check.js"
-    scratch_file.write_text("export const x = 1;\n", encoding="utf-8")
 
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-    }
-    result = {
-        "messages": [
-            AIMessage(content="", tool_calls=[{"name": "write_artifact", "id": "call-1", "args": {"relative_path": "tmp-check.js"}}]),
-            ToolMessage(content='{"status": "written"}', tool_call_id="call-1"),
-        ]
-    }
-    structured_response = SimpleNamespace(changed_files=["tmp-check.js"])
+def test_a_file_the_stage_wrote_is_checked_for_what_the_language_service_underlines(tmp_path, monkeypatch) -> None:
+    _underlined(monkeypatch, {"line": 1, "message": "Cannot find name 'nonExistentSymbol'.", "code": 2304})
 
-    mock_underlined = SimpleNamespace(
-        here=[{"line": 1, "message": "Cannot find name 'badSymbol'.", "code": 2304}]
-    )
-    import app.analysis.language_service as ls
-    orig_underlined = ls.underlined_any
-    ls.underlined_any = lambda repo_root, target, content, project=None: mock_underlined
-    try:
-        diagnostics = workflow._diagnostics_in_files_touched(state, result, structured_response)
-        # Scratch files must be skipped
-        assert diagnostics == []
-    finally:
-        ls.underlined_any = orig_underlined
+    (diagnostic,) = _written(tmp_path, "app.js", "export function run() { return nonExistentSymbol(); }\n")
 
+    assert "app.js" in diagnostic and "nonExistentSymbol" in diagnostic
+
+
+def test_a_scratch_file_is_not_checked(tmp_path, monkeypatch) -> None:
+    _underlined(monkeypatch, {"line": 1, "message": "Cannot find name 'badSymbol'.", "code": 2304})
+
+    assert _written(tmp_path, "tmp-check.js", "export const x = 1;\n") == []
 
 
 class TestAnImportOfAnotherWorkOrdersFile:
@@ -124,36 +76,26 @@ class TestAnImportOfAnotherWorkOrdersFile:
                "text": "import { load } from './storage.js';"}
     UNDEFINED = {"line": 2, "code": 2304, "message": "Cannot find name 'render'.", "text": "render(load());"}
 
-    def _diagnostics(self, tmp_path: Path, stage: str) -> list[str]:
-        import json
-
-        from app.graph import workflow
-        import app.analysis.language_service as ls
-
+    def _diagnostics(self, tmp_path: Path, monkeypatch, stage: str) -> list[str]:
         (tmp_path / ".project-directory").write_text("app\n")
         (tmp_path / "app" / "src").mkdir(parents=True)
         (tmp_path / "app" / "src" / "main.js").write_text("import { load } from './storage.js';\nrender(load());\n")
         (tmp_path / ".work-order-files.json").write_text(json.dumps({
             "app/src/main.js": "specialist_ui_ux_0", "app/src/storage.js": "specialist_database_1",
         }))
+        _underlined(monkeypatch, self.STORAGE, self.UNDEFINED)
         state = {"repository": SimpleNamespace(root_path=str(tmp_path))}
         answer = SimpleNamespace(changed_files=["app/src/main.js"])
-        found = SimpleNamespace(here=[self.STORAGE, self.UNDEFINED])
-        original = ls.underlined_any
-        ls.underlined_any = lambda repo_root, target, content, project=None: found
-        try:
-            return workflow._diagnostics_in_files_touched(state, {"messages": []}, answer, stage)
-        finally:
-            ls.underlined_any = original
+        return workflow._diagnostics_in_files_touched(state, {"messages": []}, answer, stage)
 
-    def test_is_no_error_of_the_builder_s(self, tmp_path: Path) -> None:
-        diagnostics = self._diagnostics(tmp_path, "specialist_ui_ux_0")
+    def test_is_no_error_of_the_builder_s(self, tmp_path: Path, monkeypatch) -> None:
+        diagnostics = self._diagnostics(tmp_path, monkeypatch, "specialist_ui_ux_0")
 
         assert not any("storage.js" in line for line in diagnostics)
         assert any("render" in line for line in diagnostics)
 
-    def test_is_an_error_once_every_work_order_is_done(self, tmp_path: Path) -> None:
-        diagnostics = self._diagnostics(tmp_path, "defect_fix_1_0")
+    def test_is_an_error_once_every_work_order_is_done(self, tmp_path: Path, monkeypatch) -> None:
+        diagnostics = self._diagnostics(tmp_path, monkeypatch, "defect_fix_1_0")
 
         assert any("storage.js" in line for line in diagnostics)
 

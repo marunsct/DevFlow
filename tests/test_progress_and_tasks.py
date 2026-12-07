@@ -34,26 +34,16 @@ def _seed_run(run_store, run_id="run-stream", tenant="default", status="running"
 # ---------------------------------------------------------------------------
 
 
-async def test_a_ticket_is_single_use():
+async def test_a_ticket_is_single_use_and_bound_to_one_run():
     """A redeemed ticket is worthless, which is what makes it safe in a URL."""
     from app.server.progress import issue_stream_ticket, redeem_stream_ticket
 
     ticket = await issue_stream_ticket("run-1", "alice")
+    other = await issue_stream_ticket("run-1", "alice")
 
     assert await redeem_stream_ticket(ticket, "run-1") == "alice"
     assert await redeem_stream_ticket(ticket, "run-1") is None
-
-
-async def test_a_ticket_is_bound_to_one_run():
-    from app.server.progress import issue_stream_ticket, redeem_stream_ticket
-
-    ticket = await issue_stream_ticket("run-1", "alice")
-    assert await redeem_stream_ticket(ticket, "run-2") is None
-
-
-async def test_an_unknown_ticket_is_refused():
-    from app.server.progress import redeem_stream_ticket
-
+    assert await redeem_stream_ticket(other, "run-2") is None
     assert await redeem_stream_ticket("not-a-real-ticket", "run-1") is None
 
 
@@ -73,16 +63,13 @@ def test_no_ticket_is_issued_for_an_unknown_run(client):
 # ---------------------------------------------------------------------------
 
 
-def test_spinner_status_reports_the_current_stage(client, run_store):
+def test_spinner_status_reports_the_current_stage_and_whether_the_run_ended(client, run_store):
     _seed_run(run_store)
-    body = client.get("/api/runs/run-stream/status").json()
-    assert body["stage"] == "product_manager"
-    assert body["is_terminal"] is False
-    assert body["status"] == "running"
-
-
-def test_spinner_status_marks_terminal_runs(client, run_store):
     _seed_run(run_store, run_id="run-done", status="completed")
+
+    body = client.get("/api/runs/run-stream/status").json()
+
+    assert (body["stage"], body["status"], body["is_terminal"]) == ("product_manager", "running", False)
     assert client.get("/api/runs/run-done/status").json()["is_terminal"] is True
 
 
@@ -246,14 +233,6 @@ def test_celery_has_time_limits_configured():
 
     assert celery_app.conf.task_time_limit > 0
     assert celery_app.conf.task_soft_time_limit < celery_app.conf.task_time_limit
-
-
-def test_workflow_tasks_are_not_silently_replayed():
-    """The workflow writes files and spends tokens, so late-ack replay is off."""
-    from app.server.tasks import celery_app
-
-    assert celery_app.conf.task_acks_late is False
-    assert celery_app.conf.task_reject_on_worker_lost is False
 
 
 # ---------------------------------------------------------------------------

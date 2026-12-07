@@ -108,6 +108,19 @@ def test_only_the_product_breaking_finding_holds_and_for_at_most_two_revisions(t
     assert all("H1 " in d["question"] for d in held)
     not_held = [d for d in last["decisions"] if "not held" in d["decision"]]
     assert len(not_held) == 1 and "follow none of the three accepted" in not_held[0]["rationale"]
+    # The effects report counts what was held, what was not and the revisions spent.
+    effects = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "loop" / "effects.py"))["effects"]
+    lines = [line for line in effects([], render(last["decisions"])) if "LF.1524" in line]
+    assert [int(line.split()[0]) for line in lines] == [1, 1, 1]
+    assert "0 resolved, 1 to the design escalation" in lines[0]
+    assert [line for line in effects([], render([])) if "LF.1524" in line][0].endswith("not reached")
+    # The words its decisions write, without the findings they quote, name no product word.
+    written = [fast_design_gate.SAID, fast_design_gate.NOT_HELD, fast_design_gate.EXTRA,
+               *fast_design_gate.CLASSES.values()]
+    for decision in [d for d in last["decisions"] if d["point"] == "technical_specification"]:
+        own = re.split(r"The finding:|Open:|recorded as before:", decision["rationale"])[0]
+        written += [decision["question"], decision["decision"], own]
+    assert not [text for text in written if BANNED.search(text)]
 
 
 def test_a_held_finding_the_second_review_finds_resolved_is_recorded_so_and_the_build_starts(tmp_path, monkeypatch):
@@ -138,30 +151,3 @@ def test_with_a_second_review_a_document_finding_alone_goes_to_the_escalation_af
                      one_review="off")
 
     assert [update["stage"] for update, _ in rounds] == ["principal_architect", "escalation"]
-
-
-def test_the_effects_report_counts_what_was_held_what_was_not_and_the_revisions_spent(tmp_path, monkeypatch):
-    still = [(1, False), (2, False)]
-    rounds = _rounds(tmp_path, monkeypatch, [_review("changes_required", BREAKING, DOCUMENT)]
-                     + [_review("changes_required", BREAKING, DOCUMENT, answers=still)] * 2)
-
-    effects = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "loop" / "effects.py"))["effects"]
-    lines = [line for line in effects([], render(rounds[-1][0]["decisions"])) if "LF.1524" in line]
-
-    assert [int(line.split()[0]) for line in lines] == [1, 1, 1]
-    assert "0 resolved, 1 to the design escalation" in lines[0]
-    assert [line for line in effects([], render([])) if "LF.1524" in line][0].endswith("not reached")
-
-
-def test_the_words_its_decisions_write_name_no_product_word(tmp_path, monkeypatch):
-    still = [(1, False), (2, False)]
-    rounds = _rounds(tmp_path, monkeypatch, [_review("changes_required", BREAKING, DOCUMENT)]
-                     + [_review("changes_required", BREAKING, DOCUMENT, answers=still)] * 2)
-    written = [fast_design_gate.SAID, fast_design_gate.NOT_HELD, fast_design_gate.EXTRA,
-               *fast_design_gate.CLASSES.values()]
-    for decision in rounds[-1][0]["decisions"]:
-        if decision["point"] == "technical_specification" and "design" in decision["question"].lower() + "design":
-            # What it writes, without the findings it quotes.
-            own = re.split(r"The finding:|Open:|recorded as before:", decision["rationale"])[0]
-            written += [decision["question"], decision["decision"], own]
-    assert not [text for text in written if BANNED.search(text)]

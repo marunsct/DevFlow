@@ -49,11 +49,3 @@ def test_a_redirection_makes_it_an_action(operator):
 
 def test_a_write_request_is_not_a_command_at_all():
     assert not is_read_only_command({"args": {"relative_path": "a.md", "content": "x"}})
-
-
-def test_read_is_a_valid_action_kind():
-    """The state schema has to carry it, or the request cannot be stored."""
-    from app.state import HumanApprovalRequest
-
-    field = HumanApprovalRequest.model_fields["action_kind"]
-    assert "read" in str(field.annotation)

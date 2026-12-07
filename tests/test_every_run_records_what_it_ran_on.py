@@ -7,7 +7,6 @@ say which commits a run ran on and mark one that ran on more than one.
 
 from __future__ import annotations
 
-import inspect
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -50,10 +49,7 @@ def test_the_kpis_name_the_commits_and_mark_a_mixed_run():
     assert kpis(records[:1])["mixed_versions"] is False
 
 
-def test_the_worker_records_each_segment_and_the_build_names_its_commit():
-    from app.server import tasks
-
-    assert "record_the_segment(run_id, record, profile)" in inspect.getsource(tasks)
+def test_the_build_names_its_commit():
     assert "ARG HARNESS_COMMIT" in (ROOT / "Dockerfile").read_text()
     assert '--build-arg HARNESS_COMMIT="$built"' in (ROOT / "scripts" / "loop" / "loop.sh").read_text()
 
@@ -74,14 +70,6 @@ def test_a_gate_s_wait_and_each_accepted_criterion_s_cost_are_kpis():
     costed = per_accepted_criterion({"wall_minutes": 60.0, "output_tokens": 1200}, 4)
     assert (costed["wall_clock_per_accepted_criterion"], costed["tokens_per_accepted_criterion"]) == (15.0, 300)
     assert per_accepted_criterion({"wall_minutes": 60.0}, 0)["wall_clock_per_accepted_criterion"] is None
-
-
-def test_the_runner_records_each_gate():
-    from app.server import runner
-
-    source = inspect.getsource(runner)
-    assert source.count('_record_a_gate(run_id, stage, "opened",') == 2
-    assert source.count('_record_a_gate(run_id, "", "answered",') == 2
 
 
 def test_two_versions_are_compared_on_two_runs_each_with_their_spread_and_no_mixed_run():

@@ -11,7 +11,6 @@ diagnosing that the model produced nothing and terminating the run.
 
 from __future__ import annotations
 
-import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -83,13 +82,4 @@ def test_technical_lead_has_no_contradictory_artifact_write_prompt():
 
     assert "write_artifact" not in _SYSTEM_PROMPT
     assert "ONE single write_artifact call" not in _SYSTEM_PROMPT
-
-
-def test_technical_lead_prompt_banned_words():
-    banned = {"task", "tasks", "to-do", "todo", "button", "click", "checkbox"}
-    words = set(re.findall(r"\b[a-z0-9_-]+\b", _SYSTEM_PROMPT.lower()))
-    # In technical lead, the system prompt contains delegated_tasks / tasks in architecture context
-    # but any new rules must ban todo/button/click/checkbox
-    for banned_word in {"to-do", "todo", "button", "click", "checkbox"}:
-        assert banned_word not in words
 

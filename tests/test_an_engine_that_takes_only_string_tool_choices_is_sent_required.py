@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import httpx
 import openai
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
@@ -49,30 +50,22 @@ def test_the_refusal_is_recognised_and_no_other():
     assert not takes_only_string_tool_choices(other)
 
 
-def test_an_engine_that_refuses_the_named_form_but_enforces_required_is_settled_on_required():
-    settings = diagnostics.settled(_checks(named_works=False), {})
-
-    assert settings.structured_answers == "required"
-    assert any("sent as `required`" in line for line in settings.advice)
-
-
-def test_an_engine_that_cannot_force_at_all_is_still_offered():
-    # `required` does not work either: forcing is not available.
-    assert diagnostics.settled(_checks(named_works=False, required_works=False), {}).structured_answers == "offered"
-    # `required` works on a small request but not on a stage-shaped one.
-    assert diagnostics.settled(_checks(named_works=False, required_stage=False), {}).structured_answers == "offered"
-
-
-
-def test_a_named_choice_failing_for_another_reason_is_sent_as_required_where_required_works():
-    """IK.6 (LF.1582): whatever the reason the named form failed, `required` measured to work small and stage-shaped
-    is sent; until then only the type refusal led there, and a llama.cpp server that reads a named choice as `auto`
-    kept "forced"."""
-    assert diagnostics.settled(_checks(named_works=False, only_strings=False), {}).structured_answers == "required"
+@pytest.mark.parametrize("measured, expected", [
+    pytest.param({"named_works": False}, "required", id="refuses the named form, enforces required"),
+    # IK.6 (LF.1582): whatever the reason the named form failed, `required` measured to work small and stage-shaped is
+    # sent; until then only the type refusal led there, and a llama.cpp server reading a named choice as `auto` kept
+    # "forced".
+    pytest.param({"named_works": False, "only_strings": False}, "required", id="named form failing another way"),
+    pytest.param({"named_works": False, "required_works": False}, "offered", id="cannot force at all"),
+    pytest.param({"named_works": False, "required_stage": False}, "offered", id="required fails stage-shaped"),
+    pytest.param({"named_works": True}, "forced", id="forces by name as before"),
+])
+def test_the_way_an_answer_is_asked_for_follows_what_forcing_was_measured_to_do(measured, expected):
+    assert diagnostics.settled(_checks(**measured), {}).structured_answers == expected
 
 
-def test_an_engine_that_forces_by_name_is_forced_as_before():
-    assert diagnostics.settled(_checks(named_works=True), {}).structured_answers == "forced"
+def test_an_engine_settled_on_required_is_advised_why():
+    assert any("sent as `required`" in line for line in diagnostics.settled(_checks(named_works=False), {}).advice)
 
 
 def _client(monkeypatch, name="lm-model"):

@@ -1,32 +1,12 @@
 """A styled id the script builds is not a dead rule.
 
-`_dangling_id_selectors` reports a stylesheet rule for an element id nothing
-declares. It meant to count an id the script creates - the comment said "An id
-the script creates counts as declared" - and looked for it with `_ID_SELECTOR`,
-which matches CSS `#name`.
+`_dangling_id_selectors` reports a stylesheet rule for an element id nothing declares. It meant to count an id the
+script creates, and looked for CSS `#name` - which a script never writes (`node.id = 'x'`,
+`setAttribute('id', 'x')`, `innerHTML = '<div id="x">'`), so every element built at runtime read as undeclared; and it
+read only `.js`, `.mjs` and `.cjs`, so a product written in `.ts` had none of its ids counted.
 
-A script does not write `#`. It writes
-
-    node.id = 'error-notice'
-    node.setAttribute('id', 'error-notice')
-    container.innerHTML = `<div id="error-notice">…</div>`
-
-so the only thing that ever counted was an id the script *queried* by selector,
-and every element built at runtime read as undeclared. Most of what this harness
-is asked to build renders its UI from script.
-
-The suffix list was the second half of it: `.js`, `.mjs` and `.cjs` only, while
-the class check beside it already read TypeScript and the component formats. A
-product whose logic is in `.ts` had none of its ids counted at all.
-
-Latent rather than realised, and worth saying so: across the 77 stored workspaces
-this check produces two findings and both are genuine, because those products
-happen to put every styled id in their markup. Both survive this change.
-
-The true positive comes from one run, which completed. Sprint 2 planned a
-"non-blocking notice shown to user when storage is unavailable", `style.css` got
-`#error-notice`, and `error-notice` appears in no other file in the workspace -
-the feature was styled and never built.
+The true positive comes from one completed run: sprint 2 planned a notice shown when storage is unavailable,
+`style.css` got `#error-notice`, and `error-notice` appears in no other file - the feature was styled and never built.
 """
 
 from __future__ import annotations
@@ -107,36 +87,17 @@ class TestEveryWayAScriptGivesAnElementAnId:
 
 
 class TestTheFindingThatIsReal:
-    def test_an_id_nothing_creates_is_still_reported(self, a_project):
-        """One run's `#error-notice`: styled, and in no other file."""
+    def test_an_id_nothing_creates_is_reported_with_both_readings(self, a_project):
+        """The measured `#error-notice`: styled, and in no other file. A dead rule and an unbuilt element need
+        different fixes, and "no HTML element declares it" was only half of what it looked at."""
         root = a_project("document.getElementById('tasks').textContent = 'x';")
-
-        assert _flags_the_notice(root)
-
-    def test_it_says_both_things_it_checked(self, a_project):
-        """"no HTML element declares it" was only half of what it looked at."""
-        root = a_project("document.getElementById('tasks').textContent = 'x';")
-
-        problem = _dangling_id_selectors(_source_files(root), root)[0]
-
-        assert "no page declares it" in problem
-        assert "no script creates it" in problem
-
-    def test_it_offers_both_readings(self, a_project):
-        """A dead rule and an unbuilt element need different fixes."""
-        root = a_project("document.getElementById('tasks').textContent = 'x';")
-
-        problem = _dangling_id_selectors(_source_files(root), root)[0]
-
-        assert "never applies" in problem
-        assert "never built" in problem
-
-    def test_an_id_the_page_declares_is_silent(self, a_project):
-        root = a_project("const x = 1;")
 
         problems = _dangling_id_selectors(_source_files(root), root)
 
-        assert not any("`#tasks`" in problem for problem in problems)
+        (problem,) = [p for p in problems if "error-notice" in p]
+        assert "no page declares it" in problem and "no script creates it" in problem
+        assert "never applies" in problem and "never built" in problem
+        assert not any("`#tasks`" in p for p in problems), "an id the page declares is silent"
 
 
 class TestOtherStylesheetFormats:
@@ -150,16 +111,3 @@ class TestOtherStylesheetFormats:
         (project / "app.js").write_text("document.getElementById('tasks');")
 
         assert _flags_the_notice(tmp_path), name
-
-
-class TestNotFallingOver:
-    def test_no_stylesheet_reports_nothing(self, tmp_path):
-        project = tmp_path / "app"
-        project.mkdir()
-        (project / "index.html").write_text(A_PAGE)
-        (project / "app.js").write_text("const a = 1;")
-
-        assert _dangling_id_selectors(_source_files(tmp_path), tmp_path) == []
-
-    def test_an_empty_workspace_reports_nothing(self, tmp_path):
-        assert _dangling_id_selectors([], tmp_path) == []

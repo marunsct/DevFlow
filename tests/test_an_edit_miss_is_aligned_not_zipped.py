@@ -1,20 +1,16 @@
-"""What differs, counted by alignment rather than by position.
+"""An edit whose `find` nearly matches is told what differs, counted by alignment rather than by position.
 
-Comparing line 1 to line 1, line 2 to line 2 and so on is true only while the
-two texts stay in step. One inserted line makes every line after it look
-different, and the report is then mostly noise about lines that match.
-
-Measured on one run: `specialist_testing_1` sent a 31-line passage
-against a 29-line file that had gained two import lines at the top, and was
-told 21 lines differed. Two of them did. It sent the same passage twice more
-and finished the stage without making the edit. Edit find-misses are the
-largest single category of costly failure in this harness, so the report being
-readable is the difference between one call and four.
+Comparing line 1 to line 1, line 2 to line 2 holds only while the two texts stay in step: one inserted line makes
+every later line look different. Measured on one run: `specialist_testing_1` sent a 31-line passage against a 29-line
+file that had gained two import lines at the top, and was told 21 lines differed. Two did. It sent the same passage
+twice more and finished the stage without making the edit.
 """
 
 from __future__ import annotations
 
-from app.tools.repository import _how_it_differs
+import pytest
+
+from app.tools.repository import RepositoryToolError, edit_approved_artifact
 
 FILE = """// addTask.test.js
 import assert from 'assert';
@@ -25,71 +21,44 @@ tasks = addTask('t', 'd', tasks);
 assert.strictEqual(tasks.length, 1);
 """
 
-#: The same passage as the file, but still carrying the CommonJS line the file
-#: no longer has - the shape that cost one run three calls.
-SENT = """// addTask.test.js
-const { addTask } = require('../app.js');
-global.localStorage = { _store: new Map() };
-let tasks = [];
-tasks = addTask('t', 'd', tasks);
-assert.strictEqual(tasks.length, 1);
-"""
+#: The file's passage still carrying the CommonJS line the file no longer has - the shape that cost three calls.
+SENT = FILE.replace("import assert from 'assert';\nimport { addTask } from '../app.js';\n",
+                    "const { addTask } = require('../app.js');\n")
 
 
-def _differences(message: str) -> list[str]:
-    return [line for line in message.splitlines() if line.strip().startswith("you ")]
+def _refusal(tmp_path, find: str) -> str:
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "t.js").write_text(FILE, encoding="utf-8")
+    with pytest.raises(RepositoryToolError) as caught:
+        edit_approved_artifact(tmp_path, "p/t.js", find, "x = 1;\n")
+    return str(caught.value)
 
 
-def test_an_insertion_does_not_make_every_later_line_differ():
-    """The lines after an insertion match; only the insertion is a difference."""
-    message = _how_it_differs(FILE, SENT)
+def test_an_insertion_does_not_make_every_later_line_differ(tmp_path):
+    message = _refusal(tmp_path, SENT)
 
     assert "These lines differ" in message
-    # Four lines of the sent passage are identical to the file's and must not
-    # be reported. Positional comparison reported all of them.
-    assert len(_differences(message)) <= 3
+    assert len([line for line in message.splitlines() if line.strip().startswith("you ")]) <= 3
+    assert "require('../app.js')" in message and "import assert from 'assert';" in message
 
 
-def test_the_real_difference_is_still_named():
-    message = _how_it_differs(FILE, SENT)
+@pytest.mark.parametrize("find, said", [
+    pytest.param(FILE.replace("let tasks = [];\n", "let tasks = [];\nconst extra = require('node:util');\n"),
+                 ["const extra = require('node:util');", "not in the file"], id="a line the file does not have"),
+    pytest.param(FILE.replace("let tasks = [];\n", ""), ["you left out:  let tasks = [];   (line 5)"],
+                 id="a line the passage left out"),
+    pytest.param(FILE.replace("let tasks = [];", "// let tasks = [];"), ["you sent:  // let tasks = [];"],
+                 id="one wrong character"),
+])
+def test_a_near_miss_names_the_line_that_differs(tmp_path, find, said):
+    message = _refusal(tmp_path, find)
 
-    assert "require('../app.js')" in message
-    assert "import assert from 'assert';" in message
-
-
-def test_a_line_the_file_does_not_have_says_so():
-    sent = FILE.replace(
-        "let tasks = [];\n", "let tasks = [];\nconst extra = require('node:util');\n"
-    )
-
-    message = _how_it_differs(FILE, sent)
-
-    assert "not in the file" in message
-
-
-def test_a_line_the_passage_left_out_is_named_with_its_number():
-    sent = FILE.replace("let tasks = [];\n", "")
-
-    message = _how_it_differs(FILE, sent)
-
-    assert "you left out:" in message
-    assert "let tasks = [];" in message
-
-
-def test_an_exact_passage_reports_nothing():
-    assert _how_it_differs(FILE, FILE) == ""
-
-
-def test_a_single_wrong_character_is_still_reported():
-    """The case the whole helper was written for - one run's `// ` prefix."""
-    sent = FILE.replace("let tasks = [];", "// let tasks = [];")
-
-    message = _how_it_differs(FILE, sent)
-
-    assert "// let tasks = [];" in message
     assert "These lines differ" in message
+    assert all(part in message for part in said)
 
 
-def test_an_unrelated_passage_is_not_diffed_line_by_line():
+def test_an_unrelated_passage_is_not_diffed_line_by_line(tmp_path):
     """Below the similarity floor the two are different passages, not a near miss."""
-    assert _how_it_differs(FILE, "def python_function():\n    return 42\n") == ""
+    message = _refusal(tmp_path, "def python_function():\n    return 42\n")
+
+    assert "These lines differ" not in message

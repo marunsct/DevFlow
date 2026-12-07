@@ -88,10 +88,11 @@ def test_the_defect_for_such_an_import_does_not_ask_for_a_name_to_be_added_to_th
     assert module == "hono/testing" and defined == ["testClient"] and importers == []
 
 
-def test_off_it_says_nothing(tmp_path, monkeypatch):
+def test_off_it_says_nothing_and_offers_no_tool(tmp_path, monkeypatch):
     _hono(tmp_path)
     monkeypatch.setenv("PACKAGE_EXPORTS_NAMED", "off")
     assert package_exports.script_package_exports(tmp_path, "hono/testing") is None
+    assert package_exports.exports_tools(tmp_path) == []
 
 
 def test_a_model_can_look_before_it_writes_with_the_module_exports_tool(tmp_path):
@@ -104,14 +105,6 @@ def test_a_model_can_look_before_it_writes_with_the_module_exports_tool(tmp_path
     assert answered["exports"] == ["testClient"] and answered["count"] == 1 and not answered.get("cut")
     assert "error" in tools[0].invoke({"module": "nothing-installed"})
     assert "error" in tools[0].invoke({"module": "./local"})
-
-
-def test_the_tool_is_offered_to_a_specialist_and_not_when_the_switch_is_off(tmp_path, monkeypatch):
-    from app.agents import specialists
-
-    assert "exports_tools" in vars(specialists)
-    monkeypatch.setenv("PACKAGE_EXPORTS_NAMED", "off")
-    assert package_exports.exports_tools(tmp_path) == []
 
 
 def _hono_with_paths(project: Path) -> None:

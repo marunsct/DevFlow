@@ -91,6 +91,7 @@ def test_a_sixty_line_window_with_room_is_widened_to_the_default_from_its_start(
     assert LINES[449] in given
     first = given.splitlines()[0]
     assert "widened" in first and "51-450" in first and "939" in first and "51-110" in first
+    assert not BANNED.search(first)
 
 
 def test_a_window_near_the_end_is_widened_only_to_the_file_s_end(stage):
@@ -187,15 +188,6 @@ def test_before_any_reply_the_room_is_not_known_and_a_window_is_as_asked(stage):
     given = _read(middleware, backend, offset=50, limit=60).content
 
     assert _numbered(given) == list(range(51, 111))
-
-
-def test_the_widened_line_uses_no_banned_word(stage):
-    middleware, backend = stage
-    _a_reply_reported(middleware, 40_000)
-
-    first = _read(middleware, backend, offset=50, limit=60).content.splitlines()[0]
-
-    assert "widened" in first and not BANNED.search(first)
 
 
 def test_the_effects_report_counts_widened_reads_and_each_visit_s_reads_and_input_tokens(stage):

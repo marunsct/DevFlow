@@ -27,18 +27,8 @@ def workspace(tmp_path):
     return tmp_path
 
 
-def _assert_collapsed(before: str, workspace, kept: list[str], gone: list[str], omitted: int) -> str:
-    after = without_outside_frames(before, workspace)
-    for line in kept:
-        assert line in after, line
-    for line in gone:
-        assert line not in after, line
-    assert f"[{omitted} frames outside the project omitted]" in after
-    return after
-
-
-def test_python(workspace):
-    before = """Traceback (most recent call last):
+@pytest.mark.parametrize("before, kept, gone, omitted", [
+    pytest.param("""Traceback (most recent call last):
   File "/workspace/svc/routes.py", line 40, in create
     return store.save(item)
   File "/usr/lib/python3.12/site-packages/sqlalchemy/orm/session.py", line 2200, in save
@@ -49,19 +39,12 @@ def test_python(workspace):
     rec.execute(self)
   File "/usr/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1960, in _exec
     cursor.execute(statement, parameters)
-sqlalchemy.exc.IntegrityError: UNIQUE constraint failed: items.name"""
-    after = _assert_collapsed(
-        before, workspace,
-        kept=['File "/workspace/svc/routes.py", line 40, in create', "return store.save(item)",
-              'File "/usr/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1960, in _exec',
-              "sqlalchemy.exc.IntegrityError: UNIQUE constraint failed"],
-        gone=["self._flush()", "unitofwork.py"], omitted=3,
-    )
-    assert after.count("\n") < before.count("\n")
-
-
-def test_pytest_s_short_traceback(workspace):
-    before = """svc/routes.py:40: in create
+sqlalchemy.exc.IntegrityError: UNIQUE constraint failed: items.name""",
+                 ['File "/workspace/svc/routes.py", line 40, in create', "return store.save(item)",
+                  'File "/usr/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1960, in _exec',
+                  "sqlalchemy.exc.IntegrityError: UNIQUE constraint failed"],
+                 ["self._flush()", "unitofwork.py"], 3, id="python"),
+    pytest.param("""svc/routes.py:40: in create
     return store.save(item)
 /usr/lib/python3/site-packages/_pytest/runner.py:341: in from_call
     result = func()
@@ -71,25 +54,18 @@ def test_pytest_s_short_traceback(workspace):
     return self._hookexec(self.name, self._hookimpls)
 /usr/lib/python3/site-packages/pluggy/_manager.py:120: in _hookexec
     return self._inner_hookexec(hook_name, methods, kwargs)
-E   AssertionError: 200 != 404"""
-    _assert_collapsed(before, workspace, kept=["svc/routes.py:40: in create", "E   AssertionError: 200 != 404",
-                                               "pluggy/_manager.py:120: in _hookexec"],
-                      gone=["result = func()"], omitted=3)
-
-
-def test_node(workspace):
-    before = """TypeError: Cannot read properties of undefined (reading 'id')
+E   AssertionError: 200 != 404""",
+                 ["svc/routes.py:40: in create", "E   AssertionError: 200 != 404", "pluggy/_manager.py:120: in _hookexec"],
+                 ["result = func()"], 3, id="pytest_s_short_traceback"),
+    pytest.param("""TypeError: Cannot read properties of undefined (reading 'id')
     at handler (/workspace/src/handler.js:12:20)
     at Layer.handle [as handle_request] (/workspace/node_modules/express/lib/router/layer.js:95:5)
     at next (/workspace/node_modules/express/lib/router/route.js:149:13)
     at Route.dispatch (/workspace/node_modules/express/lib/router/route.js:119:3)
-    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)"""
-    _assert_collapsed(before, workspace, kept=["at handler (/workspace/src/handler.js:12:20)", "TypeError: Cannot read"],
-                      gone=["layer.js:95:5"], omitted=3)
-
-
-def test_go(workspace):
-    before = """panic: runtime error: invalid memory address or nil pointer dereference
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)""",
+                 ["at handler (/workspace/src/handler.js:12:20)", "TypeError: Cannot read"],
+                 ["layer.js:95:5"], 3, id="node"),
+    pytest.param("""panic: runtime error: invalid memory address or nil pointer dereference
 goroutine 7 [running]:
 acme/internal/api.(*Orders).Create(0xc000010000, {0x0, 0x0})
 \t/workspace/internal/api/orders.go:31 +0x1d
@@ -100,59 +76,54 @@ github.com/gin-gonic/gin.(*Context).Next(...)
 github.com/gin-gonic/gin.(*Engine).handleHTTPRequest(0xc0000d6000, 0xc0000e4000)
 \t/root/go/pkg/mod/github.com/gin-gonic/gin@v1.9.1/gin.go:620 +0x65a
 net/http.serverHandler.ServeHTTP({0xc0000a2000}, {0x6f8e20, 0xc0000e2000}, 0xc0000c8000)
-\t/usr/local/go/src/net/http/server.go:2938 +0x8e"""
-    _assert_collapsed(before, workspace, kept=["/workspace/internal/api/orders.go:31", "panic: runtime error",
-                                               "/usr/local/go/src/net/http/server.go:2938"],
-                      gone=["context.go:174"], omitted=3)
-
-
-def test_java(workspace):
-    before = """java.lang.IllegalStateException: order 7 not found
+\t/usr/local/go/src/net/http/server.go:2938 +0x8e""",
+                 ["/workspace/internal/api/orders.go:31", "panic: runtime error", "/usr/local/go/src/net/http/server.go:2938"],
+                 ["context.go:174"], 3, id="go"),
+    pytest.param("""java.lang.IllegalStateException: order 7 not found
 \tat acme.OrderService.find(OrderService.java:44)
 \tat org.springframework.aop.framework.ReflectiveMethodInvocation.proceed(ReflectiveMethodInvocation.java:186)
 \tat org.springframework.aop.framework.CglibAopProxy.intercept(CglibAopProxy.java:704)
 \tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
 \tat java.base/java.lang.reflect.Method.invoke(Native Method)
-\t... 23 more"""
-    _assert_collapsed(before, workspace, kept=["at acme.OrderService.find(OrderService.java:44)",
-                                               "IllegalStateException: order 7 not found"],
-                      gone=["CglibAopProxy.java:704"], omitted=4)
-
-
-def test_ruby(workspace):
-    before = """NoMethodError: undefined method `total' for nil
+\t... 23 more""",
+                 ["at acme.OrderService.find(OrderService.java:44)", "IllegalStateException: order 7 not found"],
+                 ["CglibAopProxy.java:704"], 4, id="java"),
+    pytest.param("""NoMethodError: undefined method `total' for nil
 /workspace/app/models/order.rb:12:in `price'
 /usr/local/bundle/gems/activesupport-7.1.0/lib/active_support/callbacks.rb:110:in `run_callbacks'
 /usr/local/bundle/gems/actionpack-7.1.0/lib/abstract_controller/base.rb:224:in `process_action'
 /usr/local/bundle/gems/rack-3.0.8/lib/rack/sendfile.rb:114:in `call'
-/usr/local/bundle/gems/puma-6.4.0/lib/puma/server.rb:1099:in `handle_request'"""
-    _assert_collapsed(before, workspace, kept=["/workspace/app/models/order.rb:12:in `price'", "NoMethodError"],
-                      gone=["callbacks.rb:110"], omitted=3)
-
-
-def test_php(workspace):
-    before = """PHP Fatal error:  Uncaught TypeError: total(): Argument #1 must be of type int
+/usr/local/bundle/gems/puma-6.4.0/lib/puma/server.rb:1099:in `handle_request'""",
+                 ["/workspace/app/models/order.rb:12:in `price'", "NoMethodError"],
+                 ["callbacks.rb:110"], 3, id="ruby"),
+    pytest.param("""PHP Fatal error:  Uncaught TypeError: total(): Argument #1 must be of type int
 #0 /var/www/app/Http/OrderController.php(31): total()
 #1 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Controller.php(54): show()
 #2 /var/www/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): callAction()
 #3 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Route.php(260): dispatch()
 #4 /var/www/vendor/laravel/framework/src/Illuminate/Routing/Route.php(205): runController()
-#5 {main}"""
-    _assert_collapsed(before, workspace, kept=["#0 /var/www/app/Http/OrderController.php(31): total()", "#5 {main}"],
-                      gone=["Controller.php(54)"], omitted=4)
-
-
-def test_dotnet(workspace):
-    before = """System.InvalidOperationException: Sequence contains no elements
+#5 {main}""",
+                 ["#0 /var/www/app/Http/OrderController.php(31): total()", "#5 {main}"],
+                 ["Controller.php(54)"], 4, id="php"),
+    pytest.param("""System.InvalidOperationException: Sequence contains no elements
    at System.Linq.ThrowHelper.ThrowNoElementsException()
    at Api.Orders.Get(Int32 id) in /src/Api/Orders.cs:line 27
    at Microsoft.AspNetCore.Mvc.Infrastructure.ActionMethodExecutor.Execute(ActionContext context)
    at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.InvokeActionMethodAsync()
    at Microsoft.AspNetCore.Mvc.Infrastructure.ControllerActionInvoker.Next(State& next)
-   at Microsoft.AspNetCore.Routing.EndpointMiddleware.Invoke(HttpContext httpContext)"""
-    _assert_collapsed(before, workspace, kept=["at Api.Orders.Get(Int32 id) in /src/Api/Orders.cs:line 27",
-                                               "System.InvalidOperationException"],
-                      gone=["ActionMethodExecutor.Execute"], omitted=3)
+   at Microsoft.AspNetCore.Routing.EndpointMiddleware.Invoke(HttpContext httpContext)""",
+                 ["at Api.Orders.Get(Int32 id) in /src/Api/Orders.cs:line 27", "System.InvalidOperationException"],
+                 ["ActionMethodExecutor.Execute"], 3, id="dotnet"),
+])
+def test_the_frames_outside_the_project_are_collapsed_in_every_runtime_s_shape(workspace, before, kept, gone, omitted):
+    after = without_outside_frames(before, workspace)
+
+    for line in kept:
+        assert line in after, line
+    for line in gone:
+        assert line not in after, line
+    assert f"[{omitted} frames outside the project omitted]" in after
+    assert after.count("\n") < before.count("\n")
 
 
 def test_two_frames_outside_are_left_as_they_are(workspace):

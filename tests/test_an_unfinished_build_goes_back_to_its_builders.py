@@ -166,6 +166,7 @@ def test_a_backend_order_that_left_its_router_a_stub_and_its_service_missing_goe
     assert "`api/reminders.py` does not exist" in note
     assert "`api/routes.py`" in note and "`create_reminder`" in note
     assert "`POST /notes/{note_id}/remind` (AC-2)" in note
+    assert not BANNED.findall(note)
 
 
 def test_the_builder_sent_back_is_told_what_is_missing_and_the_finished_builders_do_not_run_again(tmp_path, builders):
@@ -228,14 +229,6 @@ def test_a_parallel_builder_sent_back_hands_over_marked_built_again(tmp_path, bu
 
     assert "--- the note ---" in builders[BACKEND]
     assert update["unfinished_orders"] == {BACKEND: ""}
-
-
-def test_the_note_a_builder_reads_avoids_the_banned_words(tmp_path, builders):
-    root = a_workspace(tmp_path)
-
-    note = dispatch(root, a_sprint(root))["unfinished_orders"][BACKEND]
-
-    assert not BANNED.findall(note)
 
 
 @pytest.mark.parametrize("text", [

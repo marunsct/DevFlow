@@ -11,11 +11,10 @@ from app.agents import acceptance_reviewer
 RULE = "a test of that mode also checks the other output is absent"
 
 
-def test_the_writer_and_the_reviewer_are_told():
-    assert RULE in requests.TESTS_ASSUME_ONLY_WHAT_THEY_MADE
-    assert RULE in acceptance_reviewer._SYSTEM_PROMPT or RULE in str(getattr(acceptance_reviewer, "SYSTEM_PROMPT", ""))
+def test_the_reviewer_is_told():
+    assert RULE in acceptance_reviewer._SYSTEM_PROMPT
 
 
-def test_it_reaches_the_writer_s_request(tmp_path):
+def test_the_writer_s_request_tells_it(tmp_path):
     said = str(requests.build_author_request(tmp_path, []))
     assert RULE in said and "whole set of keys or lines" in said

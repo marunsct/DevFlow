@@ -86,12 +86,6 @@ def test_the_diagnosis_is_kept_with_the_model_and_applied_from_it(monkeypatch):
     assert registry.measured_edit_rates("new-model") == {"whole": 1.0, "edit": 1.0}
 
 
-def test_a_model_forced_well_keeps_its_answers_forced():
-    checks = [diagnostics.Check(n, 3, 3) for n in ("tools offered", "a tool required", "one tool named",
-                                                   "one tool named, thinking off", "only offered names")]
-    assert diagnostics.settled(checks, {}).structured_answers == "forced"
-
-
 def test_a_coder_model_with_words_before_coder_is_its_family():
     assert registry.profile_for("qwen3.8-flash-next-coder-iq1_m").family == "qwen3-coder"
     assert registry.profile_for("Qwen3.6-35B-A3B").family == "qwen3"

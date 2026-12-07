@@ -28,34 +28,7 @@ from typing import Any
 
 import pytest
 
-from app.agents.approval import _the_count_it_wanted, resume_with_decision
-
-#: The message LangGraph actually produced, not a paraphrase.
-REAL = (
-    "Number of human decisions (2) does not match number of hanging tool calls (1)."
-)
-
-
-class TestReadingTheCountItWants:
-    def test_the_real_message_is_understood(self) -> None:
-        assert _the_count_it_wanted(ValueError(REAL), 2) == 1
-
-    def test_a_message_about_some_other_offer_is_ignored(self) -> None:
-        """If the numbers do not describe the call just made, this is not ours."""
-        assert _the_count_it_wanted(ValueError(REAL), 3) is None
-
-    @pytest.mark.parametrize(
-        "message",
-        (
-            "Number of human decisions (2) does not match number of hanging tool calls (2).",
-            "Number of human decisions (2) does not match number of hanging tool calls (0).",
-            "something else entirely",
-            "",
-        ),
-    )
-    def test_nothing_actionable_returns_none(self, message: str) -> None:
-        assert _the_count_it_wanted(ValueError(message), 2) is None
-
+from app.agents.approval import resume_with_decision
 
 class _Agent:
     """An agent that refuses the first resume the way LangGraph does."""
@@ -86,18 +59,12 @@ class _Agent:
 
 
 class TestTheResumeRecovers:
-    def test_an_approve_is_retried_with_the_count_it_wants(self) -> None:
-        agent = _Agent(actions=2, hanging=1)
+    @pytest.mark.parametrize("decision, actions", [("approve", 2), ("reject", 3)])
+    def test_an_approve_or_reject_is_retried_with_the_count_it_wants(self, decision: str, actions: int) -> None:
+        agent = _Agent(actions=actions, hanging=1)
 
-        result = resume_with_decision(agent, "t:specialist_backend_0:ab", {"type": "approve"})
-
-        assert result == {"ok": 1}
-        assert agent.attempts == [2, 1], "first the counted number, then the real one"
-
-    def test_a_reject_is_retried_too(self) -> None:
-        agent = _Agent(actions=3, hanging=1)
-
-        assert resume_with_decision(agent, "t:x:1", {"type": "reject"}) == {"ok": 1}
+        assert resume_with_decision(agent, "t:specialist_backend_0:ab", {"type": decision}) == {"ok": 1}
+        assert agent.attempts == [actions, 1], "first the counted number, then the real one"
 
     def test_an_edit_is_never_replicated(self) -> None:
         """The failure mode `decisions_for` documents: six wrong writes."""
@@ -115,16 +82,26 @@ class TestTheResumeRecovers:
         assert resume_with_decision(agent, "t:x:1", {"type": "approve"}) == {"ok": 2}
         assert agent.attempts == [2]
 
-    def test_an_unrelated_value_error_still_raises(self) -> None:
+    @pytest.mark.parametrize("message", [
+        pytest.param("the checkpointer is unreachable", id="an unrelated error"),
+        pytest.param("Number of human decisions (3) does not match number of hanging tool calls (1).",
+                     id="a count that does not describe the call just made"),
+        pytest.param("Number of human decisions (1) does not match number of hanging tool calls (1).",
+                     id="the count it was sent"),
+        pytest.param("Number of human decisions (1) does not match number of hanging tool calls (0).",
+                     id="no call hanging"),
+    ])
+    def test_a_refusal_naming_no_count_to_answer_still_raises(self, message: str) -> None:
         class Broken(_Agent):
             def invoke(self, command: Any, config: dict) -> dict:  # noqa: ARG002
                 self.attempts.append(len(command.resume["decisions"]))
-                raise ValueError("the checkpointer is unreachable")
+                raise ValueError(message)
 
         agent = Broken(actions=1, hanging=1)
 
-        with pytest.raises(ValueError, match="checkpointer"):
+        with pytest.raises(ValueError, match=message[:20]):
             resume_with_decision(agent, "t:x:1", {"type": "approve"})
+        assert agent.attempts == [1]
 
     def test_the_retry_is_not_retried(self) -> None:
         """One recovery, not a loop: a second refusal propagates.

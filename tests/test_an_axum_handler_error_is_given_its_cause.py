@@ -43,20 +43,9 @@ def _defect(text):
      "`Result<T, Box<dyn std::error::Error + Send + Sync>>`"),
     ("answered 500: Missing request extension: Extension of type `AppState` was not found", "`State(state): State<AppState>`"),
     ("The default runtime flavor is `multi_thread`, but the `rt-multi-thread` feature is disabled", "\"rt-multi-thread\", \"net\"]"),
-], ids=["body-extractor-first", "router-without-its-state", "app-returns-a-router-still-waiting", "no-axum-test",
-        "a-test-given-a-router-still-waiting", "a-router-sent-two-requests", "a-module-not-declared",
-        "a-private-module", "no-journal-mode-type", "a-struct-only-imported", "a-mutable-call-through-a-shared-reference", "an-error-question-mark-cannot-convert", "tokio-without-its-runtime", "extension-and-state-mixed"])
-def test_the_error_is_given_its_cause(tmp_path, error, cause):
-    contract.write(tmp_path, pack_named("rust-axum-api"), "notes-api", "Notes")
-
-    (defect,) = with_known_causes(tmp_path, [_defect(error)])
-
-    assert KNOWN_CAUSE in defect.actual_behavior and cause in defect.actual_behavior
-    assert not BANNED.search(defect.actual_behavior)
-
-
-@pytest.mark.parametrize("error, cause", [
-    # The compiler's words as the harness's build check reported them on axum 0.8.9, rustc 1.85.
+    # Measured on a Rust run on axum 0.8.9: an extractor in axum 0.7's `#[async_trait]` form failed at three
+    # building stages and a fixer; a helper declared `-> Router` was given `.with_state(state)`; two fixes imported
+    # a `tower::Limit` that does not exist.
     ("lifetime parameters or bounds on associated function `from_request_parts` do not match the trait declaration: "
      "lifetimes do not match associated function in trait", "delete that attribute line above the `impl`"),
     ("lifetime parameters or bounds on method `from_request` do not match the trait declaration",
@@ -64,12 +53,13 @@ def test_the_error_is_given_its_cause(tmp_path, error, cause):
     ("mismatched types: expected `()`, found `AppState`", "`pub fn routes() -> Router<AppState>`"),
     ("unresolved import `tower::Limit`: no `Limit` in the root", "`.layer(axum::extract::DefaultBodyLimit::max(<bytes>))`"),
     ("failed to resolve: could not find `limit` in `tower`", "`.layer(axum::extract::DefaultBodyLimit::max(<bytes>))`"),
-], ids=["an-extractor-under-async-trait", "a-body-extractor-under-async-trait", "state-given-to-a-router-of-unit",
+], ids=["body-extractor-first", "router-without-its-state", "app-returns-a-router-still-waiting", "no-axum-test",
+        "a-test-given-a-router-still-waiting", "a-router-sent-two-requests", "a-module-not-declared",
+        "a-private-module", "no-journal-mode-type", "a-struct-only-imported", "a-mutable-call-through-a-shared-reference",
+        "an-error-question-mark-cannot-convert", "extension-and-state-mixed", "tokio-without-its-runtime",
+        "an-extractor-under-async-trait", "a-body-extractor-under-async-trait", "state-given-to-a-router-of-unit",
         "no-tower-limit", "tower-limit-behind-its-feature"])
-def test_an_axum_0_8_error_is_given_its_version_true_cause(tmp_path, error, cause):
-    """Measured on a Rust run on axum 0.8.9: an extractor written `#[async_trait::async_trait] impl FromRequestParts`
-    (axum 0.7's form) failed with E0195 at three building stages and a fixer, and none removed the attribute; a helper
-    declared `-> Router` was given `.with_state(state)`; two fixes imported a `tower::Limit` that does not exist."""
+def test_the_error_is_given_its_cause(tmp_path, error, cause):
     contract.write(tmp_path, pack_named("rust-axum-api"), "notes-api", "Notes")
 
     (defect,) = with_known_causes(tmp_path, [_defect(error)])

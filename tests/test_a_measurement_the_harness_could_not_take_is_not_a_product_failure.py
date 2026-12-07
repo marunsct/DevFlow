@@ -24,6 +24,8 @@ from app.tools import resources, sandbox
 GiB = 1024**3
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 REFUSAL = "Not enough memory is free in this container to run that safely (180 MiB free)."
+OFFLINE_BUILD = {"returncode": "101", "stdout": "",
+                 "stderr": "error: failed to get `axum` as a dependency\nCould not resolve host: index.crates.io"}
 
 
 class Refusing:
@@ -71,8 +73,13 @@ def test_the_sandbox_says_a_harness_measurement_refused_for_memory_was_not_measu
     ({"returncode": "1", "stderr": "Could not resolve host: api.example.com"}, True, False),
     ({"returncode": "1", "stderr": "AssertionError: expected 201, got 500"}, False, False),
     ({"returncode": "0", "stdout": "5 passed"}, True, False),
+    # Measured on a Rust run: a manifest asked for a feature its dependency lacks, the networked install failed, and
+    # every offline test build printed "Could not resolve host" - read as not measured, five measurements judged
+    # nothing about a product that could not build. With no network, that is the product's: what it needed is missing.
+    ({**OFFLINE_BUILD, "network": "none"}, False, False),
+    ({**OFFLINE_BUILD, "network": "bridge"}, False, True),
 ], ids=["registry-name-unresolved", "npm-registry-unresolved", "a-test-that-ran-and-failed-on-its-own-call",
-        "an-ordinary-failure", "a-pass"])
+        "an-ordinary-failure", "a-pass", "an-offline-build-is-the-product-s", "a-networked-install-is-not-measured"])
 def test_what_reads_as_not_measured(outcome, reached_tests, not_measured):
     assert bool(unmeasured.why(outcome, reached_tests=reached_tests)) is not_measured
 

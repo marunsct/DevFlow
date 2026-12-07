@@ -173,6 +173,6 @@ def test_a_dispute_that_calls_the_test_sound_still_reopens_it(tmp_path):
     assert [item for item in asked["reopen"][0]["broken"] if item.startswith(f"`{TITLE}` cannot pass")]
 
 
-def test_every_pack_that_reads_locators_reads_this_too():
-    for name in ("fullstack-node", "browser-javascript", "browser-react"):
-        assert pack_named(name).absences_a_longer_text_meets is js.absences_a_longer_text_also_meets
+@pytest.mark.parametrize("name", ["fullstack-node", "browser-javascript", "browser-react"])
+def test_every_pack_that_reads_locators_reads_this_too(name):
+    assert pack_named(name).absences_a_longer_text_meets(MEASURED)

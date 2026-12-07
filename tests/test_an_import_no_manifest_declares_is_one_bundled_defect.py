@@ -15,8 +15,13 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from app.analysis import dependency_drift
+from app.graph import workflow
+from app.stacks import contract
 
 BANNED = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
 
@@ -43,16 +48,6 @@ def test_a_javascript_import_no_manifest_declares_is_found(tmp_path: Path) -> No
     assert found[0][1] == str(Path("src") / "app.js")
 
 
-def test_a_dev_dependency_is_declared(tmp_path: Path) -> None:
-    project = _a_javascript_project(
-        tmp_path,
-        manifest={"devDependencies": {"@playwright/test": "^1.40.0"}},
-        code='import { test } from "@playwright/test";\n',
-    )
-
-    assert dependency_drift.undeclared(project) == []
-
-
 def test_a_scoped_package_is_named_whole(tmp_path: Path) -> None:
     project = _a_javascript_project(
         tmp_path,
@@ -65,26 +60,15 @@ def test_a_scoped_package_is_named_whole(tmp_path: Path) -> None:
     assert names == ["@acme/widgets", "hono"]
 
 
-def test_without_a_manifest_there_is_nothing_to_reconcile_against(tmp_path: Path) -> None:
-    project = _a_javascript_project(
-        tmp_path, manifest=None, code='import { JSDOM } from "jsdom";\n'
-    )
-
-    assert dependency_drift.undeclared(project) == []
-
-
-def test_node_builtins_and_relative_specifiers_are_not_dependencies(tmp_path: Path) -> None:
-    project = _a_javascript_project(
-        tmp_path,
-        manifest={"dependencies": {}},
-        code=(
-            'import fs from "node:fs";\nimport path from "path";\n'
-            'import { test } from "node:test";\nimport store from "./store.mjs";\n'
-            'import data from "#data";\n'
-        ),
-    )
-
-    assert dependency_drift.undeclared(project) == []
+@pytest.mark.parametrize("manifest, code", [
+    ({"devDependencies": {"@playwright/test": "^1.40.0"}}, 'import { test } from "@playwright/test";\n'),
+    # Without a manifest there is nothing to reconcile against.
+    (None, 'import { JSDOM } from "jsdom";\n'),
+    ({"dependencies": {}}, 'import fs from "node:fs";\nimport path from "path";\nimport { test } from "node:test";\n'
+                           'import store from "./store.mjs";\nimport data from "#data";\n'),
+], ids=["a-dev-dependency", "no-manifest", "built-ins-and-relative-specifiers"])
+def test_a_javascript_import_that_needs_no_declaring_is_not_found(tmp_path: Path, manifest, code) -> None:
+    assert dependency_drift.undeclared(_a_javascript_project(tmp_path, manifest=manifest, code=code)) == []
 
 
 def test_a_python_import_no_manifest_declares_is_found_by_its_distribution_name(tmp_path: Path) -> None:
@@ -104,24 +88,17 @@ def test_a_python_import_no_manifest_declares_is_found_by_its_distribution_name(
     ]
 
 
-def test_python_stdlib_and_project_modules_are_not_dependencies(tmp_path: Path) -> None:
+@pytest.mark.parametrize("files", [
+    {"requirements.txt": "flask\n", "helper.py": "",
+     "src/app.py": "import os, sys, json\nimport helper\nimport flask\nfrom pathlib import Path\n"},
+    # A dash-suffixed distribution declares its import.
+    {"requirements.txt": "psycopg2-binary==2.9\n", "db.py": "import psycopg2\n"},
+], ids=["stdlib-and-project-modules", "a-dash-suffixed-distribution"])
+def test_a_python_import_that_needs_no_declaring_is_not_found(tmp_path: Path, files) -> None:
     project = tmp_path / "project"
-    (project / "src").mkdir(parents=True)
-    (project / "requirements.txt").write_text("flask\n", encoding="utf-8")
-    (project / "helper.py").write_text("", encoding="utf-8")
-    (project / "src" / "app.py").write_text(
-        "import os, sys, json\nimport helper\nimport flask\nfrom pathlib import Path\n",
-        encoding="utf-8",
-    )
-
-    assert dependency_drift.undeclared(project) == []
-
-
-def test_a_dash_suffixed_distribution_declares_its_import(tmp_path: Path) -> None:
-    project = tmp_path / "project"
-    project.mkdir()
-    (project / "requirements.txt").write_text("psycopg2-binary==2.9\n", encoding="utf-8")
-    (project / "db.py").write_text("import psycopg2\n", encoding="utf-8")
+    for name, text in files.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text(text, encoding="utf-8")
 
     assert dependency_drift.undeclared(project) == []
 
@@ -195,8 +172,6 @@ def test_an_import_the_installed_packages_name_and_a_required_one_are_declared(t
     """Measured on one run: `jose` (what `python-jose` installs) and `starlette` (what
     `fastapi` requires) were reported undeclared, and a fixer that declared `jose` would
     install an unrelated package of that name."""
-    from app.analysis import dependency_drift
-
     project = tmp_path / "shop"
     (project / "shop_pkg").mkdir(parents=True)
     (project / "pyproject.toml").write_text(
@@ -302,3 +277,59 @@ def test_the_defect_says_which_manifest_each_package_goes_in(tmp_path) -> None:
     assert "declare `recharts` in `package.json`" in defect.expected_behavior
     assert "declare `passlib`, `python-dotenv` in `requirements.txt`" in defect.expected_behavior
 
+
+# --- a defect settled once declared; imports read from the syntax tree, and a local module is never one ---------------
+
+def _a_python_service(tmp_path, declared: bool) -> str:
+    (tmp_path / contract.CONTRACT_FILE).parent.mkdir(parents=True)
+    (tmp_path / contract.CONTRACT_FILE).write_text(json.dumps({"pack": "python-http-api", "project": "items-api",
+        "install": [[".venv/bin/python", "-m", "pip", "install", "-r", "requirements.txt"]]}))
+    package = tmp_path / "items-api" / "items_api"
+    package.mkdir(parents=True)
+    (package / "__init__.py").write_text("")
+    (package / "auth.py").write_text("import bcrypt\n")
+    (tmp_path / "items-api" / "requirements.txt").write_text("fastapi\n" + ("bcrypt>=4\n" if declared else ""))
+    return str(tmp_path)
+
+
+def test_an_undeclared_package_defect_is_settled_once_declared_and_not_before(tmp_path):
+    """Measured on a gate run: the fixer declared both packages in the manifest the install reads, and the defect was
+    left open - "its own tests" were unit tests that mentioned the package and failed for another reason."""
+    defect = SimpleNamespace(description=f"{dependency_drift.OPENING} `bcrypt` (imported in `items_api/auth.py`).")
+    assert workflow._the_defect_s_tests_in(_a_python_service(tmp_path / "a", True), "after defect_fix_1_0", defect) is True
+    assert workflow._the_defect_s_tests_in(_a_python_service(tmp_path / "b", False), "after defect_fix_1_0", defect) is False
+
+
+def test_prose_in_a_docstring_is_no_import_and_real_imports_are():
+    """Measured on a Measure run: a docstring line "import of ``app.main`` which would trigger..." raised a package
+    called `of`, and the fast rewrite declared `of==0.0.1` in the manifest."""
+    imported = dependency_drift._imports_in_source(
+        '"""Routes.\n\n    import of ``pkg.main`` which would trigger re-execution of its\n    startup.\n"""\n'
+        "import bcrypt\nfrom fastapi import APIRouter\nimport os, requests\nfrom . import models\n"
+    )
+    assert "of" not in imported and {"bcrypt", "fastapi", "os", "requests"} <= set(imported)
+
+
+def test_a_namespace_package_a_sibling_module_and_the_test_tree_are_local(tmp_path):
+    project = tmp_path / "app"
+    (project / "src" / "models").mkdir(parents=True)
+    (project / "tests").mkdir()
+    (project / "tests" / "conftest.py").write_text("x = 1\n")
+    (project / "tests" / "helpers.py").write_text("y = 2\n")
+    script = project / "tests" / "test_x.py"
+    script.write_text("import conftest\nimport helpers\nfrom src import models\nimport models\nimport requests\n")
+    local = lambda m: dependency_drift._a_local_module(project, script, m)
+    assert local("conftest") and local("helpers") and local("src") and local("models") and not local("requests")
+
+
+def test_a_project_module_imported_by_the_wrong_path_is_no_package_to_declare(tmp_path):
+    """`from database import` in the tests, for `tasks_api/database.py`, was reported as an undeclared
+    package `database`."""
+    project = tmp_path / "tasks-api"
+    (project / "tasks_api").mkdir(parents=True)
+    (project / "tasks_api" / "database.py").write_text("def init_db():\n    pass\n")
+    (project / "tests").mkdir()
+    script = project / "tests" / "test_database.py"
+    script.write_text("from database import init_db\nimport bcrypt\n")
+    assert dependency_drift._a_local_module(project, script, "database")
+    assert not dependency_drift._a_local_module(project, script, "bcrypt")

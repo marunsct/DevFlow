@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import time
 from types import SimpleNamespace
-from unittest import mock
+
+import pytest
 
 
 def _tasks():
@@ -47,12 +48,11 @@ def test_a_run_paused_at_its_segment_s_limit_is_resumed_until_its_budget_is_spen
     assert spent.resumed == []
 
 
-def test_a_run_that_did_not_stop_is_not_resumed_again():
-    tasks = _tasks()
-    for status in ("running", "completed", "failed"):
-        runner = _runner(status)
-        assert tasks.carry_to_a_new_segment(runner, "run-x", client=_Redis()) is False
-        assert runner.resumed == []
+@pytest.mark.parametrize("status", ["running", "completed", "failed"])
+def test_a_run_that_did_not_stop_is_not_resumed_again(status):
+    runner = _runner(status)
+    assert _tasks().carry_to_a_new_segment(runner, "run-x", client=_Redis()) is False
+    assert runner.resumed == []
 
 
 def test_the_clock_asks_for_a_stop_at_a_boundary_before_the_task_s_limit():

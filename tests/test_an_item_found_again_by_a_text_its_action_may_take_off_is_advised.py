@@ -213,6 +213,6 @@ def test_the_stored_suites_give_no_advice():
     assert found == {}
 
 
-def test_every_pack_that_reads_locators_reads_this_too():
-    for name in ("fullstack-node", "browser-javascript", "browser-react"):
-        assert pack_named(name).found_again_after_an_action is js.items_found_again_by_a_text_after_an_action
+@pytest.mark.parametrize("name", ["fullstack-node", "browser-javascript", "browser-react"])
+def test_every_pack_that_reads_locators_reads_this_too(name):
+    assert pack_named(name).found_again_after_an_action(MEASURED)

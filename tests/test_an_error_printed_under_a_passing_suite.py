@@ -20,15 +20,10 @@ def _brief(tmp_path: Path) -> str:
     return " ".join(request["messages"][0]["content"].split())
 
 
-def test_the_round_is_told_to_read_what_a_passing_run_printed(tmp_path: Path) -> None:
+def test_the_round_is_told_an_error_a_passing_run_printed_is_a_defect_not_a_risk(tmp_path: Path) -> None:
     brief = _brief(tmp_path)
 
     assert "A passing exit code is not the whole result: read what the run printed" in brief
-
-
-def test_such_an_error_goes_in_defects_not_risks(tmp_path: Path) -> None:
-    brief = _brief(tmp_path)
-
     assert "a name that is not defined" in brief
     assert "is a defect in the code that printed it, not a risk" in brief
     assert "Report it in `defects`" in brief

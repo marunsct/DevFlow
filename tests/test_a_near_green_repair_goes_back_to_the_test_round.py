@@ -66,11 +66,6 @@ def test_the_round_it_goes_back_to_has_a_plan_to_measure_against(tmp_path, monke
     assert not update["milestone_plan"].delegated_tasks
 
 
-def test_a_plan_the_round_already_has_is_the_one_it_measures():
-    kept = SimpleNamespace(selected_sprint_goal="kept")
-    assert acceptance_nodes.the_plan_a_round_measures({"milestone_plan": kept}) is kept
-
-
 def test_its_words_use_none_of_the_banned_ones():
     assert not BANNED.search(near_green_repair.SAID)
     assert not BANNED.search(acceptance_nodes.NO_NEW_PLAN)

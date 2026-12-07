@@ -15,6 +15,8 @@ here names a language, a framework or a kind of product.
 """
 from __future__ import annotations
 
+import pytest
+
 from app.agents.brief_constraints import acceptance_lines
 from app.agents.product_manager import (
     ProductManagerOutput,
@@ -36,16 +38,14 @@ BRIEF = """# Product Brief: Something
 
 
 class TestAListWithoutAConjunction:
-    def test_is_read_as_a_list_of_required_items(self) -> None:
-        assert enumerations("Users can add, edit, delete tasks") == [(True, ["add", "edit", "delete"])]
-
-    def test_a_list_with_a_conjunction_is_read_once(self) -> None:
-        assert enumerations("create, read, update, and delete records") == [
-            (True, ["create", "read", "update", "delete"])
-        ]
-
-    def test_two_words_and_a_comma_are_not_a_list(self) -> None:
-        assert enumerations("Yes, exports work") == []
+    @pytest.mark.parametrize("text, expected", [
+        pytest.param("Users can add, edit, delete tasks", [(True, ["add", "edit", "delete"])], id="no conjunction"),
+        pytest.param("create, read, update, and delete records", [(True, ["create", "read", "update", "delete"])],
+                     id="a list with a conjunction is read once"),
+        pytest.param("Yes, exports work", [], id="two words and a comma are not a list"),
+    ])
+    def test_is_read_as_a_list_of_required_items(self, text, expected) -> None:
+        assert enumerations(text) == expected
 
     def test_a_document_that_skips_an_item_is_caught(self) -> None:
         missing = capabilities_never_named("Create a project. Archive it.", ["Operators can create, rename, archive"])
@@ -95,15 +95,6 @@ class TestDeferredScope:
             "How often are exports run?",
         ]
 
-    def test_only_the_brief_s_criteria_count_not_the_model_s_measures(self) -> None:
-        """One run's own measure "ease of use and error-free operations" made
-        "use" required, and "User authentication ..." was deleted from scope."""
-        intake = self._intake(
-            ["User authentication or multi-user sync, notifications"],
-            measures=["User satisfaction measured by ease of use and error-free operations."],
-        )
-        assert with_what_the_brief_requires_marked_in_deferred_scope(intake, BRIEF) is intake
-
     def test_a_word_is_matched_whole(self) -> None:
         intake = self._intake(["Created-by audit trail", "Archived-item recovery"])
         out = with_what_the_brief_requires_marked_in_deferred_scope(intake, BRIEF)
@@ -113,10 +104,16 @@ class TestDeferredScope:
         assert names_the_word("edit", "Task editing (beyond status)")
         assert names_the_word("delete", "No deletion of archived items")
 
-    def test_an_intake_with_no_conflict_is_returned_unchanged(self) -> None:
-        intake = self._intake(["Scheduled exports"], ["Should creation be audited?"])
-        assert with_what_the_brief_requires_marked_in_deferred_scope(intake, BRIEF) is intake
-
-    def test_a_brief_without_criteria_changes_nothing(self) -> None:
-        intake = self._intake(["Renaming projects later"])
-        assert with_what_the_brief_requires_marked_in_deferred_scope(intake, "# Brief\n\nNothing.") is intake
+    @pytest.mark.parametrize("deferred, questions, measures, brief", [
+        # One run's own measure "ease of use and error-free operations" made "use" required, and "User
+        # authentication ..." was deleted from scope: only the brief's criteria count, not the model's measures.
+        pytest.param(["User authentication or multi-user sync, notifications"], [],
+                     ["User satisfaction measured by ease of use and error-free operations."], BRIEF,
+                     id="only the brief's criteria count"),
+        pytest.param(["Scheduled exports"], ["Should creation be audited?"], [], BRIEF, id="no conflict"),
+        pytest.param(["Renaming projects later"], [], [], "# Brief\n\nNothing.", id="a brief without criteria"),
+    ])
+    def test_an_intake_deferring_nothing_the_brief_requires_is_returned_unchanged(
+            self, deferred, questions, measures, brief) -> None:
+        intake = self._intake(deferred, questions, measures)
+        assert with_what_the_brief_requires_marked_in_deferred_scope(intake, brief) is intake

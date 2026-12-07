@@ -36,38 +36,20 @@ ruled out by the brief; Vitest was passed over for `node --test`.
 KNOWN = {"javascript", "html", "node", "react", "vue", "postgres", "java", "go", "nextjs"}
 
 
-class TestTheMatch:
-    def test_the_run_s_stack_gets_its_page_instructions(self) -> None:
-        assert _named_in_the_selected_stack(STACK, KNOWN) == ["html", "javascript", "node"]
-
-    def test_what_the_rationale_turned_down_is_not_included(self) -> None:
-        found = _named_in_the_selected_stack(STACK, KNOWN)
-
-        assert "react" not in found and "vue" not in found and "postgres" not in found
-
-    def test_java_is_not_read_out_of_javascript(self) -> None:
-        assert "java" not in _named_in_the_selected_stack(STACK, KNOWN)
-
-    def test_a_dotted_name_is_matched(self) -> None:
-        doc = "## Selected Technology Stack\n**Framework:** Next.js\n## Rationale\n"
-
-        assert _named_in_the_selected_stack(doc, KNOWN) == ["nextjs"]
-
-    def test_a_version_number_does_not_hide_the_name(self) -> None:
-        """One run's stack: "None - vanilla HTML5/CSS3/JS"."""
-        doc = "## Selected Technology Stack\n**Framework:** None - vanilla HTML5/CSS3/JS\n## Rationale\n"
-
-        assert _named_in_the_selected_stack(doc, KNOWN | {"css"}) == ["css", "html"]
-
-    def test_a_version_does_not_make_one_name_another(self) -> None:
-        """`java` still does not match `javascript`, versioned or not."""
-        doc = "## Selected Technology Stack\nJavaScript ES2020, Java17\n## Rationale\n"
-
-        assert _named_in_the_selected_stack(doc, KNOWN) == ["java", "javascript"]
-
-    def test_a_document_without_the_section_gives_nothing(self) -> None:
-        """Nothing is guessed from free text that may list rejected options."""
-        assert _named_in_the_selected_stack("# Stack\n\nReact, HTML\n", KNOWN) == []
+@pytest.mark.parametrize("document, known, expected", [
+    # What the rationale turned down (React, Vue, Postgres) is not included, and `java` is not read out of JavaScript.
+    pytest.param(STACK, KNOWN, ["html", "javascript", "node"], id="the run's stack gets its page instructions"),
+    pytest.param("## Selected Technology Stack\n**Framework:** Next.js\n## Rationale\n", KNOWN, ["nextjs"],
+                 id="a dotted name"),
+    pytest.param("## Selected Technology Stack\n**Framework:** None - vanilla HTML5/CSS3/JS\n## Rationale\n",
+                 KNOWN | {"css"}, ["css", "html"], id="a version number does not hide the name"),
+    pytest.param("## Selected Technology Stack\nJavaScript ES2020, Java17\n## Rationale\n", KNOWN,
+                 ["java", "javascript"], id="a version does not make one name another"),
+    # Nothing is guessed from free text that may list rejected options.
+    pytest.param("# Stack\n\nReact, HTML\n", KNOWN, [], id="a document without the section gives nothing"),
+])
+def test_the_frameworks_named_in_the_selected_stack_are_found(document, known, expected) -> None:
+    assert _named_in_the_selected_stack(document, known) == expected
 
 
 class _Reply:

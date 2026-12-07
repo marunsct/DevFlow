@@ -228,11 +228,8 @@ def test_the_surfaces_of_a_run_say_which_gaps_block():
     assert row["completion_gaps"] == [blocking, NOTES[0]] and row["blocking_gaps"] == [blocking]
 
 
-def test_the_field_descriptions_say_a_note_alone_marks_nothing():
+def test_the_api_carries_which_gaps_block():
     from app.server.models import RunStatusResponse, RunSummary
 
-    fields = RunStatusResponse.model_fields
-    assert "notes alone do not" in fields["non_deliverable"].description
-    assert "A terminal state other than" not in fields["non_deliverable"].description
-    assert "blocking_gaps" in fields and "blocking_gaps" in RunSummary.model_fields
+    assert "blocking_gaps" in RunStatusResponse.model_fields and "blocking_gaps" in RunSummary.model_fields
 

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.analysis.integration_checks import planned_for_a_later_sprint
 from app.graph.workflow import _what_later_sprints_build
 
@@ -33,23 +35,21 @@ def _state(*sprints, index=0):
     return {"sprint_plan": SimpleNamespace(sprints=list(sprints)), "current_sprint_index": index}
 
 
-class TestTheFilter:
-    LATER = "Users can toggle completion and edit task titles inline"
+LATER = "Users can toggle completion and edit task titles inline"
 
-    def test_a_missing_action_a_later_sprint_builds_is_dropped(self):
-        assert planned_for_a_later_sprint(NOTHING_IMPLEMENTS, self.LATER)
 
-    def test_the_test_check_is_dropped_the_same_way(self):
-        assert planned_for_a_later_sprint(NO_TEST, self.LATER)
+@pytest.mark.parametrize("finding", [NOTHING_IMPLEMENTS, NO_TEST], ids=["nothing-implements", "no-test"])
+def test_a_missing_action_a_later_sprint_builds_is_dropped(finding):
+    assert planned_for_a_later_sprint(finding, LATER)
 
-    def test_an_action_no_later_sprint_builds_stays(self):
-        assert not planned_for_a_later_sprint(NOTHING_IMPLEMENTS, "Users can filter by status")
 
-    def test_the_last_sprint_keeps_everything(self):
-        assert not planned_for_a_later_sprint(NOTHING_IMPLEMENTS, "")
-
-    def test_other_findings_are_never_dropped(self):
-        assert not planned_for_a_later_sprint(OTHER, self.LATER)
+@pytest.mark.parametrize("finding, later", [
+    (NOTHING_IMPLEMENTS, "Users can filter by status"),
+    (NOTHING_IMPLEMENTS, ""),  # the last sprint keeps everything
+    (OTHER, LATER),  # other findings are never dropped
+], ids=["no-later-sprint-builds-it", "the-last-sprint", "another-finding"])
+def test_any_other_finding_stays(finding, later):
+    assert not planned_for_a_later_sprint(finding, later)
 
 
 class TestWhatLaterSprintsBuild:

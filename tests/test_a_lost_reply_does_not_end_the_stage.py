@@ -71,13 +71,18 @@ _WORKED = [
 ]
 
 
-def test_a_first_lost_reply_goes_back_to_the_model():
-    assert _after([*_ASKED, _lost()]) == {"jump_to": "model"}
+def _thinking_is_off(request: _Request) -> bool:
+    extra = (request.model_settings or {}).get("extra_body") or {}
+    return (extra.get("chat_template_kwargs") or {}).get("enable_thinking") is False
 
 
-def test_a_second_lost_reply_goes_back_to_the_model_too():
-    """The run's failure: thinking was back on, the second reply was lost, and the stage ended."""
-    assert _after([*_ASKED, _lost(), *_WORKED, _lost()]) == {"jump_to": "model"}
+@pytest.mark.parametrize("conversation", [
+    pytest.param([*_ASKED, _lost()], id="a first lost reply"),
+    # The run's failure: thinking was back on, the second reply was lost, and the stage ended.
+    pytest.param([*_ASKED, _lost(), *_WORKED, _lost()], id="a second lost reply"),
+])
+def test_a_lost_reply_goes_back_to_the_model(conversation):
+    assert _after(conversation) == {"jump_to": "model"}
 
 
 def test_the_call_after_a_second_lost_reply_has_thinking_off_for_the_rest_of_the_visit():
@@ -88,8 +93,7 @@ def test_the_call_after_a_second_lost_reply_has_thinking_off_for_the_rest_of_the
         lambda request: seen.setdefault("request", request),
     )
 
-    extra = (seen["request"].model_settings or {}).get("extra_body") or {}
-    assert (extra.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+    assert _thinking_is_off(seen["request"])
     assert "for the rest of this stage" in str(seen["request"].messages[-1])
 
 
@@ -136,8 +140,7 @@ def test_a_second_lost_reply_keeps_thinking_off_though_compaction_took_the_first
         _Request([*_ASKED, *_WORKED, *_WORKED], _model()), lambda request: seen.setdefault("request", request)
     )
 
-    extra = (seen["request"].model_settings or {}).get("extra_body") or {}
-    assert (extra.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+    assert _thinking_is_off(seen["request"])
 
 
 def test_lost_replies_count_across_the_visits_of_one_stage(monkeypatch):
@@ -155,5 +158,4 @@ def test_lost_replies_count_across_the_visits_of_one_stage(monkeypatch):
 
     seen: dict = {}
     two.wrap_model_call(_Request([*_ASKED, *_WORKED], _model()), lambda request: seen.setdefault("request", request))
-    extra = (seen["request"].model_settings or {}).get("extra_body") or {}
-    assert (extra.get("chat_template_kwargs") or {}).get("enable_thinking") is False
+    assert _thinking_is_off(seen["request"])

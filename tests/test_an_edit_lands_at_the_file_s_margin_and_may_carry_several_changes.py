@@ -6,19 +6,23 @@ Measured on one medium run's failing fixers, both at their last calls:
   indentation. The passage matched ignoring indentation, the replacement was written two spaces too deep, and the
   file no longer parsed ("unexpected indent"): refused, defect left open;
 - an edit used a name the file did not import. The language service refused it twice, correctly, and the refusal
-  said to add the import "in an edit of its own" with two calls left; the same change was sent again instead.
+  said to add the import "in an edit of its own" with two calls left; the same change was sent again instead. One
+  run's database stage likewise sent one edit three times, each refused for `"JSONB" is not defined`, the refusal only
+  saying to send it again fixed - which one edit cannot do.
 """
 from __future__ import annotations
 
 import ast
 import pathlib
 import re
+from types import SimpleNamespace
 
 import pytest
 
+from app.analysis import language_service
 from app.tools.agent_toolkit import build_artifact_edit_tool
 from app.tools.edit_indentation import reindented
-from app.tools.repository import _how_to_name_what_is_not_defined, edit_approved_artifact
+from app.tools.repository import RepositoryToolError, edit_approved_artifact, write_approved_artifact
 
 _BANNED = re.compile(r"\b(task|tasks|to-do|todo|button|click|checkbox)\b", re.IGNORECASE)
 
@@ -72,16 +76,13 @@ def test_a_replacement_sent_shallower_than_the_file_is_moved_right_by_the_same_a
     assert "    def _do_run(connection, context_impl):\n        context_impl.run_migrations()\n" in text
 
 
-@pytest.mark.parametrize("region, find", [
-    ("    a()\n        b()", "  a()\n  b()"),          # lines off by different amounts
-    ("\ta()\n\tb()", "    a()\n    b()"),              # tabs against spaces
+@pytest.mark.parametrize("region, find, replace", [
+    ("    a()\n        b()", "  a()\n  b()", "  c()\n  d()"),          # lines off by different amounts
+    ("\ta()\n\tb()", "    a()\n    b()", "  c()\n  d()"),              # tabs against spaces
+    ("a()\nb()", "    a()\n    b()", "  c()\n    d()"),                # too shallow to move left
 ])
-def test_a_replacement_is_left_as_sent_when_the_margins_do_not_differ_by_one_amount(region, find):
-    assert reindented(region, find, "  c()\n  d()") == "  c()\n  d()"
-
-
-def test_a_replacement_too_shallow_to_move_left_is_left_as_sent():
-    assert reindented("a()\nb()", "    a()\n    b()", "  c()\n    d()") == "  c()\n    d()"
+def test_a_replacement_is_left_as_sent_when_no_one_shift_fits_it(region, find, replace):
+    assert reindented(region, find, replace) == replace
 
 
 def _edit(workspace: pathlib.Path, **arguments) -> dict:
@@ -109,14 +110,40 @@ def test_a_change_that_matches_nowhere_writes_none_of_them_and_names_which(works
     assert (workspace / "svc" / "database.py").read_text(encoding="utf-8") == _MODULE
 
 
-def test_a_name_not_imported_is_answered_with_one_call_carrying_the_import_and_the_change():
-    said = _how_to_name_what_is_not_defined([{"message": '"alembic_command" is not defined'}])
-    assert "`changes`" in said and "import" in said
-    assert "in an edit of its own" not in said
-
-
-def test_the_new_words_a_model_reads_name_no_banned_words():
+def test_the_edit_tool_s_description_offers_changes_in_no_banned_word():
     description = build_artifact_edit_tool("/tmp").description
-    said = _how_to_name_what_is_not_defined([{"message": '"X" is not defined'}])
-    assert "changes" in description
-    assert not _BANNED.search(description) and not _BANNED.search(said)
+
+    assert "changes" in description and not _BANNED.search(description)
+
+
+def _refusal(tmp_path, monkeypatch, message, *, editing=True) -> str:
+    """The language service, an outside process, underlines `message` at line 206 once the change is made."""
+    (tmp_path / ".harness").mkdir()
+    (tmp_path / "svc").mkdir()
+    (tmp_path / "svc" / "models.py").write_text("x = 1\n")
+    monkeypatch.setattr(language_service, "underlined_any", lambda root, target, content, project=None: SimpleNamespace(
+        here=[{"line": 206, "message": message}] if "JSONB" in content else []))
+    act = {True: lambda: edit_approved_artifact(tmp_path, "svc/models.py", "x = 1", "y = JSONB"),
+           False: lambda: write_approved_artifact(tmp_path, "svc/models.py", "y = JSONB\n")}[editing]
+    with pytest.raises(RepositoryToolError) as raised:
+        act()
+    return str(raised.value)
+
+
+@pytest.mark.parametrize("message", ['"JSONB" is not defined', "Cannot find name 'JSONB'.", "undefined: JSONB"])
+def test_an_edit_using_a_name_never_imported_is_told_to_send_the_import_with_it_in_one_call(tmp_path, monkeypatch, message):
+    said = _refusal(tmp_path, monkeypatch, message)
+
+    assert "Nothing was written" in said
+    assert "its import" in said and "`changes`" in said
+    assert "in an edit of its own" not in said and not _BANNED.search(said)
+
+
+def test_any_other_error_is_refused_as_before(tmp_path, monkeypatch):
+    said = _refusal(tmp_path, monkeypatch, 'Argument of type "str" cannot be assigned to parameter "n" of type "int"')
+
+    assert said.endswith("Send it again with those fixed.")
+
+
+def test_a_whole_file_write_is_not_told_to_edit_in_two_steps(tmp_path, monkeypatch):
+    assert "`changes`" not in _refusal(tmp_path, monkeypatch, '"JSONB" is not defined', editing=False)

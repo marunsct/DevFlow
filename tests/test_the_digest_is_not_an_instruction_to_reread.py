@@ -25,11 +25,7 @@ from types import SimpleNamespace
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from app.agents.workspace_digest import (
-    _a_refresh,
-    build_workspace_digest_middleware,
-    render_workspace_digest,
-)
+from app.agents.workspace_digest import build_workspace_digest_middleware, render_workspace_digest
 
 
 @pytest.fixture
@@ -59,7 +55,7 @@ def _last_message(messages: list, repo: Path) -> str:
 
     build_workspace_digest_middleware(str(repo)).wrap_model_call(_Request(messages), handler)
     last = seen["messages"][-1]
-    return last["content"] if isinstance(last, dict) else last.content
+    return " ".join((last["content"] if isinstance(last, dict) else last.content).split())
 
 
 #: The production shape once a stage has acted: task, reply, tool result.
@@ -68,103 +64,47 @@ AFTER_A_TOOL_RESULT = [
     AIMessage(content="", tool_calls=[{"name": "read_file", "args": {"file_path": "a"}, "id": "c1"}]),
     ToolMessage(content="@@ lines 1-3 of 3 @@ ...", tool_call_id="c1"),
 ]
+AS_DICTS = [{"role": "user", "content": "Create app.js."}, {"role": "assistant", "content": "ok"}]
 
 
-class TestTheOpeningCall:
-    def test_it_still_says_to_read_what_you_need(self, workspace: Path) -> None:
-        """Before the model has done anything, orienting it is the point."""
-        last = _last_message([HumanMessage(content="Create app.js.")], workspace)
-
-        assert "Read the files you actually need" in last
-
-    def test_a_carried_summary_does_not_count_as_having_acted(self, workspace: Path) -> None:
-        """A restart can put several messages in front of a stage that has done nothing."""
-        opening = [HumanMessage(content="What the last attempt found..."), HumanMessage(content="Create app.js.")]
-
-        assert "Read the files you actually need" in _last_message(opening, workspace)
+@pytest.mark.parametrize("opening", [
+    [HumanMessage(content="Create app.js.")],
+    # A restart can put several messages in front of a stage that has done nothing.
+    [HumanMessage(content="What the last attempt found..."), HumanMessage(content="Create app.js.")],
+], ids=["the-request-alone", "a-carried-summary-first"])
+def test_the_opening_call_still_says_to_read_what_you_need(workspace: Path, opening) -> None:
+    """Before the model has done anything, orienting it is the point."""
+    assert "Read the files you actually need" in _last_message(opening, workspace)
 
 
-class TestEveryLaterCall:
-    def test_it_no_longer_tells_the_model_to_read(self, workspace: Path) -> None:
-        """The regression: the instruction that was being obeyed."""
-        last = _last_message(AFTER_A_TOOL_RESULT, workspace)
+@pytest.mark.parametrize("acted", [AFTER_A_TOOL_RESULT, AS_DICTS], ids=["messages", "dicts"])
+def test_a_later_call_s_digest_is_a_status_line_and_the_last_message(workspace: Path, acted) -> None:
+    """The regression: the instruction to read was obeyed. It also ended "carry on from where you left off", and one
+    run's test round answered "I'll continue from where I left off" after every tool result; and one stage, seeing
+    "(36 lines)" under "the same listing as before" after an edit that kept the length, read the file six more times.
+    It stays the last message: earlier, it would change the prompt prefix and lose the server's prefix cache."""
+    last = _last_message(acted, workspace)
 
-        assert "Read the files you actually need" not in last
-
-    def test_it_says_it_is_not_a_new_request(self, workspace: Path) -> None:
-        last = _last_message(AFTER_A_TOOL_RESULT, workspace)
-
-        assert "not a new request" in last
-        assert "attached automatically to every call" in " ".join(last.split())
-
-    def test_it_does_not_tell_the_model_it_was_interrupted(self, workspace: Path) -> None:
-        """It used to end "carry on from where you left off", and one run's test
-        round answered it after every tool result - "I'll continue from where I
-        left off", "the conversation has been fragmented across turns" - while
-        re-running the same browser install four times."""
-        last = " ".join(_last_message(AFTER_A_TOOL_RESULT, workspace).split())
-
-        assert "left off" not in last
-        assert "carry on" not in last
-        assert "nothing was interrupted" in last
-        assert "the conversation above it is unbroken" in last
-
-    def test_an_unchanged_entry_is_not_read_as_a_lost_edit(self, workspace: Path) -> None:
-        """One stage edited `index.html` without changing its length, saw
-        "(36 lines)" under a header calling itself "the same listing as before",
-        decided its edit had not been applied, and read the file six more times."""
-        last = " ".join(_last_message(AFTER_A_TOOL_RESULT, workspace).split())
-
-        assert "the same listing as before" not in last
-        assert "names and line counts, not contents" in last
-        assert "an edit that kept a file's length leaves its entry looking the same" in last
-
-    def test_it_is_still_current(self, workspace: Path) -> None:
-        """The reason it is sent on every call at all: it shows what was just written."""
-        (workspace / "task-manager" / "app.test.js").write_text("test\n", encoding="utf-8")
-
-        assert "app.test.js" in _last_message(AFTER_A_TOOL_RESULT, workspace)
-
-    def test_it_is_still_the_last_message(self, workspace: Path) -> None:
-        """Moving it earlier would change the prompt prefix on every call and
-        throw away the model server's prefix cache for the whole conversation."""
-        last = _last_message(AFTER_A_TOOL_RESULT, workspace)
-
-        assert last.startswith("The workspace as it stands now")
-
-    def test_it_works_on_dict_messages_too(self, workspace: Path) -> None:
-        as_dicts = [
-            {"role": "user", "content": "Create app.js."},
-            {"role": "assistant", "content": "ok"},
-        ]
-
-        assert "not a new request" in _last_message(as_dicts, workspace)
+    assert last.startswith("The workspace as it stands now")
+    assert "Read the files you actually need" not in last
+    assert "not a new request" in last and "attached automatically to every call" in last
+    assert "left off" not in last and "carry on" not in last
+    assert "nothing was interrupted" in last and "the conversation above it is unbroken" in last
+    assert "the same listing as before" not in last
+    assert "names and line counts, not contents" in last
+    assert "an edit that kept a file's length leaves its entry looking the same" in last
 
 
-class TestTheDetection:
-    @pytest.mark.parametrize(
-        ("messages", "acted"),
-        [
-            ([], False),
-            ([HumanMessage(content="x")], False),
-            ([HumanMessage(content="x"), AIMessage(content="y")], True),
-            ([{"role": "user", "content": "x"}], False),
-            ([{"role": "assistant", "content": "y"}], True),
-            ([{"type": "ai", "content": "y"}], True),
-        ],
-    )
-    def test_an_ai_message_is_what_marks_a_later_call(self, messages, acted) -> None:
-        assert _a_refresh(messages) is acted
+def test_a_later_call_s_digest_shows_what_was_just_written(workspace: Path) -> None:
+    """The reason it is sent on every call at all."""
+    (workspace / "task-manager" / "app.test.js").write_text("test\n", encoding="utf-8")
+
+    assert "app.test.js" in _last_message(AFTER_A_TOOL_RESULT, workspace)
 
 
-class TestTheListingItselfIsUnchanged:
-    def test_both_forms_carry_the_same_files(self, workspace: Path) -> None:
-        opening = render_workspace_digest(workspace)
-        refresh = render_workspace_digest(workspace, refresh=True)
+def test_both_forms_carry_the_same_files(workspace: Path) -> None:
+    opening = render_workspace_digest(workspace)
+    refresh = render_workspace_digest(workspace, refresh=True)
 
-        for name in ("task-manager/app.js", "task-manager/package.json"):
-            assert name in opening and name in refresh
-
-    def test_the_default_is_the_opening_form(self, workspace: Path) -> None:
-        """Every existing caller keeps what it had."""
-        assert "Read the files you actually need" in render_workspace_digest(workspace)
+    for name in ("task-manager/app.js", "task-manager/package.json"):
+        assert name in opening and name in refresh

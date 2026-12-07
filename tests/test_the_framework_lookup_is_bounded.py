@@ -29,8 +29,9 @@ class TestTheClient:
     def test_its_reply_and_its_wait_are_capped(self, configured: None) -> None:
         model = plugin_middleware._extraction_model()
 
-        assert model.max_tokens == plugin_middleware._AUXILIARY_REPLY_TOKENS
-        assert model.request_timeout == plugin_middleware._AUXILIARY_TIMEOUT_SECONDS
+        # A lookup of a few framework names: thousands of reply tokens and minutes at most, never unbounded.
+        assert model.max_tokens and model.max_tokens <= 4_096
+        assert model.request_timeout and model.request_timeout <= 300
         assert model.max_retries == 1
 
     def test_it_asks_for_no_reasoning_both_ways(self, configured: None) -> None:

@@ -62,41 +62,23 @@ def test_a_category_nobody_asked_for_cannot_block(workspace):
     assert "cannot hold the sprint" in out_of_scope_reason("accessibility", in_scope)
 
 
-def test_the_word_accessible_does_not_attest_accessibility(tmp_path):
-    """The false positive this check was nearly shipped with.
-
-    One run's tools-and-models document says "files are accessible via
-    HTTPS" - a sentence about file access. A substring match on `accessib`
-    took that as the brief asking for accessibility, which would have let the
-    very findings this exists to cap go on blocking.
-    """
+@pytest.mark.parametrize(
+    ("intake", "category", "asked_for"),
+    [
+        # The false positive this check was nearly shipped with: "files are
+        # accessible via HTTPS" is about file access, and a substring match on
+        # `accessib` would have let the very findings this caps go on blocking.
+        ("Public or private repos; files are accessible via HTTPS.\n", "accessibility", False),
+        ("Author: a person.\n", "security", False),
+        ("The page must be usable with a screen reader.\n", "accessibility", True),
+    ],
+)
+def test_a_category_is_in_scope_only_when_the_brief_asks_for_it(tmp_path, intake, category, asked_for):
     docs = tmp_path / "docs"
     docs.mkdir()
-    (docs / "product_intake.md").write_text(
-        "Public or private repos; files are accessible via HTTPS.\n", encoding="utf-8"
-    )
+    (docs / "product_intake.md").write_text(intake, encoding="utf-8")
 
-    assert "accessibility" not in categories_in_scope(tmp_path)
-
-
-def test_the_word_author_does_not_attest_security(tmp_path):
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "product_intake.md").write_text("Author: a person.\n", encoding="utf-8")
-
-    assert "security" not in categories_in_scope(tmp_path)
-
-
-def test_a_brief_that_does_ask_for_accessibility_is_respected(tmp_path):
-    docs = tmp_path / "docs"
-    docs.mkdir()
-    (docs / "product_intake.md").write_text(
-        "The page must be usable with a screen reader.\n", encoding="utf-8"
-    )
-
-    in_scope = categories_in_scope(tmp_path)
-    assert "accessibility" in in_scope
-    assert out_of_scope_reason("accessibility", in_scope) == ""
+    assert (category in categories_in_scope(tmp_path)) is asked_for
 
 
 def test_a_workspace_with_no_documents_caps_nothing(tmp_path):

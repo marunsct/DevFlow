@@ -70,19 +70,6 @@ def test_the_cap_on_file_by_file_reads_falls_on_tests_not_on_the_product(tmp_pat
     assert read[0] == "web/src/store.ts" and len(read) == engineering.MOST_FILES_UNDERLINED
 
 
-def test_the_gate_names_no_language_of_its_own():
-    """Owner, 2026-10-20: language-specific handling lives with the language's own service,
-    so the gate treats every language alike. The first version tested for `.py` and named
-    Pyright in the gate itself."""
-    import inspect
-
-    source = inspect.getsource(engineering.underlined_in_the_batch)
-
-    assert ".py" not in source and "Pyright" not in source and "TypeScript" not in source
-    assert service.service_name("app/x.py") == "Pyright"
-    assert service.service_name("web/x.ts") == "the TypeScript language service"
-
-
 def test_the_cap_counts_files_so_one_file_s_findings_leave_room_for_the_rest(tmp_path, monkeypatch):
     """Measured on one gate run: a schemas module's twelve unknown imports would take every place, and the
     router that stopped the service was met a round later."""

@@ -47,12 +47,13 @@ def _ruling(finding: int) -> str:
                                     "stands": "second", "why": "The brief asks for a status."}]})
 
 
-def _decide(tmp_path, model):
+def _decide(tmp_path, model, findings=None):
     state = {
         "repository": SimpleNamespace(root_path=str(tmp_path)),
         "document": SimpleNamespace(text="The health route says the service's status."),
         "technical_specification": Specification(),
-        "escalation": {"kind": "design", "findings": [_the_form_finding(), CONTRADICTION], "error": "Still asks."},
+        "escalation": {"kind": "design", "findings": findings or [_the_form_finding(), CONTRADICTION],
+                       "error": "Still asks."},
     }
     return escalation.escalation(state, {}, SimpleNamespace(judgement_model=model))
 
@@ -64,19 +65,14 @@ def on(monkeypatch):
     monkeypatch.delenv("PREMIUM_PROJECT_INTELLIGENCE", raising=False)
 
 
-def test_the_rulings_call_is_not_given_the_form_finding(tmp_path, on):
+def test_the_rulings_call_is_not_given_the_form_finding_and_the_contradiction_after_it_is_settled(tmp_path, on):
     model = Model(_ruling(2))
 
-    _decide(tmp_path, model)
+    update = _decide(tmp_path, model)
 
     assert len(model.asked) == 1
     assert "follow none of its forms" not in model.asked[0]
     assert f"2. {CONTRADICTION}" in model.asked[0]
-
-
-def test_the_contradiction_after_it_keeps_its_number_and_is_settled(tmp_path, on):
-    update = _decide(tmp_path, Model(_ruling(2)))
-
     known = update["known_issues"]
     assert any(line.startswith("Design review finding settled by DR-") and CONTRADICTION in line for line in known)
     assert any(line.startswith("Design review left open") and "follow none of its forms" in line for line in known)
@@ -84,14 +80,8 @@ def test_the_contradiction_after_it_keeps_its_number_and_is_settled(tmp_path, on
 
 def test_with_only_the_form_finding_open_no_call_is_made(tmp_path, on):
     model = Model(_ruling(1))
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "document": SimpleNamespace(text="The health route says the service's status."),
-        "technical_specification": Specification(),
-        "escalation": {"kind": "design", "findings": [_the_form_finding()], "error": "Still asks."},
-    }
 
-    escalation.escalation(state, {}, SimpleNamespace(judgement_model=model))
+    _decide(tmp_path, model, findings=[_the_form_finding()])
 
     assert model.asked == []
 

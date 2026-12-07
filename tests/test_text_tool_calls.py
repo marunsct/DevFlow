@@ -104,40 +104,6 @@ class _TextToolCallModel(GenericFakeChatModel):
         return self
 
 
-def test_a_real_agent_runs_a_tool_the_server_failed_to_parse() -> None:
-    """Component tests passed for the streaming default that broke every run.
-
-    The agent path is the one that matters: this asserts the tool actually
-    executed and its result came back, not merely that a string parsed.
-    """
-    from langchain.agents import create_agent
-
-    from app.agents.text_tool_calls import build_text_tool_call_middleware
-
-    model = _TextToolCallModel(
-        messages=iter(
-            [
-                AIMessage(
-                    content='<tools>\n{"name": "get_weather", '
-                    '"arguments": {"location": "Paris"}}\n</tools>'
-                ),
-                AIMessage(content="It is sunny in Paris."),
-            ]
-        )
-    )
-    agent = create_agent(
-        model=model,
-        tools=[get_weather],
-        middleware=[build_text_tool_call_middleware()],
-    )
-
-    result = agent.invoke({"messages": [{"role": "user", "content": "weather in Paris?"}]})
-
-    tool_messages = [m for m in result["messages"] if isinstance(m, ToolMessage)]
-    assert tool_messages, "the tool never ran"
-    assert "sunny in Paris" in tool_messages[0].content
-
-
 def test_a_correctly_parsed_call_is_left_untouched() -> None:
     """On a working server this must be dead weight, not a second parser."""
     from langchain.agents import create_agent
@@ -176,6 +142,11 @@ def test_a_correctly_parsed_call_is_left_untouched() -> None:
 
 
 def test_a_role_agent_runs_a_tool_the_server_failed_to_parse(tmp_path, monkeypatch) -> None:
+    """Component tests passed for the streaming default that broke every run.
+
+    The agent path is the one that matters: this asserts the tool actually
+    executed and its result came back, not merely that a string parsed.
+    """
     from workflow_nodes import a_role_agent, an_answer
 
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))

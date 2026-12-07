@@ -105,38 +105,15 @@ def test_only_an_admin_can_forget_one(authed_app, client) -> None:
         assert as_operator.delete(f"/api/settings/models/{saved['id']}").status_code == 403
 
 
-def test_saving_local_model_separately(client) -> None:
-    payload = {
-        "llm_provider": "local",
-        "openai_base_url": "http://host.docker.internal:9090/v1",
-        "model_name": "qwen3.8-flash-next-iq3_s",
-        "model_context_window": 128000,
-        "model_max_output_tokens": 20000,
-        "thinking_mode": "default",
-        "thinking_effort": "medium",
-    }
-    resp = client.put("/api/settings/local", json=payload)
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["model_name"] == "qwen3.8-flash-next-iq3_s"
-
-    saved = client.get("/api/settings/models?target=build").json()
-    assert len(saved) == 1
-    assert saved[0]["model_name"] == "qwen3.8-flash-next-iq3_s"
-    assert saved[0]["target"] == "build"
-
-
-def test_saving_frontier_model_separately_and_listing_by_target(client) -> None:
-    # Save a build model
-    client.put("/api/settings/local", json={
+def test_the_build_and_frontier_models_are_saved_separately_and_listed_by_target(client) -> None:
+    assert client.put("/api/settings/local", json={
         "llm_provider": "local",
         "openai_base_url": "http://host.docker.internal:9090/v1",
         "model_name": "qwen3.8-local",
         "model_context_window": 128000,
         "model_max_output_tokens": 20000,
-    })
+    }).status_code == 200
 
-    # Save a frontier model
     frontier_payload = {
         "judgement_provider": "openai",
         "judgement_base_url": "https://api.openai.com/v1",
@@ -152,39 +129,25 @@ def test_saving_frontier_model_separately_and_listing_by_target(client) -> None:
     assert data["judgement_model_name"] == "gpt-4o"
     assert data["model_name"] == "qwen3.8-local"  # build model untouched
 
-    # List build models only
-    build_models = client.get("/api/settings/models?target=build").json()
-    assert len(build_models) == 1
-    assert build_models[0]["model_name"] == "qwen3.8-local"
-
-    # List frontier models only
-    frontier_models = client.get("/api/settings/models?target=frontier").json()
-    assert len(frontier_models) == 1
-    assert frontier_models[0]["judgement_model_name"] == "gpt-4o"
-    assert frontier_models[0]["target"] == "frontier"
+    [build] = client.get("/api/settings/models?target=build").json()
+    assert (build["model_name"], build["target"]) == ("qwen3.8-local", "build")
+    [frontier] = client.get("/api/settings/models?target=frontier").json()
+    assert (frontier["judgement_model_name"], frontier["target"]) == ("gpt-4o", "frontier")
 
 
 def test_selecting_no_model_for_frontier_disables_it(client) -> None:
-    # First configure a frontier model
     client.put("/api/settings/frontier", json={
         "judgement_provider": "local",
         "judgement_base_url": "http://host.docker.internal:9090/v1",
         "judgement_model_name": "qwen-frontier",
     })
-    view = client.get("/api/settings").json()
-    assert view["judgement_model_name"] == "qwen-frontier"
+    assert client.get("/api/settings").json()["judgement_model_name"] == "qwen-frontier"
 
-    # Now select No Model
-    resp = client.put("/api/settings/frontier", json={
-        "no_model": True,
-        "judgement_model_name": "",
-    })
+    resp = client.put("/api/settings/frontier", json={"no_model": True, "judgement_model_name": ""})
+
     assert resp.status_code == 200
-    view2 = resp.json()
-    assert view2["judgement_model_name"] == ""
-    assert view2["judgement_provider"] == ""
-    assert view2["judgement_base_url"] == ""
-
+    view = resp.json()
+    assert (view["judgement_model_name"], view["judgement_provider"], view["judgement_base_url"]) == ("", "", "")
 
 
 def test_saving_the_local_model_does_not_bring_back_a_deleted_frontier_model(client) -> None:
@@ -201,3 +164,21 @@ def test_saving_the_local_model_does_not_bring_back_a_deleted_frontier_model(cli
                                              "judgement_provider": ""}).status_code == 200
 
     assert client.get("/api/settings/models?target=frontier").json() == []
+
+
+# Saving a model keeps the parallel/linear choice made beside it (owner, 2026-11-03): the model's own save did not
+# send it, then reloaded the stored mode, and a choice of parallel came back as linear every time.
+
+LOCAL = {"llm_provider": "local", "openai_base_url": "http://host:1234/v1", "model_name": "small-model",
+         "model_context_window": 190000}
+
+
+def test_the_local_model_save_keeps_parallel_and_a_save_without_it_changes_nothing(client) -> None:
+    assert client.put("/api/settings/local", json={**LOCAL, "execution_mode": "parallel"}).json()["execution_mode"] == "parallel"
+    assert client.put("/api/settings/local", json=LOCAL).json()["execution_mode"] == "parallel"
+    assert client.put("/api/settings/local", json={**LOCAL, "execution_mode": "linear"}).json()["execution_mode"] == "linear"
+
+
+def test_the_frontier_save_keeps_it_too_even_with_no_model(client) -> None:
+    body = client.put("/api/settings/frontier", json={"no_model": True, "execution_mode": "parallel"}).json()
+    assert body["execution_mode"] == "parallel"

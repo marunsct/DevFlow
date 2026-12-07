@@ -66,23 +66,22 @@ def test_none_and_off_are_no_block(monkeypatch):
     assert ledger.earlier_attempts(_defect("a b c", attempts=[{"stage": "s", "outcome": "fixed"}]), []) == ""
 
 
-def test_the_fix_loop_records_and_shows_them(tmp_path, monkeypatch):
+def test_the_fix_loop_records_and_shows_them(tmp_path):
     """Each fix is recorded on its defect, fixed or reverted, and the next fixer is shown the attempts on its
     defect and on the ones before it."""
     from workflow_nodes import a_defect, a_fix_stage
 
-    shown = []
-    monkeypatch.setattr(ledger, "earlier_attempts",
-                        lambda defect, earlier: shown.append((defect.description, [d.description for d in earlier])) or "")
-    round_ = [a_defect("Saving a note returns 500"), a_defect("Deleting a note returns 500")]
+    round_ = [a_defect("sign in fails for a new user account", status="fixed", attempts=[
+                  {"stage": "defect_fix_1_0", "files": ["app/auth.js"], "did": "", "outcome": "fixed"}]),
+              a_defect("sign in fails again for a new user account")]
 
-    update, _ = a_fix_stage(tmp_path, round_, defect_index=1)
-    assert shown == [("Deleting a note returns 500", ["Saving a note returns 500"])]
+    update, asked = a_fix_stage(tmp_path, round_, defect_index=1)
+    assert "- defect_fix_1_0: changed `app/auth.js` -> fixed" in asked["requests"][0]
     (attempt,) = update["remediation"].defects[1].attempts
     # Nothing measured it: the attempt is recorded as unverified, not fixed.
     assert attempt["stage"] == "defect_fix_2_1" and attempt["outcome"].startswith("unverified")
 
-    update, _ = a_fix_stage(tmp_path, round_, patches={
+    update, _ = a_fix_stage(tmp_path, [a_defect("Saving a note returns 500")], patches={
         "app.graph.engineering.after_a_fix": lambda *args, **kwargs: ["[AC-2] lists notes"]})
     (attempt,) = update["remediation"].defects[0].attempts
     assert attempt["stage"] == "defect_fix_2_0" and attempt["outcome"].startswith("reverted")

@@ -52,32 +52,16 @@ def test_a_server_is_still_refused(workspace: Path) -> None:
     assert "runs until it is stopped" in str(raised.value)
 
 
-def test_with_playwright_it_names_the_route_that_works(workspace: Path) -> None:
+def test_with_playwright_it_names_the_route_that_works_and_not_the_false_facts(workspace: Path) -> None:
     _manifest(workspace / "todo-app", {"@playwright/test": "^1.40.0"})
 
     with pytest.raises(CommandNotAllowed) as raised:
         validate_command(["npx", "serve", "."], "backend_specialist", workspace)
     message = str(raised.value)
 
-    assert "webServer" in message
-    assert "playwright.config.ts" in message
-
-
-def test_it_stops_claiming_there_is_no_browser(workspace: Path) -> None:
-    _manifest(workspace / "todo-app", {"@playwright/test": "^1.40.0"})
-
-    message = _how_to_serve_the_page_instead(str(workspace))
-
-    assert "browsers do run" in message
-    assert "no browser" not in message
-
-
-def test_it_does_not_send_the_stage_to_build_a_dom(workspace: Path) -> None:
-    """The old remedy is refused by another part of this same harness."""
-    _manifest(workspace / "todo-app", {"@playwright/test": "^1.40.0"})
-
-    message = _how_to_serve_the_page_instead(str(workspace))
-
+    assert "webServer" in message and "playwright.config.ts" in message
+    assert "browsers do run" in message and "no browser" not in message
+    # The old remedy - a hand-built DOM - is refused by another part of this same harness.
     assert "read the files and assert on them" not in message
     assert "global.document" in message
 
@@ -91,32 +75,20 @@ def test_without_a_runner_it_says_how_to_get_one(workspace: Path) -> None:
     assert "webServer" in message
 
 
-def test_the_manifest_is_found_in_a_subdirectory(workspace: Path) -> None:
-    """Every run so far has put the product in a directory of its own, and
-    `validate_command` has only the workspace root to search from."""
-    _manifest(workspace / "todo-app", {"playwright": "^1.40.0"})
+@pytest.mark.parametrize(("where", "runner"), [("todo-app", "playwright"), (".", "@playwright/test")])
+def test_a_browser_runner_is_found_in_a_subdirectory_or_the_root(workspace: Path, where, runner) -> None:
+    """Every run so far has put the product in a directory of its own, and `validate_command` has only the
+    workspace root to search from."""
+    _manifest(workspace / where, {runner: "^1.40.0"})
 
     assert _any_manifest_declares_a_browser_runner(str(workspace))
 
 
-def test_a_root_manifest_counts_too(workspace: Path) -> None:
-    _manifest(workspace, {"@playwright/test": "^1.40.0"})
-
-    assert _any_manifest_declares_a_browser_runner(str(workspace))
-
-
-def test_no_manifest_anywhere_is_not_a_browser(workspace: Path) -> None:
+def test_no_readable_manifest_is_not_a_browser(workspace: Path) -> None:
     assert not _any_manifest_declares_a_browser_runner(str(workspace))
-
-
-def test_an_unreadable_manifest_is_not_a_browser(workspace: Path) -> None:
-    (workspace / "todo-app" / "package.json").write_text("{not json", encoding="utf-8")
-
-    assert not _any_manifest_declares_a_browser_runner(str(workspace))
-
-
-def test_a_missing_root_is_not_a_browser() -> None:
     assert not _any_manifest_declares_a_browser_runner("/nowhere/at/all")
+    (workspace / "todo-app" / "package.json").write_text("{not json", encoding="utf-8")
+    assert not _any_manifest_declares_a_browser_runner(str(workspace))
 
 
 # --- the correction that belongs before the call, not after it ------------

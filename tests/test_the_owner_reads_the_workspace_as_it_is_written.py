@@ -184,6 +184,7 @@ def test_a_run_in_another_tenant_shows_no_files(tmp_path, monkeypatch):
     assert client.get("/api/runs/run-1/files").status_code == 404
     assert client.get("/api/runs/run-1/files/content", params={"path": "src/app.py"}).status_code == 404
     assert client.get("/api/runs/run-1/files/diff", params={"path": "src/app.py"}).status_code == 404
+    assert client.get("/api/runs/run-1/files/search", params={"q": "print"}).status_code == 404
 
 
 # -- the VS Code-style workspace (plan UX.7, UX.8): search across files, the hash and the base text --
@@ -225,14 +226,6 @@ def test_a_search_stops_at_its_cap_and_says_so(tmp_path):
 
     assert len(capped["hits"]) == 1 and capped["truncated"] is True
     assert out_of_time["hits"] == [] and out_of_time["timed_out"] is True
-
-
-def test_a_search_of_a_run_in_another_tenant_is_not_found(tmp_path, monkeypatch):
-    root = _workspace(tmp_path)
-    assert _client(root, monkeypatch).get("/api/runs/run-1/files/search", params={"q": "print"}).status_code == 200
-    client = _client(root, monkeypatch, tenant="someone-else")
-
-    assert client.get("/api/runs/run-1/files/search", params={"q": "print"}).status_code == 404
 
 
 def test_a_file_s_hash_changes_when_the_file_does(tmp_path, monkeypatch):

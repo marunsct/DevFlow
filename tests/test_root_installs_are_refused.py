@@ -40,29 +40,16 @@ class TestItIsRefused:
     def test_every_spelling_that_asks_for_system_packages(self, argv):
         assert _needs_root_the_sandbox_will_not_give(argv) is not None
 
-    def test_the_message_says_it_cannot_work_here(self):
-        message = _needs_root_the_sandbox_will_not_give(
-            ["npx", "playwright", "install-deps", "chromium"]
-        )
+    def test_the_message_says_why_it_cannot_work_and_what_to_do_instead(self):
+        message = _needs_root_the_sandbox_will_not_give(["npx", "playwright", "install-deps", "chromium"])
+
         assert "unprivileged" in message
         assert "su: Authentication failure" in message, (
             "the message the agent will have just seen should be named, so it "
             "connects the refusal to the error"
         )
-
-    def test_the_message_says_what_to_do_instead(self):
-        """A refusal without a next step sends the agent round again."""
-        message = _needs_root_the_sandbox_will_not_give(
-            ["npx", "playwright", "install-deps", "chromium"]
-        )
-        assert "npx playwright test" in message
-
-    def test_the_message_says_the_libraries_are_already_there(self):
-        """Otherwise the agent concludes browser tests are impossible here."""
-        message = _needs_root_the_sandbox_will_not_give(
-            ["npx", "playwright", "install-deps"]
-        )
-        assert "already in" in message
+        assert "npx playwright test" in message, "a refusal without a next step sends the agent round again"
+        assert "already in" in message, "otherwise the agent concludes browser tests are impossible here"
 
 
 class TestItRefusesNothingElse:

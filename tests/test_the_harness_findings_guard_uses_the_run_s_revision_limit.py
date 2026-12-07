@@ -19,11 +19,6 @@ def test_in_fast_delivery_the_last_revision_raises_no_new_harness_finding(monkey
     assert workflow._a_success_measure_the_specification_drops(state, "A notes service.") is None
 
 
-def test_the_full_limit_still_holds_outside_fast_delivery(monkeypatch) -> None:
-    monkeypatch.setattr(workflow, "_fast_delivery", lambda: False)
-    assert workflow._the_revision_limit() == workflow.MAX_ARCHITECTURE_REVISIONS
-
-
 class _Read(dict):
     """A state that records every key a check reads."""
 

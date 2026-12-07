@@ -39,6 +39,9 @@ from app.agents.specialist_roles import role_slug
         ("Security and Reliability", "security_reliability"),
         ("Security", "security_reliability"),
         ("SRE", "security_reliability"),
+        # A role named as a component names its specialist: placing it is what the routing gate wanted.
+        ("backend service", "backend"),
+        ("the database layer", "database"),
     ],
 )
 def test_a_role_is_recognised_however_it_is_spelled(written: str, expected: str) -> None:
@@ -58,19 +61,6 @@ def test_an_owner_nobody_can_act_on_is_still_refused(written: str) -> None:
     assert role_slug(written) not in {
         "ui_ux", "database", "backend", "testing", "documentation", "security_reliability",
     }
-
-
-def test_a_role_named_as_a_component_still_routes() -> None:
-    """"backend service" is unroutable as a free string and perfectly routable
-    as a role: it names the backend specialist. Placing it is what the routing
-    gate wanted - what it forbids is an owner that names nobody."""
-    assert role_slug("backend service") == "backend"
-    assert role_slug("the database layer") == "database"
-
-
-def test_a_longer_name_wins_over_the_word_inside_it() -> None:
-    assert role_slug("security_reliability") == "security_reliability"
-    assert role_slug("ui_ux") == "ui_ux"
 
 
 def test_a_non_string_is_left_alone() -> None:

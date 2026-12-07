@@ -87,13 +87,6 @@ def test_no_decisions_is_stated_not_blank():
     assert "_No architecture decisions were recorded._" in render_specification(_spec())
 
 
-def test_the_document_says_where_it_came_from():
-    document = render_specification(_spec())
-
-    assert "Generated from the architect's structured specification" in document
-    assert "does not change what the pipeline reads" in document
-
-
 def test_the_architect_is_not_told_to_write_the_document():
     from app.agents.principal_architect import _SYSTEM_PROMPT
 

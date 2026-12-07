@@ -55,16 +55,11 @@ def _problem(root: Path, brief: str = BRIEF) -> str:
     return problems[0]
 
 
-def test_the_brief_is_quoted(workspace):
+def test_the_brief_is_quoted_and_the_narrowing_is_named_as_a_restatement(workspace):
     problem = _problem(workspace)
 
     assert "The operator's brief requires that a user can `edit`" in problem
     assert '"- Users can add, edit, delete tasks"' in problem
-
-
-def test_the_narrowing_is_named_as_a_restatement(workspace):
-    problem = _problem(workspace)
-
     assert "restate it as" in problem
     assert "edit (toggle complete/incomplete)" in problem
     assert "does not satisfy the brief's own words" in problem

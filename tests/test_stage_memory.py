@@ -94,23 +94,19 @@ def test_outside_a_graph_run_the_instance_keeps_its_own_count() -> None:
     assert "returned exactly what it returned" in _call(middleware, "ls", args, "a.js")
 
 
-def test_the_store_is_bounded(in_a_stage) -> None:
+def test_the_store_is_bounded_and_keeps_the_newest_stages(in_a_stage) -> None:
     """A worker process serves many runs and must not grow without limit."""
-    for index in range(stage_memory.MAX_STAGES_REMEMBERED + 20):
-        in_a_stage["thread_id"] = f"run-1:stage-{index}:x"
-        stage_memory.store("repeated_queries", {})["k"] = index
-
-    assert len(stage_memory._MEMORY) <= stage_memory.MAX_STAGES_REMEMBERED
-
-
-def test_the_newest_stages_are_the_ones_kept(in_a_stage) -> None:
-    for index in range(stage_memory.MAX_STAGES_REMEMBERED + 5):
+    stages = stage_memory.MAX_STAGES_REMEMBERED + 20
+    for index in range(stages):
         in_a_stage["thread_id"] = f"run-1:stage-{index}:x"
         stage_memory.store("q", {})["seen"] = index
 
-    in_a_stage["thread_id"] = f"run-1:stage-{stage_memory.MAX_STAGES_REMEMBERED + 4}:x"
+    in_a_stage["thread_id"] = f"run-1:stage-{stages - 1}:x"
+    newest = stage_memory.store("q", {}).get("seen")
+    in_a_stage["thread_id"] = "run-1:stage-0:x"
+    oldest = stage_memory.store("q", {}).get("seen")
 
-    assert stage_memory.store("q", {}).get("seen") is not None
+    assert (newest, oldest) == (stages - 1, None)
 
 
 def test_two_purposes_do_not_share_a_slot(in_a_stage) -> None:

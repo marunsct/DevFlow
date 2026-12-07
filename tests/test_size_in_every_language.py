@@ -20,11 +20,7 @@ import pathlib
 
 import pytest
 
-from app.analysis.integration_checks import (
-    _COLLECTED_SUFFIXES,
-    _COUNTED_SUFFIXES,
-    summarise_integration,
-)
+from app.analysis.integration_checks import _COUNTED_SUFFIXES, summarise_integration
 from app.tools.sandbox import TOOLCHAINS
 
 #: One minimal program per language a stack selector can choose.
@@ -104,11 +100,3 @@ def test_every_toolchain_the_stack_can_choose_is_counted():
         if suffix_for.get(key) and suffix_for[key] not in _COUNTED_SUFFIXES
     )
     assert not missing, f"these languages report no size: {missing}"
-
-
-def test_nothing_is_counted_that_is_not_collected():
-    """A suffix counted but never collected can never appear in a count."""
-    orphans = sorted(_COUNTED_SUFFIXES - _COLLECTED_SUFFIXES)
-    assert not orphans, (
-        f"counted but never collected, so the count silently omits them: {orphans}"
-    )

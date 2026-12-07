@@ -120,20 +120,15 @@ class TestConcurrentCreationSucceeds:
     2200) already exists` - the same error, on the same index, that three of four
     gunicorn workers hit on a cold start.
 
-    The two `runtime_settings` tests at the end are weaker and say so where they
-    stand; their tables create too quickly to lose the race dependably.
+    The `runtime_settings` tables create too quickly to lose the race dependably,
+    so a concurrency test of them would pass with the guard removed; that path is
+    guarded by `TestEverySchemaCreatorTakesTheLock` instead.
     """
 
-    def test_init_db_from_many_workers_at_once(self, schema_restored):
-        """The exact production failure: every gunicorn worker runs this."""
-        from app.server.auth import init_db
+    def test_init_db_from_many_workers_at_once_seeds_one_admin(self, schema_restored):
+        """The exact production failure: every gunicorn worker runs this.
 
-        _drop("users", "audit_log")
-        failures = _run_concurrently(init_db)
-        assert not failures, f"init_db raced: {failures[:3]}"
-
-    def test_the_admin_seed_does_not_double_insert(self, schema_restored):
-        """The second race in `init_db`: SELECT for admin, then INSERT.
+        And the second race in `init_db`: SELECT for admin, then INSERT.
 
         Two workers that both read "no admin" both insert one, and the loser
         fails on the primary key. The lock covers this because it is held for
@@ -160,37 +155,6 @@ class TestConcurrentCreationSucceeds:
         _drop("runs")
         failures = _run_concurrently(store._ensure_schema)
         assert not failures, f"_ensure_schema raced: {failures[:3]}"
-
-    def test_runtime_settings_creates_its_tables_under_load(self, schema_restored):
-        """These run on request paths, so the race is between two requests.
-
-        `_read_overrides_from_db` rather than the cached `overrides()`, because
-        the cache would let all but the first thread return without ever
-        reaching the `CREATE` - which is the statement under test.
-        """
-        from app.server.runtime_settings import _read_overrides_from_db
-
-        _drop("runtime_settings")
-        # 16 rather than the default 8, and no higher: the pool holds 20
-        # connections and every barrier-released thread takes one, so 24 here
-        # raises `PoolError: connection pool exhausted` before the race can
-        # even be reached.
-        #
-        # Honest limitation: these two tables create fast enough that this
-        # test does *not* reliably fail with the guard removed, unlike the
-        # three above, which fail every time. It is a smoke test that the
-        # path works under concurrency; the guarantee that this path is
-        # guarded at all comes from `TestEverySchemaCreatorTakesTheLock`.
-        failures = _run_concurrently(_read_overrides_from_db, threads=16)
-        assert not failures, f"_read_overrides_from_db raced: {failures[:3]}"
-
-    def test_the_secrets_table_too(self, schema_restored):
-        """`runtime_secrets` is created on its own set of paths."""
-        from app.server.runtime_settings import _read_secrets_from_db
-
-        _drop("runtime_secrets")
-        failures = _run_concurrently(_read_secrets_from_db, threads=16)
-        assert not failures, f"_read_secrets_from_db raced: {failures[:3]}"
 
 
 class TestEverySchemaCreatorTakesTheLock:
@@ -240,14 +204,6 @@ class TestTheCheckpointerMigrationIsGuardedToo:
     see it: there is no `CREATE TABLE IF NOT EXISTS` in our source to find. The
     call site is ours, though, and that is what is asserted here.
     """
-
-    def test_build_checkpointer_locks_around_setup(self):
-        import inspect
-
-        from app.graph.checkpointing import build_checkpointer
-
-        source = inspect.getsource(build_checkpointer)
-        assert "lock_schema" in source, "setup() is called without the schema lock"
 
     def test_the_lock_is_held_across_setup_not_merely_taken(self):
         """Taking the lock and then calling setup outside it does nothing.

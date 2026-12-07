@@ -42,6 +42,8 @@ def unauthenticated_client(setup_db):
         ("post", "/api/runs/run-1/cancel"),
         ("delete", "/api/runs/run-1"),
         ("get", "/api/settings"),
+        # It triggers billable model calls, so it is not public.
+        ("get", "/api/health/models"),
     ],
 )
 def test_every_run_endpoint_requires_authentication(unauthenticated_client, method, path):
@@ -52,11 +54,6 @@ def test_every_run_endpoint_requires_authentication(unauthenticated_client, meth
 
 def test_liveness_is_public(unauthenticated_client):
     assert unauthenticated_client.get("/api/health").status_code == 200
-
-
-def test_model_health_requires_admin(unauthenticated_client):
-    """It triggers billable model calls, so it is not public."""
-    assert unauthenticated_client.get("/api/health/models").status_code == 401
 
 
 # ---------------------------------------------------------------------------

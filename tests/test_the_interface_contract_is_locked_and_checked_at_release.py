@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+import pytest
+
 from app.acceptance import interface_contract as ic
 from app.acceptance import suite
 from app.stacks import contract
@@ -106,13 +108,20 @@ def test_a_pack_without_a_probe_runner_says_its_routes_went_unchecked_and_still_
     assert not BANNED.search(" ".join(gaps))
 
 
-def test_a_route_with_a_parameter_is_unchecked_not_failed(tmp_path, monkeypatch):
+@pytest.mark.parametrize("line, why", [
+    ("AC-2 GET /api/notes/{id} -> 200", "a route with a parameter in it"),
+    # Named at release, not dropped at the lock.
+    ("AC-11 page /dashboard card task reminder bell icon", "follows none of the contract's three forms"),
+    ("AC-1 POST /notes -> 201", "a write that succeeds only with a body; the probe sends none"),
+], ids=["a-route-with-a-parameter", "a-line-of-no-form", "a-write-that-needs-a-body"])
+def test_a_line_the_probe_cannot_check_is_named_unchecked_not_failed(tmp_path, monkeypatch, line, why):
     _locked_project(tmp_path, monkeypatch)
-    ic.record_at_lock(tmp_path, ["AC-2 GET /api/notes/{id} -> 200"])
+    ic.record_at_lock(tmp_path, [line])
 
     gaps = ic.what_the_contract_checks_find(tmp_path, runner=lambda *a: 1 / 0)
 
-    assert gaps == ["1 line(s) of the interface contract were not checked at release: AC-2 GET /api/notes/{id} -> 200 (a route with a parameter in it)"]
+    assert gaps == [f"1 line(s) of the interface contract were not checked at release: {line} ({why})"]
+    assert not BANNED.search(f"({why})")
 
 
 def test_the_architect_writes_it_and_the_acceptance_author_reads_it(tmp_path):
@@ -180,14 +189,10 @@ def test_a_contract_line_the_release_cannot_check_is_one_of_its_gaps(tmp_path, m
             "(a route with a parameter in it)") in released["completion_gaps"]
 
 
-def test_a_pack_declares_its_runner_by_what_it_ships():
+def test_every_pack_declares_a_runner_the_contract_checks_know_or_none():
     from app.stacks.packs import ALL_PACKS
 
-    declared = {pack.name: pack.probe_runner for pack in ALL_PACKS}
-
-    assert declared["fullstack-react-fastapi"] == "playwright"
-    assert declared["python-library"] == ""
-    assert set(declared.values()) <= set(ic.PROBE_RUNNERS) | {""}
+    assert {pack.probe_runner for pack in ALL_PACKS} <= set(ic.PROBE_RUNNERS) | {""}
 
 
 def test_what_a_command_line_writes_is_not_shipped(tmp_path, monkeypatch):
@@ -217,16 +222,6 @@ def test_a_note_after_a_line_s_form_is_no_part_of_its_check():
     checks, unreadable = ic.parse(["AC-11 PUT /api/tasks/7 -> 200 (updates reminder_at field)"])
 
     assert unreadable == [] and (checks[0].method, checks[0].path, checks[0].status) == ("PUT", "/api/tasks/7", 200)
-
-
-def test_a_line_that_follows_no_form_is_named_at_release_not_dropped_at_the_lock(tmp_path, monkeypatch):
-    _locked_project(tmp_path, monkeypatch)
-    ic.record_at_lock(tmp_path, ["AC-11 page /dashboard card task reminder bell icon"])
-
-    gaps = ic.what_the_contract_checks_find(tmp_path, runner=lambda *a: 1 / 0)
-
-    assert gaps == ["1 line(s) of the interface contract were not checked at release: "
-                    "AC-11 page /dashboard card task reminder bell icon (follows none of the contract's three forms)"]
 
 
 def test_the_shapes_one_specification_wrote_its_lines_in_are_read():
@@ -266,14 +261,6 @@ def test_a_line_quoted_whole_is_read_and_a_page_line_keeps_its_name():
     assert checks[2].name == "Email"
 
 
-def test_a_write_that_succeeds_only_with_a_body_is_unchecked_not_failed(tmp_path, monkeypatch):
-    _locked_project(tmp_path, monkeypatch)
-    ic.record_at_lock(tmp_path, ["AC-1 POST /notes -> 201"])
-
-    gaps = ic.what_the_contract_checks_find(tmp_path, runner=lambda *a: 1 / 0)
-
-    assert gaps == ["1 line(s) of the interface contract were not checked at release: AC-1 POST /notes -> 201 "
-                    "(a write that succeeds only with a body; the probe sends none)"]
-    assert not BANNED.search(" ".join(gaps))
+def test_a_write_expected_to_be_refused_needs_no_body_to_be_checked():
     refused, _ = ic.parse(["AC-7 POST /notes -> 422"])
     assert not ic._a_write_that_needs_a_body(refused[0])

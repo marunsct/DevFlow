@@ -74,23 +74,12 @@ def test_a_dead_page_is_reported_as_blocking(run_audit):
     assert "add-btn" in out
 
 
-def test_a_working_product_is_not(run_audit):
-    out = run_audit({"index.html": DEAD_PAGE, "app.js": WIRED})
-
-    assert "no blocking cross-file problems" in out
-
-
-def test_the_size_of_the_product_is_printed(run_audit):
-    out = run_audit({"index.html": DEAD_PAGE, "app.js": WIRED})
-
-    assert "application:" in out
-    assert "of them code" in out
-
-
-def test_the_cost_numbers_are_still_printed_alongside(run_audit):
+def test_a_working_product_is_not_and_its_size_and_the_cost_numbers_are_printed_alongside(run_audit):
     """The two questions are separate and both are wanted."""
     out = run_audit({"index.html": DEAD_PAGE, "app.js": WIRED})
 
+    assert "no blocking cross-file problems" in out
+    assert "application:" in out and "of them code" in out
     assert "failures that cost the run" in out
     assert "the product:" in out
 

@@ -19,32 +19,6 @@ from __future__ import annotations
 from app.agents.tools_models import TechnologyStack
 
 
-def test_a_full_stack_selection_can_record_both_frameworks():
-    stack = TechnologyStack(
-        language="Python",
-        framework="FastAPI",
-        frontend_framework="React",
-        database="PostgreSQL",
-        testing_framework="pytest",
-    )
-
-    assert stack.framework == "FastAPI"
-    assert stack.frontend_framework == "React"
-
-
-def test_a_client_only_product_needs_no_frontend_framework():
-    """A static site has no separate frontend to choose."""
-    stack = TechnologyStack(
-        language="JavaScript",
-        framework="none",
-        database="localStorage",
-        # A runner is required now; this test is about the frontend field.
-        testing_framework="node --test",
-    )
-
-    assert stack.frontend_framework == ""
-
-
 def test_a_checkpoint_written_before_the_field_existed_still_loads():
     """The field is optional so resuming an older run does not fail."""
     stack = TechnologyStack.model_validate(

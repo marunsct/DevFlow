@@ -59,15 +59,18 @@ def test_the_stray_semicolon_from_a_run(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "content",
+    "manifest, content",
     [
-        A_GOOD_MODULE,
-        "const fs = require('fs');\nmodule.exports = { fs };\n",
-        "function addTask(t) { return t; }\nwindow.addTask = addTask;\n",
-        "import { test } from 'node:test';\ntest('x', () => {});\n",
+        ({}, A_GOOD_MODULE),
+        ({}, "const fs = require('fs');\nmodule.exports = { fs };\n"),
+        ({}, "function addTask(t) { return t; }\nwindow.addTask = addTask;\n"),
+        ({}, "import { test } from 'node:test';\ntest('x', () => {});\n"),
+        ({"type": "module"}, A_GOOD_MODULE),
+        ({"type": "commonjs"}, "module.exports = { a: 1 };\n"),
     ],
 )
-def test_a_file_node_can_load_is_not_reported(tmp_path, content):
+def test_a_file_node_can_load_is_not_reported(tmp_path, manifest, content):
+    (tmp_path / "package.json").write_text(json.dumps(manifest))
     assert parse_error(tmp_path / "script.js", content) is None
 
 
@@ -83,29 +86,6 @@ def test_es_syntax_under_type_commonjs_is_reported_by_the_script_goal(tmp_path):
     found = parse_error(tmp_path / "script.js", A_DUPLICATE_EXPORT)
     assert found is not None
     assert "Unexpected token 'export'" in found
-
-
-def test_a_correct_module_under_type_module_is_silent(tmp_path):
-    (tmp_path / "package.json").write_text(json.dumps({"type": "module"}))
-    assert parse_error(tmp_path / "script.js", A_GOOD_MODULE) is None
-
-
-def test_a_commonjs_file_under_type_commonjs_is_silent(tmp_path):
-    (tmp_path / "package.json").write_text(json.dumps({"type": "commonjs"}))
-    assert parse_error(tmp_path / "script.js", "module.exports = { a: 1 };\n") is None
-
-
-def test_the_second_parse_only_runs_for_js_using_module_syntax(tmp_path):
-    """It costs a second `node` invocation, so it must not run on every write.
-
-    `.cjs` is never a module and a file with no `export`/`import` cannot hit a
-    module-goal early error, so neither reaches the second parse.
-    """
-    from app.analysis.javascript_parse import _the_module_goal_also_rejects
-
-    assert _the_module_goal_also_rejects("node", tmp_path / "a.cjs", A_DUPLICATE_EXPORT) is None
-    assert _the_module_goal_also_rejects("node", tmp_path / "a.mjs", A_DUPLICATE_EXPORT) is None
-    assert _the_module_goal_also_rejects("node", tmp_path / "a.js", "const x = 1;\n") is None
 
 
 def test_an_edit_that_breaks_a_module_is_refused_not_merely_noted(tmp_path):

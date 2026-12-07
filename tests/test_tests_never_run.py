@@ -54,7 +54,8 @@ MEASURED_TEST_FILES = [
 ]
 
 
-def test_the_six_stranded_suites_are_reported(tmp_path: Path) -> None:
+def test_the_six_stranded_suites_are_reported_as_breaking_the_product(tmp_path: Path) -> None:
+    """The run believes it has coverage it does not have."""
     # The measured script, bare. `node --test ./` searched the same way on
     # Node 20; on Node 24 it runs nothing at all, which is reported as such
     # (`test_a_named_test_command_strands_the_rest`).
@@ -63,12 +64,6 @@ def test_the_six_stranded_suites_are_reported(tmp_path: Path) -> None:
     for name in MEASURED_TEST_FILES:
         assert name in problem
     assert "app.test.mjs" not in problem, "the one that does run is not listed"
-
-
-def test_it_counts_as_breaking_the_product(tmp_path: Path) -> None:
-    """The run believes it has coverage it does not have."""
-    (problem,) = _project(tmp_path, "node --test", MEASURED_TEST_FILES)
-
     assert _severity_of(problem) == "BREAKS"
 
 
@@ -87,16 +82,12 @@ def test_a_suite_node_does_collect_is_not_reported(tmp_path: Path, names) -> Non
     assert _project(tmp_path, "node --test", names) == []
 
 
-@pytest.mark.parametrize("script", ["jest", "vitest run", "mocha", "npx playwright test"])
-def test_another_runner_is_left_alone(tmp_path: Path, script: str) -> None:
+@pytest.mark.parametrize("script", ["jest", "vitest run", "mocha", "npx playwright test", ""])
+def test_another_runner_or_no_test_script_is_left_alone(tmp_path: Path, script: str) -> None:
     """Jest, Vitest and Mocha decide discovery in their own configuration,
     which this cannot read. A wrong claim about a suite that runs perfectly
     well would be worse than no claim."""
     assert _project(tmp_path, script, MEASURED_TEST_FILES) == []
-
-
-def test_a_project_with_no_test_script_is_left_alone(tmp_path: Path) -> None:
-    assert _project(tmp_path, "", MEASURED_TEST_FILES) == []
 
 
 def test_a_broken_manifest_is_reported_elsewhere(tmp_path: Path) -> None:

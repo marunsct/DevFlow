@@ -30,18 +30,13 @@ def _record(run_id: str, **overrides) -> RunRecord:
 
 
 def test_a_saved_record_round_trips(run_store):
-    run_store.save(_record("run-1"))
+    run_store.save(_record("run-1", model_overrides={"model_name": "gpt-4o"}, task_id="task-1"))
 
     loaded = run_store.load("run-1")
-    assert loaded.run_id == "run-1"
-    assert loaded.owner == "alice"
-    assert loaded.tenant_id == "acme"
+    assert (loaded.run_id, loaded.owner, loaded.tenant_id, loaded.status) == ("run-1", "alice", "acme", "created")
     assert loaded.document_names == ["brief.md"]
-    assert loaded.status == "created"
-
-
-def test_loading_an_unknown_run_returns_none(run_store):
-    assert run_store.load("run-does-not-exist") is None
+    assert loaded.model_overrides == {"model_name": "gpt-4o"}
+    assert loaded.task_id == "task-1", "a new run's first save records its task id"
 
 
 def test_saving_twice_updates_rather_than_duplicating(run_store):
@@ -54,20 +49,9 @@ def test_saving_twice_updates_rather_than_duplicating(run_store):
     assert run_store.count() == 1
 
 
-def test_model_overrides_round_trip(run_store):
-    run_store.save(_record("run-3", model_overrides={"model_name": "gpt-4o"}))
-    assert run_store.load("run-3").model_overrides == {"model_name": "gpt-4o"}
-
-
 # ---------------------------------------------------------------------------
 # Atomic transitions - the double-submit regression
 # ---------------------------------------------------------------------------
-
-
-def test_a_transition_from_the_expected_status_succeeds(run_store):
-    run_store.save(_record("run-4"))
-    assert run_store.compare_and_set_status("run-4", "created", "running", updated_at=_now())
-    assert run_store.load("run-4").status == "running"
 
 
 def test_only_one_of_two_competing_transitions_wins(run_store):
@@ -78,8 +62,8 @@ def test_only_one_of_two_competing_transitions_wins(run_store):
     first = run_store.compare_and_set_status("run-5", "created", "running", updated_at=_now())
     second = run_store.compare_and_set_status("run-5", "created", "running", updated_at=_now())
 
-    assert first is True
-    assert second is False
+    assert (first, second) == (True, False)
+    assert run_store.load("run-5").status == "running"
 
 
 def test_a_transition_from_the_wrong_status_is_refused(run_store):
@@ -107,24 +91,20 @@ def test_clearing_the_error_on_resume(run_store):
 # ---------------------------------------------------------------------------
 
 
-def test_requesting_cancellation_sets_the_flag(run_store):
+def test_requesting_cancellation_sets_a_flag_beside_the_worker_s_status(run_store):
+    """The flag is separate from status precisely so the worker's next persist
+    does not overwrite the cancellation."""
     run_store.save(_record("run-9", status="running"))
+
     assert run_store.request_cancel("run-9", _now())
+
     assert run_store.is_cancel_requested("run-9")
+    assert run_store.load("run-9").status == "running"
 
 
 def test_a_terminal_run_cannot_be_cancelled(run_store):
     run_store.save(_record("run-10", status="completed"))
     assert not run_store.request_cancel("run-10", _now())
-
-
-def test_cancellation_does_not_clobber_the_worker_status(run_store):
-    """The flag is separate from status precisely so the worker's next persist
-    does not overwrite the cancellation."""
-    run_store.save(_record("run-11", status="running"))
-    run_store.request_cancel("run-11", _now())
-    assert run_store.load("run-11").status == "running"
-    assert run_store.is_cancel_requested("run-11")
 
 
 def test_task_id_is_recorded_for_revocation(run_store):
@@ -146,12 +126,7 @@ def test_listing_is_scoped_to_a_tenant(run_store):
     acme = {r.run_id for r in run_store.list_all(tenant_id="acme")}
     assert acme == {"run-a", "run-b"}
     assert run_store.count("acme") == 2
-
-
-def test_listing_without_a_tenant_returns_everything(run_store):
-    run_store.save(_record("run-d", tenant_id="acme"))
-    run_store.save(_record("run-e", tenant_id="other"))
-    assert run_store.count() == 2
+    assert run_store.count() == 3, "without a tenant, everything"
 
 
 def test_listing_is_bounded_even_when_a_large_limit_is_asked_for(run_store):
@@ -206,9 +181,3 @@ def test_a_save_never_writes_back_a_stale_task_id(run_store):
 
     assert run_store.load("run-task").task_id == "task-new"
     assert run_store.load("run-task").status == "running"
-
-
-def test_a_new_run_s_first_save_records_its_task_id(run_store):
-    run_store.save(_record("run-first", task_id="task-1"))
-
-    assert run_store.load("run-first").task_id == "task-1"

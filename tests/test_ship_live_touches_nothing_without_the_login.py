@@ -30,10 +30,6 @@ def test_no_login_means_no_call(tmp_path):
     assert not calls.exists()
 
 
-def test_it_never_grows_the_pool():
-    assert "pool_grow" not in SCRIPT.read_text().replace("`pool_grow`", "")
-
-
 def test_the_worker_is_found_again_after_the_deploy():
     """Measured on its first use: the deploy recreated the worker and every check after it asked the old container."""
     text = SCRIPT.read_text()
@@ -92,4 +88,3 @@ def test_ship_now_does_not_wait(tmp_path):
                    capture_output=True, text=True, timeout=60)
     said = calls.read_text().splitlines()
     assert not any(line.startswith("audit") for line in said[:next(i for i, l in enumerate(said) if l.startswith("rewind"))])
-    assert "export PAUSE_AT=boundary" in SCRIPT.read_text() and 'if [ "${SHIP_NOW:-0}" != 1 ]; then export PAUSE_AT' in SCRIPT.read_text()

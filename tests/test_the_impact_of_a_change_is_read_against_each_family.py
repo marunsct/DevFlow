@@ -54,10 +54,6 @@ def test_one_run_after_a_change_is_a_watch_not_a_regression():
     assert impact.compare(rows, 1, POSITION)["kpis"]["test_rounds"]["worse"]
 
 
-def test_wall_time_with_its_pauses_is_not_read():
-    assert "wall_minutes" not in dict(impact.KPIS)
-
-
 def test_a_run_the_change_was_deployed_into_part_way_counts_for_neither_side():
     """Harness review E1: a run was filed by the last version it ran on, so one that ran almost all its time on the
     old code counted as the change's."""

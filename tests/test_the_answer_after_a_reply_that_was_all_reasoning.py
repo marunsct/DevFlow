@@ -22,6 +22,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel
 
@@ -64,7 +65,11 @@ class TestHowThinkingIsSwitchedOff:
 
     def test_the_setting_reaches_the_request_payload(self) -> None:
         """The whole mechanism rests on a per-call `extra_body` overriding the
-        client's own - checked against the installed client, not assumed."""
+        client's own - checked against the installed client, not assumed.
+
+        Measured on an LM Studio server: the chat-template flag was ignored and
+        the switched-off call reasoned through 25,000 tokens again, failing the run;
+        `reasoning_effort: "none"` answered a probe in two tokens."""
         model = _local_model(extra_body={"chat_template_kwargs": {"enable_thinking": True}})
 
         payload = model._get_request_payload(
@@ -72,25 +77,23 @@ class TestHowThinkingIsSwitchedOff:
         )
 
         assert payload["extra_body"]["chat_template_kwargs"]["enable_thinking"] is False
+        assert payload["extra_body"]["reasoning_effort"] == "none"
 
-    def test_a_hosted_openai_model_gets_nothing(self) -> None:
-        """No base URL: not a llama.cpp template, and the field could be refused."""
-        from app.models import CompatibleChatOpenAI
-
-        hosted = CompatibleChatOpenAI(api_key="k", model="m", max_tokens=10)
-
-        assert answering_without_reasoning(hosted) == {}
-
-    def test_anthropic_gets_nothing(self) -> None:
-        """Its thinking budget is always below the reply ceiling already."""
+    @pytest.mark.parametrize("which", ["hosted openai", "anthropic", "none"])
+    def test_a_model_that_is_no_local_template_gets_nothing(self, which: str) -> None:
+        """Hosted OpenAI has no base URL: not a llama.cpp template, and the field could be refused. Anthropic's
+        thinking budget is always below the reply ceiling already."""
         from langchain_anthropic import ChatAnthropic
 
-        model = ChatAnthropic(api_key="k", model="claude-haiku-4-5-20251001", max_tokens=4000)
+        from app.models import CompatibleChatOpenAI
+
+        model = {
+            "hosted openai": lambda: CompatibleChatOpenAI(api_key="k", model="m", max_tokens=10),
+            "anthropic": lambda: ChatAnthropic(api_key="k", model="claude-haiku-4-5-20251001", max_tokens=4000),
+            "none": lambda: None,
+        }[which]()
 
         assert answering_without_reasoning(model) == {}
-
-    def test_no_model_gets_nothing(self) -> None:
-        assert answering_without_reasoning(None) == {}
 
 
 class _Request:
@@ -128,17 +131,12 @@ def _spiral() -> AIMessage:
 
 
 class TestTheCallAfterASpiral:
-    def test_thinking_is_off_for_it(self) -> None:
-        """The regression: tools withheld, thinking left on, 25,000 tokens again."""
+    def test_thinking_is_off_for_it_and_its_tools_are_kept(self) -> None:
+        """The regression: tools withheld, thinking left on, 25,000 tokens again. Withholding the tools forced an
+        answer before the work was done; see `test_a_spiral_keeps_the_tools_when_thinking_can_be_switched_off`."""
         sent = _sent([HumanMessage(content="Run the tests."), _spiral()], _local_model())
 
         assert sent.model_settings["extra_body"]["chat_template_kwargs"]["enable_thinking"] is False
-
-    def test_its_tools_are_kept_now_that_thinking_is_off(self) -> None:
-        """Withholding them forced an answer before the work was done; see
-        `test_a_spiral_keeps_the_tools_when_thinking_can_be_switched_off`."""
-        sent = _sent([HumanMessage(content="Run the tests."), _spiral()], _local_model())
-
         assert sent.tools != []
 
     def test_other_model_settings_survive(self) -> None:
@@ -150,38 +148,29 @@ class TestTheCallAfterASpiral:
 
         assert sent.model_settings["parallel_tool_calls"] is False
 
-    def test_an_ordinary_call_is_left_alone(self) -> None:
-        """Only the spiral switches thinking off. Every other call keeps the
-        deployment's own setting."""
-        answered = AIMessage(content="Running them now.", response_metadata={"finish_reason": "stop"})
+    @pytest.mark.parametrize(
+        ("content", "finish"),
+        [("Running them now.", "stop"), ("The failures are", "length")],
+        ids=["an-ordinary-call", "cut-off-after-writing-something"],
+    )
+    def test_any_other_call_is_left_alone(self, content: str, finish: str) -> None:
+        """Only the spiral switches thinking off. Every other call keeps the deployment's own setting - a reply cut
+        off after writing something landed near the ceiling, not in a spiral."""
+        before = AIMessage(content=content, response_metadata={"finish_reason": finish})
 
-        sent = _sent([HumanMessage(content="Run the tests."), answered], _local_model())
-
-        assert "extra_body" not in sent.model_settings
-
-    def test_a_reply_cut_off_after_writing_something_is_left_alone(self) -> None:
-        """That reply landed near the ceiling, not in a spiral."""
-        cut = AIMessage(content="The failures are", response_metadata={"finish_reason": "length"})
-
-        sent = _sent([HumanMessage(content="Run the tests."), cut], _local_model())
+        sent = _sent([HumanMessage(content="Run the tests."), before], _local_model())
 
         assert "extra_body" not in sent.model_settings
 
 
 class TestWhatTheModelIsTold:
-    def test_it_is_not_told_it_answered_in_prose(self) -> None:
+    def test_it_is_told_what_did_happen_and_not_that_it_answered_in_prose(self) -> None:
         from app.graph.workflow import _nudge_text
 
         text = _nudge_text({"messages": [HumanMessage(content="x"), _spiral()]}, _Answer)
 
         assert "You wrote your answer into the conversation" not in text
         assert "You already have the answer above" not in text
-
-    def test_it_is_told_what_did_happen(self) -> None:
-        from app.graph.workflow import _nudge_text
-
-        text = _nudge_text({"messages": [HumanMessage(content="x"), _spiral()]}, _Answer)
-
         assert "cut off" in text and "reasoning" in text
         assert "structured response" in text
 
@@ -194,19 +183,6 @@ class TestWhatTheModelIsTold:
 
 
 class TestAServerThatReadsOnlyTheEffortField:
-    """Measured on an LM Studio server: the chat-template flag was ignored and
-    the switched-off call reasoned through 25,000 tokens again, failing the run;
-    `reasoning_effort: "none"` answered a probe in two tokens."""
-
-    def test_the_payload_carries_it(self) -> None:
-        model = _local_model()
-
-        payload = model._get_request_payload(
-            [HumanMessage(content="hi")], **answering_without_reasoning(model)
-        )
-
-        assert payload["extra_body"]["reasoning_effort"] == "none"
-
     def test_a_server_that_refuses_it_is_asked_again_without_it(self) -> None:
         from app.agents.settled_answer import build_settled_answer_middleware
 
@@ -232,8 +208,6 @@ class TestAServerThatReadsOnlyTheEffortField:
         assert sent[1].tools == sent[0].tools != []
 
     def test_any_other_failure_is_not_retried(self) -> None:
-        import pytest
-
         from app.agents.settled_answer import build_settled_answer_middleware
 
         calls: list[_Request] = []

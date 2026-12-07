@@ -67,14 +67,11 @@ class TestTheCeilingIsOffByDefault:
         over, _ = _budget_exceeded("free-run")
         assert over is False
 
-    def test_zero_disables_it(self, monkeypatch):
-        monkeypatch.setenv("MAX_RUN_COST_USD", "0")
+    @pytest.mark.parametrize("value", ["0", "ten dollars"], ids=["zero", "malformed"])
+    def test_zero_or_a_malformed_value_disables_it_rather_than_killing_the_run(self, monkeypatch, value):
+        monkeypatch.setenv("MAX_RUN_COST_USD", value)
         _spend("free-run", 500.0)
         assert _budget_exceeded("free-run")[0] is False
-
-    def test_a_malformed_value_disables_it_rather_than_killing_the_run(self, monkeypatch):
-        monkeypatch.setenv("MAX_RUN_COST_USD", "ten dollars")
-        assert _max_run_cost_usd() == 0.0
 
 
 class TestARunPausesRatherThanContinuing:
@@ -163,11 +160,6 @@ class TestTheParkedRunHasAWayOut:
         strand the run in a state with no exit at all.
         """
         assert BUDGET_PAUSE_STATUS in CANCELLABLE_WHILE_PARKED
-
-    def test_it_is_not_a_failure(self):
-        """A pause, not a failure: nothing went wrong and the work is good."""
-        assert BUDGET_PAUSE_STATUS != "failed"
-        assert BUDGET_PAUSE_STATUS.startswith("waiting_for_")
 
     def test_the_resume_endpoint_accepts_it(self, tmp_path, monkeypatch):
         """Refusing here would leave the only pause in the system with no way

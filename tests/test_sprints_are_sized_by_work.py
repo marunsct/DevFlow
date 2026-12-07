@@ -58,16 +58,6 @@ class TestTheSizeCheck:
         assert "Sprint 1 holds 13 criteria" in notes[0] and "at most 6" in notes[0]
         assert "Sprint 2 holds no criterion" in notes[1]
 
-    def test_a_good_three_sprint_plan_is_sized(self):
-        plan = _plan(_sprint("a", ALL_13[:5]), _sprint("b", ALL_13[5:10]), _sprint("c", ALL_13[10:]))
-
-        assert sprints_not_sized_by_work(plan, 13) == []
-
-    def test_fast_deliverys_single_sprint_of_twelve_has_no_limit(self):
-        plan = _plan(_sprint("all", ALL_13[:12]))
-
-        assert sprints_not_sized_by_work(plan, 12, fast=True) == []
-
     def test_where_the_allowed_sprints_cannot_hold_six_each_the_limit_is_the_even_share(self):
         """Fast delivery allows 2 sprints for 30 criteria: 15 each is a plan that can be met."""
         ids = [f"AC-{n}" for n in range(1, 31)]

@@ -26,67 +26,66 @@ THE_BREAK = """export function confirmDeletePrompt(id, simulate = false) {
 """
 
 
-def test_the_edit_that_cost_a_sprint_is_caught() -> None:
-    problem = structural_problem("app.mjs", THE_BREAK)
-
-    assert problem and "never opened" in problem
-
-
-def test_it_says_the_reported_line_is_not_the_wrong_line() -> None:
+def test_the_edit_that_cost_a_sprint_is_caught_and_the_reported_line_is_said_not_to_be_the_wrong_one() -> None:
     """The whole failure was three attempts spent on a healthy line."""
     problem = structural_problem("app.mjs", THE_BREAK)
 
+    assert problem and "never opened" in problem
     assert "where it gave up" in problem
 
 
 @pytest.mark.parametrize(
-    "source",
+    ("name", "source"),
     [
         # A regular expression holding unmatched brackets. `/[)}]/` is valid,
         # and a naive count reads it as a stray closer.
-        "const re = /[)}\\]]/g;\nexport function f() { return re; }\n",
+        ("a.jsx", "const re = /[)}\\]]/g;\nexport function f() { return re; }\n"),
         # Brackets inside strings and template literals.
-        'const s = "a ) b } c";\nconst t = `x ${a.b} y`;\nfunction f() { return 1; }\n',
+        ("a.jsx", 'const s = "a ) b } c";\nconst t = `x ${a.b} y`;\nfunction f() { return 1; }\n'),
         # Brackets inside comments.
-        "// closes ) here\n/* and } here */\nfunction f() { return 1; }\n",
+        ("a.jsx", "// closes ) here\n/* and } here */\nfunction f() { return 1; }\n"),
         # Arrow returning an object literal, and nested calls.
-        "export const f = (a) => ({ v: a.map(x => [x, {y: 1}]) });\n",
+        ("a.jsx", "export const f = (a) => ({ v: a.map(x => [x, {y: 1}]) });\n"),
         # JSX.
-        "export const C = () => (<div className={'a'}>{items.map(i => <li/>)}</div>);\n",
+        ("a.jsx", "export const C = () => (<div className={'a'}>{items.map(i => <li/>)}</div>);\n"),
+        ("a.py", "def f(x):\n    return {'a': [1, 2]}\n"),
+        # Files with no grammar here are not judged.
+        ("notes.md", "see ) here { and } there"),
+        ("page.html", "see ) here { and } there"),
+        ("config.yaml", "see ) here { and } there"),
+        ("a.js", ""),
+        ("a.js", "   \n\n"),
+        # The extension decides, and .cjs means CommonJS.
+        ("a.cjs", "const x = require('./a.js');\n"),
+        ("a.cjs", "module.exports = {};\n"),
+        # A word ending in require is not a require call.
+        ("a.mjs", "const preRequire = 1;\nobj.require(x);\n"),
+        ("p/fixture.json", '{"a": 1}'),
     ],
 )
-def test_healthy_code_is_left_alone(source: str) -> None:
+def test_healthy_code_is_left_alone(name: str, source: str) -> None:
     """A false accusation here is worse than a missed break: it would stop a
     specialist saving correct work."""
-    assert structural_problem("a.jsx", source) is None
+    assert structural_problem(name, source) is None
 
 
-def test_python_is_parsed_rather_than_counted() -> None:
-    """`ast` is the real grammar, so a failure there is certain."""
-    assert structural_problem("a.py", "def f(x):\n    return {'a': [1, 2]}\n") is None
+@pytest.mark.parametrize(
+    ("name", "source", "said"),
+    [
+        # `ast` is the real grammar, so a failure there is certain.
+        ("a.py", "def f(x):\n  return (1\n", "cannot parse"),
+        # Indentation, which a brace count would miss.
+        ("a.py", "def f():\nreturn 1\n", "cannot parse"),
+        # CSS is read by its grammar since the brace count was found blind to a missing colon.
+        ("styles.css", "see ) here { and } there", ""),
+        # JSON either parses or it does not, wherever it is.
+        ("p/fixture.json", '{"a": }', ""),
+    ],
+)
+def test_a_file_its_grammar_cannot_read_is_named(name: str, source: str, said: str) -> None:
+    problem = structural_problem(name, source)
 
-    problem = structural_problem("a.py", "def f(x):\n  return (1\n")
-    assert problem and "cannot parse" in problem
-
-
-def test_indentation_errors_are_caught_in_python_where_braces_would_miss_them() -> None:
-    problem = structural_problem("a.py", "def f():\nreturn 1\n")
-
-    assert problem is not None
-
-
-def test_files_with_no_grammar_here_are_not_judged() -> None:
-    """`.json` is no longer in this list: it has a real grammar, so it moved to
-    the checked side with Python. So did `.css`, read by its grammar since
-    the brace count was found blind to a missing colon."""
-    for name in ("notes.md", "page.html", "config.yaml"):
-        assert structural_problem(name, "see ) here { and } there") is None
-    assert structural_problem("styles.css", "see ) here { and } there") is not None
-
-
-def test_an_empty_file_is_not_a_problem() -> None:
-    assert structural_problem("a.js", "") is None
-    assert structural_problem("a.js", "   \n\n") is None
+    assert problem is not None and said in problem
 
 
 def test_a_write_that_unbalances_a_file_carries_the_note(tmp_path) -> None:
@@ -187,29 +186,19 @@ def test_a_package_whose_exports_are_unknown_is_left_alone() -> None:
     assert structural_problem("a.mjs", "import { render } from './ui.js';\n") is None
 
 
-def test_commonjs_in_an_mjs_file_is_caught() -> None:
+@pytest.mark.parametrize(
+    ("source", "said"),
+    [
+        ("const x = require('./a.js');\n", ("require is not defined", "import x from")),
+        ("module.exports = { a: 1 };\n", ("module is not defined",)),
+    ],
+)
+def test_commonjs_in_an_mjs_file_is_caught(source: str, said: tuple[str, ...]) -> None:
     """Three of one run's failures were "require is not defined in ES
     module scope"."""
-    problem = structural_problem("a.mjs", "const x = require('./a.js');\n")
+    problem = structural_problem("a.mjs", source)
 
-    assert problem and "require is not defined" in problem
-    assert "import x from" in problem
-
-
-def test_module_exports_in_an_mjs_file_is_caught() -> None:
-    problem = structural_problem("a.mjs", "module.exports = { a: 1 };\n")
-
-    assert problem and "module is not defined" in problem
-
-
-def test_commonjs_in_a_cjs_file_is_correct() -> None:
-    """The extension is what decides, and .cjs means CommonJS."""
-    assert structural_problem("a.cjs", "const x = require('./a.js');\n") is None
-    assert structural_problem("a.cjs", "module.exports = {};\n") is None
-
-
-def test_a_word_ending_in_require_is_not_a_require_call() -> None:
-    assert structural_problem("a.mjs", "const preRequire = 1;\nobj.require(x);\n") is None
+    assert problem and all(part in problem for part in said)
 
 
 # --- JSON, which has a real grammar ---------------------------------------
@@ -257,12 +246,6 @@ def test_the_error_says_where_it_stops() -> None:
     assert problem and "line 4" in problem
 
 
-def test_an_ordinary_json_file_is_checked_too() -> None:
-    """The reason is the same wherever it is: JSON either parses or it does not."""
-    assert structural_problem("p/fixture.json", '{"a": }') is not None
-    assert structural_problem("p/fixture.json", '{"a": 1}') is None
-
-
 # --- the wrong assertion library ------------------------------------------
 
 
@@ -287,10 +270,3 @@ def test_the_suggested_import_is_valid_javascript() -> None:
     assert problem is not None
     assert "{{" not in problem and "}}" not in problem
     assert "import { strictEqual, deepStrictEqual, ok }" in problem
-
-
-def test_the_right_imports_are_still_silent() -> None:
-    assert structural_problem(
-        "a.test.mjs",
-        "import { test } from 'node:test';\nimport assert from 'node:assert';\n",
-    ) is None

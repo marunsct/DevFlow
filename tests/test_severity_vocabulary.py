@@ -28,7 +28,7 @@ SECURITY = ("critical", "high", "medium", "low", "info")
         ("critical", "blocking"),
         ("Critical", "blocking"),
         ("blocker", "blocking"),
-        ("medium", "major"),
+        ("medium", "major"),  # a tie goes to the more severe word: `minor` would lose it
         ("low", "minor"),
         ("info", "minor"),
         ("suggestion", "minor"),
@@ -88,12 +88,3 @@ def test_a_non_string_is_left_alone() -> None:
     assert normalise(3, DEFECT) == 3
     assert normalise(None, DEFECT) is None
     assert rank_of(None) is None
-
-
-def test_a_tie_goes_to_the_more_severe_word() -> None:
-    """`medium` sits between `major` and `minor`, one rung from each.
-
-    Calling it `major` costs a reviewer a second look. Calling it `minor` loses
-    it, so the tie must not break that way.
-    """
-    assert normalise("medium", DEFECT) == "major"

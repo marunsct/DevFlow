@@ -69,31 +69,13 @@ def test_the_harness_s_runs_do_not_count_toward_an_agent_s_repeats(workspace) ->
     assert sandbox.succeeded_this_way_before(str(workspace), SUITE, "app") == 1
 
 
-def test_the_flag_is_only_set_while_the_harness_command_runs(workspace) -> None:
-    seen = []
-    original = SandboxExecutor._run.__func__
-
-    def spy(cls, *a, **k):
-        seen.append(sandbox.running_for_the_harness())
-        return original(cls, *a, **k)
-
-    SandboxExecutor._run = classmethod(spy)  # type: ignore[method-assign]
-    try:
-        SandboxExecutor.execute(SUITE, str(workspace), "testing_specialist", "test", for_the_harness=True)
-        SandboxExecutor.execute(["npm", "test"], str(workspace), "testing_specialist", "test")
-    finally:
-        SandboxExecutor._run = classmethod(original)  # type: ignore[method-assign]
-    assert seen == [True, False]
-    assert sandbox.running_for_the_harness() is False
-
-
-def test_every_harness_runner_asks_as_the_harness(monkeypatch, tmp_path) -> None:
+def test_the_harness_s_runner_is_not_withheld_after_the_agents_repeats(workspace) -> None:
     from app.stacks import scaffold as scaffolding
 
-    seen = []
-    monkeypatch.setattr(
-        "app.tools.sandbox.SandboxExecutor.execute",
-        lambda argv, **kwargs: seen.append(kwargs.get("for_the_harness")) or {"returncode": "0"},
-    )
-    scaffolding.sandbox_runner(tmp_path)(SUITE, "test", "app")
-    assert seen == [True]
+    for _ in range(SUCCESSES_BEFORE_WITHHOLDING + 1):
+        SandboxExecutor.execute(SUITE, str(workspace), "testing_specialist", "test", working_directory="app")
+
+    measured = scaffolding.sandbox_runner(workspace)(SUITE, "test", "app")
+
+    assert measured.get("returncode") == "0" and not measured.get("error")
+    assert read_execution_ledger(str(workspace))[-1]["by"] == "harness"

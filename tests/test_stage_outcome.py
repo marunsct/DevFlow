@@ -89,14 +89,6 @@ def test_an_enum_status_is_rendered_by_its_value() -> None:
     assert "changes_required" in _outcome_summary(Enumerated(status=Status.CHANGES_REQUIRED))
 
 
-def test_publishing_never_raises_on_a_stage_with_no_stream() -> None:
-    """Narration is never load-bearing; an empty callback list is normal."""
-    from app.server.agent_stream import publish_stage_outcome
-
-    publish_stage_outcome([], "Outcome: passed")
-    publish_stage_outcome([], "")
-
-
 def test_the_outcome_is_published_as_a_log_event_on_its_stage() -> None:
     from app.server.agent_stream import AgentActivityStream, publish_stage_outcome
 

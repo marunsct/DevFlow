@@ -20,6 +20,10 @@ in front of it. On the other, a fix of two files broke one criterion's tests, an
   a test that is out of date, which the rewrite of the product's files cannot. The forward repair (LF.1271) is not a
   route to choose here: it runs at the measurement, when a fix stops the product or its broken tests stop at one new
   step, and had already run where it applied. Holding the defect for the next round changes nothing it is shown.
+- `out_of_date_untried` / `shown_to_the_tool_using_fixer`: a revert of a change made without tools that broke a unit
+  test, not yet shown to the tool-using fixer, is something new for a defect whose fixes failed
+  (`third_attempt.what_is_new`, LF.2091): only that fixer can change a unit test that is out of date. Its request
+  marks the defect's reverts as shown, in `FILE`.
 - `set_aside_if_doubtful`: a schema-conformance finding whose fix was reverted for breaking a test that passed is
   doubtful - a check's reading of the specification against a test that ran. It is recorded in the check findings,
   noted in the ledger as a suspected false finding, accepted as a risk with that reason, and not raised again
@@ -329,6 +333,55 @@ def repeated(root: str | Path, defect: Any) -> str:
         return ""
 
 
+#: Why a defect's next fixer is the tool-using one, though its fixes failed with nothing else new (LF.2091).
+UNTRIED = ("a unit test that a put-back change broke may be out of date, and no fixer that can change a test has "
+           "been shown it")
+#: The mark on a revert the tool-using fixer was shown (`shown_to_the_tool_using_fixer`).
+_SHOWN_TO_TOOLS = "shown_to_the_tool_using_fixer"
+
+
+def out_of_date_untried(root: str | Path, defect: Any) -> str:
+    """Why `defect` has a route no attempt has taken: a change made for it without tools (a rewrite, a replay) was put
+    back for breaking a unit test, and the tool-using fixer - which can read that test and change it where it asserts
+    what the defect replaces (`OUT_OF_DATE`) - has not been shown that revert; "" when not. A revert of the
+    tool-using fixer's own change never counts: it had that route. Never raises (LF.2091).
+
+    Measured on two runs: a probe's finding that a write took a blank required field was rewritten, and each rewrite
+    was put back for the build's own unit test asserting the blank value is kept; two fixes failed, nothing else was
+    new, and the defect was left open before the tool-using fixer ever had it.
+    """
+    try:
+        for entry in reversed(_reverts(root, defect)):
+            if entry.get("made_by") == "agent" or entry.get(_SHOWN_TO_TOOLS):
+                continue
+            unit = [name for name in _names(entry) if name.startswith("unit: ")]
+            if unit:
+                return f"{UNTRIED}: `{entry.get('stage') or '?'}` broke `{unit[0]}`"
+        return ""
+    except Exception:  # noqa: BLE001 - nothing new from here
+        return ""
+
+
+def shown_to_the_tool_using_fixer(root: str | Path, defect: Any) -> None:
+    """Mark each recorded revert of `defect` as shown to the tool-using fixer, whose request carries `told`, so
+    `out_of_date_untried` no longer counts it. Never raises."""
+    try:
+        if not root:
+            return
+        keys = _keys(defect)
+        with _WRITING:
+            data = _read(root)
+            marked = 0
+            for entry in data.get("reverts") or []:
+                if isinstance(entry, dict) and keys & set(entry.get("keys") or []) and not entry.get(_SHOWN_TO_TOOLS):
+                    entry[_SHOWN_TO_TOOLS] = True
+                    marked += 1
+            if marked:
+                _write(root, data)
+    except Exception:  # noqa: BLE001 - counted as not yet shown, so the fixer is sent
+        logger.debug("Could not mark the reverts the tool-using fixer was shown", exc_info=True)
+
+
 #: How the reason a mutation finding is not fixed again begins; the effects report counts it.
 SAME_BREAK_TWICE = "not fixed again: two fixes of findings in its file were reverted for the same break"
 
@@ -404,11 +457,11 @@ def doubtful(root: str | Path, finding: Any) -> bool:
 
 def effects_lines(records: Sequence[dict]) -> list[str]:
     """The effects report's lines: rewrites after a revert told what broke, repeats stopped, doubtful findings set
-    aside."""
+    aside, defects sent to the tool-using fixer for a unit test that may be out of date."""
     from app.graph.anchored_edits import SYSTEM as EDITS_SYSTEM
     from app.graph.rewritten_fixes import WHOLE_FILE_SYSTEM
 
-    told_rewrites = told_others = stopped = set_aside = same_twice = 0
+    told_rewrites = told_others = stopped = set_aside = same_twice = to_tools = 0
     for record in records:
         if not isinstance(record, dict):
             continue
@@ -423,6 +476,8 @@ def effects_lines(records: Sequence[dict]) -> list[str]:
             detail = str(record.get("detail") or "")
             if STOPPED in detail:
                 stopped += 1
+            elif UNTRIED in detail:
+                to_tools += 1
             elif DOUBTFUL[:40] in detail:
                 set_aside += 1
             elif SAME_BREAK_TWICE in detail:
@@ -433,8 +488,10 @@ def effects_lines(records: Sequence[dict]) -> list[str]:
         f"  {stopped:>4}  LF.1547 repeats stopped: a rewrite reverted twice for one test not asked a third time",
         f"  {set_aside:>4}  LF.1547 schema findings set aside as doubtful after a fix that broke a passing test",
         f"  {same_twice:>4}  LF.1622 mutation findings closed as gaps: two fixes in their file reverted for one break",
+        f"  {to_tools:>4}  LF.2091 defects not held: a unit test a rewrite broke went to the tool-using fixer",
     ]
 
 
-__all__ = ["CHECK", "DOUBTFUL", "FILE", "GONE", "HEADING", "OUT_OF_DATE", "SAME_BREAK_TWICE", "STOPPED", "doubtful",
-           "effects_lines", "record", "repeated", "set_aside_if_doubtful", "the_same_break_twice", "told"]
+__all__ = ["CHECK", "DOUBTFUL", "FILE", "GONE", "HEADING", "OUT_OF_DATE", "SAME_BREAK_TWICE", "STOPPED", "UNTRIED",
+           "doubtful", "effects_lines", "out_of_date_untried", "record", "repeated", "set_aside_if_doubtful",
+           "shown_to_the_tool_using_fixer", "the_same_break_twice", "told"]

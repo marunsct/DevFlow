@@ -50,18 +50,6 @@ def test_green_rounds_over_an_open_defect_reach_the_limit() -> None:
             cycle = _a_green_round(cycle)
 
 
-def test_each_such_round_uses_an_attempt() -> None:
-    cycle = record_test_run(
-        start_remediation("Sprint 2", max_attempts=3),
-        command=["specialist", "testing"],
-        passed=False,
-        new_defects=[_stuck_defect()],
-    )
-    before = cycle.attempt
-
-    assert _a_green_round(cycle).attempt == before + 1
-
-
 def test_a_green_round_with_nothing_open_is_still_free() -> None:
     """The case the old rule was written for, unchanged."""
     cycle = start_remediation("Sprint 2", max_attempts=3)

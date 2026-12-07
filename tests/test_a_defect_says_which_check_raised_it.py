@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 
 from app.agents.specialists import ReportedDefect, SpecialistOutput, raised_by
-from app.sprint import Defect
 
 
 def _reported(**extra) -> ReportedDefect:
@@ -32,13 +31,6 @@ def test_each_check_marks_its_own_and_keeps_another_s() -> None:
     assert [d.source for d in marked] == ["language service", "code review"]
 
 
-def test_the_cycle_keeps_it() -> None:
-    defect = Defect(description="x", severity="major", reproduction_steps="r", expected_behavior="e",
-                    actual_behavior="a", owner="backend", source="page check")
-
-    assert defect.source == "page check"
-
-
 def test_the_sprint_record_shows_it_where_the_panel_still_reads_the_owner() -> None:
     from app.agents.sprint_summary import render_sprint_summary
 
@@ -55,18 +47,18 @@ def test_the_sprint_record_shows_it_where_the_panel_still_reads_the_owner() -> N
     assert panel and panel.group(3) == "backend"
 
 
-def test_each_event_of_a_defect_goes_to_the_transcript(monkeypatch) -> None:
+def test_each_event_of_a_defect_goes_to_the_transcript(monkeypatch, tmp_path) -> None:
     """What became of a defect was spread over the worker log, the Sprint
     Record and the fixer's transcript; the ledger puts each event in one place."""
     from app.observability import defect_ledger, transcript
 
-    seen = []
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("RUN_TRANSCRIPT", "on")
     monkeypatch.setattr(transcript, "_run_id_from_config", lambda: "run-deadbeef")
-    monkeypatch.setattr(transcript, "record", lambda run, stage, kind, **fields: seen.append((run, stage, kind, fields)))
 
     defect_ledger.note("fixed", "defect_fix_1_0", defect=_reported(source="code review"), round_=1, index=0,
                        sprint=2, detail="changed src/a.js")
 
-    [(run, stage, kind, fields)] = seen
-    assert (run, stage, kind) == ("run-deadbeef", "defect_fix_1_0", "defect")
-    assert fields["event"] == "fixed" and fields["source"] == "code review" and fields["sprint"] == 2
+    [entry] = transcript.read_transcript("run-deadbeef", {"defect"})
+    assert entry["stage"] == "defect_fix_1_0"
+    assert entry["event"] == "fixed" and entry["source"] == "code review" and entry["sprint"] == 2

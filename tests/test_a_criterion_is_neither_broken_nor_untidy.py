@@ -39,24 +39,13 @@ UNTIDY = (
 )
 
 
-def test_an_unmet_criterion_is_graded_as_one() -> None:
-    assert _severity_of(OVER_BUDGET) == "CRITERION"
-
-
-def test_it_is_not_promoted_to_breaking() -> None:
-    """That bucket's heading says "a feature DOES NOT WORK ... the code path
-    is simply never reached", and a product eighty lines over its budget works
-    perfectly well. Grading it there would make the heading false - the
-    mistake `test_a_ui_with_no_browser_test_blocks` exists to prevent."""
-    assert _severity_of(OVER_BUDGET) != "BREAKS"
-
-
-def test_a_broken_relationship_is_still_breaking() -> None:
-    assert _severity_of(BREAKS) == "BREAKS"
-
-
-def test_a_dead_export_is_still_untidy() -> None:
-    assert _severity_of(UNTIDY) == "untidy"
+@pytest.mark.parametrize("message, grade", [
+    (OVER_BUDGET, "CRITERION"),  # not BREAKS: that heading says a feature does not work, and this one works
+    (BREAKS, "BREAKS"),
+    (UNTIDY, "untidy"),
+], ids=["over budget", "breaks", "untidy"])
+def test_an_unmet_criterion_is_graded_as_one_and_the_others_as_before(message: str, grade: str) -> None:
+    assert _severity_of(message) == grade
 
 
 @pytest.fixture
@@ -75,25 +64,15 @@ def over_budget(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_summary_gives_it_its_own_heading(over_budget: Path) -> None:
+def test_the_summary_gives_it_its_own_heading_above_the_untidy_one(over_budget: Path) -> None:
+    """The heading states the rule the deferral finding states: a criterion the project was given is not one the
+    run may set aside for itself."""
     summary = summarise_integration(str(over_budget))
 
     assert "a stated acceptance criterion this product does not meet" in summary
-
-
-def test_the_heading_says_who_may_decide_otherwise(over_budget: Path) -> None:
-    """The same rule the deferral finding states: a criterion the project was
-    given is not one the run may set aside for itself."""
-    summary = summarise_integration(str(over_budget))
-
     assert "only a person may decide that no longer holds" in summary
-
-
-def test_it_is_not_under_the_untidy_heading(over_budget: Path) -> None:
-    summary = summarise_integration(str(over_budget))
     line = next(l for l in summary.splitlines() if "lines of code against" in l)
     untidy_at = summary.find("untidy rather than broken")
-
     assert untidy_at == -1 or summary.index(line) < untidy_at
 
 

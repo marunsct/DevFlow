@@ -16,6 +16,8 @@ Three of the 248 stored workspace scripts trip it and all three are real.
 
 from __future__ import annotations
 
+import pytest
+
 from app.analysis.test_discovery import a_call_the_signature_does_not_accept
 
 
@@ -46,105 +48,35 @@ def test_the_dropped_argument_that_never_throws(tmp_path):
     assert note is not None and "takes 2" in note
 
 
-def test_a_call_that_matches_the_signature_is_silent(tmp_path):
-    assert (
-        _project(
-            tmp_path,
-            "export function addTask(title, description) {}\n",
-            "import { addTask } from './app.js';\naddTask('a', 'b');\n",
-        )
-        is None
-    )
+IMPORT = "import { addTask } from './app.js';\n"
 
 
-def test_passing_fewer_than_declared_is_silent(tmp_path):
-    """Omitting a trailing argument is ordinary JavaScript, not a mistake."""
-    assert (
-        _project(
-            tmp_path,
-            "export function addTask(title, description, storage) {}\n",
-            "import { addTask } from './app.js';\naddTask('a');\n",
-        )
-        is None
-    )
+@pytest.mark.parametrize("module, suite", [
+    ("export function addTask(title, description) {}\n", IMPORT + "addTask('a', 'b');\n"),
+    # Omitting a trailing argument is ordinary JavaScript, not a mistake.
+    ("export function addTask(title, description, storage) {}\n", IMPORT + "addTask('a');\n"),
+    ("export function log(prefix, ...rest) {}\n", "import { log } from './app.js';\nlog('a', 1, 2, 3, 4);\n"),
+    # Only local modules: a signature this cannot read it says nothing about.
+    ("export function addTask(title) {}\n", "import { JSDOM } from 'jsdom';\nnew JSDOM('a', 'b', 'c');\n"),
+    # `manager.addTask(a, b, c)` is some other object's method.
+    ("export function addTask(title, description) {}\n", IMPORT + "manager.addTask('a', 'b', 'c');\n"),
+    # An object literal or a nested call is one argument, not several.
+    ("export function addTask(task, storage) {}\n",
+     IMPORT + "addTask({ title: 'a', description: 'b' }, makeStore(1, 2));\n"),
+    ("export function addTask(title, description) {}\n", IMPORT + "addTask('a, b, c', 'd');\n"),
+], ids=["matches", "fewer than declared", "rest parameter", "a package import", "a method of the same name",
+        "a comma inside an argument", "a comma inside a string"])
+def test_a_call_the_signature_accepts_is_silent(tmp_path, module, suite):
+    assert _project(tmp_path, module, suite) is None
 
 
-def test_a_rest_parameter_accepts_anything(tmp_path):
-    assert (
-        _project(
-            tmp_path,
-            "export function log(prefix, ...rest) {}\n",
-            "import { log } from './app.js';\nlog('a', 1, 2, 3, 4);\n",
-        )
-        is None
-    )
-
-
-def test_an_arrow_function_is_read_the_same_way(tmp_path):
-    note = _project(
-        tmp_path,
-        "export const addTask = (title, description) => {};\n",
-        "import { addTask } from './app.js';\naddTask('a', 'b', true);\n",
-    )
-    assert note is not None
-
-
-def test_a_require_of_a_local_module_is_read_the_same_way(tmp_path):
-    note = _project(
-        tmp_path,
-        "function addTask(title, description) {}\nmodule.exports = { addTask };\n",
-        "const { addTask } = require('./app.js');\naddTask('a', 'b', true);\n",
-    )
-    assert note is not None
-
-
-def test_a_package_import_is_not_resolved(tmp_path):
-    """Only local modules - a signature this cannot read it says nothing about."""
-    assert (
-        _project(
-            tmp_path,
-            "export function addTask(title) {}\n",
-            "import { JSDOM } from 'jsdom';\nnew JSDOM('a', 'b', 'c');\n",
-        )
-        is None
-    )
-
-
-def test_a_method_call_of_the_same_name_is_not_the_import(tmp_path):
-    """`list.addTask(a, b, c)` is some other object's method."""
-    assert (
-        _project(
-            tmp_path,
-            "export function addTask(title, description) {}\n",
-            "import { addTask } from './app.js';\n"
-            "manager.addTask('a', 'b', 'c');\n",
-        )
-        is None
-    )
-
-
-def test_an_argument_holding_a_comma_counts_once(tmp_path):
-    """An object literal or a nested call is one argument, not several."""
-    assert (
-        _project(
-            tmp_path,
-            "export function addTask(task, storage) {}\n",
-            "import { addTask } from './app.js';\n"
-            "addTask({ title: 'a', description: 'b' }, makeStore(1, 2));\n",
-        )
-        is None
-    )
-
-
-def test_a_comma_inside_a_string_is_not_a_separator(tmp_path):
-    assert (
-        _project(
-            tmp_path,
-            "export function addTask(title, description) {}\n",
-            "import { addTask } from './app.js';\naddTask('a, b, c', 'd');\n",
-        )
-        is None
-    )
+@pytest.mark.parametrize("module, suite", [
+    ("export const addTask = (title, description) => {};\n", IMPORT + "addTask('a', 'b', true);\n"),
+    ("function addTask(title, description) {}\nmodule.exports = { addTask };\n",
+     "const { addTask } = require('./app.js');\naddTask('a', 'b', true);\n"),
+], ids=["an arrow function", "a require of a local module"])
+def test_other_ways_of_declaring_and_importing_are_read_the_same_way(tmp_path, module, suite):
+    assert _project(tmp_path, module, suite) is not None
 
 
 def test_a_file_that_is_not_a_test_is_left_alone(tmp_path):

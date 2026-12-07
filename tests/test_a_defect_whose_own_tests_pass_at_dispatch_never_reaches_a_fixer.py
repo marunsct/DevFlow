@@ -16,6 +16,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from app import ci
 from app.acceptance import suite
 from app.sprint import Defect, RemediationCycle
@@ -74,20 +76,11 @@ def test_a_defect_whose_own_tests_pass_in_a_dispatch_re_measure_is_closed(tmp_pa
     assert "re-measure" in closed.resolution and "re-measure" in closed.regression_test
 
 
-def test_a_defect_still_failing_at_dispatch_goes_to_a_fixer(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("probe", [False, None], ids=["still failing: a fixer", "cannot answer: nothing changes"])
+def test_a_defect_not_shown_passing_at_dispatch_goes_to_a_fixer(tmp_path, monkeypatch, probe) -> None:
     from app.graph import workflow
 
-    monkeypatch.setattr(workflow, "_the_defect_s_tests_pass", lambda root, defect: False)
-
-    assert workflow._closed_if_an_earlier_fix_resolved_it(
-        _state(tmp_path), _cycle(_defect(failing_criteria=["AC-4"])), 0
-    ) is None
-
-
-def test_a_re_measure_that_cannot_answer_changes_nothing(tmp_path, monkeypatch) -> None:
-    from app.graph import workflow
-
-    monkeypatch.setattr(workflow, "_the_defect_s_tests_pass", lambda root, defect: None)
+    monkeypatch.setattr(workflow, "_the_defect_s_tests_pass", lambda root, defect: probe)
 
     assert workflow._closed_if_an_earlier_fix_resolved_it(
         _state(tmp_path), _cycle(_defect(failing_criteria=["AC-4"])), 0

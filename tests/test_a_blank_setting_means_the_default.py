@@ -21,24 +21,14 @@ LOCAL = {"OPENAI_BASE_URL": "http://host.docker.internal:8888/v1"}
 
 
 class TestTheLocalProvider:
-    def test_a_blank_key_gets_the_placeholder(self) -> None:
-        """The regression: the client cannot be built with ""."""
-        settings = load_settings({**LOCAL, "LLM_PROVIDER": "local", "OPENAI_API_KEY": ""})
-
-        assert settings.openai_api_key == "lm-studio"
-
-    def test_a_whitespace_key_is_blank_too(self) -> None:
-        settings = load_settings({**LOCAL, "OPENAI_API_KEY": "   "})
-
-        assert settings.openai_api_key == "lm-studio"
-
-    def test_an_absent_key_is_unchanged(self) -> None:
-        assert load_settings(LOCAL).openai_api_key == "lm-studio"
-
-    def test_a_real_key_is_kept_as_given(self) -> None:
-        settings = load_settings({**LOCAL, "OPENAI_API_KEY": "sk-real"})
-
-        assert settings.openai_api_key == "sk-real"
+    @pytest.mark.parametrize("environment, kept", [
+        ({**LOCAL, "LLM_PROVIDER": "local", "OPENAI_API_KEY": ""}, "lm-studio"),  # the client cannot be built with ""
+        ({**LOCAL, "OPENAI_API_KEY": "   "}, "lm-studio"),
+        (LOCAL, "lm-studio"),
+        ({**LOCAL, "OPENAI_API_KEY": "sk-real"}, "sk-real"),
+    ], ids=["blank", "whitespace", "absent", "a real key"])
+    def test_a_blank_key_gets_the_placeholder_and_a_real_one_is_kept(self, environment, kept) -> None:
+        assert load_settings(environment).openai_api_key == kept
 
     def test_the_client_can_be_built(self) -> None:
         """What the worker could not do: construct the model it runs on."""

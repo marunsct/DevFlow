@@ -16,8 +16,6 @@ test excludes all of them.
 
 import json
 
-import pytest
-
 from app.tools.sandbox import (
     SandboxExecutor,
     failed_this_way_before,
@@ -96,17 +94,7 @@ def test_the_second_run_is_refused_without_executing(tmp_path, monkeypatch):
     assert ran["called"] is False
     assert "already timed out" in outcome["error"]
     assert "would time out again" in outcome["error"]
-
-
-def test_the_refusal_keeps_the_advice_the_timeout_gives(tmp_path, monkeypatch):
-    """The alternative matters more than the prohibition."""
-    _ledger(tmp_path, [_timeout_entry()])
-    monkeypatch.setattr(
-        SandboxExecutor, "_run", classmethod(lambda cls, *a, **k: {"returncode": "0"})
-    )
-
-    outcome = SandboxExecutor.execute(SERVER, str(tmp_path), "backend_specialist")
-
+    # The alternative matters more than the prohibition.
     assert "belongs in the test runner's own configuration" in outcome["error"]
 
 

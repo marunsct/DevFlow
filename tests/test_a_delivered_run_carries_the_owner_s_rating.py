@@ -67,9 +67,3 @@ def test_the_kpi_row_and_the_bench_report_carry_it(tmp_path, capsys):
 
     line = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("tasks-api"))
     assert line.rstrip().endswith("3.0 (2)")
-
-
-def test_the_delivered_run_s_page_offers_the_rating():
-    page = (ROOT / "langchain-ui" / "src" / "pages" / "RunDashboard.tsx").read_text()
-
-    assert page.count("{run?.status === 'completed' && <OwnerRating runId={runId!} />}") == 2

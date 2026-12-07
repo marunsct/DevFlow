@@ -74,26 +74,13 @@ def test_a_defect_records_the_criteria_failing_when_it_was_reported(tmp_path) ->
     assert named == ["AC-4", "AC-5"]
 
 
-def test_older_defects_have_none_recorded() -> None:
-    assert _defect().failing_criteria == []
-
-
-def test_they_count_as_resolved_once_a_fix_in_the_round_makes_them_pass(tmp_path) -> None:
-    _measured(tmp_path, "after defect_fix_2_0", AC_4="passed", AC_5="failed")
-
-    assert acceptance_nodes.passing_since_reported(_state(tmp_path), ["AC-4"]) == ["AC-4"]
-
-
-def test_a_measurement_before_a_later_fix_is_since_the_report_too(tmp_path) -> None:
-    """The next fix measures the tree before it starts; that is still later."""
-    _measured(tmp_path, "before defect_fix_2_1", AC_4="passed")
-
-    assert acceptance_nodes.passing_since_reported(_state(tmp_path), ["AC-4"]) == ["AC-4"]
-
-
-def test_a_batch_of_fixes_run_side_by_side_is_since_the_report_too(tmp_path) -> None:
-    """Fixes run side by side are measured as one batch; a defect they fixed on the way is closed without a fixer."""
-    _measured(tmp_path, "after defect_fix_2_batch", AC_4="passed")
+@pytest.mark.parametrize("label", [
+    "after defect_fix_2_0",       # a fix in the round made them pass
+    "before defect_fix_2_1",      # the next fix measures the tree before it starts; that is still later
+    "after defect_fix_2_batch",   # fixes run side by side are measured as one batch
+])
+def test_they_count_as_resolved_once_a_fix_in_the_round_makes_them_pass(tmp_path, label) -> None:
+    _measured(tmp_path, label, AC_4="passed", AC_5="failed")
 
     assert acceptance_nodes.passing_since_reported(_state(tmp_path), ["AC-4"]) == ["AC-4"]
 

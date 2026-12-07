@@ -46,6 +46,13 @@ def _reported(*files: str, required: bool = True):
         "app/check-debug2.mjs",
         "app/debug.js",
         "tool/tmp_check.py",
+        # Measured on one run: a fixer's `notes-api/tmpCheckMultiple.js` probe was read as the fix breaking the
+        # product and the whole fix was put back. Only `tmp` and `scratch` take the camelCase spelling: the sweeper
+        # deletes what matches, and `tempConverter.js` or `debugLogger.ts` can be the product's own.
+        "tmpCheckMultiple.js",
+        "tmpTest.mjs",
+        "scratchPad.ts",
+        "notes-api/tmpProbe.cjs",
     ],
 )
 def test_a_name_that_says_it_is_thrown_away(path: str) -> None:
@@ -54,7 +61,8 @@ def test_a_name_that_says_it_is_thrown_away(path: str) -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["app/src/ui.js", "app/debugger.js", "app/src/debugPanel.js", "app/storage.test.js", ""],
+    ["app/src/ui.js", "app/debugger.js", "app/src/debugPanel.js", "app/storage.test.js", "",
+     "tempConverter.js", "debugLogger.ts", "template.js", "tmpl.js", "tmpfile.ts", "temperature.ts"],
 )
 def test_a_name_that_does_not(path: str) -> None:
     assert not is_scratch(path)
@@ -78,27 +86,15 @@ def test_the_leftover_report_finds_a_debug_segment_anywhere(tmp_path: Path) -> N
 # --- the requirement --------------------------------------------------------
 
 
-def test_a_defect_in_a_test_needs_no_regression_test() -> None:
-    assert not _needs_a_regression_test(
-        _reported("app/src/__tests__/play_debug_e2e_regression.test.js")
-    )
-
-
-def test_a_defect_in_a_debugging_script_needs_none_either() -> None:
-    assert not _needs_a_regression_test(_reported("app/play_debug_e2e.js"))
-
-
-def test_a_defect_that_touches_the_product_still_does() -> None:
-    assert _needs_a_regression_test(_reported("app/src/storage.js", "app/src/storage.test.js"))
-
-
-def test_an_unlocated_defect_still_does() -> None:
-    """Not knowing where it is is not knowing it is only the tests."""
-    assert _needs_a_regression_test(_reported())
-
-
-def test_the_reporter_saying_none_is_needed_is_kept() -> None:
-    assert not _needs_a_regression_test(_reported("app/src/storage.js", required=False))
+@pytest.mark.parametrize("reported, needed", [
+    (_reported("app/src/__tests__/play_debug_e2e_regression.test.js"), False),
+    (_reported("app/play_debug_e2e.js"), False),  # a debugging script needs none either
+    (_reported("app/src/storage.js", "app/src/storage.test.js"), True),  # touching the product still does
+    (_reported(), True),  # not knowing where it is is not knowing it is only the tests
+    (_reported("app/src/storage.js", required=False), False),  # the reporter saying none is needed is kept
+], ids=["a test", "a debugging script", "the product", "unlocated", "excused by its reporter"])
+def test_only_a_defect_in_the_product_needs_a_regression_test(reported, needed) -> None:
+    assert _needs_a_regression_test(reported) is needed
 
 
 def test_a_round_that_found_only_a_debugging_script_spends_no_budget() -> None:

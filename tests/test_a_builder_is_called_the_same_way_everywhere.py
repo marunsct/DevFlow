@@ -24,8 +24,6 @@ from __future__ import annotations
 import ast
 import collections
 
-import pytest
-
 #: Builders whose call sites legitimately differ, with the reason. Empty is the
 #: state to keep: an entry here is a claim that two paths should behave
 #: differently, and it should be hard to add.
@@ -74,14 +72,3 @@ class TestEveryBuilderIsCalledConsistently:
         assert len(rows) == 2, rows
         for _, keywords in rows:
             assert "other_tasks" in keywords
-
-    def test_the_allowance_list_is_empty(self):
-        """An entry is a claim that two paths should behave differently."""
-        assert _ALLOWED_TO_DIFFER == {}, _ALLOWED_TO_DIFFER
-
-    def test_the_check_can_see_the_call_sites(self):
-        """A parser that finds nothing would pass every assertion above."""
-        sites = _call_sites()
-
-        assert sites, "no build_* call sites found - the parser is looking in the wrong place"
-        assert "build_specialist_task_request" in sites

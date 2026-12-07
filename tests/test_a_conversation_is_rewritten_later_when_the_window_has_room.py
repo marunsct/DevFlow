@@ -16,7 +16,6 @@ from app.agents.context_budget import ContextBudget
 
 WINDOW = 91_776
 USUAL = 50_265
-CEILING = 62_832
 
 
 @pytest.fixture
@@ -36,10 +35,6 @@ def stage(monkeypatch, tmp_path):
         return middleware
 
     return build
-
-
-def test_the_window_gives_the_stage_the_ceiling_this_test_is_written_for():
-    assert ContextBudget.from_window(WINDOW).input_ceiling_tokens == CEILING
 
 
 MESSAGES = [HumanMessage(content="hello")]

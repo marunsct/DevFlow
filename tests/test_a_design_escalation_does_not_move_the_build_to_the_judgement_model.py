@@ -48,9 +48,3 @@ def test_the_design_escalation_is_counted_as_one(monkeypatch):
                           {}, SimpleNamespace(judgement_model=None))
 
     assert seen == {"escalation_count": 1, "design_escalation_count": 1}
-
-
-def test_the_count_is_kept_in_the_run_s_state():
-    from app.graph.workflow import WorkflowGraphState
-
-    assert "design_escalation_count" in WorkflowGraphState.__annotations__

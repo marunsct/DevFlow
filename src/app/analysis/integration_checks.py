@@ -5460,12 +5460,22 @@ def _actions_required_in(text: str, required: dict[str, str]) -> dict[str, str]:
     only in what they read: the run's own documents, and the brief it was given.
     """
     in_requirements = False
+    under_an_exclusion = False
     for line in text.splitlines():
         if _A_HEADING.match(line):
             in_requirements = bool(_A_REQUIREMENT_SECTION.match(line))
+            under_an_exclusion = False
             continue
         lowered = line.lower()
-        if _NOT_A_REQUIREMENT.search(lowered):
+        # A label that is not a heading - "**Out of scope:**", "Non-goals:" - opens a list of what is NOT required, and
+        # its bullets are not requirements even where an earlier heading opened the criteria (the label never closed
+        # that section, so a run's own out-of-scope list was read as the criteria and a release held on it).
+        if _AN_EXCLUSION_LABEL.match(line):
+            under_an_exclusion = True
+            continue
+        if _A_LABEL.match(line):
+            under_an_exclusion = False
+        if under_an_exclusion or _NOT_A_REQUIREMENT.search(lowered):
             continue
         if not in_requirements:
             if "acceptance" not in lowered and "criteria" not in lowered:
@@ -5633,6 +5643,14 @@ _NOT_A_REQUIREMENT = re.compile(
     r"enters? (?:the )?scope|none of these (?:is|are) in|not (?:in|part of) (?:the |this )?(?:current )?"
     r"(?:release|mvp|acceptance criteria)"
 )
+
+#: A short label line that is not a heading and ends in a colon: "**Acceptance:**", "Out of scope:".
+_A_LABEL = re.compile(r"^\s*(?:\*\*|__)?[^-*#|\n][^\n]{0,60}:\s*(?:\*\*|__)?\s*$|^\s*(?:\*\*|__)[^\n]{1,60}(?:\*\*|__)\s*:?\s*$")
+#: Such a label naming what is left out: it holds until the next heading or label.
+_AN_EXCLUSION_LABEL = re.compile(
+    r"^\s*(?:\*\*|__)?\s*(?:out of (?:this |the )?(?:release|scope)|not in (?:the )?(?:current )?scope|non-?goals?|"
+    r"(?:explicitly )?deferred|not included|excluded|will not (?:be )?(?:built|included)|not (?:part of|in) (?:the |this )?"
+    r"(?:release|mvp))[^\n]{0,40}:\s*(?:\*\*|__)?\s*$", re.I)
 
 _LOOKS_LIKE_A_CRITERION = re.compile(
     r"users? can|must be able|delivered|supports?\b|able to"

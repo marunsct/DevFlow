@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-07 21:37 JST (written by `loop.sh state`). Harness f554d0a6 committed; aea72185 deployed (not the same).
-**Live, and stopped in the last day:** run-961f183b running at technical_lead; run-6756a9f3 failed at failed
-**Last scored:** run-3044a1b9 notes-api-js 9/9 (completed, handoff 1.0; scored 12-07 21:37 JST); run-2645f16a notes-api-hono 9/9 (completed, 45 active min, handoff 1.0; scored 12-07 20:37 JST); run-b599ea77 notes-api 9/9 (completed, 90 active min, handoff 1.0; scored 12-07 19:37 JST).
+**As of:** 12-07 22:06 JST (written by `loop.sh state`). Harness d57d46f3 committed; aea72185 deployed (not the same).
+**Live, and stopped in the last day:** run-6756a9f3 failed at failed
+**Last scored:** run-961f183b shortlinks-api 8/8 (completed, handoff 0.875; scored 12-07 22:06 JST); run-3044a1b9 notes-api-js 9/9 (completed, 112 active min, handoff 1.0; scored 12-07 21:37 JST); run-2645f16a notes-api-hono 9/9 (completed, 45 active min, handoff 1.0; scored 12-07 20:37 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green (17,914 passed) on 42580307 (12-07 19:00 JST). Deployed aea72185 at 19:38 JST (FIX_ORDER on, LF.2087-2090: run budget per sprint, verdict fixes, fixer per visit); no run was live. Live: RC notes-api-hono 1 (switch arm on, 2 of 2) and RC notes-api-js 1 (arm off), both started 19:41 JST on qwen4. rc-rc9 count restarted on qwen4 (owner 12-07). |
+| Suites | both green (17,947 passed) 12-07 22:30 JST on d57d46f3 + LF.2093 (pushed after). Deployed d57d46f3 at 22:08 JST (LF.2087-2092: run budget per sprint, verdict fixes, fixer per visit, LF.2091 untried tool-using route, LF.2092 blank-value spec line settled); LF.2093 (out-of-scope label list is no requirement) pushed, not deployed. Live: RC notes-api 2 and RC notes-api-hono 2 (22:10 JST, qwen4, switch off) to test LF.2092. THIRD_ATTEMPT arm: 2 on (notes-api, hono) and 2 off (js, shortlinks) done - judge on fix minutes and false alarms. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

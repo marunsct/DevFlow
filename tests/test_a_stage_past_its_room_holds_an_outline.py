@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from app.agents import project_memory
 from app.agents.review_files import held_section
 
@@ -78,51 +80,22 @@ def test_a_test_file_s_outline_names_its_tests(tmp_path, monkeypatch):
         assert f"  {first}-{first + 17}  test: [AC-{n}] keeps record {n}\n" in memory
 
 
-def test_an_outline_entry_ends_where_the_next_begins():
+@pytest.mark.parametrize("name, text, expected", [
+    ("store.py", "class Store:\n    def add(self, item):\n        self.items.append(item)\n\n"
+                 "    def remove(self, item):\n        self.items.remove(item)\n\n\ndef make_store():\n    return Store()\n",
+     [(1, 6, "class Store"), (2, 3, "def add(self, item)"), (5, 6, "def remove(self, item)"),
+      (9, 10, "def make_store()")]),
+    ("routes.py", 'router = Router()\n\n@router.get("/records/{id}")\nasync def one_record(id: int):\n'
+                  "    return find(id)\n\n# The records a person may see.\ndef visible_records(person):\n    return []\n",
+     [(3, 5, '@router.get("/records/{id}")  async def one_record(id: int)'), (7, 9, "def visible_records(person)")]),
+    ("store.js", "class Store {\n  add(item) { return item; }\n}\nfunction makeStore() {\n  return new Store();\n}\n",
+     [(1, 3, "class Store"), (4, 6, "function makeStore()")]),
+], ids=["an entry ends where the next begins", "a marker line is shown with its definition",
+        "a closing brace marks nothing"])
+def test_an_outline_gives_each_definition_its_lines(name, text, expected):
     from app.analysis import outline
 
-    text = ("class Store:\n"
-            "    def add(self, item):\n"
-            "        self.items.append(item)\n"
-            "\n"
-            "    def remove(self, item):\n"
-            "        self.items.remove(item)\n"
-            "\n"
-            "\n"
-            "def make_store():\n"
-            "    return Store()\n")
-
-    assert outline.entries("store.py", text) == [
-        (1, 6, "class Store"), (2, 3, "def add(self, item)"), (5, 6, "def remove(self, item)"),
-        (9, 10, "def make_store()"),
-    ]
-
-
-def test_a_marker_line_is_shown_with_its_definition():
-    from app.analysis import outline
-
-    text = ('router = Router()\n'
-            '\n'
-            '@router.get("/records/{id}")\n'
-            'async def one_record(id: int):\n'
-            '    return find(id)\n'
-            '\n'
-            '# The records a person may see.\n'
-            'def visible_records(person):\n'
-            '    return []\n')
-
-    assert outline.entries("routes.py", text) == [
-        (3, 5, '@router.get("/records/{id}")  async def one_record(id: int)'),
-        (7, 9, "def visible_records(person)"),
-    ]
-
-
-def test_a_closing_brace_marks_nothing():
-    from app.analysis import outline
-
-    text = "class Store {\n  add(item) { return item; }\n}\nfunction makeStore() {\n  return new Store();\n}\n"
-
-    assert outline.entries("store.js", text) == [(1, 3, "class Store"), (4, 6, "function makeStore()")]
+    assert outline.entries(name, text) == expected
 
 
 def test_an_outline_reads_a_language_with_no_import_reader(tmp_path, monkeypatch):

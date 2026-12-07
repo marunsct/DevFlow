@@ -74,19 +74,13 @@ def _drop_it_twice(root, visit: str):
 
 
 class TestItsOwnCode:
-    def test_a_file_it_created_can_lose_a_name_twice(self, root):
-        _as("visit-a", write_approved_artifact, str(root), PATH, WITH_A_HELPER)
-
-        _, second = _drop_it_twice(root, "visit-a")
-
-        assert second["status"] == "written"
-        assert "wrapper" not in (root / PATH).read_text()
-
-    def test_nothing_says_another_task_may_own_it(self, root):
+    def test_a_file_it_created_can_lose_a_name_twice_and_nothing_says_another_may_own_it(self, root):
         _as("visit-a", write_approved_artifact, str(root), PATH, WITH_A_HELPER)
 
         first, second = _drop_it_twice(root, "visit-a")
 
+        assert second["status"] == "written"
+        assert "wrapper" not in (root / PATH).read_text()
         for result in (first, second):
             assert "another work order may own" not in (result.get("note") or "")
 

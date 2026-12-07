@@ -59,13 +59,7 @@ def test_each_runs_and_every_test_counts_though_the_second_empties_the_first_s_f
     assert result.exit_code == 1, "a run that failed is not hidden by the one before it"
     assert "api said this" in result.output and "page said this" in result.output
     assert result.command == "api && page"
-
-
-def test_what_the_rest_of_the_harness_reads_holds_every_test(tmp_path):
-    project = _a_suite(tmp_path, TWO)
-
-    suite.run(tmp_path, runner=_runner(project, []), save=False)
-
+    # What the rest of the harness reads holds every test.
     assert len(junit.read(project / "out" / "api.xml").tests) == 2
     assert suite._command(tmp_path)[:2] == (["api"], "out/api.xml")
 
@@ -111,9 +105,13 @@ def test_a_commands_list_and_a_missing_report_point_at_runs(tmp_path):
     assert "`runs`" in result.problem and project.is_dir() and not BANNED.search(result.problem)
 
 
-def test_the_author_is_told_it_can_list_several():
-    text = Path(requests.__file__).read_text()
-    assert '"runs"' in text
+def test_the_author_is_told_it_can_list_several(tmp_path):
+    (tmp_path / ".project-directory").write_text("app\n")
+    (tmp_path / "app").mkdir()
+
+    text = requests.build_author_request(tmp_path, [])["messages"][0]["content"]
+
+    assert '{"runs": [{"command"' in text and not BANNED.search(text[text.index('{"runs"'):][:300])
 
 
 def test_a_runner_that_ran_its_tests_and_wrote_no_report_is_named_with_how_runners_write_one(tmp_path):

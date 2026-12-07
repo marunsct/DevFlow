@@ -29,24 +29,15 @@ def _locked(tmp_path):
     return spec
 
 
-def test_a_repair_of_its_own_test_only_is_targeted(tmp_path):
-    spec = _locked(tmp_path)
-    spec.write_text(HEAD + FIXED + OTHER)
-    assert suite.only_the_repaired_tests_changed(tmp_path) is True
-
-
-def test_a_change_to_another_test_or_the_helpers_is_reviewed_whole(tmp_path):
-    spec = _locked(tmp_path)
-    spec.write_text(HEAD + FIXED + OTHER.replace("toBe(2)", "toBe(3)"))
-    assert suite.only_the_repaired_tests_changed(tmp_path) is False
-    spec.write_text(HEAD + "const helper = 1;\n" + FIXED + OTHER)
-    assert suite.only_the_repaired_tests_changed(tmp_path) is False
-
-
-def test_a_repair_that_drops_most_assertions_is_reviewed_whole(tmp_path):
-    spec = _locked(tmp_path)
-    spec.write_text(HEAD + "test('[AC-2] lists', async ({ request }) => {\n  await request.get('/notes');\n});\n" + OTHER)
-    assert suite.only_the_repaired_tests_changed(tmp_path) is False
+@pytest.mark.parametrize("repaired, targeted", [
+    (HEAD + FIXED + OTHER, True),
+    (HEAD + FIXED + OTHER.replace("toBe(2)", "toBe(3)"), False),
+    (HEAD + "const helper = 1;\n" + FIXED + OTHER, False),
+    (HEAD + "test('[AC-2] lists', async ({ request }) => {\n  await request.get('/notes');\n});\n" + OTHER, False),
+], ids=["its own test only", "another test too", "the helpers too", "most of its assertions dropped"])
+def test_only_a_repair_of_its_own_test_that_keeps_its_assertions_is_targeted(tmp_path, repaired, targeted):
+    _locked(tmp_path).write_text(repaired)
+    assert suite.only_the_repaired_tests_changed(tmp_path) is targeted
 
 
 def test_nothing_under_repair_or_an_unchanged_suite_is_not_targeted(tmp_path):

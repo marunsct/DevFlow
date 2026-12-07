@@ -21,12 +21,17 @@ FILE = "notes-api/acceptance/test_acceptance.py"
 SUITE = "".join(f"def test_ac{i}_x(base_url):\n    assert True\n\n" for i in range(1, 19))
 
 
+def _a_suite(root: Path) -> Path:
+    (root / ".harness").mkdir()
+    (root / ".harness" / "acceptance.json").write_text(json.dumps({"project": "notes-api", "acceptance_dir": "acceptance"}))
+    (root / "notes-api" / "acceptance").mkdir(parents=True)
+    (root / FILE).write_text(SUITE)
+    return root
+
+
 @pytest.fixture
 def reopened(tmp_path: Path) -> Path:
-    (tmp_path / ".harness").mkdir()
-    (tmp_path / ".harness" / "acceptance.json").write_text(json.dumps({"project": "notes-api", "acceptance_dir": "acceptance"}))
-    (tmp_path / "notes-api" / "acceptance").mkdir(parents=True)
-    (tmp_path / FILE).write_text(SUITE)
+    _a_suite(tmp_path)
     suite.lock(tmp_path)
     suite.unlock(tmp_path)
     suite.repairing(tmp_path, ["test_ac18_x"])
@@ -52,14 +57,11 @@ def test_a_repair_that_changes_only_its_test_is_written(reopened: Path):
 
 
 def test_outside_a_repair_nothing_is_held(tmp_path: Path):
-    (tmp_path / ".harness").mkdir()
-    (tmp_path / ".harness" / "acceptance.json").write_text(json.dumps({"project": "notes-api", "acceptance_dir": "acceptance"}))
-    (tmp_path / "notes-api" / "acceptance").mkdir(parents=True)
-    (tmp_path / FILE).write_text(SUITE)
+    root = _a_suite(tmp_path)
 
-    write_approved_artifact(tmp_path, FILE, "def test_ac1_x(base_url):\n    assert True\n", by_the_workflow=True)
+    write_approved_artifact(root, FILE, "def test_ac1_x(base_url):\n    assert True\n", by_the_workflow=True)
 
-    assert suite.tests_a_repair_would_drop(tmp_path, FILE, "") == []
+    assert (root / FILE).read_text() == "def test_ac1_x(base_url):\n    assert True\n"
 
 
 def test_locking_again_ends_the_repair(reopened: Path):

@@ -94,6 +94,8 @@ def test_outside_a_run_nothing_changes(tmp_path: Path) -> None:
     with _as(""):
         move_approved_artifact(tmp_path, SUITE, "app/test/app.e2e.js.probe")
 
+    assert (tmp_path / "app/test/app.e2e.js.probe").is_file()
+
 
 def test_a_stage_may_delete_a_test_it_created_itself(tmp_path: Path) -> None:
     """One run's fix stage wrote a test file, replaced it with another, and asked

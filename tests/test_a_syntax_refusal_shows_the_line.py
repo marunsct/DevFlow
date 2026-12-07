@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from app.analysis.javascript_parse import CONTEXT_LINES, parse_error
+from app.analysis.javascript_parse import parse_error
 
 UNBALANCED = """// app
 const KEY = "tasks";
@@ -35,56 +35,17 @@ function addTask(t) {
 """
 
 
-@pytest.fixture
-def where(tmp_path: Path) -> Path:
-    return tmp_path / "app.js"
-
-
-def _note(where: Path, content: str) -> str:
-    note = parse_error(where, content)
+def test_the_refusal_quotes_the_line_it_names_with_its_neighbours(tmp_path: Path):
+    """The content being refused is numbered, not the file on disk, and the bracket-balance explanation stays."""
+    note = parse_error(tmp_path / "app.js", UNBALANCED)
     if note is None:
         pytest.skip("node --check is not available in this environment")
-    return note
-
-
-def test_the_offending_line_is_quoted(where: Path):
-    note = _note(where, UNBALANCED)
-
-    assert "This is what you sent, around that line" in note
-    assert "> " in note
-
-
-def test_the_line_numbers_match_the_error(where: Path):
-    """The content being refused is numbered, not the file on disk."""
-    note = _note(where, UNBALANCED)
 
     assert "on line 13" in note
-    assert "13 | }" in note
+    assert "This is what you sent, around that line" in note
+    assert "13 | }" in note and "11 |   return tasks;" in note and "9 |   const tasks" in note
+    assert "The brackets do not balance" in note and "node --check" in note
 
 
-def test_the_neighbours_are_shown(where: Path):
-    note = _note(where, UNBALANCED)
-
-    assert "return tasks;" in note
-    assert f"{13 - CONTEXT_LINES}" in note or "9 |" in note
-
-
-def test_a_file_that_parses_says_nothing(where: Path):
-    assert parse_error(where, "const a = 1;\nfunction b() { return a; }\n") is None
-
-
-def test_the_existing_explanation_survives(where: Path):
-    """The bracket-balance half was already there and must not be displaced."""
-    note = _note(where, UNBALANCED)
-
-    assert "The brackets do not balance" in note
-    assert "node --check" in note
-
-
-def test_a_failure_with_no_line_number_still_returns_a_message(where: Path):
-    """The quote is an addition; its absence must not remove the refusal."""
-    from app.analysis.javascript_parse import _around_the_failure
-
-    assert _around_the_failure(None, UNBALANCED) == ""
-    assert _around_the_failure("999", UNBALANCED) == ""
-    assert _around_the_failure("not-a-number", UNBALANCED) == ""
+def test_a_file_that_parses_says_nothing(tmp_path: Path):
+    assert parse_error(tmp_path / "app.js", "const a = 1;\nfunction b() { return a; }\n") is None

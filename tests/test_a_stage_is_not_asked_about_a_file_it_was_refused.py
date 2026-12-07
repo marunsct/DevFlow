@@ -10,36 +10,26 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from app.graph import workflow
 
 
-def test_a_refused_write_does_not_make_the_file_the_stage_s(tmp_path: Path, monkeypatch) -> None:
+@pytest.mark.parametrize("answered, asked", [
+    ('{"error": "\'app.ts\' is not part of the acceptance suite."}', 0),
+    ('{"status": "written"}', 1),
+], ids=["a-refused-write-is-not-the-stage-s", "a-file-it-wrote-is-still-checked"])
+def test_only_files_the_stage_wrote_are_checked(tmp_path: Path, monkeypatch, answered, asked) -> None:
     (tmp_path / "app.ts").write_text("import { x } from './missing.ts';\n")
     found = SimpleNamespace(here=[{"line": 1, "message": "Cannot find module './missing.ts'.", "code": 2307}])
     monkeypatch.setattr("app.analysis.language_service.underlined_any", lambda *a, **k: found)
     result = {"messages": [
         AIMessage(content="", tool_calls=[{"name": "edit_artifact", "id": "c1", "args": {"relative_path": "app.ts"}}]),
-        ToolMessage(content='{"error": "\'app.ts\' is not part of the acceptance suite."}', tool_call_id="c1"),
+        ToolMessage(content=answered, tool_call_id="c1"),
     ]}
 
     diagnostics = workflow._diagnostics_in_files_touched(
         {"repository": SimpleNamespace(root_path=str(tmp_path))}, result, SimpleNamespace(changed_files=[]))
 
-    assert diagnostics == []
-
-
-def test_a_file_it_wrote_is_still_checked(tmp_path: Path, monkeypatch) -> None:
-    (tmp_path / "app.ts").write_text("import { x } from './missing.ts';\n")
-    found = SimpleNamespace(here=[{"line": 1, "message": "Cannot find module './missing.ts'.", "code": 2307}])
-    monkeypatch.setattr("app.analysis.language_service.underlined_any", lambda *a, **k: found)
-    result = {"messages": [
-        AIMessage(content="", tool_calls=[{"name": "edit_artifact", "id": "c1", "args": {"relative_path": "app.ts"}}]),
-        ToolMessage(content='{"status": "written"}', tool_call_id="c1"),
-    ]}
-
-    diagnostics = workflow._diagnostics_in_files_touched(
-        {"repository": SimpleNamespace(root_path=str(tmp_path))}, result, SimpleNamespace(changed_files=[]))
-
-    assert len(diagnostics) == 1 and "app.ts" in diagnostics[0]
+    assert len(diagnostics) == asked and all("app.ts" in d for d in diagnostics)

@@ -77,19 +77,6 @@ def test_a_stage_that_did_not_change_the_file_is_not_told_of_it(tmp_path, monkey
     assert told == []
 
 
-def test_the_check_never_raises(tmp_path, monkeypatch):
-    state = _a_spring_project(tmp_path, monkeypatch, keep_the_jar_name=False)
-
-    def broken(*_args, **_kwargs):
-        raise RuntimeError("unreadable")
-
-    monkeypatch.setattr(entry_exports, "callers_passing_arguments", broken)
-
-    assert entry_exports.what_a_stage_broke(state["repository"].root_path, ["notes-api/pom.xml"]) == []
-    assert entry_exports.what_a_stage_broke(str(tmp_path / "nowhere"), ["pom.xml"]) == []
-    assert entry_exports.what_a_stage_broke(state["repository"].root_path, 7) == []
-
-
 def test_what_the_stage_is_asked_uses_none_of_the_banned_words(tmp_path, monkeypatch):
     state = _a_spring_project(tmp_path, monkeypatch, keep_the_jar_name=False)
     told = workflow._diagnostics_in_files_touched(

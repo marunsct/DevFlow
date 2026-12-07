@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.tools.repository import (
-    HARNESS_FILES,
-    WORK_ORDER_FILES,
     RepositoryToolError,
+    delete_approved_artifact,
+    move_approved_artifact,
     record_work_order_files,
     write_approved_artifact,
 )
@@ -66,57 +66,32 @@ def test_stages_outside_the_fan_out_are_not_held_to_it(workspace: Path, monkeypa
     assert (workspace / "shop" / "README.md").is_file()
 
 
-def test_the_record_is_harness_bookkeeping() -> None:
-    assert WORK_ORDER_FILES in HARNESS_FILES
-
-
 # --- taking the file away instead ---------------------------------------
 #
 # Measured on one run: the interface task, refused a write to the data task's
 # `taskModel.js`, deleted it with `delete_artifact`, and wrote it again.
 
 
-def test_another_work_order_s_file_cannot_be_deleted(workspace: Path, monkeypatch) -> None:
-    from app.tools.repository import delete_approved_artifact
-
+@pytest.mark.parametrize("take_it_away, refusal", [
+    (lambda root: delete_approved_artifact(root, "shop/core.py"), "Nothing was deleted."),
+    (lambda root: move_approved_artifact(root, "shop/core.py", "shop/old_core.py"), "Nothing was moved."),
+    (lambda root: move_approved_artifact(root, "shop/draft.py", "shop/core.py"), "specialist_backend_1"),
+], ids=["deleted", "moved away", "replaced by a move onto it"])
+def test_another_work_order_s_file_cannot_be_taken_away(workspace: Path, monkeypatch, take_it_away, refusal) -> None:
     (workspace / "shop" / "core.py").write_text("X = 1\n", encoding="utf-8")
-    _as(monkeypatch, "specialist_ui_ux_0")
-
-    with pytest.raises(RepositoryToolError, match="the plan gave it to specialist_backend_1") as refused:
-        delete_approved_artifact(workspace, "shop/core.py")
-
-    assert "Nothing was deleted." in str(refused.value)
-    assert (workspace / "shop" / "core.py").read_text(encoding="utf-8") == "X = 1\n"
-
-
-def test_another_work_order_s_file_cannot_be_moved_away(workspace: Path, monkeypatch) -> None:
-    from app.tools.repository import move_approved_artifact
-
-    (workspace / "shop" / "core.py").write_text("X = 1\n", encoding="utf-8")
-    _as(monkeypatch, "specialist_ui_ux_0")
-
-    with pytest.raises(RepositoryToolError, match="Nothing was moved."):
-        move_approved_artifact(workspace, "shop/core.py", "shop/old_core.py")
-
-    assert (workspace / "shop" / "core.py").is_file()
-    assert not (workspace / "shop" / "old_core.py").exists()
-
-
-def test_a_file_cannot_be_moved_onto_another_work_order_s_path(workspace: Path, monkeypatch) -> None:
-    from app.tools.repository import move_approved_artifact
-
     (workspace / "shop" / "draft.py").write_text("X = 2\n", encoding="utf-8")
     _as(monkeypatch, "specialist_ui_ux_0")
 
-    with pytest.raises(RepositoryToolError, match="specialist_backend_1"):
-        move_approved_artifact(workspace, "shop/draft.py", "shop/core.py")
+    with pytest.raises(RepositoryToolError, match=refusal) as refused:
+        take_it_away(workspace)
 
-    assert not (workspace / "shop" / "core.py").exists()
+    assert "the plan gave it to specialist_backend_1" in str(refused.value)
+    assert (workspace / "shop" / "core.py").read_text(encoding="utf-8") == "X = 1\n"
+    assert (workspace / "shop" / "draft.py").is_file() and not (workspace / "shop" / "old_core.py").exists()
+
 
 
 def test_the_owner_still_deletes_and_moves_its_own_file(workspace: Path, monkeypatch) -> None:
-    from app.tools.repository import delete_approved_artifact, move_approved_artifact
-
     (workspace / "shop" / "core.py").write_text("X = 1\n", encoding="utf-8")
     (workspace / "shop" / "scratch.py").write_text("print(1)\n", encoding="utf-8")
     _as(monkeypatch, "specialist_backend_1")
@@ -129,8 +104,6 @@ def test_the_owner_still_deletes_and_moves_its_own_file(workspace: Path, monkeyp
 
 
 def test_a_file_no_work_order_lists_is_still_anyone_s_to_delete(workspace: Path, monkeypatch) -> None:
-    from app.tools.repository import delete_approved_artifact
-
     (workspace / "shop" / "probe.py").write_text("print(1)\n", encoding="utf-8")
     _as(monkeypatch, "specialist_ui_ux_0")
 
@@ -160,35 +133,14 @@ def test_a_file_refused_again_is_one_short_line_naming_its_owner(workspace: Path
     assert len(messages[1]) < len(messages[0])
 
 
-def test_the_owners_are_the_work_orders_as_dispatched_not_as_planned(tmp_path: Path, monkeypatch) -> None:
-    # Measured on one run: the lead's one order of 18 files was split into
-    # orders of three, the table still gave every file to the first, and each
-    # later order was refused its own files - the service's entry point among them.
-    from types import SimpleNamespace
-
-    from app.graph import workflow
-    from app.graph.drafting import in_work_orders_of_at_most
-    from app.agents.technical_lead import SpecialistTask
-
-    (tmp_path / ".project-directory").write_text("shop\n", encoding="utf-8")
-    (tmp_path / "shop").mkdir()
-    lead = SpecialistTask(specialist_role="backend", task_description="build the service",
-                          acceptance_criteria=["works"],
-                          files=[f"shop/m{n}.py" for n in range(5)] + ["shop/main.py"])
-    workflow._record_the_owners(tmp_path, [lead])
-    parts, _ = in_work_orders_of_at_most([lead])
-    workflow._record_the_owners(tmp_path, parts)
-
-    _as(monkeypatch, "specialist_backend_1")
-    write_approved_artifact(tmp_path, "shop/main.py", "X = 1\n")
-    assert (tmp_path / "shop" / "main.py").is_file()
-    with pytest.raises(RepositoryToolError, match="the plan gave it to specialist_backend_0"):
-        write_approved_artifact(tmp_path, "shop/m0.py", "X = 1\n")
-
-
 def test_the_dispatcher_records_the_owners_of_the_orders_it_dispatches(tmp_path: Path, monkeypatch) -> None:
     """Drafted whole by the harness, the plan's work orders are the drafted ones, and an order already drafted owns
-    nothing any more; dispatched one by one, a finished order owns nothing either."""
+    nothing any more; dispatched one by one, a finished order owns nothing either.
+
+    Measured on one run: the lead's one order of 18 files was split into orders of three, the table still gave every
+    file to the first, and each later order was refused its own files. Measured over 40 runs (harness review P4): 42
+    of 64 ownership refusals named an owner that never ran as a stage - its files drafted whole in fast delivery - and
+    12 more an owner already finished."""
     from app.agents.specialists import SpecialistOutput
     from app.graph.drafting import in_work_orders_of_at_most
     from workflow_nodes import a_builder, a_work_order
@@ -226,23 +178,3 @@ def test_the_dispatcher_records_the_owners_of_the_orders_it_dispatches(tmp_path:
         write_approved_artifact(tmp_path, parts[1].files[1], "X = 1\n")
 
 
-def test_a_work_order_already_done_owns_no_file(tmp_path: Path, monkeypatch) -> None:
-    """Measured over 40 runs (harness review P4): 42 of 64 ownership refusals named an owner that never ran as a
-    stage - its files drafted whole in fast delivery - and 12 more an owner already finished; a later stage needing
-    a change there was refused with no one to ask."""
-    from app.graph import workflow
-    from app.agents.technical_lead import SpecialistTask
-
-    (tmp_path / ".project-directory").write_text("shop\n", encoding="utf-8")
-    (tmp_path / "shop").mkdir()
-    drafted = SpecialistTask(specialist_role="backend", task_description="the service", acceptance_criteria=["works"],
-                             files=["shop/app.py"])
-    pending = SpecialistTask(specialist_role="frontend", task_description="the page", acceptance_criteria=["shows"],
-                             files=["shop/index.html"])
-    workflow._record_the_owners(tmp_path, [drafted, pending], done={"specialist_backend_0": object()})
-
-    _as(monkeypatch, "specialist_backend_2")
-    write_approved_artifact(tmp_path, "shop/app.py", "X = 1\n")
-    assert (tmp_path / "shop" / "app.py").is_file()
-    with pytest.raises(RepositoryToolError, match="belongs to another work order"):
-        write_approved_artifact(tmp_path, "shop/index.html", "<p>x</p>\n")

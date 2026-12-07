@@ -29,16 +29,19 @@ def _on(monkeypatch):
     monkeypatch.setenv("SETTLE_WHEN_ACCEPTANCE_IS_GREEN", "on")
 
 
-def test_a_green_suite_with_only_a_unit_test_open_settles_after_one_replan(tmp_path):
-    _result(tmp_path)
-    assert settle_when_green.applies(tmp_path, [UNIT], replans=1) is True
+WORDED_BY_THE_ROUND = SimpleNamespace(
+    status="open", caught_by="npm test", failing_criteria=[],
+    description="The error handler answers with 'Internal Server Error' where the test expects an empty body",
+)
 
 
-def test_the_first_exhaustion_settles_too(tmp_path):
+@pytest.mark.parametrize("defects, replans", [([UNIT], 1), ([UNIT], 0), ([WORDED_BY_THE_ROUND, UNIT], 1)],
+                         ids=["after one replan", "at the first exhaustion", "a unit defect the round worded"])
+def test_a_green_suite_with_only_unit_test_defects_open_settles(tmp_path, defects, replans):
     """Owner 2026-10-27: measured on one run, the one re-plan the rule waited for redrafted a product whose 12
     acceptance tests all passed, for the model's own unit test, and the escalation then accepted it as it was."""
     _result(tmp_path)
-    assert settle_when_green.applies(tmp_path, [UNIT], replans=0) is True
+    assert settle_when_green.applies(tmp_path, defects, replans=replans) is True
 
 
 @pytest.mark.parametrize("fields", [{"failed": 1}, {"passed": 0}, {"ran": False}, {"problem": "The product did not start"}])
@@ -47,10 +50,14 @@ def test_a_suite_that_is_not_green_does_not_settle(tmp_path, fields):
     assert settle_when_green.applies(tmp_path, [UNIT], replans=1) is False
 
 
-def test_an_open_criterion_defect_does_not_settle(tmp_path):
+@pytest.mark.parametrize("defects", [
+    [UNIT, CRITERION], [],
+    [SimpleNamespace(status="open", caught_by="", failing_criteria=[], description="The code could be cleaner")],
+    [SimpleNamespace(status="open", caught_by="npm test", failing_criteria=["AC-5"], description="Delete is wrong")],
+], ids=["an open criterion", "nothing open", "an opinion with no failing command", "a defect naming a criterion"])
+def test_other_open_defects_do_not_settle(tmp_path, defects):
     _result(tmp_path)
-    assert settle_when_green.applies(tmp_path, [UNIT, CRITERION], replans=1) is False
-    assert settle_when_green.applies(tmp_path, [], replans=1) is False
+    assert settle_when_green.applies(tmp_path, defects, replans=1) is False
 
 
 def test_off_nothing_changes(tmp_path, monkeypatch):
@@ -67,22 +74,3 @@ def test_the_replan_asks_before_it_plans_again(tmp_path, monkeypatch):
 
     assert asked[0]["root"] == str(tmp_path) and asked[0]["replans"] == 0
     assert update["stage"] == "escalation" and "the decision's reason" in str(update)
-
-
-WORDED_BY_THE_ROUND = SimpleNamespace(
-    status="open", caught_by="npm test", failing_criteria=[],
-    description="The error handler answers with 'Internal Server Error' where the test expects an empty body",
-)
-
-
-def test_a_unit_test_defect_the_round_worded_itself_settles_too(tmp_path):
-    _result(tmp_path)
-    assert settle_when_green.applies(tmp_path, [WORDED_BY_THE_ROUND, UNIT], replans=1) is True
-
-
-def test_a_worded_defect_with_no_failing_command_or_naming_a_criterion_does_not(tmp_path):
-    _result(tmp_path)
-    opinion = SimpleNamespace(status="open", caught_by="", failing_criteria=[], description="The code could be cleaner")
-    naming = SimpleNamespace(status="open", caught_by="npm test", failing_criteria=["AC-5"], description="Delete is wrong")
-    assert settle_when_green.applies(tmp_path, [opinion], replans=1) is False
-    assert settle_when_green.applies(tmp_path, [naming], replans=1) is False

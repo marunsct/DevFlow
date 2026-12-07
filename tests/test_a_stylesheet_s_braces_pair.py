@@ -41,14 +41,14 @@ def test_a_block_never_closed_is_named_with_its_line() -> None:
     assert problem and "the '{' opened on line 8 is never closed" in problem
 
 
-def test_a_sound_stylesheet_has_no_problem() -> None:
-    assert structural_problem("app/style.css", SOUND) is None
-
-
-def test_braces_in_strings_and_comments_are_not_counted() -> None:
-    tricky = SOUND + '\n/* a } in a comment { */\n.note::before { content: "}"; }\n'
-
-    assert structural_problem("app/style.css", tricky) is None
+@pytest.mark.parametrize("sheet", [
+    SOUND,
+    SOUND + '\n/* a } in a comment { */\n.note::before { content: "}"; }\n',
+    "@media (max-width: 600px) { .a { display: none } }\n:root { --gap: 4px }\n"
+    "@container (min-width: 400px) { .c { color: red } }\n.d { &:hover { color: red } }\n",
+], ids=["sound", "braces-in-strings-and-comments", "modern-css"])
+def test_a_sound_stylesheet_has_no_problem(sheet) -> None:
+    assert structural_problem("app/style.css", sheet) is None
 
 
 def test_the_write_is_refused(tmp_path) -> None:
@@ -73,13 +73,5 @@ def test_a_missing_colon_the_count_cannot_see_is_found_by_the_grammar() -> None:
     """Measured over the 122 stored stylesheets: the CSS grammar flagged two,
     both real - one this test's brace, and `backgroundrgba(...)`, which a
     browser drops without a word and no brace count can see."""
-    from app.analysis.syntax_balance import structural_problem
-
     problem = structural_problem("styles.css", ".modal { display: flex; backgroundrgba(0,0,0,.5); }\n")
     assert problem is not None and "does not parse as CSS" in problem and "line 1" in problem
-    modern = (
-        "@media (max-width: 600px) { .a { display: none } }\n"
-        ".b::before { content: \"}\" }\n:root { --gap: 4px }\n"
-        "@container (min-width: 400px) { .c { color: red } }\n.d { &:hover { color: red } }\n"
-    )
-    assert structural_problem("styles.css", modern) is None

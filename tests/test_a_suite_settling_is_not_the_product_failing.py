@@ -59,56 +59,31 @@ def _round(cycle, defects, *, charge=None):
 # --- which rounds count ---------------------------------------------------
 
 
-def test_a_round_of_only_test_defects_does_not_count() -> None:
-    assert not _a_round_that_found_a_product_defect(
-        [_defect("task-manager/ui.pw.test.mjs"), _defect("app.test.mjs")]
-    )
-
-
-def test_one_product_file_among_them_counts() -> None:
-    assert _a_round_that_found_a_product_defect(
-        [_defect("task-manager/ui.pw.test.mjs"), _defect("task-manager/app.js")]
-    )
-
-
-def test_a_defect_that_names_no_file_counts() -> None:
-    """The question is "do we know this was only the tests?", and an unlocated
-    defect is not known to be anything. Reading silence as good news is the
-    mistake every other check in this codebase is written against."""
-    assert _a_round_that_found_a_product_defect([_defect()])
-
-
-def test_a_clean_round_counts_as_ordinary() -> None:
-    assert _a_round_that_found_a_product_defect([])
+@pytest.mark.parametrize(("defects", "counts"), [
+    ([_defect("task-manager/ui.pw.test.mjs"), _defect("app.test.mjs")], False),
+    ([_defect("task-manager/ui.pw.test.mjs"), _defect("task-manager/app.js")], True),
+    # An unlocated defect is not known to be only the tests: silence is not good news.
+    ([_defect()], True),
+    ([], True),
+], ids=["only-test-files", "one-product-file", "no-file-named", "clean-round"])
+def test_only_a_round_known_to_be_test_defects_alone_does_not_count(defects, counts) -> None:
+    assert _a_round_that_found_a_product_defect(defects) is counts
 
 
 # --- what that does to the budget ----------------------------------------
 
 
-def test_three_test_only_rounds_do_not_exhaust_the_sprint() -> None:
-    """One run's shape. Under the old rule this escalated."""
-    cycle = start_remediation("inline editing and filtering", max_attempts=3)
-    for _ in range(3):
-        cycle = _round(cycle, [_defect("task-manager/ui.pw.test.mjs")])
-
-    assert not cycle.escalated
-    assert cycle.attempt == 0
-
-
-def test_product_rounds_still_exhaust_it() -> None:
+@pytest.mark.parametrize(("files", "rounds", "attempt", "escalated"), [
+    (["task-manager/ui.pw.test.mjs"], 3, 0, False),  # one run's shape: under the old rule this escalated
+    (["task-manager/app.js"], 3, 3, True),
+    (["ui.pw.test.mjs", "app.js"], 1, 1, False),  # a mixed round is a product round
+], ids=["test-only-rounds", "product-rounds", "mixed-round"])
+def test_only_product_rounds_spend_the_sprint_s_attempts(files, rounds, attempt, escalated) -> None:
     cycle = start_remediation("a sprint", max_attempts=3)
-    for _ in range(3):
-        cycle = _round(cycle, [_defect("task-manager/app.js")])
+    for _ in range(rounds):
+        cycle = _round(cycle, [_defect(name) for name in files])
 
-    assert cycle.escalated
-    assert cycle.attempt == 3
-
-
-def test_a_mixed_round_counts_as_a_product_round() -> None:
-    cycle = start_remediation("a sprint", max_attempts=3)
-    cycle = _round(cycle, [_defect("ui.pw.test.mjs"), _defect("app.js")])
-
-    assert cycle.attempt == 1
+    assert (cycle.attempt, cycle.escalated) == (attempt, escalated)
 
 
 def test_a_suite_that_never_settles_is_still_bounded() -> None:

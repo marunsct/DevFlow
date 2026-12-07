@@ -219,41 +219,30 @@ TOO_FEW = "Error: expect(received).toBe(expected)\n\nExpected: 2\nReceived: 1\n"
 STATUS = "Error: expect(received).toBe(expected)\n\nExpected: 200\nReceived: 500\n"
 
 
-def _with_results(tmp_path, reader, *tests):
+WRITER_PASSED = _test("[AC-1] creates a note", "passed")
+MORE_THAN_EMPTY = "- Expected  - 1\n+ Received  + 3\n\n- Array []\n+ Array [\n+   \"x\",\n+ ]\n"
+
+
+@pytest.mark.parametrize("reader, tests, named", [
+    pytest.param(INLINE, [_test(TITLE, "passed"), WRITER_PASSED], 0, id="known to pass"),
+    pytest.param(INLINE, [_test(TITLE, "failed", TOO_MANY), WRITER_PASSED], 1, id="more came back"),
+    pytest.param(EMPTY.replace("starts empty", "lists two"), [_test(TITLE, "failed", MORE_THAN_EMPTY), _test("x", "passed")],
+                 1, id="a nonempty list where an empty one was expected"),
+    pytest.param(INLINE, [_test(TITLE, "failed", TOO_FEW), WRITER_PASSED], 0, id="fewer came back: the product's"),
+    pytest.param(INLINE, [_test(TITLE, "failed", STATUS), WRITER_PASSED], 0, id="it failed before the count"),
+    pytest.param(INLINE, [_test(TITLE, "failed", "ECONNREFUSED")], 1, id="before any product answers: the shape alone"),
+    pytest.param(INLINE, [_test("something else", "failed", TOO_MANY)], 0, id="not in the report"),
+])
+def test_after_a_run_a_count_is_named_only_where_the_report_shows_more_came_back(tmp_path, reader, tests, named):
     root = _suite(tmp_path, {"a.spec.js": WRITER, "b.spec.js": reader})
-    return suite.tests_that_count_a_list_other_tests_write_to(root, _ran(*tests))
 
-
-def test_a_test_known_to_pass_is_not_named(tmp_path):
-    assert _with_results(tmp_path, INLINE, _test(TITLE, "passed"), _test("[AC-1] creates a note", "passed")) == []
-
-
-def test_a_test_whose_message_shows_more_came_back_is_named(tmp_path):
-    assert len(_with_results(tmp_path, INLINE, _test(TITLE, "failed", TOO_MANY), _test("[AC-1] creates a note", "passed"))) == 1
-
-
-def test_a_nonempty_list_where_an_empty_one_was_expected_is_named(tmp_path):
-    message = "- Expected  - 1\n+ Received  + 3\n\n- Array []\n+ Array [\n+   \"x\",\n+ ]\n"
-    assert len(_with_results(tmp_path, EMPTY.replace("starts empty", "lists two"), _test(TITLE, "failed", message), _test("x", "passed"))) == 1
-
-
-@pytest.mark.parametrize("message", [TOO_FEW, STATUS])
-def test_fewer_records_or_a_failure_before_the_count_are_the_product_s(tmp_path, message):
-    assert _with_results(tmp_path, INLINE, _test(TITLE, "failed", message), _test("[AC-1] creates a note", "passed")) == []
+    assert len(suite.tests_that_count_a_list_other_tests_write_to(root, _ran(*tests))) == named
 
 
 def test_a_locked_suite_with_nothing_passing_still_needs_the_proof(tmp_path):
     root = _suite(tmp_path, {"a.spec.js": WRITER, "b.spec.js": INLINE})
     suite.lock(root)
     assert suite.tests_that_count_a_list_other_tests_write_to(root, _ran(_test(TITLE, "failed", STATUS))) == []
-
-
-def test_before_any_product_answers_the_shape_alone_is_named_to_the_writer(tmp_path):
-    assert len(_with_results(tmp_path, INLINE, _test(TITLE, "failed", "ECONNREFUSED"))) == 1
-
-
-def test_a_test_not_in_the_report_is_not_named(tmp_path):
-    assert _with_results(tmp_path, INLINE, _test("something else", "failed", TOO_MANY)) == []
 
 
 # Measured on one Measure run: a test made two notes and asserted `list[0].id` was its first; earlier tests' notes came

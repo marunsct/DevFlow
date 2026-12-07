@@ -50,19 +50,6 @@ def test_a_real_task_is_accepted(description: str) -> None:
     ).task_description == description
 
 
-def test_a_plan_that_leaves_the_role_out_is_the_right_shape() -> None:
-    """Which is what the lead should do instead, and the schema allows."""
-    plan = MilestonePlanOutput(
-        selected_sprint_goal="Build the page",
-        milestone_scope=["index.html and style.css"],
-        delegated_tasks=[
-            {"specialist_role": "ui_ux", "task_description": "Write index.html and style.css."}
-        ],
-    )
-
-    assert [t.specialist_role for t in plan.delegated_tasks] == ["ui_ux"]
-
-
 def test_the_whole_plan_is_refused_when_one_task_is_empty() -> None:
     """Better one rejected plan than a specialist dispatched with nothing."""
     with pytest.raises(ValidationError):

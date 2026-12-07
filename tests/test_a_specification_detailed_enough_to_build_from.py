@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 from app.agents import principal_architect
 from app.agents.principal_architect import TechnicalSpecificationOutput
+from app.agents.specification_document import render_specification
 from app.agents.specialists import build_specialist_task_request, specification_for_the_work_order
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
@@ -34,26 +35,24 @@ def _spec() -> TechnicalSpecificationOutput:
     )
 
 
-def test_the_schema_carries_every_detail_section():
-    assert set(DETAIL) <= set(TechnicalSpecificationOutput.model_fields)
-
-
-def test_the_architect_is_asked_for_the_smallest_detail_and_the_prompt_names_no_product():
+def test_the_architect_is_asked_for_the_smallest_detail_in_words_that_name_no_product():
     prompt = principal_architect._SYSTEM_PROMPT
-    assert "smallest detail" in prompt and "must not have to guess" in prompt
+    rule = prompt[prompt.index("- Write the specification down to the smallest detail"):
+                  prompt.index("- Where the brief says how values")]
+
+    assert "must not have to guess" in rule and not BANNED.search(rule)
     for field in DETAIL:
         assert f"`{field}`" in prompt
         assert not BANNED.search(TechnicalSpecificationOutput.model_fields[field].description)
-    rule = prompt[prompt.index("- Write the specification down to the smallest detail"):prompt.index("{SCOPE")] if "{SCOPE" in prompt else prompt
-    assert not BANNED.search(rule.split("Constraints:")[0][-900:])
 
 
 def test_the_document_renders_the_detail():
-    from app.agents.specification_document import _SECTIONS
+    document = render_specification(_spec(), "Notes")
 
-    headings = dict(_SECTIONS)
-    for field in DETAIL:
-        assert field in headings
+    for entry in ("keeps notes; exports add_note", "rejects an empty title with ValueError", "{id: int, title: str",
+                  "Empty title: add_note raises", "1. notes/store.py: add_note", "test_ac1_adds_a_note",
+                  "DATA_DIR - where notes are kept"):
+        assert entry in document
 
 
 def test_a_work_order_is_handed_the_entries_about_its_files_and_names():

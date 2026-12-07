@@ -68,39 +68,24 @@ def _plan(coverage: list[str], sprints: int = 2) -> SprintPlanOutput:
     )
 
 
-class TestTheAccounting:
-    def test_a_plan_that_never_considered_them_misses_all(self) -> None:
-        """One run's own plan: no coverage at all."""
-        assert unaccounted_success_measures(_plan([]), MEASURES) == [1, 2, 3, 4, 5]
+REST = ["2: Sprint 1", "3: Sprint 2", "4: Sprint 2", "5: every sprint"]
 
-    def test_a_complete_plan_misses_none(self) -> None:
-        coverage = ["1: Sprint 1", "2: Sprint 1", "3: Sprint 2", "4: Sprint 2", "5: every sprint"]
 
-        assert unaccounted_success_measures(_plan(coverage), MEASURES) == []
+@pytest.mark.parametrize(("coverage", "measures", "unaccounted"), [
+    ([], MEASURES, [1, 2, 3, 4, 5]),  # one run's own plan: no coverage at all
+    (["1: Sprint 1", *REST], MEASURES, []),
+    (REST, MEASURES, [1]),
+    (["1: Sprint 7", *REST], MEASURES, [1]),  # a sprint that does not exist is not an assignment
+    (["1: later", *REST], MEASURES, [1]),  # exactly the dropped requirement, written down
+    ([], [], []),  # an intake without measures asks for nothing
+], ids=["no-coverage", "complete", "one-left-out", "no-such-sprint", "no-sprint-named", "no-measures"])
+def test_the_measures_no_line_assigns_to_a_sprint_are_named(coverage, measures, unaccounted) -> None:
+    assert unaccounted_success_measures(_plan(coverage), measures) == unaccounted
 
-    def test_the_one_it_left_out_is_named(self) -> None:
-        coverage = ["2: Sprint 1", "3: Sprint 2", "4: Sprint 2", "5: all sprints"]
 
-        assert unaccounted_success_measures(_plan(coverage), MEASURES) == [1]
-
-    def test_a_sprint_that_does_not_exist_is_not_an_assignment(self) -> None:
-        coverage = ["1: Sprint 7", "2: Sprint 1", "3: Sprint 2", "4: Sprint 2", "5: every sprint"]
-
-        assert unaccounted_success_measures(_plan(coverage, sprints=2), MEASURES) == [1]
-
-    def test_a_line_with_no_sprint_in_it_is_not_an_assignment(self) -> None:
-        """'1: later' is exactly the dropped requirement, written down."""
-        coverage = ["1: later", "2: Sprint 1", "3: Sprint 2", "4: Sprint 2", "5: every sprint"]
-
-        assert unaccounted_success_measures(_plan(coverage), MEASURES) == [1]
-
-    @pytest.mark.parametrize("line", ["1: Sprint 1", "1. sprint 1", "1) Sprint #1 - editing", "1 - Sprints 1 and 2"])
-    def test_the_ways_a_model_writes_the_line(self, line: str) -> None:
-        assert 1 not in unaccounted_success_measures(_plan([line]), MEASURES)
-
-    def test_no_measures_asks_for_nothing(self) -> None:
-        """Every existing fixture and any intake without measures is unaffected."""
-        assert unaccounted_success_measures(_plan([]), []) == []
+@pytest.mark.parametrize("line", ["1: Sprint 1", "1. sprint 1", "1) Sprint #1 - editing", "1 - Sprints 1 and 2"])
+def test_the_ways_a_model_writes_the_line(line: str) -> None:
+    assert 1 not in unaccounted_success_measures(_plan([line]), MEASURES)
 
 
 #: One run's Sprint 1, which its coverage line said delivered measure 1.
@@ -127,30 +112,16 @@ class TestWhatTheSprintsDeliver:
         assert unaccounted_success_measures(plan, MEASURES) == []
         assert capabilities_the_plan_never_names(plan, MEASURES) == {1: ["edit"]}
 
-    def test_a_deferral_does_not_deliver_it(self) -> None:
-        sprint = A_SPRINT_THAT_CLAIMS_EDIT.model_copy(update={"out_of_scope": ["Editing tasks (later)"]})
+    @pytest.mark.parametrize(("change", "plan_fields", "edit_named"), [
+        ({"out_of_scope": ["Editing tasks (later)"]}, {}, False),  # a deferral does not deliver it
+        ({}, {"open_questions": ["Should tasks be editable?"]}, False),  # nor does an open question
+        ({"in_scope": [*A_SPRINT_THAT_CLAIMS_EDIT.in_scope, "editTask(id, fields) pure function"]}, {}, True),
+        ({"in_scope": [*A_SPRINT_THAT_CLAIMS_EDIT.in_scope, "Show a credit line in the footer"]}, {}, False),
+    ], ids=["deferred", "open-question", "camel-case-function", "credit-is-not-edit"])
+    def test_only_a_sprint_s_own_scope_names_it(self, change, plan_fields, edit_named) -> None:
+        plan = SprintPlanOutput(sprints=[A_SPRINT_THAT_CLAIMS_EDIT.model_copy(update=change)], **plan_fields)
 
-        assert capabilities_the_plan_never_names(SprintPlanOutput(sprints=[sprint]), MEASURES) == {1: ["edit"]}
-
-    def test_an_open_question_does_not_deliver_it(self) -> None:
-        plan = SprintPlanOutput(sprints=[A_SPRINT_THAT_CLAIMS_EDIT], open_questions=["Should tasks be editable?"])
-
-        assert 1 in capabilities_the_plan_never_names(plan, MEASURES)
-
-    def test_a_camel_case_function_names_it(self) -> None:
-        sprint = A_SPRINT_THAT_CLAIMS_EDIT.model_copy(
-            update={"in_scope": [*A_SPRINT_THAT_CLAIMS_EDIT.in_scope, "editTask(id, fields) pure function"]}
-        )
-
-        assert 1 not in capabilities_the_plan_never_names(SprintPlanOutput(sprints=[sprint]), MEASURES)
-
-    def test_a_word_that_merely_contains_it_does_not(self) -> None:
-        """'credit' is not 'edit'."""
-        sprint = A_SPRINT_THAT_CLAIMS_EDIT.model_copy(
-            update={"in_scope": [*A_SPRINT_THAT_CLAIMS_EDIT.in_scope, "Show a credit line in the footer"]}
-        )
-
-        assert capabilities_the_plan_never_names(SprintPlanOutput(sprints=[sprint]), MEASURES) == {1: ["edit"]}
+        assert (1 not in capabilities_the_plan_never_names(plan, MEASURES)) is edit_named
 
     def test_an_or_list_needs_only_one(self) -> None:
         """'localStorage or JSON file' is satisfied by localStorage alone."""
@@ -186,14 +157,6 @@ class TestTheRequest:
 
         assert "1. Users can add, edit, and delete tasks through the UI" in body
         assert "success_measure_coverage" in body
-
-    def test_a_re_plan_names_what_the_last_one_missed(self) -> None:
-        body = build_sprint_planning_request("spec", "/w", success_measures=MEASURES, gaps=[1])["messages"][0][
-            "content"
-        ]
-
-        assert "LEFT THESE UNASSIGNED" in body
-        assert "1. Users can add, edit, and delete tasks through the UI" in body.split("LEFT THESE UNASSIGNED")[1]
 
     def test_without_measures_the_request_is_as_it_was(self) -> None:
         body = build_sprint_planning_request("spec", "/w")["messages"][0]["content"]
@@ -260,6 +223,7 @@ class TestTheWorkflow:
         assert "LEFT THESE UNASSIGNED" in second
         assert "Users can add, edit, and delete tasks" in second.split("LEFT THESE UNASSIGNED")[1]
         assert state["stage"] == "complete", state.get("error")
+        assert state["sprint_plan"].success_measure_coverage == COMPLETE, "the accepted plan is the one recorded"
 
     def test_a_complete_plan_is_not_asked_for_again(self, agents: ScriptedAgents, tmp_path: Any) -> None:
         _script(agents, _one_sprint(COMPLETE))
@@ -329,10 +293,3 @@ class TestTheWorkflow:
         second = agents.last_request_text("scrum_master").split("LEFT THESE UNASSIGNED")[1]
         assert "no sprint delivers: edit" in second
         assert state["stage"] == "complete", state.get("error")
-
-    def test_the_accepted_plan_is_the_one_recorded(self, agents: ScriptedAgents, tmp_path: Any) -> None:
-        _script(agents, _one_sprint(COMPLETE[1:]), _one_sprint(COMPLETE))
-
-        state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-recorded")
-
-        assert state["sprint_plan"].success_measure_coverage == COMPLETE

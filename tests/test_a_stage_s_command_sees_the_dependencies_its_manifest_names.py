@@ -70,15 +70,15 @@ def _a_rust_service(root: Path) -> None:
     contract.installed(root)  # as the scaffold left it
 
 
-def _a_stage_runs(monkeypatch, root: Path, docker: _Docker, command: list[str]) -> dict:
+def _a_stage_runs(monkeypatch, root: Path, docker: _Docker, command: list[str], **how) -> dict:
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/docker" if name == "docker" else None)
     monkeypatch.setattr("subprocess.run", docker)
     monkeypatch.setattr(sandbox, "validate_command", lambda argv, *_a, **_k: [str(part) for part in argv])
     environment = {"ALLOW_COMMAND_EXECUTION": "true", "SANDBOX_EXECUTION_MODE": "container",
                    "PACKAGE_LOOKUP_ENABLED": "false"}
+    how = how or {"role_name": "testing_specialist", "working_directory": "notes-api"}
     with mock.patch.dict(os.environ, environment):
-        return sandbox.SandboxExecutor.execute(command, repo_root=str(root), role_name="testing_specialist",
-                                               working_directory="notes-api")
+        return sandbox.SandboxExecutor.execute(command, repo_root=str(root), **how)
 
 
 def _drafting_adds_a_crate(root: Path) -> None:
@@ -139,7 +139,6 @@ def test_an_install_that_failed_is_said_to_the_command_that_could_not_reach_the_
     for result in (first, second):
         assert "failed to select a version for the requirement `rusqlite" in result["note"]
         assert result["note"].count("This command had no network") == 1
-        assert "no network" in result["note"]
         assert "cannot change that" in result["note"]
         assert not BANNED.search(result["note"])
 
@@ -160,12 +159,8 @@ def test_an_install_sent_as_a_build_is_given_the_network(monkeypatch, tmp_path):
     """Measured on a stored run: `npm install` sent with the build category ran without a network and failed reaching
     the npm registry."""
     docker = _Docker()
-    monkeypatch.setattr(sandbox, "validate_command", lambda argv, *_a, **_k: [str(part) for part in argv])
-    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/docker" if name == "docker" else None)
-    monkeypatch.setattr("subprocess.run", docker)
-    with mock.patch.dict(os.environ, {"ALLOW_COMMAND_EXECUTION": "true", "SANDBOX_EXECUTION_MODE": "container",
-                                      "PACKAGE_LOOKUP_ENABLED": "false"}):
-        sandbox.SandboxExecutor.execute(["npm", "install"], repo_root=str(tmp_path), category="build")
+
+    _a_stage_runs(monkeypatch, tmp_path, docker, ["npm", "install"], category="build")
 
     assert docker.runs == [("bridge", ["npm", "install"])]
 

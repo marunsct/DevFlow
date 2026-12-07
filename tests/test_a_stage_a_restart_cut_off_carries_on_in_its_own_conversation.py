@@ -37,12 +37,12 @@ class _Agent:
         return {"messages": [], "structured_response": "answer"}
 
 
-def _visit(root, agent):
+def _visit(root, agent, stage="principal_architect", asked="write", **state):
     return _run_gated_agent(
-        {"stage": "principal_architect", "repository": SimpleNamespace(root_path=str(root))},
+        {"stage": stage, "repository": SimpleNamespace(root_path=str(root)), **state},
         {"configurable": {"thread_id": "outer"}},
-        stage_name="principal_architect", agent=agent, initial_request={"messages": [{"role": "user", "content": "write"}]},
-        output_key="out", next_stage="architecture_review",
+        stage_name=stage, agent=agent, initial_request={"messages": [{"role": "user", "content": asked}]},
+        output_key="out", next_stage="next",
     )
 
 
@@ -66,10 +66,14 @@ def test_a_visit_a_stopped_worker_cut_off_carries_on_from_its_last_step(tmp_path
     assert abandoned_threads._read(tmp_path) == {}
 
 
-def test_a_note_for_a_conversation_that_had_finished_starts_the_visit_fresh(tmp_path):
-    """A note left behind for a finished conversation would hand a later visit the old answer."""
+@pytest.mark.parametrize("saved, pending", [
+    # A note left behind for a finished conversation would hand a later visit the old answer.
+    ("outer:principal_architect:cut", ()),
+    (None, ("tools",)),
+], ids=["the conversation had finished", "no saved steps"])
+def test_a_note_with_nothing_to_carry_on_starts_the_visit_fresh(tmp_path, saved, pending):
     _cut_off_by_another_process(tmp_path, "principal_architect", "outer:principal_architect:cut")
-    agent = _Agent(saved="outer:principal_architect:cut", pending=())
+    agent = _Agent(saved=saved, pending=pending)
 
     update = _visit(tmp_path, agent)
 
@@ -77,26 +81,12 @@ def test_a_note_for_a_conversation_that_had_finished_starts_the_visit_fresh(tmp_
     assert update["out"] == "answer"
 
 
-def test_a_note_with_no_saved_steps_starts_fresh(tmp_path):
-    _cut_off_by_another_process(tmp_path, "principal_architect", "outer:principal_architect:empty")
-    agent = _Agent(saved=None)
-
-    _visit(tmp_path, agent)
-
-    assert agent.calls[0][0] is not None and agent.calls[0][1] != "outer:principal_architect:empty"
-
-
 def test_a_note_this_process_left_is_a_new_attempt_not_a_cut_off(tmp_path):
     """A plan sent back in the same process found its note and carried on the old conversation."""
     abandoned_threads.remember(tmp_path, "outer", "technical_lead", "outer:technical_lead:old")
     agent = _Agent(saved="outer:technical_lead:old")
 
-    _run_gated_agent(
-        {"stage": "technical_lead", "repository": SimpleNamespace(root_path=str(tmp_path))},
-        {"configurable": {"thread_id": "outer"}},
-        stage_name="technical_lead", agent=agent, initial_request={"messages": [{"role": "user", "content": "plan"}]},
-        output_key="out", next_stage="next",
-    )
+    _visit(tmp_path, agent, stage="technical_lead", asked="plan")
 
     assert agent.calls[0][0] is not None and agent.calls[0][1] != "outer:technical_lead:old"
 
@@ -107,14 +97,8 @@ def test_a_decision_with_no_gate_waiting_for_it_starts_the_stage_with_its_reques
     holding only the project memory - never the request built for it."""
     agent = _Agent()
 
-    update = _run_gated_agent(
-        {"stage": "architecture_review", "repository": SimpleNamespace(root_path=str(tmp_path)),
-         "pending_decision": {"type": "approve"}, "pending_inner_thread_id": None},
-        {"configurable": {"thread_id": "outer"}},
-        stage_name="architecture_review", agent=agent,
-        initial_request={"messages": [{"role": "user", "content": "review this"}]},
-        output_key="out", next_stage="scrum_master",
-    )
+    update = _visit(tmp_path, agent, stage="architecture_review", asked="review this",
+                    pending_decision={"type": "approve"}, pending_inner_thread_id=None)
 
     request, thread = agent.calls[0]
     assert request == {"messages": [{"role": "user", "content": "review this"}]}
@@ -144,14 +128,8 @@ def test_after_a_transient_model_error_the_retry_carries_the_conversation_on(tmp
             return {"messages": [], "structured_response": "answer"}
 
     agent = _Flaky()
-    state = {"stage": "principal_architect", "repository": SimpleNamespace(root_path=str(tmp_path))}
 
-    first = _run_gated_agent(
-        state, {"configurable": {"thread_id": "outer"}},
-        stage_name="principal_architect", agent=agent, initial_request={"messages": [{"role": "user", "content": "write"}]},
-        output_key="out", next_stage="architecture_review",
-    )
-    assert "out" not in first  # handed back for a retry
+    assert "out" not in _visit(tmp_path, agent)  # handed back for a retry
     update = _visit(tmp_path, agent)
 
     (_, thread), (again, same) = agent.calls
@@ -169,14 +147,9 @@ def test_a_transient_error_after_an_approved_tool_call_also_carries_the_conversa
 
     monkeypatch.setattr(workflow, "resume_with_decision", resume)
     agent = _Agent(saved="outer:principal_architect:paused", pending=("model",))
-    state = {"stage": "principal_architect", "repository": SimpleNamespace(root_path=str(tmp_path)),
-             "pending_decision": {"type": "approve"}, "pending_inner_thread_id": "outer:principal_architect:paused"}
 
-    first = _run_gated_agent(
-        state, {"configurable": {"thread_id": "outer"}},
-        stage_name="principal_architect", agent=agent, initial_request={"messages": [{"role": "user", "content": "write"}]},
-        output_key="out", next_stage="architecture_review",
-    )
+    first = _visit(tmp_path, agent, pending_decision={"type": "approve"},
+                   pending_inner_thread_id="outer:principal_architect:paused")
     assert "out" not in first
     _visit(tmp_path, agent)
 

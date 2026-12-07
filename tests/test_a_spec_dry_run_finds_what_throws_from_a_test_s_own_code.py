@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -105,31 +106,32 @@ def _workspace(tmp_path: Path, body: str) -> Path:
 BROKEN = "test('[AC-1] x', async () => { expect(notDefined).toBe(1); });"
 
 
-def test_the_finding_reaches_the_cannot_pass_list_only_when_on(tmp_path, monkeypatch):
+def _dry_run_findings_that_cannot_pass(root: Path) -> list[str]:
+    nothing_ran = SimpleNamespace(ran=True, report=SimpleNamespace(tests=[]))
+    return [item for item in suite.tests_that_cannot_pass(root, nothing_ran) if "the dry run of the suite" in item]
+
+
+def test_the_finding_reaches_the_cannot_pass_list_when_on(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPEC_DRY_RUN", "on")
+
+    found = _dry_run_findings_that_cannot_pass(_workspace(tmp_path, BROKEN))
+
+    assert len(found) == 1 and "notes/acceptance/a.spec.js" in found[0]
+    assert not re.search(r"\b(task|tasks|to-do|todo|button|click|checkbox)\b", found[0], re.I)
+
+
+@pytest.mark.parametrize("switches, found", [
+    ({"SPEC_DRY_RUN": "off"}, 0),
+    ({"SPEC_DRY_RUN": "on", "SPEC_DRY_RUN_NODE_HONO_NATIVE_API": "off"}, 0),
+    ({"SPEC_DRY_RUN": "off", "SPEC_DRY_RUN_NODE_HONO_NATIVE_API": "on"}, 1),
+], ids=["off", "on, the pack set apart", "off, the pack set apart on"])
+def test_the_switch_and_a_pack_set_apart_from_it_decide(tmp_path, monkeypatch, switches, found):
     root = _workspace(tmp_path, BROKEN)
-    monkeypatch.setenv("SPEC_DRY_RUN", "off")
-    assert spec_dry_run.findings(root) == []
-    monkeypatch.setenv("SPEC_DRY_RUN", "on")
-    found = spec_dry_run.findings(root)
-    assert len(found) == 1 and "the dry run of the suite" in found[0] and "notes/acceptance/a.spec.js" in found[0]
-    source = Path(suite.__file__).read_text()
-    assert "spec_dry_run.findings(repo_root)" in source[source.index("def tests_that_cannot_pass"):]
+    monkeypatch.delenv("SPEC_DRY_RUN_NODE_HONO_NATIVE_API", raising=False)
+    for name, value in switches.items():
+        monkeypatch.setenv(name, value)
 
-
-def test_one_pack_can_be_set_apart_from_the_switch(tmp_path, monkeypatch):
-    root = _workspace(tmp_path, BROKEN)
-    monkeypatch.setenv("SPEC_DRY_RUN", "on")
-    monkeypatch.setenv("SPEC_DRY_RUN_NODE_HONO_NATIVE_API", "off")
-    assert spec_dry_run.findings(root) == []
-    monkeypatch.setenv("SPEC_DRY_RUN", "off")
-    monkeypatch.setenv("SPEC_DRY_RUN_NODE_HONO_NATIVE_API", "on")
-    assert len(spec_dry_run.findings(root)) == 1
-
-
-def test_the_finding_s_words_keep_to_the_rule(tmp_path, monkeypatch):
-    monkeypatch.setenv("SPEC_DRY_RUN", "on")
-    text = spec_dry_run.findings(_workspace(tmp_path, BROKEN))[0]
-    assert not re.search(r"\b(task|tasks|to-do|todo|button|click|checkbox)\b", text, re.I)
+    assert len(spec_dry_run.findings(root)) == found
 
 
 SHADOWED = ("import path from 'node:path';\n"

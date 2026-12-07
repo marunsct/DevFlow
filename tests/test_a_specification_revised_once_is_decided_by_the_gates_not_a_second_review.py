@@ -52,16 +52,6 @@ def test_the_gate_finds_opposite_statements_anywhere_in_the_specification_once_e
     assert one_design_review.contradictions(asked) == []
 
 
-def test_on_after_one_revision_a_clean_specification_is_approved_without_a_review(monkeypatch, tmp_path):
-    monkeypatch.setenv("ONE_DESIGN_REVIEW", "on")
-    monkeypatch.setattr(workflow, "_record_document", lambda *a, **k: None)
-    monkeypatch.setattr(workflow, "_review_enabled", lambda state, point: False)
-    state = _state(tmp_path, _specification())
-    decided = workflow._decided_after_one_revision(state, "A notes service with tags.")
-    assert decided["stage"] == "scaffold" and decided["architecture_review"].status == "approved"
-    assert one_design_review.SAID in decided["decisions"][-1]["rationale"]
-
-
 def test_on_after_one_revision_open_points_go_to_the_design_escalation(monkeypatch, tmp_path):
     monkeypatch.setenv("ONE_DESIGN_REVIEW", "on")
     decided = workflow._decided_after_one_revision(_state(tmp_path, CONTRADICTORY), "A notes service.")
@@ -92,6 +82,7 @@ def test_the_node_decides_a_revised_specification_without_asking_the_reviewer(mo
                  "app.graph.workflow._review_enabled": lambda state, point: False})
 
     assert update["stage"] == "scaffold" and update["architecture_review"].status == "approved"
+    assert one_design_review.SAID in update["decisions"][-1]["rationale"]
     assert asked == []
 
 

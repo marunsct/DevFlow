@@ -51,6 +51,13 @@ def _scaffolded(tmp_path: Path) -> Path:
     return acceptance
 
 
+def _a_suite(tmp_path: Path, *lines: str) -> Path:
+    """A scaffolded suite of one test, `[AC-1] keeps`, made of `lines`."""
+    (_scaffolded(tmp_path) / "notes.spec.js").write_text(
+        "test('[AC-1] keeps', async ({ page }) => {\n" + "".join(f"  {line}\n" for line in lines) + "});\n")
+    return tmp_path
+
+
 class TestTheNamesABriefGives:
     def test_each_quoted_name_of_a_control_in_order(self) -> None:
         assert controls_the_brief_names(BRIEF) == [
@@ -120,12 +127,7 @@ class TestALocatorThatPicksOne:
         "await page.getByRole('listitem').filter({ hasText: 'x' }).first().click();",
     ])
     def test_is_named(self, tmp_path, line) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            f"test('[AC-1] keeps', async ({{ page }}) => {{\n  {line}\n}});\n"
-        )
-
-        [problem] = suite.locators_that_pick_one(tmp_path)
+        [problem] = suite.locators_that_pick_one(_a_suite(tmp_path, line))
 
         assert "line(s) 2" in problem
 
@@ -136,57 +138,45 @@ class TestALocatorThatPicksOne:
         "await expect(page.getByRole('listitem').nth(0)).toContainText('x');",
     ])
     def test_a_strict_one_is_not(self, tmp_path, line) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            f"test('[AC-1] keeps', async ({{ page }}) => {{\n  {line}\n}});\n"
-        )
-
-        assert suite.locators_that_pick_one(tmp_path) == []
+        assert suite.locators_that_pick_one(_a_suite(tmp_path, line)) == []
 
     def test_one_problem_per_file_with_every_line(self, tmp_path) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            "test('[AC-1] keeps', async ({ page }) => {\n"
-            "  await page.fill('#name', 'x');\n"
-            "  await page.getByLabel('Body', { exact: true }).fill('y');\n"
-            "  await page.click('text=Keep');\n"
-            "});\n"
-        )
-
-        [problem] = suite.locators_that_pick_one(tmp_path)
+        [problem] = suite.locators_that_pick_one(_a_suite(
+            tmp_path, "await page.fill('#name', 'x');", "await page.getByLabel('Body', { exact: true }).fill('y');",
+            "await page.click('text=Keep');"))
 
         assert "line(s) 2, 4" in problem
 
 
-class TestACssSelectorOnAControl:
-    @pytest.mark.parametrize("selector", [
-        "input[type=\"checkbox\"].done",
-        "#list li",
-        "li.pinned",
-        "[aria-label=\"Name\"]",
-        "[data-filter=\"all\"]",
+class TestAControlFoundByWhatNobodySees:
+    """Measured on one run: the brief showed each record's title as a link to its URL; the page linked the URL and
+    showed the title as plain text, and the locked suite passed with `listItem.locator('a')` - any link at all - while
+    the benchmark's hidden test, finding the link by the title, failed. Six of 79 stored suites found a link so."""
+
+    @pytest.mark.parametrize("line", [
+        *(f"await page.locator('{selector}').waitFor();" for selector in [
+            "input[type=\"checkbox\"].done", "#list li", "li.pinned", "[aria-label=\"Name\"]", "[data-filter=\"all\"]"]),
+        "const link = listItem.locator('a');",
+        "await expect(item.locator(\"a\")).toHaveAttribute('href', 'https://x.test');",
+        "await page.locator('button').click();",
+        "await page.locator(`input`).fill('x');",
+        "await row.locator('a[href]').click();",
     ])
-    def test_is_something_nobody_sees(self, tmp_path, selector) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            f"test('[AC-1] keeps', async ({{ page }}) => {{\n  await page.locator('{selector}').waitFor();\n}});\n"
-        )
+    def test_a_css_selector_or_a_bare_tag_on_a_control_is_named(self, tmp_path, line) -> None:
+        [problem] = suite.locators_nobody_sees(_a_suite(tmp_path, line))
 
-        assert len(suite.locators_nobody_sees(tmp_path)) == 1
+        assert "line(s) 2" in problem
 
-    @pytest.mark.parametrize("selector", [
-        "meta[name=\"viewport\"]",
-        "role=listitem",
-        "text=Mr. Smith",
-        "ul",
+    @pytest.mark.parametrize("line", [
+        *(f"await page.locator('{selector}').waitFor();" for selector in [
+            "meta[name=\"viewport\"]", "role=listitem", "text=Mr. Smith", "ul"]),
+        "await expect(item.getByRole('link', { name: 'Docs', exact: true })).toHaveAttribute('href', 'x');",
+        "await page.locator('li', { hasText: 'x' }).count();",
+        "await page.locator('body').press('Enter');",
+        "await page.locator('a, b').count();",
     ])
-    def test_the_head_an_engine_or_a_bare_element_is_not(self, tmp_path, selector) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            f"test('[AC-1] keeps', async ({{ page }}) => {{\n  await page.locator('{selector}').waitFor();\n}});\n"
-        )
-
-        assert suite.locators_nobody_sees(tmp_path) == []
+    def test_the_head_an_engine_a_bare_element_or_a_lookup_by_name_is_not(self, tmp_path, line) -> None:
+        assert suite.locators_nobody_sees(_a_suite(tmp_path, line)) == []
 
 
 def test_the_review_sends_a_suite_that_misses_them_back_to_qa(tmp_path, monkeypatch) -> None:
@@ -430,40 +420,3 @@ class TestARoleLookupOfANamedControlIsExact:
             "  await page.getByRole('button', { name: 'Pinned only', exact: true }).click();\n"
             "});\n")
         assert suite.controls_never_found_by_name(tmp_path, BRIEF) == []
-
-
-class TestAControlFoundByItsTagAlone:
-    """Measured on one run: the brief showed each record's title as a link to its URL; the page linked the URL and
-    showed the title as plain text, and the locked suite passed with `listItem.locator('a')` - any link at all - while
-    the benchmark's hidden test, finding the link by the title, failed. Six of 79 stored suites found a link so."""
-
-    @pytest.mark.parametrize("line", [
-        "const link = listItem.locator('a');",
-        "await expect(item.locator(\"a\")).toHaveAttribute('href', 'https://x.test');",
-        "await page.locator('button').click();",
-        "await page.locator(`input`).fill('x');",
-        "await row.locator('a[href]').click();",
-    ])
-    def test_is_named(self, tmp_path, line) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            f"test('[AC-1] keeps', async ({{ page }}) => {{\n  {line}\n}});\n"
-        )
-
-        [problem] = suite.locators_nobody_sees(tmp_path)
-
-        assert "line(s) 2" in problem
-
-    @pytest.mark.parametrize("line", [
-        "await expect(item.getByRole('link', { name: 'Docs', exact: true })).toHaveAttribute('href', 'x');",
-        "await page.locator('li', { hasText: 'x' }).count();",
-        "await page.locator('body').press('Enter');",
-        "await page.locator('a, b').count();",
-    ])
-    def test_a_lookup_by_name_or_of_no_control_is_not(self, tmp_path, line) -> None:
-        acceptance = _scaffolded(tmp_path)
-        (acceptance / "notes.spec.js").write_text(
-            f"test('[AC-1] keeps', async ({{ page }}) => {{\n  {line}\n}});\n"
-        )
-
-        assert suite.locators_nobody_sees(tmp_path) == []

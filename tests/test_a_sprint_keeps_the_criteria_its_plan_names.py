@@ -9,6 +9,8 @@ is out of its scope - over sprint 2, whose goal was editing.
 
 from __future__ import annotations
 
+import pytest
+
 from app.agents.scrum_master import SprintDefinition, SprintPlanOutput, with_every_criterion_assigned
 
 IDS = ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5"]
@@ -41,10 +43,19 @@ def _the_run_s_plan(named: bool) -> SprintPlanOutput:
     ])
 
 
-def test_the_ids_a_sprint_lists_under_its_acceptance_criteria_are_its_own() -> None:
-    plan, notes = with_every_criterion_assigned(_the_run_s_plan(named=True), IDS, TEXTS)
+@pytest.mark.parametrize("listed", [
+    (["AC-1"], ["AC-2", "AC-3", "AC-4"], ["AC-5"]),
+    # The next run's planner listed sprint 3's criterion as "3", not "AC-3".
+    (["1"], ["2", "3", "4"], ["5"]),
+], ids=["ids", "bare numbers"])
+def test_the_criteria_a_sprint_lists_under_its_acceptance_criteria_are_its_own(listed) -> None:
+    plan = _the_run_s_plan(named=True)
+    for sprint, named in zip(plan.sprints, listed):
+        sprint.acceptance_criteria = named
 
-    assert [s.criteria for s in plan.sprints] == [["AC-1"], ["AC-2", "AC-3", "AC-4"], ["AC-5"]]
+    assigned, notes = with_every_criterion_assigned(plan, IDS, TEXTS)
+
+    assert [s.criteria for s in assigned.sprints] == [["AC-1"], ["AC-2", "AC-3", "AC-4"], ["AC-5"]]
     assert not any("by what each sprint says it builds" in note for note in notes)
 
 
@@ -63,18 +74,6 @@ def test_criteria_named_in_criteria_still_win() -> None:
 
     assert assigned.sprints[0].criteria == ["AC-1", "AC-2"]
     assert assigned.sprints[1].criteria == ["AC-3", "AC-4"]
-
-
-def test_a_bare_number_under_acceptance_criteria_is_the_criterion_it_numbers() -> None:
-    """The next run's planner listed sprint 3's criterion as "3", not "AC-3"."""
-    plan = _the_run_s_plan(named=True)
-    for sprint, numbers in zip(plan.sprints, (["1"], ["2", "3", "4"], ["5"])):
-        sprint.acceptance_criteria = numbers
-
-    assigned, notes = with_every_criterion_assigned(plan, IDS, TEXTS)
-
-    assert [s.criteria for s in assigned.sprints] == [["AC-1"], ["AC-2", "AC-3", "AC-4"], ["AC-5"]]
-    assert not any("by what each sprint says it builds" in note for note in notes)
 
 
 def test_prose_under_acceptance_criteria_names_nothing() -> None:

@@ -186,20 +186,13 @@ def test_the_request_names_the_files_held_now(tmp_path):
     assert f"`{C}`, `{D}`" in closing and f"`{A}`" not in closing and f"`{B}`" not in closing
 
 
-def test_a_later_sprint_s_tests_are_not_chosen(tmp_path, monkeypatch):
-    from app.acceptance import sprint_scope
-
+@pytest.mark.parametrize("excluded, by", [
+    ("app.acceptance.sprint_scope.later_sprints_files", lambda root: {C: ["AC-9"]}),
+    ("app.agents.project_memory.kept_by_the_harness", lambda root: (C,)),
+], ids=["a later sprint's tests", "a file the harness keeps"])
+def test_a_file_the_stage_may_not_work_on_is_not_chosen(tmp_path, monkeypatch, excluded, by):
     _a_product_past_its_room(tmp_path)
-    monkeypatch.setattr(sprint_scope, "later_sprints_files", lambda root: {C: ["AC-9"]})
-
-    _, _, after = _a_reading_visit(tmp_path, tmp_path, [C, D, C])
-
-    assert f"=== {C} (numbered" not in after and f"=== {D} (numbered lines) ===" in after
-
-
-def test_a_file_the_harness_keeps_is_not_chosen(tmp_path, monkeypatch):
-    _a_product_past_its_room(tmp_path)
-    monkeypatch.setattr(project_memory, "kept_by_the_harness", lambda root: (C,))
+    monkeypatch.setattr(excluded, by)
 
     _, _, after = _a_reading_visit(tmp_path, tmp_path, [C, D, C])
 

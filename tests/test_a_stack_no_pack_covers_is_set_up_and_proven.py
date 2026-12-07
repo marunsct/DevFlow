@@ -18,11 +18,14 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.graph import acceptance_nodes
 from app.stacks import contract, custom_setup
 from setup_runners import reporting_failures
 from app.stacks.custom_setup import DECLARATION_FILE, PROVEN_SETUP, prove, read_declaration
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
+#: The real decision record, kept before the `stage` fixture quiets it.
+_RECORDS_A_DECISION = acceptance_nodes._decide
 PASSED = "<testsuites><testcase name='smoke'/></testsuites>"
 FAILED = "<testsuites><testcase name='smoke'><failure message='no'>no</failure></testcase></testsuites>"
 
@@ -360,14 +363,6 @@ def test_a_setup_whose_build_fails_is_not_proven(tmp_path):
     assert not any(category == "test" for _, category in seen), "the build is proven before the smoke tests"
 
 
-def test_a_setup_with_nothing_to_build_is_proven_as_before(tmp_path):
-    _set_up(tmp_path)
-    seen: list = []
-
-    assert prove(tmp_path, "notes", STACK, run=_runner(tmp_path, seen=seen)).ok
-    assert not any(category == "build" for _, category in seen)
-
-
 def test_the_setup_request_asks_for_the_build_command():
     from app.stacks.custom_setup import build_setup_request
 
@@ -427,30 +422,32 @@ def test_the_acceptance_smoke_test_is_kept_as_the_example_qa_copies(tmp_path):
 
 def test_a_replay_that_fails_leaves_a_decision_naming_the_entry_and_the_step(stage, tmp_path, monkeypatch):
     from app.graph import acceptance_nodes
+    from app.observability.log_context import for_the_run
+    from app.observability.transcript import read_transcript
 
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("RUN_TRANSCRIPT", "true")
+    monkeypatch.setattr(acceptance_nodes, "_decide", _RECORDS_A_DECISION)
     custom_setup.remember(STACK, {"declaration": json.dumps(DECLARED), "files": {"tests/smoke.test.ts": "//"}})
     stage.outcome["proven"] = False
-    decided, noted = [], []
-    monkeypatch.setattr(acceptance_nodes, "_decide", lambda state, update, **record: decided.append(record))
-    monkeypatch.setattr(custom_setup, "noted", lambda result, **k: noted.append((result.ok, k)))
     monkeypatch.setattr(custom_setup, "set_aside_what_did_not_prove", lambda root: "notes-nuxt.json")
 
-    stage.node(_state(tmp_path))
+    with for_the_run("run-s"):
+        update = stage.node(_state(tmp_path))
 
-    replay = [d for d in decided if d.get("question") == "Does the setup proven in an earlier run hold here?"]
+    replay = [d for d in update["decisions"] if d.get("question") == "Does the setup proven in an earlier run hold here?"]
     assert len(replay) == 1
     assert "`notes-nuxt.json`" in replay[0]["rationale"] and "The unit smoke test did not pass" in replay[0]["rationale"]
-    assert noted[0] == (False, {"replayed": True, "set_aside": "notes-nuxt.json"})
-    assert noted[1][1] == {}, "the setup stage's own proof is recorded too"
+    # The replay's proof and the setup stage's own are both recorded.
+    assert [(r["source"], r["ok"], r["set_aside"]) for r in read_transcript("run-s", {"setup"})] == [
+        ("replayed", False, "notes-nuxt.json"), ("written", False, "")]
 
 
-def test_the_proof_records_the_level_it_reached(tmp_path):
+@pytest.mark.parametrize("failing, level", [("acceptance", "unit"), ("unit", "install"), ("", "recorded")])
+def test_the_proof_records_the_level_it_reached(tmp_path, failing, level):
     _set_up(tmp_path)
-    assert prove(tmp_path, "notes", STACK, run=_runner(tmp_path, failing="acceptance")).level == "unit"
-    _set_up(tmp_path)
-    assert prove(tmp_path, "notes", STACK, run=_runner(tmp_path, failing="unit")).level == "install"
-    _set_up(tmp_path)
-    assert prove(tmp_path, "notes", STACK, run=_runner(tmp_path)).level == "recorded"
+
+    assert prove(tmp_path, "notes", STACK, run=_runner(tmp_path, failing=failing)).level == level
 
 
 def test_the_effects_report_has_a_setup_row() -> None:

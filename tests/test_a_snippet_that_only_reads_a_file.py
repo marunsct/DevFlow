@@ -28,11 +28,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.tools.sandbox import (
-    CommandNotAllowed,
-    _what_that_snippet_was_reading,
-    validate_command,
-)
+from app.tools.sandbox import CommandNotAllowed, _what_that_snippet_was_reading, validate_command
+
+READS_APP = "require('fs').readFileSync('todo-app/app.js','utf8')"
 
 
 @pytest.fixture
@@ -46,178 +44,105 @@ def a_project(tmp_path):
     return tmp_path
 
 
-def _hint(root, *snippet):
-    return _what_that_snippet_was_reading(["node", "-e", *snippet], str(root))
+def _refused(root, snippet: str) -> str:
+    with pytest.raises(CommandNotAllowed) as raised:
+        validate_command(["node", "-e", snippet], "testing_specialist", str(root) if root else None)
+    return str(raised.value)
 
 
-class TestTheSnippetsThatWereRefused:
-    def test_the_package_json_read_that_fired_most(self, a_project):
-        hint = _hint(
-            a_project,
-            "const pkg = JSON.parse(require('fs').readFileSync('todo-app/package.json','utf8')); "
-            "console.log(pkg.scripts)",
-        )
-
-        assert "`todo-app/package.json`" in hint
-
-    def test_a_relative_import_is_found_in_the_project(self, a_project):
-        """`./app.js` is relative to a directory this validator is not told."""
-        hint = _hint(
-            a_project,
-            "import('./app.js').then(m => console.log(Object.keys(m).join(', ')))",
-        )
-
-        assert "`todo-app/app.js`" in hint
-
-    def test_an_absolute_workspace_path_is_found(self, a_project):
-        hint = _hint(
-            a_project,
-            "const css = require('fs').readFileSync('/todo-app/style.css', 'utf8'); console.log(css)",
-        )
-
-        assert "`todo-app/style.css`" in hint
-
-    def test_it_names_the_tool_that_does_it_in_one_call(self, a_project):
-        hint = _hint(a_project, "require('fs').readFileSync('todo-app/app.js','utf8')")
-
-        assert "`read_file`" in hint
-        assert "`grep`" in hint
-
-    def test_it_offers_rather_than_asserts_what_the_snippet_needs(self, a_project):
-        """Some of these require the module and exercise it, which is not reading.
-
-        Replaying the stored refusals, 21 of 36 named a file that is still on
-        disk - and one of them was `const app=require('./app.js'); ... global
-        .localStorage = ...`, which is executing it. A note that told that
-        snippet it was only reading would be wrong about the one thing it is for.
-        """
-        hint = _hint(
-            a_project,
-            "const app = require('./app.js'); global.localStorage = {}; app.init();",
-        )
-
-        assert "names `todo-app/app.js`" in hint
-        assert "If what you need is what is in it" in hint
-
-    def test_it_keeps_the_route_for_a_snippet_that_must_run(self, a_project):
-        hint = _hint(a_project, "require('./app.js').init()")
-
-        assert "If you do need to execute it" in hint
-
-    def test_it_says_there_is_nothing_left_to_delete(self, a_project):
-        """The remedy it replaces ends in a scratch file inside the product."""
-        hint = _hint(a_project, "require('fs').readFileSync('todo-app/app.js','utf8')")
-
-        assert "nothing left to delete" in hint
+def _hint(root, snippet: str) -> str:
+    """What the refusal of `node -e <snippet>` adds after its own advice, or ""."""
+    _, said, hint = _refused(root, snippet).partition(" Before you do:")
+    return said + hint
 
 
-class TestEveryLanguageQuotesAPathTheSameWay:
-    @pytest.mark.parametrize(
-        "argv",
-        [
-            ["python3", "-c", "import json; print(json.load(open('todo-app/package.json')))"],
-            ["ruby", "-e", "puts File.read('todo-app/app.js')"],
-            ["php", "-r", "echo file_get_contents('todo-app/style.css');"],
-            ["perl", "-e", "open(F, '<', 'todo-app/app.js'); print <F>;"],
-            ["node", "--input-type=module", "-e", "import {readFileSync} from 'fs'; readFileSync('todo-app/app.js')"],
-        ],
+@pytest.mark.parametrize("snippet, named", [
+    ("const pkg = JSON.parse(require('fs').readFileSync('todo-app/package.json','utf8')); console.log(pkg.scripts)",
+     "`todo-app/package.json`"),
+    # `./app.js` is relative to a directory this validator is not told.
+    ("import('./app.js').then(m => console.log(Object.keys(m).join(', ')))", "`todo-app/app.js`"),
+    ("const css = require('fs').readFileSync('/todo-app/style.css', 'utf8'); console.log(css)", "`todo-app/style.css`"),
+], ids=["the package.json read that fired most", "a relative import", "an absolute workspace path"])
+def test_the_refusal_names_the_file_the_snippet_reads(a_project, snippet, named):
+    assert named in _hint(a_project, snippet)
+
+
+def test_the_refusal_names_the_tool_that_does_it_in_one_call_and_still_refuses(a_project):
+    """What the snippet can do is why it is refused, whatever this one was for; a snippet that really does need
+    to run still needs to be told how."""
+    refusal = _refused(a_project, READS_APP)
+
+    assert "is not permitted" in refusal
+    assert "Put the code in a file inside the project folder" in refusal
+    assert "`read_file` returns that without running anything" in refusal and "`grep`" in refusal
+    assert "nothing left to delete" in refusal
+
+
+def test_it_offers_rather_than_asserts_what_the_snippet_needs(a_project):
+    """Some of these require the module and exercise it, which is not reading.
+
+    Replaying the stored refusals, 21 of 36 named a file that is still on
+    disk - and one of them was `const app=require('./app.js'); ... global
+    .localStorage = ...`, which is executing it. A note that told that
+    snippet it was only reading would be wrong about the one thing it is for.
+    """
+    hint = _hint(a_project, "const app = require('./app.js'); global.localStorage = {}; app.init();")
+
+    assert "names `todo-app/app.js`" in hint
+    assert "If what you need is what is in it" in hint and "If you do need to execute it" in hint
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["python3", "-c", "import json; print(json.load(open('todo-app/package.json')))"],
+        ["ruby", "-e", "puts File.read('todo-app/app.js')"],
+        ["php", "-r", "echo file_get_contents('todo-app/style.css');"],
+        ["perl", "-e", "open(F, '<', 'todo-app/app.js'); print <F>;"],
+        ["node", "--input-type=module", "-e", "import {readFileSync} from 'fs'; readFileSync('todo-app/app.js')"],
+    ],
+)
+def test_the_file_is_named_whatever_the_runtime(a_project, argv):
+    """Called directly: a runtime the sandbox does not install is refused before the snippet is read."""
+    assert "todo-app/" in _what_that_snippet_was_reading(argv, str(a_project)), argv
+
+
+@pytest.mark.parametrize("snippet", [
+    "console.log(1 + 1)",
+    "require('fs').readFileSync('nowhere/absent.json')",  # not something `read_file` solves
+    *(f"console.log('{literal}')" for literal in ["utf8", "Exports:", ", ", "module", "  ", "1.5", "a.b.c.d.e.f.g"]),
+])
+def test_a_snippet_naming_no_file_there_is_refused_unchanged(a_project, snippet):
+    assert _hint(a_project, snippet) == ""
+
+
+@pytest.mark.parametrize("workspace", [lambda tmp_path: None, lambda tmp_path: tmp_path / "gone"],
+                         ids=["no workspace", "a workspace that does not exist"])
+def test_no_workspace_is_silent(tmp_path, workspace):
+    assert _hint(workspace(tmp_path), "read('a.js')") == ""
+
+
+def test_a_snippet_that_writes_is_still_only_described_by_what_exists(a_project):
+    """This says what is readable; it does not claim the snippet only reads."""
+    hint = _hint(a_project, "require('fs').writeFileSync('todo-app/app.js', 'x')")
+
+    assert "`todo-app/app.js`" in hint
+    assert "this snippet reads" not in hint
+
+
+def test_the_list_is_capped(a_project):
+    """Past a couple, the snippet was doing something this cannot summarise."""
+    hint = _hint(
+        a_project,
+        "['todo-app/package.json','todo-app/app.js','todo-app/style.css']"
+        ".forEach(f => console.log(require('fs').readFileSync(f)))",
     )
-    def test_the_file_is_named_whatever_the_runtime(self, a_project, argv):
-        hint = _what_that_snippet_was_reading(argv, str(a_project))
 
-        assert "todo-app/" in hint, argv
+    assert hint.count("`todo-app/") <= 3
 
 
-class TestSayingNothingWhenItCannotHelp:
-    def test_a_snippet_naming_no_file_is_silent(self, a_project):
-        assert _hint(a_project, "console.log(1 + 1)") == ""
-
-    def test_a_file_that_does_not_exist_is_silent(self, a_project):
-        """A path the workspace does not have is not something `read_file` solves."""
-        assert _hint(a_project, "require('fs').readFileSync('nowhere/absent.json')") == ""
-
-    def test_a_snippet_that_writes_is_still_only_described_by_what_exists(
-        self, a_project
-    ):
-        """This says what is readable; it does not claim the snippet only reads."""
-        hint = _hint(
-            a_project,
-            "require('fs').writeFileSync('todo-app/app.js', 'x')",
-        )
-
-        assert "`todo-app/app.js`" in hint
-        assert "this snippet reads" not in hint
-
-    @pytest.mark.parametrize(
-        "literal", ["utf8", "Exports:", ", ", "module", "  ", "1.5", "a.b.c.d.e.f.g"]
-    )
-    def test_a_literal_that_is_not_a_path_is_ignored(self, a_project, literal):
-        assert _hint(a_project, f"console.log('{literal}')") == ""
-
-    def test_no_workspace_is_silent(self):
-        assert _what_that_snippet_was_reading(["node", "-e", "read('a.js')"], None) == ""
-
-    def test_a_workspace_that_does_not_exist_does_not_raise(self, tmp_path):
-        assert _what_that_snippet_was_reading(
-            ["node", "-e", "read('a.js')"], str(tmp_path / "gone")
-        ) == ""
-
-    def test_the_list_is_capped(self, a_project):
-        """Past a couple, the snippet was doing something this cannot summarise."""
-        hint = _hint(
-            a_project,
-            "['todo-app/package.json','todo-app/app.js','todo-app/style.css']"
-            ".forEach(f => console.log(require('fs').readFileSync(f)))",
-        )
-
-        assert hint.count("`todo-app/") <= 3
-
-
-class TestTheRefusalItself:
-    def test_it_is_still_refused(self, a_project):
-        """What the snippet can do is why it is refused, whatever this one was for."""
-        with pytest.raises(CommandNotAllowed) as raised:
-            validate_command(
-                ["node", "-e", "require('fs').readFileSync('todo-app/app.js','utf8')"],
-                "testing_specialist",
-                str(a_project),
-            )
-
-        assert "is not permitted" in str(raised.value)
-
-    def test_the_hint_reaches_the_refusal(self, a_project):
-        with pytest.raises(CommandNotAllowed) as raised:
-            validate_command(
-                ["node", "-e", "require('fs').readFileSync('todo-app/app.js','utf8')"],
-                "testing_specialist",
-                str(a_project),
-            )
-
-        assert "`read_file` returns that without running anything" in str(raised.value)
-
-    def test_the_original_advice_is_kept(self, a_project):
-        """A snippet that really does need to run still needs to be told how."""
-        with pytest.raises(CommandNotAllowed) as raised:
-            validate_command(
-                ["node", "-e", "require('fs').readFileSync('todo-app/app.js','utf8')"],
-                "testing_specialist",
-                str(a_project),
-            )
-
-        assert "Put the code in a file inside the project folder" in str(raised.value)
-
-    def test_a_snippet_naming_nothing_gets_the_refusal_unchanged(self, a_project):
-        with pytest.raises(CommandNotAllowed) as raised:
-            validate_command(
-                ["node", "-e", "console.log(process.version)"],
-                "testing_specialist",
-                str(a_project),
-            )
-
-        assert "already in the workspace" not in str(raised.value)
-
-    def test_a_permitted_command_is_unaffected(self, a_project):
-        """The validator must still pass what it always passed."""
-        assert validate_command(
-            ["node", "--test", "todo-app/app.test.js"], "testing_specialist", str(a_project)
-        )[0].endswith("node")
+def test_a_permitted_command_is_unaffected(a_project):
+    """The validator must still pass what it always passed."""
+    assert validate_command(
+        ["node", "--test", "todo-app/app.test.js"], "testing_specialist", str(a_project)
+    )[0].endswith("node")

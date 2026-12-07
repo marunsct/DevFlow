@@ -15,7 +15,7 @@ import json
 import re
 import sys
 import textwrap
-from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -201,18 +201,28 @@ def test_a_key_is_read_from_the_environment_not_the_configuration(monkeypatch):
     assert connection["transport"] == "streamable_http"
 
 
-def test_nothing_is_configured_by_default(monkeypatch):
-    monkeypatch.delenv("HARNESS_MCP_SERVERS", raising=False)
+@pytest.mark.parametrize("name", ["mcp_tiny_define", "read_docs"])
+def test_a_documentation_tool_asked_the_same_again_is_noted_as_a_repeated_query(name):
+    from app.agents import stage_memory
+    from app.agents.repeated_queries import build_repeated_query_middleware
 
-    assert mcp_tools.tools_for("specialist") == []
+    class _Answer:
+        def __init__(self, content):
+            self.content, self.status = content, "success"
 
+        def model_copy(self, update=None):
+            copy = _Answer(self.content)
+            copy.__dict__.update(update or {})
+            return copy
 
-def test_an_mcp_tool_asked_the_same_again_is_noted_as_a_query():
-    from app.agents.repeated_queries import QUERY_TOOLS
+    stage_memory.forget_everything()
+    middleware = build_repeated_query_middleware()
+    asked = SimpleNamespace(tool_call={"name": name, "args": {"term": "signal"}, "id": "c1"})
 
-    source = Path(sys.modules["app.agents.repeated_queries"].__file__).read_text()
-    assert 'name.startswith("mcp_")' in source and mcp_tools.PREFIX == "mcp_"
-    assert "read_docs" in QUERY_TOOLS
+    answers = [middleware.wrap_tool_call(asked, lambda _r: _Answer("signal: a word.")) for _ in range(3)]
+
+    assert "returned exactly what it returned" in answers[-1].content
+    stage_memory.forget_everything()
 
 
 @pytest.mark.parametrize("build", ["stack_selector", "principal_architect", "specialist"])

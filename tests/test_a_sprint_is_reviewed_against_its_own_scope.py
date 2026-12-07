@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from app.agents.milestone_reviewer import MilestoneReviewFinding, MilestoneReviewOutput
 from app.agents.scrum_master import SprintDefinition, SprintPlanOutput
 from app.agents.technical_lead import MilestonePlanOutput, SpecialistTask
-from app.analysis.integration_checks import later_sprint_work_in
+from app.analysis.integration_checks import later_sprint_files_in, later_sprint_work_in
 from app.graph.workflow import start_workflow
 from test_graph_routing import (  # noqa: F401 - `agents` is a fixture
     ScriptedAgents,
@@ -30,19 +32,14 @@ NOW = "Create the list and addTask; tasks persist in storage.\nSubmitting the fo
 LATER = "Implement editTask(id, updates) and deleteTask(id).\nDeleting a task removes it."
 
 
-class TestReadingAFinding:
-    def test_a_finding_about_a_later_sprint_s_action_is_named(self) -> None:
-        finding = 'The app does not support editing of existing tasks, required by "Users can add, edit, delete tasks".'
-        assert later_sprint_work_in(finding, NOW, LATER) == ["edit"]
-
-    def test_a_finding_about_this_sprint_s_work_is_not(self) -> None:
-        assert later_sprint_work_in("addTask accepts an empty title.", NOW, LATER) == []
-
-    def test_a_finding_about_no_action_is_not(self) -> None:
-        assert later_sprint_work_in("The server resolves paths without validation.", NOW, LATER) == []
-
-    def test_an_action_no_later_sprint_builds_is_not(self) -> None:
-        assert later_sprint_work_in("Tasks cannot be archived.", NOW, LATER) == []
+@pytest.mark.parametrize("finding, later", [
+    ('The app does not support editing of existing tasks, required by "Users can add, edit, delete tasks".', ["edit"]),
+    ("addTask accepts an empty title.", []),
+    ("The server resolves paths without validation.", []),
+    ("Tasks cannot be archived.", []),
+], ids=["a later sprint's action", "this sprint's work", "no action", "an action no later sprint builds"])
+def test_a_finding_names_only_a_later_sprint_s_action(finding, later) -> None:
+    assert later_sprint_work_in(finding, NOW, LATER) == later
 
 
 def _review(*findings: tuple[str, str], status: str) -> MilestoneReviewOutput:
@@ -89,38 +86,22 @@ def test_sprint_one_is_not_sent_back_for_sprint_two_s_work(agents: ScriptedAgent
     assert "Sprint 2: Edit and delete tasks" in first_review
 
 
-class TestAFileALaterSprintMakes:
+@pytest.mark.parametrize("finding, later", [
+    ("The repository contains no index.html or other HTML entry point, so the app cannot load.", ["index.html"]),
+    ("src/task-store.js does not dispatch the update event that index.html listens for.", []),
+    # The run's other blocking finding - a Node-only import in browser code - began "a Node.js module".
+    ("TaskStore imports 'node:crypto', a Node.js module not available in browsers.", []),
+    ("There is no server.js to serve the page.", []),
+], ids=["a missing file a later sprint makes", "this sprint's file named", "a technology written with a dot",
+        "a file no later sprint names"])
+def test_a_finding_names_only_a_file_a_later_sprint_makes(finding, later) -> None:
     """One run's sprint 1 built the task store alone; sprint 2's scope read
     "Add index.html in the project root"; sprint 1's third review raised
     "The repository contains no index.html" as blocking and ended the run."""
+    now = "Build a robust TaskStore module.\nsrc/task-store.js with CRUD and persistence."
+    later_scope = "Implement the interactive UI.\nAdd index.html in the project root.\nCreate src/ui.js.\nRun Node.js tests."
 
-    NOW = "Build a robust TaskStore module.\nsrc/task-store.js with CRUD and persistence."
-    LATER = "Implement the interactive UI.\nAdd index.html in the project root.\nCreate src/ui.js."
-
-    def test_a_missing_file_a_later_sprint_makes_is_named(self) -> None:
-        from app.analysis.integration_checks import later_sprint_files_in
-
-        finding = "The repository contains no index.html or other HTML entry point, so the app cannot load."
-        assert later_sprint_files_in(finding, self.NOW, self.LATER) == ["index.html"]
-
-    def test_a_finding_that_names_this_sprint_s_file_is_not(self) -> None:
-        from app.analysis.integration_checks import later_sprint_files_in
-
-        finding = "src/task-store.js does not dispatch the update event that index.html listens for."
-        assert later_sprint_files_in(finding, self.NOW, self.LATER) == []
-
-    def test_a_technology_written_with_a_dot_is_not_a_file(self) -> None:
-        """The run's other blocking finding - a Node-only import in browser code -
-        began "a Node.js module", and a later sprint may well say Node.js."""
-        from app.analysis.integration_checks import later_sprint_files_in
-
-        finding = "TaskStore imports 'node:crypto', a Node.js module not available in browsers."
-        assert later_sprint_files_in(finding, self.NOW, self.LATER + "\nRun Node.js tests.") == []
-
-    def test_a_file_no_later_sprint_names_is_not(self) -> None:
-        from app.analysis.integration_checks import later_sprint_files_in
-
-        assert later_sprint_files_in("There is no server.js to serve the page.", self.NOW, self.LATER) == []
+    assert later_sprint_files_in(finding, now, later_scope) == later
 
 
 class TestWhatARevisionIsAskedToChange:

@@ -13,22 +13,13 @@ from app.observability import provenance
 SWITCH = "ASK_SPECIFICATION"
 
 
-@pytest.fixture
-def both_on(monkeypatch):
+@pytest.mark.parametrize("lean, recorded", [("on", False), ("off", True)])
+def test_the_switch_is_recorded_on_only_when_its_tool_can_be_offered(monkeypatch, lean, recorded):
     monkeypatch.setenv(SWITCH, "on")
     monkeypatch.setenv("WEB_TOOLS_OFFERED", "off")
+    monkeypatch.setenv("LEAN_TOOL_LISTS", lean)
 
-
-def test_with_lean_tool_lists_on_it_is_not_recorded_on(both_on, monkeypatch):
-    monkeypatch.setenv("LEAN_TOOL_LISTS", "on")
-
-    assert SWITCH not in provenance.switches_on()
-
-
-def test_with_lean_tool_lists_off_it_is_recorded_on(both_on, monkeypatch):
-    monkeypatch.setenv("LEAN_TOOL_LISTS", "off")
-
-    assert SWITCH in provenance.switches_on()
+    assert (SWITCH in provenance.switches_on()) is recorded
 
 
 def test_the_web_pair_kept_by_the_run_s_lookups_choice_is_not_left_out(monkeypatch):

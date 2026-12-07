@@ -47,23 +47,16 @@ def test_that_run_s_stack_selects_only_what_it_chose() -> None:
     ]
 
 
-@pytest.mark.parametrize("name", ["react", "vue", "typescript"])
-def test_a_rejected_name_is_turned_down(name: str) -> None:
-    assert _turned_down_by_the_selected_stack(STACK, name)
-
-
-def test_a_command_under_the_tools_is_not_the_stack_s_language() -> None:
-    assert "python" not in _named_in_the_selected_stack(STACK, KNOWN)
-    assert _turned_down_by_the_selected_stack(STACK, "python")
-
-
-def test_a_chosen_name_is_not_turned_down() -> None:
-    assert not _turned_down_by_the_selected_stack(STACK, "playwright")
-    assert not _turned_down_by_the_selected_stack(STACK, "javascript")
-
-
-def test_a_name_the_section_never_mentions_is_left_to_the_model() -> None:
-    assert not _turned_down_by_the_selected_stack(STACK, "postgres")
+@pytest.mark.parametrize("name, turned_down", [
+    ("react", True), ("vue", True), ("typescript", True),
+    # A command under the tools is not the stack's language.
+    ("python", True),
+    ("playwright", False), ("javascript", False),
+    # A name the section never mentions is left to the model.
+    ("postgres", False),
+])
+def test_a_name_is_turned_down_only_where_the_stack_rejects_it(name: str, turned_down: bool) -> None:
+    assert _turned_down_by_the_selected_stack(STACK, name) is turned_down
 
 
 @pytest.mark.parametrize(
@@ -103,6 +96,15 @@ class _Store:
         raise AssertionError("nothing here needs generating")
 
 
+def _the_store_holds(monkeypatch, store) -> None:
+    class Shared:
+        @staticmethod
+        def shared():
+            return store
+
+    monkeypatch.setattr("app.server.plugin_store.PluginStore", Shared)
+
+
 @pytest.fixture(autouse=True)
 def a_clean_cache():
     plugin_middleware._CACHE.clear()
@@ -116,13 +118,7 @@ def test_what_the_model_reads_out_of_a_rejection_is_dropped(tmp_path, monkeypatc
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "technology_stack.md").write_text(STACK, encoding="utf-8")
     monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: _Model())
-
-    class Shared:
-        @staticmethod
-        def shared():
-            return _Store()
-
-    monkeypatch.setattr("app.server.plugin_store.PluginStore", Shared)
+    _the_store_holds(monkeypatch, _Store())
 
     keywords = _extract_stack_keywords(str(tmp_path))
 
@@ -133,23 +129,17 @@ def test_what_the_model_reads_out_of_a_rejection_is_dropped(tmp_path, monkeypatc
 # --- a version written onto a name ------------------------------------------
 
 
-def test_a_versioned_name_is_read_as_the_known_one() -> None:
+@pytest.mark.parametrize("name, known_as", [
+    ("html5", "html"), ("css3", "css"), ("python3", "python"), ("vue 3", "vue"),
+    # Unknown, or already the known name: kept.
+    ("es2020", "es2020"), ("html", "html"),
+])
+def test_a_versioned_name_is_read_as_the_known_one(name: str, known_as: str) -> None:
     """One run's extraction returned `html5` and `css3`, and generated notes
     for both - `<canvas>`, `<video>`, animations - beside the seeded ones."""
     from app.plugins.middleware import _the_known_name_for
 
-    known = {"html", "css", "python", "vue"}
-
-    assert [_the_known_name_for(n, known) for n in ("html5", "css3", "python3", "vue 3")] == [
-        "html", "css", "python", "vue",
-    ]
-
-
-def test_an_unknown_or_unversioned_name_is_kept() -> None:
-    from app.plugins.middleware import _the_known_name_for
-
-    assert _the_known_name_for("es2020", {"html"}) == "es2020"
-    assert _the_known_name_for("html", {"html"}) == "html"
+    assert _the_known_name_for(name, {"html", "css", "python", "vue"}) == known_as
 
 
 class _VersionedModel:
@@ -171,13 +161,7 @@ def test_nothing_is_generated_for_a_versioned_name(tmp_path, monkeypatch) -> Non
         encoding="utf-8",
     )
     monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: _VersionedModel())
-
-    class Shared:
-        @staticmethod
-        def shared():
-            return _StoreWithAStaleNote()
-
-    monkeypatch.setattr("app.server.plugin_store.PluginStore", Shared)
+    _the_store_holds(monkeypatch, _StoreWithAStaleNote())
 
     keywords = _extract_stack_keywords(str(tmp_path))
 

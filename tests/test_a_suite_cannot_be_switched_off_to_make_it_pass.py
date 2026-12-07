@@ -130,27 +130,14 @@ def _ran(root: Path, *entries: dict) -> None:
     path.write_text("\n".join(json.dumps(entry) for entry in entries) + "\n", encoding="utf-8")
 
 
-def _entry(stage: str, code: int, **counts) -> dict:
-    return {"stage": stage, "command": ["npm", "test"], "category": "test", "returncode": code, "error": None, **counts}
+@pytest.mark.parametrize("counts, passes, left_failing", [
+    ({"passed": 0, "failed": 0, "tests": 1}, False, ("npm test", "exited 0 without a single test passing")),
+    ({}, True, ("", "")),
+    ({"passed": 4, "failed": 0, "tests": 4}, True, ("", "")),
+], ids=["every test skipped", "totals unreadable: the exit code decides", "tests passed"])
+def test_an_exit_zero_passes_only_when_a_test_passed(workspace, counts, passes, left_failing) -> None:
+    _ran(workspace, {"stage": "test_round_1", "command": ["npm", "test"], "category": "test", "returncode": 0,
+                     "error": None, **counts})
 
-
-def test_exit_zero_with_every_test_skipped_is_not_a_pass(workspace) -> None:
-    _ran(workspace, _entry("test_round_1", 0, passed=0, failed=0, tests=1))
-
-    assert _where_each_test_command_stands(str(workspace)) == {"npm test": False}
-    assert _the_test_command_this_stage_left_failing(str(workspace), "test_round_1") == (
-        "npm test", "exited 0 without a single test passing",
-    )
-
-
-def test_a_run_whose_totals_cannot_be_read_is_judged_by_its_exit_code(workspace) -> None:
-    _ran(workspace, _entry("test_round_1", 0))
-
-    assert _where_each_test_command_stands(str(workspace)) == {"npm test": True}
-    assert _the_test_command_this_stage_left_failing(str(workspace), "test_round_1") == ("", "")
-
-
-def test_a_run_with_passing_tests_is_a_pass(workspace) -> None:
-    _ran(workspace, _entry("test_round_1", 0, passed=4, failed=0, tests=4))
-
-    assert _where_each_test_command_stands(str(workspace)) == {"npm test": True}
+    assert _where_each_test_command_stands(str(workspace)) == {"npm test": passes}
+    assert _the_test_command_this_stage_left_failing(str(workspace), "test_round_1") == left_failing

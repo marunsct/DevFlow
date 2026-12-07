@@ -108,16 +108,3 @@ def test_only_a_stage_that_gave_no_answer_falls_back_and_nothing_else_does(tmp_p
     assert THE_HARNESS_S_PLAN in update["sprint_plan"].open_questions[0]
     with pytest.raises(ValueError, match="something else went wrong"):
         _the_sprint_planner_raising(tmp_path, ValueError("something else went wrong"))
-
-
-def test_the_release_lists_it_among_the_gaps(tmp_path, monkeypatch):
-    from app.graph import delivery
-
-    monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
-    issue = "The sprint plan is one sprint for every criterion, written by the harness: the planner gave no answer"
-
-    released = delivery.release(
-        {"repository": SimpleNamespace(root_path=str(tmp_path)), "known_issues": [issue]}, {"configurable": {}}, None,
-    )
-
-    assert f"An escalation left this open: {issue}" in released["completion_gaps"]

@@ -19,11 +19,11 @@ stage.
 
 from __future__ import annotations
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
 from app.agents.settled_answer import (
-    NO_PROGRESS_MARKER,
     SAME_CALLS_BEFORE_ENDING_THE_STAGE,
     build_settled_answer_middleware,
     was_stopped_by_the_budget,
@@ -68,21 +68,19 @@ def test_a_stage_past_the_tally_with_no_answer_ends_with_no_progress() -> None:
     assert was_stopped_by_the_budget({"messages": result["messages"]})
 
 
-def test_a_stage_under_the_tally_is_not_ended_for_it() -> None:
+def _answered(n: int) -> list:
+    """The same circling, but its last turn wrote the structured answer."""
+    return [*_circling(n)[:-1], AIMessage(content='{"goal": "ship it"}', id="answer")]
+
+
+@pytest.mark.parametrize("messages", [
+    _circling(SAME_CALLS_BEFORE_ENDING_THE_STAGE - 1),
+    # An answer exists: the stage is about to end on its own terms, and the tally's job - stopping the spend - no
+    # longer applies.
+    _answered(SAME_CALLS_BEFORE_ENDING_THE_STAGE),
+])
+def test_a_stage_under_the_tally_or_with_its_answer_is_not_ended_for_it(messages) -> None:
     middleware = build_settled_answer_middleware(Plan, "defect_fix_0_0", 40)
-
-    result = middleware.after_model({"messages": _circling(SAME_CALLS_BEFORE_ENDING_THE_STAGE - 1)})
-
-    assert not was_stopped_for_no_progress({"messages": (result or {}).get("messages") or []})
-
-
-def test_a_stage_that_wrote_its_answer_is_not_ended_for_the_tally() -> None:
-    """An answer exists: the stage is about to end on its own terms, and the
-    tally's job - stopping the spend - no longer applies."""
-    middleware = build_settled_answer_middleware(Plan, "defect_fix_0_0", 40)
-    messages = _circling(SAME_CALLS_BEFORE_ENDING_THE_STAGE)
-    messages.pop()
-    messages.append(AIMessage(content='{"goal": "ship it"}', id="answer"))
 
     result = middleware.after_model({"messages": messages})
 
@@ -114,4 +112,3 @@ def test_identical_answers_from_the_query_guards_count_too() -> None:
     result = middleware.after_model({"messages": messages})
 
     assert result is not None and was_stopped_for_no_progress({"messages": result["messages"]})
-    assert NO_PROGRESS_MARKER

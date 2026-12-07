@@ -24,10 +24,7 @@ def test_the_declaration_is_asked_for_before_any_step():
 
     assert first < text.index("1. Create the project")
     assert "started again from nothing" in text
-
-
-def test_the_last_step_brings_it_up_to_date():
-    assert "4. Bring `notes-api/stack-setup.json` up to date" in _text()
+    assert "4. Bring `notes-api/stack-setup.json` up to date" in text
 
 
 def test_the_new_lines_use_none_of_the_banned_words():

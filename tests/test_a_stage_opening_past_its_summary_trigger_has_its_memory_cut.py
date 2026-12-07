@@ -80,6 +80,8 @@ def _records(root: Path) -> list[dict]:
 
 
 def test_a_builder_whose_prompt_and_tools_fill_its_trigger_opens_on_the_memory_cut_to_its_budget(tmp_path, monkeypatch):
+    from app.observability import switch_firing
+
     sent = _opening_memory(tmp_path, monkeypatch, system=21_000, tools=24_000)
 
     assert len(sent) <= TARGET
@@ -89,6 +91,9 @@ def test_a_builder_whose_prompt_and_tools_fill_its_trigger_opens_on_the_memory_c
     assert "## AC-15 The service record contract\n" + WORDS not in sent
     record, = _records(tmp_path)
     assert record["applied"] is True and record["built"] > TARGET >= record["sent"]
+    # The record of a cut by size says why, and is not counted as the switch firing.
+    assert "summary trigger" in record["message"] and not BANNED.search(record["message"])
+    assert switch_firing.fired([record]) == []
 
 
 def test_the_suite_writer_s_opening_is_cut_the_same_way(tmp_path, monkeypatch):
@@ -106,17 +111,6 @@ def test_an_opening_with_room_left_before_its_trigger_is_as_today(tmp_path, monk
     assert all(f"## AC-{n} The service record contract\n" + WORDS in sent for n in (1, 3, 15))
     record, = _records(tmp_path)
     assert record["applied"] is False and "message" not in record
-
-
-def test_the_record_of_a_cut_by_size_says_why_and_is_not_counted_as_the_switch(tmp_path, monkeypatch):
-    from app.observability import switch_firing
-
-    _opening_memory(tmp_path, monkeypatch, system=21_000, tools=24_000)
-
-    record, = _records(tmp_path)
-    assert "summary trigger" in record["message"]
-    assert switch_firing.fired([record]) == []
-    assert not BANNED.search(record["message"])
 
 
 def _memory_after_a_summary(root: Path, monkeypatch, *, system: int, tools: int) -> str:

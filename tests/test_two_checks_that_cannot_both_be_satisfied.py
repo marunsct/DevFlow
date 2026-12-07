@@ -95,125 +95,85 @@ def _both(a_ui_project, framework: str, with_playwright: bool):
     )
 
 
-class TestNoWorkspaceCanTriggerBoth:
+
+@pytest.mark.parametrize(
+    "framework",
+    ["node --test with JSDOM", "Playwright", "playwright", "jest + jsdom", "vitest", "Custom JS assert tests", ""],
+)
+def test_some_state_satisfies_both_checks(a_ui_project, framework):
     """The property that matters: some state of the workspace must be acceptable."""
+    states = {
+        "without playwright": _both(a_ui_project, framework, False),
+        "with playwright": _both(a_ui_project, framework, True),
+    }
 
-    @pytest.mark.parametrize(
-        "framework",
-        [
-            "node --test with JSDOM",
-            "Playwright",
-            "playwright",
-            "jest + jsdom",
-            "vitest",
-            "Custom JS assert tests",
-            "",
-        ],
-    )
-    def test_some_state_satisfies_both_checks(self, a_ui_project, framework):
-        states = {
-            "without playwright": _both(a_ui_project, framework, False),
-            "with playwright": _both(a_ui_project, framework, True),
-        }
+    clean = [name for name, (a, b) in states.items() if not a and not b]
 
-        clean = [name for name, (a, b) in states.items() if not a and not b]
-
-        assert clean, (
-            f"stack chose {framework!r} and neither state is acceptable: "
-            + "; ".join(
-                f"{name}: {len(a)} missing-playwright, {len(b)} wrong-runner"
-                for name, (a, b) in states.items()
-            )
+    assert clean, (
+        f"stack chose {framework!r} and neither state is acceptable: "
+        + "; ".join(
+            f"{name}: {len(a)} missing-playwright, {len(b)} wrong-runner"
+            for name, (a, b) in states.items()
         )
-
-    @pytest.mark.parametrize(
-        "framework", ["node --test with JSDOM", "jest + jsdom", "vitest"]
     )
-    def test_never_both_at_once(self, a_ui_project, framework):
-        for with_playwright in (False, True):
-            missing, wrong = _both(a_ui_project, framework, with_playwright)
-
-            assert not (missing and wrong)
 
 
-class TestTheRunThatFailed:
-    def test_a_stack_that_chose_node_test_is_not_told_to_install_playwright(
-        self, a_ui_project
-    ):
-        """One run's stack. The demand contradicted its own stack document."""
-        missing, _ = _both(a_ui_project, "node --test with JSDOM", False)
+@pytest.mark.parametrize("framework", ["node --test with JSDOM", "jest + jsdom", "vitest"])
+@pytest.mark.parametrize("with_playwright", [False, True])
+def test_never_both_at_once(a_ui_project, framework, with_playwright):
+    missing, wrong = _both(a_ui_project, framework, with_playwright)
 
-        assert missing == []
-
-    def test_playwright_installed_over_it_is_still_reported(self, a_ui_project):
-        """The other side of the contradiction is the side that was right."""
-        _, wrong = _both(a_ui_project, "node --test with JSDOM", True)
-
-        assert len(wrong) == 1
-        assert "@playwright/test" in wrong[0]
-
-    def test_removing_it_now_clears_everything(self, a_ui_project):
-        """Which is what makes the finding actionable rather than a loop."""
-        missing, wrong = _both(a_ui_project, "node --test with JSDOM", False)
-
-        assert missing == [] and wrong == []
+    assert not (missing and wrong)
 
 
-class TestTheRequirementIsNotGone:
-    def test_a_stack_that_chose_playwright_must_install_it(self, a_ui_project):
-        missing, _ = _both(a_ui_project, "Playwright", False)
-
-        assert len(missing) == 1
-        assert "@playwright/test" in missing[0]
-
-    def test_a_stack_that_chose_nothing_still_gets_the_finding(self, a_ui_project):
-        """No decision was recorded, so there is no decision to defer to."""
-        missing, _ = _both(a_ui_project, "", False)
-
-        assert len(missing) == 1
-
-    def test_it_is_still_graded_as_breaking(self, a_ui_project):
-        missing, _ = _both(a_ui_project, "", False)
-
-        assert _severity_of(missing[0]) == "BREAKS"
-
-    def test_a_stack_object_that_is_none_still_gets_the_finding(self, a_ui_project):
-        root, files = a_ui_project(False)
-
-        assert len(_missing_playwright_for_ui(files, root, None)) == 1
-
-    def test_playwright_named_inside_a_longer_choice_counts(self, a_ui_project):
-        """`Playwright for e2e, node --test for units` named it, so it is required."""
-        missing, _ = _both(a_ui_project, "Playwright for e2e, node --test for units", False)
-
-        assert len(missing) == 1
-
-    def test_a_word_containing_playwright_is_not_a_match(self, a_ui_project):
-        """Matched on word boundaries, as the runner check matches its aliases."""
-        missing, _ = _both(a_ui_project, "playwrights-custom-harness", False)
-
-        assert missing == []
+def test_a_stack_that_chose_node_test_is_not_told_to_install_playwright_and_removing_it_clears_everything(
+    a_ui_project,
+):
+    """One run's stack. The demand contradicted its own stack document; removing the package is what makes the
+    finding actionable rather than a loop."""
+    assert _both(a_ui_project, "node --test with JSDOM", False) == ([], [])
 
 
-class TestTheOtherNarrowingsSurvive:
-    def test_a_static_page_is_left_alone(self, tmp_path):
-        (tmp_path / "index.html").write_text("<html><body><div>hi</div></body></html>")
-        files = [f for f in tmp_path.rglob("*") if f.is_file()]
+def test_playwright_installed_over_it_is_still_reported(a_ui_project):
+    """The other side of the contradiction is the side that was right."""
+    _, wrong = _both(a_ui_project, "node --test with JSDOM", True)
 
-        assert _missing_playwright_for_ui(files, tmp_path, Stack("")) == []
+    assert len(wrong) == 1
+    assert "@playwright/test" in wrong[0]
 
-    def test_a_project_with_no_manifest_is_left_alone(self, tmp_path):
-        (tmp_path / "index.html").write_text(
-            '<html><body><script type="module" src="./app.js"></script></body></html>'
-        )
-        (tmp_path / "app.js").write_text("document.title = 'x';\n")
-        files = [f for f in tmp_path.rglob("*") if f.is_file()]
 
-        assert _missing_playwright_for_ui(files, tmp_path, Stack("")) == []
+@pytest.mark.parametrize("framework", [
+    "Playwright",
+    # No decision was recorded, so there is no decision to defer to.
+    "",
+    None,
+    # `Playwright for e2e, node --test for units` named it, so it is required.
+    "Playwright for e2e, node --test for units",
+], ids=["chose-playwright", "chose-nothing", "no-stack", "named-in-a-longer-choice"])
+def test_a_stack_that_chose_playwright_or_nothing_must_install_it_and_it_breaks(a_ui_project, framework):
+    root, files = a_ui_project(False)
 
-    def test_no_html_is_left_alone(self, tmp_path):
-        (tmp_path / "app.js").write_text("export const a = 1;\n")
-        (tmp_path / "package.json").write_text("{}")
-        files = [f for f in tmp_path.rglob("*") if f.is_file()]
+    missing = _missing_playwright_for_ui(files, root, None if framework is None else Stack(framework))
 
-        assert _missing_playwright_for_ui(files, tmp_path, Stack("")) == []
+    assert len(missing) == 1 and "@playwright/test" in missing[0]
+    assert _severity_of(missing[0]) == "BREAKS"
+
+
+def test_a_word_containing_playwright_is_not_a_match(a_ui_project):
+    """Matched on word boundaries, as the runner check matches its aliases."""
+    missing, _ = _both(a_ui_project, "playwrights-custom-harness", False)
+
+    assert missing == []
+
+
+@pytest.mark.parametrize("files", [
+    {"index.html": "<html><body><div>hi</div></body></html>"},
+    {"index.html": '<html><body><script type="module" src="./app.js"></script></body></html>',
+     "app.js": "document.title = 'x';\n"},
+    {"app.js": "export const a = 1;\n", "package.json": "{}"},
+], ids=["a-static-page", "no-manifest", "no-html"])
+def test_the_other_narrowings_survive(tmp_path, files):
+    for name, text in files.items():
+        (tmp_path / name).write_text(text)
+
+    assert _missing_playwright_for_ui(list(tmp_path.iterdir()), tmp_path, Stack("")) == []

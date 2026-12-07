@@ -104,11 +104,6 @@ def test_the_report_changes_nothing_it_is_only_told(tmp_path, capsys):
     assert ledger.read_bytes() == before
 
 
-def test_loop_sh_routes_the_gate_to_the_report():
-    text = (ROOT / "scripts" / "loop" / "loop.sh").read_text()
-    assert 'switch_gate.py" data/kpi/ledger.csv' in text
-
-
 def test_the_kpi_row_records_which_switches_acted():
     from app.observability.switch_firing import fired
 

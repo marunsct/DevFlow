@@ -37,6 +37,16 @@ def workspace(tmp_path, monkeypatch):
     return tmp_path
 
 
+class _Request(SimpleNamespace):
+    def override(self, **changes):
+        return _Request(**{**self.__dict__, **changes})
+
+
+def _a_call(middleware, text: str = "Build it", handler=lambda request: None) -> None:
+    """One model call of the stage through the memory middleware."""
+    middleware.wrap_model_call(_Request(messages=[HumanMessage(content=text)], model=None), handler)
+
+
 def test_documents_come_first_then_the_product_then_its_tests(workspace):
     memory, held = project_memory.render(workspace, 100_000)
 
@@ -75,12 +85,7 @@ def test_each_call_gets_it_and_a_read_of_what_it_holds_is_a_pointer(workspace, m
     middleware = project_memory.build_project_memory_middleware(str(workspace))
     seen = []
 
-    class Request(SimpleNamespace):
-        def override(self, **changes):
-            return Request(**{**self.__dict__, **changes})
-
-    middleware.wrap_model_call(Request(messages=[HumanMessage(content="Build it")], model=None),
-                               lambda request: seen.append(request.messages))
+    _a_call(middleware, handler=lambda request: seen.append(request.messages))
     assert seen[0][0].content.startswith("[Project memory") and "Build it" in seen[0][0].content and seen[0][0].content.endswith("work from the memory.]")
 
     read = SimpleNamespace(tool_call={"name": "read_file", "id": "r1", "args": {"file_path": "notes-api/src/store.ts"}})
@@ -115,11 +120,7 @@ def test_a_read_with_the_path_middleware_s_default_limit_is_a_pointer_too(worksp
 
     middleware = project_memory.build_project_memory_middleware(str(workspace))
 
-    class Request(SimpleNamespace):
-        def override(self, **changes):
-            return Request(**{**self.__dict__, **changes})
-
-    middleware.wrap_model_call(Request(messages=[HumanMessage(content="Build it")], model=None), lambda r: None)
+    _a_call(middleware)
     whole = SimpleNamespace(tool_call={"name": "read_file", "id": "r1",
                                        "args": {"file_path": "notes-api/src/store.ts", "limit": DEFAULT_READ_LINES}})
     part = SimpleNamespace(tool_call={"name": "read_file", "id": "r2",
@@ -137,11 +138,7 @@ def test_a_window_of_a_held_file_is_a_pointer_and_of_any_other_file_is_read(work
     (workspace / "docs" / "huge.md").write_text("x" * (project_memory.LARGEST_FILE_CHARACTERS + 10))
     middleware = project_memory.build_project_memory_middleware(str(workspace))
 
-    class Request(SimpleNamespace):
-        def override(self, **changes):
-            return Request(**{**self.__dict__, **changes})
-
-    middleware.wrap_model_call(Request(messages=[HumanMessage(content="Build it")], model=None), lambda r: None)
+    _a_call(middleware)
 
     def window(path, limit=project_memory.MOST_WINDOW_LINES + 20):
         return SimpleNamespace(tool_call={"name": "read_file", "id": "w", "args": {"file_path": path, "offset": 40, "limit": limit}})
@@ -205,19 +202,12 @@ def test_a_file_the_stage_changed_is_read_for_real_not_called_unchanged(workspac
     'it has not changed since', and fell back to `cat`."""
     middleware = project_memory.build_project_memory_middleware(str(workspace))
 
-    class Request(SimpleNamespace):
-        def override(self, **changes):
-            return Request(**{**self.__dict__, **changes})
-
-    def call():
-        middleware.wrap_model_call(Request(messages=[HumanMessage(content="Fix it")], model=None), lambda r: None)
-
     read = SimpleNamespace(tool_call={"name": "read_file", "id": "r", "args": {"file_path": "notes-api/src/store.ts"}})
-    call()
+    _a_call(middleware, "Fix it")
     assert isinstance(middleware.wrap_tool_call(read, lambda r: "the file"), ToolMessage)
 
     (workspace / "notes-api" / "src" / "store.ts").write_text("export const store = 2;\n")
-    call()
+    _a_call(middleware, "Fix it")
     assert middleware.wrap_tool_call(read, lambda r: "the file as it is now") == "the file as it is now"
 
 
@@ -227,11 +217,7 @@ def test_a_few_lines_by_position_are_read_from_the_file_with_their_numbers(works
     three attempts of forty calls without its fix."""
     middleware = project_memory.build_project_memory_middleware(str(workspace))
 
-    class Request(SimpleNamespace):
-        def override(self, **changes):
-            return Request(**{**self.__dict__, **changes})
-
-    middleware.wrap_model_call(Request(messages=[HumanMessage(content="Fix it")], model=None), lambda r: None)
+    _a_call(middleware, "Fix it")
     narrow = SimpleNamespace(tool_call={"name": "read_file", "id": "n",
                                         "args": {"file_path": "notes-api/src/store.ts", "offset": 1, "limit": 60}})
 

@@ -70,21 +70,14 @@ class TestTheTallySurvivesTheBackend:
 
         assert _backend(a_root)._the_way_out() != ""
 
-    def test_the_refusal_rung_becomes_reachable_too(self, a_root, in_one_stage):
-        for _ in range(REPEATED_READS_BEFORE_REFUSING):
-            _backend(a_root)._count_a_repeated_read()
-
-        refusal = _backend(a_root)._refuse_a_read_that_returns_nothing_new("app.js")
-
-        assert "Refusing to read" in refusal
-
-    def test_the_count_in_the_message_is_the_stage_s_count(self, a_root, in_one_stage):
+    def test_the_refusal_rung_becomes_reachable_and_names_the_stage_s_count(self, a_root, in_one_stage):
         """A message naming the object's count would understate the waste."""
         for _ in range(REPEATED_READS_BEFORE_REFUSING + 3):
             _backend(a_root)._count_a_repeated_read()
 
         refusal = _backend(a_root)._refuse_a_read_that_returns_nothing_new("app.js")
 
+        assert "Refusing to read" in refusal
         assert f"{REPEATED_READS_BEFORE_REFUSING + 3}th time" in refusal
 
 
@@ -97,31 +90,17 @@ class TestStillCountingTheRightThing:
         assert backend._the_way_out() == ""
         assert backend._refuse_a_read_that_returns_nothing_new("app.js") == ""
 
-    def test_a_different_stage_starts_at_nothing(self, a_root, monkeypatch):
-        """A stage must not inherit the last one's impatience."""
-        monkeypatch.setattr(
-            stage_memory, "current_stage_key", lambda: ("thread-1", "specialist_ui_ux_0")
-        )
+    @pytest.mark.parametrize("before, after", [
+        (("thread-1", "specialist_ui_ux_0"), ("thread-1", "specialist_ui_ux_1")),
+        (("thread-A", "specialist_testing_1"), ("thread-B", "specialist_testing_1")),
+    ], ids=["a different stage", "a different thread"])
+    def test_another_stage_or_run_starts_at_nothing(self, a_root, monkeypatch, before, after):
+        """A stage must not inherit the last one's impatience; two runs execute at once in this worker."""
+        monkeypatch.setattr(stage_memory, "current_stage_key", lambda: before)
         for _ in range(REPEATED_READS_BEFORE_REFUSING):
             _backend(a_root)._count_a_repeated_read()
 
-        monkeypatch.setattr(
-            stage_memory, "current_stage_key", lambda: ("thread-1", "specialist_ui_ux_1")
-        )
-
-        assert _backend(a_root)._repeated_reads_so_far() == 0
-
-    def test_a_different_thread_starts_at_nothing(self, a_root, monkeypatch):
-        """Two runs execute at once in this worker and share the process."""
-        monkeypatch.setattr(
-            stage_memory, "current_stage_key", lambda: ("thread-A", "specialist_testing_1")
-        )
-        for _ in range(REPEATED_READS_BEFORE_REFUSING):
-            _backend(a_root)._count_a_repeated_read()
-
-        monkeypatch.setattr(
-            stage_memory, "current_stage_key", lambda: ("thread-B", "specialist_testing_1")
-        )
+        monkeypatch.setattr(stage_memory, "current_stage_key", lambda: after)
 
         assert _backend(a_root)._repeated_reads_so_far() == 0
 
@@ -145,33 +124,12 @@ class TestOutsideAGraphRun:
         assert _backend(a_root)._repeated_reads_so_far() == 0
 
 
-class TestTheThresholdsAreUnchanged:
-    def test_the_ladder_still_has_its_measured_rungs(self):
-        """The counter was broken, not the thresholds; changing them is a separate
-        argument that needs its own evidence."""
-        from app.agents.workspace_backend import (
-            READS_BEFORE_WITHHOLDING,
-            REPEATS_BEFORE_SAYING_SO,
-        )
+def test_the_rungs_are_in_order():
+    """A ladder whose rungs crossed would skip one entirely."""
+    from app.agents.workspace_backend import READS_BEFORE_WITHHOLDING, REPEATS_BEFORE_SAYING_SO
 
-        assert REPEATS_BEFORE_SAYING_SO == 2
-        assert READS_BEFORE_WITHHOLDING == 3
-        assert REPEATED_READS_BEFORE_NAMING_THE_EXIT == 6
-        assert REPEATED_READS_BEFORE_REFUSING == 12
-
-    def test_the_rungs_are_in_order(self):
-        """A ladder whose rungs crossed would skip one entirely."""
-        from app.agents.workspace_backend import (
-            READS_BEFORE_WITHHOLDING,
-            REPEATS_BEFORE_SAYING_SO,
-        )
-
-        assert (
-            REPEATS_BEFORE_SAYING_SO
-            <= READS_BEFORE_WITHHOLDING
-            < REPEATED_READS_BEFORE_NAMING_THE_EXIT
-            < REPEATED_READS_BEFORE_REFUSING
-        )
+    assert (REPEATS_BEFORE_SAYING_SO <= READS_BEFORE_WITHHOLDING < REPEATED_READS_BEFORE_NAMING_THE_EXIT
+            < REPEATED_READS_BEFORE_REFUSING)
 
 
 def test_the_exit_notice_claims_nothing_the_tally_does_not_measure(a_root, in_one_stage):

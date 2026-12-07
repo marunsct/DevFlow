@@ -35,12 +35,19 @@ def test_an_agent_cannot_change_one_at_the_canonical_path(tmp_path, name: str) -
 
     One run's `specialist_documentation_2` spent six consecutive model
     calls and ninety seconds failing to edit `docs/tools_and_models.md`.
+
+    The refusal names the channel that works: refused the specification, one
+    specialist wrote `docs/specification_update.md` instead, read by nothing,
+    while its `decisions`, `risks` and `blockers` reach the next stage.
     """
     write_approved_artifact(tmp_path, f"docs/{name}", "# Generated\n", by_the_workflow=True)
 
     with pytest.raises(RepositoryToolError) as caught:
         write_approved_artifact(tmp_path, f"docs/{name}", "# mine\n")
-    assert "rewrites it whole every time" in str(caught.value)
+    message = str(caught.value)
+    assert "rewrites it whole every time" in message
+    assert "`blockers`" in message and "`risks`" in message and "`decisions`" in message
+    assert "reaches nobody" in message
 
     with pytest.raises(RepositoryToolError):
         edit_approved_artifact(tmp_path, f"docs/{name}", "Generated", "Mine")
@@ -121,18 +128,13 @@ def test_a_document_of_its_own_is_refused_there_and_welcome_elsewhere(
     assert write_approved_artifact(tmp_path, f"proj/{name}", "# doc\n")["status"]
 
 
-@pytest.mark.parametrize(
-    "name", ["structured_response.md", "structured_response.json", "final_output.md"]
-)
-def test_the_answer_itself_written_to_a_file_is_refused(tmp_path, name: str) -> None:
-    """Measured: `docs/structured_response.md` 41 times, `.json` 8 more.
-
-    Two refusals can fire here - `_the_response_it_should_be_returning` knows
-    the well-known names and the manifest catches the rest - and either is
-    right. What both must say is that the answer is returned, not written.
-    """
+def test_the_answer_itself_written_to_a_file_is_refused(tmp_path) -> None:
+    """The well-known names are refused by their own rule
+    (`test_writing_the_response_instead_of_returning_it.py`); any other name
+    for the answer is caught by the manifest, which must say the same: the
+    answer is returned, not written."""
     with pytest.raises(RepositoryToolError) as caught:
-        write_approved_artifact(tmp_path, f"docs/{name}", '{"a": 1}')
+        write_approved_artifact(tmp_path, "docs/final_output.md", '{"a": 1}')
 
     message = str(caught.value)
     assert "structured response" in message
@@ -143,36 +145,6 @@ def test_a_subdirectory_of_docs_is_still_docs(tmp_path) -> None:
     """The obvious next thing to try after a refusal."""
     with pytest.raises(RepositoryToolError):
         write_approved_artifact(tmp_path, "docs/notes/README.md", "# mine\n")
-
-
-def test_the_workflow_itself_is_never_refused(tmp_path) -> None:
-    """Every refusal here is for an agent. The workflow renders these."""
-    for name in sorted(WORKFLOW_DOCUMENTS):
-        assert write_approved_artifact(
-            tmp_path, f"docs/{name}", "# rendered\n", by_the_workflow=True
-        )["status"]
-
-
-def test_the_refusal_names_the_channel_that_works(tmp_path) -> None:
-    """The first version said "put your own work in a file of its own", and the
-    model found the worst way round it.
-
-    Refused the specification, `specialist_ui_ux_0` wrote
-    `docs/specification_update.md` instead - in one run and again in
-    one run, written once each and never read by anything. A specialist's
-    `decisions`, `risks` and `blockers` reach the workflow and the next stage;
-    a sibling document reaches nobody.
-    """
-    write_approved_artifact(
-        tmp_path, "docs/technical_specification.md", "# spec\n", by_the_workflow=True
-    )
-
-    with pytest.raises(RepositoryToolError) as caught:
-        write_approved_artifact(tmp_path, "docs/technical_specification.md", "# mine\n")
-
-    message = str(caught.value)
-    assert "`blockers`" in message and "`risks`" in message and "`decisions`" in message
-    assert "reaches nobody" in message
 
 
 # --- the way round the write refusal --------------------------------------

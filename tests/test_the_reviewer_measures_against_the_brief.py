@@ -46,13 +46,13 @@ def test_the_measured_product_is_reported_as_missing_its_interface():
     assert "contains no HTML file" in missing[0]
 
 
-def test_a_product_with_a_page_is_silent():
-    assert (
-        what_the_brief_asked_for_that_is_missing(
-            BRIEF, ["index.html", "main.js", "style.css"]
-        )
-        == []
-    )
+@pytest.mark.parametrize("brief, files", [
+    (BRIEF, ["index.html", "main.js", "style.css"]),
+    ("# Brief\n\nBuild a command line tool that reads stdin.", ["main.py"]),  # a CLI tool has no HTML, correctly
+    ("", ["index.js"]),
+], ids=["a product with a page", "a brief that asks for no page", "an empty brief"])
+def test_nothing_missing_is_silent(brief, files):
+    assert what_the_brief_asked_for_that_is_missing(brief, files) == []
 
 
 def test_a_page_with_no_stylesheet_is_noted_but_not_asserted():
@@ -61,20 +61,6 @@ def test_a_page_with_no_stylesheet_is_noted_but_not_asserted():
 
     assert len(missing) == 1
     assert "carries its own `<style>`" in missing[0]
-
-
-def test_a_brief_that_asks_for_no_page_is_silent():
-    """A CLI tool has no HTML and that is correct."""
-    assert (
-        what_the_brief_asked_for_that_is_missing(
-            "# Brief\n\nBuild a command line tool that reads stdin.", ["main.py"]
-        )
-        == []
-    )
-
-
-def test_an_empty_brief_is_silent():
-    assert what_the_brief_asked_for_that_is_missing("", ["index.js"]) == []
 
 
 @pytest.mark.parametrize(

@@ -31,18 +31,10 @@ TYPED = SimpleNamespace(
 
 
 def test_a_typed_request_shape_is_the_first_example_filled_from_its_fields_own_examples():
+    """First, so no error's answer is ever taken before a request body."""
     bodies = ic.example_bodies(TYPED)
 
     assert bodies[0] == {"name": "Fern", "site": "https://plants.example.org/fern", "group": "shade"}
-
-
-def test_an_error_s_answer_is_never_taken_before_a_request_body():
-    bodies = ic.example_bodies(TYPED)
-
-    first_error = next(i for i, b in enumerate(bodies) if "error" in b or "errors" in b) if any(
-        "error" in b or "errors" in b for b in bodies) else len(bodies)
-    first_request = next(i for i, b in enumerate(bodies) if "site" in b)
-    assert first_request < first_error
 
 
 def test_a_body_bringing_a_field_no_earlier_one_has_is_kept_within_the_cap():

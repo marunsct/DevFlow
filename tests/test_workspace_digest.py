@@ -36,11 +36,14 @@ def workspace(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_digest_names_every_file_with_its_size(workspace: Path) -> None:
+def test_the_digest_names_every_file_with_its_size_and_what_code_defines(workspace: Path) -> None:
+    """So an agent can go straight to the file holding the function it needs."""
     digest = render_workspace_digest(workspace)
 
     assert "todo-app/app.js" in digest
     assert "docs/plan.md (20 lines)" in digest
+    for defined in ("createTask", "toggleTask", "Store"):
+        assert defined in digest
 
 
 def test_the_count_agrees_with_the_read_tool(workspace: Path) -> None:
@@ -54,15 +57,6 @@ def test_the_count_agrees_with_the_read_tool(workspace: Path) -> None:
 
     assert "docs/no-final-newline.md (2 lines)" in digest
     assert "todo-app/index.html (1 lines)" in digest
-
-
-def test_the_digest_names_what_a_code_file_defines(workspace: Path) -> None:
-    """So an agent can go straight to the file holding the function it needs."""
-    digest = render_workspace_digest(workspace)
-
-    assert "createTask" in digest
-    assert "toggleTask" in digest
-    assert "Store" in digest
 
 
 def test_the_agent_s_own_package_cache_is_not_the_workspace(workspace: Path) -> None:
@@ -125,49 +119,20 @@ class _Request:
         return clone
 
 
-def test_the_digest_arrives_on_the_opening_call(workspace: Path) -> None:
-    messages = _seen(_Request(1), workspace)
-
-    assert "The workspace as it stands" in str(messages[-1])
-
-
-def test_it_is_given_on_later_calls_too(workspace: Path) -> None:
-    """The reverse of what this file asserted until one run.
-
-    The old rule was "by the second call the agent has the digest". It does
-    not: `override` applies to one call and is never written to stored
-    history, so from the second call the agent has no map and goes looking.
-    Measured on one run's `principal_architect` - six identical
-    `ls {'path': '/'}` and four `ls` of a project directory that did not exist
-    yet, in one stage, against a digest that had already said what was there.
-    """
-    messages = _seen(_Request(12), workspace)
-
-    assert any("The workspace as it stands" in str(m) for m in messages)
-
-
-def test_it_still_never_accumulates(workspace: Path) -> None:
-    """The property the old rule was protecting, which survives the change.
-
-    Re-injecting is safe precisely because it does not build up: each request
-    carries exactly one copy however many calls have gone before, because the
-    override is discarded with the call.
-    """
-    request = _Request(12)
+@pytest.mark.parametrize("calls_before", [1, 12], ids=["the-opening-call", "a-later-call"])
+def test_every_call_carries_exactly_one_digest_and_history_is_not_modified(workspace: Path, calls_before) -> None:
+    """Given on later calls too: `override` applies to one call and is never
+    written to stored history, so from the second call an agent without it has
+    no map and goes looking. Measured on one run's `principal_architect` - six
+    identical `ls {'path': '/'}` in one stage, against a digest that had
+    already said what was there. Re-injecting is safe because it never builds
+    up: the override is discarded with the call."""
+    request = _Request(calls_before)
     before = list(request.messages)
 
     seen = _seen(request, workspace)
 
     assert sum("The workspace as it stands" in str(m) for m in seen) == 1
-    assert request.messages == before
-
-
-def test_the_opening_history_is_not_modified(workspace: Path) -> None:
-    request = _Request(1)
-    before = list(request.messages)
-
-    _seen(request, workspace)
-
     assert request.messages == before
 
 
@@ -202,18 +167,10 @@ def test_a_workspace_holding_only_its_seed_files_says_nothing_is_built_yet(
 ) -> None:
     """The case that actually happens - a run's workspace is never truly empty.
 
-    It is created with a `.gitignore`, so the empty branch above is not the one
-    `product_manager` reaches. It is handed a listing of one dotfile, which is
-    a listing and not an answer, and its prompt tells it to ground every
-    conclusion in repository evidence.
-
-    One run is the proof. Its first model call carried the digest
-
-        The workspace as it stands. This is what is there ...
-          .gitignore (9 lines)
-
-    and its first tool call was `read_repository_file('README.md')`. Across the
-    transcripts: four runs, four such calls, all for README.md.
+    It is created with a `.gitignore`, so `product_manager` is handed a listing
+    of one dotfile, which is a listing and not an answer. Across the
+    transcripts: four runs whose digest listed only `.gitignore` made their
+    first tool call `read_repository_file('README.md')`.
     """
     (tmp_path / ".gitignore").write_text("node_modules\n", encoding="utf-8")
 
@@ -221,19 +178,10 @@ def test_a_workspace_holding_only_its_seed_files_says_nothing_is_built_yet(
 
     assert "Nothing has been built yet" in digest
     assert "no README" in digest
+    assert "nothing but the files it was created with" in digest
+    assert "No application code has been written yet" not in digest, "the two states must not collapse"
     # The listing is still there; the sentence is what was missing.
     assert ".gitignore" in digest
-
-
-def test_the_sentence_goes_away_once_something_is_built(tmp_path: Path) -> None:
-    (tmp_path / ".gitignore").write_text("node_modules\n", encoding="utf-8")
-    (tmp_path / "todo").mkdir()
-    (tmp_path / "todo" / "app.js").write_text("export function a() {}\n", encoding="utf-8")
-
-    digest = render_workspace_digest(tmp_path)
-
-    assert "Nothing has been built yet" not in digest
-    assert "todo/app.js" in digest
 
 
 def test_documents_without_code_say_nothing_is_built_yet(tmp_path: Path) -> None:
@@ -260,7 +208,7 @@ def test_documents_without_code_say_nothing_is_built_yet(tmp_path: Path) -> None
     assert "docs/technical_specification.md" in digest
 
 
-def test_the_sentence_goes_once_any_code_exists(tmp_path: Path) -> None:
+def test_the_sentences_go_once_any_code_exists(tmp_path: Path) -> None:
     (tmp_path / ".gitignore").write_text("node_modules\n", encoding="utf-8")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n", encoding="utf-8")
@@ -269,14 +217,6 @@ def test_the_sentence_goes_once_any_code_exists(tmp_path: Path) -> None:
 
     digest = render_workspace_digest(tmp_path)
 
+    assert "Nothing has been built yet" not in digest
     assert "No application code has been written yet" not in digest
-
-
-def test_a_seeded_only_workspace_keeps_its_own_wording(tmp_path: Path) -> None:
-    """The two states are different and must not collapse into one message."""
-    (tmp_path / ".gitignore").write_text("node_modules\n", encoding="utf-8")
-
-    digest = render_workspace_digest(tmp_path)
-
-    assert "nothing but the files it was created with" in digest
-    assert "No application code has been written yet" not in digest
+    assert "todo/app.js" in digest

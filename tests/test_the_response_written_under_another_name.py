@@ -58,16 +58,11 @@ def test_the_response_is_refused_under_any_name(tmp_path, path):
     assert "returned, not written" in str(refusal.value)
 
 
-def test_it_names_the_fields_that_gave_it_away(tmp_path):
-    with pytest.raises(RepositoryToolError) as refusal:
-        write_approved_artifact(tmp_path, "final_response.json", json.dumps(A_RESPONSE))
-    assert "changed_files" in str(refusal.value)
-
-
-def test_it_says_to_stop_calling_tools(tmp_path):
+def test_it_names_the_fields_that_gave_it_away_and_says_to_stop_calling_tools(tmp_path):
     """A refusal that does not say what to do instead is how the loop starts."""
     with pytest.raises(RepositoryToolError) as refusal:
         write_approved_artifact(tmp_path, "final_response.json", json.dumps(A_RESPONSE))
+    assert "changed_files" in str(refusal.value)
     assert "Stop calling tools and return the structured response" in str(refusal.value)
 
 

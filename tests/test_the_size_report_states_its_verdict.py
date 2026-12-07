@@ -51,8 +51,11 @@ def project(tmp_path):
     return tmp_path
 
 
-def test_a_product_inside_its_budget_says_so(project):
-    """The one run shape: a large raw total over a small code total."""
+def test_a_product_inside_its_budget_says_so_and_the_write_time_note_agrees(project):
+    """The one run shape: a large raw total over a small code total. `budget_note_for_a_write` stayed silent all
+    through that run while the reviewer blocked; both read the same measurement and must never contradict."""
+    from app.analysis.integration_checks import budget_note_for_a_write
+
     (project / "index.html").write_text(_page(200))
     (project / "app.js").write_text(
         "// a comment\n\n" * 100 + "document.title = 'x';\n"
@@ -65,6 +68,7 @@ def test_a_product_inside_its_budget_says_so(project):
     # And it must say why the bigger number is not the one to use.
     assert "not the figure to judge" in report
     assert "OVER by" not in report
+    assert budget_note_for_a_write(project, "app.js") == "", "the note fired on a project the report calls within budget"
 
 
 def test_a_product_over_its_budget_says_that_instead(project):
@@ -103,74 +107,27 @@ def test_no_declared_budget_means_no_verdict(tmp_path):
     assert "OVER by" not in report
 
 
-def test_the_write_time_note_and_the_report_agree(project):
-    """The two must never contradict each other again.
-
-    `budget_note_for_a_write` stayed silent all through one run while the
-    reviewer blocked; both read the same measurement, so they are checked
-    against each other here.
-    """
-    from app.analysis.integration_checks import budget_note_for_a_write
-
-    (project / "index.html").write_text(_page(200))
-    (project / "app.js").write_text("// c\n\n" * 100 + "document.title = 'x';\n")
-
-    report = summarise_integration(project)
-    note = budget_note_for_a_write(project, "app.js")
-
-    assert "WITHIN budget" in report
-    assert note == "", "the note fired on a project the report calls within budget"
-
-
 # --- who the budget note is delivered to ----------------------------------
 
 
-def test_the_budget_note_is_not_sent_to_a_test_file(tmp_path) -> None:
-    """The number is application code only - that is the note's whole point -
-    but a note is delivered to whoever is writing *this* file. A testing
-    specialist told "you are 80 lines over" while holding `app.test.mjs` has
-    one obvious way to comply, which is to cut the file in its hand.
+def _over_a_100_line_budget(root):
+    (root / "docs").mkdir()
+    (root / "docs" / "intake.md").write_text("## Acceptance Criteria\n- Maximum 100 lines of code\n", encoding="utf-8")
+    (root / "app.js").write_text("\n".join(f"export const v{i} = {i};" for i in range(300)), encoding="utf-8")
+    (root / "index.html").write_text(
+        '<!doctype html><html><body><script type="module" src="app.js"></script></body></html>', encoding="utf-8")
+    (root / "app.test.mjs").write_text("import { test } from 'node:test';\ntest('a', () => {});\n", encoding="utf-8")
+    return str(root)
 
-    That is the reaction the note's own comment warns about, arriving through
-    the addressee rather than through the total. 7 of its 27 firings across
-    the stored runs landed on a test file.
-    """
+
+def test_the_budget_note_goes_to_the_application_file_and_not_to_a_test_file(tmp_path) -> None:
+    """The number is application code only, but a note is delivered to whoever is writing *this* file: a testing
+    specialist told "you are 80 lines over" while holding `app.test.mjs` has one obvious way to comply, which is to
+    cut the file in its hand. 7 of its 27 firings across the stored runs landed on a test file."""
     from app.analysis.integration_checks import budget_note_for_a_write
 
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "intake.md").write_text(
-        "## Acceptance Criteria\n- Maximum 100 lines of code\n", encoding="utf-8"
-    )
-    (tmp_path / "app.js").write_text(
-        "\n".join(f"export const v{i} = {i};" for i in range(300)), encoding="utf-8"
-    )
-    (tmp_path / "index.html").write_text(
-        '<!doctype html><html><body><script type="module" src="app.js"></script></body></html>',
-        encoding="utf-8",
-    )
-    (tmp_path / "app.test.mjs").write_text(
-        "import { test } from 'node:test';\ntest('a', () => {});\n", encoding="utf-8"
-    )
+    root = _over_a_100_line_budget(tmp_path)
 
-    assert budget_note_for_a_write(str(tmp_path), "app.test.mjs") == ""
-
-
-def test_the_application_file_still_gets_it(tmp_path) -> None:
-    from app.analysis.integration_checks import budget_note_for_a_write
-
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "intake.md").write_text(
-        "## Acceptance Criteria\n- Maximum 100 lines of code\n", encoding="utf-8"
-    )
-    (tmp_path / "app.js").write_text(
-        "\n".join(f"export const v{i} = {i};" for i in range(300)), encoding="utf-8"
-    )
-    (tmp_path / "index.html").write_text(
-        '<!doctype html><html><body><script type="module" src="app.js"></script></body></html>',
-        encoding="utf-8",
-    )
-
-    note = budget_note_for_a_write(str(tmp_path), "app.js")
-
-    assert "over" in note
-    assert "application code" in note
+    assert budget_note_for_a_write(root, "app.test.mjs") == ""
+    note = budget_note_for_a_write(root, "app.js")
+    assert "over" in note and "application code" in note

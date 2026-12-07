@@ -5,25 +5,21 @@ PATH, no network. `dotnet run` restores first; with the restored packages under 
 version range (`8.0.*`) to resolve, NuGet asked its source and failed (NU1301). The product started for the suite
 every time; the check raised "does not start" in every round, every fixer reported it could not reproduce it, and two
 sprint attempts were spent. A stranger runs the install first, with a network; the restored cache stands for that.
+
+And the start check runs as a stranger would: measured on a custom-stack baseline, `start.sh` ran a bare `python3`;
+inside the sandbox the project's `.venv` is first on every command's PATH and the agent's home holds what a bare `pip
+install` put there, so the service started and the release saw nothing wrong. The benchmark started it as delivered:
+`No module named 'falcon'`, hidden 0 of 9 - a false acceptance.
 """
 from __future__ import annotations
 
+import os
 from types import SimpleNamespace
 
 import pytest
 
 from app.acceptance import start_output
 from app.stacks import languages
-
-
-@pytest.mark.parametrize("language, variable", [("csharp", "NUGET_PACKAGES"), ("rust", "CARGO_HOME"), ("go", "GOMODCACHE")])
-def test_a_toolchain_that_caches_under_home_names_its_cache(language, variable):
-    assert languages.language(language).package_cache[0] == variable
-
-
-@pytest.mark.parametrize("language", ["python", "javascript"])
-def test_a_toolchain_that_installs_into_the_project_names_none(language):
-    assert isinstance(languages.language(language).package_cache, languages.Gap)
 
 
 def _a_project(tmp_path, monkeypatch, language):
@@ -43,22 +39,37 @@ def _a_project(tmp_path, monkeypatch, language):
     return seen
 
 
-def test_the_restored_cache_goes_with_the_stranger_s_start(tmp_path, monkeypatch):
-    seen = _a_project(tmp_path, monkeypatch, "csharp")
-    (tmp_path / ".agent-home" / ".nuget" / "packages").mkdir(parents=True)
+def test_the_start_check_runs_with_a_fresh_home_and_the_plain_path(tmp_path, monkeypatch):
+    seen = _a_project(tmp_path, monkeypatch, "python")
 
     start_output.what_it_wrote(tmp_path)
 
-    assert seen["NUGET_PACKAGES"] == str(tmp_path / ".agent-home" / ".nuget" / "packages")
+    assert "HOME" in seen and ".agent-home" not in seen["HOME"]
+    assert seen.get("PATH") == os.environ.get("PATH", "")
+
+
+@pytest.mark.parametrize("language, variable, folder", [
+    ("csharp", "NUGET_PACKAGES", ".nuget/packages"), ("rust", "CARGO_HOME", ".cargo"), ("go", "GOMODCACHE", "go/pkg/mod"),
+])
+def test_the_restored_cache_goes_with_the_stranger_s_start(tmp_path, monkeypatch, language, variable, folder):
+    seen = _a_project(tmp_path, monkeypatch, language)
+    (tmp_path / ".agent-home" / folder).mkdir(parents=True)
+
+    start_output.what_it_wrote(tmp_path)
+
+    assert seen[variable] == str(tmp_path / ".agent-home" / folder)
     assert seen["HOME"] != str(tmp_path / ".agent-home"), "the start still runs from a stranger's home"
 
 
-def test_no_cache_is_named_where_none_was_restored(tmp_path, monkeypatch):
-    seen = _a_project(tmp_path, monkeypatch, "csharp")
+@pytest.mark.parametrize("language, restored", [("csharp", ""), ("python", ".venv"), ("javascript", "node_modules")])
+def test_no_cache_is_named_where_none_was_restored_or_the_toolchain_installs_into_the_project(
+        tmp_path, monkeypatch, language, restored):
+    seen = _a_project(tmp_path, monkeypatch, language)
+    (tmp_path / ".agent-home" / restored).mkdir(parents=True)
 
     start_output.what_it_wrote(tmp_path)
 
-    assert "NUGET_PACKAGES" not in seen
+    assert not {"NUGET_PACKAGES", "CARGO_HOME", "GOMODCACHE"} & set(seen)
 
 
 def test_a_toolchain_that_restores_when_it_starts_is_started_with_a_network(tmp_path, monkeypatch):

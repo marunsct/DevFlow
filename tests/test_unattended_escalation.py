@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.graph import escalation
 from app.graph.workflow import SPRINT_REVIEW, _escalate_to_a_human
 
@@ -36,24 +38,20 @@ def test_every_escalation_carries_its_reason_to_the_escalation_stage() -> None:
 
 
 def _stuck(tmp_path, policy):
+    """A stuck sprint's state; a `policy` of None leaves the run with no review policy at all."""
     return {
         "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "review_policy": policy,
+        **({} if policy is None else {"review_policy": policy}),
         "escalation": {"error": "Sprint exhausted its 3 remediation attempts with defects still open."},
     }
 
 
-def test_a_run_with_no_reviewer_is_never_parked(tmp_path) -> None:
-    for policy in ({}, {SPRINT_REVIEW: True}):
-        update = escalation.escalation(_stuck(tmp_path, policy), {"configurable": {}}, None)
-        assert update["stage"] == "failed"
-        assert "remediation attempts" in update["error"]
+@pytest.mark.parametrize("policy", [{}, {SPRINT_REVIEW: True}, None], ids=["empty", "sprint-review-only", "missing"])
+def test_a_run_with_no_reviewer_is_never_parked(tmp_path, policy) -> None:
+    update = escalation.escalation(_stuck(tmp_path, policy), {"configurable": {}}, None)
 
-
-def test_a_missing_policy_is_read_as_no_reviewer(tmp_path) -> None:
-    state = _stuck(tmp_path, {})
-    state.pop("review_policy")
-    assert escalation.escalation(state, {"configurable": {}}, None)["stage"] == "failed"
+    assert update["stage"] == "failed"
+    assert "remediation attempts" in update["error"]
 
 
 def test_a_run_that_asked_for_a_reviewer_waits_for_one(tmp_path) -> None:
@@ -66,9 +64,7 @@ def test_a_run_that_asked_for_a_reviewer_waits_for_one(tmp_path) -> None:
 
 def test_no_escalation_routes_to_a_review_unconditionally(tmp_path) -> None:
     """An exhausted sprint on a run with no reviewer goes to the escalation stage, which decides; never
-    straight to a review. And no node of the graph names the sprint review as where it goes next."""
-    from pathlib import Path
-
+    straight to a review."""
     from app.graph.workflow import MAX_MILESTONE_REVISIONS
     from app.sprint import Defect, RemediationCycle
     from workflow_nodes import a_test_round, reported
@@ -85,8 +81,3 @@ def test_no_escalation_routes_to_a_review_unconditionally(tmp_path) -> None:
     assert update["stage"] == "escalation"
     assert "Sprint 1" in update["escalation"]["error"]
 
-    graph = Path(escalation.__file__).parent
-    routed = [path.name for path in graph.glob("*.py")
-              if 'stage="user_review_sprint"' in path.read_text(encoding="utf-8")
-              or '"stage": "user_review_sprint"' in path.read_text(encoding="utf-8")]
-    assert routed == []

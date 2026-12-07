@@ -35,14 +35,26 @@ def test_the_suite_the_criteria_and_the_documents_still_read():
         assert _read(middleware, path) == "read", path
 
 
-def test_the_qa_lead_is_built_not_to_read_the_product(monkeypatch):
-    from app.agents import acceptance_reviewer
+def test_the_qa_lead_is_not_given_the_product_s_code(tmp_path, monkeypatch):
+    import pytest
+    from langchain_core.messages import AIMessage
+    from langgraph.checkpoint.memory import InMemorySaver
 
-    built = {}
-    monkeypatch.setattr(acceptance_reviewer, "create_role_agent", lambda **kwargs: built.update(kwargs))
-    acceptance_reviewer.create_acceptance_reviewer_agent(model=None)
+    from app.agents.acceptance_reviewer import create_acceptance_reviewer_agent
+    from tests.a_role_agent import Scripted, Stopped
 
-    assert built["reads_the_product"] is False
+    (tmp_path / PRODUCT).parent.mkdir(parents=True)
+    (tmp_path / PRODUCT).write_text("version = Column(Integer, default=0)\n")
+    monkeypatch.setattr("app.plugins.middleware.get_plugin_instructions", lambda keys, role: "")
+    model = Scripted(replies=[AIMessage(content="", tool_calls=[
+        {"name": "read_file", "args": {"file_path": PRODUCT}, "id": "r1"}])], requests=[], offered=[])
+    agent = create_acceptance_reviewer_agent(model=model, repo_root=tmp_path, checkpointer=InMemorySaver())
+
+    with pytest.raises(Stopped):
+        agent.invoke({"messages": [{"role": "user", "content": "review the suite"}]}, {"configurable": {"thread_id": "t"}})
+
+    [answered] = [str(m.content) for m in model.requests[1] if m.type == "tool"]
+    assert answered.startswith("Not read:") and "Column" not in answered
 
 
 def test_the_refusal_uses_none_of_the_product_words():

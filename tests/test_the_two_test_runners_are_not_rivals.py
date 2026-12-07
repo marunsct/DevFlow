@@ -47,7 +47,9 @@ def _described() -> str:
     return describe_stack(Stack())
 
 
-def test_the_stack_note_says_the_two_runners_coexist() -> None:
+def test_the_stack_note_says_the_two_runners_coexist_and_one_command_runs_both() -> None:
+    """The defect that started the oscillation was a report of the second runner as a violation; and keeping it is
+    only half of it - a spec nothing runs is what the run actually shipped."""
     described = _described()
 
     assert "ADDITIONAL" in described, (
@@ -55,23 +57,7 @@ def test_the_stack_note_says_the_two_runners_coexist() -> None:
         "saying that a unit runner and an end-to-end runner are not rivals"
     )
     assert "not a deviation from this stack" in described
-
-
-def test_the_note_forbids_reporting_it_as_a_violation() -> None:
-    """The defect that started the oscillation was exactly this report."""
-    described = _described()
-
     assert "do not report it as a stack violation" in described.lower()
-
-
-def test_the_note_still_requires_one_command_to_run_both() -> None:
-    """Keeping the runner is only half of it.
-
-    A spec nothing runs is what the cross-file check reports, and it is what the
-    run actually shipped.
-    """
-    described = _described()
-
     assert "run both suites" in described
 
 
@@ -132,16 +118,12 @@ def test_the_mandate_a_stage_reads_really_does_require_the_runner() -> None:
     assert "npm i -D @playwright/test" in SEED_INSTRUCTIONS["html:setup"]
 
 
-def test_the_specialist_prompt_carries_the_mandate(tmp_path) -> None:
-    """Both halves of the contradiction have to reach one stage.
-
-    The rule is in the system prompt and the stack note is in the request; a
-    specialist reads both, which is why the reconciliation has to be in one of
-    them rather than left to inference.
-    """
+def test_the_specialist_prompt_carries_the_mandate() -> None:
+    """Both halves of the contradiction reach one stage: the rule is in the system prompt and the stack note in the
+    request (`test_every_stage_in_the_loop_is_told`), which is why the reconciliation is in one of them rather than
+    left to inference."""
     from app.agents import specialists
     from app.agents.testability import TESTABILITY_RULE
 
     # Every builder's system prompt carries the rule (the suite writer's does not: its request owns no product code).
     assert TESTABILITY_RULE in specialists._system_prompt("backend")
-    assert "not a deviation from this stack" in " ".join(_requests(tmp_path)["specialist"].split())

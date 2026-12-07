@@ -121,15 +121,31 @@ def test_the_drafts_use_the_capped_width(tmp_path, monkeypatch) -> None:
     assert widths == [2]
 
 
-def test_each_run_segment_reads_the_profile_and_ready_prints_it() -> None:
-    import inspect
-    from pathlib import Path
+def test_each_run_segment_reads_the_server_and_its_fan_outs_follow(monkeypatch) -> None:
+    """A segment of a run reads the server's slots before its first stage, so a deploy or a model change is seen."""
+    from unittest import mock
 
+    import app.models as models
+    from app.graph.workflow import concurrent_requests
+    from app.models import capabilities, model_pin
+    from app.observability import provenance, transcript
     from app.server import tasks
 
-    assert "server_profile.record()" in inspect.getsource(tasks.execute_workflow_run)
-    ready = (Path(__file__).resolve().parents[1] / "scripts" / "loop" / "model_ready.py").read_text()
-    assert "from app.models.server_profile import read" in ready and "ADVISORY" in ready
+    monkeypatch.setenv("HARNESS_MAX_PARALLEL", "6")
+    monkeypatch.setattr(model_pin, "_DESTINATIONS", {})
+    monkeypatch.setattr(server_profile, "read", lambda *a, **k: ServerProfile(slots=2, slot_context=32768))
+    monkeypatch.setattr(capabilities, "reasoning_tag_if_missing", lambda *args: True)
+    monkeypatch.setattr(models, "build_default_chat_model", mock.Mock(side_effect=RuntimeError("no model here")))
+    monkeypatch.setattr(transcript, "record", lambda *a, **k: None)
+    monkeypatch.setattr(provenance, "record_the_segment", lambda *a, **k: None)
+    runner = mock.MagicMock()
+    runner.run_store.is_cancel_requested.return_value = True  # the segment stops right after its start
+    with mock.patch.object(tasks, "first_delivery", return_value=True), \
+         mock.patch.object(tasks, "_get_runner", return_value=runner), \
+         mock.patch.object(tasks, "_record_a_cancellation_nothing_else_will"):
+        tasks.execute_workflow_run.run("run-slots")
+
+    assert concurrent_requests() == 2
 
 
 def test_no_server_records_nothing(monkeypatch) -> None:

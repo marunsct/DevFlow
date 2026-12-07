@@ -13,55 +13,42 @@ Nothing reads them through git - they are read from disk - so ignoring them
 costs nothing. `repository.HARNESS_FILES` already hides the same three from
 every listing, every digest and every cross-file check; the generated
 `.gitignore` is the fourth place they should never appear, and the test below
-ties the two lists together so a fourth file added to one reaches the other.
+writes every name on those lists into a workspace, so a file added to one
+reaches the other.
+
+A test runner's output is not the work either: one run's first sprint committed
+`todo-app/test-results/.last-run.json` beside the product. And
+`docs/stage_summaries/`, written for the dashboard, one file per gated stage,
+reached the sprint history a reviewer reads as the work.
 """
 
 from __future__ import annotations
 
-import pytest
+import subprocess
 
+from app.tools import version_control
 from app.tools.repository import HARNESS_DIRECTORIES, HARNESS_FILES
 from app.tools.sandbox import _RUNNER_OUTPUT_DIRECTORIES
-from app.tools.version_control import _IGNORED
+
+#: What the run delivers: none of it may be ignored with the bookkeeping.
+PRODUCT = ("app/index.html", "app/app.js", "app/package.json", "app/styles.css", "app/app.test.mjs",
+           "app/tests/a.test.js", "app/e2e/a.spec.ts", "app/src/main.ts", "app/spec/a_spec.rb")
+#: The dependency directories, the reason the ignore file existed before the harness files joined it.
+DEPENDENCIES = ("app/node_modules/x/index.js", ".agent-home/x", "app/__pycache__/x.pyc", ".venv/x")
 
 
-@pytest.mark.parametrize("name", sorted(HARNESS_FILES))
-def test_every_harness_file_is_ignored_by_the_sprint_history(name: str):
-    assert name in _IGNORED, (
-        f"{name} is hidden from every check and still committed to the product"
-    )
+def test_a_workspace_s_first_commit_holds_the_product_and_none_of_the_harness_s_files(tmp_path):
+    """A list nothing writes out is a list that ignores nothing."""
+    bookkeeping = [*HARNESS_FILES, *(f"{d}/x" for d in HARNESS_DIRECTORIES),
+                   *(f"app/{d}/x" for d in _RUNNER_OUTPUT_DIRECTORIES), *DEPENDENCIES]
+    for name in (*PRODUCT, *bookkeeping):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
 
+    assert version_control.initialise_repository(tmp_path)
 
-@pytest.mark.parametrize("directory", sorted(_RUNNER_OUTPUT_DIRECTORIES))
-def test_every_runner_output_directory_is_ignored_too(directory: str):
-    """A test runner's output is not the work either.
-
-    Measured on one run's first sprint:
-    `todo-app/test-results/.last-run.json` was committed alongside the
-    product, and a reviewer reading that diff has to work out for itself that
-    it is not part of the work.
-
-    `repository._iter_repo_files` already prunes this exact list from every
-    listing and digest, so git was again the one place nobody had looked.
-    """
-    assert f"{directory}/" in _IGNORED, (
-        f"{directory} is pruned from every listing and still committed"
-    )
-
-
-@pytest.mark.parametrize("directory", sorted(HARNESS_DIRECTORIES))
-def test_every_harness_directory_is_ignored_too(directory: str):
-    """`docs/stage_summaries/` is written for the dashboard, not for delivery.
-
-    One file per gated stage, so a run leaves dozens - every specialist task,
-    test round and defect fix. They were reaching the agents twice over: the
-    digest prepended to every model call listed them, sorted ahead of the
-    project because `docs/` sorts first, against a forty-file cap; and git
-    committed them into the sprint history a reviewer reads as the work.
-    """
-    assert f"{directory}/" in _IGNORED, (
-        f"{directory} holds the harness's own records and is still committed"
-    )
+    tracked = subprocess.run(["git", "-C", str(tmp_path), "ls-files"], capture_output=True, text=True).stdout.split()
+    assert sorted(name for name in tracked if name != ".gitignore") == sorted(PRODUCT)
 
 
 def test_a_harness_directory_is_pruned_from_every_listing(tmp_path):
@@ -87,33 +74,3 @@ def test_a_harness_directory_is_pruned_from_every_listing(tmp_path):
     assert any("technical_specification" in name for name in listed), (
         "the workflow's own documents are not bookkeeping - agents read them"
     )
-
-
-def test_the_product_is_not_ignored_with_it():
-    """The list must not grow into anything the run actually delivers."""
-    for kept in ("app.js", "index.html", "package.json", "styles.css", "app.test.mjs",
-                 "tests/", "e2e/", "src/", "spec/"):
-        assert kept not in _IGNORED, f"{kept} is part of what the run delivers"
-
-
-def test_the_dependency_directories_are_still_ignored():
-    """The reason this file existed before the harness files joined it."""
-    for ignored in ("node_modules/", ".agent-home/", "__pycache__/", ".venv/"):
-        assert ignored in _IGNORED
-
-
-def test_a_workspace_s_first_commit_holds_the_product_and_none_of_the_harness_s_files(tmp_path):
-    """A list nothing writes out is a list that ignores nothing."""
-    import subprocess
-
-    from app.tools import version_control
-
-    for name in (".project-directory", ".project-stack", "app/index.html", "app/node_modules/x/index.js"):
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / name).write_text("x")
-
-    assert version_control.initialise_repository(tmp_path)
-
-    tracked = subprocess.run(["git", "-C", str(tmp_path), "ls-files"], capture_output=True, text=True).stdout.split()
-    assert "app/index.html" in tracked
-    assert not {".project-directory", ".project-stack", "app/node_modules/x/index.js"} & set(tracked)

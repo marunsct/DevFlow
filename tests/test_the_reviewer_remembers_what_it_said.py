@@ -56,18 +56,14 @@ THE_INIT_FINDING = (
 )
 
 
-def test_the_previous_findings_come_back_verbatim() -> None:
+def test_an_earlier_round_hears_its_findings_verbatim_that_optional_stays_optional_and_what_is_left() -> None:
+    """The optional rule is the one that would have saved one run."""
     text = what_you_said_last_time(_review(THE_INIT_FINDING), 1, 3)
 
-    assert "no automated test exercises it" in text
-    assert "[minor]" in text
-
-
-def test_an_optional_finding_stays_optional() -> None:
-    """The rule that would have saved one run."""
-    text = what_you_said_last_time(_review(THE_INIT_FINDING), 1, 3)
-
+    assert "no automated test exercises it" in text and "[minor]" in text
     assert "optional last round is optional this round" in text
+    assert "revision 2 of 3" in text
+    assert "ENDS" not in text
 
 
 def test_the_last_round_says_what_requiring_changes_costs() -> None:
@@ -77,13 +73,6 @@ def test_the_last_round_says_what_requiring_changes_costs() -> None:
 
     assert "revision 3 of 3" in last
     assert "ENDS" in last
-
-
-def test_an_earlier_round_says_how_many_are_left() -> None:
-    text = what_you_said_last_time(_review(THE_INIT_FINDING), 1, 3)
-
-    assert "revision 2 of 3" in text
-    assert "ENDS" not in text
 
 
 def test_a_first_review_is_told_nothing() -> None:

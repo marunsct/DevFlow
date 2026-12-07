@@ -19,13 +19,7 @@ from pydantic import ValidationError
 from app.agents.specialists import VerificationRun
 
 
-def test_the_canonical_shape_still_works() -> None:
-    record = VerificationRun.model_validate({"command": ["node", "--test"], "exit_code": 0})
-
-    assert record.exit_code == 0
-
-
-@pytest.mark.parametrize("key", ["returncode", "exitCode", "return_code"])
+@pytest.mark.parametrize("key", ["exit_code", "returncode", "exitCode", "return_code"])
 def test_the_exit_code_is_accepted_under_the_names_the_tool_uses(key: str) -> None:
     """`returncode` is what the sandbox returns; the others are what a model
     writes when it is paraphrasing rather than copying."""
@@ -61,16 +55,12 @@ def test_the_whole_tool_result_can_be_pasted_back() -> None:
     assert record.command == ["node", "--test"]
 
 
-def test_a_record_with_no_exit_code_is_still_refused() -> None:
+@pytest.mark.parametrize("record", [{"command": ["node", "--test"]}, {"exit_code": 0}], ids=["no-exit-code", "no-command"])
+def test_a_record_missing_its_command_or_exit_code_is_still_refused(record) -> None:
     """Tolerating the surrounding noise must not tolerate a missing claim: an
     entry with no exit code is not evidence that anything ran."""
     with pytest.raises(ValidationError):
-        VerificationRun.model_validate({"command": ["node", "--test"]})
-
-
-def test_a_record_with_no_command_is_still_refused() -> None:
-    with pytest.raises(ValidationError):
-        VerificationRun.model_validate({"exit_code": 0})
+        VerificationRun.model_validate(record)
 
 
 def test_a_whole_specialist_answer_validates_with_the_tool_s_shape() -> None:

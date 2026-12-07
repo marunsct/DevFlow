@@ -62,31 +62,19 @@ def test_it_is_evidence_rather_than_a_fault(tmp_path: Path) -> None:
     assert _severity_of(problem) == "untidy"
 
 
-def test_a_suite_that_names_everything_is_silent(tmp_path: Path) -> None:
-    every = "import { addTask, editTask, deleteTask, loadTasks, filterTasks } from './app.js';\n"
-
-    assert _check(tmp_path, MODULE, every) == []
+EVERY = "import { addTask, editTask, deleteTask, loadTasks, filterTasks } from './app.js';\n"
 
 
-def test_a_project_with_no_tests_at_all_is_not_judged(tmp_path: Path) -> None:
-    """That is a different finding, and a louder one."""
-    assert _check(tmp_path, MODULE, None) == []
-
-
-def test_a_module_that_exports_nothing_is_not_judged(tmp_path: Path) -> None:
-    assert _check(tmp_path, "function helper() {}\nhelper();\n", "import './app.js';\n") == []
-
-
-def test_the_test_file_itself_is_not_judged(tmp_path: Path) -> None:
-    """A test that exports a helper is not untested application code."""
-    problems = _check(
-        tmp_path,
-        MODULE,
-        "export function makeTask() {}\n"
-        "import { addTask, editTask, deleteTask, loadTasks, filterTasks } from './app.js';\n",
-    )
-
-    assert problems == []
+@pytest.mark.parametrize("module, test", [
+    (MODULE, EVERY),
+    # No tests at all is a different finding, and a louder one.
+    (MODULE, None),
+    ("function helper() {}\nhelper();\n", "import './app.js';\n"),
+    # A test that exports a helper is not untested application code.
+    (MODULE, "export function makeTask() {}\n" + EVERY),
+], ids=["a-suite-naming-everything", "no-tests-at-all", "a-module-exporting-nothing", "the-test-file-itself"])
+def test_it_is_silent_where_nothing_untested_is_exported(tmp_path: Path, module, test) -> None:
+    assert _check(tmp_path, module, test) == []
 
 
 def test_an_export_list_is_read_as_well_as_declarations(tmp_path: Path) -> None:

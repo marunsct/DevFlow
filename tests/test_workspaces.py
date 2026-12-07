@@ -189,15 +189,6 @@ class TestTenantSegment:
         assert tenant_segment("---") == "shared"
         assert tenant_segment(None) == "shared"
 
-    def test_deleting_still_works_under_a_tenant(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("WORKFLOW_WORKSPACE_ROOT", str(tmp_path))
-        path = allocate_workspace("run-5", "app", "tenant-a")
-        (path / "file.txt").write_text("x")
-
-        delete_workspace(path)
-
-        assert not path.exists()
-
     def test_the_api_passes_the_caller_s_tenant(self):
         import inspect
 

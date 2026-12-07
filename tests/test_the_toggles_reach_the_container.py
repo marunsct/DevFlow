@@ -36,11 +36,6 @@ def _app_env() -> dict[str, str]:
     return {str(k): str(v) for k, v in compose["x-app-env"].items()}
 
 
-def test_every_switch_is_passed_to_the_worker() -> None:
-    env = _app_env()
-    assert [name for name in TOGGLES if name not in env] == []
-
-
 def test_a_derived_model_budget_is_not_among_them() -> None:
     """The reply cap is derived from the model and set per model in Settings;
     compose deliberately names no value for it (see the note above
@@ -48,8 +43,8 @@ def test_a_derived_model_budget_is_not_among_them() -> None:
     assert "MODEL_MAX_OUTPUT_TOKENS" not in _app_env()
 
 
-def test_a_switch_left_unset_keeps_the_code_s_default() -> None:
-    """An empty value reads as unset at every one of these sites."""
+def test_every_switch_is_passed_to_the_worker_and_left_unset_keeps_the_code_s_default() -> None:
+    """Each switch is named in `x-app-env`, with an empty default that reads as unset at every one of these sites."""
     env = _app_env()
     assert {name: env[name] for name in TOGGLES} == {name: f"${{{name}:-}}" for name in TOGGLES}
 

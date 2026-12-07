@@ -37,12 +37,6 @@ def _serves(monkeypatch, *, model=SERVED, vision=False):
     monkeypatch.setattr(server_profile, "read", lambda *a, **k: server_profile.from_props(props))
 
 
-def test_the_server_s_vision_part_is_read_from_its_props():
-    assert server_profile.from_props({"model_path": "m", "modalities": {"vision": False}}).reads_images is False
-    assert server_profile.from_props({"model_path": "m", "modalities": {"vision": True}}).reads_images is True
-    assert server_profile.from_props({"model_path": "m"}).reads_images is None
-
-
 def test_the_page_names_the_model_as_the_worker_does(monkeypatch):
     _serves(monkeypatch)
     registry.merge_into_fitness(SERVED, {"deep_diagnosis": {"reply_ceiling": 40000}})

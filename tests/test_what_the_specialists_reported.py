@@ -37,43 +37,25 @@ def _output(**kwargs) -> SimpleNamespace:
     return SimpleNamespace(**base)
 
 
-def test_a_blocker_reaches_the_reviewer():
-    outputs = {"backend": _output(blockers=["app.js no longer provides named exports"])}
+@pytest.mark.parametrize(("role", "kind", "said"), [
+    ("backend", "blockers", "app.js no longer provides named exports"),
+    ("testing", "risks", "Potential need for jsdom"),
+    ("ui_ux", "decisions", "Removed ES module exports"),
+])
+def test_what_each_builder_said_reaches_the_reviewer_under_its_role(role, kind, said):
+    note = what_the_specialists_reported({role: _output(**{kind: [said]})})
 
-    assert "no longer provides named exports" in what_the_specialists_reported(outputs)
-
-
-def test_a_risk_reaches_the_reviewer():
-    outputs = {"testing": _output(risks=["Potential need for jsdom"])}
-
-    assert "Potential need for jsdom" in what_the_specialists_reported(outputs)
-
-
-def test_a_decision_reaches_the_reviewer():
-    outputs = {"backend": _output(decisions=["Removed ES module exports"])}
-
-    assert "Removed ES module exports" in what_the_specialists_reported(outputs)
-
-
-def test_each_line_names_the_role_that_said_it():
-    outputs = {"ui_ux": _output(blockers=["the page has no script tag"])}
-
-    assert "[ui_ux]" in what_the_specialists_reported(outputs)
-
-
-def test_it_says_these_are_the_builders_words():
-    """So the reviewer weighs them as testimony, not as another file summary."""
-    outputs = {"backend": _output(blockers=["x"])}
-
-    note = what_the_specialists_reported(outputs)
+    assert f"[{role}]" in note and said in note
+    # So the reviewer weighs them as testimony, not as another file summary.
     assert "builders' own words" in note
     assert "A blocker nobody resolved is still a blocker" in note
 
 
-def test_nothing_reported_produces_nothing():
-    assert what_the_specialists_reported({"backend": _output()}) == ""
-    assert what_the_specialists_reported({}) == ""
-    assert what_the_specialists_reported(None) == ""
+@pytest.mark.parametrize("outputs", [{"backend": _output()}, {}, None, {"odd": object()}],
+                         ids=["nothing-reported", "no-builders", "none", "an-unexpected-shape"])
+def test_nothing_reported_produces_nothing(outputs):
+    """A reviewer without this still reviews."""
+    assert what_the_specialists_reported(outputs) == ""
 
 
 def test_a_flood_is_trimmed():
@@ -82,11 +64,6 @@ def test_a_flood_is_trimmed():
     note = what_the_specialists_reported(outputs)
 
     assert note.count("- [backend]") == MAX_REPORTED_PER_KIND
-
-
-def test_an_output_of_an_unexpected_shape_is_survivable():
-    """A reviewer without this still reviews."""
-    assert what_the_specialists_reported({"odd": object()}) == ""
 
 
 def test_the_request_carries_it(tmp_path):

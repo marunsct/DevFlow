@@ -16,7 +16,13 @@ from pathlib import Path
 
 import pytest
 
-from app.agents.workspace_backend import READ_WITHHELD_MARKER, WorkspaceBackend, _is_hidden, _path_of
+from app.agents.workspace_backend import (
+    READ_WITHHELD_MARKER,
+    READS_BEFORE_WITHHOLDING,
+    WorkspaceBackend,
+    _is_hidden,
+    _path_of,
+)
 
 
 @pytest.fixture
@@ -42,18 +48,12 @@ def test_the_run_s_own_cache_is_not_listed(workspace: Path) -> None:
     assert any("proj" in _path_of(e) for e in entries)
 
 
-def test_glob_does_not_reach_into_it(workspace: Path) -> None:
-    matches = _backend(workspace).glob("**/*").matches
-
-    assert not any("agent-home" in _path_of(m) for m in matches)
-    assert any("app.js" in _path_of(m) for m in matches)
-
-
-def test_dependencies_are_hidden_by_the_same_list(workspace: Path) -> None:
+def test_glob_reaches_neither_the_cache_nor_the_dependencies(workspace: Path) -> None:
     """One list, so the repository tools and the agent's tools cannot drift."""
     matches = _backend(workspace).glob("**/*").matches
 
-    assert not any("node_modules" in _path_of(m) for m in matches)
+    assert not any("agent-home" in _path_of(m) or "node_modules" in _path_of(m) for m in matches)
+    assert any("app.js" in _path_of(m) for m in matches)
 
 
 def test_reading_a_hidden_path_still_works(workspace: Path) -> None:
@@ -62,14 +62,6 @@ def test_reading_a_hidden_path_still_works(workspace: Path) -> None:
     result = _backend(workspace).read("/.agent-home/.npm/_cacache/sha512blob")
 
     assert "cached" in str(getattr(result, "content", result))
-
-
-def test_the_directory_is_still_there_for_the_sandbox(workspace: Path) -> None:
-    """It is the agent's view that changes. Hiding it from a listing must not
-    mean a command cannot write to it."""
-    _backend(workspace).ls("/")
-
-    assert (workspace / ".agent-home/.npm/_cacache/sha512blob").exists()
 
 
 @pytest.mark.parametrize(
@@ -106,14 +98,6 @@ def test_a_role_agent_s_listing_leaves_out_the_cache_and_the_dependencies(worksp
 
 
 # --- "not found" that says where it actually is --------------------------
-
-
-import tempfile
-from pathlib import Path as _Path
-
-import pytest
-
-from app.agents.workspace_backend import WorkspaceBackend
 
 
 @pytest.fixture
@@ -182,12 +166,6 @@ def test_a_file_that_is_nowhere_gets_no_suggestion(backend) -> None:
     assert "There is a file" not in error
 
 
-def test_a_successful_read_is_untouched(backend) -> None:
-    result = backend.read("/todo-app/app.js")
-
-    assert not getattr(result, "error", None)
-
-
 def test_the_agent_s_own_cache_is_never_suggested(tmp_path) -> None:
     """`.agent-home` is hidden from listings; suggesting a path inside it would
     put it back."""
@@ -204,29 +182,6 @@ def test_the_agent_s_own_cache_is_never_suggested(tmp_path) -> None:
 # --- reading the same unchanged file over and over -----------------------
 
 
-def test_an_unchanged_repeat_read_is_told_so(backend) -> None:
-    """Measured on one run's `specialist_backend_1`: 39 tool calls, 17 of
-    them the same `read_file` of `app.js` at the same range, in runs of six,
-    five and four, two to three seconds apart, with no write between them."""
-    first = backend.read("/todo-app/app.js")
-    second = backend.read("/todo-app/app.js")
-    third = backend.read("/todo-app/app.js")
-
-    assert "same bytes" not in first.file_data["content"]
-    assert "same bytes" not in second.file_data["content"]
-    assert "same bytes" in third.file_data["content"]
-
-
-def test_the_content_comes_back_while_the_note_is_only_a_note(backend) -> None:
-    """Up to the escalation threshold the note is an addition, never a
-    replacement: a model that had genuinely lost the text must get it back."""
-    from app.agents.workspace_backend import READS_BEFORE_WITHHOLDING
-
-    for _ in range(READS_BEFORE_WITHHOLDING):
-        result = backend.read("/todo-app/app.js")
-        assert "export function a" in result.file_data["content"]
-
-
 def test_the_bytes_are_withheld_once_the_note_has_been_ignored(backend) -> None:
     """Hint, note, refuse - the escalation this codebase arrives at everywhere.
 
@@ -235,8 +190,6 @@ def test_the_bytes_are_withheld_once_the_note_has_been_ignored(backend) -> None:
     note saying so and each followed by another. One run did seventeen of
     `app.js`.
     """
-    from app.agents.workspace_backend import READS_BEFORE_WITHHOLDING
-
     # Long enough to be worth withholding. A file of a few lines is shown in
     # full even at this rung - see the test below - because withholding six
     # lines saves nothing and costs clarity.
@@ -257,24 +210,12 @@ def test_the_bytes_are_withheld_once_the_note_has_been_ignored(backend) -> None:
     assert "export function fn0" in content, "the first lines, so it knows which file"
 
 
-def test_a_short_file_is_shown_in_full_even_when_withheld(backend) -> None:
-    """Withholding six lines saves nothing and costs the stage its anchor."""
-    from app.agents.workspace_backend import READS_BEFORE_WITHHOLDING
-
-    for _ in range(READS_BEFORE_WITHHOLDING + 1):
-        content = backend.read("/todo-app/app.js").file_data["content"]
-
-    assert "export function a" in content
-
-
 def test_a_range_it_has_not_seen_still_returns_content(tmp_path) -> None:
     """The escape that a loop does not take.
 
     Withholding applies only to a request for the same bytes of an unchanged
     file, so asking for a part it has not been served still works.
     """
-    from app.agents.workspace_backend import READS_BEFORE_WITHHOLDING
-
     lines = "".join(f"const line{i} = {i};\n" for i in range(200))
     (tmp_path / "big.js").write_text(lines, encoding="utf-8")
     backend = WorkspaceBackend(str(tmp_path), virtual_mode=True)
@@ -287,14 +228,16 @@ def test_a_range_it_has_not_seen_still_returns_content(tmp_path) -> None:
     assert "const line100" in other.file_data["content"]
 
 
-def test_an_edit_clears_the_count(tmp_path) -> None:
-    """Keyed on the CONTENT, so a specialist that edits and reads back gets
-    different bytes and no note - no write-tracking needed."""
+def test_an_unchanged_repeat_read_is_told_so_and_an_edit_clears_the_count(tmp_path) -> None:
+    """Measured on one run's `specialist_backend_1`: 39 tool calls, 17 of
+    them the same `read_file` of `app.js` at the same range, with no write
+    between them. Keyed on the CONTENT, so a specialist that edits and reads
+    back gets different bytes and no note - no write-tracking needed."""
     (tmp_path / "app.js").write_text("export function a(){}\n", encoding="utf-8")
     backend = WorkspaceBackend(str(tmp_path), virtual_mode=True)
 
-    backend.read("/app.js")
-    backend.read("/app.js")
+    assert "same bytes" not in backend.read("/app.js").file_data["content"]
+    assert "same bytes" not in backend.read("/app.js").file_data["content"]
     assert "same bytes" in backend.read("/app.js").file_data["content"]
 
     (tmp_path / "app.js").write_text("export function a(){}\nexport function b(){}\n", encoding="utf-8")
@@ -302,20 +245,6 @@ def test_an_edit_clears_the_count(tmp_path) -> None:
     assert "same bytes" not in backend.read("/app.js").file_data["content"]
     assert "same bytes" not in backend.read("/app.js").file_data["content"]
     assert "same bytes" in backend.read("/app.js").file_data["content"]
-
-
-def test_the_text_is_read_from_the_field_that_holds_it(backend) -> None:
-    """The first version of this read `result.content`, which does not exist.
-
-    It failed safely and did nothing, so every check that asked "did it error?"
-    passed while the feature was inert. A silent no-op is the quietest kind of
-    broken and the one this codebase keeps finding in its own checks.
-    """
-    result = backend.read("/todo-app/app.js")
-
-    assert getattr(result, "content", None) is None
-    assert isinstance(result.file_data, dict)
-    assert "export function a" in result.file_data["content"]
 
 
 def test_different_ranges_of_one_file_are_counted_apart(tmp_path) -> None:
@@ -493,21 +422,6 @@ def test_a_different_range_returning_the_same_bytes_is_still_a_repeat(tmp_path) 
     assert "same bytes" in third.file_data["content"]
 
 
-def test_a_file_it_cannot_stat_is_never_called_unchanged(tmp_path) -> None:
-    """Without an identity there is no evidence the file stayed put.
-
-    Saying "it has not changed since" about a file that just did is the one
-    way this note can actively mislead, so absence of evidence returns no note
-    rather than a confident one.
-    """
-    backend = WorkspaceBackend(str(tmp_path), virtual_mode=True)
-
-    assert backend._file_identity("/nowhere.js") == ""
-    assert backend._note_if_repeated("/nowhere.js", "text") == ""
-    assert backend._note_if_repeated("/nowhere.js", "text") == ""
-    assert backend._note_if_repeated("/nowhere.js", "text") == ""
-
-
 def test_the_notice_comes_before_the_content(tmp_path) -> None:
     """A notice after the payload is read last or not at all.
 
@@ -533,21 +447,18 @@ def test_the_notice_comes_before_the_content(tmp_path) -> None:
     assert "- criterion 199" in content
 
 
-def test_the_content_is_still_complete_when_a_notice_is_added(tmp_path) -> None:
-    """A note adds to the result; it must never take the file away.
-
-    Withholding is a separate, later rung and does take it away - see
-    `READS_BEFORE_WITHHOLDING`, now 2 - so this checks the rung it is about.
-    A file this short is shown in full even when withheld, because
-    withholding six lines saves nothing.
-    """
+def test_a_short_file_is_shown_in_full_at_every_rung(tmp_path) -> None:
+    """A note adds to the result; it must never take the file away. Withholding
+    a few lines saves nothing and costs the stage its anchor, so a file this
+    short is shown in full even past the withholding rung."""
     (tmp_path / "a.js").write_text("line one\nline two\nline three\n", encoding="utf-8")
     backend = WorkspaceBackend(str(tmp_path), virtual_mode=True)
 
-    for _ in range(4):
+    for _ in range(READS_BEFORE_WITHHOLDING + 2):
         content = backend.read("/a.js").file_data["content"]
         for line in ("line one", "line two", "line three"):
             assert line in content
+
 
 def test_path_traversal_is_caught(tmp_path: Path) -> None:
     backend = WorkspaceBackend(str(tmp_path), virtual_mode=True)

@@ -18,6 +18,8 @@ given `product_intake` and `tools_models`, both derived, and that run's
 model simply did not fill it. The brief was never in the room.
 """
 
+import pytest
+
 from app.agents.brief_constraints import (
     MAX_CONSTRAINT_LINES,
     constraint_lines,
@@ -38,17 +40,12 @@ BRIEF_LOW = """# Product Brief: Simple To-Do List App
 """
 
 
-def test_the_measured_constraint_is_found():
+def test_the_measured_constraint_is_found_and_the_requirements_are_not_swept_in():
+    """The feature list is not a constraint; carrying it would drown them."""
     lines = constraint_lines(BRIEF_LOW)
 
     assert "No external dependencies beyond basic HTML/CSS/JS" in lines
     assert "Single-page application" in lines
-
-
-def test_the_requirements_are_not_swept_in():
-    """The feature list is not a constraint; carrying it would drown them."""
-    lines = constraint_lines(BRIEF_LOW)
-
     assert not any("User Interface" in line for line in lines)
 
 
@@ -79,16 +76,14 @@ def test_the_note_is_bounded():
     assert len(constraint_lines(brief)) <= MAX_CONSTRAINT_LINES
 
 
-def test_the_note_says_these_are_the_authors_words():
-    """A summary is what was already failing; the point is that these are not."""
-    note = constraints_note(BRIEF_LOW)
+@pytest.mark.parametrize("reader", ["choosing", "nonsense"])
+def test_the_note_quotes_the_author_and_tells_the_choosing_stage_to_choose_again(reader):
+    """A summary is what was already failing; the point is that these are the author's words. An unknown reader
+    gets the choosing wording."""
+    note = constraints_note(BRIEF_LOW, reader=reader)
 
-    assert "quoted from the brief" in note
-    assert "not a summary" in note
-
-
-def test_the_note_tells_the_choosing_stage_to_choose_again():
-    assert "pick the one it leaves" in constraints_note(BRIEF_LOW)
+    assert "quoted from the brief" in note and "not a summary" in note
+    assert "pick the one it leaves" in note
 
 
 def test_the_note_tells_the_reviewing_stage_to_block():
@@ -98,10 +93,6 @@ def test_the_note_tells_the_reviewing_stage_to_block():
 
     assert "blocking finding" in note
     assert "pick the one it leaves" not in note
-
-
-def test_an_unknown_reader_gets_the_choosing_wording():
-    assert "pick the one it leaves" in constraints_note(BRIEF_LOW, reader="nonsense")
 
 
 def test_the_architecture_reviewer_is_given_them():
@@ -117,15 +108,11 @@ def test_the_architecture_reviewer_is_given_them():
 
 
 def test_the_reviewer_without_a_brief_is_unchanged():
-    content = build_architecture_review_request_content()
-
-    assert "Technical constraints" not in content
-
-
-def build_architecture_review_request_content():
     from app.agents.architecture_reviewer import build_architecture_review_request
 
-    return build_architecture_review_request("SPEC", "/repo")["messages"][0]["content"]
+    content = build_architecture_review_request("SPEC", "/repo")["messages"][0]["content"]
+
+    assert "Technical constraints" not in content
 
 
 def test_a_heading_ends_at_the_next_one_of_the_same_level():

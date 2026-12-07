@@ -17,15 +17,9 @@ def _the_start_script() -> str:
     return pack.filled_files(pack.files, "notes-api", "Notes", "notes_api")["start.sh"]
 
 
-def test_the_start_names_no_binary_by_the_package_s_name():
+def test_the_start_names_no_binary_but_builds_and_hands_its_process_to_the_service():
     script = _the_start_script()
 
     assert "notes_api" not in script and "notes-api" not in script
     assert "target/" not in script
-
-
-def test_the_start_still_builds_and_hands_its_process_to_the_service():
-    script = _the_start_script()
-
-    assert "cargo build &&" in script
-    assert "exec cargo run" in script
+    assert "cargo build &&" in script and "exec cargo run" in script

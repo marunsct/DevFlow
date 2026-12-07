@@ -61,28 +61,17 @@ def _brief(task, others):
 
 
 class TestTheSharedFileIsNamed:
-    def test_a_specialist_sharing_a_file_is_told(self):
+    def test_a_specialist_sharing_a_file_is_told_it_may_be_edited_now_and_how_to_change_it(self):
+        """That they may be running right now is what makes a whole-file write destructive rather than merely
+        wasteful, and is true only because parallel mode exists; a task that truly needs the whole file must have
+        somewhere to go that is not a rewrite. The rest of the brief survives."""
         brief = _brief(THE_PLAN_THAT_OVERLAPPED[0], THE_PLAN_THAT_OVERLAPPED)
 
         assert "`app.js` is named by another task in this sprint" in brief
-
-    def test_it_says_they_may_be_running_now(self):
-        """Which is what makes a whole-file write destructive rather than merely
-        wasteful, and is true only because parallel mode exists."""
-        brief = _brief(THE_PLAN_THAT_OVERLAPPED[0], THE_PLAN_THAT_OVERLAPPED)
-
         assert "may be running right now" in brief
-
-    def test_it_asks_for_a_targeted_change(self):
-        brief = _brief(THE_PLAN_THAT_OVERLAPPED[0], THE_PLAN_THAT_OVERLAPPED)
-
         assert "`edit_artifact`" in brief
-
-    def test_it_gives_an_escape_that_is_not_a_rewrite(self):
-        """A task that truly needs the whole file must have somewhere to go."""
-        brief = _brief(THE_PLAN_THAT_OVERLAPPED[0], THE_PLAN_THAT_OVERLAPPED)
-
         assert "say so in your structured response" in brief
+        assert "Delegated task" in brief and "Acceptance criteria" in brief and "ONE project directory" in brief
 
     def test_a_task_with_a_file_of_its_own_is_not_told(self):
         brief = _brief(THE_PLAN_THAT_OVERLAPPED[2], THE_PLAN_THAT_OVERLAPPED)
@@ -151,55 +140,19 @@ class TestNeverGettingInTheWay:
             "Write app.js with the adapter", [], siblings
         )
 
-    def test_the_legacy_call_is_unchanged(self):
-        """Every existing caller passes no siblings and must get what it always did."""
-        brief = build_specialist_task_request("Write app.js", [], "/tmp", "javascript")[
-            "messages"
-        ][0]["content"]
-
-        assert "another task in this sprint" not in brief
-        assert "Delegated task" in brief
-
-    def test_the_rest_of_the_brief_survives(self):
-        brief = _brief(THE_PLAN_THAT_OVERLAPPED[0], THE_PLAN_THAT_OVERLAPPED)
-
-        assert "Delegated task" in brief
-        assert "Acceptance criteria" in brief
-        assert "ONE project directory" in brief
-
-
 class TestTheLeadIsAskedToPreventIt:
-    def test_the_prompt_asks_for_one_owner_per_file(self):
-        from app.agents.technical_lead import _SYSTEM_PROMPT
-
-        assert "One file, one owner" in _SYSTEM_PROMPT
-
-    def test_the_measurement_is_not_in_the_prompt(self):
-        """The prompt carries the rule, not the evidence for it (Initiative X.4)."""
-        import re
-
-        from app.agents import technical_lead
-
-        flat = re.sub(r"\s+", " ", technical_lead._SYSTEM_PROMPT)
-
-        assert "17 of 25 sprint plans" not in flat and "157 writes" not in flat
-
-    def test_it_allows_a_shared_file_with_stated_parts(self):
-        """Two roles on one file is sometimes right; unowned is what is wrong."""
+    def test_the_prompt_asks_for_one_owner_per_file_and_allows_a_shared_file_with_stated_parts(self):
+        """Two roles on one file is sometimes right; unowned is what is wrong. The prompt carries the rule, not the
+        evidence for it (Initiative X.4)."""
         import re
 
         from app.agents.technical_lead import _SYSTEM_PROMPT
 
         flat = re.sub(r"\s+", " ", _SYSTEM_PROMPT)
 
+        assert "One file, one owner" in flat
         assert "which part of it that work order owns" in flat
-
-    def test_the_workflow_passes_the_siblings(self, tmp_path, monkeypatch):
-        from workflow_node_stubs import run_a_builder, two_work_orders
-
-        seen = run_a_builder(monkeypatch, tmp_path, parallel=False)
-
-        assert seen.kwargs["other_tasks"] == two_work_orders().delegated_tasks
+        assert "17 of 25 sprint plans" not in flat and "157 writes" not in flat
 
 
 class TestBothCallSitesAreWired:

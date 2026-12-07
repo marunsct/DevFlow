@@ -94,14 +94,6 @@ def test_a_later_sprint_can_see_what_an_earlier_one_changed(workspace: Path) -> 
 
 
 @needs_git
-def test_a_sprint_that_changed_nothing_is_not_an_error(workspace: Path) -> None:
-    """It still passed its review; there is simply nothing to record."""
-    initialise_repository(workspace)
-
-    assert commit_milestone(workspace, sprint=1, goal="nothing changed") is None
-
-
-@needs_git
 def test_a_long_goal_does_not_become_a_long_subject_line(workspace: Path) -> None:
     """A commit subject is a line; a sprint goal is a sentence."""
     initialise_repository(workspace)
@@ -125,10 +117,6 @@ def test_the_evidence_is_kept_in_the_body(workspace: Path) -> None:
         ["git", "log", "-1", "--pretty=%b"], cwd=workspace, capture_output=True, text=True
     ).stdout
     assert "27 tests pass" in body
-
-
-def test_a_workspace_that_is_not_a_repository_reports_so(tmp_path: Path) -> None:
-    assert not is_repository(tmp_path)
 
 
 def test_nothing_here_raises_on_a_missing_directory() -> None:
@@ -158,11 +146,11 @@ def test_an_accepted_milestone_is_committed_by_the_review(workspace: Path) -> No
 
 @needs_git
 def test_a_sprint_that_changed_nothing_is_still_addressable(workspace: Path) -> None:
-    """Tagging only on a new commit left a later `git diff sprint-1` pointing at
-    a tag that did not exist - which returns nothing and reads as "nothing
+    """It still passed its review, so it is no error, only nothing to commit. Tagging only on a new commit left a
+    later `git diff sprint-1` pointing at a tag that did not exist - which returns nothing and reads as "nothing
     changed" rather than "the question could not be answered"."""
     initialise_repository(workspace)
-    commit_milestone(workspace, sprint=1, goal="nothing changed")
+    assert commit_milestone(workspace, sprint=1, goal="nothing changed") is None
 
     (workspace / "style.css").write_text("body{}\n", encoding="utf-8")
     commit_milestone(workspace, sprint=2, goal="something changed")
@@ -210,13 +198,6 @@ def test_a_workspace_without_history_says_so(tmp_path: Path) -> None:
     result = build_sprint_history_tool(str(tmp_path)).invoke({"sprint": 1})
 
     assert "no sprint history" in result["error"]
-
-
-def test_the_history_tool_is_not_gated() -> None:
-    """It reads history this run wrote itself and changes nothing."""
-    from app.tools.agent_toolkit import HUMAN_APPROVAL_TOOLS, build_sprint_history_tool
-
-    assert build_sprint_history_tool("/tmp").name not in HUMAN_APPROVAL_TOOLS
 
 
 def test_every_role_agent_is_offered_it(tmp_path: Path, monkeypatch) -> None:

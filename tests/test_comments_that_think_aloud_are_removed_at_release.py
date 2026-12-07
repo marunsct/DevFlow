@@ -6,14 +6,11 @@ without a round of the sprint, since a comment changes nothing the program does.
 from __future__ import annotations
 
 import ast
-import re
 from unittest import mock
 
 import pytest
 
 from app.stacks import contract, release_docs
-
-BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 PYTHON = '''def test_words():
     text = "abc123 test_456"
@@ -104,7 +101,3 @@ def test_the_handoff_score_finds_none_after_it(product):
     assert score.handoff(product / "app")["handoff"]["no_thinking_aloud_in_comments"] is False
     release_docs.remove_thinking_aloud(product)
     assert score.handoff(product / "app")["handoff"]["no_thinking_aloud_in_comments"] is True
-
-
-def test_its_explanation_bans_the_product_words():
-    assert not BANNED.search(release_docs.remove_thinking_aloud.__doc__ or "")

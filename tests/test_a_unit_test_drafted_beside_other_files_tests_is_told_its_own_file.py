@@ -47,18 +47,12 @@ def test_a_unit_test_beside_the_other_files_tests_is_told_its_own_file_and_their
     assert "tested in that file's test, not here" in told
 
 
-def test_a_unit_test_that_is_its_work_s_only_test_is_told_nothing_of_the_kind(tmp_path):
-    told = _what_the_draft_of("tasks-api/tests/test_auth.py", tmp_path, _order("tasks-api/tests/test_auth.py"))
-
-    assert "This file is the unit test of" not in told
-
-
-def test_a_test_named_for_no_one_file_is_told_nothing_of_the_kind(tmp_path):
-    order = _order("tasks-api/tests/test_api.py", "tasks-api/tests/test_main.py")
-
-    told = _what_the_draft_of("tasks-api/tests/test_api.py", tmp_path, order)
-
-    assert "This file is the unit test of" not in told
+@pytest.mark.parametrize("path, tests", [
+    ("tasks-api/tests/test_auth.py", ["tasks-api/tests/test_auth.py"]),  # its work's only test
+    ("tasks-api/tests/test_api.py", ["tasks-api/tests/test_api.py", "tasks-api/tests/test_main.py"]),  # named for no file
+], ids=["the-only-test", "named-for-no-one-file"])
+def test_a_test_alone_or_named_for_no_one_file_is_told_nothing_of_the_kind(tmp_path, path, tests):
+    assert "This file is the unit test of" not in _what_the_draft_of(path, tmp_path, _order(*tests))
 
 
 @pytest.mark.parametrize("test, code", [

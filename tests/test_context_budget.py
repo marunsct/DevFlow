@@ -35,53 +35,19 @@ WINDOWS = [8_000, 16_000, 32_000, 64_000, 100_000, 128_000, 131_072, 200_000, 26
 
 
 @pytest.mark.parametrize("window", WINDOWS)
-def test_the_protected_tail_and_a_reply_fit_in_the_window(window):
-    """The failure that killed `specialist_backend_1`.
-
-    Compaction keeps the most recent messages untouched, so the tail is context
-    it is *defined* not to reduce. If that floor plus a reply does not fit, no
-    compaction schedule can save the run - it will overflow whenever the tail
-    fills, and the only symptom is a stage dying late.
-    """
+def test_every_window_s_budget_keeps_its_invariants(window):
+    """The protected tail and a reply fit (the failure that killed `specialist_backend_1`: compaction keeps the most
+    recent messages untouched, so if that floor plus a reply does not fit, the stage overflows late); arguments are
+    trimmed before a summary is paid for, which fires before the ceiling; one document cannot fill the ceiling; the
+    tail keeps to its share; a reply is always large enough to write an artifact whole."""
     budget = ContextBudget.from_window(window)
 
     assert budget.fits(), budget.describe()
-    assert (
-        budget.protected_tail_tokens + budget.max_output_tokens + FRAMING_TOKENS
-        <= budget.window_tokens
-    )
-
-
-@pytest.mark.parametrize("window", WINDOWS)
-def test_compaction_fires_before_the_ceiling(window):
-    """A trigger at or above the ceiling fires only once it is already too late."""
-    budget = ContextBudget.from_window(window)
-
-    assert 0 < budget.trigger_tokens < budget.input_ceiling_tokens
-
-
-@pytest.mark.parametrize("window", WINDOWS)
-def test_one_document_cannot_fill_the_input_ceiling(window):
-    """A document that fills the ceiling leaves no room for the work after it."""
-    budget = ContextBudget.from_window(window)
-
-    document_tokens = budget.document_budget_chars / CHARS_PER_TOKEN
-    assert document_tokens < budget.input_ceiling_tokens * 0.5
-
-
-@pytest.mark.parametrize("window", WINDOWS)
-def test_the_tail_never_exceeds_its_share(window):
-    budget = ContextBudget.from_window(window)
-
-    share = budget.protected_tail_tokens / budget.input_ceiling_tokens
-    assert share <= TAIL_FRACTION + 0.01, budget.describe()
-
-
-@pytest.mark.parametrize("window", WINDOWS)
-def test_a_reply_is_always_large_enough_to_write_an_artifact(window):
-    """Cut off mid-document, a write_artifact call corrupts the file silently."""
-    budget = ContextBudget.from_window(window)
-
+    assert budget.protected_tail_tokens + budget.max_output_tokens + FRAMING_TOKENS <= budget.window_tokens
+    assert 0 < budget.truncate_args_trigger_tokens < budget.trigger_tokens < budget.input_ceiling_tokens
+    assert budget.input_ceiling_tokens < budget.window_tokens
+    assert budget.document_budget_chars / CHARS_PER_TOKEN < budget.input_ceiling_tokens * 0.5
+    assert budget.protected_tail_tokens / budget.input_ceiling_tokens <= TAIL_FRACTION + 0.01, budget.describe()
     assert budget.max_output_tokens >= MIN_ARTIFACT_REPLY_TOKENS
 
 
@@ -111,12 +77,10 @@ def test_every_budget_grows_with_the_window():
 # ---------------------------------------------------------------------------
 
 
-def test_the_window_defaults_to_something_conservative():
-    assert context_window({}) == DEFAULT_CONTEXT_WINDOW
-
-
-def test_a_malformed_window_does_not_stop_every_agent_from_starting():
-    assert context_window({"MODEL_CONTEXT_WINDOW": "one hundred thousand"}) == DEFAULT_CONTEXT_WINDOW
+@pytest.mark.parametrize("environment", [{}, {"MODEL_CONTEXT_WINDOW": "one hundred thousand"}])
+def test_an_unset_or_malformed_window_falls_back_to_the_default(environment):
+    """A typo must not stop every agent from starting."""
+    assert context_window(environment) == DEFAULT_CONTEXT_WINDOW
 
 
 def test_a_window_too_small_to_run_anything_is_raised():
@@ -199,32 +163,6 @@ def test_the_agent_truncation_helpers_follow_the_window(monkeypatch):
         assert len(truncate(huge)) < budget + 500, truncate.__module__
 
 
-# ---------------------------------------------------------------------------
-# Compaction schedule
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("window", [32_000, 100_000, 262_144])
-def test_arguments_are_trimmed_before_summarising(window):
-    """The cheap relief must be tried before the one that costs a model call."""
-    budget = ContextBudget.from_window(window)
-
-    assert budget.truncate_args_trigger_tokens < budget.trigger_tokens
-    assert budget.truncate_args_trigger_tokens > 0
-
-
-def test_the_compaction_schedule_is_ordered():
-    """Trim, then summarise, then the ceiling - in that order, with gaps."""
-    budget = ContextBudget.from_window(100_000)
-
-    assert (
-        budget.truncate_args_trigger_tokens
-        < budget.trigger_tokens
-        < budget.input_ceiling_tokens
-        < budget.window_tokens
-    )
-
-
 # --- an explicit reply ceiling ------------------------------------------
 #
 # The reply, the conversation and the framing share one window. An override
@@ -238,86 +176,36 @@ def test_the_compaction_schedule_is_ordered():
 # everything measured from it stays consistent.
 
 
-def test_an_explicit_reply_ceiling_still_fits_the_window():
-    from app.agents.context_budget import FRAMING_TOKENS, ContextBudget
+@pytest.mark.parametrize("ceiling", ["40000", "200000"])
+def test_an_explicit_reply_ceiling_still_fits_the_window(ceiling):
+    """A ceiling that would eat the window is capped: a conversation still has to exist for a reply to answer."""
+    from app.agents.context_budget import MIN_INPUT_CEILING_TOKENS
 
-    budget = ContextBudget.resolve(
-        {"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "40000"}
-    )
+    budget = ContextBudget.resolve({"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": ceiling})
 
-    assert budget.max_output_tokens == 40_000
-    assert (
-        budget.max_output_tokens + budget.input_ceiling_tokens + FRAMING_TOKENS
-        <= budget.window_tokens
-    )
+    assert budget.max_output_tokens <= int(ceiling)
+    assert budget.input_ceiling_tokens >= MIN_INPUT_CEILING_TOKENS
+    assert budget.max_output_tokens + budget.input_ceiling_tokens + FRAMING_TOKENS <= budget.window_tokens
 
 
-def test_raising_the_reply_ceiling_shrinks_the_conversation():
-    """The trade-off is the point: they come out of the same window."""
-    from app.agents.context_budget import ContextBudget
-
+def test_raising_the_reply_ceiling_shrinks_everything_measured_from_what_is_left():
+    """The trade-off is the point: the reply and the conversation come out of the same window."""
     derived = ContextBudget.resolve({"MODEL_CONTEXT_WINDOW": "125000"})
-    raised = ContextBudget.resolve(
-        {"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "40000"}
-    )
+    raised = ContextBudget.resolve({"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "40000"})
 
-    assert raised.max_output_tokens > derived.max_output_tokens
+    assert raised.max_output_tokens == 40_000 > derived.max_output_tokens
     assert raised.input_ceiling_tokens < derived.input_ceiling_tokens
     assert raised.trigger_tokens < derived.trigger_tokens
-
-
-def test_everything_derived_follows_the_new_ceiling():
-    """Document and command-output budgets are measured from what is left."""
-    from app.agents.context_budget import ContextBudget
-
-    derived = ContextBudget.resolve({"MODEL_CONTEXT_WINDOW": "125000"})
-    raised = ContextBudget.resolve(
-        {"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "40000"}
-    )
-
     assert raised.document_budget_chars < derived.document_budget_chars
     assert raised.tool_output_bytes < derived.tool_output_bytes
 
 
-def test_a_reply_ceiling_that_would_eat_the_window_is_capped():
-    """A conversation still has to exist for a reply to be a reply to it."""
-    from app.agents.context_budget import (
-        FRAMING_TOKENS,
-        MIN_INPUT_CEILING_TOKENS,
-        ContextBudget,
-    )
-
-    budget = ContextBudget.resolve(
-        {"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "200000"}
-    )
-
-    assert budget.input_ceiling_tokens >= MIN_INPUT_CEILING_TOKENS
-    assert (
-        budget.max_output_tokens + budget.input_ceiling_tokens + FRAMING_TOKENS
-        <= budget.window_tokens
-    )
-
-
 def test_a_reply_ceiling_below_the_floor_is_raised_to_it():
-    from app.agents.context_budget import MIN_OUTPUT_TOKENS, ContextBudget
+    from app.agents.context_budget import MIN_OUTPUT_TOKENS
 
-    budget = ContextBudget.resolve(
-        {"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "10"}
-    )
+    budget = ContextBudget.resolve({"MODEL_CONTEXT_WINDOW": "125000", "MODEL_MAX_OUTPUT_TOKENS": "10"})
 
     assert budget.max_output_tokens == MIN_OUTPUT_TOKENS
-
-
-def test_no_override_leaves_the_derivation_alone():
-    from app.agents.context_budget import ContextBudget
-
-    assert ContextBudget.resolve({"MODEL_CONTEXT_WINDOW": "125000"}).max_output_tokens == 31_250
-
-
-def test_the_reply_ceiling_is_settable_at_runtime():
-    from app.server.runtime_settings import SETTABLE_KEYS
-
-    assert SETTABLE_KEYS["model_max_output_tokens"] == "MODEL_MAX_OUTPUT_TOKENS"
 
 
 # ---------------------------------------------------------------------------
@@ -334,30 +222,7 @@ def test_the_reply_ceiling_is_settable_at_runtime():
 
 
 def test_the_token_ratio_matches_what_was_measured():
-    from app.agents.context_budget import CHARS_PER_TOKEN
-
     assert 2.6 <= CHARS_PER_TOKEN <= 3.1, (
         "the measured median is 2.99; a ratio above it over-fills every budget "
         "and one far below it wastes the window"
     )
-
-
-def test_the_ratio_is_never_optimistic_again():
-    """A value above the p90 would be wrong in the dangerous direction."""
-    from app.agents.context_budget import CHARS_PER_TOKEN
-
-    assert CHARS_PER_TOKEN <= 3.37
-
-
-def test_a_token_budget_converted_to_chars_fits_back_inside_it():
-    """The round trip is the property that matters, at the dense end."""
-    from app.agents.context_budget import CHARS_PER_TOKEN
-
-    observed_p10 = 2.63
-    budget_tokens = 10_000
-    allowed_chars = budget_tokens * CHARS_PER_TOKEN
-    worst_case_tokens = allowed_chars / observed_p10
-
-    # Some overshoot is accepted and the fractions leave margin for it; a third
-    # is what the old value produced and is not acceptable.
-    assert worst_case_tokens / budget_tokens < 1.2

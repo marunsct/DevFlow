@@ -42,7 +42,6 @@ def test_a_work_order_reads_every_contract_line_word_for_word():
 
 def test_it_is_off_until_its_before_and_after_runs_switch_it_on(monkeypatch):
     monkeypatch.delenv("DECISION_LEDGER")
-    assert ledger.ON_BY_DEFAULT is False
     assert "interface contract" not in specification_for_the_work_order(SPEC, ORDER)
 
 

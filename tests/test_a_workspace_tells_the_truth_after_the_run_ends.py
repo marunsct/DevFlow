@@ -73,15 +73,35 @@ def test_the_marker_never_fails_the_terminal_write(tmp_path: Path) -> None:
     assert terminal_state.read(a_file) is None
 
 
-def test_a_cancelled_run_marks_its_workspace_too() -> None:
-    """A cancelled run is not a delivery. How a run that ends marks or clears its workspace is run through the
-    runner in `test_a_note_does_not_make_a_product_non_deliverable`; the cancellation finisher still awaits a
-    behaviour test there (it needs the run store's database)."""
-    import inspect
+def test_a_cancelled_run_marks_its_workspace_too(tmp_path: Path, monkeypatch) -> None:
+    """A cancelled run is not a delivery: the runner finishing a cancel marks the workspace and saves the run."""
+    import asyncio
 
-    from app.server import runner
+    from app.server.events import EventBus
+    from app.server.runner import RunRecord, WorkflowRunner
 
-    assert "terminal_state.mark(" in inspect.getsource(runner.WorkflowRunner._finish_cancelled)
+    monkeypatch.setenv("CHECKPOINTER_TYPE", "memory")
+    saved: list[str] = []
+
+    class _Store:
+        def stop_reason(self, run_id):
+            return "cancel"
+
+        def load(self, run_id):
+            return None
+
+        def save(self, record):
+            saved.append(record.status)
+
+    runner = WorkflowRunner(EventBus(), run_store=_Store())
+    monkeypatch.setattr(runner, "_prune_scratch", lambda: None)
+    record = RunRecord(run_id="run-c", thread_id="t", document_names=[], document_paths=[], status="running",
+                       repo_root=str(tmp_path))
+
+    asyncio.run(runner._finish_cancelled(record))
+
+    assert (terminal_state.read(tmp_path) or {}).get("status") == "cancelled"
+    assert saved == ["cancelled"]
 
 
 def test_the_stage_notes_that_shipped_are_sweepable_now() -> None:

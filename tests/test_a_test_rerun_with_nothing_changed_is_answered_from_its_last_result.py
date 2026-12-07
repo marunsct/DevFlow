@@ -11,6 +11,7 @@ The container run (`SandboxExecutor._run`) is the edge stood in for: each test c
 from __future__ import annotations
 
 import os
+import re
 import time
 
 import pytest
@@ -142,19 +143,12 @@ def test_any_command_recorded_in_between_makes_it_run(workspace):
     assert ran.count(SUITE) == 2
 
 
-def test_an_install_command_is_never_answered_from_an_earlier_result(workspace):
+@pytest.mark.parametrize("command, category", [(["npm", "install"], "install"), (["node", "scripts/check.js"], "build")],
+                         ids=["an-install", "outside-the-test-category"])
+def test_a_command_that_is_not_a_test_run_is_never_answered_from_an_earlier_result(workspace, command, category):
     root, ran = workspace
     for _ in range(2):
-        SandboxExecutor.execute(["npm", "install"], str(root), "testing_specialist", "install",
-                                working_directory="app")
-
-    assert len(ran) == 2
-
-
-def test_a_command_outside_the_test_category_is_never_answered_from_an_earlier_result(workspace):
-    root, ran = workspace
-    for _ in range(2):
-        _run_the_suite(root, ["node", "scripts/check.js"], "build")
+        _run_the_suite(root, command, category)
 
     assert len(ran) == 2
 
@@ -192,28 +186,15 @@ def test_a_run_that_changed_the_workspace_while_it_ran_is_not_reused(tmp_path, m
     assert len(ran) == 2
 
 
-def test_the_mark_a_model_reads_has_none_of_the_banned_words(workspace):
-    import re
-
-    root, _ = workspace
-    _run_the_suite(root)
-    failed_again = _run_the_suite(root)["stdout"]
-    mark = failed_again.split("]", 1)[0]
-    assert mark.startswith("[Not run again:")
-
-    for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-        assert not re.search(rf"\b{re.escape(word)}\b", mark, re.I), word
-
-
-def test_the_mark_after_a_pass_has_none_of_the_banned_words(tmp_path, monkeypatch):
-    import re
-
+@pytest.mark.parametrize("printed, counted", [(FAILING, "0 of 37 passed"), ("# tests 3\n# pass 3\n# fail 0\n", "3 of 3 passed")],
+                         ids=["after-a-failure", "after-a-pass"])
+def test_the_mark_a_model_reads_has_none_of_the_banned_words(tmp_path, monkeypatch, printed, counted):
     (tmp_path / "app").mkdir()
     monkeypatch.setattr(SandboxExecutor, "_run", classmethod(
-        lambda cls, *a, **k: {"returncode": "0", "stdout": "# tests 3\n# pass 3\n# fail 0\n", "stderr": ""}))
+        lambda cls, *a, **k: {"returncode": "0", "stdout": printed, "stderr": ""}))
     _run_the_suite(tmp_path)
+
     mark = _run_the_suite(tmp_path)["stdout"].split("]", 1)[0]
 
-    assert mark.startswith("[Not run again:") and "3 of 3 passed" in mark
-    for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-        assert not re.search(rf"\b{re.escape(word)}\b", mark, re.I), word
+    assert mark.startswith("[Not run again:") and counted in mark
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", mark, re.I)

@@ -18,9 +18,9 @@ import pytest
 
 from app.tools.repository import (
     RepositoryToolError,
-    _refusal_for,
     edit_approved_artifact,
     read_text_file,
+    write_approved_artifact,
 )
 
 MANIFEST = (
@@ -36,37 +36,25 @@ def project(tmp_path):
     return tmp_path
 
 
-def test_the_verb_names_the_tool_that_was_called():
-    assert _refusal_for("package.json", "It is broken.", editing=True).startswith(
-        "Refusing to change"
-    )
-    assert _refusal_for("package.json", "It is broken.").startswith("Refusing to write")
-
-
-def test_an_edit_is_not_told_to_send_the_whole_file():
-    message = _refusal_for(
-        "package.json",
-        "This is not valid JSON at line 9. Send the file again as complete, valid JSON.",
-        editing=True,
-    )
-    assert "Send the file again" not in message
-    assert "Fix `replace` and send the edit again." in message
-
-
-def test_a_write_keeps_the_instruction_that_suits_it():
-    message = _refusal_for(
-        "package.json",
-        "This is not valid JSON at line 9. Send the file again as complete, valid JSON.",
-    )
-    assert "Send the file again as complete, valid JSON." in message
-    assert "Nothing was written." in message
-
-
-def test_an_edit_that_breaks_json_says_change_not_write(project):
+def test_an_edit_that_breaks_json_says_change_and_how_to_fix_the_edit(project):
     read_text_file(project, "package.json")
+
     with pytest.raises(RepositoryToolError) as caught:
         edit_approved_artifact(project, "package.json", '"main": "app.js",', '"main" "app.js"')
-    assert "Refusing to change" in str(caught.value)
+
+    message = str(caught.value)
+    assert message.startswith("Refusing to change")
+    assert "Fix `replace` and send the edit again." in message
+    assert "Send the file again" not in message
+
+
+def test_a_write_that_breaks_json_keeps_the_instruction_that_suits_it(project):
+    with pytest.raises(RepositoryToolError) as caught:
+        write_approved_artifact(project, "package.json", '{"name" "todo"}')
+
+    message = str(caught.value)
+    assert message.startswith("Refusing to write")
+    assert "Send the file again as complete, valid JSON." in message and "Nothing was written." in message
 
 
 def test_a_replacement_with_escaped_newlines_is_rescued(project):

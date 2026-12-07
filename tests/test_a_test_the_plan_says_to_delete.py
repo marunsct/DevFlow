@@ -45,32 +45,16 @@ def test_a_test_the_plan_names_for_removal_is_deleted(workspace):
     assert not (workspace / "simple-to-do-list-app" / "app.test.js").exists()
 
 
-def test_the_one_it_says_to_keep_is_still_protected(workspace):
-    """`tests/app.test.js` is named too - in a sentence that keeps it."""
-    (workspace / "docs" / "milestone_plan.md").write_text(PLAN, encoding="utf-8")
+@pytest.mark.parametrize("plan, path", [
+    (PLAN, "simple-to-do-list-app/tests/app.test.js"),  # named too - in a sentence that keeps it
+    ("", "simple-to-do-list-app/app.test.js"),
+    ("Tests live in `simple-to-do-list-app/app.test.js`.\n", "simple-to-do-list-app/app.test.js"),
+    ("Delete the duplicate app.test.js.\n", "simple-to-do-list-app/app.test.js"),
+], ids=["the-one-it-says-to-keep", "an-empty-plan", "a-plan-that-only-mentions-it", "a-basename-alone"])
+def test_another_stage_s_test_the_plan_does_not_name_for_removal_is_still_protected(workspace, plan, path):
+    (workspace / "docs" / "milestone_plan.md").write_text(plan, encoding="utf-8")
 
     with pytest.raises(RepositoryToolError):
-        delete_approved_artifact(workspace, "simple-to-do-list-app/tests/app.test.js")
+        delete_approved_artifact(workspace, path)
 
-
-def test_without_the_plan_it_is_refused(workspace):
-    with pytest.raises(RepositoryToolError):
-        delete_approved_artifact(workspace, "simple-to-do-list-app/app.test.js")
-
-
-def test_a_plan_that_only_mentions_the_file_does_not_count(workspace):
-    (workspace / "docs" / "milestone_plan.md").write_text(
-        "Tests live in `simple-to-do-list-app/app.test.js`.\n", encoding="utf-8"
-    )
-
-    with pytest.raises(RepositoryToolError):
-        delete_approved_artifact(workspace, "simple-to-do-list-app/app.test.js")
-
-
-def test_a_basename_alone_does_not_count(workspace):
-    (workspace / "docs" / "milestone_plan.md").write_text(
-        "Delete the duplicate app.test.js.\n", encoding="utf-8"
-    )
-
-    with pytest.raises(RepositoryToolError):
-        delete_approved_artifact(workspace, "simple-to-do-list-app/app.test.js")
+    assert (workspace / path).is_file()

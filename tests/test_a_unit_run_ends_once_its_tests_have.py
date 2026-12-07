@@ -6,6 +6,11 @@ was ended at the sandbox's 300-second limit with no report written; reproduced o
 With each test held to 5 seconds and the runner told to exit once its tests have ended, the same tests end within the
 limit and the report names every one that timed out. Jest, run in one process, stays alive after its last test the
 same way.
+
+A test that never settles fails at the runner's per-test limit, not at the sandbox's five minutes: measured on one run,
+a unit test wrapped the promise-based `sqlite` API in callbacks that never fire, and `node --test` waited until the
+sandbox's 300-second limit on every unit run the harness made. Each pack that runs Node's test runner gives every test
+a limit, so the hang fails in seconds and names its test.
 """
 from __future__ import annotations
 
@@ -25,7 +30,8 @@ from app.tools.sandbox import TIMEOUTS
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 
-def _unit_scripts() -> list[tuple[str, str]]:
+def _scripts() -> list[tuple[str, str, str]]:
+    """Every pack's package.json scripts: (pack, script name, script)."""
     found = []
     for pack in ALL_PACKS:
         manifest = (pack.files or {}).get("package.json")
@@ -35,10 +41,27 @@ def _unit_scripts() -> list[tuple[str, str]]:
             scripts = json.loads(re.sub(r"\{\{\w+\}\}", "p", manifest)).get("scripts", {})
         except ValueError:
             continue
-        script = scripts.get("test", "")
-        if "--test" in script or re.search(r"\bjest\b", script):
-            found.append((pack.name, script))
+        found.extend((pack.name, name, script) for name, script in scripts.items())
     return found
+
+
+def _unit_scripts() -> list[tuple[str, str]]:
+    return [(pack, script) for pack, name, script in _scripts()
+            if name == "test" and ("--test" in script or re.search(r"\bjest\b", script))]
+
+
+def _node_test_runner_scripts() -> list[tuple[str, str, str]]:
+    return [(pack, name, script) for pack, name, script in _scripts()
+            if "node --test" in script or "node --import" in script and "--test" in script]
+
+
+def test_there_are_node_test_runner_packs():
+    assert _node_test_runner_scripts()
+
+
+@pytest.mark.parametrize("pack,name,script", _node_test_runner_scripts())
+def test_each_node_test_run_gives_every_test_a_limit(pack, name, script):
+    assert "--test-timeout=" in script, f"{pack} {name}: {script}"
 
 
 @pytest.mark.parametrize("pack,script", _unit_scripts())

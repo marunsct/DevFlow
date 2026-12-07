@@ -117,25 +117,15 @@ def test_the_marker_is_detected_on_the_trailing_message():
     assert was_stopped_by_the_budget(result)
 
 
-def test_a_result_without_the_marker_is_not_a_budget_stop():
-    assert not was_stopped_by_the_budget({"messages": [AIMessage(content="done")]})
-    assert not was_stopped_by_the_budget({"messages": []})
-    assert not was_stopped_by_the_budget({})
-
-
-def test_the_marker_is_read_from_the_last_answer_only():
-    """An old stop from an earlier attempt must not silence a later nudge."""
-    result = {
-        "messages": [
-            AIMessage(content="old stop", additional_kwargs={BUDGET_STOP_MARKER: True}),
-            AIMessage(content="a new attempt"),
-        ]
-    }
-
+@pytest.mark.parametrize("result", [
+    {"messages": [AIMessage(content="done")]},
+    {"messages": []},
+    {},
+    # An old stop from an earlier attempt must not silence a later nudge.
+    {"messages": [AIMessage(content="old stop", additional_kwargs={BUDGET_STOP_MARKER: True}),
+                  AIMessage(content="a new attempt")]},
+    None,  # `_run_gated_agent` is called with whatever the graph returned
+    "not a dict",
+], ids=["no marker", "no messages", "nothing", "the marker on an earlier answer only", "None", "not a dict"])
+def test_a_result_without_the_marker_on_its_last_answer_is_not_a_budget_stop(result):
     assert not was_stopped_by_the_budget(result)
-
-
-def test_non_message_results_are_safe():
-    """`_run_gated_agent` is called with whatever the graph returned."""
-    assert not was_stopped_by_the_budget(None)
-    assert not was_stopped_by_the_budget("not a dict")

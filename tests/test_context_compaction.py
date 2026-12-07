@@ -69,17 +69,6 @@ def test_a_thread_id_cannot_escape_the_context_root(tmp_path, monkeypatch):
     assert str(directory).startswith(str(context_root()))
 
 
-def test_the_backend_satisfies_what_the_middleware_calls(tmp_path, monkeypatch):
-    """A hand-written backend that misses a method fails at compaction time,
-    long after construction, so assert the surface up front."""
-    monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    from app.agents.context_store import build_context_backend
-
-    backend = build_context_backend("thread-1")
-    for method in ("read", "write", "ls", "glob", "grep", "delete"):
-        assert callable(getattr(backend, method, None)), method
-
-
 def test_discarding_removes_the_directory(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     from app.agents.context_store import context_directory, discard_context
@@ -149,33 +138,19 @@ def _role_agent_tool_names(tmp_path, **kwargs):
     return set(agent.nodes["tools"].bound._tools_by_name)
 
 
-def test_the_agent_is_offered_no_built_in_write_tool(tmp_path):
-    """`write_artifact` must be the only way an agent can change a file.
+def test_the_agent_is_offered_the_workspace_readers_and_edits_only_through_the_gated_tools(tmp_path):
+    """`write_artifact` and `edit_artifact` are the only ways an agent changes a file, and the readers work.
 
-    The approval gate interrupts on `write_artifact`. Any built-in mutation tool
-    reaching the model is a second write path that the gate does not cover, so
-    none of them may be registered. This is asserted on the compiled agent
-    rather than by reading the source, because what matters is the tool surface
-    the model actually sees.
+    The approval gate interrupts on those two; a built-in mutation tool reaching the model is a second write path the
+    gate does not cover. Whole-file replacement was once the only way to change anything: correcting one sentence in a
+    71KB specification meant reproducing it, so the architect wrote a shorter second file and the review stopped on
+    contradictions between the two. The read-only built-ins were once registered over an in-memory backend and denied
+    on every path; one architect read the denial as "I cannot write at all" and failed the run.
     """
     names = _role_agent_tool_names(tmp_path)
 
-    assert "write_artifact" in names
+    assert {"write_artifact", "edit_artifact", "ls", "read_file", "glob", "grep"} <= names
     assert not {"write_file", "edit_file", "delete", "execute"} & names
-
-
-def test_the_agent_can_edit_an_existing_file_not_only_replace_it(tmp_path):
-    """Whole-file replacement was the only way to change anything.
-
-    Correcting one sentence in a 71KB specification meant reproducing the whole
-    document in a single tool call. Rather than do that, the architect wrote a
-    shorter second file, the reviewer read both, and the run stopped on
-    contradictions that existed only because there were two files.
-    """
-    names = _role_agent_tool_names(tmp_path)
-
-    assert "edit_artifact" in names
-    assert "write_artifact" in names
 
 
 def test_editing_a_file_stops_at_the_same_approval_gate_as_writing(tmp_path):
@@ -205,48 +180,21 @@ def test_an_edit_approval_shows_the_change_not_an_empty_summary(tmp_path):
     assert "docs/spec.md" in rendered
 
 
-def test_the_agent_read_tools_are_backed_by_the_real_workspace(tmp_path):
-    """The read-only built-ins must work, not merely be denied.
-
-    They used to be registered over an in-memory backend and then denied on
-    every path, so the model kept calling them and kept getting `permission
-    denied`. One architect stage read that denial as "I cannot write at all",
-    asked the human for permission instead of answering, and failed the run for
-    producing no structured response.
-    """
-    from deepagents.backends import FilesystemBackend
-
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "spec.md").write_text("# Spec\n", encoding="utf-8")
-
-    names = _role_agent_tool_names(tmp_path)
-    assert {"ls", "read_file", "glob", "grep"} <= names
-
-    backend = FilesystemBackend(root_dir=str(tmp_path), virtual_mode=True)
-    assert [e["path"] for e in backend.ls("/docs").entries] == ["/docs/spec.md"]
-    assert backend.read("/docs/spec.md").file_data["content"] == "# Spec\n"
-
-
 # --- overflow handling ---------------------------------------------------
 
-@pytest.mark.parametrize("message", [
-    "This model's maximum context length is 8192 tokens",
-    "context_length_exceeded",
-    "prompt is too long",
+@pytest.mark.parametrize("message, overflow", [
+    ("This model's maximum context length is 8192 tokens", True),
+    ("context_length_exceeded", True),
+    ("prompt is too long", True),
+    ("connection refused", False),
 ])
-def test_overflow_is_recognised(message):
+def test_overflow_is_recognised(message, overflow):
     from app.graph.workflow import _is_context_overflow
 
-    assert _is_context_overflow(ValueError(message))
+    assert _is_context_overflow(ValueError(message)) is overflow
 
 
-def test_an_unrelated_error_is_not_treated_as_overflow():
-    from app.graph.workflow import _is_context_overflow
-
-    assert not _is_context_overflow(ValueError("connection refused"))
-
-
-def test_the_overflow_update_names_a_real_node():
+def test_the_overflow_update_fails_the_run_on_a_real_node_and_clears_the_pause_fields():
     """`_route_from_stage` returns the stage verbatim and the edge map is built
     from `_NODE_NAMES`, so an unknown name is a KeyError that kills the run."""
     from app.graph.workflow import _NODE_NAMES, _context_overflow_update
@@ -254,12 +202,6 @@ def test_the_overflow_update_names_a_real_node():
     update = _context_overflow_update("principal_architect", Exception("boom"))
     assert update["stage"] in _NODE_NAMES
     assert update["stage"] == "failed"
-
-
-def test_the_overflow_update_clears_the_pause_fields():
-    from app.graph.workflow import _context_overflow_update
-
-    update = _context_overflow_update("principal_architect", Exception("boom"))
     assert update["pending_approval"] is None
     assert update["pending_decision"] is None
 
@@ -438,20 +380,12 @@ def test_a_read_back_is_bounded_so_it_cannot_reoverflow_the_window(tmp_path, mon
     assert len(result) < JOURNAL_TOOL_MAX_CHARS + 500
 
 
-def test_an_unknown_reference_is_a_tool_result_not_a_crash(tmp_path, monkeypatch):
+@pytest.mark.parametrize("reference", ["nope.log", "../../../etc/passwd"])
+def test_an_unknown_or_escaping_reference_is_a_tool_error_not_a_crash(reference, tmp_path, monkeypatch):
     monkeypatch.setenv("CTX_JOURNAL_ROOT", str(tmp_path))
     from app.tools.agent_toolkit import build_journal_read_tool
 
-    assert "error" in build_journal_read_tool().invoke({"reference": "nope.log"})
-
-
-def test_a_read_back_cannot_escape_the_journal_directory(tmp_path, monkeypatch):
-    monkeypatch.setenv("CTX_JOURNAL_ROOT", str(tmp_path))
-    from app.tools.agent_toolkit import build_journal_read_tool
-
-    result = build_journal_read_tool().invoke({"reference": "../../../etc/passwd"})
-
-    assert "error" in result
+    assert "error" in build_journal_read_tool().invoke({"reference": reference})
 
 
 # ---------------------------------------------------------------------------

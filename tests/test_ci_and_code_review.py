@@ -60,6 +60,42 @@ def workspace(tmp_path, monkeypatch):
     return SimpleNamespace(root=tmp_path, runner=runner)
 
 
+def _two_sprints(root: Path, first: str = "Add and keep notes") -> dict:
+    return {
+        "repository": SimpleNamespace(root_path=str(root)),
+        "sprint_plan": SimpleNamespace(sprints=[
+            SimpleNamespace(goal=first, criteria=["AC-1"], in_scope=[], out_of_scope=[]),
+            SimpleNamespace(goal="Delete notes", criteria=["AC-2"], in_scope=[], out_of_scope=[]),
+        ]),
+        "current_sprint_index": 0,
+    }
+
+
+def _code_review(workspace, monkeypatch, review, order: str, role: str = "backend", **state) -> tuple[dict, list]:
+    """The code review over the batch just committed, its model answering `review`; returns the update and what it
+    was asked."""
+    seen: list[Any] = []
+
+    def gated(state, config, **kwargs):
+        seen.append(kwargs["initial_request"]["messages"][0]["content"])
+        return {kwargs["output_key"]: review, "stage": "code_review"}
+
+    monkeypatch.setattr("app.graph.workflow._run_gated_agent", gated)
+    monkeypatch.setattr("app.agents.code_reviewer.create_code_reviewer_agent", lambda *a, **k: object())
+    state = {
+        "repository": SimpleNamespace(root_path=str(workspace.root)),
+        "milestone_plan": SimpleNamespace(delegated_tasks=[
+            SimpleNamespace(title=order, task_description=order, specialist_role=role),
+        ]),
+        "review_defects": [],
+        **state,
+    }
+    update = engineering.code_review(state, CONFIG, SimpleNamespace(
+        judgement_model=None, checkpointer=None, repo_root=None, allow_subdirectories=True,
+    ))
+    return update, seen
+
+
 def test_a_snapshot_records_every_test(workspace) -> None:
     snapshot = ci.take(workspace.root, "now")
     assert snapshot.unit == {"adds": "passed"} and snapshot.unit_ran
@@ -168,25 +204,7 @@ def test_the_code_review_s_blocking_findings_become_owned_defects(workspace, mon
                           fix="filter by id"),
         CodeReviewFinding(work_order="Delete notes", severity="minor", problem="naming"),
     ])
-    seen: list[Any] = []
-
-    def gated(state, config, **kwargs):
-        seen.append(kwargs["initial_request"]["messages"][0]["content"])
-        return {kwargs["output_key"]: review, "stage": "code_review"}
-
-    monkeypatch.setattr("app.graph.workflow._run_gated_agent", gated)
-    monkeypatch.setattr("app.agents.code_reviewer.create_code_reviewer_agent", lambda *a, **k: object())
-    state = {
-        "repository": SimpleNamespace(root_path=str(workspace.root)),
-        "milestone_plan": SimpleNamespace(delegated_tasks=[
-            SimpleNamespace(title="Delete notes", task_description="Remove a note", specialist_role="backend"),
-        ]),
-        "review_defects": [],
-    }
-
-    update = engineering.code_review(state, CONFIG, SimpleNamespace(
-        judgement_model=None, checkpointer=None, repo_root=None, allow_subdirectories=True,
-    ))
+    update, seen = _code_review(workspace, monkeypatch, review, "Delete notes")
 
     assert "remove()" in seen[0] and "Delete notes" in seen[0]
     assert update["stage"] == "test_and_triage"
@@ -229,25 +247,7 @@ def test_a_finding_about_later_sprints_criteria_is_not_a_defect_now(workspace, m
         CodeReviewFinding(work_order="Add notes", severity="blocking", problem="AC‑2 fails: delete is not wired"),
         CodeReviewFinding(work_order="Add notes", severity="major", problem="AC-1 fails: add returns nothing"),
     ])
-    monkeypatch.setattr("app.graph.workflow._run_gated_agent",
-                        lambda state, config, **kwargs: {kwargs["output_key"]: review, "stage": "code_review"})
-    monkeypatch.setattr("app.agents.code_reviewer.create_code_reviewer_agent", lambda *a, **k: object())
-    state = {
-        "repository": SimpleNamespace(root_path=str(workspace.root)),
-        "milestone_plan": SimpleNamespace(delegated_tasks=[
-            SimpleNamespace(title="Add notes", task_description="Add a note", specialist_role="backend"),
-        ]),
-        "sprint_plan": SimpleNamespace(sprints=[
-            SimpleNamespace(goal="Add notes", criteria=["AC-1"]),
-            SimpleNamespace(goal="Delete notes", criteria=["AC-2"]),
-        ]),
-        "current_sprint_index": 0,
-        "review_defects": [],
-    }
-
-    update = engineering.code_review(state, CONFIG, SimpleNamespace(
-        judgement_model=None, checkpointer=None, repo_root=None, allow_subdirectories=True,
-    ))
+    update, _ = _code_review(workspace, monkeypatch, review, "Add notes", **_two_sprints(workspace.root, "Add notes"))
 
     assert [d.description for d in update["review_defects"]] == ["Code review (Add notes): AC-1 fails: add returns nothing"]
 
@@ -256,14 +256,7 @@ def test_the_milestone_review_s_finding_about_later_criteria_is_made_minor(works
     from app.agents.milestone_reviewer import MilestoneReviewFinding, MilestoneReviewOutput
     from app.graph.workflow import _findings_a_later_sprint_builds
 
-    state = {
-        "repository": SimpleNamespace(root_path=str(workspace.root)),
-        "sprint_plan": SimpleNamespace(sprints=[
-            SimpleNamespace(goal="Add and keep notes", criteria=["AC-1"], in_scope=[], out_of_scope=[]),
-            SimpleNamespace(goal="Delete notes", criteria=["AC-2"], in_scope=[], out_of_scope=[]),
-        ]),
-        "current_sprint_index": 0,
-    }
+    state = _two_sprints(workspace.root)
     finding = MilestoneReviewFinding(
         severity="major", category="testing",
         description="Acceptance tests AC‑2 fail; also make sure saving is called after each action",
@@ -309,14 +302,7 @@ def test_a_test_round_s_defects_about_a_later_sprint_are_not_fixed_in_this_one(w
     from app.agents.specialists import ReportedDefect
     from app.graph.workflow import _defects_a_later_sprint_builds
 
-    state = {
-        "repository": SimpleNamespace(root_path=str(workspace.root)),
-        "sprint_plan": SimpleNamespace(sprints=[
-            SimpleNamespace(goal="Add and keep notes", criteria=["AC-1"], in_scope=[], out_of_scope=[]),
-            SimpleNamespace(goal="Delete notes", criteria=["AC-2"], in_scope=[], out_of_scope=[]),
-        ]),
-        "current_sprint_index": 0,
-    }
+    state = _two_sprints(workspace.root)
 
     def defect(description: str, steps: str = "") -> ReportedDefect:
         return ReportedDefect(
@@ -388,20 +374,7 @@ def test_a_review_finding_nothing_shows_is_advice(workspace, monkeypatch) -> Non
         CodeReviewFinding(work_order="Add notes", severity="blocking", file="notes/src/notes.js",
                           problem="add() does not sanitize its input", fix="escape it"),
     ])
-    monkeypatch.setattr("app.graph.workflow._run_gated_agent",
-                        lambda state, config, **kw: {kw["output_key"]: review, "stage": "code_review"})
-    monkeypatch.setattr("app.agents.code_reviewer.create_code_reviewer_agent", lambda *a, **k: object())
-    state = {
-        "repository": SimpleNamespace(root_path=str(workspace.root)),
-        "milestone_plan": SimpleNamespace(delegated_tasks=[
-            SimpleNamespace(title="Add notes", task_description="Add a note", specialist_role="backend"),
-        ]),
-        "review_defects": [],
-    }
-
-    update = engineering.code_review(state, CONFIG, SimpleNamespace(
-        judgement_model=None, checkpointer=None, repo_root=None, allow_subdirectories=True,
-    ))
+    update, _ = _code_review(workspace, monkeypatch, review, "Add notes")
 
     assert update["review_defects"] == []
     assert update["review_advice"] == ["notes/src/notes.js: add() does not sanitize its input Suggested: escape it"]

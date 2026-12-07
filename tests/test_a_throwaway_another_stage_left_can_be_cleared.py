@@ -41,17 +41,24 @@ def test_the_next_stage_is_shown_the_way_to_clear_it(tmp_path: Path, left_behind
     with _as("specialist_backend_0"):
         with pytest.raises(RepositoryToolError) as refused:
             delete_approved_artifact(tmp_path, left_behind)
-        message = str(refused.value)
-        assert "defect_fix_2_1 wrote" not in message
-        assert "move_artifact" in message
+    message = str(refused.value)
+    assert "defect_fix_2_1 wrote" not in message
+    assert "move_artifact" in message
 
-        destination = left_behind + ".probe" if left_behind.endswith("tmp_test.js") else None
-        if destination:
-            assert destination in message
-            move_approved_artifact(tmp_path, left_behind, destination)
-            delete_approved_artifact(tmp_path, destination)
-            assert not (tmp_path / left_behind).exists()
-            assert not (tmp_path / destination).exists()
+
+def test_the_way_shown_clears_it(tmp_path: Path) -> None:
+    left_behind, destination = "app/tmp_test.js", "app/tmp_test.js.probe"
+    with _as("defect_fix_2_1"):
+        write_approved_artifact(tmp_path, left_behind, A_TEST)
+
+    with _as("specialist_backend_0"):
+        with pytest.raises(RepositoryToolError) as refused:
+            delete_approved_artifact(tmp_path, left_behind)
+        move_approved_artifact(tmp_path, left_behind, destination)
+        delete_approved_artifact(tmp_path, destination)
+
+    assert destination in str(refused.value)
+    assert not (tmp_path / left_behind).exists() and not (tmp_path / destination).exists()
 
 
 def test_one_that_holds_no_test_goes_at_once(tmp_path: Path) -> None:

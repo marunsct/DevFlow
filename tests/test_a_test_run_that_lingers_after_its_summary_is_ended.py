@@ -7,8 +7,11 @@ as a timeout, with the result it had in fact printed buried in it.
 """
 from __future__ import annotations
 
+import subprocess
 import sys
 import time
+
+import pytest
 
 from app.tools import sandbox
 
@@ -46,13 +49,8 @@ def test_a_run_that_lingers_after_errors_ends_and_fails(tmp_path):
 
 
 def test_a_command_that_is_not_a_test_run_is_left_alone(tmp_path):
-    import subprocess
-
-    try:
-        _run(tmp_path, "3 passed in 0.12s", watched=False, timeout=8)
-    except subprocess.TimeoutExpired:
-        return
-    raise AssertionError("an unwatched command must run to its timeout")
+    with pytest.raises(subprocess.TimeoutExpired):
+        _run(tmp_path, "3 passed in 0.12s", watched=False, timeout=3)
 
 
 def test_the_summary_shapes():
@@ -78,5 +76,3 @@ def test_the_stage_is_told_why(tmp_path, monkeypatch):
     assert time.monotonic() - started < 20
     assert outcome["returncode"] == "0" and "3 passed" in outcome["stdout"]
     assert "close or dispose of it when the tests end" in outcome["note"]
-
-

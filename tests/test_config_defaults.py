@@ -23,6 +23,7 @@ because both halves are individually correct and the bug lives in the gap.
 
 from __future__ import annotations
 
+import importlib
 import re
 from pathlib import Path
 
@@ -44,56 +45,22 @@ def _code_default(monkeypatch, variable: str, read):
     return read()
 
 
-def _gates_per_stage():
-    from app.server.runner import _max_gates_per_stage
-
-    return _max_gates_per_stage()
+def _called(module: str, name: str):
+    return lambda: getattr(importlib.import_module(module), name)()
 
 
-def _gates():
-    from app.server.runner import _max_gates
-
-    return _max_gates()
-
-
-def _output_tokens():
-    from app.models import _max_output_tokens
-
-    return _max_output_tokens()
-
-
-def _sandbox_output():
-    from app.tools.sandbox import _max_output_size
-
-    return _max_output_size()
-
-
-def _keep_messages():
-    from app.agents.context_policy import ContextPolicy
-
-    return ContextPolicy.from_environment().keep_recent_messages
-
-
-def _max_context_tokens():
-    from app.agents.context_policy import ContextPolicy
-
-    return ContextPolicy.from_environment().max_context_tokens
-
-
-def _celery_soft():
-    from app.server.tasks import celery_app
-
-    return celery_app.conf.task_soft_time_limit
+def _policy(field: str):
+    return lambda: getattr(importlib.import_module("app.agents.context_policy").ContextPolicy.from_environment(), field)
 
 
 #: variable -> how to read the code's own fallback for it.
 TUNABLES = {
-    "WORKFLOW_MAX_GATES_PER_STAGE": _gates_per_stage,
-    "WORKFLOW_MAX_GATES": _gates,
-    "MODEL_MAX_OUTPUT_TOKENS": _output_tokens,
-    "SANDBOX_MAX_OUTPUT": _sandbox_output,
-    "CTX_KEEP_MESSAGES": _keep_messages,
-    "CTX_MAX_TOKENS": _max_context_tokens,
+    "WORKFLOW_MAX_GATES_PER_STAGE": _called("app.server.runner", "_max_gates_per_stage"),
+    "WORKFLOW_MAX_GATES": _called("app.server.runner", "_max_gates"),
+    "MODEL_MAX_OUTPUT_TOKENS": _called("app.models", "_max_output_tokens"),
+    "SANDBOX_MAX_OUTPUT": _called("app.tools.sandbox", "_max_output_size"),
+    "CTX_KEEP_MESSAGES": _policy("keep_recent_messages"),
+    "CTX_MAX_TOKENS": _policy("max_context_tokens"),
 }
 
 
@@ -120,7 +87,9 @@ def test_celery_limits_leave_room_for_the_soft_one_to_fire(monkeypatch):
 
     assert soft < hard
     monkeypatch.delenv("CELERY_TASK_SOFT_TIME_LIMIT", raising=False)
-    assert soft == int(_celery_soft())
+    from app.server.tasks import celery_app
+
+    assert soft == int(celery_app.conf.task_soft_time_limit)
 
 
 def test_every_compose_default_is_parseable():

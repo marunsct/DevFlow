@@ -63,20 +63,9 @@ def test_nothing_waits_longer_than_the_ceiling(tmp_path):
         assert timeout_for(category, tmp_path) <= MAX_TIMEOUT_SECONDS
 
 
-def test_every_toolchain_has_a_scale():
-    """The set rule: a language with no scale silently gets the npm baseline."""
-    missing = sorted(set(TOOLCHAINS) - set(TOOLCHAIN_TIMEOUT_SCALE))
-    assert not missing, (
-        f"these toolchains fall back to the JavaScript build timeout: {missing}"
-    )
-
-
-def test_no_scale_is_for_a_toolchain_that_does_not_exist():
-    extra = sorted(set(TOOLCHAIN_TIMEOUT_SCALE) - set(TOOLCHAINS))
-    assert not extra, f"scales for toolchains nothing can choose: {extra}"
-
-
-def test_a_scale_never_shortens_a_timeout():
+def test_every_toolchain_and_only_those_has_a_scale_that_never_shortens_a_timeout():
+    """A language with no scale silently gets the npm baseline; a scale for nothing anyone can choose is dead."""
+    assert set(TOOLCHAIN_TIMEOUT_SCALE) == set(TOOLCHAINS)
     assert all(scale >= 1.0 for scale in TOOLCHAIN_TIMEOUT_SCALE.values())
 
 

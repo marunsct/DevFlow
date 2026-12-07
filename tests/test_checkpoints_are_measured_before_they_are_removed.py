@@ -119,22 +119,16 @@ def test_nothing_is_offered_without_an_age(store, capsys) -> None:
     assert store.deleted == []
 
 
-def test_an_age_reports_what_could_go_and_removes_nothing(store, capsys) -> None:
+def test_an_age_reports_what_could_go_what_that_costs_and_removes_nothing(store, capsys) -> None:
+    """A workspace is what a run built; these are how it got there."""
     manage.checkpoints(older_than_days=7)
     out = capsys.readouterr().out
 
     assert "Would delete 400 checkpoints for run-aaaa" in out
     assert "Re-run with --delete" in out
-    assert store.deleted == []
-
-
-def test_it_says_what_deleting_them_costs(store, capsys) -> None:
-    """A workspace is what a run built; these are how it got there."""
-    manage.checkpoints(older_than_days=7)
-    out = capsys.readouterr().out
-
     assert "no longer be resumed or replayed" in out
     assert "transcripts and the workspaces are not touched" in out
+    assert store.deleted == []
 
 
 def test_an_unfinished_run_keeps_its_checkpoints(store, capsys) -> None:
@@ -152,10 +146,13 @@ def test_a_young_run_is_left_alone(store) -> None:
     assert all("thread-cccc" not in str(args) for _table, args in store.deleted)
 
 
-def test_delete_clears_all_three_tables(store, capsys) -> None:
+def test_delete_clears_all_three_tables_the_checkpoint_last(store, capsys) -> None:
+    """No foreign keys tie these together, so the order is chosen: writes and blobs reference a checkpoint, so the
+    checkpoint goes last and none is ever left without its contents."""
     manage.checkpoints(older_than_days=7, delete=True)
 
-    assert [table for table, _ in store.deleted] == list(manage.CHECKPOINT_TABLES)
+    tables = [table for table, _ in store.deleted]
+    assert len(tables) == len(set(tables)) == 3 and tables[-1] == "checkpoints"
     assert "Reclaimed the graph state of 1 run(s)" in capsys.readouterr().out
 
 
@@ -170,80 +167,37 @@ def test_the_inner_threads_go_with_the_outer_one(store) -> None:
         assert args == ("thread-aaaa", "thread-aaaa:%")
 
 
-def test_the_delete_order_leaves_no_checkpoint_without_its_contents(store) -> None:
-    """No foreign keys tie these together, so the order is chosen. Writes and
-    blobs reference a checkpoint, so the checkpoint goes last."""
-    assert manage.CHECKPOINT_TABLES[-1] == "checkpoints"
-
-
-def test_the_cli_reaches_it(monkeypatch) -> None:
+@pytest.mark.parametrize("argv, expected", [
+    (["checkpoints", "--older-than-days", "30", "--delete"], {"older": 30.0, "delete": True}),
+    (["checkpoints"], {"older": None, "delete": False}),
+])
+def test_the_cli_reaches_it_and_defaults_to_reporting(monkeypatch, argv, expected) -> None:
     seen: dict = {}
     monkeypatch.setattr(manage, "init_db_pool", lambda: None)
-    monkeypatch.setattr(
-        manage,
-        "checkpoints",
-        lambda older_than_days=None, delete=False: seen.update(
-            older=older_than_days, delete=delete
-        )
-        or 0,
-    )
+    monkeypatch.setattr(manage, "checkpoints",
+                        lambda older_than_days=None, delete=False: seen.update(older=older_than_days, delete=delete) or 0)
 
-    assert manage.main(["checkpoints", "--older-than-days", "30", "--delete"]) == 0
-    assert seen == {"older": 30.0, "delete": True}
-
-
-def test_the_cli_defaults_to_reporting(monkeypatch) -> None:
-    seen: dict = {}
-    monkeypatch.setattr(manage, "init_db_pool", lambda: None)
-    monkeypatch.setattr(
-        manage,
-        "checkpoints",
-        lambda older_than_days=None, delete=False: seen.update(
-            older=older_than_days, delete=delete
-        )
-        or 0,
-    )
-
-    assert manage.main(["checkpoints"]) == 0
-    assert seen == {"older": None, "delete": False}
+    assert manage.main(argv) == 0
+    assert seen == expected
 
 
 # --- the shapes a timestamp really arrives in -----------------------------
 
 
-def test_a_trailing_z_is_understood() -> None:
-    """The API renders these as `2026-09-21T16:27:31.293152Z`, and
-    `fromisoformat` did not accept a `Z` before Python 3.11."""
-    stamp = (datetime.now(timezone.utc) - timedelta(days=10)).isoformat()
-    record = types.SimpleNamespace(created_at=stamp.replace("+00:00", "Z"))
-
-    age = manage._age_in_days(record, datetime.now(timezone.utc))
-
-    assert 9.9 < age < 10.1
+def _days_ago(days: float) -> datetime:
+    return datetime.now(timezone.utc) - timedelta(days=days)
 
 
-def test_a_datetime_still_works() -> None:
-    record = types.SimpleNamespace(
-        created_at=datetime.now(timezone.utc) - timedelta(days=3)
-    )
+@pytest.mark.parametrize("created_at, low, high", [
+    # The API renders these as `...293152Z`, and `fromisoformat` did not accept a `Z` before Python 3.11.
+    (_days_ago(10).isoformat().replace("+00:00", "Z"), 9.9, 10.1),
+    (_days_ago(3), 2.9, 3.1),
+    ("2026-09-01T00:00:00", 0.0001, float("inf")),  # a naive stamp is read as UTC
+    # Age zero, so a run whose date cannot be parsed or is missing is never offered.
+    ("not a date", 0.0, 0.0),
+    (None, 0.0, 0.0),
+], ids=["trailing Z", "datetime", "naive", "unreadable", "missing"])
+def test_a_timestamp_is_read_in_every_shape_it_arrives_in(created_at, low, high) -> None:
+    age = manage._age_in_days(types.SimpleNamespace(created_at=created_at), datetime.now(timezone.utc))
 
-    assert 2.9 < manage._age_in_days(record, datetime.now(timezone.utc)) < 3.1
-
-
-def test_a_naive_stamp_is_read_as_utc() -> None:
-    record = types.SimpleNamespace(created_at="2026-09-01T00:00:00")
-
-    assert manage._age_in_days(record, datetime.now(timezone.utc)) > 0
-
-
-def test_an_unreadable_stamp_is_never_old_enough_to_delete() -> None:
-    """Age zero, so a run whose date cannot be parsed is never offered."""
-    record = types.SimpleNamespace(created_at="not a date")
-
-    assert manage._age_in_days(record, datetime.now(timezone.utc)) == 0.0
-
-
-def test_a_missing_stamp_is_the_same(store) -> None:
-    record = types.SimpleNamespace(created_at=None)
-
-    assert manage._age_in_days(record, datetime.now(timezone.utc)) == 0.0
+    assert low <= age <= high

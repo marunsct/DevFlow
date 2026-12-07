@@ -88,8 +88,6 @@ def test_an_oversized_archive_is_refused(client, run_id, monkeypatch):
 def test_uploading_a_codebase_requires_authentication(authed_app, run_id):
     from fastapi.testclient import TestClient
 
-    from app.server.auth import get_current_active_user, require_admin, require_operator
-
     authed_app.dependency_overrides.clear()
     with TestClient(authed_app) as anonymous:
         response = anonymous.post(
@@ -124,6 +122,20 @@ def _workspace_for(run_id: str) -> Path:
     matches = list(root.glob(f"*{run_id}")) or list(root.glob(f"*/*{run_id}"))
     assert matches, f"no workspace allocated for {run_id}"
     return matches[0]
+
+
+def _origin(tmp_path: Path, files: dict[str, str]) -> Path:
+    """A git repository with one commit holding `files`, to clone over `file://`."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    env = {**os.environ, "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@e.x",
+           "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@e.x"}
+    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True, env=env)
+    for name, text in files.items():
+        (origin / name).write_text(text)
+    subprocess.run(["git", "-C", str(origin), "add", "-A"], check=True, env=env)
+    subprocess.run(["git", "-C", str(origin), "commit", "-qm", "mvp"], check=True, env=env)
+    return origin
 
 
 def test_a_greenfield_run_starts_with_no_code_of_its_own(client, run_id):
@@ -171,60 +183,23 @@ def test_a_run_starts_from_an_uploaded_codebase(client, run_id):
     assert (workspace / "README.md").read_text() == "# MVP"
 
 
-def test_an_unknown_upload_id_is_a_client_error(client, run_id):
-    response = client.post(
-        f"/api/runs/{run_id}/start",
-        json={"source": {"type": "archive", "upload_id": "no-such-upload.zip"}},
-    )
+@pytest.mark.parametrize("source, refusal", [
+    ({"type": "archive", "upload_id": "no-such-upload.zip"}, "could not be found"),
+    # The id is a server-generated filename, but it arrives from a request.
+    ({"type": "archive", "upload_id": "../../../etc/passwd"}, "could not be found"),
+    ({"type": "git", "url": "ext::sh -c 'id > /tmp/pwned'"}, "transport is not allowed"),
+    ({"type": "git", "url": "https://169.254.169.254/latest/meta-data/"}, "private or loopback"),
+])
+def test_a_source_that_cannot_be_used_safely_is_refused_before_anything_is_fetched(client, run_id, source, refusal):
+    response = client.post(f"/api/runs/{run_id}/start", json={"source": source})
 
     assert response.status_code == 400
-    assert "could not be found" in response.json()["detail"]
-
-
-def test_an_upload_id_cannot_escape_the_upload_directory(client, run_id):
-    """The id is a server-generated filename, but it arrives from a request."""
-    response = client.post(
-        f"/api/runs/{run_id}/start",
-        json={"source": {"type": "archive", "upload_id": "../../../etc/passwd"}},
-    )
-
-    assert response.status_code == 400
-    assert "could not be found" in response.json()["detail"]
-
-
-def test_a_disallowed_git_transport_is_refused_before_any_clone(client, run_id):
-    response = client.post(
-        f"/api/runs/{run_id}/start",
-        json={"source": {"type": "git", "url": "ext::sh -c 'id > /tmp/pwned'"}},
-    )
-
-    assert response.status_code == 400
-    assert "transport is not allowed" in response.json()["detail"]
-
-
-def test_cloning_an_internal_address_is_refused(client, run_id):
-    response = client.post(
-        f"/api/runs/{run_id}/start",
-        json={"source": {"type": "git", "url": "https://169.254.169.254/latest/meta-data/"}},
-    )
-
-    assert response.status_code == 400
-    assert "private or loopback" in response.json()["detail"]
+    assert refusal in response.json()["detail"]
 
 
 def test_a_run_starts_from_a_git_repository(client, run_id, tmp_path, monkeypatch):
     monkeypatch.setenv("SEED_ALLOWED_SCHEMES", "file")
-    origin = tmp_path / "origin"
-    origin.mkdir()
-    env = {
-        **os.environ,
-        "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@e.x",
-        "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@e.x",
-    }
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True, env=env)
-    (origin / "service.py").write_text("serve()")
-    subprocess.run(["git", "-C", str(origin), "add", "-A"], check=True, env=env)
-    subprocess.run(["git", "-C", str(origin), "commit", "-qm", "mvp"], check=True, env=env)
+    origin = _origin(tmp_path, {"service.py": "serve()"})
 
     response = client.post(
         f"/api/runs/{run_id}/start",
@@ -240,17 +215,7 @@ def test_a_run_starts_from_a_git_repository(client, run_id, tmp_path, monkeypatc
 def test_a_clone_token_never_reaches_the_audit_log(client, run_id, tmp_path, monkeypatch):
     """The token is request-scoped. The audit row outlives the run."""
     monkeypatch.setenv("SEED_ALLOWED_SCHEMES", "file")
-    origin = tmp_path / "origin"
-    origin.mkdir()
-    env = {
-        **os.environ,
-        "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@e.x",
-        "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@e.x",
-    }
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True, env=env)
-    (origin / "a.py").write_text("x")
-    subprocess.run(["git", "-C", str(origin), "add", "-A"], check=True, env=env)
-    subprocess.run(["git", "-C", str(origin), "commit", "-qm", "c"], check=True, env=env)
+    origin = _origin(tmp_path, {"a.py": "x"})
 
     client.post(
         f"/api/runs/{run_id}/start",
@@ -278,17 +243,7 @@ def test_a_delivery_token_is_in_no_response_about_the_run(client, run_id, tmp_pa
     API gives about the run - its start, its record, the run list, its status, its stages - carries it back."""
     monkeypatch.setenv("SEED_ALLOWED_SCHEMES", "file")
     monkeypatch.setenv("PULL_REQUEST_DELIVERY", "on")
-    origin = tmp_path / "origin"
-    origin.mkdir()
-    env = {
-        **os.environ,
-        "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@e.x",
-        "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@e.x",
-    }
-    subprocess.run(["git", "init", "-q", "-b", "main", str(origin)], check=True, env=env)
-    (origin / "a.py").write_text("x")
-    subprocess.run(["git", "-C", str(origin), "add", "-A"], check=True, env=env)
-    subprocess.run(["git", "-C", str(origin), "commit", "-qm", "c"], check=True, env=env)
+    origin = _origin(tmp_path, {"a.py": "x"})
     token = "ghp_delivery_token_never_echoed"
 
     started = client.post(

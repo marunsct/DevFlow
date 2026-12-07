@@ -39,53 +39,30 @@ def _problems(project: Path) -> list[str]:
     return _commonjs_loaded_as_a_module([project / "index.html"], project.parent)
 
 
-def test_commonjs_behind_a_module_tag_is_reported(project: Path):
+@pytest.mark.parametrize("script", [COMMONJS, "const fs = require('fs');\n"], ids=["exports", "require"])
+def test_commonjs_behind_a_module_tag_is_reported(project: Path, script: str):
+    """The note says the suite cannot catch it, because `node --test` loads the same file as CommonJS, correctly."""
     (project / "index.html").write_text(MODULE_TAG, encoding="utf-8")
-    (project / "app.js").write_text(COMMONJS, encoding="utf-8")
+    (project / "app.js").write_text(script, encoding="utf-8")
 
-    problems = _problems(project)
+    (problem,) = _problems(project)
 
-    assert len(problems) == 1
-    assert "module is not defined" in problems[0]
-    assert "app.js" in problems[0]
-
-
-def test_the_note_says_the_test_suite_cannot_catch_it(project: Path):
-    """Because `node --test` loads the same file as CommonJS, correctly."""
-    (project / "index.html").write_text(MODULE_TAG, encoding="utf-8")
-    (project / "app.js").write_text(COMMONJS, encoding="utf-8")
-
-    assert "test suite cannot catch this" in _problems(project)[0]
+    assert "module is not defined" in problem and "app.js" in problem
+    assert "test suite cannot catch this" in problem
 
 
-def test_a_real_module_behind_a_module_tag_is_left_alone(project: Path):
-    (project / "index.html").write_text(MODULE_TAG, encoding="utf-8")
-    (project / "app.js").write_text(ESM, encoding="utf-8")
+@pytest.mark.parametrize("page, script", [
+    (MODULE_TAG, ESM),
+    # A classic script tag is the shape Node and the browser both tolerate.
+    (PLAIN_TAG, COMMONJS),
+    # Mixing them is a different mistake, and a bundler may be resolving it.
+    (MODULE_TAG, ESM + COMMONJS),
+], ids=["a real module", "a plain tag", "both module systems"])
+def test_anything_else_is_left_alone(project: Path, page: str, script: str):
+    (project / "index.html").write_text(page, encoding="utf-8")
+    (project / "app.js").write_text(script, encoding="utf-8")
 
     assert _problems(project) == []
-
-
-def test_commonjs_behind_a_plain_tag_is_not_this_check(project: Path):
-    """A classic script tag is the shape Node and the browser both tolerate."""
-    (project / "index.html").write_text(PLAIN_TAG, encoding="utf-8")
-    (project / "app.js").write_text(COMMONJS, encoding="utf-8")
-
-    assert _problems(project) == []
-
-
-def test_a_file_using_both_module_systems_is_left_alone(project: Path):
-    """Mixing them is a different mistake, and a bundler may be resolving it."""
-    (project / "index.html").write_text(MODULE_TAG, encoding="utf-8")
-    (project / "app.js").write_text(ESM + COMMONJS, encoding="utf-8")
-
-    assert _problems(project) == []
-
-
-def test_a_require_call_counts_as_commonjs(project: Path):
-    (project / "index.html").write_text(MODULE_TAG, encoding="utf-8")
-    (project / "app.js").write_text("const fs = require('fs');\n", encoding="utf-8")
-
-    assert len(_problems(project)) == 1
 
 
 def test_a_missing_script_target_is_not_reported(project: Path):

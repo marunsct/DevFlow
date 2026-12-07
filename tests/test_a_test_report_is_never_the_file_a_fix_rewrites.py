@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from app.graph import rewritten_fixes
 
 JUNIT = '<?xml version="1.0"?><testsuite name="unit" tests="2" failures="1"><testcase name="a"/></testsuite>'
@@ -31,19 +33,13 @@ def _files(root: Path, *mentioned: str) -> list[str]:
     return rewritten_fixes._the_files(root, [], list(mentioned), False, False, lambda path: True)
 
 
-def test_a_report_the_setup_declares_is_not_a_file_to_fix(tmp_path):
-    _workspace(tmp_path, declared=True)
+@pytest.mark.parametrize("declared, mentioned, fixable", [
+    (True, ["app/reports/unit.xml", "app/main.py"], ["app/main.py"]),
+    # A JUnit document is not a file to fix even when nothing declares it.
+    (False, ["app/reports/other.xml", "app/main.py"], ["app/main.py"]),
+    (False, ["app/data.xml"], ["app/data.xml"]),
+], ids=["a-report-the-setup-declares", "an-undeclared-junit-document", "other-xml-is-still-fixable"])
+def test_a_test_runner_s_report_is_never_a_file_to_fix(tmp_path, declared, mentioned, fixable):
+    _workspace(tmp_path, declared=declared)
 
-    assert _files(tmp_path, "app/reports/unit.xml", "app/main.py") == ["app/main.py"]
-
-
-def test_a_junit_document_is_not_a_file_to_fix_even_when_nothing_declares_it(tmp_path):
-    _workspace(tmp_path, declared=False)
-
-    assert _files(tmp_path, "app/reports/other.xml", "app/main.py") == ["app/main.py"]
-
-
-def test_other_xml_files_are_still_fixable(tmp_path):
-    _workspace(tmp_path, declared=False)
-
-    assert _files(tmp_path, "app/data.xml") == ["app/data.xml"]
+    assert _files(tmp_path, *mentioned) == fixable

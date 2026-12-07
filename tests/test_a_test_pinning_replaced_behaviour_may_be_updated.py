@@ -12,7 +12,9 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
-from app.graph.engineering import _OR_THE_TEST_IS_OUT_OF_DATE, regression_defects
+import pytest
+
+from app.graph.engineering import _GONE_ON_PURPOSE, _OR_THE_TEST_IS_OUT_OF_DATE, regression_defects
 
 
 def _state() -> dict:
@@ -34,10 +36,9 @@ def test_the_locked_suite_s_regression_does_not() -> None:
     assert defect.expected_behavior == "It passes, as it did before this sprint's work orders."
 
 
-def test_it_names_no_product_and_no_control() -> None:
-    text = _OR_THE_TEST_IS_OUT_OF_DATE.lower()
-    for word in ("task", "to-do", "todo", "button", "click", "checkbox", "filter"):
-        assert not re.search(rf"\b{word}\b", text), word
+@pytest.mark.parametrize("text", [_OR_THE_TEST_IS_OUT_OF_DATE, _GONE_ON_PURPOSE], ids=["out-of-date", "gone"])
+def test_the_notes_name_no_product_and_no_control(text) -> None:
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox|filter)\b", text, re.I)
 
 
 class TestATestThatIsGone:
@@ -82,9 +83,3 @@ class TestATestThatIsGone:
 
         assert "fails now" in defect.description
 
-    def test_the_note_names_no_product_and_no_control(self) -> None:
-        from app.graph.engineering import _GONE_ON_PURPOSE
-
-        text = _GONE_ON_PURPOSE.lower()
-        for word in ("task", "to-do", "todo", "button", "click", "checkbox", "filter"):
-            assert not re.search(rf"\b{word}\b", text), word

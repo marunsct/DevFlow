@@ -1,133 +1,83 @@
-import pytest
-from fastapi.testclient import TestClient
+"""The operator API's sign-in: a password is checked against its hash, a token names its user, and only an enabled
+account signed in with a valid token is served."""
 import os
-import jwt
 from datetime import timedelta
 
-# We will need the app
+import jwt
+import psycopg2
+import pytest
+from fastapi.testclient import TestClient
+
 from app.server.api import create_app
-from app.server.auth import (
-    verify_password,
-    get_password_hash,
-    create_access_token,
-    SECRET_KEY,
-    ALGORITHM,
-    get_user,
-    init_db
-)
+from app.server.auth import ALGORITHM, SECRET_KEY, create_access_token, get_password_hash, verify_password
+
 
 @pytest.fixture
 def auth_client(test_db):
-    # test_db is a fixture from conftest.py which sets up the database and calls init_db()
-    # It also sets AUTH_DB_URL
-    app = create_app()
-    # We do NOT override get_current_active_user here because we want to test auth
-    with TestClient(app) as c:
-        yield c
+    """The real app on a clean users table (`test_db`), with authentication left in place."""
+    with TestClient(create_app()) as client:
+        yield client
 
-def test_password_hashing():
-    pwd = "my_secret_password"
-    hashed = get_password_hash(pwd)
-    assert verify_password(pwd, hashed)
+
+def _a_user(name: str, *, disabled: bool = False) -> None:
+    with psycopg2.connect(os.environ["AUTH_DB_URL"]) as conn, conn.cursor() as cur:
+        cur.execute("INSERT INTO users (username, hashed_password, disabled) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+                    (name, get_password_hash("testpass"), disabled))
+
+
+def _sign_in(client, name: str, password: str):
+    return client.post("/api/auth/token", data={"username": name, "password": password},
+                       headers={"Content-Type": "application/x-www-form-urlencoded"})
+
+
+def test_a_password_matches_only_its_own_hash():
+    hashed = get_password_hash("my_secret_password")
+    assert verify_password("my_secret_password", hashed)
     assert not verify_password("wrong_password", hashed)
-    assert not verify_password(pwd, "bad_hash_format")
+    assert not verify_password("my_secret_password", "bad_hash_format")
 
-def test_create_access_token():
-    token = create_access_token({"sub": "testuser"}, expires_delta=timedelta(minutes=5))
-    payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    assert payload["sub"] == "testuser"
-    assert "exp" in payload
-    
-    token_default = create_access_token({"sub": "testuser"})
-    payload_default = jwt.decode(token_default, SECRET_KEY, algorithms=[ALGORITHM])
-    assert payload_default["sub"] == "testuser"
 
-def test_login_success(auth_client, test_db):
-    # init_db is called by test_db fixture, which creates 'admin' user with random or set password
-    # For testing, let's just insert a test user using the DB URL
-    import psycopg2
-    
-    conn = psycopg2.connect(os.environ["AUTH_DB_URL"])
-    c = conn.cursor()
-    c.execute("INSERT INTO users (username, hashed_password, disabled) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", 
-              ("testuser", get_password_hash("testpass"), False))
-    conn.commit()
-    conn.close()
+@pytest.mark.parametrize("expires", [timedelta(minutes=5), None])
+def test_a_token_names_its_user_and_expires(expires):
+    payload = jwt.decode(create_access_token({"sub": "testuser"}, expires_delta=expires), SECRET_KEY,
+                         algorithms=[ALGORITHM])
+    assert payload["sub"] == "testuser" and "exp" in payload
 
-    response = auth_client.post(
-        "/api/auth/token",
-        data={"username": "testuser", "password": "testpass"},
-        headers={"Content-Type": "application/x-www-form-urlencoded"}
-    )
+
+def test_signing_in_with_the_right_password_gives_a_bearer_token(auth_client):
+    _a_user("testuser")
+
+    response = _sign_in(auth_client, "testuser", "testpass")
+
     assert response.status_code == 200
-    data = response.json()
-    assert "access_token" in data
-    assert data["token_type"] == "bearer"
+    assert response.json()["token_type"] == "bearer" and response.json()["access_token"]
 
-def test_login_failure_wrong_password(auth_client, test_db):
-    import psycopg2
-    conn = psycopg2.connect(os.environ["AUTH_DB_URL"])
-    c = conn.cursor()
-    c.execute("INSERT INTO users (username, hashed_password, disabled) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", 
-              ("testuser2", get_password_hash("testpass"), False))
-    conn.commit()
-    conn.close()
 
-    response = auth_client.post(
-        "/api/auth/token",
-        data={"username": "testuser2", "password": "wrongpass"},
-        headers={"Content-Type": "application/x-www-form-urlencoded"}
-    )
-    assert response.status_code == 401
+@pytest.mark.parametrize("name, password", [("testuser", "wrongpass"), ("nonexistent", "testpass")])
+def test_a_wrong_password_or_an_unknown_user_is_refused(auth_client, name, password):
+    _a_user("testuser")
 
-def test_login_failure_no_user(auth_client):
-    response = auth_client.post(
-        "/api/auth/token",
-        data={"username": "nonexistent", "password": "testpass"},
-        headers={"Content-Type": "application/x-www-form-urlencoded"}
-    )
-    assert response.status_code == 401
+    assert _sign_in(auth_client, name, password).status_code == 401
 
-def test_read_users_me(auth_client, test_db):
-    import psycopg2
-    conn = psycopg2.connect(os.environ["AUTH_DB_URL"])
-    c = conn.cursor()
-    c.execute("INSERT INTO users (username, hashed_password, disabled) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", 
-              ("testuser3", get_password_hash("testpass"), False))
-    conn.commit()
-    conn.close()
-    
-    # Get token
-    token = create_access_token({"sub": "testuser3"})
-    
-    response = auth_client.get(
-        "/api/auth/me",
-        headers={"Authorization": f"Bearer {token}"}
-    )
-    assert response.status_code == 200
-    assert response.json()["username"] == "testuser3"
 
-def test_read_users_me_unauthorized(auth_client):
-    response = auth_client.get("/api/auth/me")
-    assert response.status_code == 401
+def _me(client, name: str):
+    return client.get("/api/auth/me", headers={"Authorization": f"Bearer {create_access_token({'sub': name})}"})
 
-    response = auth_client.get("/api/auth/me", headers={"Authorization": "Bearer bad_token"})
-    assert response.status_code == 401
 
-def test_read_users_me_disabled(auth_client, test_db):
-    import psycopg2
-    conn = psycopg2.connect(os.environ["AUTH_DB_URL"])
-    c = conn.cursor()
-    c.execute("INSERT INTO users (username, hashed_password, disabled) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", 
-              ("testuser4", get_password_hash("testpass"), True))
-    conn.commit()
-    conn.close()
-    
-    token = create_access_token({"sub": "testuser4"})
-    
-    response = auth_client.get(
-        "/api/auth/me",
-        headers={"Authorization": f"Bearer {token}"}
-    )
-    assert response.status_code == 403  # a disabled account is Forbidden, not a bad request
-    assert response.json()["detail"] == "Inactive user"
+def test_a_signed_in_account_is_served_its_own_record(auth_client):
+    _a_user("testuser")
+
+    response = _me(auth_client, "testuser")
+
+    assert response.status_code == 200 and response.json()["username"] == "testuser"
+
+
+def test_a_disabled_account_is_forbidden_not_a_bad_request(auth_client):
+    _a_user("testuser", disabled=True)
+
+    assert _me(auth_client, "testuser").status_code == 403
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer bad_token"}])
+def test_no_token_or_a_bad_one_is_refused(auth_client, headers):
+    assert auth_client.get("/api/auth/me", headers=headers).status_code == 401

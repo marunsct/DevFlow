@@ -69,32 +69,17 @@ def test_the_refusal_says_what_to_use_instead():
     assert "all 2 of your findings" in str(raised.value)
 
 
-def test_changes_required_with_the_same_findings_is_accepted():
-    """The status that gets them fixed must stay easy to return."""
-    assert _review("changes_required", [REMEDIABLE]).status == "changes_required"
-
-
-def test_a_genuinely_unfixable_finding_may_still_block():
-    """`blocked` must remain reachable, or the status is a lie."""
-    assert _review("blocked", [UNFIXABLE]).status == "blocked"
-
-
-def test_a_mix_may_block_because_one_finding_cannot_be_remedied():
-    assert _review("blocked", [REMEDIABLE, UNFIXABLE]).status == "blocked"
-
-
-def test_blocked_with_no_findings_is_left_alone():
-    """Another branch already refuses a decision that says nothing."""
-    assert _review("blocked", []).status == "blocked"
-
-
-def test_whitespace_is_not_a_remediation():
-    finding = dict(REMEDIABLE, required_remediation="   ")
-    assert _review("blocked", [finding]).status == "blocked"
-
-
-def test_accepted_is_untouched():
-    assert _review("accepted", []).status == "accepted"
+@pytest.mark.parametrize(("status", "findings"), [
+    ("changes_required", [REMEDIABLE]),  # the status that gets them fixed must stay easy to return
+    ("blocked", [UNFIXABLE]),  # `blocked` must remain reachable, or the status is a lie
+    ("blocked", [REMEDIABLE, UNFIXABLE]),
+    ("blocked", []),  # another branch already refuses a decision that says nothing
+    ("blocked", [dict(REMEDIABLE, required_remediation="   ")]),  # whitespace is not a remediation
+    ("accepted", []),
+], ids=["changes required with remediable findings", "a genuinely unfixable finding", "a mix with one unfixable",
+        "blocked with no findings", "a whitespace remediation", "accepted"])
+def test_a_status_the_findings_allow_is_accepted(status, findings):
+    assert _review(status, findings).status == status
 
 
 def test_the_field_says_what_each_status_does():
@@ -129,5 +114,4 @@ def test_the_blocked_wording_avoids_the_banned_words():
 
     from app.agents.milestone_reviewer import BLOCKED_MEANS
 
-    banned = {"task", "tasks", "to-do", "todo", "button", "click", "checkbox"}
-    assert not set(re.findall(r"[\w-]+", BLOCKED_MEANS.lower())) & banned
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", BLOCKED_MEANS, re.I)

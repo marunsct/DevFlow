@@ -34,9 +34,12 @@ def test_a_test_round_may_not_change_product_code(project: Path, monkeypatch: py
     assert (project / "shop" / "cart.py").read_text(encoding="utf-8") == "TOTAL = 0\n"
 
 
+@pytest.mark.parametrize("stage", ["test_round_1", "specialist_testing_2"])
 @pytest.mark.parametrize("path", ["shop/tests/test_cart.py", "shop/pyproject.toml", "shop/NOTES.md"])
-def test_its_tests_configuration_and_notes_are_its_own(project: Path, monkeypatch: pytest.MonkeyPatch, path: str) -> None:
-    _in_stage(monkeypatch, "test_round_1")
+def test_its_tests_configuration_and_notes_are_its_own(
+    project: Path, monkeypatch: pytest.MonkeyPatch, path: str, stage: str
+) -> None:
+    _in_stage(monkeypatch, stage)
     write_approved_artifact(project, path, "[x]\n" if path.endswith(".toml") else "def test_y():\n    assert True\n")
     assert (project / path).is_file()
 
@@ -81,15 +84,6 @@ def test_the_testing_work_order_may_not_change_product_code(project: Path, monke
     with pytest.raises(RepositoryToolError, match="Nothing was deleted."):
         delete_approved_artifact(project, "shop/cart.py")
     assert (project / "shop" / "cart.py").read_text(encoding="utf-8") == "TOTAL = 0\n"
-
-
-@pytest.mark.parametrize("path", ["shop/tests/test_cart.py", "shop/pyproject.toml", "shop/NOTES.md"])
-def test_the_testing_work_order_keeps_its_tests_and_configuration(
-    project: Path, monkeypatch: pytest.MonkeyPatch, path: str
-) -> None:
-    _in_stage(monkeypatch, "specialist_testing_2")
-    write_approved_artifact(project, path, "[x]\n" if path.endswith(".toml") else "def test_y():\n    assert True\n")
-    assert (project / path).is_file()
 
 
 def test_the_testing_work_order_is_told_before_it_tries() -> None:

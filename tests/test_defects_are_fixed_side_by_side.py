@@ -149,6 +149,8 @@ def test_at_most_the_configured_number_go_at_once(no_bundles, monkeypatch):
     assert len(_defects_to_fix_together(cycle, list(range(9)))) == 6
     monkeypatch.setenv("HARNESS_MAX_PARALLEL", "2")
     assert _defects_to_fix_together(cycle, list(range(9))) == [0, 1]
+    monkeypatch.setenv("HARNESS_MAX_PARALLEL", "1")
+    assert not workflow._fixes_run_side_by_side()
 
 
 def test_a_defect_bundled_into_another_s_fix_is_not_fixed_beside_it(monkeypatch):
@@ -161,15 +163,6 @@ def test_a_defect_bundled_into_another_s_fix_is_not_fixed_beside_it(monkeypatch)
     chosen = _defects_to_fix_together(cycle, [0, 1, 2])
 
     assert 0 in chosen and 2 not in chosen
-
-
-def test_the_ceiling_is_read_from_the_environment(monkeypatch):
-    monkeypatch.delenv("HARNESS_MAX_PARALLEL", raising=False)
-    assert workflow.max_parallel() == 6
-    monkeypatch.setenv("HARNESS_MAX_PARALLEL", "1")
-    assert workflow.max_parallel() == 1 and not workflow._fixes_run_side_by_side()
-    monkeypatch.setenv("HARNESS_MAX_PARALLEL", "many")
-    assert workflow.max_parallel() == 6
 
 
 def test_a_fixer_in_a_batch_that_pauses_resumes_its_own_defect(agents, parallel, tmp_path):

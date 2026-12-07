@@ -25,15 +25,10 @@ def as_viewer(setup_db):
         yield client
 
 
-def test_a_viewer_cannot_steer_a_run(as_viewer):
-    answer = as_viewer.post("/api/runs/run-x/steering", json={"text": "use another database"})
-    assert answer.status_code == 403
-
-
-def test_a_viewer_cannot_read_the_model_settings(as_viewer):
-    assert as_viewer.get("/api/settings").status_code == 403
-
-
-def test_a_viewer_cannot_read_the_lessons_every_tenant_shares(as_viewer):
-    # LR.39: a lesson quotes the run it came from, from any tenant.
-    assert as_viewer.get("/api/lessons").status_code == 403
+@pytest.mark.parametrize(("method", "path", "body"), [
+    ("post", "/api/runs/run-x/steering", {"text": "use another database"}),
+    ("get", "/api/settings", None),
+    ("get", "/api/lessons", None),  # LR.39: a lesson quotes the run it came from, from any tenant.
+], ids=["steer a run", "read the model settings", "read the lessons every tenant shares"])
+def test_a_viewer_is_refused(as_viewer, method, path, body):
+    assert as_viewer.request(method.upper(), path, json=body).status_code == 403

@@ -213,18 +213,14 @@ def test_the_effects_report_counts_a_fixer_shown_the_stand_in(tmp_path):
 # --- whoever writes or repairs unit tests is told the rule ---------------------------------------------------------
 
 
-def test_the_testing_builder_is_told_what_a_test_with_a_stand_in_can_check():
+@pytest.mark.parametrize("writing_the_suite, told", [(False, True), (True, False)],
+                         ids=["the-unit-test-builder-is-told", "the-acceptance-suite-s-writer-is-not"])
+def test_whoever_writes_unit_tests_is_told_what_a_test_with_a_stand_in_can_check(writing_the_suite, told):
     from app.agents.specialists import _system_prompt
 
-    told = " ".join(_system_prompt("testing").split())
+    prompt = " ".join(_system_prompt("testing", writing_the_suite=writing_the_suite).split())
 
-    assert "replaces a component with a stand-in" in told and "tested where it lives" in told
-
-
-def test_the_acceptance_suite_s_writer_is_not_told_the_stand_in_rule():
-    from app.agents.specialists import _system_prompt
-
-    assert "replaces a component with a stand-in" not in " ".join(_system_prompt("testing", writing_the_suite=True).split())
+    assert ("replaces a component with a stand-in" in prompt and "tested where it lives" in prompt) is told
 
 
 def test_a_test_file_s_draft_is_told_the_rule_and_a_product_file_s_is_not(tmp_path):

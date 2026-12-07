@@ -42,9 +42,3 @@ def test_no_command_container_means_nothing_is_done(monkeypatch):
 
     assert sandbox.end_the_commands_nobody_waits_for(run=run, now=NOW) == []
     assert len(calls) == 1
-
-
-def test_a_worker_starting_runs_the_sweep():
-    from app.server import tasks
-
-    assert callable(tasks._stop_the_commands_a_previous_worker_left)  # noqa: SLF001

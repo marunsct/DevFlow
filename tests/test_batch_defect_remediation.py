@@ -44,21 +44,11 @@ ROUND = [
 ]
 
 
-class TestWhatIsBundled:
-    def test_the_role_s_defects_a_measurement_can_close_that_share_a_file(self):
-        bundled = [position for position, _ in _bundle_co_defects(RemediationCycle(sprint_goal="g", defects=ROUND), 0)]
+def test_only_the_role_s_defects_a_measurement_can_close_that_share_a_file_are_bundled():
+    """Not the regression in another file, not the cramped layout no measurement can show resolved, not the backend's."""
+    bundled = [position for position, _ in _bundle_co_defects(RemediationCycle(sprint_goal="g", defects=ROUND), 0)]
 
-        assert bundled == [1, 3]
-
-    def test_not_one_no_measurement_can_show_resolved(self):
-        bundled = [d.description for _, d in _bundle_co_defects(RemediationCycle(sprint_goal="g", defects=ROUND), 0)]
-
-        assert "The layout feels cramped" not in bundled
-
-    def test_not_another_role_s(self):
-        bundled = [d.owner for _, d in _bundle_co_defects(RemediationCycle(sprint_goal="g", defects=ROUND), 0)]
-
-        assert "backend" not in bundled
+    assert bundled == [1, 3]
 
 
 def _the_fix_stage_runs(tmp_path, answer: SpecialistOutput, measured: dict | None = None) -> tuple[dict, list[str]]:
@@ -128,7 +118,6 @@ def test_the_new_words_name_no_product(tmp_path):
 
     start = asked[0].index("--- Related failures owned by your role")
     end = asked[0].find("\n---", start + 1)
-    text = asked[0][start:end if end != -1 else None].lower()
+    text = asked[0][start:end if end != -1 else None]
     assert "measures each one after your fix" in text
-    for word in ("task", "tasks", "to-do", "todo", "button", "click", "checkbox"):
-        assert not re.search(rf"\b{re.escape(word)}\b", text), word
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", text, re.I)

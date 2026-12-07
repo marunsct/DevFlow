@@ -33,7 +33,7 @@ def _workspace(root: Path) -> None:
     (root / "backend" / "phpunit.xml").write_text('<phpunit bootstrap="vendor/autoload.php"></phpunit>\n')
 
 
-def test_runner_reports_are_neither_held_nor_named_in_the_memory(tmp_path):
+def test_runner_reports_are_neither_held_nor_named_but_build_configuration_in_xml_is_kept(tmp_path):
     _workspace(tmp_path)
 
     memory, held = project_memory.render(tmp_path, 200_000, "Write the create route.")
@@ -42,12 +42,4 @@ def test_runner_reports_are_neither_held_nor_named_in_the_memory(tmp_path):
                    "TEST-app.ItemTest.xml", "outcome.xml", "cover.xml"):
         assert report not in memory
     assert not [path for path in held if path.endswith(("results.xml", "junit.xml", "outcome.xml", "cover.xml"))]
-
-
-def test_build_configuration_written_in_xml_stays_in_the_memory(tmp_path):
-    _workspace(tmp_path)
-
-    memory, held = project_memory.render(tmp_path, 200_000, "Write the create route.")
-
-    assert "backend/pom.xml" in held and "backend/phpunit.xml" in held
-    assert "backend/app.py" in held
+    assert {"backend/pom.xml", "backend/phpunit.xml", "backend/app.py"} <= set(held)

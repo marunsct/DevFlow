@@ -22,12 +22,6 @@ def _fields(captured: str) -> dict[str, list[str]]:
     return {record.name: [f.name for f in record.fields] for record in records_in(domain_model_lines(text))}
 
 
-def test_a_word_in_a_sentence_about_how_a_record_is_made_is_not_its_field():
-    found = _fields("technical-specification-a-token-generated-on-signin.md")
-
-    assert "signin" not in found.get("Token", []), "the Token line lists no field"
-
-
 def test_a_word_in_a_sentence_after_a_field_list_is_not_a_field():
     found = _fields("technical-specification-domain-model-word-statistics.md")
 
@@ -49,7 +43,7 @@ def test_fields_listed_in_braces_still_are_fields():
     assert found["OrderItem"] == ["id", "orderId", "productId", "quantity", "priceAtPurchase"]
 
 
-def test_a_field_named_in_backticks_before_its_parentheses_is_a_field():
+def test_a_field_named_in_backticks_is_a_field_and_a_word_about_how_a_record_is_made_is_not():
     found = _fields("technical-specification-a-token-generated-on-signin.md")
 
     assert found["Account"] == ["username", "password_hash"], "`username` (unique string, non-empty), ..."

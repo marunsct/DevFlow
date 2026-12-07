@@ -34,32 +34,17 @@ def _relative(paths, root: Path) -> list[str]:
     return sorted(p.relative_to(root).as_posix() for p in paths)
 
 
-class TestWhatIsFound:
-    def test_every_file_outside_the_skipped_directories(self, workspace: Path) -> None:
-        assert _relative(files_under(workspace, {"node_modules"}), workspace) == [
-            "app/app.js",
-            "app/index.html",
-            "app/tests/app.test.js",
-        ]
-
-    def test_a_name_pattern_matches_the_basename(self, workspace: Path) -> None:
-        assert _relative(files_under(workspace, {"node_modules"}, "*.js"), workspace) == [
-            "app/app.js",
-            "app/tests/app.test.js",
-        ]
-
-    def test_an_exact_name(self, workspace: Path) -> None:
-        found = _relative(files_under(workspace, {"node_modules"}, "package.json"), workspace)
-
-        assert found == []
-
-    def test_directories_too(self, workspace: Path) -> None:
-        assert _relative(directories_under(workspace, {"node_modules"}, "tests"), workspace) == [
-            "app/tests"
-        ]
-
-    def test_nothing_skipped_finds_everything(self, workspace: Path) -> None:
-        assert "app/node_modules/left-pad/index.js" in _relative(files_under(workspace), workspace)
+@pytest.mark.parametrize(("find", "skip", "pattern", "expected"), [
+    (files_under, {"node_modules"}, "*", ["app/app.js", "app/index.html", "app/tests/app.test.js"]),
+    (files_under, {"node_modules"}, "*.js", ["app/app.js", "app/tests/app.test.js"]),
+    (files_under, {"node_modules"}, "package.json", []),
+    (directories_under, {"node_modules"}, "tests", ["app/tests"]),
+    (files_under, (), "*", ["app/app.js", "app/index.html", "app/node_modules/left-pad/index.js",
+                            "app/node_modules/left-pad/package.json", "app/tests/app.test.js"]),
+], ids=["every file outside the skipped directories", "a name pattern matches the basename", "an exact name",
+        "directories too", "nothing skipped finds everything"])
+def test_what_is_found(workspace: Path, find, skip, pattern, expected) -> None:
+    assert _relative(find(workspace, skip, pattern), workspace) == expected
 
 
 class TestWhatIsNeverEntered:

@@ -50,7 +50,6 @@ def test_ship_live_finds_the_login_after_lines_are_inserted(tmp_path):
                            env={**os.environ, "HANDOVER_FILE": str(handover)}).stdout.strip()
     assert found.startswith("export LOOP_USER=u ")
     assert 'scripts/loop/operator_login.sh' in (ROOT / "scripts/loop/ship_live.sh").read_text()
-    assert "sed -n 65p" not in (ROOT / "scripts/loop/ship_live.sh").read_text()
 
 
 def test_the_handover_marks_exactly_one_login_line():

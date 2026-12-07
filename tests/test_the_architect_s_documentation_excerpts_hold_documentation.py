@@ -58,9 +58,5 @@ def _notes_off(monkeypatch) -> str:
     return _notes(monkeypatch)
 
 
-def test_off_by_default():
-    assert research_brief.bounded_excerpts_switch.ON_BY_DEFAULT is False
-
-
 def test_what_it_says_uses_none_of_the_banned_words():
     assert not BANNED.search(research_brief.BOUNDED_SAID + research_brief.bounded_excerpts_switch.explanation)

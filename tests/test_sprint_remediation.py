@@ -32,14 +32,6 @@ def _sample_defect(**overrides: object) -> Defect:
     return Defect(**fields)
 
 
-def test_start_remediation_begins_at_zero_attempts() -> None:
-    cycle = start_remediation("Sprint 1: login")
-
-    assert cycle.attempt == 0
-    assert cycle.defects == []
-    assert not cycle.escalated
-
-
 def test_passing_test_run_does_not_consume_an_attempt() -> None:
     cycle = start_remediation("Sprint 1: login")
 

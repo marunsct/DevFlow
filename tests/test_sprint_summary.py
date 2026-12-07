@@ -109,14 +109,6 @@ class TestRendering:
 
         assert document.startswith("# Sprint 2 of 3 Summary")
 
-    def test_a_single_attempt_says_so_rather_than_saying_nothing(self):
-        document = render_sprint_summary(
-            sprint_number=1, total_sprints=1, goal="g", planned=["p"],
-            attempts=[_attempt(1, "Completed")],
-        )
-
-        assert "**Attempts:** 1 (no re-run)" in document
-
     def test_a_re_run_keeps_the_failed_attempt_and_its_reason(self):
         """The whole point: the second attempt must not erase the first."""
         document = render_sprint_summary(
@@ -275,36 +267,19 @@ Acceptance criteria:
 - index.html contains the viewport meta tag as specified.
 - style.css includes at least one media query for max-width 600px."""
 
-    def test_a_multi_paragraph_task_becomes_one_line(self):
+    def test_a_multi_paragraph_task_becomes_one_line_without_its_acceptance_criteria(self):
+        """The criteria list is what turned two features into one bullet."""
         line = _one_line(self.A_TASK)
 
         assert "\n" not in line
         assert line.startswith("Modify index.html:")
-
-    def test_the_acceptance_criteria_list_is_left_out(self):
-        """It is what turned two features into one bullet."""
-        line = _one_line(self.A_TASK)
-
         assert "Acceptance criteria" not in line
         assert "max-width 600px" not in line
 
     def test_two_tasks_render_as_two_bullets(self):
         document = render_sprint_summary(
-            sprint_number=1,
-            total_sprints=6,
-            goal="Set up the project",
-            planned=["Create the project directory"],
-            attempts=[{
-                "sprint_index": 0,
-                "number": 1,
-                "status": "Completed",
-                "reason": "",
-                "cases": {"tests": 3, "passed": 3, "failed": 0},
-                "rounds": 2,
-                "features": [self.A_TASK, "In main.js, implement add(), edit() and delete()."],
-                "defects": [],
-                "ended_at": "2026-09-26T09:00:00+00:00",
-            }],
+            sprint_number=1, total_sprints=6, goal="Set up the project", planned=["Create the project directory"],
+            attempts=[_attempt(1, "Completed", features=[self.A_TASK, "In main.js, implement add(), edit() and delete()."])],
         )
         section = document.split("## Features Implemented", 1)[1].split("##", 1)[0]
         bullets = [line for line in section.splitlines() if line.startswith("- ")]
@@ -325,21 +300,9 @@ Acceptance criteria:
         bullet, because the UI keeps only lines that start with one.
         """
         document = render_sprint_summary(
-            sprint_number=1,
-            total_sprints=6,
-            goal="Implement CRUD",
-            planned=["Add index.html, style.css, app.js"],
-            attempts=[{
-                "sprint_index": 0,
-                "number": 1,
-                "status": "Failed",
-                "reason": "the milestone review still required changes after 3 revisions",
-                "cases": {"tests": 1, "passed": 0, "failed": 1},
-                "rounds": 3,
-                "features": ["Create style.css with basic responsive CSS rules."],
-                "defects": [],
-                "ended_at": "2026-09-27T01:00:00+00:00",
-            }],
+            sprint_number=1, total_sprints=6, goal="Implement CRUD", planned=["Add index.html, style.css, app.js"],
+            attempts=[_attempt(1, "Failed", reason="the milestone review still required changes after 3 revisions",
+                               features=["Create style.css with basic responsive CSS rules."])],
         )
         section = document.split("## Features Implemented", 1)[1].split("##", 1)[0]
 
@@ -353,21 +316,8 @@ Acceptance criteria:
     def test_a_completed_sprint_is_not_qualified(self):
         """A sprint that passed its review needs no caveat on its own work."""
         document = render_sprint_summary(
-            sprint_number=1,
-            total_sprints=6,
-            goal="Implement CRUD",
-            planned=["Add index.html"],
-            attempts=[{
-                "sprint_index": 0,
-                "number": 1,
-                "status": "Completed",
-                "reason": "",
-                "cases": {"tests": 6, "passed": 6, "failed": 0},
-                "rounds": 2,
-                "features": ["Create index.html."],
-                "defects": [],
-                "ended_at": "2026-09-27T01:00:00+00:00",
-            }],
+            sprint_number=1, total_sprints=6, goal="Implement CRUD", planned=["Add index.html"],
+            attempts=[_attempt(1, "Completed", features=["Create index.html."])],
         )
         section = document.split("## Features Implemented", 1)[1].split("##", 1)[0]
 
@@ -407,93 +357,37 @@ Acceptance criteria:
         assert line.endswith("\u2026")
         assert len(line) <= LONGEST_FEATURE_LINE + 2
 
-    def test_leading_blank_lines_are_skipped(self):
-        assert _one_line("\n\n   Real content here.  ") == "Real content here."
+    @pytest.mark.parametrize(("text", "line"), [
+        ("\n\n   Real content here.  ", "Real content here."),
+        # `_bullets` drops empties, so nothing must not become a bullet of its own.
+        ("", ""),
+        ("   \n  \n ", ""),
+    ])
+    def test_blank_lines_are_skipped_and_nothing_stays_nothing(self, text, line):
+        assert _one_line(text) == line
 
-    def test_nothing_at_all_stays_nothing(self):
-        """`_bullets` drops empties, so this must not become a bullet of its own."""
-        assert _one_line("") == ""
-        assert _one_line("   \n  \n ") == ""
+
+FAILED, DONE = {"status": "Failed"}, {"status": "Completed"}
 
 
-class TestTheAttemptsLineCountsWhatCameBefore:
+@pytest.mark.parametrize(("attempts", "line"), [
+    # The line one run got: two attempts, both failed, read "re-run after 2 failed attempts" with one behind it.
+    ([FAILED, FAILED], "**Attempts:** 2 (re-run after 1 failed attempt at this same sprint)"),
+    ([FAILED, FAILED, FAILED], "**Attempts:** 3 (re-run after 2 failed attempts at this same sprint)"),
+    ([FAILED, DONE], "**Attempts:** 2 (re-run after 1 failed attempt at this same sprint)"),
+    ([FAILED, FAILED, DONE], "**Attempts:** 3 (re-run after 2 failed attempts at this same sprint)"),
+    ([FAILED], "**Attempts:** 1 (no re-run)"),
+    ([DONE], "**Attempts:** 1 (no re-run)"),
+    # An attempt that recorded nothing did not complete.
+    ([{}, FAILED], "**Attempts:** 2 (re-run after 1 failed attempt at this same sprint)"),
+])
+def test_the_attempts_line_counts_every_attempt_and_the_failures_that_came_before(attempts, line):
     """"re-run after N failed attempts" means N attempts came first.
 
-    `failures` counted every attempt whose status is not Completed, and `latest`
-    is `attempts[-1]` - so the current attempt was counted among the failures
-    that preceded it. Wrong exactly when this attempt also failed, which is the
-    case a reader most needs right.
-
-    One run's sprint 1, its second and final attempt, read
-
-        **Attempts:** 2 (re-run after 2 failed attempts at this same sprint)
-
-    with one attempt behind it.
+    The current attempt was counted among the failures that preceded it - wrong exactly when this attempt also
+    failed, which is the case a reader most needs right.
     """
+    attempts = [{"number": n, **attempt} for n, attempt in enumerate(attempts, 1)]
+    text = render_sprint_summary(sprint_number=1, total_sprints=2, goal="g", planned=["a"], attempts=attempts)
 
-    def _attempts_line(self, attempts):
-        from app.agents.sprint_summary import render_sprint_summary
-
-        text = render_sprint_summary(
-            sprint_number=1, total_sprints=2, goal="g", planned=["a"], attempts=attempts
-        )
-        return next(l for l in text.splitlines() if l.startswith("**Attempts:"))
-
-    def test_the_line_a_run_got(self):
-        """Two attempts, both failed: one failure came before this one."""
-        line = self._attempts_line(
-            [{"number": 1, "status": "Failed"}, {"number": 2, "status": "Failed"}]
-        )
-
-        assert line == (
-            "**Attempts:** 2 (re-run after 1 failed attempt at this same sprint)"
-        )
-
-    def test_three_attempts_all_failed(self):
-        line = self._attempts_line([{"number": n, "status": "Failed"} for n in (1, 2, 3)])
-
-        assert "re-run after 2 failed attempts" in line
-
-    def test_a_re_run_that_succeeded_is_unchanged(self):
-        """This case was already right and must stay right."""
-        line = self._attempts_line(
-            [{"number": 1, "status": "Failed"}, {"number": 2, "status": "Completed"}]
-        )
-
-        assert "re-run after 1 failed attempt" in line
-
-    def test_three_attempts_ending_in_success(self):
-        line = self._attempts_line(
-            [
-                {"number": 1, "status": "Failed"},
-                {"number": 2, "status": "Failed"},
-                {"number": 3, "status": "Completed"},
-            ]
-        )
-
-        assert "re-run after 2 failed attempts" in line
-
-    def test_the_singular_is_used_for_one(self):
-        line = self._attempts_line(
-            [{"number": 1, "status": "Failed"}, {"number": 2, "status": "Failed"}]
-        )
-
-        assert "1 failed attempt at" in line
-        assert "attempts at" not in line
-
-    def test_a_single_attempt_still_says_no_re_run(self):
-        assert self._attempts_line([{"number": 1, "status": "Failed"}]) == (
-            "**Attempts:** 1 (no re-run)"
-        )
-
-    def test_the_count_itself_is_every_attempt(self):
-        """The headline number is all of them, including this one."""
-        line = self._attempts_line([{"number": n, "status": "Failed"} for n in (1, 2, 3)])
-
-        assert line.startswith("**Attempts:** 3 ")
-
-    def test_an_earlier_attempt_with_no_status_counts_as_a_failure(self):
-        """An attempt that recorded nothing did not complete."""
-        line = self._attempts_line([{"number": 1}, {"number": 2, "status": "Failed"}])
-
-        assert "re-run after 1 failed attempt" in line
+    assert next(each for each in text.splitlines() if each.startswith("**Attempts:")) == line

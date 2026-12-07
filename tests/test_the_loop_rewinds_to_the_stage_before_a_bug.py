@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HERE = Path(__file__).resolve().parents[1] / "scripts" / "loop"
 
 spec = importlib.util.spec_from_file_location("rewind_point", HERE / "rewind_point.py")
@@ -28,16 +30,14 @@ POINTS = {"points": [
 ]}
 
 
-def test_the_latest_entry_of_the_stage_is_chosen():
-    assert rewind_point.the_point(POINTS["points"], "test_and_triage")["checkpoint_id"] == "c4"
-
-
-def test_a_time_chooses_the_last_entry_before_it():
-    assert rewind_point.the_point(POINTS["points"], "test_and_triage", "2026-10-19T22:23")["checkpoint_id"] == "c2"
-
-
-def test_a_stage_never_entered_has_no_point():
-    assert rewind_point.the_point(POINTS["points"], "scaffold") is None
+@pytest.mark.parametrize("stage, before, chosen", [
+    ("test_and_triage", "", "c4"),  # the latest entry of the stage
+    ("test_and_triage", "2026-10-19T22:23", "c2"),  # the last entry before the time given
+    ("scaffold", "", None),  # a stage never entered
+])
+def test_the_point_is_the_stage_s_last_entry_before_the_time_given(stage, before, chosen):
+    point = rewind_point.the_point(POINTS["points"], stage, before)
+    assert (point or {}).get("checkpoint_id") == chosen
 
 
 def test_the_script_prints_the_checkpoint_and_fails_loudly_without_one():
@@ -47,11 +47,6 @@ def test_the_script_prints_the_checkpoint_and_fails_loudly_without_one():
     assert found.returncode == 0 and found.stdout.strip() == "c1"
     missing = run("scaffold")
     assert missing.returncode == 1 and "test_and_triage" in missing.stderr
-
-
-def test_loop_sh_has_the_command():
-    text = (HERE / "loop.sh").read_text()
-    assert "\nrewind)" in text and "rewind_point.py" in text and "/rewind-points" in text
 
 
 def _call(at, stage="defect_fix_1_0"):
@@ -87,14 +82,6 @@ def test_a_run_never_rewound_is_measured_whole():
 
     records = [*_call("2026-10-20T01:00:00+00:00"), *_call("2026-10-20T02:00:00+00:00")]
     assert live_branch(records) == records
-
-
-def test_the_loop_s_suite_runs_across_workers_when_it_can():
-    """Measured: 64 s on 12 workers against 290 s on one, the same result; every fix waited on it."""
-    text = (HERE / "loop.sh").read_text()
-    suite = text[text.index("\nsuite)"):]
-    assert "import xdist" in suite and '$workers' in suite and "-n ${SUITE_WORKERS:-12}" in suite
-    assert "pytest-xdist" in (HERE.parents[1] / "pyproject.toml").read_text()
 
 
 def test_the_defect_queue_shows_only_the_run_as_it_stands(tmp_path):

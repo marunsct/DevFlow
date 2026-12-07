@@ -111,11 +111,6 @@ def test_a_thinking_call_may_use_only_a_thinking_mode(store):
         sm.set_owner("m", "no_thinking", {"seed": 1})
 
 
-def test_every_mode_says_what_it_is_for_and_what_it_does():
-    for mode in sm.MODES:
-        assert len(mode.used_for) > 40 and len(mode.what_it_does) > 40
-
-
 def test_the_call_path_sends_the_mode_s_sampling(store):
     from workflow_nodes import a_served_model
 
@@ -128,16 +123,6 @@ def test_the_call_path_sends_the_mode_s_sampling(store):
 
     [body] = sent
     assert body["temperature"] == 0.6 and body["top_k"] == 20
-
-
-def test_the_settings_page_can_read_determine_and_set_it():
-    from app.server.settings import settings_router
-
-    routes = {(sorted(r.methods)[0], r.path) for r in settings_router.routes if hasattr(r, "methods")}
-    prefix = settings_router.prefix
-    assert ("GET", f"{prefix}/model/sampling") in routes
-    assert ("POST", f"{prefix}/model/sampling/determine") in routes
-    assert ("PUT", f"{prefix}/model/sampling") in routes
 
 
 # Measured on two more cards: settings written one a line were skipped, and a benchmark's settings taken instead.

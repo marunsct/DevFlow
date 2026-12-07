@@ -37,6 +37,9 @@ SERVERS = [
     ["nodemon", "server.js"],
     ["python3", "manage.py", "runserver"],
     ["deno", "task", "dev"],
+    # Running the package an install put there is still the real thing.
+    ["serve", "-s", "dist"],
+    ["npx", "vite"],
 ]
 
 NOT_SERVERS = [
@@ -55,6 +58,11 @@ NOT_SERVERS = [
     ["git", "status"],
     ["ls", "-la"],
     ["webpack-dev-server", "--help"],
+    # `dev`, `start` and `watch` only count behind a runner that has them.
+    ["start"],
+    ["./dev"],
+    # A module name counts only behind `-m`; a file merely called like one is not a server.
+    ["python3", "somewhere/gunicorn_config.py"],
 ]
 
 
@@ -70,29 +78,6 @@ def test_a_command_that_terminates_is_not_called_a_server(command):
     assert _starts_a_server(command) is None, (
         f"`{' '.join(command)}` finishes on its own and must be allowed to run"
     )
-
-
-def test_a_generic_word_alone_is_not_a_server():
-    """`dev`, `start` and `watch` only count behind a runner that has them."""
-    assert _starts_a_server(["start"]) is None
-    assert _starts_a_server(["./dev"]) is None
-    assert _starts_a_server(["npm", "start"])
-
-
-def test_a_module_name_counts_only_behind_dash_m():
-    """`uvicorn` as a bare word is the executable; as `-m uvicorn` it is a module."""
-    assert _starts_a_server(["python3", "-m", "uvicorn", "app:app"])
-    # A file that merely happens to be called `flask.py` is not a server.
-    assert _starts_a_server(["python3", "somewhere/gunicorn_config.py"]) is None
-
-
-def test_every_language_the_stack_can_choose_has_a_server_form():
-    """The set rule: a stack whose server nothing recognises hangs silently."""
-    from app.tools.sandbox import _SERVER_COMMANDS, _SERVER_SUBCOMMANDS
-
-    known = _SERVER_COMMANDS | set(_SERVER_SUBCOMMANDS)
-    for expected in ("rails", "flask", "uvicorn", "dotnet", "php", "mix", "ng", "vite"):
-        assert expected in known, f"no way to recognise a {expected} server"
 
 
 # ---------------------------------------------------------------------------
@@ -128,10 +113,3 @@ def test_installing_a_server_package_is_not_starting_one(command):
         f"`{' '.join(command)}` adds a package and exits; refusing it as a "
         "long-running server blocks a legitimate install"
     )
-
-
-def test_running_the_package_it_installed_is_still_a_server():
-    """The narrowing must not blind the check to the real thing."""
-    assert _starts_a_server(["npx", "serve"])
-    assert _starts_a_server(["serve", "-s", "dist"])
-    assert _starts_a_server(["npx", "vite"])

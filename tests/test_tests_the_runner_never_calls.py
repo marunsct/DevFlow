@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 # Aliased because pytest collects any module-level name matching `test*`,
 # and would call the check itself as a test case.
 from app.analysis.test_discovery import (
@@ -45,36 +47,28 @@ test('addTask adds a new task with unique id', () => {
 """
 
 
-def test_cases_stranded_in_a_default_export_are_reported():
+def test_cases_stranded_in_a_default_export_are_reported_with_what_to_do_instead():
     note = will_never_run("app.test.mjs", STRANDED)
 
     assert note is not None
     assert "2 test case(s)" in note
     assert "loadTasks returns empty array when no data" in note
+    assert "top level" in note and "node:test" in note
 
 
-def test_the_note_says_what_to_do_instead():
-    note = will_never_run("app.test.mjs", STRANDED)
-
-    assert "top level" in note
-    assert "node:test" in note
-
-
-def test_a_suite_the_runner_does_run_is_left_alone():
-    assert will_never_run("app.test.mjs", RUNS) is None
-
-
-def test_an_exported_helper_beside_real_cases_is_left_alone():
-    """A file may export something and still register its cases properly."""
-    both = RUNS + "\nexport default function helper(t) {\n  t.test('inner', () => {});\n}\n"
-
-    assert will_never_run("app.test.mjs", both) is None
-
-
-def test_a_module_that_exports_a_function_and_has_no_cases_is_left_alone():
-    plain = "export default function setup() {\n  return 1;\n}\n"
-
-    assert will_never_run("helpers.mjs", plain) is None
+@pytest.mark.parametrize(
+    ("path", "content"),
+    [
+        ("app.test.mjs", RUNS),
+        # A file may export something and still register its cases properly.
+        ("app.test.mjs", RUNS + "\nexport default function helper(t) {\n  t.test('inner', () => {});\n}\n"),
+        # A module that exports a function and has no cases.
+        ("helpers.mjs", "export default function setup() {\n  return 1;\n}\n"),
+    ],
+    ids=["runs", "a-helper-beside-real-cases", "no-cases"],
+)
+def test_a_suite_the_runner_does_run_is_left_alone(path, content):
+    assert will_never_run(path, content) is None
 
 
 def test_the_commonjs_spelling_of_the_same_mistake_is_reported():

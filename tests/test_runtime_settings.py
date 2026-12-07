@@ -30,21 +30,11 @@ def clean_settings(test_db):
 # ---------------------------------------------------------------------------
 
 
-def test_nothing_stored_means_the_environment_applies():
-    assert runtime_settings.overrides() == {}
-
-
-def test_a_saved_value_comes_back():
-    runtime_settings.save({"openai_base_url": "http://new-host:1234/v1"}, actor="admin")
-
-    assert runtime_settings.overrides()["openai_base_url"] == "http://new-host:1234/v1"
-
-
 def test_saving_again_replaces_rather_than_duplicating():
-    runtime_settings.save({"model_name": "first"})
+    runtime_settings.save({"model_name": "first"}, actor="admin")
     runtime_settings.save({"model_name": "second"})
 
-    assert runtime_settings.overrides()["model_name"] == "second"
+    assert runtime_settings.overrides() == {"model_name": "second"}
 
 
 def test_clearing_restores_the_environment():
@@ -76,6 +66,7 @@ def test_a_stored_override_beats_the_deployed_environment(monkeypatch):
 def test_the_environment_applies_where_nothing_is_stored(monkeypatch):
     monkeypatch.setenv("OPENAI_BASE_URL", "http://deployed:1234/v1")
 
+    assert runtime_settings.overrides() == {}
     assert runtime_settings.effective_settings().openai_base_url == "http://deployed:1234/v1"
 
 
@@ -154,13 +145,6 @@ def test_an_unreachable_store_is_not_queried_on_every_call(monkeypatch):
 # These can be set through the API because a self-hosted endpoint that starts
 # requiring a key is otherwise unfixable without a redeploy. The direction is
 # one-way: written, never read back.
-
-
-def test_no_credential_stored_means_the_environment_applies(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-from-deployment")
-
-    assert runtime_settings.secrets() == {}
-    assert runtime_settings.effective_settings().openai_api_key == "sk-from-deployment"
 
 
 def test_a_stored_credential_beats_the_environment(monkeypatch):

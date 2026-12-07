@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.agents import research_brief
 from app.agents.tools_models import TechnologyStack
 from app.graph import workflow
@@ -23,24 +25,35 @@ STACK = TechnologyStack(
 )
 
 
-def test_the_stack_s_libraries_are_named_once_each():
-    assert research_brief.libraries_of(STACK) == [
-        "Hono", "@hono/node-server", "SQLite", "better-sqlite3", "Playwright",
-    ]
+#: One run looked up `already`, `build`, `package.json`, `node:test` and `Node.js` in the registry.
+SENTENCES = TechnologyStack(
+    language="TypeScript",
+    framework="Hono (v4, npm `hono` 4.13.13) mounted with @hono/node-server (2.1.5) on Node.js (this "
+              "environment runs v24.22.0; the adapter needs >=20 and pairs with hono ^4)",
+    frontend_framework="not stated", database="None - a JSON file read and written with node:fs.",
+    testing_framework="node:test (Node's built-in runner) for both layers",
+    additional_tools=["TypeScript compiler (`tsc`, already on the environment's command list) building src/",
+                      "package.json with npm scripts (build + run)", "zod"],
+)
+#: A stack of the platform's own parts names only its libraries.
+PLATFORM = TechnologyStack(
+    language="JavaScript", framework="Vanilla HTML/CSS/JavaScript", frontend_framework="None",
+    database="localStorage", testing_framework="Vitest for the logic, Playwright for the page",
+)
+#: A browser run looked up `mobile` 0.0.1 in the registry and its advisories: the stack selector wrote "Playwright for
+#: page acceptance tests (mobile and desktop viewports)", a description of the viewports in brackets (as captured).
+BRACKETED = TechnologyStack(**json.loads(
+    (Path(__file__).parent / "captured" / "stack-a-browser-app-tested-at-two-viewports.json").read_text()))
 
 
-def test_words_of_a_sentence_runtimes_files_and_built_ins_are_not_looked_up():
-    """One run looked up `already`, `build`, `package.json`, `node:test` and `Node.js` in the registry."""
-    stack = TechnologyStack(
-        language="TypeScript",
-        framework="Hono (v4, npm `hono` 4.13.13) mounted with @hono/node-server (2.1.5) on Node.js (this "
-                  "environment runs v24.22.0; the adapter needs >=20 and pairs with hono ^4)",
-        frontend_framework="not stated", database="None - a JSON file read and written with node:fs.",
-        testing_framework="node:test (Node's built-in runner) for both layers",
-        additional_tools=["TypeScript compiler (`tsc`, already on the environment's command list) building src/",
-                          "package.json with npm scripts (build + run)", "zod"],
-    )
-    assert sorted(research_brief.libraries_of(stack)) == ["@hono/node-server", "hono", "tsc", "zod"]
+@pytest.mark.parametrize(("stack", "libraries"), [
+    (STACK, ["@hono/node-server", "Hono", "Playwright", "SQLite", "better-sqlite3"]),
+    (SENTENCES, ["@hono/node-server", "hono", "tsc", "zod"]),
+    (PLATFORM, ["Playwright", "Vitest"]),
+    (BRACKETED, ["Playwright"]),
+], ids=["named-once-each", "no-words-runtimes-files-or-built-ins", "the-platform-s-own-parts", "a-word-in-brackets"])
+def test_the_stack_s_libraries_are_named_and_nothing_else(stack, libraries):
+    assert sorted(research_brief.libraries_of(stack)) == libraries
 
 
 def test_no_documentation_is_read_for_a_name_the_registry_does_not_know(monkeypatch):
@@ -53,15 +66,6 @@ def test_no_documentation_is_read_for_a_name_the_registry_does_not_know(monkeypa
     research_brief.research_notes(STACK, "Notes.", None)
 
     assert "SQLite" not in read and "Hono" in read
-
-
-def test_a_stack_of_the_platform_s_own_parts_names_only_its_libraries():
-    stack = TechnologyStack(
-        language="JavaScript", framework="Vanilla HTML/CSS/JavaScript", frontend_framework="None",
-        database="localStorage", testing_framework="Vitest for the logic, Playwright for the page",
-    )
-
-    assert research_brief.libraries_of(stack) == ["Vitest", "Playwright"]
 
 
 def test_the_harness_looks_up_and_reads_and_the_build_model_only_names_the_topics(monkeypatch):
@@ -156,13 +160,3 @@ def test_the_architect_is_given_the_reading_and_keeps_it_for_a_retry(tmp_path):
 
     assert reads == 0, "the retry is given the reading kept, not a second one"
     assert NOTES in asked[0][0] and asked[0][1]
-
-
-def test_a_word_describing_a_name_in_brackets_is_not_looked_up_as_a_library():
-    """A browser run looked up `mobile` 0.0.1 in the registry and its advisories: the stack selector wrote
-    "Playwright for page acceptance tests (mobile and desktop viewports)", a description of the viewports in brackets
-    (the stack as captured from that run)."""
-    captured = Path(__file__).parent / "captured" / "stack-a-browser-app-tested-at-two-viewports.json"
-    stack = TechnologyStack(**json.loads(captured.read_text()))
-
-    assert research_brief.libraries_of(stack) == ["Playwright"]

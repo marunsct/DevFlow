@@ -24,22 +24,20 @@ from workflow_nodes import tool_names
 FLAT = " ".join(_SYSTEM_PROMPT.split())
 
 
-def test_the_prompt_says_test_files_belong_to_the_testing_role():
-    assert "Test files are the `testing` role's work" in FLAT
-
-
-def test_it_says_this_holds_whatever_the_tests_cover():
-    """A UI component's tests are testing work, not ui_ux work."""
-    assert "whatever part of the product the tests cover" in FLAT
-
-
-def test_it_gives_the_reason_the_role_matters():
-    """A rule with no reason is one a model weighs against its own judgement."""
-    assert "validation tool" in FLAT
-
-
-def test_it_says_not_to_invent_work_for_an_absent_role():
-    assert "has nothing to delegate" in FLAT
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Test files are the `testing` role's work",
+        # A UI component's tests are testing work, not ui_ux work.
+        "whatever part of the product the tests cover",
+        # A rule with no reason is one a model weighs against its own judgement.
+        "validation tool",
+        # No work invented for an absent role.
+        "has nothing to delegate",
+    ],
+)
+def test_the_lead_is_told_test_files_belong_to_the_testing_role(said):
+    assert said in FLAT
 
 
 @pytest.mark.parametrize(("role", "given"), [("testing", True), ("backend", False), ("ui_ux", False)])

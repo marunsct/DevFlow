@@ -41,10 +41,11 @@ def _brief(stack=STACK) -> str:
     return request["messages"][0]["content"]
 
 
-def test_every_chosen_technology_reaches_the_specialist():
+def test_every_chosen_technology_reaches_the_specialist_beside_its_work():
     brief = _brief()
 
-    for chosen in ("Python", "FastAPI", "React", "PostgreSQL", "pytest", "Docker Compose"):
+    for chosen in ("Python", "FastAPI", "React", "PostgreSQL", "pytest", "Docker Compose",
+                   "Build the authentication endpoints", "login works"):
         assert chosen in brief, chosen
 
 
@@ -53,13 +54,6 @@ def test_the_specialist_is_told_not_to_substitute_its_own_choice():
 
     assert "Do not introduce a different language" in brief
     assert "say so as a blocker rather than switching" in " ".join(brief.split())
-
-
-def test_the_task_and_criteria_still_reach_it():
-    brief = _brief()
-
-    assert "Build the authentication endpoints" in brief
-    assert "login works" in brief
 
 
 def test_the_host_path_is_not_quoted_to_the_agent():

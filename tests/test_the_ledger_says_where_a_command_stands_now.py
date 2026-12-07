@@ -20,7 +20,6 @@ the record of fixing it.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -59,34 +58,15 @@ def _write(root: Path, entries) -> None:
     )
 
 
-def test_a_command_that_was_fixed_reads_as_OK_now(workspace: Path):
+def test_a_fixed_command_reads_as_OK_now_once_and_its_failed_attempts_stay_in_the_history(workspace: Path):
     _write(workspace, HISTORY)
 
-    digest = summarise_executions(str(workspace))
+    history, standing = summarise_executions(str(workspace)).split("Where each distinct command stands now", 1)
 
-    standing = digest.split("Where each distinct command stands now", 1)[1]
-    assert "npm test -> OK" in standing
-    assert "npm test -> exit 1" not in standing
-
-
-def test_a_command_still_failing_is_still_shown_failing(workspace: Path):
-    _write(workspace, HISTORY)
-
-    standing = summarise_executions(str(workspace)).split(
-        "Where each distinct command stands now", 1
-    )[1]
-
-    assert "node --test app.test.mjs -> exit 1" in standing
-
-
-def test_the_attempts_are_still_there(workspace: Path):
-    """The history is evidence of the work; it is only the verdict that moved."""
-    _write(workspace, HISTORY)
-
-    digest = summarise_executions(str(workspace))
-
-    before = digest.split("Where each distinct command stands now", 1)[0]
-    assert before.count("npm test -> exit 1") == 2
+    assert "npm test -> OK" in standing and "npm test -> exit 1" not in standing
+    assert standing.count("npm test ->") == 1
+    assert "node --test app.test.mjs -> exit 1" in standing, "a command still failing is still shown failing"
+    assert history.count("npm test -> exit 1") == 2, "the history is evidence of the work; only the verdict moved"
 
 
 def test_it_says_how_to_read_the_two_lists(workspace: Path):
@@ -97,16 +77,6 @@ def test_it_says_how_to_read_the_two_lists(workspace: Path):
     assert "Judge the product by this list" in digest
     assert "has been fixed" in digest
     assert "Only a command whose most recent run failed is still failing" in digest
-
-
-def test_each_distinct_command_appears_once(workspace: Path):
-    _write(workspace, HISTORY)
-
-    standing = summarise_executions(str(workspace)).split(
-        "Where each distinct command stands now", 1
-    )[1]
-
-    assert standing.count("npm test ->") == 1
 
 
 def test_an_empty_workspace_is_unchanged(workspace: Path):

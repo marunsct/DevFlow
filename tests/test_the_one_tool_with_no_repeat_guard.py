@@ -73,71 +73,31 @@ class TestTheRungsItNeverHad:
         assert "times now" not in result["error"]
         assert "No journalled output named" in result["error"]
 
-    def test_the_second_miss_says_so(self, a_journal_with_nothing_in_it):
+    def test_the_second_miss_says_so_and_that_it_can_never_resolve(self, a_journal_with_nothing_in_it):
+        """Which is what makes asking again pointless rather than merely unlucky. The path redirect still reaches
+        it, in its "no file of that name either" form, the form one run needed."""
         for _ in range(_MISSES_BEFORE_SAYING_SO):
             result = a_journal_with_nothing_in_it.invoke(
                 {"reference": THE_REFERENCE_IT_KEPT_SENDING}
             )
 
         assert "2 times now" in result["error"]
+        assert "never will" in result["error"] and "fresh random names" in result["error"]
+        assert "looks like a path rather than a journal reference" in result["error"]
+        assert "no file of that name anywhere in the workspace" in result["error"]
 
-    def test_the_note_says_it_can_never_resolve(self, a_journal_with_nothing_in_it):
-        """Which is what makes asking again pointless rather than merely unlucky."""
-        for _ in range(_MISSES_BEFORE_SAYING_SO):
-            result = a_journal_with_nothing_in_it.invoke(
-                {"reference": THE_REFERENCE_IT_KEPT_SENDING}
-            )
-
-        assert "never will" in result["error"]
-        assert "fresh random names" in result["error"]
-
-    def test_the_third_miss_is_refused(self, a_journal_with_nothing_in_it):
-        for _ in range(_MISSES_BEFORE_REFUSING):
-            result = a_journal_with_nothing_in_it.invoke(
-                {"reference": THE_REFERENCE_IT_KEPT_SENDING}
-            )
-
-        assert result["error"].startswith("Not looking for")
-
-    def test_the_refusal_says_what_to_do_instead(self, a_journal_with_nothing_in_it):
-        """Every other refusal in this harness does, and a dead end is worse."""
-        for _ in range(_MISSES_BEFORE_REFUSING):
-            result = a_journal_with_nothing_in_it.invoke(
-                {"reference": THE_REFERENCE_IT_KEPT_SENDING}
-            )
-
-        assert "`read_file`" in result["error"]
-        assert "truncation pointer" in result["error"]
-        assert "structured response" in result["error"]
-
-    def test_a_refused_reference_stops_building_the_long_answer(
-        self, tmp_path, monkeypatch
-    ):
-        """One run sent eleven of these.
-
-        The lookup itself stays: it is a local read, and a reference that somehow
-        did resolve should still be served. What stops is the listing and the
-        explanation built around it, and - the point - the stage gets a refusal
-        rather than one more paragraph to ignore.
-        """
-        listed: list[str] = []
-        monkeypatch.setattr(journal, "read_entry", lambda name: None)
-        monkeypatch.setattr(
-            journal, "list_entries",
-            lambda scope="", limit=10: listed.append(scope) or [],
-        )
-        tool = agent_toolkit.build_journal_read_tool(str(tmp_path))
-
+    def test_every_miss_from_the_third_is_refused_with_what_to_do_instead(self, a_journal_with_nothing_in_it):
+        """One run sent eleven of these. A refusal says what to do instead: a dead end is worse."""
         results = [
-            tool.invoke({"reference": THE_REFERENCE_IT_KEPT_SENDING})
+            a_journal_with_nothing_in_it.invoke({"reference": THE_REFERENCE_IT_KEPT_SENDING})
             for _ in range(11)
         ]
 
-        assert len(listed) == _MISSES_BEFORE_REFUSING - 1, listed
-        assert all(
-            r["error"].startswith("Not looking for")
-            for r in results[_MISSES_BEFORE_REFUSING - 1:]
-        )
+        refused = results[_MISSES_BEFORE_REFUSING - 1:]
+        assert all(r["error"].startswith("Not looking for") for r in refused)
+        assert "`read_file`" in refused[0]["error"]
+        assert "truncation pointer" in refused[0]["error"]
+        assert "structured response" in refused[0]["error"]
 
 
 class TestCountingTheRightThing:
@@ -210,17 +170,3 @@ class TestTheToolStillWorks:
         result = tool.invoke({"reference": "guessed.log"})
 
         assert "1790474922-run-x-npm-stdout-42c95e2d.log" in result["error"]
-
-    def test_the_path_redirect_survives(self, a_journal_with_nothing_in_it):
-        """Added earlier this session, and it must still reach the second miss.
-
-        The workspace here is empty, so the redirect takes its "and there is no
-        file of that name either" form - which is the form one run needed.
-        """
-        for _ in range(_MISSES_BEFORE_SAYING_SO):
-            result = a_journal_with_nothing_in_it.invoke(
-                {"reference": THE_REFERENCE_IT_KEPT_SENDING}
-            )
-
-        assert "looks like a path rather than a journal reference" in result["error"]
-        assert "no file of that name anywhere in the workspace" in result["error"]

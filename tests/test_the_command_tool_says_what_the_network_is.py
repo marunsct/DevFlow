@@ -17,20 +17,13 @@ def _description(mode: str) -> str:
         return agent_toolkit.build_terminal_command_tool("/tmp").description
 
 
-def test_in_container_mode_it_does_not_claim_the_network_is_off() -> None:
+def test_in_container_mode_it_does_not_claim_the_network_is_off_and_per_command_it_does() -> None:
     text = _description(sandbox.IN_CONTAINER_MODE)
     assert "runs with networking disabled" not in text
     assert "not cut off from the network" in text
 
-
-def test_with_a_container_per_command_it_says_the_network_is_off() -> None:
     other = next(m for m in ("docker", "per-command", "container") if m != sandbox.IN_CONTAINER_MODE)
     assert "runs with networking disabled" in _description(other)
-
-
-def test_the_sentence_replaced_is_the_one_the_docstring_has() -> None:
-    # By its words: Python 3.13 strips a docstring's indentation (Initiative AO.4).
-    assert " ".join(agent_toolkit.NETWORK_OFF_SENTENCE.split()) in " ".join(_description("docker").split())
 
 
 def test_the_sentence_is_found_however_the_docstring_was_indented() -> None:

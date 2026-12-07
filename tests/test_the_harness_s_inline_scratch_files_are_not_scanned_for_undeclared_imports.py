@@ -5,19 +5,19 @@ as imports no manifest declares, from `tmp-inline-<hash>.py` and `.cjs` files a 
 """
 from __future__ import annotations
 
+import pytest
+
 from app.analysis import dependency_drift
 
 
-def test_a_python_scratch_file_is_not_the_products_import(tmp_path):
-    (tmp_path / "requirements.txt").write_text("flask\n")
-    (tmp_path / "tmp-inline-95ae7701.py").write_text("import notadeclaredpackage\n")
-
-    assert dependency_drift.undeclared(tmp_path) == []
-
-
-def test_a_javascript_scratch_file_is_not_the_products_import(tmp_path):
-    (tmp_path / "package.json").write_text('{"dependencies": {"express": "^5"}}')
-    (tmp_path / "tmp-inline-7b0f9185.cjs").write_text("const g = require('notdeclared');\n")
+@pytest.mark.parametrize("manifest, declared, scratch, code", [
+    ("requirements.txt", "flask\n", "tmp-inline-95ae7701.py", "import notadeclaredpackage\n"),
+    ("package.json", '{"dependencies": {"express": "^5"}}', "tmp-inline-7b0f9185.cjs",
+     "const g = require('notdeclared');\n"),
+], ids=["python", "javascript"])
+def test_a_scratch_file_is_not_the_products_import(tmp_path, manifest, declared, scratch, code):
+    (tmp_path / manifest).write_text(declared)
+    (tmp_path / scratch).write_text(code)
 
     assert dependency_drift.undeclared(tmp_path) == []
 

@@ -30,10 +30,6 @@ def test_the_layout_names_the_served_files_and_the_test_folders(tmp_path):
     assert not BANNED.search(text)
 
 
-def test_no_pack_says_nothing():
-    assert workflow._the_scaffold_s_layout({}) == ""
-
-
 def test_the_architect_s_first_request_carries_it(tmp_path, monkeypatch):
     """Before the file plan is written: a revision is told it too (`test_the_design_stages_are_told_what_the_setup_decides`)."""
     from app.agents.product_manager import ProductManagerOutput

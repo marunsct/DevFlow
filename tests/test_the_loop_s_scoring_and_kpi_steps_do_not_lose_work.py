@@ -8,7 +8,6 @@ so a worker that failed left it empty, and `lessons` passed one argument.
 from __future__ import annotations
 
 import importlib.util
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -72,4 +71,3 @@ def test_the_kpi_json_is_written_beside_itself_and_moved_on_success():
 
     assert 'in_worker kpi.py "$run" > "data/kpi/$run.json.tmp"' in loop
     assert 'mv "data/kpi/$run.json.tmp" "data/kpi/$run.json"' in loop
-    assert json.dumps({}) == "{}"  # the file is parsed by the ledger only after the move

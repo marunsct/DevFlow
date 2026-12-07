@@ -90,37 +90,43 @@ def test_a_failed_nudge_is_not_a_failed_run():
     assert _nudge_for_the_structured_response(ExplodingAgent(), "t", None) is None
 
 
-def test_the_restart_still_exists_behind_it():
-    """The nudge is an attempt to do better, not a replacement for the fallback."""
-    import inspect
-
-    from app.graph.workflow import _run_gated_agent
-
-    source = inspect.getsource(_run_gated_agent)
-
-    assert "_nudge_for_the_structured_response" in source
-    assert "structured_retries" in source
-
-
-def test_the_nudge_happens_once_per_node_execution(tmp_path, monkeypatch):
-    """Straight-line code, so it cannot become the loop it is meant to prevent."""
+def _gated(agent, tmp_path, monkeypatch):
+    """The gated-agent node run once, with the fresh-conversation restart and the answer-in-parts call cut off."""
     from app.graph import workflow
 
-    nudges = []
-    monkeypatch.setattr(workflow, "_nudge_for_the_structured_response", lambda *a, **k: nudges.append(a) or None)
     monkeypatch.setattr(workflow, "_the_answer_in_parts", lambda *a, **k: None)
     monkeypatch.setattr(workflow, "_restart_on_a_fresh_conversation", lambda *a, **k: {"stage": "restarted"})
-    prose = FakeAgent({"messages": [], "structured_response": None})
-
-    update = workflow._run_gated_agent(
+    return workflow._run_gated_agent(
         {"stage": "test_round_0", "repository": SimpleNamespace(root_path=str(tmp_path))},
         {"configurable": {"thread_id": "outer"}},
-        stage_name="test_round_0", agent=prose, initial_request={"messages": [{"role": "user", "content": "test"}]},
+        stage_name="test_round_0", agent=agent, initial_request={"messages": [{"role": "user", "content": "test"}]},
         output_key="out", next_stage="next",
     )
 
+
+def test_the_nudge_happens_once_per_node_execution_and_the_restart_still_follows(tmp_path, monkeypatch):
+    """Straight-line code, so it cannot become the loop it is meant to prevent; and the nudge is an attempt to do
+    better, not a replacement for the fallback."""
+    prose = FakeAgent({"messages": [], "structured_response": None}, {"messages": [], "structured_response": None})
+
+    update = _gated(prose, tmp_path, monkeypatch)
+
     assert update == {"stage": "restarted"}
-    assert len(nudges) == 1 and len(prose.calls) == 1
+    assert len(prose.calls) == 2, "the first call and one reminder"
+
+
+def test_an_answer_already_in_the_conversation_costs_no_model_call(tmp_path, monkeypatch):
+    """Recovering it costs nothing; the nudge costs a turn and the restart costs a stage."""
+    from langchain_core.messages import AIMessage
+
+    printed = FakeAgent({"messages": [AIMessage(content='{"changed_files": [], "decisions": ["uses findIndex"]} done')],
+                         "structured_response": None})
+    printed.workflow_response_format = _Out
+
+    update = _gated(printed, tmp_path, monkeypatch)
+
+    assert len(printed.calls) == 1
+    assert update["out"].decisions == ["uses findIndex"]
 
 
 def test_a_successful_nudge_is_recorded(caplog):
@@ -167,28 +173,15 @@ def test_an_answer_printed_as_a_message_is_recovered():
     assert recovered.changed_files == ["app.js"]
 
 
-def test_trailing_prose_does_not_defeat_it():
-    """`json.loads` fails with "Extra data" on an answer that is fully present."""
-    import json as _json
-
-    text = '{"changed_files": [], "decisions": ["x"]}\n\nAnd here is why.'
-    with pytest.raises(ValueError):
-        _json.loads(text)
-
+@pytest.mark.parametrize("text", [
+    # `json.loads` fails with "Extra data" on an answer that is fully present.
+    '{"changed_files": [], "decisions": ["x"]}\n\nAnd here is why.',
+    'Here it is:\n```json\n{"changed_files":[],"decisions":["x"]}\n```\ndone',
+    # A brace counter that stopped at the first `}` would take half the answer.
+    '{"changed_files": [], "decisions": ["a"], "extra": {"nested": {"deep": 1}}} tail',
+])
+def test_an_answer_wrapped_in_prose_or_a_fence_is_recovered(text):
     assert _answer_written_into_the_conversation({"messages": [_ai(text)]}, _Out)
-
-
-def test_a_fenced_block_is_recovered():
-    message = _ai('Here it is:\n```json\n{"changed_files":[],"decisions":["x"]}\n```\ndone')
-
-    assert _answer_written_into_the_conversation({"messages": [message]}, _Out)
-
-
-def test_nested_objects_do_not_truncate_the_match():
-    """A brace counter that stopped at the first `}` would take half the answer."""
-    message = _ai('{"changed_files": [], "decisions": ["a"], "extra": {"nested": {"deep": 1}}} tail')
-
-    assert _answer_written_into_the_conversation({"messages": [message]}, _Out)
 
 
 def test_a_brace_inside_a_string_is_not_a_brace():
@@ -199,25 +192,15 @@ def test_a_brace_inside_a_string_is_not_a_brace():
     assert recovered and recovered.changed_files == ["a{b.js"]
 
 
-def test_json_that_is_not_the_answer_is_ignored():
-    """Validated against the stage's own schema, so this recognises an answer
-    rather than guessing at one."""
-    assert _answer_written_into_the_conversation(
-        {"messages": [_ai('{"unrelated": 1} trailing')]}, _Out
-    ) is None
-
-
-def test_prose_with_no_object_is_ignored():
-    assert _answer_written_into_the_conversation(
-        {"messages": [_ai("I have finished the task.")]}, _Out
-    ) is None
-
-
-def test_a_stage_with_no_schema_recovers_nothing():
-    """There is nothing to validate against, so there is no way to be sure."""
-    message = _ai('{"changed_files": [], "decisions": []}')
-
-    assert _answer_written_into_the_conversation({"messages": [message]}, None) is None
+@pytest.mark.parametrize(("text", "schema"), [
+    # Validated against the stage's own schema, so this recognises an answer rather than guessing at one.
+    ('{"unrelated": 1} trailing', _Out),
+    ("I have finished the work.", _Out),
+    # No schema: nothing to validate against, so there is no way to be sure.
+    ('{"changed_files": [], "decisions": []}', None),
+])
+def test_what_is_not_the_stage_s_answer_is_not_recovered(text, schema):
+    assert _answer_written_into_the_conversation({"messages": [_ai(text)]}, schema) is None
 
 
 def test_the_latest_answer_wins():
@@ -228,19 +211,6 @@ def test_the_latest_answer_wins():
     recovered = _answer_written_into_the_conversation({"messages": [first, second]}, _Out)
 
     assert recovered.changed_files == ["new.js"]
-
-
-def test_recovery_is_tried_before_any_model_call():
-    """It costs nothing; the nudge costs a turn and the restart costs a stage."""
-    import inspect
-
-    from app.graph.workflow import _run_gated_agent
-
-    source = inspect.getsource(_run_gated_agent)
-
-    assert source.index("_answer_written_into_the_conversation") < source.index(
-        "_nudge_for_the_structured_response"
-    )
 
 
 def test_the_schema_travels_with_the_agent(tmp_path):
@@ -295,23 +265,17 @@ def test_the_nudge_names_the_fields_when_the_answer_is_a_near_miss() -> None:
     assert "valid string" in text
 
 
-def test_a_prose_answer_still_gets_the_plain_reminder() -> None:
-    """Nothing to diagnose: the model simply used the wrong channel."""
-    from langchain_core.messages import AIMessage
-    from pydantic import BaseModel
-
-    from app.graph.workflow import _STRUCTURED_RESPONSE_NUDGE, _nudge_text
-
-    class Spec(BaseModel):
-        product_scope: str
-
-    prose = {"messages": [AIMessage(content="I have finished the specification.")]}
-
-    assert _nudge_text(prose, Spec) == _STRUCTURED_RESPONSE_NUDGE
+class _Spec(BaseModel):
+    product_scope: str
 
 
-def test_no_schema_or_no_result_falls_back_to_the_plain_reminder() -> None:
-    from app.graph.workflow import _STRUCTURED_RESPONSE_NUDGE, _nudge_text
+@pytest.mark.parametrize(("result", "schema"), [
+    # Nothing to diagnose: the model simply used the wrong channel.
+    ({"messages": [_ai("I have finished the specification.")]}, _Spec),
+    (None, None),
+    ({"messages": []}, None),
+])
+def test_a_prose_answer_or_no_schema_gets_the_plain_reminder(result, schema) -> None:
+    from app.graph.workflow import _nudge_text
 
-    assert _nudge_text(None, None) == _STRUCTURED_RESPONSE_NUDGE
-    assert _nudge_text({"messages": []}, None) == _STRUCTURED_RESPONSE_NUDGE
+    assert _nudge_text(result, schema) == _STRUCTURED_RESPONSE_NUDGE

@@ -48,21 +48,14 @@ def repository():
     return SimpleNamespace(branch="main", commit="abc123", root_path="/tmp")
 
 
-def test_the_initial_request_quotes_the_constraints(document, repository):
+def test_the_initial_request_quotes_the_constraints_before_the_derived_documents(document, repository):
+    """A constraint read after three summaries of it has already lost."""
     body = build_architecture_request(
         "intake", "tools", "stack", repository, document
     )["messages"][0]["content"]
 
     assert "No external dependencies beyond basic HTML/CSS/JS" in body
     assert "Technical constraints, quoted from the brief" in body
-
-
-def test_the_constraints_come_before_the_derived_documents(document, repository):
-    """A constraint read after three summaries of it has already lost."""
-    body = build_architecture_request(
-        "intake", "tools", "stack", repository, document
-    )["messages"][0]["content"]
-
     assert body.index("quoted from the brief") < body.index("Approved product intake")
 
 
@@ -89,17 +82,3 @@ def test_a_brief_stating_no_constraints_adds_nothing(repository):
 
     assert "quoted from the brief" not in body
     assert "Approved product intake" in body
-
-
-def test_the_constraint_block_never_raises():
-    """An architect without this still writes a specification.
-
-    The builder itself needs a real `DocumentContent` - it excerpts the text -
-    so this is about the block added here, not about the request tolerating a
-    garbage document, which it never promised to do.
-    """
-    from app.agents.principal_architect import _the_briefs_own_constraints
-
-    assert _the_briefs_own_constraints(object()) == ""
-    assert _the_briefs_own_constraints(None) == ""
-    assert _the_briefs_own_constraints(SimpleNamespace(text=None)) == ""

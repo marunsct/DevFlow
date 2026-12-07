@@ -9,17 +9,17 @@ from langchain_openai import ChatOpenAI
 
 from app.agents import reviews_without_reasoning
 from app.graph import acceptance_nodes
-from app.observability import provenance
 
 
 def _model():
     return ChatOpenAI(model="local-model", base_url="http://localhost:9/v1", api_key="x")
 
 
-def test_off_leaves_the_model_as_it_is(monkeypatch):
+def test_off_leaves_the_model_as_it_is_and_no_model_to_the_stage(monkeypatch):
     monkeypatch.setenv("REVIEWS_WITHOUT_REASONING", "off")
     model = _model()
     assert reviews_without_reasoning.the_review_model(model) is model
+    assert reviews_without_reasoning.the_review_model(None) is None
 
 
 def test_on_sends_the_reasoning_switch(monkeypatch):
@@ -80,8 +80,3 @@ def test_on_with_no_judgement_model_builds_the_default_one_without_reasoning(mon
     reviewed = reviews_without_reasoning.the_review_model(None)
     assert reviewed is not None
     assert reviewed.extra_body["chat_template_kwargs"]["enable_thinking"] is False
-
-
-def test_off_with_no_judgement_model_leaves_it_to_the_stage(monkeypatch):
-    monkeypatch.setenv("REVIEWS_WITHOUT_REASONING", "off")
-    assert reviews_without_reasoning.the_review_model(None) is None

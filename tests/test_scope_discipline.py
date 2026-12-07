@@ -41,22 +41,17 @@ def _prompt(stage: str) -> str:
 
 
 @pytest.mark.parametrize("stage", STAGES)
-def test_every_scope_bearing_stage_carries_the_rule(stage):
-    assert "the brief is the boundary" in _prompt(stage)
-
-
-@pytest.mark.parametrize("stage", STAGES)
-def test_the_rule_is_interpolated_not_left_as_a_placeholder(stage):
-    """An f-string that was never made one leaves `{SCOPE_DISCIPLINE}` in place."""
-    assert "{SCOPE_DISCIPLINE}" not in _prompt(stage)
-
-
-@pytest.mark.parametrize("stage", STAGES)
-def test_the_rule_says_an_unasked_for_omission_cannot_block(stage):
+def test_every_scope_bearing_stage_is_told_an_unasked_for_omission_cannot_block(stage):
+    """The reviewers are the stages that block, so reaching the planners only
+    would leave the blocking behaviour unchanged. An f-string that was never made
+    one leaves `{SCOPE_DISCIPLINE}` in place."""
     prompt = _prompt(stage)
 
+    assert "{SCOPE_DISCIPLINE}" not in prompt
+    assert "the brief is the boundary" in prompt
     assert "never as a blocking or major finding" in prompt
     assert "ideas do" in prompt and "not block" in prompt
+    assert "Evidence that cannot exist here" in prompt
 
 
 def test_the_rule_keeps_the_observation_without_naming_a_run_or_a_stack():
@@ -99,14 +94,3 @@ def test_missing_impossible_evidence_is_not_a_blocking_finding():
     assert "Evidence that cannot exist here is not a missing deliverable" in flat
     assert "the image was not built" in flat
     assert "never block a sprint for the absence of the rest" in flat
-
-
-def test_every_scope_bearing_stage_gets_that_rule():
-    """The reviewers are the stages that block, so reaching the planners only
-    would leave the blocking behaviour unchanged."""
-    from app.agents.architecture_reviewer import _SYSTEM_PROMPT as arch
-    from app.agents.milestone_reviewer import _SYSTEM_PROMPT as milestone
-    from app.agents.security_reviewer import _SYSTEM_PROMPT as security
-
-    for name, prompt in (("architecture", arch), ("milestone", milestone), ("security", security)):
-        assert "Evidence that cannot exist here" in prompt, name

@@ -24,10 +24,11 @@ from app.agents.architecture_reviewer import (
     build_architecture_review_request,
 )
 from app.agents.principal_architect import TechnicalSpecificationOutput
-from app.agents.shared_facts import the_facts_section
+from app.agents.shared_facts import the_facts_section, what_the_setup_decides
 from app.agents.stack_selector import StackSelectorOutput, TechnologyStack
 from app.graph import workflow
 from app.state import RepositoryContext
+from app.stacks import pack_named
 from app.stacks.packs import ALL_PACKS
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
@@ -202,11 +203,69 @@ def test_a_revision_by_the_architect_itself_is_told_it(state):
 def test_the_module_system_the_setup_s_manifest_declares_is_named():
     """Measured on one run: the first design review blocked a specification for not saying how Node loads ES modules,
     while the setup's own `package.json` already declared `"type": "module"`."""
-    from app.agents.shared_facts import what_the_setup_decides
-    from app.stacks import pack_named
-
     lines = what_the_setup_decides(pack_named("browser-javascript"), "todo", None)
     said = next(line for line in lines if "package.json" in line and "module" in line)
     assert '"type": "module"' in said and "ES modules" in said
     assert not [line for line in what_the_setup_decides(pack_named("python-http-api"), "notes", "notes")
                 if '"type"' in line]
+
+
+def test_the_rust_specification_is_told_app_returns_a_plain_router():
+    """Measured on one Rust run: the specification gave `pub fn build_router() -> Router<AppState>`, which
+    `axum::serve` cannot serve. Two sprint attempts built to it and the technical lead re-planned to it - adding a
+    dependency that could not help - while every builder's guide said a plain `Router`. Only the builders had the
+    pack's guide."""
+    said = " ".join(what_the_setup_decides(pack_named("rust-axum-api"), "notes-api", "notes_api"))
+    assert "`pub fn app() -> Router`" in said
+    assert "Never `Router<AppState>`" in said and ".with_state(state)" in said
+    assert "never apply state themselves" in said  # the caller applying it was the specification's way round it
+    assert not BANNED.search(said)
+    assert not any("Never `Router<AppState>`" in line
+                   for line in what_the_setup_decides(pack_named("go-http-api"), "notes-api", "notes-api"))
+
+
+def test_a_python_service_s_starter_files_and_dependencies_are_named_as_written_when_the_build_starts():
+    """Measured on one run: the design review blocked on "missing wsgi.py" and "gunicorn not declared"; the setup had
+    written `wsgi.py` and a requirements file declaring gunicorn, but the review was told only of the kept files, and
+    the specification went back twice and escalated. Measured on two more: told the setup "has already written" its
+    starter files, the architect read them before the setup had run and was told no such file exists yet."""
+    said = "\n".join(what_the_setup_decides(pack_named("python-flask-api"), "notes-api", "notes_api"))
+    assert "`notes-api/notes_api/wsgi.py`" in said and "`notes-api/requirements.txt`" in said
+    assert "`gunicorn>=23`" in said and "`flask>=3.1`" in said
+    assert "pytest" not in said.split("runtime dependencies")[1]  # the development manifest is not runtime
+    assert "`notes-api/start.sh`" not in said.split("The setup writes")[1].split(": none")[0]  # kept: said elsewhere
+    line = next(x for x in said.splitlines() if "`notes-api/requirements.txt`" in x)
+    assert "already" not in line
+    assert "when the build starts" in line and "not on disk" in line
+    assert not BANNED.search(line)
+
+
+def test_a_node_service_s_manifest_dependencies_are_named():
+    said = "\n".join(what_the_setup_decides(pack_named("node-hono-native-api"), "notes-api", None))
+    assert "`hono`" in said and "`notes-api/package.json`" in said
+    page = "\n".join(what_the_setup_decides(pack_named("browser-react"), "app", None))
+    assert not BANNED.search(page.split("The setup writes")[1])
+
+
+TEXTKIT_BRIEF = "# Text toolkit\nA small library, used as `import textkit`.\n"
+
+
+def test_the_design_is_told_the_package_the_brief_names_over_the_directory_s(tmp_path, monkeypatch):
+    """Measured on one run: the brief said `import textkit`; the stages were told the setup writes
+    `text_toolkit_library/__init__.py` (named from the directory) while the setup wrote `textkit/`. The design review
+    called the plan contradictory, the design was escalated, and two rulings sided with the path that was never made."""
+    from app.stacks import the_python_package
+
+    assert the_python_package("text-toolkit-library", TEXTKIT_BRIEF) == "textkit"
+    assert the_python_package("text-toolkit-library", "# no module named") == "text_toolkit_library"
+
+    (tmp_path / ".project-directory").write_text("text-toolkit-library\n")
+    monkeypatch.setattr("app.tools.repository.pinned_project_directory", lambda root: "text-toolkit-library")
+    state = {
+        "stack_selection": SimpleNamespace(technology_stack=SimpleNamespace(language="Python", framework="",
+                                                                            product_kind="library")),
+        "document": SimpleNamespace(text=TEXTKIT_BRIEF),
+        "repository": SimpleNamespace(root_path=str(tmp_path)),
+    }
+    facts = "\n".join(workflow._the_scaffold_s_facts(state))
+    assert "textkit/" in facts and "text_toolkit_library" not in facts

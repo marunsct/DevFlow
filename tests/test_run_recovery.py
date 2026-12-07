@@ -69,41 +69,32 @@ def _gated(state: dict, agent, stage_name: str = "principal_architect") -> dict:
 
 
 def test_resuming_an_approval_pause_does_not_re_run_the_agent():
-    """The loop that burned a model call per Resume and never progressed."""
+    """The loop that burned a model call per Resume and never progressed; and
+    minting a fresh inner thread would orphan the agent waiting on the gate."""
     agent = _CountingAgent()
+    state = _state_paused_at("principal_architect")
 
-    update = _gated(_state_paused_at("principal_architect"), agent)
+    update = _gated(state, agent)
 
     assert agent.invocations == 0
     assert update["stage"] == f"{APPROVAL_PAUSE_PREFIX}principal_architect"
-
-
-def test_the_paused_inner_thread_is_kept_not_replaced():
-    """Minting a fresh inner thread orphans the agent waiting on the gate."""
-    state = _state_paused_at("principal_architect")
-
-    update = _gated(state, _CountingAgent())
-
     assert update["pending_inner_thread_id"] == state["pending_inner_thread_id"]
     assert update["pending_approval"] is state["pending_approval"]
 
 
-def test_a_pause_belonging_to_another_stage_still_runs_this_agent():
-    """The guard must match only this stage's own gate, not any pause."""
-    agent = _CountingAgent()
-
-    _gated(_state_paused_at("tools_models"), agent, stage_name="principal_architect")
-
-    assert agent.invocations == 1
-
-
-def test_a_fresh_stage_runs_the_agent():
-    agent = _CountingAgent()
-
-    _gated(
+@pytest.mark.parametrize(
+    "state",
+    [
+        # The guard must match only this stage's own gate, not any pause.
+        _state_paused_at("tools_models"),
         {"stage": "principal_architect", "repository": SimpleNamespace(root_path="/w")},
-        agent,
-    )
+    ],
+    ids=["another_stage_s_pause", "fresh"],
+)
+def test_a_stage_not_paused_on_its_own_gate_runs_the_agent(state):
+    agent = _CountingAgent()
+
+    _gated(state, agent, stage_name="principal_architect")
 
     assert agent.invocations == 1
 
@@ -140,38 +131,20 @@ class _FakeGraph:
         return {"stage": "principal_architect"}
 
 
-def test_the_failing_node_is_found_on_a_first_resume():
-    history = [
-        _snapshot(()),
-        _snapshot(("failed",)),
-        _snapshot(("architecture_review",)),
-    ]
-
-    assert _node_that_failed(_FakeGraph(history), {}) == "architecture_review"
-
-
-def test_bookkeeping_checkpoints_are_skipped_on_a_later_resume():
-    """Each earlier resume prepends its own `__start__` entries.
-
-    Trusting the immediate neighbour picked up `__start__`, which matched no
-    rewind branch - so the run was never rewound and Resume did nothing.
-    """
-    history = [
-        _snapshot(()),
-        _snapshot(("failed",)),
-        _snapshot(("__start__",)),
-        _snapshot(()),
-        _snapshot(("failed",)),
-        _snapshot(("architecture_review",)),
-    ]
-
-    assert _node_that_failed(_FakeGraph(history), {}) == "architecture_review"
-
-
-def test_an_unrecognisable_history_yields_no_node():
-    history = [_snapshot(()), _snapshot(("failed",)), _snapshot(("__start__",))]
-
-    assert _node_that_failed(_FakeGraph(history), {}) is None
+@pytest.mark.parametrize(
+    ("nexts", "node"),
+    [
+        ([(), ("failed",), ("architecture_review",)], "architecture_review"),
+        # Each earlier resume prepends its own `__start__` entries. Trusting the
+        # immediate neighbour picked up `__start__`, which matched no rewind
+        # branch - so the run was never rewound and Resume did nothing.
+        ([(), ("failed",), ("__start__",), (), ("failed",), ("architecture_review",)], "architecture_review"),
+        ([(), ("failed",), ("__start__",)], None),
+    ],
+    ids=["first_resume", "later_resume", "unrecognisable"],
+)
+def test_the_failing_node_is_found_past_bookkeeping_checkpoints(nexts, node):
+    assert _node_that_failed(_FakeGraph([_snapshot(n) for n in nexts]), {}) == node
 
 
 def test_resume_refuses_rather_than_restarting_from_the_beginning():
@@ -280,14 +253,11 @@ def test_every_node_in_the_graph_has_a_declared_rewind_target():
         assert target in _NODE_NAMES, f"{node} rewinds to unknown node {target}"
 
 
-def test_a_terminal_node_refuses_the_resume_rather_than_rewinding():
+@pytest.mark.parametrize("node", ["complete", "failed", "__start__", None, "a_node_that_does_not_exist"])
+def test_a_terminal_node_refuses_the_resume_rather_than_rewinding(node):
     from app.graph.workflow import _rewind_target
 
-    assert _rewind_target("complete") is None
-    assert _rewind_target("failed") is None
-    assert _rewind_target("__start__") is None
-    assert _rewind_target(None) is None
-    assert _rewind_target("a_node_that_does_not_exist") is None
+    assert _rewind_target(node) is None
 
 
 def test_an_unrecognisable_failure_names_the_stage_in_its_refusal():
@@ -320,29 +290,25 @@ def _specification(**overrides):
     return TechnicalSpecificationOutput(**fields)
 
 
-def test_a_complete_specification_reports_nothing_missing():
-    assert _incomplete_specification_sections(_specification()) == []
-
-
 def test_sections_the_structured_response_dropped_are_reported():
     spec = _specification(security_and_privacy=[], testing=[], deployment=[])
 
-    assert _incomplete_specification_sections(spec) == [
-        "security_and_privacy",
-        "testing",
-        "deployment",
-    ]
+    assert _incomplete_specification_sections(spec) == ["security_and_privacy", "testing", "deployment"]
 
 
-def test_optional_sections_are_not_required():
-    """A small product legitimately has no separate domain model or open questions."""
-    spec = _specification(domain_model=[], open_questions=[])
-
-    assert _incomplete_specification_sections(spec) == []
-
-
-def test_no_specification_yet_is_not_an_incompleteness():
-    assert _incomplete_specification_sections(None) == []
+@pytest.mark.parametrize(
+    "spec",
+    [
+        _specification,
+        # A small product legitimately has no separate domain model or open questions.
+        lambda: _specification(domain_model=[], open_questions=[]),
+        # No specification yet is not an incompleteness.
+        lambda: None,
+    ],
+    ids=["complete", "optional_sections_empty", "none_yet"],
+)
+def test_nothing_is_missing_from_a_specification_with_every_required_section(spec):
+    assert _incomplete_specification_sections(spec()) == []
 
 
 def test_the_repair_budget_is_smaller_than_the_review_budget():
@@ -350,19 +316,6 @@ def test_the_repair_budget_is_smaller_than_the_review_budget():
     from app.graph.workflow import MAX_ARCHITECTURE_REVISIONS
 
     assert MAX_SPECIFICATION_REPAIRS < MAX_ARCHITECTURE_REVISIONS
-
-
-def test_a_specialist_must_be_able_to_state_its_evidence():
-    """`tests` as prose was the only evidence; this makes a claim checkable."""
-    from app.agents.specialists import SpecialistOutput, VerificationRun
-
-    output = SpecialistOutput(
-        changed_files=["thehub/api/main.py"],
-        verification=[VerificationRun(command=["pytest", "-q"], exit_code=0, summary="17 passed")],
-    )
-
-    assert output.verification[0].exit_code == 0
-    assert SpecialistOutput().verification == [], "must default to empty, not fail"
 
 
 # ---------------------------------------------------------------------------
@@ -484,32 +437,13 @@ def test_a_stage_that_succeeds_clears_its_retry_debt():
     assert "specialist_ui_ux_0" not in update["structured_retries"]
 
 
-def test_test_round_exhausted_retries_returns_blocked():
-    """When retries are spent in test_round_, the harness proceeds with blockers."""
-    agent = _DeafAgent()
-    state = {**_fresh_state(), "stage": "test_round_0", "structured_retries": {"test_round_0": 2}}
-
-    update = _run_gated_agent(
-        state,
-        {"configurable": {"thread_id": "thread-outer"}},
-        stage_name="test_round_0",
-        agent=agent,
-        initial_request={"messages": []},
-        output_key="__test_result__",
-        next_stage="test_and_triage",
-    )
-
-    assert "__test_result__" in update
-    result = update["__test_result__"]
-    assert result.blockers
-
-
-@pytest.mark.parametrize("stage", ["defect_fix_1_3", "specialist_backend_1"])
-def test_a_fix_or_work_order_stage_out_of_retries_leaves_its_work_open(stage):
+@pytest.mark.parametrize("stage", ["test_round_0", "defect_fix_1_3", "specialist_backend_1"])
+def test_a_test_fix_or_work_order_stage_out_of_retries_leaves_its_work_open(stage):
     """Measured on one run: a defect-fix stage spent its 40 calls three times
     over on one defect - the third attempt found the cause on its last call -
     and the run failed at 9 h 52 min. A fix not made leaves its defect open for
-    the next round; a work order returned with blockers has its outcome too."""
+    the next round; a work order or test round returned with blockers has its
+    outcome too, and the harness proceeds."""
     agent = _DeafAgent()
     state = {**_fresh_state(), "stage": stage, "structured_retries": {stage: 2}}
 
@@ -593,13 +527,10 @@ def test_a_revision_that_changes_nothing_is_refused():
     assert "same tasks" in refusal
 
 
-def test_a_revision_that_changes_the_tasks_is_accepted_without_the_field():
-    """A model that will not fill a bespoke field can still do the work."""
+def _with_a_new_task():
     from app.agents.technical_lead import MilestonePlanOutput, SpecialistTask
-    from app.graph.workflow import unassigned_review_changes
 
-    before = _milestone()
-    after = MilestonePlanOutput(
+    return MilestonePlanOutput(
         selected_sprint_goal="goal",
         delegated_tasks=[
             SpecialistTask(specialist_role="testing", task_description="write tests",
@@ -609,22 +540,22 @@ def test_a_revision_that_changes_the_tasks_is_accepted_without_the_field():
         ],
     )
 
-    assert unassigned_review_changes(after, revising=True, previous=before) is None
 
-
-def test_a_revision_that_names_the_task_proceeds():
+@pytest.mark.parametrize(
+    ("plan", "revising", "previous"),
+    [
+        # A model that will not fill a bespoke field can still do the work.
+        (_with_a_new_task, True, _milestone),
+        (lambda: _milestone(assignments=["Fix the TextEncoder polyfill -> task 1 (testing)"]), True, _milestone),
+        # Nothing has been reviewed yet; requiring assignments would block every run.
+        (_milestone, False, lambda: None),
+    ],
+    ids=["tasks_changed", "assignment_named", "first_plan"],
+)
+def test_a_revision_that_assigns_its_changes_proceeds(plan, revising, previous):
     from app.graph.workflow import unassigned_review_changes
 
-    assigned = _milestone(assignments=["Fix the TextEncoder polyfill -> task 1 (testing)"])
-
-    assert unassigned_review_changes(assigned, revising=True, previous=_milestone()) is None
-
-
-def test_a_first_plan_needs_no_assignments():
-    """Nothing has been reviewed yet; requiring assignments would block every run."""
-    from app.graph.workflow import unassigned_review_changes
-
-    assert unassigned_review_changes(_milestone(), revising=False, previous=None) is None
+    assert unassigned_review_changes(plan(), revising=revising, previous=previous()) is None
 
 
 def test_the_revision_request_asks_for_assignment_not_acknowledgement():

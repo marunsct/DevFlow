@@ -67,25 +67,20 @@ def test_a_search_for_a_name_the_project_defines_says_where_and_who_uses_it_firs
     assert "main.go" in rest  # the matches still follow
 
 
-def test_a_search_for_text_that_is_no_name_is_as_before(workspace):
-    answer = _called(workspace, "grep", pattern="title is required", path="/")
-    assert "The harness's code graph:" not in answer
-
-
 def test_a_range_read_of_a_definition_says_what_calls_it(workspace):
     answer = _called(workspace, "read_file", file_path="/go-notes-api/store/store.go", offset=129, limit=21)
     assert ("`Store.Create` (lines 130-149) is called by `createHandler` in `go-notes-api/server.go`"
             in answer.splitlines()[0])
 
 
-def test_a_read_with_no_range_is_as_before(workspace):
-    answer = _called(workspace, "read_file", file_path="/go-notes-api/store/store.go")
-    assert "The harness's code graph:" not in answer
-
-
-def test_with_the_switch_off_a_search_is_as_before(workspace, monkeypatch):
-    monkeypatch.setenv("GRAPH_IN_SEARCH_ANSWERS", "off")
-    assert "The harness's code graph:" not in _called(workspace, "grep", pattern="NewStore", path="/")
+@pytest.mark.parametrize(("switch", "name", "args"), [
+    ("on", "grep", {"pattern": "title is required", "path": "/"}),
+    ("on", "read_file", {"file_path": "/go-notes-api/store/store.go"}),
+    ("off", "grep", {"pattern": "NewStore", "path": "/"}),
+], ids=["a-search-for-text-that-is-no-name", "a-read-with-no-range", "the-switch-off"])
+def test_an_answer_the_graph_has_nothing_for_is_as_before(workspace, monkeypatch, switch, name, args):
+    monkeypatch.setenv("GRAPH_IN_SEARCH_ANSWERS", switch)
+    assert "The harness's code graph:" not in _called(workspace, name, **args)
 
 
 def test_an_outline_in_place_of_a_whole_read_says_what_uses_each_definition(workspace, monkeypatch):

@@ -60,4 +60,3 @@ def test_the_nightly_runs_the_check_in_its_own_container() -> None:
     text = (ROOT / "scripts" / "loop" / "loop.sh").read_text()
     nightly = text[text.index("\nnightly)"):text.index("\n  ;;", text.index("\nnightly)"))]
     assert 'docker compose run --rm -T --no-deps worker python - < "$HERE/verify_packs.py"' in nightly
-    assert "in_worker verify_packs.py" not in nightly

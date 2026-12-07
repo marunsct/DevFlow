@@ -106,16 +106,6 @@ def test_a_plausible_name_that_still_does_not_match() -> None:
     assert "security.test.mjs" in note
 
 
-def test_the_note_reaches_the_write(tmp_path) -> None:
-    from app.tools.repository import write_approved_artifact
-
-    write_approved_artifact(tmp_path, "todo-app/package.json", '{"name": "todo-app"}')
-
-    result = write_approved_artifact(tmp_path, "todo-app/app.test_xss.mjs", NODE_TEST)
-
-    assert "will not collect it" in (result.get("note") or "")
-
-
 # --- a test that tests nothing ---------------------------------------------
 
 
@@ -155,34 +145,24 @@ def test_the_four_green_tests_from_a_run_are_flagged() -> None:
 
 
 @pytest.mark.parametrize(
-    "content",
+    ("path", "content"),
     [
-        "import test from 'node:test';\nimport { addTask } from './app.js';\n",
-        "import test from 'node:test';\nimport store from '../src/store.mjs';\n",
-        "const test = require('node:test');\nconst { addTask } = require('./app.js');\n",
-        "import test from 'node:test';\nconst mod = await import('./app.js');\n",
+        ("app.test.js", "import test from 'node:test';\nimport { addTask } from './app.js';\n"),
+        ("app.test.js", "import test from 'node:test';\nimport store from '../src/store.mjs';\n"),
+        ("app.test.js", "const test = require('node:test');\nconst { addTask } = require('./app.js');\n"),
+        ("app.test.js", "import test from 'node:test';\nconst mod = await import('./app.js');\n"),
+        # Not a test file at all.
+        ("app.js", "export const a = 1;\n"),
+        ("proj/app.js", "import fs from 'fs';\nexport const a = 1;\n"),
+        # An empty test file says nothing.
+        ("proj/app.test.mjs", ""),
+        ("proj/app.test.mjs", "\n\n"),
     ],
 )
-def test_a_test_that_imports_the_code_is_left_alone(content: str) -> None:
+def test_a_test_that_imports_the_code_or_a_file_that_is_no_test_is_left_alone(path: str, content: str) -> None:
     from app.analysis.test_discovery import tests_nothing_of_the_project
 
-    assert tests_nothing_of_the_project("app.test.js", content) is None
-
-
-def test_a_file_that_is_not_a_test_is_left_alone() -> None:
-    from app.analysis.test_discovery import tests_nothing_of_the_project
-
-    assert tests_nothing_of_the_project("app.js", "export const a = 1;\n") is None
-
-
-def test_the_note_reaches_the_write_too(tmp_path) -> None:
-    from app.tools.repository import write_approved_artifact
-
-    write_approved_artifact(tmp_path, "proj/package.json", '{"name": "proj"}')
-
-    result = write_approved_artifact(tmp_path, "proj/app.test.js", DOCUMENTATION_TEST)
-
-    assert "imports nothing from the project" in (result.get("note") or "")
+    assert tests_nothing_of_the_project(path, content) is None
 
 
 # --- a browser API built by hand -------------------------------------------
@@ -221,37 +201,47 @@ def test_a_hand_built_dom_is_flagged() -> None:
 
 
 @pytest.mark.parametrize(
-    "content",
+    ("path", "content"),
     [
         # A real DOM is already in use.
-        "import test from 'node:test';\nimport { JSDOM } from 'jsdom';\n"
-        "global.document = new JSDOM().window.document;\n",
-        "import test from 'node:test';\nimport 'global-jsdom/register';\n"
-        "global.window = window;\n",
+        ("app.test.mjs", "import test from 'node:test';\nimport { JSDOM } from 'jsdom';\n"
+                         "global.document = new JSDOM().window.document;\n"),
+        ("app.test.mjs", "import test from 'node:test';\nimport 'global-jsdom/register';\n"
+                         "global.window = window;\n"),
         # No browser API at all.
-        "import test from 'node:test';\nimport { addTask } from './app.js';\n",
+        ("app.test.mjs", "import test from 'node:test';\nimport { addTask } from './app.js';\n"),
+        # A `localStorage` mock is a string-keyed map that does not collapse the way a `document` stub does. Including
+        # it meant one run's test - which mocks `localStorage`, sets up no DOM, and fails with `document is not
+        # defined` - was told its localStorage mock was the problem, and the right note could not fire.
+        ("a.test.mjs", "import test from 'node:test';\nglobal.localStorage = { getItem: () => null };\n"),
+        # Application code is not a test.
+        ("app.js", "global.document = {};\n"),
     ],
 )
-def test_what_this_must_not_flag(content: str) -> None:
+def test_what_this_must_not_flag(path: str, content: str) -> None:
     from app.analysis.test_discovery import a_dom_built_by_hand
 
-    assert a_dom_built_by_hand("app.test.mjs", content) is None
+    assert a_dom_built_by_hand(path, content) is None
 
 
-def test_application_code_is_not_a_test(tmp_path) -> None:
-    from app.analysis.test_discovery import a_dom_built_by_hand
-
-    assert a_dom_built_by_hand("app.js", "global.document = {};\n") is None
-
-
-def test_the_note_reaches_the_write_as_well(tmp_path) -> None:
+@pytest.mark.parametrize(
+    ("path", "content", "said"),
+    [
+        ("todo-app/app.test_xss.mjs", NODE_TEST, "will not collect it"),
+        ("proj/app.test.js", DOCUMENTATION_TEST, "imports nothing from the project"),
+        ("proj/app.test.mjs", MEASURED_HAND_BUILT_DOCUMENT_SUITE, "Playwright"),
+    ],
+    ids=["uncollected", "tests-nothing", "hand-built-dom"],
+)
+def test_the_note_reaches_the_write(tmp_path, path: str, content: str, said: str) -> None:
     from app.tools.repository import write_approved_artifact
 
-    write_approved_artifact(tmp_path, "proj/package.json", '{"name": "proj"}')
+    project = path.split("/")[0]
+    write_approved_artifact(tmp_path, f"{project}/package.json", f'{{"name": "{project}"}}')
 
-    result = write_approved_artifact(tmp_path, "proj/app.test.mjs", MEASURED_HAND_BUILT_DOCUMENT_SUITE)
+    result = write_approved_artifact(tmp_path, path, content)
 
-    assert "Playwright" in (result.get("note") or "")
+    assert said in (result.get("note") or "")
 
 
 MEASURED_STYLESHEET_LINK_SCRIPT = """// Test to ensure style.css is linked in index.html
@@ -278,21 +268,6 @@ def test_a_test_by_name_with_no_framework_import_is_still_judged() -> None:
 
     assert note is not None
     assert "imports nothing from the project" in note
-
-
-def test_an_application_file_is_still_not_a_test() -> None:
-    from app.analysis.test_discovery import tests_nothing_of_the_project
-
-    assert tests_nothing_of_the_project(
-        "proj/app.js", "import fs from 'fs';\nexport const a = 1;\n"
-    ) is None
-
-
-def test_an_empty_test_file_says_nothing() -> None:
-    from app.analysis.test_discovery import tests_nothing_of_the_project
-
-    assert tests_nothing_of_the_project("proj/app.test.mjs", "") is None
-    assert tests_nothing_of_the_project("proj/app.test.mjs", "\n\n") is None
 
 
 # --- a test that needs a DOM and has none ----------------------------------
@@ -344,45 +319,17 @@ def test_the_measured_test_is_warned(project) -> None:
 
 
 @pytest.mark.parametrize(
-    "prelude",
+    "content",
     [
-        "import { JSDOM } from 'jsdom';\nglobal.document = new JSDOM().window.document;\n",
-        "import 'global-jsdom/register';\n",
-        "global.document = { getElementById: () => ({}) };\n",
+        "import { JSDOM } from 'jsdom';\nglobal.document = new JSDOM().window.document;\n" + MEASURED_UNNAMED_SUITE,
+        "import 'global-jsdom/register';\n" + MEASURED_UNNAMED_SUITE,
+        "global.document = { getElementById: () => ({}) };\n" + MEASURED_UNNAMED_SUITE,
+        # A module with no DOM in it.
+        "import { add } from './pure.js';\nimport { test } from 'node:test';\n",
     ],
+    ids=["jsdom", "global-jsdom", "a-document-stub", "a-dom-free-module"],
 )
-def test_a_test_that_provides_a_dom_is_silent(project, prelude: str) -> None:
+def test_a_test_that_provides_a_dom_or_needs_none_is_silent(project, content: str) -> None:
     from app.analysis.test_discovery import a_test_that_needs_a_dom
-
-    assert a_test_that_needs_a_dom("a.test.mjs", prelude + MEASURED_UNNAMED_SUITE, project) is None
-
-
-def test_a_dom_free_module_is_silent(project) -> None:
-    from app.analysis.test_discovery import a_test_that_needs_a_dom
-
-    content = "import { add } from './pure.js';\nimport { test } from 'node:test';\n"
 
     assert a_test_that_needs_a_dom("a.test.mjs", content, project) is None
-
-
-def test_a_localstorage_mock_is_not_a_hand_built_dom() -> None:
-    """It is a string-keyed map with four methods and does not collapse the way
-    a `document` stub does.
-
-    Including it meant one run's test - which mocks `localStorage`, sets
-    up no DOM, and fails with `document is not defined` - was told its
-    localStorage mock was the problem, and the right note could not fire.
-    """
-    from app.analysis.test_discovery import a_dom_built_by_hand
-
-    content = "import test from 'node:test';\nglobal.localStorage = { getItem: () => null };\n"
-
-    assert a_dom_built_by_hand("a.test.mjs", content) is None
-
-
-def test_a_document_stub_is_still_a_hand_built_dom() -> None:
-    from app.analysis.test_discovery import a_dom_built_by_hand
-
-    content = "import test from 'node:test';\nglobal.document = { getElementById: () => ({}) };\n"
-
-    assert a_dom_built_by_hand("a.test.mjs", content) is not None

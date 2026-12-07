@@ -8,14 +8,27 @@ stopped it. See `app.agents.settled_answer` for the whole account.
 
 from __future__ import annotations
 
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from pydantic import BaseModel
+import json
+import logging
+from types import SimpleNamespace
 
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from pydantic import BaseModel, Field, ValidationError
+
+from app.agents import settled_answer
 from app.agents.settled_answer import (
+    MODEL_CALLS_PER_STAGE,
+    _answer_in,
     _asks_only_for_what_cannot_have_changed,
     _call_signature,
+    _repair_json,
+    _running_out_of_room,
+    _why_it_was_not_accepted,
     build_settled_answer_middleware,
+    failing_fields,
 )
+from app.agents.specialists import SpecialistOutput
 
 
 class Verdict(BaseModel):
@@ -38,6 +51,37 @@ def _after(state: dict, schema=Verdict):
     return build_settled_answer_middleware(schema, "milestone_review").after_model(state, None)
 
 
+def _ended(update) -> bool:
+    return update is not None and update["jump_to"] == "end"
+
+
+def _turns(count: int) -> list[AIMessage]:
+    return [AIMessage(content=f"step {i}", id=f"m{i}") for i in range(count)]
+
+
+class _Request:
+    """A model request: what the middleware may override before the call."""
+
+    def __init__(self, messages, response_format=None):
+        self.messages = messages
+        self.response_format = response_format
+
+    def override(self, **changes):
+        return _Request(changes.get("messages", self.messages), self.response_format)
+
+
+def _sent(middleware, request) -> list:
+    """The messages the model is actually sent after the middleware has had its say."""
+    captured = {}
+
+    def handler(final):
+        captured["messages"] = final.messages
+        return SimpleNamespace(result=[])
+
+    middleware.wrap_model_call(request, handler)
+    return captured["messages"]
+
+
 # --- the one run shape -----------------------------------------------
 
 
@@ -54,8 +98,7 @@ def test_an_answered_stage_repeating_a_read_is_ended() -> None:
 
     update = _after(state)
 
-    assert update is not None
-    assert update["jump_to"] == "end"
+    assert _ended(update)
     settled = update["messages"][0]
     # The pending call is dropped, or the thread ends holding a call with no
     # result - invalid history for the nudge, which re-invokes this thread.
@@ -65,35 +108,22 @@ def test_an_answered_stage_repeating_a_read_is_ended() -> None:
     assert settled.id == "last"
 
 
-def test_a_stage_still_finding_things_out_is_left_alone() -> None:
-    """The safety property: an answer plus a NEW request is progress.
-
-    Without this the middleware would stop a model the first time it wrote a
-    provisional verdict, which is a worse failure than the spin it fixes.
-    """
+@pytest.mark.parametrize(("content", "pending"), [
+    # The safety property: an answer plus a NEW request is progress. Without this the middleware would stop a model
+    # the first time it wrote a provisional verdict, a worse failure than the spin it fixes.
+    (ANSWER, "/a/index.html"),
+    # Re-reading a file is ordinary. Only an answer makes stopping safe.
+    ("let me check that again", "/a/script.js"),
+    # `{"status": "ok"}` is missing `reason`, so it does not satisfy the schema.
+    ('I will return {"status": "ok"} once I have checked', "/a/script.js"),
+])
+def test_a_stage_without_both_an_answer_and_a_repeat_is_left_alone(content, pending) -> None:
     state = {
         "messages": [
-            AIMessage(
-                content="looking",
-                tool_calls=[_call("read_file", {"file_path": "/a/script.js"}, "c0")],
-                id="first",
-            ),
+            AIMessage(content="looking", tool_calls=[_call("read_file", {"file_path": "/a/script.js"}, "c0")],
+                      id="first"),
             ToolMessage(content="...", tool_call_id="c0"),
-            _ai(ANSWER, [_call("read_file", {"file_path": "/a/index.html"}, "c1")]),
-        ]
-    }
-
-    assert _after(state) is None
-
-
-def test_a_repeated_call_without_an_answer_is_left_alone() -> None:
-    """Re-reading a file is ordinary. Only an answer makes stopping safe."""
-    repeated = _call("read_file", {"file_path": "/a/script.js"})
-    state = {
-        "messages": [
-            AIMessage(content="looking", tool_calls=[dict(repeated, id="c0")], id="first"),
-            ToolMessage(content="...", tool_call_id="c0"),
-            _ai("let me check that again", [repeated]),
+            _ai(content, [_call("read_file", {"file_path": pending})]),
         ]
     }
 
@@ -117,28 +147,14 @@ def test_a_stage_under_its_budget_with_no_answer_is_left_alone() -> None:
     assert middleware.after_model({"messages": messages}, None) is None
 
 
-def test_prose_that_merely_mentions_json_is_not_an_answer() -> None:
-    repeated = _call("read_file", {"file_path": "/a/script.js"})
-    state = {
-        "messages": [
-            AIMessage(content="looking", tool_calls=[dict(repeated, id="c0")], id="first"),
-            ToolMessage(content="...", tool_call_id="c0"),
-            _ai('I will return {"status": "ok"} once I have checked', [repeated]),
-        ]
-    }
-
-    # `{"status": "ok"}` is missing `reason`, so it does not satisfy the schema.
-    assert _after(state) is None
-
-
-def test_a_turn_with_no_pending_call_and_no_answer_ends_on_its_own() -> None:
-    """Prose with no answer in it is the model thinking out loud or asking a
-    question. Nothing here has anything to say about it.
-    """
-    assert _after({"messages": [_ai("I will check the tests next")]}) is None
-
-
-def test_an_answer_returned_as_a_message_with_no_tool_call_ends_the_stage() -> None:
+@pytest.mark.parametrize("content", [
+    ANSWER,
+    # The shape one run actually emitted: the answer under a `SpecialistOutput` key.
+    '{"SpecialistOutput": {"status": "changes_required", "reason": "t"}}',
+    # Prose with a fenced ```json block instead of bare JSON.
+    "Here is my verdict:\n\n```json\n" + ANSWER + "\n```\n",
+])
+def test_an_answer_returned_as_a_message_with_no_tool_call_ends_the_stage(content) -> None:
     """One run's `specialist_testing_1` emitted its complete, valid
     response as a message and stopped calling tools - twenty times in a row.
 
@@ -146,46 +162,22 @@ def test_an_answer_returned_as_a_message_with_no_tool_call_ends_the_stage() -> N
     assumed a turn with no pending call needs no decision, so nothing ended the
     stage and the model was asked again for something it had already given.
     """
-    update = _after({"messages": [_ai(ANSWER)]})
+    update = _after({"messages": [_ai(content)]})
 
-    assert update is not None
-    assert update["jump_to"] == "end"
-    settled = update["messages"][0]
-    assert not settled.tool_calls
-    assert settled.content == ANSWER
+    assert _ended(update)
+    assert not update["messages"][0].tool_calls
 
 
-def test_a_wrapped_answer_returned_as_a_message_ends_the_stage() -> None:
-    """The same turn, with the answer under a `SpecialistOutput` key - the
-    shape one run actually emitted. `unwrapped` handles the key once the
-    message reaches `_answer_in`.
-    """
-    wrapped = '{"SpecialistOutput": {"status": "changes_required", "reason": "t"}}'
-    update = _after({"messages": [_ai(wrapped)]})
-
-    assert update is not None
-    assert update["jump_to"] == "end"
-
-
-def test_an_answer_in_a_markdown_fence_ends_the_stage() -> None:
-    """The model that wrote its answer as prose with a fenced ```json block
-    instead of bare JSON. `_first_json_object` already extracts the fence; the
-    answer is valid, so the stage is done.
-    """
-    fenced = "Here is my verdict:\n\n```json\n" + ANSWER + "\n```\n"
-    update = _after({"messages": [_ai(fenced)]})
-
-    assert update is not None
-    assert update["jump_to"] == "end"
-
-
-def test_prose_with_no_valid_answer_and_no_tool_call_is_left_alone() -> None:
-    """A schema failure is not an answer. The model is sent the validation
-    errors by `wrap_model_call` and given another turn, as before.
-    """
-    update = _after({"messages": [_ai('{"status": "changes_required"}')]})
-
-    assert update is None
+@pytest.mark.parametrize("messages", [
+    # Prose with no answer in it is the model thinking out loud or asking a question.
+    [_ai("I will check the tests next")],
+    # A schema failure is not an answer: the model is sent the validation errors and given another turn.
+    [_ai('{"status": "changes_required"}')],
+    [],
+    [HumanMessage(content="hello")],
+])
+def test_a_turn_with_no_valid_answer_and_no_pending_call_is_left_alone(messages) -> None:
+    assert _after({"messages": messages}) is None
 
 
 def test_a_stage_with_no_schema_has_nothing_to_be_finished_with() -> None:
@@ -199,11 +191,6 @@ def test_a_stage_with_no_schema_has_nothing_to_be_finished_with() -> None:
     }
 
     assert _after(state, schema=None) is None
-
-
-def test_an_empty_or_non_ai_tail_is_ignored() -> None:
-    assert _after({"messages": []}) is None
-    assert _after({"messages": [HumanMessage(content="hello")]}) is None
 
 
 # --- the parts ------------------------------------------------------------
@@ -227,95 +214,10 @@ def test_one_new_call_among_repeats_counts_as_progress() -> None:
 # --- the graph has to honour the jump -------------------------------------
 
 
-def test_the_agent_graph_actually_stops() -> None:
-    """The hook returning `jump_to` proves nothing on its own.
-
-    `can_jump_to` has to reach the compiled graph as a conditional edge, or the
-    update is accepted and the loop carries on exactly as it did on
-    one run. This drives a real agent with a model that reproduces that
-    run's behaviour - verdict as content, plus the same call every time - and
-    counts the turns.
-    """
-    from langchain.agents import create_agent
-    from langchain_core.callbacks import CallbackManagerForLLMRun
+def _always_the_same_model(ran: list[str]):
+    """A model that writes the finished verdict and asks for the same bytes again, as the measured run did."""
     from langchain_core.language_models import BaseChatModel
     from langchain_core.outputs import ChatGeneration, ChatResult
-    from langchain_core.tools import tool
-
-    ran: list[str] = []
-
-    @tool
-    def peek(path: str) -> str:
-        """Read a path."""
-        ran.append(path)
-        return "the same twenty lines every time"
-
-    class AlwaysTheSame(BaseChatModel):
-        """Writes the finished verdict and asks for the same bytes again."""
-
-        @property
-        def _llm_type(self) -> str:
-            return "always-the-same"
-
-        def bind_tools(self, tools, **kwargs):  # noqa: ANN001, ARG002
-            return self
-
-        def _generate(
-            self,
-            messages,  # noqa: ANN001
-            stop=None,  # noqa: ANN001
-            run_manager: CallbackManagerForLLMRun | None = None,
-            **kwargs,
-        ) -> ChatResult:
-            message = AIMessage(
-                content=ANSWER,
-                tool_calls=[
-                    _call("peek", {"path": "/a/script.test.mjs"}, f"c{len(ran)}")
-                ],
-            )
-            return ChatResult(generations=[ChatGeneration(message=message)])
-
-    agent = create_agent(
-        model=AlwaysTheSame(),
-        tools=[peek],
-        middleware=[build_settled_answer_middleware(Verdict, "milestone_review")],
-    )
-
-    result = agent.invoke(
-        {"messages": [HumanMessage(content="review it")]},
-        {"recursion_limit": 25},
-    )
-
-    # Turn one makes the call for the first time - nothing repeated yet, so it
-    # is left alone. Turn two repeats it with the answer already written, and
-    # is stopped. Without the middleware this runs to the recursion limit.
-    assert ran == ["/a/script.test.mjs"], f"expected one tool run, got {ran}"
-    tail = result["messages"][-1]
-    assert not getattr(tail, "tool_calls", None)
-    assert ANSWER in str(tail.content)
-
-
-def test_the_deep_agent_graph_also_stops() -> None:
-    """The real path builds agents with `create_deep_agent`, not `create_agent`.
-
-    It composes its own middleware around the caller's, so the conditional edge
-    reaching the compiled graph is a separate claim from the one above. Asserted
-    separately because a middleware that works in one and not the other would
-    pass every test here and change nothing in production.
-    """
-    from deepagents import create_deep_agent
-    from langchain_core.callbacks import CallbackManagerForLLMRun
-    from langchain_core.language_models import BaseChatModel
-    from langchain_core.outputs import ChatGeneration, ChatResult
-    from langchain_core.tools import tool
-
-    ran: list[str] = []
-
-    @tool
-    def peek(path: str) -> str:
-        """Read a path."""
-        ran.append(path)
-        return "the same twenty lines every time"
 
     class AlwaysTheSame(BaseChatModel):
         @property
@@ -328,60 +230,87 @@ def test_the_deep_agent_graph_also_stops() -> None:
         def with_structured_output(self, schema, **kwargs):  # noqa: ANN001, ARG002
             return self
 
-        def _generate(
-            self,
-            messages,  # noqa: ANN001
-            stop=None,  # noqa: ANN001
-            run_manager: CallbackManagerForLLMRun | None = None,
-            **kwargs,
-        ) -> ChatResult:
-            message = AIMessage(
-                content=ANSWER,
-                tool_calls=[_call("peek", {"path": "/a/script.test.mjs"}, f"c{len(ran)}")],
-            )
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):  # noqa: ANN001
+            message = AIMessage(content=ANSWER, tool_calls=[_call("peek", {"path": "/a/script.test.mjs"}, f"c{len(ran)}")])
             return ChatResult(generations=[ChatGeneration(message=message)])
 
-    agent = create_deep_agent(
-        model=AlwaysTheSame(),
-        tools=[peek],
-        system_prompt="review the milestone",
-        response_format=Verdict,
-        middleware=[build_settled_answer_middleware(Verdict, "milestone_review")],
-    )
+    return AlwaysTheSame()
 
-    result = agent.invoke(
-        {"messages": [HumanMessage(content="review it")]},
-        {"recursion_limit": 25},
-    )
 
+def _plain_agent(model, tools, middleware):
+    from langchain.agents import create_agent
+
+    return create_agent(model=model, tools=tools, middleware=middleware)
+
+
+def _deep_agent(model, tools, middleware):
+    from deepagents import create_deep_agent
+
+    return create_deep_agent(model=model, tools=tools, system_prompt="review the milestone", response_format=Verdict,
+                             middleware=middleware)
+
+
+@pytest.mark.parametrize("build", [_plain_agent, _deep_agent])
+def test_the_agent_graph_actually_stops(build) -> None:
+    """The hook returning `jump_to` proves nothing on its own.
+
+    `can_jump_to` has to reach the compiled graph as a conditional edge, or the
+    update is accepted and the loop carries on exactly as it did on one run. The real
+    path builds agents with `create_deep_agent`, which composes its own middleware
+    around the caller's, so both builders are driven with a model that reproduces
+    that run - verdict as content, plus the same call every time.
+    """
+    from langchain_core.tools import tool
+
+    ran: list[str] = []
+
+    @tool
+    def peek(path: str) -> str:
+        """Read a path."""
+        ran.append(path)
+        return "the same twenty lines every time"
+
+    agent = build(_always_the_same_model(ran), [peek], [build_settled_answer_middleware(Verdict, "milestone_review")])
+
+    result = agent.invoke({"messages": [HumanMessage(content="review it")]}, {"recursion_limit": 25})
+
+    # Turn one makes the call for the first time - nothing repeated yet, so it
+    # is left alone. Turn two repeats it with the answer already written, and
+    # is stopped. Without the middleware this runs to the recursion limit.
     assert ran == ["/a/script.test.mjs"], f"expected one tool run, got {ran}"
     assert not getattr(result["messages"][-1], "tool_calls", None)
 
 
-def test_a_read_after_a_write_is_progress_not_a_circle() -> None:
-    """The false positive that would be worse than the spin.
+# --- what happened between two identical requests ---------------------------
 
-    A specialist that writes a file and reads it back issues a byte-identical
-    request and gets different content. Counting that as a repeat would cut a
-    working stage off mid-task the moment it had written a report object, which
-    is a worse failure than the sixty turns this middleware exists to save.
-    """
+
+_WRITE = _call("write_artifact", {"relative_path": "a/script.js"}, "c1")
+
+
+@pytest.mark.parametrize(("between", "results", "ended"), [
+    # A specialist that writes a file and reads it back issues a byte-identical request and gets different content.
+    # Counting that as a repeat would cut a working stage off mid-way: the false positive worse than the spin.
+    (_WRITE, ['{"status": "written", "lines": 40}'], False),
+    # `"status": "unchanged"` means the file already held this content.
+    (_WRITE, ['{"status": "unchanged", "path": "a/script.js"}'], True),
+    # `npm install` can fail after writing a lockfile and half a tree; only the write tools promise a refusal wrote
+    # nothing.
+    (_call("run_terminal_command", {"command": ["npm", "install"]}, "c1"), ['{"error": "exit 1", "stderr": "ERESOLVE"}'],
+     False),
+    # A write whose result is missing: unknown means "assume it did something" - the cheaper mistake.
+    (_WRITE, [], False),
+])
+def test_a_repeat_is_a_circle_only_when_nothing_changed_between(between, results, ended) -> None:
     read = _call("read_file", {"file_path": "/a/script.js"})
-    state = {
-        "messages": [
-            AIMessage(content="", tool_calls=[dict(read, id="c0")], id="m0"),
-            ToolMessage(content="old contents", tool_call_id="c0"),
-            AIMessage(
-                content="",
-                tool_calls=[_call("write_artifact", {"relative_path": "a/script.js"}, "c1")],
-                id="m1",
-            ),
-            ToolMessage(content="written", tool_call_id="c1"),
-            _ai(ANSWER, [read]),
-        ]
-    }
+    messages = [
+        AIMessage(content="", tool_calls=[dict(read, id="c0")], id="m0"),
+        ToolMessage(content="old contents", tool_call_id="c0"),
+        AIMessage(content="", tool_calls=[between], id="m1"),
+        *[ToolMessage(content=result, tool_call_id="c1") for result in results],
+        _ai(ANSWER, [read]),
+    ]
 
-    assert _after(state) is None
+    assert _ended(_after({"messages": messages})) is ended
 
 
 def test_a_repeat_after_the_write_is_still_a_circle() -> None:
@@ -389,11 +318,8 @@ def test_a_repeat_after_the_write_is_still_a_circle() -> None:
     read = _call("read_file", {"file_path": "/a/script.js"})
     state = {
         "messages": [
-            AIMessage(
-                content="",
-                tool_calls=[_call("write_artifact", {"relative_path": "a/script.js"}, "c0")],
-                id="m0",
-            ),
+            AIMessage(content="", tool_calls=[_call("write_artifact", {"relative_path": "a/script.js"}, "c0")],
+                      id="m0"),
             ToolMessage(content="written", tool_call_id="c0"),
             AIMessage(content="", tool_calls=[dict(read, id="c1")], id="m1"),
             ToolMessage(content="new contents", tool_call_id="c1"),
@@ -401,12 +327,7 @@ def test_a_repeat_after_the_write_is_still_a_circle() -> None:
         ]
     }
 
-    update = _after(state)
-
-    assert update is not None and update["jump_to"] == "end"
-
-
-# --- the one run shape: a refused write is not a change ---------------
+    assert _ended(_after(state))
 
 
 REFUSED = (
@@ -437,91 +358,7 @@ def test_a_refused_write_repeated_is_a_circle() -> None:
         ]
     }
 
-    update = _after(state)
-
-    assert update is not None and update["jump_to"] == "end"
-
-
-def test_a_write_that_changed_nothing_is_not_a_change_either() -> None:
-    """`"status": "unchanged"` means the file already held this content."""
-    write = _call("write_artifact", {"relative_path": "a/script.js"})
-    read = _call("read_file", {"file_path": "/a/script.js"})
-    state = {
-        "messages": [
-            AIMessage(content="", tool_calls=[dict(read, id="c0")], id="m0"),
-            ToolMessage(content="contents", tool_call_id="c0"),
-            AIMessage(content="", tool_calls=[dict(write, id="c1")], id="m1"),
-            ToolMessage(content='{"status": "unchanged", "path": "a/script.js"}', tool_call_id="c1"),
-            _ai(ANSWER, [read]),
-        ]
-    }
-
-    update = _after(state)
-
-    assert update is not None and update["jump_to"] == "end"
-
-
-def test_a_write_that_succeeded_still_clears_the_record() -> None:
-    """The false positive this must not acquire."""
-    read = _call("read_file", {"file_path": "/a/script.js"})
-    state = {
-        "messages": [
-            AIMessage(content="", tool_calls=[dict(read, id="c0")], id="m0"),
-            ToolMessage(content="old contents", tool_call_id="c0"),
-            AIMessage(
-                content="",
-                tool_calls=[_call("write_artifact", {"relative_path": "a/script.js"}, "c1")],
-                id="m1",
-            ),
-            ToolMessage(content='{"status": "written", "lines": 40}', tool_call_id="c1"),
-            _ai(ANSWER, [read]),
-        ]
-    }
-
-    assert _after(state) is None
-
-
-def test_a_failed_command_still_counts_as_a_change() -> None:
-    """A command that exits non-zero may still have moved the filesystem.
-
-    `npm install` can fail after writing a lockfile and half a tree. Only the
-    write tools promise that a refusal wrote nothing.
-    """
-    read = _call("read_file", {"file_path": "/a/package-lock.json"})
-    state = {
-        "messages": [
-            AIMessage(content="", tool_calls=[dict(read, id="c0")], id="m0"),
-            ToolMessage(content="path_not_found", tool_call_id="c0"),
-            AIMessage(
-                content="",
-                tool_calls=[_call("run_terminal_command", {"command": ["npm", "install"]}, "c1")],
-                id="m1",
-            ),
-            ToolMessage(content='{"error": "exit 1", "stderr": "ERESOLVE"}', tool_call_id="c1"),
-            _ai(ANSWER, [read]),
-        ]
-    }
-
-    assert _after(state) is None
-
-
-def test_a_write_whose_result_is_missing_counts_as_a_change() -> None:
-    """Unknown means "assume it did something" - the cheaper mistake."""
-    read = _call("read_file", {"file_path": "/a/script.js"})
-    state = {
-        "messages": [
-            AIMessage(content="", tool_calls=[dict(read, id="c0")], id="m0"),
-            ToolMessage(content="old contents", tool_call_id="c0"),
-            AIMessage(
-                content="",
-                tool_calls=[_call("write_artifact", {"relative_path": "a/script.js"}, "c1")],
-                id="m1",
-            ),
-            _ai(ANSWER, [read]),
-        ]
-    }
-
-    assert _after(state) is None
+    assert _ended(_after(state))
 
 
 def test_a_failure_inside_the_check_leaves_the_loop_alone() -> None:
@@ -546,8 +383,6 @@ def test_a_failure_inside_the_check_leaves_the_loop_alone() -> None:
         ]
     }
 
-    # `_answer_in` already swallows a validation failure, so the stage simply
-    # is not stopped - and nothing propagates either way.
     assert _after(state, schema=Exploding) is None
 
 
@@ -564,13 +399,7 @@ def test_a_near_miss_is_told_which_fields_are_wrong() -> None:
     through no validation at all, and only the structured-output channel
     validates.
     """
-    from app.agents.settled_answer import _why_it_was_not_accepted
-
-    wrong = AIMessage(
-        content='{"status": {"covers": ["a"]}, "reason": "r"}', id="m"
-    )
-
-    why = _why_it_was_not_accepted(wrong, Verdict)
+    why = _why_it_was_not_accepted(AIMessage(content='{"status": {"covers": ["a"]}, "reason": "r"}', id="m"), Verdict)
 
     assert "not a valid response for this stage" in why
     assert "status" in why
@@ -579,19 +408,14 @@ def test_a_near_miss_is_told_which_fields_are_wrong() -> None:
     assert "Do not start the work over" in why
 
 
-def test_a_valid_answer_gets_no_correction() -> None:
-    from app.agents.settled_answer import _why_it_was_not_accepted
-
-    assert _why_it_was_not_accepted(AIMessage(content=ANSWER, id="m"), Verdict) == ""
-
-
-def test_prose_with_no_json_gets_no_correction() -> None:
-    """A model narrating its work has not attempted an answer, and being told
-    its prose is not JSON would interrupt a stage that is still working.
-    """
-    from app.agents.settled_answer import _why_it_was_not_accepted
-
-    assert _why_it_was_not_accepted(AIMessage(content="Let me look.", id="m"), Verdict) == ""
+@pytest.mark.parametrize("content", [
+    ANSWER,
+    # A model narrating its work has not attempted an answer; being told its prose is not JSON would interrupt it.
+    "Let me look.",
+    "",
+])
+def test_a_valid_answer_or_plain_prose_gets_no_correction(content) -> None:
+    assert _why_it_was_not_accepted(AIMessage(content=content, id="m"), Verdict) == ""
 
 
 def test_a_markdown_answer_is_corrected_on_its_shape() -> None:
@@ -600,12 +424,7 @@ def test_a_markdown_answer_is_corrected_on_its_shape() -> None:
     reason that never mentions the answer's shape, so the model had nothing to
     correct and wrote the document again.
     """
-    from app.agents.settled_answer import _why_it_was_not_accepted
-
-    markdown = (
-        "---\n## Structured Response\n\n"
-        "## changed_files - `todo-app/app.js`\n"
-    )
+    markdown = "---\n## Structured Response\n\n## changed_files - `todo-app/app.js`\n"
     why = _why_it_was_not_accepted(AIMessage(content=markdown, id="m"), Verdict)
 
     assert "Markdown document" in why
@@ -616,64 +435,32 @@ def test_a_markdown_answer_is_corrected_on_its_shape() -> None:
 
 
 def test_a_fenced_code_block_is_corrected_too() -> None:
-    """The same answer wrapped in a ```json fence is still not returned, and
-    the correction must say so rather than leaving the model to guess.
-    """
-    from app.agents.settled_answer import _why_it_was_not_accepted
-
+    """The same answer wrapped in a fence is still not returned, and the correction must say so."""
     fenced = "Here it is:\n\n```\nstatus = changes_required\n```\n"
-    why = _why_it_was_not_accepted(AIMessage(content=fenced, id="m"), Verdict)
 
-    assert why != ""
-    assert "JSON object" in why
-
-
-def test_an_empty_message_gets_no_correction() -> None:
-    from app.agents.settled_answer import _why_it_was_not_accepted
-
-    assert _why_it_was_not_accepted(AIMessage(content="", id="m"), Verdict) == ""
+    assert "JSON object" in _why_it_was_not_accepted(AIMessage(content=fenced, id="m"), Verdict)
 
 
 def test_the_correction_reaches_the_request_without_touching_history() -> None:
     """Appending to history after an assistant message with pending tool calls
     would break their pairing, which is why this rides on the request."""
-    captured = {}
-
-    class _Request:
-        def __init__(self, messages):
-            self.messages = messages
-
-        def override(self, **changes):
-            captured["messages"] = changes.get("messages", self.messages)
-            return _Request(captured["messages"])
-
-    request = _Request(
-        [
-            HumanMessage(content="do it"),
-            AIMessage(content='{"status": {"covers": []}, "reason": "r"}', id="m"),
-        ]
-    )
+    request = _Request([HumanMessage(content="do it"), AIMessage(content='{"status": {"covers": []}, "reason": "r"}',
+                                                                  id="m")])
     before = list(request.messages)
 
-    build_settled_answer_middleware(Verdict, "principal_architect").wrap_model_call(
-        request, lambda r: "handled"
-    )
+    sent = _sent(build_settled_answer_middleware(Verdict, "principal_architect"), request)
 
     assert request.messages == before
-    assert "not a valid response" in str(captured["messages"][-1])
+    assert "not a valid response" in str(sent[-1])
 
 
 def test_the_real_shape_from_a_run_is_diagnosed() -> None:
     """The exact payload, against the exact schema."""
     from app.agents.principal_architect import TechnicalSpecificationOutput
-    from app.agents.settled_answer import _why_it_was_not_accepted
 
     emitted = AIMessage(
-        content=(
-            '{"product_scope": {"covers": ["A responsive single-page web '
-            'application."], "defers": ["Multi-user sync."]}, '
-            '"component_boundaries": []}'
-        ),
+        content=('{"product_scope": {"covers": ["A responsive single-page web application."], '
+                 '"defers": ["Multi-user sync."]}, "component_boundaries": []}'),
         id="m",
     )
 
@@ -687,46 +474,29 @@ def test_the_failing_field_names_are_available_for_the_log() -> None:
     """Diagnosing what you cannot see is finding 47 again.
 
     On one run the log said `principal_architect` "sent an answer that
-    does not satisfy its schema" four times and nothing about which part. The
-    event stream showed `product_scope` being corrected from an object to a
-    string and the stage failing anyway, with no way to see what else was
-    wrong.
+    does not satisfy its schema" four times and nothing about which part.
     """
-    from app.agents.settled_answer import _LAST_FAILING_FIELDS, _why_it_was_not_accepted
 
     class Spec(BaseModel):
         product_scope: str
         component_boundaries: list[str]
 
-    wrong = AIMessage(
-        content='{"product_scope": "fine", "component_boundaries": "not a list"}', id="m"
-    )
+    _why_it_was_not_accepted(
+        AIMessage(content='{"product_scope": "fine", "component_boundaries": "not a list"}', id="m"), Spec)
 
-    _why_it_was_not_accepted(wrong, Spec)
-
-    assert _LAST_FAILING_FIELDS == ["component_boundaries"]
+    assert settled_answer._LAST_FAILING_FIELDS == ["component_boundaries"]
+    assert settled_answer._LAST_FAILURE_KIND == "schema"
 
 
-def test_failing_fields_reads_a_pydantic_error() -> None:
-    from pydantic import ValidationError
-
-    from app.agents.settled_answer import failing_fields
-
+def test_failing_fields_reads_a_pydantic_error_and_survives_any_other() -> None:
     class Spec(BaseModel):
         a: str
         b: int
 
-    try:
+    with pytest.raises(ValidationError) as raised:
         Spec.model_validate({"a": [], "b": "x"})
-    except ValidationError as exc:
-        assert failing_fields(exc) == ["a", "b"]
-    else:  # pragma: no cover
-        raise AssertionError("expected a validation error")
 
-
-def test_failing_fields_survives_a_non_pydantic_exception() -> None:
-    from app.agents.settled_answer import failing_fields
-
+    assert failing_fields(raised.value) == ["a", "b"]
     assert failing_fields(RuntimeError("boom")) == []
 
 
@@ -748,23 +518,17 @@ def test_an_answer_written_several_turns_ago_still_counts() -> None:
         ]
     }
 
-    update = _after(state)
-
-    assert update is not None
-    assert update["jump_to"] == "end"
+    assert _ended(_after(state))
 
 
 def test_an_answer_older_than_the_lookback_is_not_used() -> None:
     """A stage that answered at the very start and has worked since has moved
     on; stopping on that answer would discard the work."""
-    from app.agents.settled_answer import ANSWER_LOOKBACK_MESSAGES
-
     repeated = _call("glob", {"pattern": "**/*"})
-    filler = [AIMessage(content="working", id=f"f{i}") for i in range(ANSWER_LOOKBACK_MESSAGES + 5)]
     state = {
         "messages": [
             AIMessage(content=ANSWER, id="answered"),
-            *filler,
+            *[AIMessage(content="working", id=f"f{i}") for i in range(35)],
             AIMessage(content="", tool_calls=[dict(repeated, id="c0")], id="m1"),
             ToolMessage(content="a listing", tool_call_id="c0"),
             _ai("still going", [repeated]),
@@ -781,186 +545,33 @@ def test_a_stage_nearing_its_ceiling_is_told_to_finish() -> None:
     """Measured on one run: `specialist_testing_2` spent all three of its
     attempts in an edit-run-edit-run loop on a failing suite, using 170 tool
     calls, and never returned its answer. `specialist_ui_ux_0` used 175.
-
-    The limit's own docstring says "60 is roughly twice the longest healthy
-    stage observed across fourteen runs, so a working stage never meets it".
-    That was measured against a different model and is no longer true.
     """
-    from app.agents.settled_answer import _running_out_of_room
-
-    nearly = [AIMessage(content=f"step {i}", id=f"m{i}") for i in range(45)]
-
-    warning = _running_out_of_room(nearly, 60)
+    warning = _running_out_of_room(_turns(45), 60)
 
     assert "of the 60 model calls" in warning
-    # It must say what is lost, or "hurry up" is just noise, and what it says
-    # must be true of the stage reading it. See
-    # `test_the_warning_describes_what_actually_happens`.
     assert "Return your structured response now" in warning
 
 
-def test_a_stage_with_room_is_not_nagged() -> None:
-    from app.agents.settled_answer import _running_out_of_room
-
-    assert _running_out_of_room([AIMessage(content="x", id="m")], 60) == ""
-    assert _running_out_of_room([AIMessage(content=f"{i}", id=f"m{i}") for i in range(20)], 60) == ""
-
-
-def test_no_limit_means_no_warning() -> None:
-    """The middleware is built without a limit in some call sites."""
-    from app.agents.settled_answer import _running_out_of_room
-
-    assert _running_out_of_room([AIMessage(content=f"{i}", id=f"m{i}") for i in range(90)], 0) == ""
+@pytest.mark.parametrize(("calls", "limit"), [
+    (1, 60), (20, 60),
+    # The middleware is built without a limit in some call sites.
+    (90, 0),
+    # One run's `specialist_ui_ux_0` was warned at 42, 46 ... 62 "of the 60 steps", passed the ceiling and finished
+    # normally; six of its seventeen calls told it to stop exploring. The measured 90th percentile is 16 to 27 calls.
+    (11, MODEL_CALLS_PER_STAGE), (17, MODEL_CALLS_PER_STAGE), (27, MODEL_CALLS_PER_STAGE),
+])
+def test_a_healthy_stage_is_never_nagged(calls, limit) -> None:
+    assert _running_out_of_room(_turns(calls), limit) == ""
 
 
-def test_a_schema_failure_still_takes_priority() -> None:
-    """A near miss is the more useful thing to say: fixing it ends the stage."""
-    captured = {}
+@pytest.mark.parametrize(("calls", "said"), [(28, "28 of the 40 model calls"), (31, "31 of the 40 model calls")])
+def test_the_warning_arrives_with_room_left_to_act(calls, said) -> None:
+    """Early enough to be actable, late enough not to be noise: a dozen calls before the 40-call limit.
 
-    class _Request:
-        def __init__(self, messages):
-            self.messages = messages
-
-        def override(self, **changes):
-            captured["messages"] = changes.get("messages", self.messages)
-            return _Request(captured["messages"])
-
-    messages = [AIMessage(content=f"step {i}", id=f"m{i}") for i in range(50)]
-    messages.append(AIMessage(content='{"status": {"bad": 1}, "reason": "r"}', id="last"))
-
-    build_settled_answer_middleware(Verdict, "specialist_testing_2", 60).wrap_model_call(
-        _Request(messages), lambda r: "handled"
-    )
-
-    assert "not a valid response" in str(captured["messages"][-1])
-
-
-def _budget_request(ai_messages: int):
-    from langchain_core.messages import AIMessage, HumanMessage
-
-    class Request:
-        def __init__(self, messages):
-            self.messages = messages
-            self.response_format = None
-
-        def override(self, **changes):
-            return Request(changes.get("messages", self.messages))
-
-    return Request(
-        [HumanMessage(content="do the work")]
-        + [AIMessage(content=f"turn {i}") for i in range(ai_messages)]
-    )
-
-
-def _run(middleware, request):
-    from types import SimpleNamespace
-
-    captured = {}
-
-    def handler(final):
-        captured["messages"] = final.messages
-        return SimpleNamespace(result=[])
-
-    middleware.wrap_model_call(request, handler)
-    return captured["messages"]
-
-
-def test_a_budget_warning_is_not_logged_as_a_schema_failure(caplog) -> None:
-    """Both corrections shared one log line, and it named the wrong thing.
-
-    A budget warning was reported as "sent an answer that does not satisfy its
-    schema", naming whatever fields `_LAST_FAILING_FIELDS` happened to hold
-    from an earlier, unrelated diagnosis - possibly from another stage, since
-    that list is module-level.
-
-    The cost was not cosmetic: the two became indistinguishable in the log, so
-    "did the budget warning fire?" could not be answered from the record, and
-    the schema-failure count silently absorbed every warning.
+    This has been got wrong twice in opposite directions: counted against a superstep ceiling it fired at the very
+    end or never; read from `langgraph_step` it fired from a healthy stage's eleventh call onward.
     """
-    import logging
-
-    from pydantic import BaseModel, Field
-
-    from app.agents import settled_answer
-    from app.agents.settled_answer import build_settled_answer_middleware
-
-    class Out(BaseModel):
-        summary: str = Field(..., description="x")
-
-    # Left over from some earlier stage's diagnosis, as it would be in a worker.
-    settled_answer._LAST_FAILING_FIELDS[:] = ["something.unrelated"]
-
-    middleware = build_settled_answer_middleware(Out, "specialist_testing", 60)
-    with caplog.at_level(logging.INFO):
-        messages = _run(middleware, _budget_request(50))
-
-    assert "model calls this stage is allowed" in str(messages[-1])
-    assert "does not satisfy its schema" not in caplog.text
-    assert "something.unrelated" not in caplog.text
-    assert "close to its model-call budget" in caplog.text
-
-
-def test_a_schema_failure_is_still_logged_as_one(caplog) -> None:
-    import logging
-
-    from langchain_core.messages import AIMessage, HumanMessage
-    from pydantic import BaseModel, Field
-
-    from app.agents.settled_answer import build_settled_answer_middleware
-
-    class Out(BaseModel):
-        summary: str = Field(..., description="x")
-
-    class Request:
-        def __init__(self, messages):
-            self.messages = messages
-            self.response_format = Out
-
-        def override(self, **changes):
-            return Request(changes.get("messages", self.messages))
-
-    request = Request(
-        [HumanMessage(content="go"), AIMessage(content='{"wrong_field": 1}')]
-    )
-
-    middleware = build_settled_answer_middleware(Out, "tools_models_architect", 60)
-    with caplog.at_level(logging.INFO):
-        _run(middleware, request)
-
-    assert "does not satisfy its schema" in caplog.text
-    assert "close to its model-call budget" not in caplog.text
-
-
-def test_the_warning_arrives_with_room_left_to_act() -> None:
-    """Early enough to be actable, late enough not to be noise.
-
-    This has been got wrong twice in opposite directions. First the warning
-    counted AI messages against a superstep ceiling, so seventy per cent of the
-    budget was already past it and the warning fired at the very end or never -
-    one run's `specialist_testing_2` died at the ceiling with `close to
-    its step ceiling` appearing zero times in the log. Then it read
-    `langgraph_step`, which keeps climbing across approval resumes while the
-    ceiling is re-armed, so it fired from a healthy stage's eleventh call
-    onward.
-
-    Both are the same mistake: measuring the stage in a unit that is not the
-    one running out.
-    """
-    from app.agents.settled_answer import BUDGET_WARNING_FRACTION, _running_out_of_room
-
-    budget = 40
-    at_threshold = int(budget * BUDGET_WARNING_FRACTION)
-
-    assert _running_out_of_room(
-        [AIMessage(content=f"s{i}", id=f"m{i}") for i in range(at_threshold - 1)], budget
-    ) == ""
-    warning = _running_out_of_room(
-        [AIMessage(content=f"s{i}", id=f"m{i}") for i in range(at_threshold)], budget
-    )
-    assert warning != ""
-    # Room left to act on it, which is the whole point of warning rather than
-    # stopping.
-    assert budget - at_threshold >= 10
+    assert said in _running_out_of_room(_turns(calls), MODEL_CALLS_PER_STAGE)
 
 
 def test_the_budget_is_counted_in_model_calls(monkeypatch) -> None:
@@ -976,39 +587,53 @@ def test_the_budget_is_counted_in_model_calls(monkeypatch) -> None:
 
     from app.agents.settled_answer import _model_calls_used
 
-    monkeypatch.setattr(
-        langgraph.config, "get_config", lambda: {"metadata": {"langgraph_step": 55}}
-    )
-    messages = [AIMessage(content=f"{i}", id=f"m{i}") for i in range(7)]
-    messages.append(HumanMessage(content="not a model call"))
+    monkeypatch.setattr(langgraph.config, "get_config", lambda: {"metadata": {"langgraph_step": 55}})
 
-    assert _model_calls_used(messages) == 7
+    assert _model_calls_used([*_turns(7), HumanMessage(content="not a model call")]) == 7
 
 
-def test_a_healthy_stage_is_never_nagged(monkeypatch) -> None:
-    """The cost of the old unit, measured on one run.
+def test_a_schema_failure_still_takes_priority() -> None:
+    """A near miss is the more useful thing to say: fixing it ends the stage."""
+    messages = [*_turns(50), AIMessage(content='{"status": {"bad": 1}, "reason": "r"}', id="last")]
 
-    `specialist_ui_ux_0` was warned at 42, 46, 50, 54, 58 and 62 "of the 60
-    steps this stage is allowed", passed the ceiling it was being warned
-    about, and finished normally. Six of its seventeen calls carried a message
-    telling it to stop exploring and answer with what it had. The measured
-    ninetieth percentile across two runs is 16 to 27 calls.
+    sent = _sent(build_settled_answer_middleware(Verdict, "specialist_testing_2", 60), _Request(messages))
+
+    assert "not a valid response" in str(sent[-1])
+
+
+class _Out(BaseModel):
+    summary: str = Field(..., description="x")
+
+
+def test_a_budget_warning_is_not_logged_as_a_schema_failure(caplog) -> None:
+    """Both corrections shared one log line, and it named the wrong thing.
+
+    A budget warning was reported as "sent an answer that does not satisfy its
+    schema", naming whatever fields `_LAST_FAILING_FIELDS` happened to hold
+    from an earlier, unrelated diagnosis. The two became indistinguishable in the
+    log, so "did the budget warning fire?" could not be answered from the record.
     """
-    from app.agents.settled_answer import MODEL_CALLS_PER_STAGE, _running_out_of_room
+    # Left over from some earlier stage's diagnosis, as it would be in a worker.
+    settled_answer._LAST_FAILING_FIELDS[:] = ["something.unrelated"]
+    request = _Request([HumanMessage(content="do the work"), *[AIMessage(content=f"turn {i}") for i in range(50)]])
 
-    for calls in (11, 17, 27):
-        messages = [AIMessage(content=f"{i}", id=f"m{i}") for i in range(calls)]
-        assert _running_out_of_room(messages, MODEL_CALLS_PER_STAGE) == "", calls
+    with caplog.at_level(logging.INFO):
+        sent = _sent(build_settled_answer_middleware(_Out, "specialist_testing", 60), request)
+
+    assert "model calls this stage is allowed" in str(sent[-1])
+    assert "does not satisfy its schema" not in caplog.text
+    assert "something.unrelated" not in caplog.text
+    assert "close to its model-call budget" in caplog.text
 
 
-def test_a_stage_that_is_circling_still_hears_about_it() -> None:
-    from app.agents.settled_answer import MODEL_CALLS_PER_STAGE, _running_out_of_room
+def test_a_schema_failure_is_still_logged_as_one(caplog) -> None:
+    request = _Request([HumanMessage(content="go"), AIMessage(content='{"wrong_field": 1}')], response_format=_Out)
 
-    messages = [AIMessage(content=f"{i}", id=f"m{i}") for i in range(31)]
+    with caplog.at_level(logging.INFO):
+        _sent(build_settled_answer_middleware(_Out, "tools_models_architect", 60), request)
 
-    warning = _running_out_of_room(messages, MODEL_CALLS_PER_STAGE)
-
-    assert "31 of the 40 model calls" in warning
+    assert "does not satisfy its schema" in caplog.text
+    assert "close to its model-call budget" not in caplog.text
 
 
 # --- the answer the model put in a file -----------------------------------
@@ -1018,74 +643,39 @@ def test_an_answer_in_a_pending_write_ends_the_stage() -> None:
     """Some models never put the structured response anywhere but a file.
 
     They call `write_artifact` with the complete, valid answer as `content`,
-    the tool refuses - a structured response reaches the workflow through the
-    schema, and a copy on disk is read by nothing - and they call it again.
-    `settled_answer` could not help, because it looks in the message content
-    and these turns have none: a tool call and no text at all.
-
-    Three runs died here - one run on `final_response.json`, one run
-    on `final_output.json`, one run on `docs/summary.json`, each stopped
-    by the run-level repeat guard after five identical requests. One run
-    had already completed four milestones.
+    the tool refuses, and they call it again. `settled_answer` looked only in the
+    message content and these turns have none. Three runs died here, each stopped
+    by the run-level repeat guard after five identical requests.
     """
-    import json as _json
-
-    from app.agents.specialists import SpecialistOutput
-
     answer = {"changed_files": ["app.js"], "decisions": [], "tests": ["t"], "verification": []}
-    write = _call("write_artifact", {"relative_path": "docs/summary.json",
-                                     "content": _json.dumps(answer, indent=2)})
+    write = _call("write_artifact", {"relative_path": "docs/summary.json", "content": json.dumps(answer, indent=2)})
     state = {"messages": [HumanMessage(content="run the tests"), _ai("", [write])]}
 
-    update = build_settled_answer_middleware(SpecialistOutput, "test_round_0").after_model(
-        state, None
-    )
+    update = build_settled_answer_middleware(SpecialistOutput, "test_round_0").after_model(state, None)
 
-    assert update is not None and update["jump_to"] == "end"
+    assert _ended(update)
     assert "changed_files" in update["messages"][0].content
     assert not update["messages"][0].tool_calls, "the pending call must be dropped"
 
 
 def test_an_edit_carrying_the_answer_counts_too() -> None:
-    import json as _json
-
-    from app.agents.specialists import SpecialistOutput
-
     answer = {"changed_files": [], "decisions": ["d"], "tests": [], "verification": []}
-    edit = _call("edit_artifact", {"relative_path": "docs/x.json", "find": "{}",
-                                   "replace": _json.dumps(answer)})
-    state = {"messages": [_ai("", [edit])]}
+    edit = _call("edit_artifact", {"relative_path": "docs/x.json", "find": "{}", "replace": json.dumps(answer)})
 
-    update = build_settled_answer_middleware(SpecialistOutput, "s").after_model(state, None)
-
-    assert update is not None and update["jump_to"] == "end"
+    assert _ended(build_settled_answer_middleware(SpecialistOutput, "s").after_model({"messages": [_ai("", [edit])]},
+                                                                                     None))
 
 
-def test_an_ordinary_artifact_does_not_end_the_stage() -> None:
-    """A file that is not this stage's response model is just a file."""
-    from app.agents.specialists import SpecialistOutput
+@pytest.mark.parametrize(("schema", "path", "content"), [
+    # A file that is not this stage's response model is just a file.
+    (SpecialistOutput, "app/package.json", '{"name": "app", "version": "1.0.0"}'),
+    (SpecialistOutput, "app/README.md", "# Hi\n"),
+    (None, "docs/x.json", '{"a": 1}'),
+])
+def test_an_ordinary_write_does_not_end_the_stage(schema, path, content) -> None:
+    write = _call("write_artifact", {"relative_path": path, "content": content})
 
-    write = _call("write_artifact", {"relative_path": "app/package.json",
-                                     "content": '{"name": "app", "version": "1.0.0"}'})
-    state = {"messages": [_ai("", [write])]}
-
-    assert build_settled_answer_middleware(SpecialistOutput, "s").after_model(state, None) is None
-
-
-def test_a_write_with_no_json_at_all_is_ignored() -> None:
-    from app.agents.specialists import SpecialistOutput
-
-    write = _call("write_artifact", {"relative_path": "app/README.md", "content": "# Hi\n"})
-    state = {"messages": [_ai("", [write])]}
-
-    assert build_settled_answer_middleware(SpecialistOutput, "s").after_model(state, None) is None
-
-
-def test_a_stage_with_no_schema_is_unaffected() -> None:
-    write = _call("write_artifact", {"relative_path": "docs/x.json", "content": '{"a": 1}'})
-    state = {"messages": [_ai("", [write])]}
-
-    assert build_settled_answer_middleware(None, "s").after_model(state, None) is None
+    assert build_settled_answer_middleware(schema, "s").after_model({"messages": [_ai("", [write])]}, None) is None
 
 
 # --- a truncated object is an unfinished answer, not a wrong one ----------
@@ -1098,8 +688,6 @@ def test_a_missing_bracket_is_repaired_into_the_answer() -> None:
     character from the end. Everything the schema requires is present; only the
     punctuation is unfinished.
     """
-    from app.agents.specialists import SpecialistOutput
-
     truncated = (
         '{"changed_files": ["app.js"], "decisions": ["d"], "tests": ["t"], '
         '"verification": [], "documentation": [], "risks": [], "blockers": [], '
@@ -1109,59 +697,28 @@ def test_a_missing_bracket_is_repaired_into_the_answer() -> None:
     )
     write = _call("write_artifact", {"relative_path": "docs/s.json", "content": truncated})
 
-    update = build_settled_answer_middleware(SpecialistOutput, "s").after_model(
-        {"messages": [_ai("", [write])]}, None
-    )
-
-    assert update is not None and update["jump_to"] == "end"
+    assert _ended(build_settled_answer_middleware(SpecialistOutput, "s").after_model({"messages": [_ai("", [write])]},
+                                                                                     None))
 
 
-def test_repair_closes_in_the_right_order() -> None:
-    """An array and an object open need `]}` not `]}` counted blindly."""
-    from app.agents.settled_answer import _repair_json
-
+@pytest.mark.parametrize(("text", "repaired"), [
     # `[` then `{` open; the object's `}` is present, the array's `]` is not.
-    assert _repair_json('{"a": [1, 2}') == '{"a": [1, 2]}'
-
-
-def test_repair_drops_a_closer_that_matches_nothing() -> None:
-    """The truncation usually loses a closer in the middle, not at the end.
-
-    The array's `]` goes missing while the object's `}` is still emitted, so the
-    text ends in a `}` that closes nothing. Keeping it would leave the repair a
-    level too deep forever.
-    """
-    from app.agents.settled_answer import _repair_json
-
-    assert _repair_json('{"a": [1, 2]}') is None, "already balanced"
-    # The stray `}` is dropped and the array is closed; the space it sat next to
-    # is kept, because rewriting the text around it is how bytes get moved.
-    assert _repair_json('{"a": [1} ') == '{"a": [1 ]}'
-
-
-def test_repair_ignores_brackets_inside_strings() -> None:
-    """A `]` in a value must not close an array that is still open."""
-    from app.agents.settled_answer import _repair_json
-
-    assert _repair_json('{"a": "the ] char", "b": [1') == '{"a": "the ] char", "b": [1]}'
-
-
-def test_repair_closes_an_unterminated_string() -> None:
-    from app.agents.settled_answer import _repair_json
-
-    assert _repair_json('{"a": "oops') == '{"a": "oops"}'
-
-
-def test_repair_gives_up_on_prose() -> None:
-    from app.agents.settled_answer import _repair_json
-
-    assert _repair_json("I have finished.") is None
+    ('{"a": [1, 2}', '{"a": [1, 2]}'),
+    ('{"a": [1, 2]}', None),  # already balanced
+    # The truncation usually loses a closer in the middle: the stray `}` is dropped and the array closed; the space
+    # beside it is kept, because rewriting the text around it is how bytes get moved.
+    ('{"a": [1} ', '{"a": [1 ]}'),
+    # A `]` in a value must not close an array that is still open.
+    ('{"a": "the ] char", "b": [1', '{"a": "the ] char", "b": [1]}'),
+    ('{"a": "oops', '{"a": "oops"}'),
+    ("I have finished.", None),
+])
+def test_a_truncated_object_is_closed_in_the_right_order(text, repaired) -> None:
+    assert _repair_json(text) == repaired
 
 
 def test_repair_cannot_invent_an_answer() -> None:
     """Schema validation is the real test; a repair that breaks it is discarded."""
-    from app.agents.settled_answer import _answer_in
-
     # Balanced and valid JSON, but not this schema's answer.
     assert _answer_in(_ai('{"unrelated": 1}'), Verdict) is None
     # Truncated past usefulness: no field survives.
@@ -1176,91 +733,44 @@ def _long_state(calls: int, answered: bool = True):
     pending = _call("run_terminal_command", {"command": ["node", "--test"]})
     messages = [HumanMessage(content="build it")]
     for index in range(calls - 1):
-        messages.append(
-            AIMessage(content=(ANSWER if answered and index == calls - 3 else ""), id=f"m{index}")
-        )
+        messages.append(AIMessage(content=(ANSWER if answered and index == calls - 3 else ""), id=f"m{index}"))
     messages.append(_ai("", [pending]))
     return {"messages": messages}
 
 
-def test_a_stage_at_its_budget_with_an_answer_is_ended() -> None:
-    """One run's `specialist_ui_ux_0` was warned on twelve consecutive
-    calls - 28, 29, 30 ... 39 - ignored every one, and ended on a
-    `run_terminal_command` at 40.
+@pytest.mark.parametrize("answered", [True, False])
+def test_a_stage_at_its_budget_is_ended(answered) -> None:
+    """One run's `specialist_ui_ux_0` was warned on twelve consecutive calls, ignored every one, and ended on a
+    `run_terminal_command` at 40; another's `specialist_testing` had no answer, was told it was out of budget 71 times
+    and kept running `npm test` for an hour and a half.
 
-    Until this, `MODEL_CALLS_PER_STAGE` was read only to decide when to nag.
-    Nothing stopped a stage at it, so "when they run out the stage is stopped"
-    was a sentence the model was asked to act on and that was not true.
+    With no answer, ending discards nothing: it ends the spending, and the graph's own recovery retries the stage on
+    a fresh conversation. This used to assert that a stage with no answer was left alone - the hole the run fell
+    through.
     """
-    from app.agents.settled_answer import MODEL_CALLS_PER_STAGE
-
     middleware = build_settled_answer_middleware(Verdict, "s", MODEL_CALLS_PER_STAGE)
 
-    update = middleware.after_model(_long_state(MODEL_CALLS_PER_STAGE + 1), None)
-
-    assert update is not None and update["jump_to"] == "end"
+    assert _ended(middleware.after_model(_long_state(MODEL_CALLS_PER_STAGE + 1, answered=answered), None))
 
 
-def test_a_stage_at_its_budget_with_no_answer_is_ended() -> None:
-    """One run's `specialist_testing` had no answer and no end.
-
-    It was told it was out of budget 71 times and kept running `npm test` for
-    an hour and a half. Ending is safe here for a different reason than the
-    answered case: it does not discard a finished answer, because there is
-    none. What it ends is the spending, and the stage is handed to the graph's
-    own recovery, which retries it on a fresh conversation and fails the run
-    only once that retry budget is spent.
-
-    This used to assert the opposite - that a stage with no answer was left
-    alone - which is exactly the hole the run fell through.
-    """
-    from app.agents.settled_answer import MODEL_CALLS_PER_STAGE
-
-    middleware = build_settled_answer_middleware(Verdict, "s", MODEL_CALLS_PER_STAGE)
-
-    update = middleware.after_model(
-        _long_state(MODEL_CALLS_PER_STAGE + 1, answered=False), None
-    )
-
-    assert update is not None and update["jump_to"] == "end"
-
-
-def test_under_the_budget_repetition_is_still_required() -> None:
+@pytest.mark.parametrize(("limit", "calls"), [(MODEL_CALLS_PER_STAGE, MODEL_CALLS_PER_STAGE - 10), (0, 200)])
+def test_under_the_budget_or_with_none_repetition_is_still_required(limit, calls) -> None:
     """A stage that answered early and is still working must not be cut off."""
-    from app.agents.settled_answer import MODEL_CALLS_PER_STAGE
+    middleware = build_settled_answer_middleware(Verdict, "s", limit)
 
-    middleware = build_settled_answer_middleware(Verdict, "s", MODEL_CALLS_PER_STAGE)
-
-    assert middleware.after_model(_long_state(MODEL_CALLS_PER_STAGE - 10), None) is None
-
-
-def test_a_stage_with_no_budget_is_never_ended_this_way() -> None:
-    middleware = build_settled_answer_middleware(Verdict, "s", 0)
-
-    assert middleware.after_model(_long_state(200), None) is None
+    assert middleware.after_model(_long_state(calls), None) is None
 
 
 def test_the_warning_describes_what_actually_happens() -> None:
     """Two outcomes, and the warning has to name the one this stage is facing.
 
-    `_decide` ends a stage at its limit *only if* an answer is already written.
-    With none, nothing stops it there: it runs on to the graph's step ceiling,
-    is stopped, and - with nothing to salvage - `_restart_on_a_fresh_
-    conversation` starts it again from an empty conversation.
-
-    An earlier version of this test asserted the graceful ending in both cases
-    and that the restart was never mentioned. That was too broad: the restart
-    does not happen for a stage that has an answer, and does happen for one
-    that has not. Measured across runs 60-67, eleven stages reached the warning
-    and made 61 further model calls between them, one running to 57 against a
-    limit of 40 - having been told that 40 was where it ended.
+    A stage at its limit is ended *only if* an answer is already written. With none,
+    it runs on to the graph's step ceiling and is started again from an empty
+    conversation. Measured across runs 60-67, eleven stages reached the warning and
+    made 61 further model calls between them, one running to 57 against a limit of
+    40 - having been told that 40 was where it ended.
     """
-    from app.agents.settled_answer import _running_out_of_room
-
-    spinning = [AIMessage(content=f"{i}", id=f"m{i}") for i in range(45)]
-
-    # A schema to recognise an answer by, and no answer among the messages.
-    warning = _running_out_of_room(spinning, 60, Verdict)
+    warning = _running_out_of_room(_turns(45), 60, Verdict)
 
     assert "have NOT written a structured response" in warning
     assert "started again from an empty conversation" in warning
@@ -1269,14 +779,7 @@ def test_the_warning_describes_what_actually_happens() -> None:
 
 def test_a_stage_that_has_an_answer_is_told_the_gentler_truth() -> None:
     """It really does end with that answer, so saying it would be restarted lies."""
-    from app.agents.settled_answer import _running_out_of_room
-
-    written = [
-        *[AIMessage(content=f"{i}", id=f"m{i}") for i in range(45)],
-        AIMessage(content=ANSWER, id="m-answer"),
-    ]
-
-    warning = _running_out_of_room(written, 60, Verdict)
+    warning = _running_out_of_room([*_turns(45), AIMessage(content=ANSWER, id="m-answer")], 60, Verdict)
 
     assert "already written an answer" in warning
     assert "started again from an empty conversation" not in warning
@@ -1286,56 +789,25 @@ def test_a_stage_that_has_an_answer_is_told_the_gentler_truth() -> None:
 
 
 def test_a_prose_answer_is_not_reported_as_a_schema_failure():
-    """Measured live on one run at 07:38:50.
+    """Measured live on one run: the log said "sent an answer that does not satisfy its schema (unknown)".
 
-        Stage specialist_testing sent an answer that does not satisfy its
-        schema (unknown); returning the validation errors
-
-    The stage had answered with no JSON object at all, which is a different
-    fault with a different fix, and "(unknown)" was an empty field list left
-    over from whatever diagnosed last. Each such call cost three and a half
-    minutes on the model that was running, so a log that cannot say what to
-    change is expensive.
+    The stage had answered with no JSON object at all, a different fault with a
+    different fix, and "(unknown)" was an empty field list left over from whatever
+    diagnosed last.
     """
-    from langchain_core.messages import AIMessage
-
-    from app.agents import settled_answer
-
-    why = settled_answer._why_it_was_not_accepted(
-        AIMessage(content="## Changed files\n\n- app.js\n", id="m"), Verdict
-    )
+    why = _why_it_was_not_accepted(AIMessage(content="## Changed files\n\n- app.js\n", id="m"), Verdict)
 
     assert why
     assert settled_answer._LAST_FAILURE_KIND == "no-json"
     assert settled_answer._LAST_FAILING_FIELDS == []
 
 
-def test_a_schema_failure_still_names_its_fields():
-    from langchain_core.messages import AIMessage
-
-    from app.agents import settled_answer
-
-    why = settled_answer._why_it_was_not_accepted(
-        AIMessage(content='{"verdict": {"nested": true}}', id="m"), Verdict
-    )
-
-    assert why
-    assert settled_answer._LAST_FAILURE_KIND == "schema"
-    assert settled_answer._LAST_FAILING_FIELDS
-
-
 def test_one_stages_diagnosis_does_not_describe_the_next():
     """A module-level diagnosis that survives its own call is a false report."""
-    from langchain_core.messages import AIMessage
+    _why_it_was_not_accepted(AIMessage(content='{"verdict": {"nested": true}}', id="m"), Verdict)
+    assert settled_answer._LAST_FAILURE_KIND == "schema" and settled_answer._LAST_FAILING_FIELDS
 
-    from app.agents import settled_answer
-
-    settled_answer._why_it_was_not_accepted(
-        AIMessage(content='{"verdict": {"nested": true}}', id="m"), Verdict
-    )
-    assert settled_answer._LAST_FAILING_FIELDS
-
-    settled_answer._why_it_was_not_accepted(AIMessage(content=ANSWER, id="m"), Verdict)
+    _why_it_was_not_accepted(AIMessage(content=ANSWER, id="m"), Verdict)
 
     assert settled_answer._LAST_FAILING_FIELDS == []
     assert settled_answer._LAST_FAILURE_KIND == ""

@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from app.tools.repository import write_approved_artifact
 
 
@@ -33,82 +35,33 @@ def _note(tmp_path, manifest: dict, **files: str) -> str:
     return written.get("note", "")
 
 
-def test_flipping_to_commonjs_under_es_modules_is_named(tmp_path):
-    note = _note(tmp_path, {"type": "commonjs"}, app__js="export function addTask(t) {}\n")
-    assert "app.js" in note and '"type": "commonjs"' in note
-    assert "ES module syntax" in note
+@pytest.mark.parametrize("manifest, files, named", [
+    ({"type": "commonjs"}, {"app__js": "export function addTask(t) {}\n"},
+     ["app.js", '"type": "commonjs"', "ES module syntax"]),
+    ({"type": "module"}, {"app__js": "const fs = require('fs');\nmodule.exports = {};\n"}, ["app.js", "CommonJS syntax"]),
+    # One run left `jest.config.js` on `module.exports` under `"type": "module"`, where it throws
+    # `ReferenceError: module is not defined in ES module scope`: a tool config is the common case.
+    ({"type": "module"}, {"jest__config__js": "module.exports = { testMatch: ['**/*.mjs'] };\n"}, ["jest.config.js"]),
+], ids=["commonjs-over-es-modules", "module-over-a-require", "a-tool-config"])
+def test_a_type_the_files_beside_it_contradict_is_named(tmp_path, manifest, files, named):
+    note = _note(tmp_path, manifest, **files)
+
+    assert all(fact in note for fact in named), note
 
 
-def test_declaring_module_over_a_require_is_named(tmp_path):
-    note = _note(
-        tmp_path,
-        {"type": "module"},
-        app__js="const fs = require('fs');\nmodule.exports = {};\n",
-    )
-    assert "app.js" in note and "CommonJS syntax" in note
-
-
-def test_a_tool_config_is_the_common_case(tmp_path):
-    """One run left `babel.config.js` and `jest.config.js` on
-    `module.exports` under `"type": "module"`, where each throws
-    `ReferenceError: module is not defined in ES module scope`.
-    """
-    note = _note(
-        tmp_path,
-        {"type": "module"},
-        jest__config__js="module.exports = { testMatch: ['**/*.mjs'] };\n",
-    )
-    assert "jest.config.js" in note
-
-
-def test_a_consistent_manifest_says_nothing(tmp_path):
-    assert _note(tmp_path, {"type": "module"}, app__js="export function a() {}\n") == ""
-
-
-def test_a_consistent_commonjs_manifest_says_nothing(tmp_path):
-    assert _note(tmp_path, {"type": "commonjs"}, app__js="module.exports = {};\n") == ""
-
-
-def test_a_manifest_that_declares_no_type_says_nothing(tmp_path):
-    assert _note(tmp_path, {"name": "p"}, app__js="export function a() {}\n") == ""
-
-
-def test_a_file_using_both_is_not_called_contradicting(tmp_path):
-    """Mixed syntax is its own problem and another check's; this one only
-    speaks when a file is wholly on the other side."""
-    assert (
-        _note(
-            tmp_path,
-            {"type": "commonjs"},
-            app__js="import x from 'y';\nmodule.exports = {};\n",
-        )
-        == ""
-    )
-
-
-def test_a_require_inside_a_comment_is_not_a_require(tmp_path):
-    assert (
-        _note(
-            tmp_path,
-            {"type": "module"},
-            app__js="// const x = require('y');\nexport function a() {}\n",
-        )
-        == ""
-    )
-
-
-def test_explicit_extensions_are_exempt_from_the_declared_type(tmp_path):
-    """`.mjs` is always a module and `.cjs` always CommonJS, whatever the
-    manifest says - only `.js` is decided by the `type` field."""
-    assert (
-        _note(
-            tmp_path,
-            {"type": "commonjs"},
-            a__mjs="export function a() {}\n",
-            b__cjs="module.exports = {};\n",
-        )
-        == ""
-    )
+@pytest.mark.parametrize("manifest, files", [
+    ({"type": "module"}, {"app__js": "export function a() {}\n"}),
+    ({"type": "commonjs"}, {"app__js": "module.exports = {};\n"}),
+    ({"name": "p"}, {"app__js": "export function a() {}\n"}),
+    # Mixed syntax is another check's problem; this one speaks only when a file is wholly on the other side.
+    ({"type": "commonjs"}, {"app__js": "import x from 'y';\nmodule.exports = {};\n"}),
+    ({"type": "module"}, {"app__js": "// const x = require('y');\nexport function a() {}\n"}),
+    # `.mjs` is always a module and `.cjs` always CommonJS: only `.js` is decided by the `type` field.
+    ({"type": "commonjs"}, {"a__mjs": "export function a() {}\n", "b__cjs": "module.exports = {};\n"}),
+], ids=["consistent-module", "consistent-commonjs", "no-type", "both-syntaxes", "require-in-a-comment",
+        "explicit-extensions"])
+def test_a_manifest_the_files_agree_with_says_nothing(tmp_path, manifest, files):
+    assert _note(tmp_path, manifest, **files) == ""
 
 
 def test_it_says_what_to_do_about_it(tmp_path):

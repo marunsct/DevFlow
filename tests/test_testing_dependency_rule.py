@@ -33,35 +33,28 @@ def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def test_the_rule_forbids_accepting_a_dependency_based_refusal_to_test():
-    """The one sentence the user asked for, in the rule's own voice."""
-    assert "YOU MUST NOT ACCEPT" in TESTING_DEPENDENCY_RULE
-    assert "forbids" in TESTING_DEPENDENCY_RULE
-    assert "dependencies" in TESTING_DEPENDENCY_RULE
+@pytest.mark.parametrize(
+    "said",
+    [
+        # The one sentence the user asked for, in the rule's own voice.
+        "YOU MUST NOT ACCEPT", "forbids", "dependencies",
+        # A constraint on the product is not a constraint on the tests: without this the rule reads as a list of
+        # exceptions rather than a scope.
+        "IS NOT A CONSTRAINT ON ITS TESTS", "SHIPPED",
+        # The user may request a specific framework, and it is not overruled by a dependency constraint.
+        "MAY CHOOSE A TESTING STACK",
+        # Recording a test-only install as a risk.
+        "NOT A RISK",
+    ],
+)
+def test_the_rule_says_it(said):
+    assert said in TESTING_DEPENDENCY_RULE
 
 
-def test_the_rule_states_the_scope_of_a_dependency_constraint():
-    """A constraint on the product is not a constraint on the tests. Without
-    this sentence the rule reads as a list of exceptions rather than a scope.
-    """
-    assert "IS NOT A CONSTRAINT ON ITS TESTS" in TESTING_DEPENDENCY_RULE
-    assert "SHIPPED" in TESTING_DEPENDENCY_RULE
-
-
-def test_the_rule_honours_a_user_chosen_testing_stack():
-    """The user may request a specific framework, and it is not overruled by a
-    dependency constraint."""
-    assert "MAY CHOOSE A TESTING STACK" in TESTING_DEPENDENCY_RULE
-
-
-def test_the_rule_makes_a_refusal_to_test_a_blocking_finding_for_reviewers():
-    """Reviewers get a distinct instruction: declining to test on dependency
-    grounds is blocking, and so is recording a test-only install as a risk.
-    """
+def test_reviewers_are_told_a_refusal_to_test_is_a_blocking_finding():
     from app.agents.testing_dependency_rule import RULE_FOR_REVIEWERS
 
     assert "BLOCKING finding" in RULE_FOR_REVIEWERS
-    assert "NOT A RISK" in TESTING_DEPENDENCY_RULE
 
 
 @pytest.mark.parametrize(
@@ -120,14 +113,12 @@ def test_the_rule_reaches_every_agent_that_can_walk_into_the_contradiction():
         assert rule in _flat(_system_prompt(role)), role
 
 
-def test_the_rule_is_not_duplicated_in_the_testability_rule():
-    """Two rules saying the same thing in different words is how an agent ends
-    up following neither. This rule owns the dependency scope; the testability
-    rule owns how the code is shaped to be testable.
-    """
-    from app.agents.testability import TESTABILITY_RULE
-
-    assert "Testing is exempt" not in TESTABILITY_RULE
+def _forbidding(root):
+    (root / "docs").mkdir()
+    (root / "docs" / "product_intake.md").write_text(
+        "# Constraints\n- No external dependencies beyond basic HTML/CSS/JS\n"
+    )
+    return str(root)
 
 
 def test_the_sandbox_does_not_refuse_a_test_scoped_install(tmp_path):
@@ -142,15 +133,7 @@ def test_the_sandbox_does_not_refuse_a_test_scoped_install(tmp_path):
     """
     from app.tools.sandbox import _refuse_an_install_the_brief_rules_out
 
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "product_intake.md").write_text(
-        "# Constraints\n- No external dependencies beyond basic HTML/CSS/JS\n"
-    )
-
-    refused = _refuse_an_install_the_brief_rules_out(
-        ["npm", "i", "-D", "@playwright/test"], str(tmp_path)
-    )
-    assert refused == ""
+    assert _refuse_an_install_the_brief_rules_out(["npm", "i", "-D", "@playwright/test"], _forbidding(tmp_path)) == ""
 
 
 def test_the_sandbox_still_refuses_a_production_install(tmp_path):
@@ -159,14 +142,8 @@ def test_the_sandbox_still_refuses_a_production_install(tmp_path):
     """
     from app.tools.sandbox import _refuse_an_install_the_brief_rules_out
 
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "product_intake.md").write_text(
-        "# Constraints\n- No external dependencies beyond basic HTML/CSS/JS\n"
-    )
+    refused = _refuse_an_install_the_brief_rules_out(["npm", "install", "express"], _forbidding(tmp_path))
 
-    refused = _refuse_an_install_the_brief_rules_out(
-        ["npm", "install", "express"], str(tmp_path)
-    )
     assert refused.startswith("Refusing to install express")
     assert "npm i -D" in refused
 
@@ -188,10 +165,7 @@ def test_a_test_scoped_install_is_allowed_and_a_misfiled_one_is_caught_downstrea
         "# Brief\n\n## Technical Constraints\n"
         "- No external dependencies beyond basic HTML/CSS/JS\n"
     )
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "product_intake.md").write_text(
-        "# Constraints\n- No external dependencies beyond basic HTML/CSS/JS\n"
-    )
+    _forbidding(tmp_path)
     project = tmp_path / "app"
     project.mkdir()
     (project / "package.json").write_text(

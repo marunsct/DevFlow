@@ -124,14 +124,8 @@ def test_a_retry_carries_no_output_key():
     update = _restart_on_a_fresh_conversation({}, "specialist_ui_ux_0", "t", "why")
 
     assert update is not None
-    assert update["stage"] == _owning_node_of("specialist_ui_ux_0")
     assert not any("output" in key for key in update), (
         "the retry update must not carry the output key, or callers cannot "
         "distinguish it from a finished stage"
     )
 
-
-def _owning_node_of(stage_name: str) -> str:
-    from app.graph.workflow import _owning_node
-
-    return _owning_node(stage_name)

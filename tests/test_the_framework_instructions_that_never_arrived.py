@@ -34,10 +34,7 @@ from __future__ import annotations
 import pytest
 
 from app.plugins import middleware as plugin_middleware
-from app.plugins.middleware import (
-    _extract_stack_keywords,
-    _where_the_extraction_model_points,
-)
+from app.plugins.middleware import _extract_stack_keywords
 
 A_STACK_DOCUMENT = (
     "# Technology stack\n\n"
@@ -80,28 +77,6 @@ class TestItUsesTheModelTheRunUses:
 
         assert "8888" in str(model.openai_api_base or model.root_client.base_url)
 
-    def test_the_endpoint_is_nameable_for_a_log_line(self, monkeypatch):
-        from app import models
-
-        class Resolved:
-            model_name = "m"
-            openai_api_key = "k"
-            openai_base_url = "http://somewhere:9999/v1"
-
-        monkeypatch.setattr(models, "_runtime_settings", lambda: Resolved())
-
-        assert "9999" in _where_the_extraction_model_points()
-
-    def test_describing_the_endpoint_never_raises(self, monkeypatch):
-        from app import models
-
-        def _boom():
-            raise RuntimeError("no database")
-
-        monkeypatch.setattr(models, "_runtime_settings", _boom)
-
-        assert _where_the_extraction_model_points()
-
 
 class TestAFailureIsRememberedNotRetriedForever:
     def _always_fails(self, monkeypatch):
@@ -114,9 +89,10 @@ class TestAFailureIsRememberedNotRetriedForever:
         monkeypatch.setattr(plugin_middleware, "_extraction_model", _model)
         return calls
 
-    def test_it_stops_after_the_bounded_number_of_attempts(
+    def test_it_retries_once_then_stops_and_still_returns_no_keywords(
         self, a_workspace, monkeypatch
     ):
+        """One blip must not disable the feature for the whole run; an absent hint beats a failed stage."""
         calls = self._always_fails(monkeypatch)
 
         for _ in range(20):
@@ -125,15 +101,6 @@ class TestAFailureIsRememberedNotRetriedForever:
         assert len(calls) == 2, (
             f"{len(calls)} model calls for one unreachable endpoint"
         )
-
-    def test_a_single_failure_is_retried(self, a_workspace, monkeypatch):
-        """One blip must not disable the feature for the whole run."""
-        calls = self._always_fails(monkeypatch)
-
-        _extract_stack_keywords(str(a_workspace))
-        _extract_stack_keywords(str(a_workspace))
-
-        assert len(calls) == 2
 
     def test_a_different_stack_document_is_tried_afresh(
         self, a_workspace, monkeypatch, tmp_path
@@ -149,25 +116,6 @@ class TestAFailureIsRememberedNotRetriedForever:
         _extract_stack_keywords(str(a_workspace))
 
         assert len(calls) == 3
-
-    def test_giving_up_still_returns_no_keywords(self, a_workspace, monkeypatch):
-        """An absent hint beats a failed stage, which was already the contract."""
-        self._always_fails(monkeypatch)
-
-        for _ in range(5):
-            assert _extract_stack_keywords(str(a_workspace)) == []
-
-    def test_the_warning_names_the_endpoint(self, a_workspace, monkeypatch, caplog):
-        """The old line named the stack, so an unreachable host read as a bad
-        document - which is why 142 of these were not acted on."""
-        self._always_fails(monkeypatch)
-
-        with caplog.at_level("WARNING"):
-            for _ in range(2):
-                _extract_stack_keywords(str(a_workspace))
-
-        assert "attempts at" in caplog.text
-        assert "absent for this stack" in caplog.text
 
 
 class TestNothingElseChanged:

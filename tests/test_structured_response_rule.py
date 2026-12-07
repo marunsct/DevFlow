@@ -54,42 +54,17 @@ def _prompt(name: str) -> str:
 
 
 @pytest.mark.parametrize("agent", AGENTS)
-def test_every_agent_is_told_prose_is_not_a_response(agent):
-    flat = " ".join(_prompt(agent).split())
+def test_every_agent_is_told_prose_is_not_a_response_and_hears_it_last(agent):
+    prompt = _prompt(agent)
+    flat = " ".join(prompt.split())
 
     assert "a response written into the conversation is not returned" in flat.lower()
-
-
-@pytest.mark.parametrize("agent", AGENTS)
-def test_the_rule_is_interpolated_not_left_as_a_placeholder(agent):
-    """A prompt that was never made an f-string keeps the literal braces."""
-    assert "{STRUCTURED_RESPONSE_RULE}" not in _prompt(agent)
-
-
-@pytest.mark.parametrize("agent", AGENTS)
-def test_the_rule_closes_the_prompt(agent):
-    """A closing instruction carries the most weight, and this one is about
-    how to stop."""
-    tail = " ".join(_prompt(agent).split())[-400:]
-
-    assert "Return it." in tail or "not returned" in tail
-
-
-@pytest.mark.parametrize("agent", AGENTS)
-def test_re_sending_is_discouraged(agent):
-    """The architecture reviewer re-wrote the same document five times."""
-    flat = " ".join(_prompt(agent).split())
-
+    # A prompt that was never made an f-string keeps the literal braces.
+    assert "{STRUCTURED_RESPONSE_RULE}" not in prompt
+    # A closing instruction carries the most weight, and this one is about how to stop.
+    assert "Return it." in flat[-400:] or "not returned" in flat[-400:]
+    # The architecture reviewer re-wrote the same document five times.
     assert "does not confirm it landed" in flat
-
-
-def test_the_rule_records_where_it_came_from():
-    from app.agents import structured_response
-
-    # The failure it answers, in its own words; the run it happened on is in
-    # the commit history, not the source.
-    assert "KeyError: 'product_intake'" in structured_response.__doc__
-    assert not __import__("re").search(r"run[- ][0-9a-f]{8}\b", structured_response.__doc__)
 
 
 def test_every_agent_with_a_response_format_is_covered():

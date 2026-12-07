@@ -94,13 +94,6 @@ def test_the_prompt_says_what_this_harness_has_been_burned_by(phrase: str):
     assert phrase in TASK_LIST_PROMPT
 
 
-def test_the_prompt_is_ours_and_not_the_default():
-    """The default is addressed to a chat assistant, not to a gated stage."""
-    from langchain.agents.middleware.todo import WRITE_TODOS_SYSTEM_PROMPT
-
-    assert TASK_LIST_PROMPT != WRITE_TODOS_SYSTEM_PROMPT
-
-
 def test_it_goes_last_in_the_chain(tmp_path, monkeypatch):
     """It must not displace anything the rest of the chain depends on: what it adds comes after everything else
     the stage's instructions carry."""

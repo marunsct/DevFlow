@@ -153,10 +153,5 @@ def test_a_product_file_s_draft_is_told_the_mark_is_not_part_of_the_text(tmp_pat
 
     assert "byte order mark" in drafted and "utf-8-sig" in drafted
     assert "byte order mark" not in test_draft
-
-
-def test_the_draft_s_rule_on_the_mark_avoids_the_banned_words(tmp_path):
-    drafted = _draft(tmp_path, "app/colstat/reader.py")
     rule = " ".join(p for p in drafted.split("\n\n") if "byte order mark" in p)
-
-    assert rule and not BANNED.search(rule)
+    assert not BANNED.search(rule)

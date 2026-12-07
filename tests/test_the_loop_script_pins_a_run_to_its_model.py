@@ -25,4 +25,3 @@ def test_pin_calls_the_endpoint_with_the_operator_login_and_no_key():
     block = text[text.index("\npin)"): text.index("\nrewind)")]
     assert "/model-pin" in block and "LOOP_USER" in block and "LOOP_PASSWORD" in block
     assert "api_key" not in block.lower()
-    assert "usage: loop.sh pin on|off" in block

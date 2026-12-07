@@ -516,16 +516,18 @@ def _fixed_by_rewriting(
 
             count = candidate_fixes_when_stuck.width(failed_tries, located)
             stuck = candidate_fixes_when_stuck.Stuck(root, defect, stage, count) if count else None
+            asked: dict[str, Any] = {}
             kept = fix_by_candidates(
                 defect, root, candidate_model, lambda: _the_defect_s_tests_pass(root, defect),
                 specification=state.get("technical_specification"),
                 stack=getattr(state.get("stack_selection"), "technology_stack", None),
                 last_failure=last_failure, may_write=may_write, files=located, co_defects=co_defects,
-                kept=kept_and_shown,
+                kept=kept_and_shown, told=asked,
                 **({"candidates": count, "holds": stuck.holds, "seed_base": failed_tries * 10} if stuck else {}),
             )
             if stuck is not None:
                 stuck.note(kept is not None)
+            _note_the_candidates(stage, failed_tries, located, asked, kept is not None, stuck=stuck is not None)
             if kept is not None:
                 return kept
         except Exception as swallowed:  # noqa: BLE001 - one rewrite, or the agent loop, takes the defect
@@ -588,6 +590,21 @@ def _fixed_by_rewriting(
     if rewritten is None and told.get("why"):
         declined(told["why"])
     return rewritten
+
+
+def _note_the_candidates(stage: str, failed_tries: int, files: Any, asked: dict[str, Any], kept: bool, *,
+                         stuck: bool) -> None:
+    """One transcript record of the candidate rewrites asked after a failed fix, stuck or not (LF.2088): their calls
+    and whether one answered. Before it only a stuck defect's were recorded. Never raises; nothing in the run reads it."""
+    try:
+        from app.observability.fixing_visits import CANDIDATES_AFTER_A_FAILED_FIX
+        from app.observability.transcript import _run_id_from_config, _stage_from_config, record
+
+        record(_run_id_from_config(), stage or _stage_from_config("defect_fix"), CANDIDATES_AFTER_A_FAILED_FIX,
+               failed_tries=failed_tries, files=len(list(files or [])), calls=int(asked.get("calls") or 0),
+               kept=kept, stuck=stuck)
+    except Exception:  # noqa: BLE001 - the fix goes on unrecorded
+        logger.debug("Could not record the candidates after a failed fix", exc_info=True)
 
 
 def _repaired_forward(
@@ -661,6 +678,7 @@ def _rewritten_after_a_surrender(
             round_=state.get("test_round", 0),
             detail=outcome + (f": {why['why']}" if outcome == "declined" and why.get("why") else ""),
         ),
+        stage=stage_name,
     )
 
 

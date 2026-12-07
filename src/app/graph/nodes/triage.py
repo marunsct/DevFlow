@@ -562,10 +562,13 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     for again in repeated:
         defect_ledger.note("raised again", f"test_round_{test_round}", defect=again, round_=test_round,
                             index=-1, sprint=state.get("current_sprint_index", 0),
+                            attempt=int(state.get("sprint_replan_count") or 0),
                             detail="the same check's open defect was refreshed with this round's output")
     for position, item in enumerate(new_defects, start=len(cycle.defects)):
+        # The sprint's attempt (its re-plans) keys the fixing visits that follow (LF.2088, `fixing_visits`).
         defect_ledger.note("raised", f"test_round_{test_round}", defect=item, round_=test_round, index=position,
                             sprint=state.get("current_sprint_index", 0),
+                            attempt=int(state.get("sprint_replan_count") or 0),
                             error_as_printed=errors_as_printed.the_error_it_carries(item))
     if not measured and not not_measured:
         # A fix nothing could measure was left open, unverified, for this round to decide: it measured the product and

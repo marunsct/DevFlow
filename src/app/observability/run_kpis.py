@@ -278,7 +278,10 @@ def kpis(records: list[dict]) -> dict:
     # A rewind's own gap is discarded time, already taken off the wall.
     orphan = max(sum(g for g in gaps if g > ORPHAN_GAP_SECONDS) - discarded, 0.0)
     effective_input = tokens["input"] - tokens["cached"]
+    from app.observability.fixing_visits import summary as fix_visit_summary, visits as fix_visits
     from app.observability.provenance import summary as provenance_summary
+
+    visits_of_fixing = fix_visits(records)
 
     # Time spent waiting on a person (plan MF.3): each gate from opened to answered.
     gate_wait, opened_at = 0.0, None
@@ -347,6 +350,10 @@ def kpis(records: list[dict]) -> dict:
         # Each block's share of every character the requests carried; absent
         # for a run recorded before requests named their blocks.
         **{f"prompt_block_share_{name}": _share(size, sum(blocks.values())) for name, size in sorted(blocks.items())},
+        # Each fixing stage per visit (LF.2088): its name repeats across sprints and re-plans, so the block per stage
+        # below mixes visits. A list, so the ledger's columns are only the two counts.
+        **fix_visit_summary(visits_of_fixing),
+        "fix_visits": visits_of_fixing,
         # One block per stage (a `defect_fix_2_3` is its own), the busiest first.
         "stages": [
             {"name": name, **{key: row[key] for key in STAGE_COUNTERS}}

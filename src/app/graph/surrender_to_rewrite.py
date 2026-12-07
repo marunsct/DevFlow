@@ -23,6 +23,9 @@ logger = logging.getLogger(__name__)
 
 #: `SURRENDER_TO_REWRITE` set to on or off overrides this.
 ON_BY_DEFAULT = False
+#: The transcript record of the rewrite asked after a surrender, and its words: the switch's firing signal (LF.2088).
+RECORD_KIND = "rewrite_after_surrender"
+SAID = "The agent loop changed no file, and the harness's rewrite was asked once"
 
 
 def enabled() -> bool:
@@ -34,16 +37,30 @@ def surrendered(output: Any) -> bool:
     return output is not None and not list(getattr(output, "changed_files", None) or [])
 
 
-def after_a_surrender(output: Any, rewrite: Callable[[], Any | None], note: Callable[[str], None] | None = None) -> Any:
+def _recorded(stage: str, outcome: str) -> None:
+    """The switch's firing record (`RECORD_KIND`) in this run's transcript. Never raises; nothing in the run reads it."""
+    try:
+        from app.observability.transcript import _run_id_from_config, _stage_from_config, record
+
+        record(_run_id_from_config(), stage or _stage_from_config(""), RECORD_KIND, message=f"{SAID}: {outcome}",
+               outcome=outcome)
+    except Exception:  # noqa: BLE001 - the record never changes the fix
+        logger.debug("Could not record the rewrite after a surrender", exc_info=True)
+
+
+def after_a_surrender(output: Any, rewrite: Callable[[], Any | None], note: Callable[[str], None] | None = None,
+                      stage: str = "") -> Any:
     """`output`, or the rewrite's answer when `output` changed no file and the rewrite wrote one. Never raises.
 
     `note` is told what happened - "wrote <files>" or "declined" - so the mechanism is seen firing (harness review F2:
-    on for two days, eight surrendered stages left open, and nothing said whether the rewrite had run).
+    on for two days, eight surrendered stages left open, and nothing said whether the rewrite had run). The same
+    outcome is the switch's firing record (`RECORD_KIND`, LF.2088), under `stage` (else the stage the config names).
     """
     if not enabled() or not surrendered(output):
         return output
 
     def said(outcome: str) -> None:
+        _recorded(stage, outcome)
         if note is not None:
             try:
                 note(outcome)
@@ -64,9 +81,9 @@ def after_a_surrender(output: Any, rewrite: Callable[[], Any | None], note: Call
     return rewritten
 
 
-__all__ = ["ON_BY_DEFAULT", "after_a_surrender", "enabled", "surrendered"]
+__all__ = ["ON_BY_DEFAULT", "RECORD_KIND", "SAID", "after_a_surrender", "enabled", "surrendered"]
 
 
 #: Measured and kept: it changes what a run proves or how it repairs, so it is quality, not an option (owner,
 #: 2026-11-05: bug fixes and changes that affect quality are always on, with no switch).
-declare_switch("SURRENDER_TO_REWRITE", BUILT)
+declare_switch("SURRENDER_TO_REWRITE", BUILT, signal=SAID, record=RECORD_KIND)

@@ -4417,7 +4417,8 @@ def _the_mutation_probe(state: Any, cycle: Any, test_round: int) -> dict[str, An
         return update
     for position, item in enumerate(found, start=len(cycle.defects)):
         defect_ledger.note("raised", f"test_round_{test_round}", defect=item, round_=test_round, index=position,
-                           sprint=index, detail="a deliberate change no test noticed")
+                           sprint=index, attempt=int(state.get("sprint_replan_count") or 0),
+                           detail="a deliberate change no test noticed")
     logger.warning("Sprint %d: %d deliberate change(s) no test noticed; the testing role is asked for unit tests",
                    index + 1, len(found))
     return {

@@ -423,3 +423,7 @@ web-todo 1 (run-5e5ce9f3) was carried across the deploy of 967cdd06 at 12:54 JST
 ## RC batch rc-rc9 (tag at 967cdd0, 12-05 12:56 JST)
 | Run | Hidden | Edges | Verdict | Min | Notes |
 |---|---|---|---|---|---|
+| RC expenses-api 1 (qwen4, run-2ac23b77) | 10/10 | - | not deliverable (false blocking gaps, fixed LF.2088-2089) | - | first qwen4 RC run |
+| RC fullstack-bookmarks 1 (qwen4, run-03ad3062) | 7/8 | lost the spaces-only title edge (no runner on a Node stack probes it) | not deliverable | - | owner question open: edge-probe runner for Node/page stacks |
+| RC fullstack-reading-list 1 (qwen4, run-277acdb9) | 6/10 | 4/5 | not deliverable | - | causes in reports/product-reviews/2026-12-07-qwen4-expenses-api-and-bookmarks.md |
+| RC fullstack-bookmarks-py 1 (qwen4, run-ab278e9f) | 10/10 hidden 1.0, visible 1.0 | - | delivered, locked suite 12/0, 8 unproven gaps | 12-07 19:06 JST | sprint 1 took 4 attempts (sqlite "database is locked"); mutation score 0.417 |

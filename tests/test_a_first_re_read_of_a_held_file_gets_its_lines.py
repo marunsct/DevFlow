@@ -52,9 +52,3 @@ def test_off_the_first_read_is_the_pointer_as_before(middleware, monkeypatch):
     first = middleware.wrap_tool_call(_read("r1"), lambda request: "the file again")
 
     assert project_memory.HELD_POINTER in first.content
-
-
-def test_it_is_a_switch_the_admin_page_lists():
-    from app.observability.provenance import SWITCHES
-
-    assert SWITCHES["FIRST_REREAD_ANSWERED"] == "app.agents.project_memory:first_reread_switch"

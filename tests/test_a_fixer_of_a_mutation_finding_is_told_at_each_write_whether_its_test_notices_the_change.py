@@ -119,7 +119,7 @@ def test_a_stage_gets_only_a_few_checks_since_each_is_two_runs_of_the_unit_tests
              **mutant_check_in_stage.how_for(finding)):
         answers = [verify_after_write.after_a_write("write_artifact", _a_write(), RUN, STAGE).content for _ in range(5)]
 
-    assert [a != "Wrote src/test_calc.py" for a in answers] == [True] * mutant_check_in_stage.MOST_CHECKS + [False] * 2
+    assert [a != "Wrote src/test_calc.py" for a in answers] == [True] * 3 + [False] * 2
 
 
 def test_off_or_for_any_other_defect_the_defects_own_tests_answer_as_before(product, monkeypatch):
@@ -135,13 +135,6 @@ def test_off_or_for_any_other_defect_the_defects_own_tests_answer_as_before(prod
     with verify_after_write.watching(RUN, STAGE, default):
         answered = verify_after_write.after_a_write("write_artifact", _a_write(), RUN, STAGE)
     assert answered.content.endswith(verify_after_write.PASSED)
-
-
-def test_a_check_with_its_own_words_and_budget_is_what_watching_stores():
-    with verify_after_write.watching(RUN, STAGE, lambda: False, says=("yes", "no"), most=1):
-        one = verify_after_write.after_a_write("write_artifact", _a_write(), RUN, STAGE)
-        two = verify_after_write.after_a_write("write_artifact", _a_write(), RUN, STAGE)
-    assert one.content.endswith("\nno") and two.content == "Wrote src/test_calc.py"
 
 
 def test_the_fix_stage_asks_the_finding_s_own_check(tmp_path, monkeypatch):

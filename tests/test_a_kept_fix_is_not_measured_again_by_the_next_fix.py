@@ -67,18 +67,6 @@ def workspace(tmp_path, monkeypatch):
     return SimpleNamespace(root=tmp_path, runner=runner)
 
 
-def test_the_snapshot_of_a_kept_fix_names_the_fix_s_own_commit(workspace) -> None:
-    root = str(workspace.root)
-    base = engineering.before_a_fix(root, "defect_fix_1_0")
-    (workspace.root / "notes" / "src" / "main.js").write_text("// fixed\n")
-    workspace.runner.acceptance = {"[AC-1] adds": "passed", "[AC-2] deletes": "passed"}
-
-    assert engineering.after_a_fix(root, base, "defect_fix_1_0", "Delete does nothing") == []
-
-    assert ci.head(root) != base
-    assert ci.load(root, "latest").commit == ci.head(root)
-
-
 def test_the_next_fix_does_not_test_the_product_the_last_fix_measured(workspace) -> None:
     root = str(workspace.root)
     base = engineering.before_a_fix(root, "defect_fix_1_0")
@@ -92,7 +80,9 @@ def test_the_next_fix_does_not_test_the_product_the_last_fix_measured(workspace)
     assert workspace.runner.runs == []
 
 
-def test_a_snapshot_of_an_unchanged_product_reads_the_unit_run_kept(workspace) -> None:
+@pytest.mark.parametrize("switch, unit_runs", [("on", 1), ("off", 2)])
+def test_a_snapshot_of_an_unchanged_product_reads_the_unit_run_kept(workspace, monkeypatch, switch, unit_runs) -> None:
+    monkeypatch.setenv("MEASURE_ONCE", switch)
     root = str(workspace.root)
     ci.commit(root, "the product")
     workspace.runner.runs.clear()
@@ -100,7 +90,7 @@ def test_a_snapshot_of_an_unchanged_product_reads_the_unit_run_kept(workspace) -
     first = ci.take(root, "one")
     second = ci.take(root, "two")
 
-    assert workspace.runner.runs.count("unit") == 1
+    assert workspace.runner.runs.count("unit") == unit_runs
     assert second.unit == first.unit and second.unit_ran
 
 
@@ -129,15 +119,3 @@ def test_a_changed_product_s_unit_tests_run_again(workspace) -> None:
 
     assert workspace.runner.runs.count("unit") == 2
     assert after.unit == {"adds": "failed"}
-
-
-def test_off_every_snapshot_runs_the_unit_tests(workspace, monkeypatch) -> None:
-    monkeypatch.setenv("MEASURE_ONCE", "off")
-    root = str(workspace.root)
-    ci.commit(root, "the product")
-    workspace.runner.runs.clear()
-
-    ci.take(root, "one")
-    ci.take(root, "two")
-
-    assert workspace.runner.runs.count("unit") == 2

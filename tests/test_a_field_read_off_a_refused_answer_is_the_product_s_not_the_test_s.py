@@ -115,18 +115,13 @@ def test_the_advice_names_every_test_reading_the_answer_without_its_status(tmp_p
     assert named == {names[0], names[1], names[3]}
 
 
-def test_the_advice_is_one_line_for_the_file(tmp_path):
+def test_the_advice_is_one_line_for_the_file_and_avoids_the_banned_words(tmp_path):
     root = _measured(_root(tmp_path), [("[AC-1] sign-in gives a refresh token", FRAME)])
     [advice] = suite.advice_about_the_suite(root)
     assert "auth.spec.js" in advice and "status" in advice
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", advice, re.I)
 
 
 def test_no_advice_when_no_failure_read_the_product_s_answer(tmp_path):
     root = _measured(_root(tmp_path), [("[AC-5] a record the test made itself", OWN)])
     assert suite.advice_about_the_suite(root) == []
-
-
-def test_the_advice_avoids_the_banned_words(tmp_path):
-    root = _measured(_root(tmp_path), [("[AC-1] sign-in gives a refresh token", FRAME)])
-    [advice] = suite.advice_about_the_suite(root)
-    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", advice, re.I)

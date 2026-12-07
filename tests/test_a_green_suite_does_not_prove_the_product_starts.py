@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 from app.acceptance import start_output, suite
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
@@ -48,19 +50,17 @@ def test_a_start_that_stops_with_an_error_is_a_product_that_did_not_start(tmp_pa
     assert not BANNED.search(result.problem.replace(wrote, ""))
 
 
-def test_a_start_still_running_at_the_limit_is_fine(tmp_path):
+@pytest.mark.parametrize("wrote", [
+    pytest.param(f"{start_output.START_MARK} (`sh start.sh`): {start_output.STILL_RUNNING} 20 seconds, when it was "
+                 "ended. It wrote:\n", id="still running at the limit"),
+    pytest.param(f"{start_output.START_MARK} (`sh start.sh`): it stopped by itself with exit code 0. It wrote:\n",
+                 id="ended cleanly"),
+    pytest.param("", id="could not run"),
+])
+def test_a_start_that_runs_ends_cleanly_or_cannot_run_says_nothing(tmp_path, wrote):
     project = _a_locked_suite(tmp_path)
-    wrote = f"{start_output.START_MARK} (`sh start.sh`): {start_output.STILL_RUNNING} 20 seconds, when it was ended. It wrote:\n"
 
     assert _run(tmp_path, project, GREEN, wrote).problem == ""
-
-
-def test_a_start_that_ends_cleanly_or_cannot_run_says_nothing(tmp_path):
-    project = _a_locked_suite(tmp_path)
-    clean = f"{start_output.START_MARK} (`sh start.sh`): it stopped by itself with exit code 0. It wrote:\n"
-
-    assert _run(tmp_path, project, GREEN, clean).problem == ""
-    assert _run(tmp_path, project, GREEN, "").problem == ""
 
 
 def test_a_red_suite_is_left_to_its_failures(tmp_path):

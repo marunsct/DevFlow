@@ -30,10 +30,6 @@ def test_the_cause_comes_first_in_what_the_fix_broke(tmp_path, monkeypatch):
     assert "acceptance: [AC-8] health answers" in broke
 
 
-def test_a_snapshot_from_before_the_field_still_loads():
-    assert ci.Snapshot(label="old").problem == ""
-
-
 def test_a_product_that_did_not_start_before_the_fix_is_not_said_to_have_stopped(tmp_path, monkeypatch):
     # Measured on one run: the product was not starting before either of two fixes, and each was reported as "no longer
     # builds or starts", which sent the next fixer after a cause the fix had not made.

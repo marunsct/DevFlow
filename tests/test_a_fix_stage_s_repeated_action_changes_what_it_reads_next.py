@@ -7,8 +7,8 @@ refused the call without changing what the model read next. Behind `AGENT_LOOP_F
 """
 from __future__ import annotations
 
-import inspect
 import re
+from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -125,24 +125,40 @@ def test_a_fix_stage_that_does_not_repeat_reads_its_conversation_as_it_was(monke
     assert _middleware_call(_calls(READ, LS, ("grep", {"pattern": "x"})), monkeypatch) == {}
 
 
-def test_a_fix_stage_stopped_at_its_call_cap_is_not_restarted():
+def test_only_a_fix_stage_stopped_at_its_call_cap_ends_for_good():
     stopped = {"messages": [AIMessage(content="", additional_kwargs={BUDGET_STOP_MARKER: True})]}
-    ended = {"messages": [AIMessage(content="")]}
 
     assert agent_loop_fix_limits.ends_for_good("defect_fix_2_14", stopped) is True
-    assert agent_loop_fix_limits.ends_for_good("defect_fix_2_14", ended) is False
+    assert agent_loop_fix_limits.ends_for_good("defect_fix_2_14", {"messages": [AIMessage(content="")]}) is False
     assert agent_loop_fix_limits.ends_for_good("specialist_backend_0", stopped) is False
 
 
-def test_off_a_fix_stage_stopped_at_its_call_cap_is_restarted_as_before(monkeypatch):
-    monkeypatch.setenv("AGENT_LOOP_FIX_LIMITS", "off")
-    stopped = {"messages": [AIMessage(content="", additional_kwargs={BUDGET_STOP_MARKER: True})]}
+class _StoppedAtItsCap:
+    """A fix stage's agent that ran to its call cap and gave no answer."""
 
-    assert agent_loop_fix_limits.ends_for_good("defect_fix_2_14", stopped) is False
+    def get_state(self, config):
+        return SimpleNamespace(values={}, next=())
+
+    def invoke(self, request, config=None):
+        return {"messages": [AIMessage(content="", additional_kwargs={BUDGET_STOP_MARKER: True})],
+                "structured_response": None}
 
 
-def test_the_stage_runner_asks_before_it_restarts_a_stage():
-    source = inspect.getsource(workflow._run_gated_agent)
+@pytest.mark.parametrize("switch, restarts, stage", [("on", 0, "next"), ("off", 1, "restarted")])
+def test_a_fix_stage_stopped_at_its_call_cap_is_not_restarted(monkeypatch, tmp_path, switch, restarts, stage):
+    monkeypatch.setenv("AGENT_LOOP_FIX_LIMITS", switch)
+    restarted = []
+    monkeypatch.setattr(workflow, "_restart_on_a_fresh_conversation",
+                        lambda *args, **kwargs: restarted.append(args) or {"stage": "restarted"})
+    for answer_finder in ("_answer_written_into_the_conversation", "_nudge_for_the_structured_response",
+                          "_the_answer_in_parts"):
+        monkeypatch.setattr(workflow, answer_finder, lambda *args, **kwargs: None)
 
-    assert "ends_for_good(stage_name, result)" in source
-    assert source.index("ends_for_good(stage_name, result)") < source.index('"produced no structured response"')
+    update = workflow._run_gated_agent(
+        {"stage": "defect_fix_2_14", "repository": SimpleNamespace(root_path=str(tmp_path))},
+        {"configurable": {"thread_id": "outer"}}, stage_name="defect_fix_2_14", agent=_StoppedAtItsCap(),
+        initial_request={"messages": [{"role": "user", "content": "fix it"}]}, output_key="out", next_stage="next",
+    )
+
+    assert len(restarted) == restarts
+    assert update["stage"] == stage

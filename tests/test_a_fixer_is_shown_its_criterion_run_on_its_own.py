@@ -155,19 +155,20 @@ def test_a_server_error_the_server_logged_asks_for_no_log_line(tmp_path, monkeyp
     assert "is not logged" not in seen.requests[0]
 
 
-def test_after_a_kept_write_the_fixer_is_told_its_first_failure_and_the_server_s_error(tmp_path, monkeypatch):
+def _a_kept_write(stage):
+    """What a fixer reads back after an edit the harness kept."""
     from langchain_core.messages import ToolMessage
 
     from app.graph import verify_after_write
 
+    written = ToolMessage(content="Edited app/routes/auth.py", tool_call_id="1")
+    return verify_after_write.after_a_write("edit_artifact", written, "r", stage).content
+
+
+def test_after_a_kept_write_the_fixer_is_told_its_first_failure_and_the_server_s_error(tmp_path, monkeypatch):
     monkeypatch.setenv("VERIFY_AFTER_WRITE", "on")
-    root = _a_workspace(tmp_path)
 
-    def a_write(stage):
-        written = ToolMessage(content="Edited app/routes/auth.py", tool_call_id="1")
-        return verify_after_write.after_a_write("edit_artifact", written, "r", stage).content
-
-    _, seen, _ = _fixed(root, monkeypatch, RUN_ALONE, WITH_A_TRACE, during=a_write)
+    _, seen, _ = _fixed(_a_workspace(tmp_path), monkeypatch, RUN_ALONE, WITH_A_TRACE, during=_a_kept_write)
 
     reply = seen.during[0]
     told = reply[reply.index("they still fail"):]
@@ -178,18 +179,9 @@ def test_after_a_kept_write_the_fixer_is_told_its_first_failure_and_the_server_s
 
 
 def test_after_a_kept_write_a_server_error_still_unlogged_is_said(tmp_path, monkeypatch):
-    from langchain_core.messages import ToolMessage
-
-    from app.graph import verify_after_write
-
     monkeypatch.setenv("VERIFY_AFTER_WRITE", "on")
-    root = _a_workspace(tmp_path)
 
-    def a_write(stage):
-        written = ToolMessage(content="Edited app/routes/auth.py", tool_call_id="1")
-        return verify_after_write.after_a_write("edit_artifact", written, "r", stage).content
-
-    _, seen, _ = _fixed(root, monkeypatch, RUN_ALONE, ACCESS_LINES_ONLY, during=a_write)
+    _, seen, _ = _fixed(_a_workspace(tmp_path), monkeypatch, RUN_ALONE, ACCESS_LINES_ONLY, during=_a_kept_write)
 
     assert "still logs no error for `[AC-3] signs in and lists the items`" in seen.during[0]
 

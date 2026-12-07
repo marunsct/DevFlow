@@ -57,50 +57,24 @@ def a_project(tmp_path):
     return _build
 
 
-class TestTheHandlerThatCostRunF05d8d47:
-    def test_it_is_reported(self, a_project):
-        root = a_project(THE_DEAD_HANDLER)
+def test_the_measured_dead_handler_is_reported_with_its_line_container_and_both_fixes(a_project):
+    root = a_project(THE_DEAD_HANDLER)
 
-        problems = _delegated(_source_files(root), root)
+    problems = _delegated(_source_files(root), root)
 
-        assert len(problems) == 1, problems
-        assert "`blur` does not bubble" in problems[0]
+    assert len(problems) == 1, problems
+    for fact in ("`blur` does not bubble", "line 3", "`listContainer`", "Use `focusout`",
+                 "attach the `blur` handler to the element itself"):
+        assert fact in problems[0], fact
 
-    def test_it_names_the_line(self, a_project):
-        root = a_project(THE_DEAD_HANDLER)
 
-        assert "line 3" in _delegated(_source_files(root), root)[0]
+def test_a_delegated_handler_for_an_event_that_does_not_bubble_blocks():
+    """A handler that never runs is a feature that does not work."""
+    from app.analysis.integration_checks import _CHECKS, _floor_of
 
-    def test_it_names_the_container(self, a_project):
-        root = a_project(THE_DEAD_HANDLER)
+    entry = next(e for e in _CHECKS if "do not bubble" in e[0])
 
-        assert "`listContainer`" in _delegated(_source_files(root), root)[0]
-
-    def test_it_offers_the_bubbling_counterpart(self, a_project):
-        root = a_project(THE_DEAD_HANDLER)
-
-        assert "Use `focusout`" in _delegated(_source_files(root), root)[0]
-
-    def test_it_offers_the_other_fix_too(self, a_project):
-        """Attaching to the input itself is equally correct and sometimes simpler."""
-        root = a_project(THE_DEAD_HANDLER)
-
-        assert "attach the `blur` handler to the element itself" in (
-            _delegated(_source_files(root), root)[0]
-        )
-
-    def test_it_says_nothing_will_report_it(self, a_project):
-        root = a_project(THE_DEAD_HANDLER)
-
-        assert "nothing throws, no test fails" in _delegated(_source_files(root), root)[0]
-
-    def test_it_blocks(self, a_project):
-        """A handler that never runs is a feature that does not work."""
-        from app.analysis.integration_checks import _CHECKS, _floor_of
-
-        entry = next(e for e in _CHECKS if "do not bubble" in e[0])
-
-        assert _floor_of(entry) == "BREAKS"
+    assert _floor_of(entry) == "BREAKS"
 
 
 class TestEveryEventThatDoesNotBubble:
@@ -122,52 +96,28 @@ class TestEveryEventThatDoesNotBubble:
         assert f"Use `{instead}`" in problems[0]
 
 
-class TestWhatMustStaySilent:
-    def test_a_handler_that_does_not_delegate(self, a_project):
-        """A `blur` on the input itself is correct and common."""
-        root = a_project(
-            "const input = document.createElement('input');\n"
-            "input.addEventListener('blur', () => { save(input.value); });\n"
-        )
+@pytest.mark.parametrize("script, name", [
+    # A `blur` on the input itself is correct and common.
+    ("const input = document.createElement('input');\n"
+     "input.addEventListener('blur', () => { save(input.value); });\n", "app.js"),
+    # `click` bubbles, so delegation is exactly right.
+    ("list.addEventListener('click', e => { e.target.closest('li'); });\n", "app.js"),
+    # `focusout` is the fix.
+    ("list.addEventListener('focusout', e => { e.target.closest('li'); });\n", "app.js"),
+    # A suite may dispatch a non-bubbling event deliberately.
+    ("list.addEventListener('blur', e => { e.target.closest('li'); });\n", "app.test.mjs"),
+    # The window stops at the next listener, so a later `.target` does not implicate an earlier handler.
+    ("input.addEventListener('blur', () => { save(); });\n"
+     "list.addEventListener('click', e => { e.target.closest('li'); });\n", "app.js"),
+], ids=["not-delegated", "bubbling-event", "focusout", "test-file", "next-listener"])
+def test_what_must_stay_silent(a_project, script, name):
+    root = a_project(script, name=name)
 
-        assert _delegated(_source_files(root), root) == []
+    assert _delegated(_source_files(root), root) == []
 
-    def test_a_bubbling_event_with_delegation(self, a_project):
-        """`click` bubbles, so delegation is exactly right."""
-        root = a_project(
-            "list.addEventListener('click', e => { e.target.closest('li'); });\n"
-        )
 
-        assert _delegated(_source_files(root), root) == []
-
-    def test_focusout_is_the_fix_and_must_not_be_reported(self, a_project):
-        root = a_project(
-            "list.addEventListener('focusout', e => { e.target.closest('li'); });\n"
-        )
-
-        assert _delegated(_source_files(root), root) == []
-
-    def test_a_test_file_is_not_the_product(self, a_project):
-        """A suite may dispatch a non-bubbling event deliberately."""
-        root = a_project(
-            "list.addEventListener('blur', e => { e.target.closest('li'); });\n",
-            name="app.test.mjs",
-        )
-
-        assert _delegated(_source_files(root), root) == []
-
-    def test_one_handler_is_not_read_as_another(self, a_project):
-        """The window stops at the next listener, so a later `.target` does not
-        implicate an earlier non-bubbling handler."""
-        root = a_project(
-            "input.addEventListener('blur', () => { save(); });\n"
-            "list.addEventListener('click', e => { e.target.closest('li'); });\n"
-        )
-
-        assert _delegated(_source_files(root), root) == []
-
-    def test_a_workspace_with_no_scripts(self, tmp_path):
-        assert _delegated([], tmp_path) == []
+def test_a_workspace_with_no_scripts_is_silent(tmp_path):
+    assert _delegated([], tmp_path) == []
 
 
 class TestASuiteRegisteredTwice:
@@ -187,88 +137,39 @@ class TestASuiteRegisteredTwice:
         (project / name).write_text(source)
         return _a_suite_registered_twice(_source_files(tmp_path), tmp_path)
 
-    def test_a_repeated_describe_is_reported(self, tmp_path):
-        source = (
-            "describe('createTask', () => { it('a', () => {}); });\n"
-            "describe('editTask', () => { it('b', () => {}); });\n"
-            "describe('editTask', () => { it('c', () => {}); });\n"
-        )
+    @pytest.mark.parametrize("source, name, facts", [
+        ("describe('createTask', () => { it('a', () => {}); });\n"
+         "describe('editTask', () => { it('b', () => {}); });\n"
+         "describe('editTask', () => { it('c', () => {}); });\n",
+         "app.test.mjs", ["`editTask` 2 times", "case count every gate in this pipeline reads is inflated"]),
+        # `\s*` matched the preceding newline and every number came out low.
+        ("\n\ndescribe('editTask', () => {});\n\ndescribe('editTask', () => {});\n", "app.test.mjs", ["lines 3, 5"]),
+        ("describe('outer', () => {\n  describe('inner', () => {});\n});\ndescribe('inner', () => {});\n",
+         "app.test.mjs", ["`inner` 2 times"]),
+        ("test.describe('editing', () => {});\ntest.describe('editing', () => {});\n", "app.spec.ts",
+         ["`editing` 2 times"]),
+        ("describe('x', () => {});\n" * 3, "app.test.mjs", ["`x` 3 times", "lines 1, 2, 3"]),
+    ], ids=["repeated", "real-line-numbers", "indented", "playwright", "three-copies"])
+    def test_a_repeated_suite_is_reported(self, tmp_path, source, name, facts):
+        problems = self._problems(tmp_path, source, name)
 
-        problems = self._problems(tmp_path, source)
+        assert len(problems) == 1, problems
+        for fact in facts:
+            assert fact in problems[0], fact
 
-        assert len(problems) == 1
-        assert "`editTask` 2 times" in problems[0]
-
-    def test_the_line_numbers_are_the_real_ones(self, tmp_path):
-        """`\\s*` matched the preceding newline and every number came out low."""
-        source = "\n\ndescribe('editTask', () => {});\n\ndescribe('editTask', () => {});\n"
-
-        problems = self._problems(tmp_path, source)
-
-        assert "lines 3, 5" in problems[0]
-
-    def test_it_says_the_count_is_inflated(self, tmp_path):
-        source = "describe('x', () => {});\ndescribe('x', () => {});\n"
-
-        assert "case count every gate in this pipeline reads is inflated" in (
-            self._problems(tmp_path, source)[0]
-        )
-
-    def test_distinct_suites_are_silent(self, tmp_path):
-        source = (
-            "describe('createTask', () => {});\n"
-            "describe('editTask', () => {});\n"
-            "describe('deleteTask', () => {});\n"
-        )
-
-        assert self._problems(tmp_path, source) == []
-
-    def test_an_indented_suite_counts(self, tmp_path):
-        source = "describe('outer', () => {\n  describe('inner', () => {});\n});\ndescribe('inner', () => {});\n"
-
-        problems = self._problems(tmp_path, source)
-
-        assert "`inner` 2 times" in problems[0]
-
-    def test_a_name_holding_the_other_quote_is_read_whole(self, tmp_path):
-        """One run's three suites `filterTasks('all')`, `filterTasks('active')` and
-        `filterTasks('completed')` were read as `filterTasks(` three times, and a
-        milestone revision went on renaming them."""
-        source = (
-            "describe('filterTasks', () => {\n"
-            "  describe(\"filterTasks('all')\", () => {});\n"
-            "  describe(\"filterTasks('active')\", () => {});\n"
-            "  describe(\"filterTasks('completed')\", () => {});\n"
-            "});\n"
-        )
-
-        assert self._problems(tmp_path, source) == []
-
-    def test_an_escaped_quote_does_not_end_the_name(self, tmp_path):
-        source = (
-            "describe('filterTasks(\\'all\\')', () => {});\n"
-            "describe('filterTasks(\\'active\\')', () => {});\n"
-        )
-
-        assert self._problems(tmp_path, source) == []
-
-    def test_playwright_test_describe_counts(self, tmp_path):
-        source = (
-            "test.describe('editing', () => {});\n"
-            "test.describe('editing', () => {});\n"
-        )
-
-        assert "`editing` 2 times" in self._problems(tmp_path, source, "app.spec.ts")[0]
-
-    def test_a_product_file_is_not_a_suite(self, tmp_path):
-        source = "describe('x', () => {});\ndescribe('x', () => {});\n"
-
-        assert self._problems(tmp_path, source, name="app.js") == []
-
-    def test_three_copies_are_all_named(self, tmp_path):
-        source = "describe('x', () => {});\n" * 3
-
-        problems = self._problems(tmp_path, source)
-
-        assert "`x` 3 times" in problems[0]
-        assert "lines 1, 2, 3" in problems[0]
+    @pytest.mark.parametrize("source, name", [
+        ("describe('createTask', () => {});\ndescribe('editTask', () => {});\ndescribe('deleteTask', () => {});\n",
+         "app.test.mjs"),
+        # Three suites `filterTasks('all')`, ... were read as `filterTasks(` three times, and a milestone revision
+        # went on renaming them.
+        ("describe('filterTasks', () => {\n"
+         "  describe(\"filterTasks('all')\", () => {});\n"
+         "  describe(\"filterTasks('active')\", () => {});\n"
+         "  describe(\"filterTasks('completed')\", () => {});\n"
+         "});\n", "app.test.mjs"),
+        ("describe('filterTasks(\\'all\\')', () => {});\ndescribe('filterTasks(\\'active\\')', () => {});\n",
+         "app.test.mjs"),
+        ("describe('x', () => {});\ndescribe('x', () => {});\n", "app.js"),
+    ], ids=["distinct", "other-quote-inside", "escaped-quote", "product-file"])
+    def test_what_is_not_a_repeated_suite_is_silent(self, tmp_path, source, name):
+        assert self._problems(tmp_path, source, name) == []

@@ -28,6 +28,7 @@ from app.graph import acceptance_nodes, delivery
 BRIEF = "# Brief\n## Features\n- Add a note\n- Delete a note\n"
 CONFIG = {"configurable": {"thread_id": "t"}}
 FLOW = "acceptance/flow.spec.js"
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 
 def _state(root: Path, **extra: Any) -> dict[str, Any]:
@@ -53,22 +54,19 @@ def _runs(monkeypatch, *outcomes: tuple[str, str]) -> None:
     )
 
 
-def test_a_disputed_test_whose_file_passes_alone_stays_locked(tmp_path, monkeypatch, _a_small_suite) -> None:
-    _runs(monkeypatch, (FLOW, "finished"))
+@pytest.mark.parametrize(("outcomes", "disputed", "still", "alone"), [
+    pytest.param([(FLOW, "finished")], "flow.spec.js › [AC-4] deletes a record", [],
+                 ["flow.spec.js › [AC-4] deletes a record"], id="its file passes alone so it stays locked"),
+    pytest.param([(FLOW, "failed")], "[AC-4] deletes a record", ["[AC-4] deletes a record"], [],
+                 id="it fails alone so it goes on to the reopen"),
+    # No runner, no record, no file: unknown is not passed, and the dispute keeps the test it named.
+    pytest.param([], "[AC-4] deletes a record", ["[AC-4] deletes a record"], [],
+                 id="it cannot be re-measured so it stays on the list"),
+])
+def test_a_disputed_test_is_run_alone_first(tmp_path, monkeypatch, _a_small_suite, outcomes, disputed, still, alone):
+    _runs(monkeypatch, *outcomes)
 
-    still, alone = acceptance_nodes.tests_that_fail_alone(
-        tmp_path, ["flow.spec.js › [AC-4] deletes a record"]
-    )
-
-    assert still == [] and alone == ["flow.spec.js › [AC-4] deletes a record"]
-
-
-def test_a_disputed_test_that_fails_alone_goes_on_to_the_reopen(tmp_path, monkeypatch, _a_small_suite) -> None:
-    _runs(monkeypatch, (FLOW, "failed"))
-
-    still, alone = acceptance_nodes.tests_that_fail_alone(tmp_path, ["[AC-4] deletes a record"])
-
-    assert still == ["[AC-4] deletes a record"] and alone == []
+    assert acceptance_nodes.tests_that_fail_alone(tmp_path, [disputed]) == (still, alone)
 
 
 def test_only_the_files_holding_a_disputed_test_are_run_again(tmp_path, monkeypatch, _a_small_suite) -> None:
@@ -86,16 +84,6 @@ def test_only_the_files_holding_a_disputed_test_are_run_again(tmp_path, monkeypa
     acceptance_nodes.tests_that_fail_alone(tmp_path, ["[AC-4] deletes a record"])
 
     assert asked == [{"AC-4"}]
-
-
-def test_a_test_that_cannot_be_re_measured_is_left_on_the_list(tmp_path, monkeypatch, _a_small_suite) -> None:
-    """No runner, no record, no file: unknown is not passed, and the dispute
-    keeps the test it named."""
-    _runs(monkeypatch)
-
-    still, alone = acceptance_nodes.tests_that_fail_alone(tmp_path, ["[AC-4] deletes a record"])
-
-    assert still == ["[AC-4] deletes a record"] and alone == []
 
 
 def test_the_cap_is_two_or_a_tenth_of_a_bigger_suite(tmp_path, monkeypatch) -> None:
@@ -208,6 +196,7 @@ def test_a_run_that_reclassified_names_them_in_its_gaps(tmp_path, monkeypatch) -
 
     gaps = update.get("completion_gaps") or []
     assert any("reclassified" in gap and "[AC-2] deletes" in gap for gap in gaps)
+    assert not any(BANNED.search(gap) for gap in gaps)
 
 
 def test_a_run_that_reclassified_nothing_records_no_such_gap(tmp_path, monkeypatch) -> None:
@@ -217,18 +206,3 @@ def test_a_run_that_reclassified_nothing_records_no_such_gap(tmp_path, monkeypat
     update = delivery.release(_release_state(tmp_path), CONFIG, None)
 
     assert not any("reclassified" in gap for gap in update.get("completion_gaps") or [])
-
-
-def test_the_reclassification_gap_names_no_product_word(tmp_path, monkeypatch) -> None:
-    _locked_suite(tmp_path)
-    monkeypatch.setattr(suite, "run", lambda root: _judged(tmp_path))
-    banned = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
-
-    update = delivery.release(
-        _release_state(tmp_path, suite_reclassified_tests=["notes.spec.js › [AC-2] deletes"]),
-        CONFIG, None,
-    )
-
-    for gap in update.get("completion_gaps") or []:
-        for word in banned:
-            assert not re.search(rf"\b{re.escape(word)}\b", gap, re.IGNORECASE), word

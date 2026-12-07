@@ -288,17 +288,16 @@ def test_a_message_s_body_or_a_quoted_answer_does_not_hold_the_body_field_to_a_f
     assert "body" not in fields_held_to_a_floor([line], ["title", "body"])
 
 
-def test_a_rule_standing_before_a_field_s_name_holds_that_field_not_the_one_before():
-    """Measured on one run: "accepts a JSON body with non-empty title and string body" held the free `body` to a floor,
-    the probe asked nothing, and the product shipped refusing an empty body the brief leaves free."""
+@pytest.mark.parametrize("line, held", [
+    # Measured on one run: this held the free `body` to a floor, the probe asked nothing, and the product shipped
+    # refusing an empty body the brief leaves free. A rule standing before a field's name holds that field only.
+    ("- AC-1: POST /notes accepts a JSON body with non-empty title and string body, returns 201 with the note.",
+     ["title"]),
+    # A real rule on the body still holds it.
+    ("a title or body that is empty is refused", ["title", "body"]),
+    ("body: string, at least 1 character", ["body"]),
+])
+def test_a_rule_holds_the_field_it_names_to_a_floor(line, held):
     from app.acceptance.interface_contract import fields_held_to_a_floor
 
-    line = "- AC-1: POST /notes accepts a JSON body with non-empty title and string body, returns 201 with the note."
-    assert fields_held_to_a_floor([line], ["title", "body"]) == ["title"]
-
-
-def test_a_real_rule_on_the_body_still_holds_it():
-    from app.acceptance.interface_contract import fields_held_to_a_floor
-
-    assert fields_held_to_a_floor(["a title or body that is empty is refused"], ["title", "body"]) == ["title", "body"]
-    assert fields_held_to_a_floor(["body: string, at least 1 character"], ["title", "body"]) == ["body"]
+    assert fields_held_to_a_floor([line], ["title", "body"]) == held

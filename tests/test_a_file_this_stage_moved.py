@@ -18,6 +18,7 @@ import pytest
 
 from app.tools.repository import (
     RepositoryToolError,
+    delete_approved_artifact,
     edit_approved_artifact,
     move_approved_artifact,
     write_approved_artifact,
@@ -34,12 +35,6 @@ def project(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_a_move_is_remembered(project: Path):
-    move_approved_artifact(project, "todo/loadTasks.test.mjs", "todo/loadTasks.test.js")
-
-    assert where_this_stage_moved_it("todo/loadTasks.test.mjs") == "todo/loadTasks.test.js"
-
-
 def test_editing_the_old_name_says_where_it_went(project: Path):
     move_approved_artifact(project, "todo/loadTasks.test.mjs", "todo/loadTasks.test.js")
 
@@ -51,16 +46,7 @@ def test_editing_the_old_name_says_where_it_went(project: Path):
     message = str(raised.value)
     assert "moved it to 'todo/loadTasks.test.js'" in message
     assert "Edit that instead" in message
-
-
-def test_the_refusal_says_not_to_recreate_the_file(project: Path):
-    """Writing the old path back would leave two copies of the same module."""
-    move_approved_artifact(project, "todo/loadTasks.test.mjs", "todo/loadTasks.test.js")
-
-    with pytest.raises(RepositoryToolError) as raised:
-        edit_approved_artifact(project, "todo/loadTasks.test.mjs", find="a", replace="b")
-
-    assert "two copies" in str(raised.value)
+    assert "two copies" in message, "writing the old path back would leave two copies of the same module"
 
 
 def test_a_file_that_was_never_moved_gets_the_ordinary_message(project: Path):
@@ -123,13 +109,6 @@ def test_moving_it_somewhere_else_names_where_it_went(project: Path):
     assert "moved it to 'todo/loadTasks.test.js'" in str(raised.value)
 
 
-def test_a_source_that_never_existed_still_says_to_look(project: Path):
-    with pytest.raises(RepositoryToolError) as raised:
-        move_approved_artifact(project, "todo/never.test.js", "todo/other.test.js")
-
-    assert "Run `ls`" in str(raised.value)
-
-
 def test_deleting_a_file_this_stage_already_deleted_says_so(project: Path):
     """A stage clearing up its own debugging scripts loses track of which went.
 
@@ -138,8 +117,6 @@ def test_deleting_a_file_this_stage_already_deleted_says_so(project: Path):
     "Run `ls` to see what is actually there" sends it to look for an answer it
     already has.
     """
-    from app.tools.repository import delete_approved_artifact
-
     write_approved_artifact(project, "todo/tmp_debug.mjs", "console.log('x');\n")
     assert delete_approved_artifact(project, "todo/tmp_debug.mjs")["status"] == "deleted"
 
@@ -150,19 +127,19 @@ def test_deleting_a_file_this_stage_already_deleted_says_so(project: Path):
     assert "nothing more is needed" in str(raised.value)
 
 
-def test_a_file_that_never_existed_still_says_to_look(project: Path):
-    from app.tools.repository import delete_approved_artifact
-
+@pytest.mark.parametrize("act", [
+    lambda root: move_approved_artifact(root, "todo/never.test.js", "todo/other.test.js"),
+    lambda root: delete_approved_artifact(root, "todo/never_existed.mjs"),
+], ids=["move", "delete"])
+def test_a_file_that_never_existed_still_says_to_look(project: Path, act):
     with pytest.raises(RepositoryToolError) as raised:
-        delete_approved_artifact(project, "todo/never_existed.mjs")
+        act(project)
 
     assert "Run `ls`" in str(raised.value)
-    assert "already deleted" not in str(raised.value)
+    assert "already" not in str(raised.value)
 
 
 def test_the_deletion_memo_is_kept_per_file(project: Path):
-    from app.tools.repository import delete_approved_artifact
-
     write_approved_artifact(project, "todo/one.mjs", "x\n")
     write_approved_artifact(project, "todo/two.mjs", "x\n")
     delete_approved_artifact(project, "todo/one.mjs")

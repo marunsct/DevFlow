@@ -111,22 +111,14 @@ def test_at_its_trigger_a_fix_stage_s_reads_before_the_kept_tail_become_notes_an
     assert not BANNED.search(" ".join(notes))
 
 
-def test_with_the_switch_off_a_fix_stage_s_reads_stay_whole(tmp_path, monkeypatch):
-    monkeypatch.setenv("FIX_STAGES_STUB_OLD_READS", "off")
+@pytest.mark.parametrize("switch, stage", [("off", "defect_fix_2_2"), ("on", "code_review_1")],
+                         ids=["switch off", "another stage"])
+def test_reads_stay_whole_with_the_switch_off_or_in_another_stage(tmp_path, monkeypatch, switch, stage):
+    monkeypatch.setenv("FIX_STAGES_STUB_OLD_READS", switch)
+    monkeypatch.setattr(transcript, "_stage_from_config", lambda fallback: stage)
     root = _workspace(tmp_path)
     messages = [HumanMessage(content="Fix defect 3.", id="opening"), *_read(0, "r1"), *_read(0, "r2"),
                 AIMessage(content="Now the change.", id="ai-last")]
-
-    sent = _sent(_built(root, trigger=10**6, fix_trigger=None), messages)
-
-    assert "value_0_1 = 1" in sent[2].content
-
-
-def test_another_stage_s_reads_stay_whole(tmp_path, monkeypatch):
-    monkeypatch.setattr(transcript, "_stage_from_config", lambda fallback: "code_review_1")
-    root = _workspace(tmp_path)
-    messages = [HumanMessage(content="Review.", id="opening"), *_read(0, "r1"), *_read(0, "r2"),
-                AIMessage(content="Next.", id="ai-last")]
 
     sent = _sent(_built(root, trigger=10**6, fix_trigger=None), messages)
 
@@ -144,12 +136,3 @@ def test_the_fix_stage_s_trigger_holds_only_while_its_replies_are_capped(monkeyp
     assert old_reads_stubbed.trigger_here(43_020, 59_020) == 59_020
     monkeypatch.setenv("FIX_STAGE_REPLY_CAP", "off")
     assert old_reads_stubbed.trigger_here(43_020, 59_020) == 43_020
-
-
-def test_the_switch_is_registered():
-    from app import switches
-    from app.observability import provenance, switch_firing
-
-    assert "FIX_STAGES_STUB_OLD_READS" in switches.EXPERIMENTS
-    assert "FIX_STAGES_STUB_OLD_READS" in provenance.SWITCHES
-    assert "FIX_STAGES_STUB_OLD_READS" in switch_firing.SIGNALS

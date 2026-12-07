@@ -31,12 +31,17 @@ BEFORE = _snapshot({UNIT: "passed"}, {LOCKED: "failed", "[AC-1] other": "passed"
 GAINED = _snapshot({UNIT: "failed"}, {LOCKED: "passed", "[AC-1] other": "passed"})
 
 
-def _after_the_fix(monkeypatch, root, before, after):
+def _measured(monkeypatch, before, after):
+    """The fix guard's measurements stood in for: `before` the fix, `after` it."""
     monkeypatch.setattr(engineering, "ci_applies", lambda _: True)
     monkeypatch.setattr(ci, "load", lambda _root, _which: before)
     monkeypatch.setattr(ci, "take", lambda _root, _label: after)
     monkeypatch.setattr(ci, "save", lambda _root, _snap, **_kw: None)
     monkeypatch.setattr(ci, "commit", lambda _root, _message: "c0ffee")
+
+
+def _after_the_fix(monkeypatch, root, before, after):
+    _measured(monkeypatch, before, after)
     reverted = []
     monkeypatch.setattr(ci, "revert_to", lambda _root, base: reverted.append(base) or True)
     broke = engineering.after_a_fix(str(root), "abc", "defect_fix_1_0", "[AC-3] health")
@@ -79,34 +84,27 @@ def test_each_broken_unit_test_is_raised_and_what_the_round_holds_stays(monkeypa
     assert raised[0] == "held" and len(raised) == 3
 
 
-def test_a_fix_that_also_broke_a_locked_test_is_reverted(monkeypatch, tmp_path):
-    after = _snapshot({UNIT: "failed"}, {LOCKED: "passed", "[AC-1] other": "failed"})
-    broke, reverted = _after_the_fix(monkeypatch, tmp_path, BEFORE, after)
-    assert set(broke) == {f"unit: {UNIT}", "acceptance: [AC-1] other"} and reverted == ["abc"]
+@pytest.mark.parametrize(("before", "after", "broke"), [
+    pytest.param(BEFORE, _snapshot({UNIT: "failed"}, {LOCKED: "passed", "[AC-1] other": "failed"}),
+                 {f"unit: {UNIT}", "acceptance: [AC-1] other"}, id="it also broke a locked test"),
+    pytest.param(BEFORE, _snapshot({UNIT: "failed", "new unit test": "passed"}, {LOCKED: "failed", "[AC-1] other": "passed"}),
+                 {f"unit: {UNIT}"}, id="it made no locked test pass"),
+    pytest.param(_snapshot({UNIT: "passed"}, {"[AC-1] other": "passed"}),
+                 _snapshot({UNIT: "failed"}, {"[AC-1] other": "passed", "[AC-8] never measured": "passed"}),
+                 {f"unit: {UNIT}"}, id="a locked test the last measurement did not show failing is no gain"),
+])
+def test_a_fix_that_gained_no_locked_test_alone_is_reverted(monkeypatch, tmp_path, before, after, broke):
+    found, reverted = _after_the_fix(monkeypatch, tmp_path, before, after)
+    assert set(found) == broke and reverted == ["abc"]
 
 
-def test_a_fix_that_made_no_locked_test_pass_is_reverted(monkeypatch, tmp_path):
-    after = _snapshot({UNIT: "failed", "new unit test": "passed"}, {LOCKED: "failed", "[AC-1] other": "passed"})
-    broke, reverted = _after_the_fix(monkeypatch, tmp_path, BEFORE, after)
-    assert broke == [f"unit: {UNIT}"] and reverted == ["abc"]
-
-
-def test_a_locked_test_the_last_measurement_did_not_show_failing_is_no_gain(monkeypatch, tmp_path):
-    after = _snapshot({UNIT: "failed"}, {"[AC-1] other": "passed", "[AC-8] never measured": "passed"})
-    before = _snapshot({UNIT: "passed"}, {"[AC-1] other": "passed"})
-    broke, reverted = _after_the_fix(monkeypatch, tmp_path, before, after)
-    assert broke == [f"unit: {UNIT}"] and reverted == ["abc"]
-
-
-def test_a_fix_after_which_the_product_does_not_start_is_reverted(monkeypatch, tmp_path):
-    after = _snapshot({UNIT: "failed"}, {LOCKED: "passed", "[AC-1] other": "passed"}, problem="no server")
-    _, reverted = _after_the_fix(monkeypatch, tmp_path, BEFORE, after)
-    assert reverted == ["abc"]
-
-
-def test_a_fix_that_stopped_the_unit_runner_is_reverted(monkeypatch, tmp_path):
-    after = ci.Snapshot(label="s", unit={}, unit_ran=False, acceptance={LOCKED: "passed", "[AC-1] other": "passed"},
-                        acceptance_ran=True)
+@pytest.mark.parametrize("after", [
+    pytest.param(_snapshot({UNIT: "failed"}, {LOCKED: "passed", "[AC-1] other": "passed"}, problem="no server"),
+                 id="the product does not start"),
+    pytest.param(ci.Snapshot(label="s", unit={}, unit_ran=False, acceptance={LOCKED: "passed", "[AC-1] other": "passed"},
+                             acceptance_ran=True), id="the unit runner stopped"),
+])
+def test_a_fix_after_which_nothing_can_be_measured_is_reverted(monkeypatch, tmp_path, after):
     _, reverted = _after_the_fix(monkeypatch, tmp_path, BEFORE, after)
     assert reverted == ["abc"]
 
@@ -122,11 +120,7 @@ def test_off_the_fix_is_reverted_as_before_and_nothing_is_raised(monkeypatch, tm
 
 def test_a_kept_fix_is_not_also_kept_as_a_candidate_for_a_replay(monkeypatch, tmp_path):
     """`KEPT_FIX_CANDIDATES` looks only at what is reverted."""
-    monkeypatch.setattr(engineering, "ci_applies", lambda _: True)
-    monkeypatch.setattr(ci, "load", lambda _root, _which: BEFORE)
-    monkeypatch.setattr(ci, "take", lambda _root, _label: GAINED)
-    monkeypatch.setattr(ci, "save", lambda _root, _snap, **_kw: None)
-    monkeypatch.setattr(ci, "commit", lambda _root, _message: "c0ffee")
+    _measured(monkeypatch, BEFORE, GAINED)
     seen = []
     assert engineering.after_a_fix(str(tmp_path), "abc", "s", "d", on_revert=seen.append) == [] and seen == []
 
@@ -136,12 +130,8 @@ def test_a_kept_fix_is_not_also_kept_as_a_candidate_for_a_replay(monkeypatch, tm
 
 def _kept_over_a_unit_test(monkeypatch, root):
     """`engineering.after_a_fix` measures BEFORE then GAINED: the fix stays and the unit test is recorded."""
-    monkeypatch.setattr(engineering, "ci_applies", lambda _: True)
+    _measured(monkeypatch, BEFORE, GAINED)
     monkeypatch.setattr(engineering, "before_a_fix", lambda *_a, **_k: "abc")
-    monkeypatch.setattr(ci, "load", lambda _root, _which: BEFORE)
-    monkeypatch.setattr(ci, "take", lambda _root, _label: GAINED)
-    monkeypatch.setattr(ci, "save", lambda _root, _snap, **_kw: None)
-    monkeypatch.setattr(ci, "commit", lambda _root, _message: "c0ffee")
     monkeypatch.setattr(ci, "revert_to", lambda _root, base: pytest.fail("the fix was reverted"))
 
 

@@ -206,23 +206,18 @@ class TestTwoLockedTestsThatAskForOppositeThings:
             for n, names in enumerate(broken)
         ])
 
-    def test_two_reverts_for_one_locked_test_name_it(self):
+    NAME = "acceptance: todo.spec.js › [AC-8] items appear in a list"
+
+    @pytest.mark.parametrize(("broken", "named"), [
+        pytest.param((NAME, f"{NAME}; acceptance: todo.spec.js › [AC-1] adds"), NAME,
+                     id="two reverts for one locked test name it"),
+        pytest.param(("acceptance: a › [AC-8] x",), "", id="one revert is a bad fix"),
+        pytest.param(("unit: a › b", "unit: a › b"), "", id="a unit test is not the locked suite"),
+    ])
+    def test_a_locked_test_two_fixes_broke_is_named(self, broken, named):
         from app.graph.workflow import _a_locked_test_two_fixes_broke
 
-        name = "acceptance: todo.spec.js › [AC-8] items appear in a list"
-        cycle = self._cycle(name, f"{name}; acceptance: todo.spec.js › [AC-1] adds")
-
-        assert _a_locked_test_two_fixes_broke(cycle) == name
-
-    def test_one_revert_is_a_bad_fix(self):
-        from app.graph.workflow import _a_locked_test_two_fixes_broke
-
-        assert _a_locked_test_two_fixes_broke(self._cycle("acceptance: a › [AC-8] x")) == ""
-
-    def test_a_unit_test_is_not_the_locked_suite(self):
-        from app.graph.workflow import _a_locked_test_two_fixes_broke
-
-        assert _a_locked_test_two_fixes_broke(self._cycle("unit: a › b", "unit: a › b")) == ""
+        assert _a_locked_test_two_fixes_broke(self._cycle(*broken)) == named
 
     def test_the_qa_lead_is_told_why(self):
         from app.graph.workflow import _with_the_reason

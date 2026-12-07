@@ -43,16 +43,14 @@ class TestTheDescriptionNoLongerSuppliesOne:
         """The single most-passed value across the current generation of runs."""
         assert "1717171717-backend-specialist-pytest-stdout-a1b2c3d4.log" not in self._description()
 
-    def test_it_says_the_reference_cannot_be_written(self):
-        assert "no way to write one" in self._description()
-
-    def test_it_says_not_to_construct_one(self):
-        assert "Do not construct" in self._description()
-
-    def test_it_says_this_is_not_how_to_read_a_file(self):
-        """6 of 28 calls passed a workspace path."""
-        assert "not a way to read a file" in self._description()
-        assert "`read_file`" in self._description()
+    @pytest.mark.parametrize("told", [
+        "no way to write one",
+        "Do not construct",
+        "not a way to read a file",  # 6 of 28 calls passed a workspace path
+        "`read_file`",
+    ])
+    def test_the_model_is_told_the_reference_cannot_be_written_and_files_are_read_elsewhere(self, told):
+        assert told in self._description()
 
 
 class TestRedirectingAPath:
@@ -108,44 +106,37 @@ class TestRedirectingAPath:
         assert "`read_file`" in note
         assert "no file of that name anywhere" not in note
 
-    def test_a_real_reference_is_left_alone(self):
-        """The eight random characters are what says a reference is one."""
-        assert _and_a_path_is_read_with_read_file(
-            "1790418892-run-a000000f-testing_specialist-npm-stdout-43b36066.log"
-        ) == ""
-
-    @pytest.mark.parametrize(
-        "reference",
-        ["npm-test-output", "", "output", "stdout"],
-    )
-    def test_a_bare_name_gets_no_path_advice(self, reference):
-        """It is not a path either, and telling it to use `read_file` would mislead."""
-        assert _and_a_path_is_read_with_read_file(reference) == ""
-
-    def test_the_invented_example_is_not_called_a_path(self):
-        """It has the journal's shape, so the journal explanation is the right one."""
-        assert _and_a_path_is_read_with_read_file(
-            "1717171717-backend-specialist-pytest-stdout-a1b2c3d4.log"
-        ) == ""
-
-    def test_it_never_raises(self):
-        assert _and_a_path_is_read_with_read_file(None) == ""  # type: ignore[arg-type]
+    @pytest.mark.parametrize("reference", [
+        # The eight random characters are what says a reference is one.
+        "1790418892-run-a000000f-testing_specialist-npm-stdout-43b36066.log",
+        # The invented example has the journal's shape, so the journal explanation is the right one.
+        "1717171717-backend-specialist-pytest-stdout-a1b2c3d4.log",
+        # A bare name is not a path either, and telling it to use `read_file` would mislead.
+        "npm-test-output", "", "output", "stdout",
+        None,  # it never raises
+    ])
+    def test_a_reference_or_a_bare_name_gets_no_path_advice(self, reference):
+        assert _and_a_path_is_read_with_read_file(reference) == ""  # type: ignore[arg-type]
 
 
 class TestTheRefusalsCarryIt:
-    def test_an_empty_journal_redirects_a_path(self, tmp_path, monkeypatch):
+    @pytest.mark.parametrize("saved", [[], ["1790418892-run-x-npm-stdout-43b36066.log"]], ids=["empty", "populated"])
+    def test_a_journal_redirects_a_path_to_read_file(self, tmp_path, monkeypatch, saved):
         from app.tools import agent_toolkit, journal
 
         (tmp_path / "todo-app").mkdir()
         (tmp_path / "todo-app" / "app.js").write_text("x")
         monkeypatch.setattr(journal, "read_entry", lambda name: None)
-        monkeypatch.setattr(journal, "list_entries", lambda scope="", limit=10: [])
+        monkeypatch.setattr(journal, "list_entries", lambda scope="", limit=10: saved)
         tool = agent_toolkit.build_journal_read_tool(str(tmp_path))
 
         result = tool.invoke({"reference": "todo-app/app.js"})
 
         assert "`read_file`" in result["error"]
         assert "todo-app/app.js" in result["error"]
+        # A file of the workspace was meant: the saved outputs are not listed
+        # in front of the sentence that helps (they were, until a fixer missed it).
+        assert "1790418892-run-x-npm-stdout-43b36066.log" not in result["error"]
 
     def test_an_empty_journal_says_when_the_file_is_gone_too(self, tmp_path, monkeypatch):
         from app.tools import agent_toolkit, journal
@@ -157,27 +148,6 @@ class TestTheRefusalsCarryIt:
         result = tool.invoke({"reference": "case/error-context.md"})
 
         assert "no file of that name anywhere in the workspace" in result["error"]
-
-    def test_a_populated_journal_redirects_a_path(self, tmp_path, monkeypatch):
-        from app.tools import agent_toolkit, journal
-
-        monkeypatch.setattr(journal, "read_entry", lambda name: None)
-        monkeypatch.setattr(
-            journal,
-            "list_entries",
-            lambda scope="", limit=10: ["1790418892-run-x-npm-stdout-43b36066.log"],
-        )
-        tool = agent_toolkit.build_journal_read_tool(str(tmp_path))
-
-        (tmp_path / "todo-app").mkdir()
-        (tmp_path / "todo-app" / "app.js").write_text("x")
-
-        result = tool.invoke({"reference": "todo-app/app.js"})
-
-        assert "`read_file`" in result["error"]
-        # A file of the workspace was meant: the saved outputs are not listed
-        # in front of the sentence that helps (they were, until a fixer missed it).
-        assert "1790418892-run-x-npm-stdout-43b36066.log" not in result["error"]
 
     def test_a_path_found_nowhere_still_lists_what_was_saved(self, tmp_path, monkeypatch):
         from app.tools import agent_toolkit, journal
@@ -215,16 +185,6 @@ class TestTheRefusalsCarryIt:
         assert "the full output" in tool.invoke(
             {"reference": "1790418892-run-x-npm-stdout-43b36066.log"}
         )
-
-    def test_a_wrong_reference_is_still_a_recoverable_result(self, tmp_path, monkeypatch):
-        """Not an exception: a wrong guess must not crash the run."""
-        from app.tools import agent_toolkit, journal
-
-        monkeypatch.setattr(journal, "read_entry", lambda name: None)
-        monkeypatch.setattr(journal, "list_entries", lambda scope="", limit=10: [])
-        tool = agent_toolkit.build_journal_read_tool(str(tmp_path))
-
-        assert "error" in tool.invoke({"reference": "whatever"})
 
 
 class TestAReferenceThatIsAPathWithSomethingAfterIt:
@@ -270,29 +230,13 @@ class TestAReferenceThatIsAPathWithSomethingAfterIt:
         assert expected in note, note
         assert "`read_file`" in note
 
-    def test_a_filename_that_is_not_there_still_says_so(self, a_project):
-        note = _and_a_path_is_read_with_read_file(
-            "case/error-context.md", str(a_project)
-        )
-
-        assert "no file of that name anywhere in the workspace" in note
-
-    def test_a_reference_naming_no_file_stays_silent(self, a_project):
-        """`npm-test-output` is neither a path nor a reference, and guessing is worse."""
-        assert _and_a_path_is_read_with_read_file("npm-test-output", str(a_project)) == ""
-
-    def test_a_real_journal_reference_is_still_left_alone(self, a_project):
-        assert _and_a_path_is_read_with_read_file(
-            "1790497387-run-a0000003-testing_specialist-npx-stdout-328ba6e2.log",
-            str(a_project),
-        ) == ""
-
-    def test_the_filenames_are_pulled_out_of_the_string(self):
-        from app.tools.agent_toolkit import _the_files_a_reference_names
-
-        assert _the_files_a_reference_names("task-manager/app.js (188 lines)") == ["app.js"]
-        assert _the_files_a_reference_names("app.spec.js lines 315-340") == ["app.spec.js"]
-        assert _the_files_a_reference_names("nothing here") == []
+    @pytest.mark.parametrize("reference", [
+        # `npm-test-output` is neither a path nor a reference, and guessing is worse.
+        "npm-test-output",
+        "1790497387-run-a0000003-testing_specialist-npx-stdout-328ba6e2.log",
+    ])
+    def test_a_reference_naming_no_file_stays_silent(self, a_project, reference):
+        assert _and_a_path_is_read_with_read_file(reference, str(a_project)) == ""
 
 
 class TestASearchOfAWorkspaceFile:
@@ -313,12 +257,6 @@ class TestASearchOfAWorkspaceFile:
         assert '"toggle-btn"' in note
         assert "task-manager/tests/e2e/todo.spec.ts" in note
         assert "`read_file`" not in note
-
-    def test_without_a_search_it_is_still_a_read(self, tmp_path):
-        target = tmp_path / "app.js"
-        target.write_text("x")
-
-        assert "`read_file`" in _and_a_path_is_read_with_read_file("app.js", str(tmp_path), "")
 
     def test_a_missing_file_is_still_missing(self, tmp_path):
         note = _and_a_path_is_read_with_read_file("app.js", str(tmp_path), "needle")

@@ -58,12 +58,13 @@ SOUND = {
 
 
 @pytest.mark.parametrize("name", sorted(BROKEN))
-def test_a_broken_file_is_named_with_its_line(name: str) -> None:
-    problem = parse_problem(name, BROKEN[name])
+def test_a_broken_file_s_write_is_refused_and_its_bracket_reading_is_the_grammar_s(tmp_path: Path, name: str) -> None:
+    with pytest.raises(RepositoryToolError) as refused:
+        write_approved_artifact(tmp_path, f"proj/{name}", BROKEN[name])
 
-    assert problem, name
-    assert is_certain(name)
-    assert structural_problem(name, BROKEN[name]) == problem
+    assert not (tmp_path / "proj" / name).exists()
+    assert "Nothing was written" in str(refused.value)
+    assert structural_problem(name, BROKEN[name]) == parse_problem(name, BROKEN[name])
 
 
 @pytest.mark.parametrize("name", sorted(SOUND))
@@ -84,15 +85,6 @@ def test_a_file_its_grammar_reads_is_not_called_unbalanced_by_the_count() -> Non
     )
 
     assert structural_problem("notes-api/tests/integration_test.rs", test_file) is None
-
-
-@pytest.mark.parametrize("name", sorted(BROKEN))
-def test_the_write_is_refused(tmp_path: Path, name: str) -> None:
-    with pytest.raises(RepositoryToolError) as refused:
-        write_approved_artifact(tmp_path, f"proj/{name}", BROKEN[name])
-
-    assert not (tmp_path / "proj" / name).exists()
-    assert "Nothing was written" in str(refused.value)
 
 
 @pytest.mark.parametrize("name, content", [

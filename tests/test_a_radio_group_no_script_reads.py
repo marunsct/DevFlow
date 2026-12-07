@@ -61,48 +61,30 @@ def test_a_radio_group_nothing_reads_is_reported(tmp_path) -> None:
     assert "3 inputs" in problems[0]
 
 
-def test_a_group_read_by_name_is_left_alone(tmp_path) -> None:
-    root = _workspace(
-        tmp_path,
-        WIRED_ELSEWHERE
-        + "document.querySelectorAll('input[name=\"filter\"]').forEach(r => "
-          "r.addEventListener('change', () => render(r.value)));",
-    )
-
-    assert _run(root) == []
-
-
-def test_getElementsByName_counts_as_wiring(tmp_path) -> None:
-    root = _workspace(
-        tmp_path,
-        WIRED_ELSEWHERE + "for (const r of document.getElementsByName('filter')) {}",
-    )
-
-    assert _run(root) == []
+@pytest.mark.parametrize("wiring", [
+    pytest.param("document.querySelectorAll('input[name=\"filter\"]').forEach(r => "
+                 "r.addEventListener('change', () => render(r.value)));", id="read-by-name"),
+    pytest.param("for (const r of document.getElementsByName('filter')) {}", id="getElementsByName"),
+    # `.filter-bar input` is the ordinary way to wire these, and the inputs themselves carry no class at all.
+    pytest.param("document.querySelector('.filter-bar').addEventListener('change', () => {});",
+                 id="through-its-container"),
+])
+def test_a_group_a_script_reads_is_left_alone(tmp_path, wiring) -> None:
+    assert _run(_workspace(tmp_path, WIRED_ELSEWHERE + wiring)) == []
 
 
-def test_a_group_reached_through_its_container_is_left_alone(tmp_path) -> None:
-    """`.filter-bar input` is the ordinary way to wire these, and the inputs
-    themselves carry no class at all."""
-    root = _workspace(
-        tmp_path,
-        WIRED_ELSEWHERE
-        + "document.querySelector('.filter-bar').addEventListener('change', () => {});",
-    )
-
-    assert _run(root) == []
-
-
-def test_the_array_method_is_not_evidence(tmp_path) -> None:
-    """`tasks.filter(t => ...)` is `Array.prototype.filter`. Reading a bare
-    group name as wiring is how this file's first version vouched for three
-    dead buttons."""
-    root = _workspace(
-        tmp_path,
-        WIRED_ELSEWHERE + "const open = tasks.filter(t => !t.done);",
-    )
-
-    assert len(_run(root)) == 1
+@pytest.mark.parametrize("script, page", [
+    # `tasks.filter(t => ...)` is `Array.prototype.filter`. Reading a bare group name as wiring is how this
+    # file's first version vouched for three dead buttons.
+    pytest.param(WIRED_ELSEWHERE + "const open = tasks.filter(t => !t.done);", PAGE,
+                 id="the-array-method-is-not-evidence"),
+    pytest.param(WIRED_ELSEWHERE, PAGE.replace('type="radio"', 'type="checkbox"'), id="a-checkbox-group"),
+    pytest.param(WIRED_ELSEWHERE, PAGE.replace('<input type="radio" name="filter" value="all" checked>',
+                                               '<input name="filter" value="all" type="radio" checked>'),
+                 id="attribute-order"),
+])
+def test_a_group_no_script_reads_is_still_reported(tmp_path, script, page) -> None:
+    assert len(_run(_workspace(tmp_path, script, page))) == 1
 
 
 def test_a_single_control_is_not_a_group(tmp_path) -> None:
@@ -114,23 +96,6 @@ def test_a_single_control_is_not_a_group(tmp_path) -> None:
     root = _workspace(tmp_path, WIRED_ELSEWHERE, page)
 
     assert _run(root) == []
-
-
-def test_a_checkbox_group_counts_too(tmp_path) -> None:
-    page = PAGE.replace('type="radio"', 'type="checkbox"')
-    root = _workspace(tmp_path, WIRED_ELSEWHERE, page)
-
-    assert len(_run(root)) == 1
-
-
-def test_the_attribute_order_does_not_matter(tmp_path) -> None:
-    page = PAGE.replace(
-        '<input type="radio" name="filter" value="all" checked>',
-        '<input name="filter" value="all" type="radio" checked>',
-    )
-    root = _workspace(tmp_path, WIRED_ELSEWHERE, page)
-
-    assert len(_run(root)) == 1
 
 
 def test_a_page_nothing_touches_at_all_is_left_to_the_other_check(tmp_path) -> None:

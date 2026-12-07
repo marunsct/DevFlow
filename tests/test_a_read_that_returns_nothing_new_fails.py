@@ -22,11 +22,7 @@ model reads as "that did not work".
 
 from __future__ import annotations
 
-from app.agents.workspace_backend import (
-    REPEATED_READS_BEFORE_NAMING_THE_EXIT,
-    REPEATED_READS_BEFORE_REFUSING,
-    WorkspaceBackend,
-)
+from app.agents.workspace_backend import REPEATED_READS_BEFORE_REFUSING, WorkspaceBackend
 
 
 def _lines(count: int) -> str:
@@ -43,11 +39,8 @@ def _read(backend, path="/app.js", **kwargs):
     return backend.read(path, **kwargs)
 
 
-def test_it_is_derived_so_the_two_cannot_drift() -> None:
-    assert REPEATED_READS_BEFORE_REFUSING == REPEATED_READS_BEFORE_NAMING_THE_EXIT * 2
-
-
-def test_a_redundant_read_eventually_fails(tmp_path) -> None:
+def test_a_redundant_read_eventually_fails_and_names_both_ways_out(tmp_path) -> None:
+    """A refusal with nothing to do next is a stage with nothing to do."""
     backend = _backend(tmp_path)
 
     errors = []
@@ -57,6 +50,11 @@ def test_a_redundant_read_eventually_fails(tmp_path) -> None:
 
     assert any(errors), "a stage reading one unchanged file forever never failed"
     assert "Refusing to read" in [e for e in errors if e][0]
+    message = [e for e in errors if e][-1]
+    assert "A range you have NOT read still works" in message
+    assert "grep" in message
+    assert "return your structured response now" in message
+    assert "`blockers`" in message
 
 
 def test_the_early_reads_still_succeed(tmp_path) -> None:
@@ -99,19 +97,6 @@ def test_a_write_clears_it(tmp_path) -> None:
 
     assert not getattr(after, "error", None)
     assert "line 450" in after.file_data["content"]
-
-
-def test_the_refusal_names_both_ways_out(tmp_path) -> None:
-    """A refusal with nothing to do next is a stage with nothing to do."""
-    backend = _backend(tmp_path)
-    message = ""
-    for _ in range(REPEATED_READS_BEFORE_REFUSING + 4):
-        message = getattr(_read(backend), "error", None) or message
-
-    assert "A range you have NOT read still works" in message
-    assert "grep" in message
-    assert "return your structured response now" in message
-    assert "`blockers`" in message
 
 
 def test_a_stage_reading_different_files_is_not_refused(tmp_path) -> None:

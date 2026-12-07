@@ -99,24 +99,15 @@ def test_a_stage_call_is_held_to_its_cap_less_the_room_its_answer_needs(budget_o
     assert extra["reasoning_budget_message"] == ENOUGH
 
 
-def test_a_hosted_api_is_sent_no_budget(budget_on):
-    client = _client(HOSTED)
-    _diagnosed(client)
-
-    assert "reasoning_budget_tokens" not in (_payload(client).get("extra_body") or {})
-
-
-def test_with_the_switch_off_no_budget_is_sent(monkeypatch):
-    monkeypatch.setenv("REASONING_BUDGET", "off")
-    client = _client()
-    _diagnosed(client)
-
-    assert "reasoning_budget_tokens" not in (_payload(client).get("extra_body") or {})
-
-
-def test_a_server_that_does_not_enforce_a_budget_is_sent_none(budget_on):
-    client = _client()
-    _diagnosed(client, budget=False)
+@pytest.mark.parametrize("switch, base, enforces", [
+    pytest.param("on", HOSTED, True, id="a-hosted-api"),
+    pytest.param("off", SELF_HOSTED, True, id="the-switch-off"),
+    pytest.param("on", SELF_HOSTED, False, id="a-server-that-does-not-enforce-a-budget"),
+])
+def test_no_budget_is_sent(monkeypatch, switch, base, enforces):
+    monkeypatch.setenv("REASONING_BUDGET", switch)
+    client = _client(base)
+    _diagnosed(client, budget=enforces)
 
     assert "reasoning_budget_tokens" not in (_payload(client).get("extra_body") or {})
 

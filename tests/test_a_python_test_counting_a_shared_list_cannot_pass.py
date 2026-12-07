@@ -70,20 +70,18 @@ def test_fewer_than_expected_is_the_product_s_to_answer(tmp_path):
     assert suite.python_tests_that_count_a_list_other_tests_write_to(_suite(tmp_path, SUITE), _ran(fewer, passed)) == []
 
 
-@pytest.mark.parametrize("change", [
-    ("assert len(notes) == 2", "assert len(notes) >= 2"),
-    ("    _create_note(base_url, \"First\", \"Body one\")\n",
-     "    before = len(httpx.get(f\"{base_url}/notes\").json())\n    _create_note(base_url, \"First\", \"Body one\")\n"),
-    ("def test_ac1_create_note(base_url):\n    data = _create_note(base_url, \"Test note\", \"Content here\")\n",
-     "def test_ac1_create_note(base_url):\n    data = {\"title\": \"Test note\"}\n"),
-])
-def test_a_fair_count_is_left_alone(tmp_path, change):
-    text = SUITE.replace(*change)
-    found = suite.python_tests_that_count_a_list_other_tests_write_to(_suite(tmp_path, text))
-    if "before" in change[1]:
-        assert found  # Still an exact count of the whole list; only `len(before) + n` is fair.
-    else:
-        assert found == []
+@pytest.mark.parametrize("change, named", [
+    (("assert len(notes) == 2", "assert len(notes) >= 2"), False),
+    # A count read first but still compared with an exact number: only `len(before) + n` is fair.
+    (("    _create_note(base_url, \"First\", \"Body one\")\n",
+      "    before = len(httpx.get(f\"{base_url}/notes\").json())\n    _create_note(base_url, \"First\", \"Body one\")\n"),
+     True),
+    (("def test_ac1_create_note(base_url):\n    data = _create_note(base_url, \"Test note\", \"Content here\")\n",
+      "def test_ac1_create_note(base_url):\n    data = {\"title\": \"Test note\"}\n"), False),
+], ids=["at-least", "read-first-but-exact", "nothing-else-writes"])
+def test_only_a_fair_count_is_left_alone(tmp_path, change, named):
+    found = suite.python_tests_that_count_a_list_other_tests_write_to(_suite(tmp_path, SUITE.replace(*change)))
+    assert bool(found) is named
 
 
 def test_a_suite_whose_fixture_resets_the_store_is_left_alone(tmp_path):

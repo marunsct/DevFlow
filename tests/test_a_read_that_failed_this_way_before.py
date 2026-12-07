@@ -49,7 +49,7 @@ def test_the_first_failure_says_nothing_extra():
     assert _note(backend, "/task-manager/app.js", "not found") == ""
 
 
-def test_the_second_identical_failure_says_so():
+def test_the_second_identical_failure_says_so_and_what_to_do_instead():
     backend = _NoticingRepeats()
     _note(backend, "/task-manager/app.js", "not found")
 
@@ -57,29 +57,18 @@ def test_the_second_identical_failure_says_so():
 
     assert "failed the same way" in note
     assert "will fail again" in note
-
-
-def test_it_says_what_to_do_instead():
-    backend = _NoticingRepeats()
-    _note(backend, "/task-manager/app.js", "not found")
-
-    note = _note(backend, "/task-manager/app.js", "not found")
-
     assert "Create it, or carry on without it" in note
 
 
-def test_a_different_failure_at_the_same_path_is_new_information():
+@pytest.mark.parametrize("path, error", [
+    pytest.param("/task-manager/app.js", "permission denied", id="a-different-failure-at-the-same-path"),
+    pytest.param("/task-manager/style.css", "not found", id="a-different-path"),
+])
+def test_a_different_failure_or_path_is_new_information(path, error):
     backend = _NoticingRepeats()
     _note(backend, "/task-manager/app.js", "not found")
 
-    assert _note(backend, "/task-manager/app.js", "permission denied") == ""
-
-
-def test_a_different_path_is_counted_on_its_own():
-    backend = _NoticingRepeats()
-    _note(backend, "/task-manager/app.js", "not found")
-
-    assert _note(backend, "/task-manager/style.css", "not found") == ""
+    assert _note(backend, path, error) == ""
 
 
 def test_the_count_survives_a_rebuilt_backend(in_a_stage):

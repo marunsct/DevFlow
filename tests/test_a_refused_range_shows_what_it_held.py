@@ -43,20 +43,12 @@ def _refusal(workspace, **extra) -> str:
     return str(caught.value)
 
 
-def test_the_refusal_quotes_the_lines_it_would_have_removed(workspace) -> None:
+def test_the_refusal_quotes_the_lines_it_would_have_removed_and_writes_nothing(workspace) -> None:
     message = _refusal(workspace)
 
     assert "would have replaced, 1-4" in message
     assert "export function filterTasks(tasks, status) {" in message
-
-
-def test_it_names_the_way_to_pin_the_range(workspace) -> None:
-    assert "`expect_start` and `expect_end`" in _refusal(workspace)
-
-
-def test_nothing_was_written(workspace) -> None:
-    _refusal(workspace)
-
+    assert "`expect_start` and `expect_end`" in message, "it names the way to pin the range"
     assert (workspace / "app.js").read_text(encoding="utf-8") == APP
 
 

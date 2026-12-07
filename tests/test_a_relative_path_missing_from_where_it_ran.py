@@ -30,79 +30,62 @@ def workspace(tmp_path: Path) -> Path:
     return tmp_path
 
 
-class TestTheMeasuredCase:
-    def test_it_names_where_it_ran_and_where_the_file_is(self, workspace):
-        message = note({"stderr": NODE_ENOENT, "returncode": "1"}, workspace, None)
+def test_the_measured_case_names_where_it_ran_and_where_the_file_is(workspace):
+    message = note({"stderr": NODE_ENOENT, "returncode": "1"}, workspace, None)
 
-        assert "the workspace root" in message
-        assert "It is at 'todo-list/style.css'" in message
-        assert "Run with working_directory 'todo-list'" in message
-
-    def test_it_explains_what_a_relative_path_resolves_from(self, workspace):
-        message = note({"stderr": NODE_ENOENT}, workspace, None)
-
-        assert "resolves from the working directory, not from the file that names it" in message
-
-    def test_a_script_named_from_the_wrong_place(self, workspace):
-        stderr = "Error: Cannot find module 'validate.mjs'\n    at Module._resolveFilename\n"
-
-        message = note({"stderr": stderr}, workspace, None)
-
-        assert "It is at 'todo-list/validate.mjs'" in message
-
-    def test_a_path_doubled_by_the_working_directory(self, workspace):
-        stderr = "Error: ENOENT: no such file or directory, open 'todo-list/style.css'\n"
-
-        message = note({"stderr": stderr}, workspace, "todo-list")
-
-        assert "'todo-list'" in message
-        assert "It is at 'todo-list/style.css'" in message
-        assert "Run with no working_directory" in message
+    assert "the workspace root" in message
+    assert "It is at 'todo-list/style.css'" in message
+    assert "Run with working_directory 'todo-list'" in message
+    assert "resolves from the working directory, not from the file that names it" in message
 
 
-class TestOtherRuntimes:
-    def test_python(self, workspace):
-        stderr = "FileNotFoundError: [Errno 2] No such file or directory: 'style.css'\n"
+def test_a_path_doubled_by_the_working_directory(workspace):
+    stderr = "Error: ENOENT: no such file or directory, open 'todo-list/style.css'\n"
 
-        assert "It is at 'todo-list/style.css'" in note({"stderr": stderr}, workspace, None)
+    message = note({"stderr": stderr}, workspace, "todo-list")
 
-    def test_the_shell(self, workspace):
-        stderr = "cat: style.css: No such file or directory\n"
-
-        assert "It is at 'todo-list/style.css'" in note({"stderr": stderr}, workspace, None)
+    assert "'todo-list'" in message
+    assert "It is at 'todo-list/style.css'" in message
+    assert "Run with no working_directory" in message
 
 
-class TestItStaysQuiet:
-    def test_a_file_that_is_where_it_was_looked_for(self, workspace):
-        """Then something else is wrong, and this would mislead."""
-        assert note({"stderr": NODE_ENOENT}, workspace, "todo-list") == ""
+@pytest.mark.parametrize("stderr, where", [
+    pytest.param("Error: Cannot find module 'validate.mjs'\n    at Module._resolveFilename\n", "todo-list/validate.mjs",
+                 id="a-script-named-from-the-wrong-place"),
+    pytest.param("FileNotFoundError: [Errno 2] No such file or directory: 'style.css'\n", "todo-list/style.css",
+                 id="python"),
+    pytest.param("cat: style.css: No such file or directory\n", "todo-list/style.css", id="the-shell"),
+])
+def test_each_runtime_s_missing_file_is_placed(workspace, stderr, where):
+    assert f"It is at '{where}'" in note({"stderr": stderr}, workspace, None)
 
-    def test_a_file_that_exists_nowhere(self, workspace):
-        stderr = "Error: ENOENT: no such file or directory, open './missing.css'\n"
 
-        assert note({"stderr": stderr}, workspace, None) == ""
+@pytest.mark.parametrize("stderr, here", [
+    # Then something else is wrong, and this would mislead.
+    pytest.param(NODE_ENOENT, "todo-list", id="a-file-that-is-where-it-was-looked-for"),
+    pytest.param("Error: ENOENT: no such file or directory, open './missing.css'\n", None,
+                 id="a-file-that-exists-nowhere"),
+    pytest.param("Error: Cannot find module 'express'\n", None, id="a-package-is-not-a-path"),
+    pytest.param("", None, id="nothing-printed"),
+])
+def test_it_stays_quiet(workspace, stderr, here):
+    assert note({"stdout": "", "stderr": stderr}, workspace, here) == ""
 
-    def test_two_candidates(self, workspace):
-        (workspace / "other").mkdir()
-        (workspace / "other" / "style.css").write_text("x\n")
 
-        assert note({"stderr": NODE_ENOENT}, workspace, None) == ""
+def test_it_stays_quiet_on_two_candidates(workspace):
+    (workspace / "other").mkdir()
+    (workspace / "other" / "style.css").write_text("x\n")
 
-    def test_a_package_is_not_a_path(self, workspace):
-        stderr = "Error: Cannot find module 'express'\n"
+    assert note({"stderr": NODE_ENOENT}, workspace, None) == ""
 
-        assert note({"stderr": stderr}, workspace, None) == ""
 
-    def test_nothing_printed(self, workspace):
-        assert note({"stdout": "", "stderr": ""}, workspace, None) == ""
+def test_a_dependency_directory_is_not_offered(workspace):
+    hidden = workspace / "todo-list" / "node_modules" / "pkg"
+    hidden.mkdir(parents=True)
+    (hidden / "theme.css").write_text("x\n")
+    stderr = "Error: ENOENT: no such file or directory, open 'theme.css'\n"
 
-    def test_a_dependency_directory_is_not_offered(self, workspace):
-        hidden = workspace / "todo-list" / "node_modules" / "pkg"
-        hidden.mkdir(parents=True)
-        (hidden / "theme.css").write_text("x\n")
-        stderr = "Error: ENOENT: no such file or directory, open 'theme.css'\n"
-
-        assert note({"stderr": stderr}, workspace, None) == ""
+    assert note({"stderr": stderr}, workspace, None) == ""
 
 
 def test_it_is_attached_to_a_command_s_result(workspace, monkeypatch):

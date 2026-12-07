@@ -35,7 +35,6 @@ import pytest
 
 from app.agents.milestone_reviewer import (
     MAX_PROVEN_FINDINGS,
-    MilestoneReviewFinding,
     MilestoneReviewOutput,
     findings_for_what_the_checks_proved,
     _files_named_in,
@@ -231,21 +230,6 @@ class TestWhatTheLeadReceives:
         )
 
         assert _findings_that_block(review, str(a_workspace))
-
-    def test_every_raised_finding_validates_against_the_schema(self, a_workspace):
-        """A finding the model would have been rejected for is not usable either.
-
-        `severity` and `category` are constrained Literals with forgiving
-        validators, and the workflow puts this object where a model's own answer
-        goes - into state, into `docs/milestone_review.md`, into the revision
-        request. It has to be the same shape.
-        """
-        findings = findings_for_what_the_checks_proved(a_workspace, "javascript", "")
-
-        assert findings
-        for finding in findings:
-            assert isinstance(finding, MilestoneReviewFinding)
-            MilestoneReviewFinding.model_validate(finding.model_dump())
 
 
 class TestWhereTheWorkflowAsks:

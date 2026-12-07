@@ -89,36 +89,20 @@ def test_a_deferred_criterion_is_a_named_gap(tmp_path, monkeypatch) -> None:
     assert "Ships with scope cuts" in rationale and "AC-2" in rationale
 
 
-def test_problems_the_suite_was_locked_with_are_gaps(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("state_extra, said", [
+    pytest.param({"acceptance_open_problems": ["`[AC-1] adds` asserts an order nothing stated"]},
+                 "locked with this still open", id="problems-the-suite-was-locked-with"),
+    pytest.param({"work_order_problems": ["the second sprint names no criterion"]}, "noted against it",
+                 id="a-plan-dispatched-with-problems-noted"),
+    pytest.param({"scaffold_result": {"ok": False, "pack": None, "problem": "the smoke test did not pass"}},
+                 "setup was never proven", id="an-unproven-setup"),
+])
+def test_what_the_run_knew_was_open_is_a_gap(tmp_path, monkeypatch, state_extra, said) -> None:
     _locked_suite(tmp_path)
 
-    update = _release(
-        tmp_path, monkeypatch,
-        {"acceptance_open_problems": ["`[AC-1] adds` asserts an order nothing stated"]},
-    )
+    update = _release(tmp_path, monkeypatch, state_extra)
 
-    assert any("locked with this still open" in gap for gap in update["completion_gaps"])
-
-
-def test_a_plan_dispatched_with_problems_noted_is_a_gap(tmp_path, monkeypatch) -> None:
-    _locked_suite(tmp_path)
-
-    update = _release(
-        tmp_path, monkeypatch, {"work_order_problems": ["the second sprint names no criterion"]}
-    )
-
-    assert any("noted against it" in gap for gap in update["completion_gaps"])
-
-
-def test_an_unproven_setup_is_a_gap(tmp_path, monkeypatch) -> None:
-    _locked_suite(tmp_path)
-
-    update = _release(
-        tmp_path, monkeypatch,
-        {"scaffold_result": {"ok": False, "pack": None, "problem": "the smoke test did not pass"}},
-    )
-
-    assert any("setup was never proven" in gap for gap in update["completion_gaps"])
+    assert any(said in gap for gap in update["completion_gaps"])
 
 
 def test_a_release_without_a_locked_suite_is_a_gap(tmp_path, monkeypatch) -> None:
@@ -134,7 +118,6 @@ def test_the_gap_wording_names_no_product_word(tmp_path, monkeypatch) -> None:
     """The gaps reach the run record, the delivery panel and the decision log."""
     _locked_suite(tmp_path)
     suite.defer(tmp_path, {"AC-2": "no automated check can prove it"})
-    banned = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
 
     update = _release(
         tmp_path, monkeypatch,
@@ -145,9 +128,9 @@ def test_the_gap_wording_names_no_product_word(tmp_path, monkeypatch) -> None:
         },
     )
 
-    for gap in update["completion_gaps"]:
-        for word in banned:
-            assert not re.search(rf"\b{re.escape(word)}\b", gap, re.IGNORECASE), word
+    banned = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
+    assert not [gap for gap in update["completion_gaps"] if banned.search(gap)]
+
 
 def test_the_release_evidence_page_carries_the_gaps(tmp_path, monkeypatch) -> None:
     _locked_suite(tmp_path)

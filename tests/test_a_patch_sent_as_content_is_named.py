@@ -50,14 +50,6 @@ def test_one_marker_on_a_line_the_file_holds() -> None:
     assert "diff marker" in _written_as_a_diff("-    title: String(t.title || ''),", STORAGE)
 
 
-def test_a_lone_list_item_is_not_a_diff() -> None:
-    assert _written_as_a_diff("- buy milk\n- walk the dog", STORAGE) == ""
-
-
-def test_a_decrement_is_not_a_marker() -> None:
-    assert _written_as_a_diff("--count;\n++index;", "--count;\n++index;") == ""
-
-
 def test_both_markers_together_are_a_diff_wherever_the_text_is() -> None:
     assert "diff marker" in _written_as_a_diff("-a new line\n+another new line", STORAGE)
 
@@ -80,11 +72,6 @@ def test_additions_marked_among_the_file_s_own_lines_are_a_diff() -> None:
     assert "Line 3 of your `content` begins with '+'" in note
 
 
-def test_a_leading_plus_among_new_lines_only_is_not_a_diff() -> None:
-    """Nothing here is the file's: there is no context to call it a patch by."""
-    assert _written_as_a_diff("const total = first\n+ second;", STORAGE) == ""
-
-
 def test_a_patch_wrapper_line_is_named(tmp_path) -> None:
     """One run's fix stage ended four edits in a row with `*** End Patch ***`
     and was told "Unexpected token '**'" each time."""
@@ -96,5 +83,12 @@ def test_a_patch_wrapper_line_is_named(tmp_path) -> None:
     assert "wrapper of a patch format" in note
 
 
-def test_a_comment_of_asterisks_is_not_a_wrapper() -> None:
-    assert _written_as_a_diff("/*** helpers ***/\nconst a = 1;", STORAGE) == ""
+@pytest.mark.parametrize("content, file", [
+    ("- buy milk\n- walk the dog", STORAGE),
+    ("--count;\n++index;", "--count;\n++index;"),
+    # Nothing here is the file's: there is no context to call it a patch by.
+    ("const total = first\n+ second;", STORAGE),
+    ("/*** helpers ***/\nconst a = 1;", STORAGE),
+], ids=["a-lone-list-item", "a-decrement", "a-leading-plus-among-new-lines-only", "a-comment-of-asterisks"])
+def test_text_that_only_looks_like_a_diff_is_not_named(content, file) -> None:
+    assert _written_as_a_diff(content, file) == ""

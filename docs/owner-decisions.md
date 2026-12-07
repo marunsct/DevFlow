@@ -148,3 +148,10 @@ Owner, 12-04 ~11:30 JST, "go with the recommendations" (`reports/reviews/2026-12
 ## 2026-12-07 - qwen4 is the new baseline
 
 Owner: "use qwen4 as the new baseline". The endpoint (:4001/olla) serves `qwen4-35b-a3b`; learning and RC runs pin `PIN_MODEL_NAME=qwen4-35b-a3b` from now on. Earlier qwen3.6 results stay as history; the rc-rc9 count restarts on qwen4 (a run on another model does not count). The new model gets its diagnosis before it is trusted for tuning.
+
+## 2026-12-07 - fixer review: items 1-3 go ahead
+
+Owner: "go ahead with items 1-3" (reports/research/2026-12-07-fixer-internal-review.md, section 5).
+1. `FIX_ORDER_CRITERIA_FIRST` is on by default (compose and its declaration); deployed at the next run boundary, with the item-2 tooling.
+2. The fixer is made measurable (per-visit KPI key, effects lines, firing signals for `SURRENDER_TO_REWRITE` and `KEPT_FIX_CANDIDATES`); tooling only, no fixer behaviour changes.
+3. `THIRD_ATTEMPT_NEEDS_SOMETHING_NEW` arm: the next four qwen4 small-family runs start two with `SWITCHES_ON="THIRD_ATTEMPT_NEEDS_SOMETHING_NEW"` and two without (per-run switch, no deploy); judged on fix minutes and false-alarm verdicts, not fix yield. The verdict change, the spec-contradiction step, the Node/page edge-probe runner and the vitest setup-proof fix stay open for the owner.

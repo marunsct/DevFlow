@@ -170,9 +170,18 @@ def band(verdict: str) -> Band:
     return next((b for b in ENVELOPE if b.verdict == verdict), ENVELOPE[-1])
 
 
-def budget_minutes(verdict: str) -> int:
-    """The whole run's budget of active minutes for a fit."""
-    return band(verdict).budget_minutes
+#: A red brief's whole-run budget grows with its plan: this many active minutes for each sprint the plan makes, never
+#: below the band's budget (owner 2026-12-07: the limit scales with the product's size). The band's 480 is four sprints
+#: of 120, the medium brief's plan; a six-sprint plan has 720. Green and amber are measured and keep their budgets.
+RED_MINUTES_PER_SPRINT = 120
+
+
+def budget_minutes(verdict: str, sprints: int = 0) -> int:
+    """The whole run's budget of active minutes for a fit, scaled by the sprints of a red brief's plan."""
+    floor = band(verdict).budget_minutes
+    if verdict == RED:
+        return max(floor, RED_MINUTES_PER_SPRINT * max(int(sprints or 0), 0))
+    return floor
 
 
 def _asks_for_accounts(text: str) -> bool:
@@ -260,7 +269,7 @@ def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
         verdict = AMBER
     else:
         verdict = GREEN
-    budget = budget_minutes(verdict)
+    budget = budget_minutes(verdict, sprints=int(measures.get("sprints") or 0))
     return {
         "verdict": verdict,
         "reasons": red_reasons + signs,

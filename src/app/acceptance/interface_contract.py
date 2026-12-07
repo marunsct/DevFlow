@@ -173,6 +173,21 @@ MOST_CHECKS = 40
 _A_TEMPLATE = re.compile(r"\{[^}]*\}|/:[A-Za-z_]")
 
 
+#: A route parameter in angle brackets, bare or with a converter before its name: `<id>`, `<int:expense_id>`,
+#: `<path:name>`.
+_A_BRACKETED_PARAMETER = re.compile(r"<(?:[A-Za-z_]\w*(?:\([^<>()]*\))?:)?([A-Za-z_]\w*)>")
+
+
+def _in_braces(path: str) -> str:
+    """`path` with each parameter written in angle brackets read as the `{name}` every probe fills.
+
+    Measured on one run: `AC-05 DELETE /expenses/<int:expense_id> -> 204` was sent at release as written, to a path
+    no record has, and the 404 a working product gave failed the line, on a product that passed every hidden test:
+    no probe read `<int:expense_id>` as a parameter, so no record was made first.
+    """
+    return _A_BRACKETED_PARAMETER.sub(r"{\1}", path) if "<" in path else path
+
+
 #: What a route's parameter is probed with: a record no product has, which a product that keeps its contract answers
 #: with the 4xx the line allows. Measured on several runs: every `/notes/:id` line went unchecked at release.
 A_RECORD_THAT_DOES_NOT_EXIST = "999999999"
@@ -349,7 +364,8 @@ def _a_made_record_test(title: str, check: "Check") -> str:
         f"  test.skip(id === undefined, {_js(MADE_NO_RECORD)});\n"
         f"  const answer = await request.fetch({_js(before)} + encodeURIComponent(id) + {_js(after)}, "
         f"{{ method: {_js(check.method)}{sent}, failOnStatusCode: false }});\n"
-        f"  expect({_js(list(_allowed(check)))}).toContain(answer.status());\n"
+        + _WHAT_IT_SAID_JS
+        + f"  expect({_js(list(_allowed(check)))}, said).toContain(answer.status());\n"
         "});\n"
     )
 
@@ -682,19 +698,19 @@ def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
             continue
         if match := _HTTP.match(line):
             statuses = tuple(int(code) for code in re.findall(r"\d{3}", match[4]))
-            checks.append(Check(match[1], "http", line, method=match[2], path=match[3], status=statuses[0],
+            checks.append(Check(match[1], "http", line, method=match[2], path=_in_braces(match[3]), status=statuses[0],
                                 statuses=statuses))
         elif match := _HTTP_WITHOUT_ITS_CRITERION.match(line):
             # Measured on the held-out family: `GET /health -> 200`, with no criterion before it, was set aside as
             # following no form and never probed. Checked all the same; it charges no criterion.
             statuses = tuple(int(code) for code in re.findall(r"\d{3}", match[4]))
             for method in dict.fromkeys(m.strip() for m in match[1].split("/")):
-                checks.append(Check("", "http", line, method=method, path=match[2], status=statuses[0],
+                checks.append(Check("", "http", line, method=method, path=_in_braces(match[2]), status=statuses[0],
                                     statuses=statuses, note=match[3].strip()))
         elif match := _HTTP_SEVERAL.match(line):
             statuses = tuple(int(code) for code in re.findall(r"\d{3}", match[5]))
             for method in dict.fromkeys(m.strip() for m in match[2].split("/")):
-                checks.append(Check(match[1], "http", line, method=method, path=match[3], status=statuses[0],
+                checks.append(Check(match[1], "http", line, method=method, path=_in_braces(match[3]), status=statuses[0],
                                     statuses=statuses, note=match[4].strip()))
         elif match := _PAGE.match(line):
             # The element for its role (`field`, `textarea`); a word that is no role is kept as written, and the
@@ -2483,6 +2499,40 @@ def _received(test: Any) -> int:
     return int(received.group(1)) if received else 0
 
 
+#: The most a gap for one contract line the product failed carries: its test, what was asked, what came back.
+MOST_A_CONTRACT_GAP_SAYS = 600
+#: The most of the product's answer such a gap quotes.
+_MOST_OF_THE_ANSWER = 200
+
+
+def what_it_asked_and_got(test: Any, web: list[Check]) -> str:
+    """What the probe asked for a failed contract line and what the product answered, for the line's gap; "" when the
+    test names no check.
+
+    Measured on one run: the gap was `test_contract[[AC-05] contract 3: AC-05 DELETE /expenses/<int:expense_id> ->
+    204]` and nothing more, so a reader could not tell the request sent (the placeholder as written) from the 404 the
+    product gave it, nor tell a broken product from a probe that asked the wrong thing.
+    """
+    check = _the_check_of(test, web)
+    if check is None or check.kind != "http":
+        return ""
+    asked = f"{check.method} {check.path}"
+    if check.made_through:
+        asked += f" on a record made through POST {check.made_through}"
+    elif check.bodies:
+        asked += " with the specification's example body"
+    message = str(getattr(test, "message", "") or "")
+    received = _RECEIVED.search(message)
+    if received:
+        answered = f"answered {received.group(1)}"
+    else:
+        first = next((line.strip() for line in message.splitlines() if line.strip()), "")
+        answered = f"failed: {first[:_MOST_OF_THE_ANSWER]}" if first else "failed"
+    said = _IT_SAID.search(message)
+    quoted = f" {IT_SAID}{' '.join(said.group(1).split())[:_MOST_OF_THE_ANSWER]}" if said else ""
+    return f" - asked `{asked}`, {answered}, where the line allows {'/'.join(map(str, _allowed(check)))}.{quoted}"
+
+
 def _refused_another_way(check: Check, test: Any) -> bool:
     """Whether a bad-input line (every status it allows is 400 or 422) was answered with another such refusal."""
     allowed = set(check.statuses or (check.status,))
@@ -2712,7 +2762,8 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
             (
                 f"At release the product does not keep its interface contract: {t.name}"
                 + (" - at a bare visit; the control may be shown only to a signed-in user" if " page /" in t.name else "")
-            )[:400]
+                + what_it_asked_and_got(t, web)
+            )[:MOST_A_CONTRACT_GAP_SAYS]
             for t in failed[:10]
         ]
     gaps += [f"At release the product does not keep its interface contract: {failure}"[:400] for failure in failures[:10]]

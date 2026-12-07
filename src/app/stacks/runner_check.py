@@ -125,20 +125,46 @@ def _a_name_matching(pattern: str) -> str:
     return name if fnmatch.fnmatch(name, re.sub(r"\{([^,}]*)(?:,[^}]*)?\}", r"\1", PurePosixPath(pattern).name)) else ""
 
 
-def _words(project_root: Path, argv: Sequence[str], test_dir: str) -> str:
-    """What names the runner: the smoke tests beside the check, the command, and the project's scripts."""
-    parts = [" ".join(argv)]
-    folder = project_root / test_dir
-    if folder.is_dir():
-        for path in sorted(folder.glob("*"))[:6]:
-            if path.is_file() and path.suffix in _JS_SUFFIXES:
-                parts.append(path.read_text(encoding="utf-8", errors="replace")[:2000])
+#: A package manager running one of the manifest's scripts: `npm run test:e2e`, `npm test`, `yarn e2e`, `pnpm run unit`.
+_PACKAGE_MANAGERS = frozenset({"npm", "yarn", "pnpm"})
+
+
+def _the_scripts(project_root: Path) -> dict[str, str]:
     try:
         scripts = json.loads((project_root / "package.json").read_text(encoding="utf-8")).get("scripts") or {}
-        parts.extend(str(value) for value in scripts.values())
     except (OSError, ValueError, AttributeError):
-        pass
-    return "\n".join(parts)
+        return {}
+    return {str(name): str(value) for name, value in scripts.items()} if isinstance(scripts, dict) else {}
+
+
+def _the_script_it_runs(scripts: dict[str, str], argv: Sequence[str]) -> str:
+    """The manifest script a package manager's command runs; "" for a command that runs none."""
+    if not argv or PurePosixPath(str(argv[0])).name not in _PACKAGE_MANAGERS:
+        return ""
+    words = [str(word) for word in argv[1:] if not str(word).startswith("-")]
+    if words and words[0] in {"run", "run-script"}:
+        words = words[1:]
+    return scripts.get(words[0], "") if words else ""
+
+
+def _words(project_root: Path, argv: Sequence[str], test_dir: str) -> list[str]:
+    """What names the runner, most telling first: the command with the script it runs, the smoke tests beside the
+    check, then the project's other scripts.
+
+    Measured on a full-stack setup: unit tests on one runner (`"test": "vitest run"`), acceptance tests on another
+    (`"test:e2e"`, run by `npm run test:e2e`). Read as one text, the unit script named the first runner of the table, so
+    the acceptance runner was handed a file importing the other runner's API, crashed on it ("failed to find the current
+    suite"), and the setup was reported never proven though its runner reports failures.
+    """
+    scripts = _the_scripts(project_root)
+    sources = [" ".join(argv) + "\n" + _the_script_it_runs(scripts, argv)]
+    folder = project_root / test_dir
+    if folder.is_dir():
+        sources.append("\n".join(path.read_text(encoding="utf-8", errors="replace")[:2000]
+                                 for path in sorted(folder.glob("*"))[:6]
+                                 if path.is_file() and path.suffix in _JS_SUFFIXES and STEM not in path.name))
+    sources.append("\n".join(scripts.values()))
+    return sources
 
 
 def _esm(project_root: Path, name: str) -> bool:
@@ -167,12 +193,13 @@ def failure_tests(project_root: str | Path, argv: Sequence[str], test_dir: str, 
         words = " ".join(argv) + " " + name
         return {relative: _RUBY_SPEC if ("rspec" in words or name.endswith("_spec.rb")) else _RUBY_MINITEST}
     if suffix in _JS_SUFFIXES:
-        words = _words(root, argv, test_dir)
         imports, call, assertion = _JS_GLOBALS
-        for _name, signs, its_imports, its_call, its_assertion in _JS_RUNNERS:
-            if any(re.search(sign, words) for sign in signs):
-                imports, call, assertion = its_imports, its_call, its_assertion
-                break
+        # The first source that names a runner decides; within it, the table's order.
+        found = next((runner for words in _words(root, argv, test_dir) for runner in _JS_RUNNERS
+                      if any(re.search(sign, words) for sign in runner[1])), None)
+        if found is not None:
+            _name, _signs, its_imports, call, assertion = found
+            imports = its_imports
         declare = imports[0] if _esm(root, name) else imports[1]
         header = "// Written by the harness to check that the runner reports a failing test; removed straight after.\n"
         return {relative: header + _JS_BODY.format(declare=declare, test=call, assertion=assertion)}

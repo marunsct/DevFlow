@@ -123,6 +123,53 @@ def test_the_failing_tests_are_written_in_the_language_and_runner_of_the_setup(t
     assert "fails_on_purpose" in written[file] and "raises_on_purpose" in written[file]
 
 
+#: A full-stack setup's manifest: unit tests on one runner, acceptance tests on another, each run through its script.
+_TWO_RUNNERS = {"test": "vitest run", "test:e2e": "playwright test", "test:node": "node --test e2e/"}
+
+
+@pytest.mark.parametrize(("argv", "smoke", "says"), [
+    (["npm", "run", "test:e2e"], "import { test, expect } from '@playwright/test';\n", "from '@playwright/test'"),
+    (["npm", "run", "test:e2e"], "", "from '@playwright/test'"),
+    (["npm", "run", "test:node"], "import { test } from 'node:test';\n", "from 'node:test'"),
+    (["npm", "test"], "", "from 'vitest'"),
+], ids=["acceptance script, its smoke test beside", "acceptance script alone", "node's runner", "the unit script"])
+def test_the_failing_tests_are_written_for_the_runner_the_command_s_own_script_runs(tmp_path, argv, smoke, says):
+    """Measured on a full-stack setup: `npm run test:e2e` was handed a file importing the unit runner's API, named by
+    the manifest's other script; it crashed ("failed to find the current suite") and the setup was "never proven"."""
+    (tmp_path / "package.json").write_text(json.dumps({"type": "module", "scripts": _TWO_RUNNERS}))
+    (tmp_path / "e2e").mkdir()
+    if smoke:
+        (tmp_path / "e2e" / "smoke.spec.js").write_text(smoke + "test('smoke', () => {});\n")
+
+    written = runner_check.failure_tests(tmp_path, argv, "e2e", "*.spec.js")
+
+    text = written["e2e/harness_failure_report_check.spec.js"]
+    imported = [name for name in ("'vitest'", "'@playwright/test'", "'node:test'") if name in text]
+    assert imported == [says.removeprefix("from ")], "no other runner's API is imported"
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_a_script_run_by_node_s_own_runner_is_proven_beside_a_unit_script_on_another_runner(tmp_path):
+    """The same setup run for real: the script `npm run test:node` names runs node's runner, which reports both."""
+    project = tmp_path / "p"
+    (project / "e2e").mkdir(parents=True)
+    (project / "package.json").write_text(json.dumps({"type": "module", "scripts": {
+        "test": "vitest run",
+        "test:node": "node --test --test-reporter=junit --test-reporter-destination=report.xml e2e/*.spec.js"}}))
+
+    def run(argv, category, working_directory):
+        assert list(argv) == ["npm", "run", "test:node"]
+        script = json.loads((tmp_path / working_directory / "package.json").read_text())["scripts"]["test:node"]
+        done = subprocess.run(script.split(), cwd=tmp_path / working_directory, capture_output=True, text=True,
+                              timeout=120)
+        return {"returncode": str(done.returncode), "stdout": done.stdout, "stderr": done.stderr}
+
+    checked = runner_check.reports_failures(project, ["npm", "run", "test:node"], "report.xml", "e2e", "*.spec.js",
+                                            run, "p", "acceptance")
+
+    assert checked.ok, checked.problem
+
+
 def test_a_language_with_no_failing_test_in_the_table_is_not_checked(tmp_path):
     checked = runner_check.reports_failures(tmp_path, ["go", "test", "./..."], "report.xml", ".", "*_test.go",
                                             run=lambda *a: pytest.fail("nothing is run"), project="p")

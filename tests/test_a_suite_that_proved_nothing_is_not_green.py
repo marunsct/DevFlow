@@ -31,6 +31,7 @@ BRIEF = """# Brief
 - Notes persist between page refreshes
 """
 
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 CONFIG = {"configurable": {"thread_id": "t"}}
 CTX = nodes.Context(model=None, judgement_model=None, checkpointer=None, repo_root=None)
 
@@ -74,29 +75,20 @@ def _plan(*criteria_per_sprint: list[str]) -> Any:
 
 # --- the check itself -------------------------------------------------------------
 
-def test_zero_collected_tests_is_named(tmp_path) -> None:
-    _authored(tmp_path)
+@pytest.mark.parametrize("spec, collected, named", [
+    (ALL_THREE, (), "zero tests"),
+    ("test('smoke', async () => {});\n", ("smoke",), "criterion"),
+    # A declared test the runner never collected.
+    (ALL_THREE, ("[AC-1] adds", "[AC-2] deletes"), "[AC-3] persists"),
+])
+def test_a_run_that_proved_nothing_is_named_in_words_that_name_no_product(tmp_path, spec, collected, named) -> None:
+    """The messages reach the QA stage and the release record verbatim."""
+    _authored(tmp_path, spec)
 
-    problems = suite.vacuous_green(tmp_path, _ran())
+    problems = suite.vacuous_green(tmp_path, _ran(*(junit.TestResult(name=n) for n in collected)))
 
-    assert len(problems) == 1 and "zero tests" in problems[0]
-
-
-def test_a_run_whose_tests_check_no_criterion_is_named(tmp_path) -> None:
-    _authored(tmp_path, "test('smoke', async () => {});\n")
-
-    problems = suite.vacuous_green(tmp_path, _ran(junit.TestResult(name="smoke")))
-
-    assert len(problems) == 1 and "criterion" in problems[0]
-
-
-def test_a_declared_test_the_runner_never_collected_is_named(tmp_path) -> None:
-    _authored(tmp_path)
-    result = _ran(junit.TestResult(name="[AC-1] adds"), junit.TestResult(name="[AC-2] deletes"))
-
-    problems = suite.vacuous_green(tmp_path, result)
-
-    assert len(problems) == 1 and "[AC-3] persists" in problems[0]
+    assert len(problems) == 1 and named in problems[0]
+    assert not BANNED.search(problems[0].replace(named, ""))
 
 
 def test_a_run_that_collected_every_declared_test_is_not_vacuous(tmp_path) -> None:
@@ -111,20 +103,6 @@ def test_a_suite_that_never_ran_is_the_gate_s_own_problem(tmp_path) -> None:
     _authored(tmp_path)
 
     assert suite.vacuous_green(tmp_path, suite.AcceptanceResult(ran=False)) == []
-
-
-def test_the_vacuous_green_messages_name_no_product_word(tmp_path) -> None:
-    """The messages reach the QA stage and the release record verbatim."""
-    _authored(tmp_path)
-    banned = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
-    seen = [
-        *suite.vacuous_green(tmp_path, _ran()),
-        *suite.vacuous_green(tmp_path, _ran(junit.TestResult(name="smoke"))),
-    ]
-    assert seen
-    for problem in seen:
-        for word in banned:
-            assert not re.search(rf"\b{re.escape(word)}\b", problem, re.IGNORECASE), word
 
 
 # --- the lock ------------------------------------------------------------------------

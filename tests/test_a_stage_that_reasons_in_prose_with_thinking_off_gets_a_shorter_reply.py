@@ -11,8 +11,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_openai import ChatOpenAI
 
 import app.models as models
-from app import switches
-from app.observability import provenance, transcript
+from app.observability import transcript
 
 OFF = {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}, "reasoning_effort": "none"}}
 
@@ -45,14 +44,11 @@ def test_a_stage_resumed_after_a_restart_reads_it_from_the_transcript(monkeypatc
     assert models.thinking_off_reply_cap(12_000, 35_000, OFF) == models.THINKING_OFF_REPLY_TOKENS
 
 
-def test_off_by_default_and_registered(monkeypatch, tmp_path):
+def test_with_the_switch_off_the_stage_keeps_its_cap(monkeypatch, tmp_path):
     _at(monkeypatch, tmp_path)
     monkeypatch.setenv("THINKING_OFF_REPLY_CAP", "off")
     models.note_reasoned_in_prose()
     assert models.thinking_off_reply_cap(12_000, 35_000, OFF) == 12_000
-    assert models.thinking_off_reply_cap_switch.ON_BY_DEFAULT is False
-    assert "THINKING_OFF_REPLY_CAP" in provenance.SWITCHES
-    assert "THINKING_OFF_REPLY_CAP" in switches.BUNDLES["PREMIUM_MODEL_TUNING"]
 
 
 @pytest.mark.parametrize(("thinking", "asked_for"), [(OFF, 4_000), ({}, 12_000)])

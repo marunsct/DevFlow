@@ -21,14 +21,6 @@ def _workspace(tmp_path):
     return tmp_path
 
 
-def test_under_the_project_memory_the_snapshot_is_not_given_again(tmp_path):
-    root = _workspace(tmp_path)
-    with mock.patch.dict(os.environ, {"PROJECT_MEMORY": ""}):
-        assert project_snapshot.for_a_stage(root) == ""
-    with mock.patch.dict(os.environ, {"PROJECT_MEMORY": "off"}):
-        assert "items-api/store.py" in project_snapshot.for_a_stage(root)
-
-
 def test_an_empty_project_is_still_said_to_be_empty(tmp_path):
     (tmp_path / ".project-directory").write_text("items-api")
     (tmp_path / "items-api").mkdir()
@@ -58,9 +50,7 @@ def _what_the_stage_was_sent(root) -> str:
     return "\n".join(str(message.get("content", "")) for message in request["messages"])
 
 
-def test_the_stage_runner_asks_for_what_a_stage_is_given(tmp_path):
-    """The stage runner gives a stage what `for_a_stage` says (once checked on its source): under the project
-    memory, no snapshot of files the memory already holds."""
+def test_under_the_project_memory_a_stage_is_not_given_the_snapshot_again(tmp_path):
     root = _workspace(tmp_path)
     with mock.patch.dict(os.environ, {"PROJECT_MEMORY": ""}):
         sent = _what_the_stage_was_sent(root)

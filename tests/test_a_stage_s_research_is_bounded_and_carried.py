@@ -67,40 +67,18 @@ def test_a_fresh_attempt_is_handed_what_the_last_one_looked_up():
     assert "look_up_package npm hono -> package: hono, version: 1.0.0" in note
 
 
-def test_a_lookup_the_stage_has_used_its_share_of_is_no_longer_offered(monkeypatch):
+def test_a_lookup_the_stage_has_used_its_share_of_is_no_longer_offered(tmp_path, monkeypatch):
     """Told it had had its share, a specification stage asked again eight times, a frontier turn each."""
     # STABLE_TOOLS off: this checks the bound tool list, which that fix keeps whole (it refuses a withheld call).
     monkeypatch.setenv("STABLE_TOOLS", "off")
-    from types import SimpleNamespace
-
-    from app.agents.stage_memory import remembering
-    from app.tools import research
-
-    class _Request(SimpleNamespace):
-        def override(self, **changes):
-            return _Request(**{**self.__dict__, **changes})
-
-    tools = [SimpleNamespace(name="read_docs"), SimpleNamespace(name="look_up_package"), {"name": "read_file"}]
-    middleware = research.build_research_share_middleware()
-    offered = []
-
-    with remembering("thread-share"):
-        middleware.wrap_model_call(_Request(tools=tools), lambda r: offered.append([research._named(t) for t in r.tools]))
-        for _ in range(research.MOST_DOCUMENTATION_READS):
-            assert research.over_its_share("documentation") is None
-        middleware.wrap_model_call(_Request(tools=tools), lambda r: offered.append([research._named(t) for t in r.tools]))
-
-    assert offered == [["read_docs", "look_up_package", "read_file"], ["look_up_package", "read_file"]]
-
-
-def test_every_role_agent_has_it(tmp_path, monkeypatch):
-    monkeypatch.setenv("STABLE_TOOLS", "off")
     from workflow_nodes import the_first_model_request
 
-    fresh = the_first_model_request(tmp_path, extra_tools=docs.docs_tools())
+    tools = [*docs.docs_tools(), package_registry.build_package_lookup_tool()]
+    fresh = the_first_model_request(tmp_path, extra_tools=tools)
     with stage_memory.remembering("first-request"):
         for _ in range(research.MOST_DOCUMENTATION_READS):
             research.over_its_share("documentation")
-        spent = the_first_model_request(tmp_path, extra_tools=docs.docs_tools())
+        spent = the_first_model_request(tmp_path, extra_tools=tools)
 
     assert "read_docs" in fresh.tools and "read_docs" not in spent.tools
+    assert "look_up_package" in spent.tools, "the other lookup keeps its own share"

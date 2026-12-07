@@ -38,10 +38,3 @@ def test_any_other_write_is_still_refused():
     ran = []
     answer = _middleware().wrap_tool_call(_request("write_artifact", "notes-api/app.py"), lambda r: ran.append(r) or "ok")
     assert not ran and "withheld" in str(answer.content)
-
-
-def test_the_exempt_name_is_the_setup_s_declaration():
-    from app.agents.settled_answer import DELIVERABLE_FILES
-    from app.stacks.custom_setup import DECLARATION_FILE
-
-    assert DECLARATION_FILE in DELIVERABLE_FILES

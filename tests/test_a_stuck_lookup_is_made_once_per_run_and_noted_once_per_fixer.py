@@ -86,17 +86,12 @@ def _the_fixer_and_its_resumes(root, defect) -> list[str]:
     return requests
 
 
-def test_a_fixer_resumed_after_each_gated_call_looks_its_error_up_once(tmp_path, stuck_lookups):
+def test_a_fixer_resumed_after_each_gated_call_looks_its_error_up_once_and_records_it_once(tmp_path, stuck_lookups):
     requests = _the_fixer_and_its_resumes(tmp_path, _the_stuck_defect())
 
     assert len(requests) == 1 + RESUMES
     assert len(stuck_lookups.sent) == 1, "one lookup for the run's one distinct error, not one per resume"
     assert all(ADVICE in request for request in requests), "every resume is shown the note the first lookup found"
-
-
-def test_a_fixer_resumed_after_each_gated_call_has_one_lookup_gate_record(tmp_path, stuck_lookups):
-    _the_fixer_and_its_resumes(tmp_path, _the_stuck_defect())
-
     assert [r["gate"] for r in stuck_lookups.records(lookup_notes.GATE)] == ["looked up"]
     assert len(stuck_lookups.records(lookup_notes.SHOWN)) == 1
     assert stuck_lookups.records(lookup_notes.SHOWN_AGAIN) == []
@@ -119,14 +114,7 @@ def test_the_run_s_once_only_lookup_is_kept_however_full_the_store_is(tmp_path, 
     """The run's record lives in its workspace: a worker on another machine, whose files hold none of it, still finds
     it while the store refuses every write."""
     monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-resumed")
-    workspace = tmp_path / "workspace"
-    workspace.mkdir()
-    asked: list[str] = []
-
-    def ask():
-        asked.append(QUERY)
-        return ["\n" + ADVICE, QUERY, "leads"]
-
+    workspace, asked, ask = _a_workspace_and_its_lookup(tmp_path)
     lookup_service.once_per_run("stuck lookup", workspace, QUERY, ask)
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "another-machine"))
 
@@ -136,6 +124,18 @@ def test_the_run_s_once_only_lookup_is_kept_however_full_the_store_is(tmp_path, 
 
 
 def test_a_new_run_in_the_same_workspace_looks_its_error_up_afresh(tmp_path, full_store, monkeypatch):
+    workspace, asked, ask = _a_workspace_and_its_lookup(tmp_path)
+    monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-first")
+    lookup_service.once_per_run("stuck lookup", workspace, QUERY, ask)
+    monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-second")
+
+    lookup_service.once_per_run("stuck lookup", workspace, QUERY, ask)
+
+    assert asked == [QUERY, QUERY]
+
+
+def _a_workspace_and_its_lookup(tmp_path):
+    """A workspace, and a lookup that records each time it is asked."""
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     asked: list[str] = []
@@ -144,13 +144,7 @@ def test_a_new_run_in_the_same_workspace_looks_its_error_up_afresh(tmp_path, ful
         asked.append(QUERY)
         return ["\n" + ADVICE, QUERY, "leads"]
 
-    monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-first")
-    lookup_service.once_per_run("stuck lookup", workspace, QUERY, ask)
-    monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-second")
-
-    lookup_service.once_per_run("stuck lookup", workspace, QUERY, ask)
-
-    assert asked == [QUERY, QUERY]
+    return workspace, asked, ask
 
 
 class _Sources:

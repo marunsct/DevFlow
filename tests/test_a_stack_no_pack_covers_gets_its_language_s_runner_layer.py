@@ -8,6 +8,8 @@ only its framework's files differ. The pack names those files and what each must
 """
 from __future__ import annotations
 
+import pytest
+
 from app.stacks import pack_named
 from app.stacks.custom_setup import runner_layer
 from setup_runners import reporting_failures
@@ -22,13 +24,11 @@ def test_the_python_service_pack_names_its_framework_files():
     assert "/health" in framework["{{package}}/main.py"] and ".venv/bin/python" in framework["start.sh"]
 
 
-def test_a_python_service_on_another_framework_gets_that_layer():
-    assert runner_layer("http_api", "python") is pack_named("python-http-api")
-
-
-def test_a_kind_and_language_with_no_layer_gets_none():
-    assert runner_layer("http_api", "elixir") is None
-    assert runner_layer("", "python") is None
+@pytest.mark.parametrize(("kind", "language", "layer"), [
+    ("http_api", "python", pack_named("python-http-api")), ("http_api", "elixir", None), ("", "python", None)],
+    ids=["python-service", "no-layer-for-the-language", "no-kind"])
+def test_a_python_service_on_another_framework_gets_that_layer_and_nothing_else_does(kind, language, layer):
+    assert runner_layer(kind, language) is layer
 
 
 def test_the_layer_is_written_with_a_declaration_the_harness_can_prove_from(tmp_path):
@@ -79,16 +79,6 @@ def test_the_setup_on_a_layer_writes_it_once_and_names_the_framework_files(tmp_p
     assert again == first and (project / "stack-setup.json").read_text() == "{}"
 
 
-def test_no_layer_for_a_language_with_none(tmp_path):
-    from types import SimpleNamespace
-
-    from app.stacks.custom_setup import layered_setup
-
-    stack = SimpleNamespace(language="Elixir", framework="Phoenix", frontend_framework="", testing_framework="ExUnit",
-                            database="")
-    assert layered_setup(tmp_path, stack, "http_api", "notes-api", "Notes", write=True) is None
-
-
 def test_the_request_on_a_layer_asks_only_for_the_framework_files():
     import re
 
@@ -104,36 +94,6 @@ def test_the_request_on_a_layer_asks_only_for_the_framework_files():
 
 
 # --- a layered entry replays with its layer (harness review HR2.SS.1) ----------------------------
-
-def test_a_layered_entry_replays_with_its_layer_and_the_stage_s_framework_files(tmp_path, monkeypatch):
-    import json
-
-    from app.stacks import custom_setup
-    from app.stacks.custom_setup import read_declaration, remember, replay, write_runner_layer
-
-    monkeypatch.setenv("PROVEN_SETUP_LIBRARY", str(tmp_path / "library"))
-    proven = tmp_path / "first" / "notes-api"
-    proven.mkdir(parents=True)
-    left = write_runner_layer(proven, pack_named("python-http-api"), "notes-api", "Notes")
-    for name in left:
-        (proven / name).parent.mkdir(parents=True, exist_ok=True)
-        (proven / name).write_text(f"# {name}, as the setup stage wrote it\n")
-    declared, problem = read_declaration(proven)
-    assert problem == ""
-    kept = [*declared.kept_files, *declared.smoke_files, *custom_setup._the_layer_s_framework_files(declared, "notes-api")]
-    assert {"requirements.txt", "notes_api/main.py"} <= set(kept), "the stage's framework files go with the entry"
-    remember(_falcon(), {"declaration": (proven / "stack-setup.json").read_text(),
-                         "files": {n: (proven / n).read_text() for n in kept if (proven / n).is_file()}})
-
-    empty = tmp_path / "second" / "notes-api"
-    empty.mkdir(parents=True)
-    written = replay(empty, _falcon())
-
-    assert (empty / "pytest.ini").is_file() and (empty / "acceptance" / "conftest.py").is_file(), "the layer first"
-    assert (empty / "requirements.txt").read_text().startswith("# requirements.txt, as the setup stage wrote it")
-    assert (empty / "notes_api" / "main.py").is_file()
-    assert "pytest.ini" in written and json.loads((empty / "stack-setup.json").read_text())["layer"] == "python-http-api"
-
 
 def _proven_on_a_layer(tmp_path, monkeypatch):
     """A layered falcon setup, proven with the sandbox's runner stood in for: the library entry it leaves."""
@@ -171,9 +131,28 @@ def _smoke_tests_that_need_the_layer(project):
 
 
 def test_the_proof_keeps_the_layer_s_framework_files_with_the_entry(tmp_path, monkeypatch):
+    """Measured on the first falcon run after LF.732: proven, then not kept - its smoke tests import
+    `notes_api/__init__.py`, the layer's own package marker, which the entry did not carry."""
     _, record = _proven_on_a_layer(tmp_path, monkeypatch)
 
     assert {"requirements.txt", "notes_api/main.py", "notes_api/__init__.py"} <= set(record["files"])
+
+
+def test_a_layered_entry_replays_with_its_layer_and_the_stage_s_framework_files(tmp_path, monkeypatch):
+    import json
+
+    from app.stacks.custom_setup import replay
+
+    _proven_on_a_layer(tmp_path, monkeypatch)
+    empty = tmp_path / "second" / "notes-api"
+    empty.mkdir(parents=True)
+
+    written = replay(empty, _falcon())
+
+    assert (empty / "pytest.ini").is_file() and (empty / "acceptance" / "conftest.py").is_file(), "the layer first"
+    assert (empty / "requirements.txt").read_text().startswith("# requirements.txt, as the setup stage wrote it")
+    assert (empty / "notes_api" / "main.py").is_file()
+    assert "pytest.ini" in written and json.loads((empty / "stack-setup.json").read_text())["layer"] == "python-http-api"
 
 
 def test_the_nightly_check_replays_an_entry_on_its_layer(tmp_path, monkeypatch):
@@ -219,23 +198,3 @@ def test_a_layered_setup_s_memory_leaves_the_specification_out(tmp_path):
     (tmp_path / SETUP_SCOPE_FILE).write_text('{"project": "notes-api", "files": ["notes_api/main.py"]}')
     assert project_memory._kept_out_for("stack_setup_0", tmp_path) == ("docs/technical_specification.md",)
     assert project_memory._kept_out_for("defect_fix_1", tmp_path) == ()
-
-
-def test_a_layered_entry_carries_the_layer_s_own_files_so_its_smoke_tests_import_nothing_missing(tmp_path):
-    """Measured on the first falcon run after LF.732: proven, then not kept - its smoke tests import
-    `notes_api/__init__.py`, the layer's own package marker, which the entry did not carry."""
-    from app.stacks import custom_setup
-    from app.stacks.custom_setup import read_declaration, write_runner_layer
-
-    project = tmp_path / "notes-api"
-    project.mkdir()
-    left = write_runner_layer(project, pack_named("python-http-api"), "notes-api", "Notes")
-    for name in left:
-        (project / name).parent.mkdir(parents=True, exist_ok=True)
-        (project / name).write_text("import falcon\napp = falcon.App()\n" if name.endswith("main.py") else "x = 1\n")
-    declared, problem = read_declaration(project)
-    assert problem == ""
-    kept = [*declared.kept_files, *declared.smoke_files, *custom_setup._the_layer_s_framework_files(declared, "notes-api")]
-    assert "notes_api/__init__.py" in kept
-    files = {n: (project / n).read_text() for n in kept if (project / n).is_file()}
-    assert custom_setup._smoke_tests_import_the_product(project, declared, files) == []

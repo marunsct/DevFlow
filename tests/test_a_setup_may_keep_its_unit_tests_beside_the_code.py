@@ -47,18 +47,13 @@ def _written(project: Path, **changed) -> str:
 
 @pytest.mark.parametrize("spelling", [".", "./", "the-product", "the-product/"])
 def test_the_project_itself_is_a_unit_directory_however_it_is_spelt(project, spelling):
+    # The harness's own check of a written setup read `.` as a folder no file is in.
     text = _written(project, unit_dir=spelling)
     assert problems_with(text, project) == ""
     (project / "stack-setup.json").write_text(text)
     declared, problem = read_declaration(project)
     assert problem == ""
     assert declared.unit_dir == "."
-
-
-def test_a_unit_smoke_test_beside_the_code_is_where_its_runner_collects_it(project):
-    # The harness's own check of a written setup read `.` as a folder no file is in.
-    (project / "stack-setup.json").write_text(_written(project))
-    assert read_declaration(project)[1] == ""
 
 
 def test_one_that_does_not_match_the_unit_pattern_is_still_refused(project):

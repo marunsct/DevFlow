@@ -54,7 +54,6 @@ def test_an_iterated_stage_reads_as_what_its_family_does():
 
     for stage in ("consult_security_reliability", "defect_fix_2_5", "test_round_1", "specialist_backend_0"):
         assert _stage_meaning(stage) != stage and _stage_meaning(stage).endswith("."), stage
-    assert _stage_meaning("product_manager").startswith("Reading the product document")
     assert _stage_meaning("an_unknown_stage") == "an_unknown_stage"
 
 

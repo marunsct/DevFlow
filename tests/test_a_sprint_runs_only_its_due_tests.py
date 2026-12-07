@@ -178,16 +178,13 @@ class TestTheChoice:
 
         assert chosen.files == ("x.py",)
 
-    def test_a_sprint_whose_due_criteria_have_no_test_runs_the_whole_suite(self):
-        assert due_tests.choose(not_yet_due=["AC-2", "AC-3"], sprints=PLAN, tests=[("a.py", ("AC-3",))]) is None
-
-    def test_one_sprint_runs_as_it_always_did(self):
-        assert due_tests.choose(not_yet_due=[], sprints=[["AC-1", "AC-2", "AC-3"]], tests=self.TESTS) is None
-
-    def test_everything_due_in_sprint_order_that_is_already_the_runner_s_is_left_alone(self):
-        tests = [("a.py", ("AC-1",)), ("b.py", ("AC-2",))]
-
-        assert due_tests.choose(not_yet_due=[], sprints=PLAN, tests=tests) is None
+    @pytest.mark.parametrize(("not_yet_due", "sprints", "tests"), [
+        (["AC-2", "AC-3"], PLAN, [("a.py", ("AC-3",))]),  # the due criteria have no test: the whole suite
+        ([], [["AC-1", "AC-2", "AC-3"]], TESTS),  # one sprint runs as it always did
+        ([], PLAN, [("a.py", ("AC-1",)), ("b.py", ("AC-2",))]),  # already the runner's order
+    ], ids=["no-due-test", "one-sprint", "already-in-order"])
+    def test_the_whole_suite_runs_as_the_runner_orders_it(self, not_yet_due, sprints, tests):
+        assert due_tests.choose(not_yet_due=not_yet_due, sprints=sprints, tests=tests) is None
 
 
 class TestEachPackAsksItsRunner:

@@ -117,9 +117,13 @@ def test_a_stuck_defect_quoting_what_the_server_printed_is_looked_up_as_that_lin
     ("cause: TypeError: Cannot set properties of null (setting 'textContent')",
      "TypeError: Cannot set properties of null (setting 'textContent')"),
 ])
-def test_a_stated_error_is_searched_from_its_error_name_never_with_the_harness_s_own_words(stated, searched):
+def test_a_stated_error_is_searched_from_its_error_name_never_with_the_harness_s_own_words(
+        tmp_path, _on, stated, searched):
     """Measured on one run: a unit-test defect was searched with "The unit tests fail. It says: Distinct causes ..."
     ahead of the `sqlite3.OperationalError` that others would have written about."""
-    defect = SimpleNamespace(actual_behavior="", description=stated)
+    defect = SimpleNamespace(actual_behavior="", description=stated, attempts=[{"stage": "defect_fix_1_0",
+                                                                                "outcome": "left open"}])
 
-    assert stuck_lookup._the_error_line(defect).startswith(searched)
+    stuck_lookup.section(tmp_path, defect, STACK)
+
+    assert len(_on) == 1 and _on[0][0].startswith(searched)

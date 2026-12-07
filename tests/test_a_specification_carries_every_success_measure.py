@@ -24,7 +24,7 @@ from typing import Any
 import pytest
 
 from app.agents.product_manager import ProductManagerOutput
-from app.agents.success_measures import capabilities_never_named, enumerations, named_in
+from app.agents.success_measures import capabilities_never_named
 from app.graph.workflow import (
     MAX_ARCHITECTURE_REVISIONS,
     _a_success_measure_the_specification_drops,
@@ -55,66 +55,51 @@ def _state(**extra: Any) -> dict:
     return {"product_intake": SimpleNamespace(success_measures=[MEASURE]), **extra}
 
 
-class TestTheComparison:
-    def test_the_measured_specification(self) -> None:
-        text = "addTask(tasks, title) appends a task. deleteTask(tasks, id) removes it. toggleTask flips it."
-
-        assert capabilities_never_named(text, [MEASURE]) == {1: ["edit"]}
-
-    def test_a_specification_that_names_it(self) -> None:
-        text = "addTask, editTask and deleteTask are pure functions."
-
-        assert capabilities_never_named(text, [MEASURE]) == {}
-
-    def test_the_lists_it_finds(self) -> None:
-        assert enumerations(MEASURE) == [(True, ["add", "edit", "delete"])]
-        assert enumerations("stored in localStorage or a JSON file") == [(False, ["localStorage", "JSON"])]
-
-    def test_a_hyphenated_item_is_named_by_its_leading_word(self) -> None:
-        """A live false positive: a plan filtering "active" and "completed" was
-        handed back for not saying "active-only" and "completed-only"."""
-        measure = "Filter functionality accurately shows all, active-only, or completed-only tasks"
-
-        assert capabilities_never_named("Filter by active or completed status", [measure]) == {}
-
-    def test_a_short_leading_word_does_not_stand_in(self) -> None:
-        """'real' is not 'real-time'; erring this way only means not flagging."""
-        measure = "Updates arrive in real-time and offline"
-
-        assert capabilities_never_named("real data, offline mode", [measure]) == {1: ["real-time"]}
-
-    def test_word_starts_only(self) -> None:
-        assert named_in("edit", "updateTask via startEdit()")
-        assert not named_in("edit", "credit card")
+@pytest.mark.parametrize(("text", "measure", "never_named"), [
+    # The measured specification.
+    ("addTask(tasks, title) appends a task. deleteTask(tasks, id) removes it. toggleTask flips it.", MEASURE,
+     {1: ["edit"]}),
+    ("addTask, editTask and deleteTask are pure functions.", MEASURE, {}),
+    # Word starts only: 'startEdit' names it, 'credit' does not.
+    ("addTask, updateTask via startEdit(), deleteTask", MEASURE, {}),
+    ("addTask, deleteTask, a credit card", MEASURE, {1: ["edit"]}),
+    # A live false positive: a plan filtering "active" and "completed" was handed back for not saying "active-only".
+    ("Filter by active or completed status",
+     "Filter functionality accurately shows all, active-only, or completed-only tasks", {}),
+    # 'real' is not 'real-time'; erring this way only means not flagging.
+    ("real data, offline mode", "Updates arrive in real-time and offline", {1: ["real-time"]}),
+    # A plan was handed back twice for never delivering "runs", though it said "Run comprehensive E2E tests".
+    ("Run comprehensive E2E tests on Chrome and Firefox, and confirm the code stays under 500 lines.",
+     "Code stays under 500 lines and runs on latest Chrome and Firefox browsers.", {}),
+    ("Polish the page.", "Code stays under 500 lines and runs on latest Chrome and Firefox browsers.",
+     {1: ["lines", "runs", "Chrome", "Firefox"]}),
+    # "for mobile and desktop" names two places one thing must hold: two plans were handed back for "desktop".
+    ("Add a responsive layout with a media query.", "Responsive design for mobile and desktop", {}),
+    ("Polish the page.", "Responsive design for mobile and desktop", {1: ["mobile", "desktop"]}),
+], ids=["measured", "named", "word-start", "inside-a-word", "hyphenated", "short-leading-word", "verb-in-another-person",
+        "verb-never-named", "places-a-measure-names", "neither-thing-nor-places"])
+def test_the_comparison_names_each_listed_capability_the_text_never_names(text, measure, never_named) -> None:
+    assert capabilities_never_named(text, [measure]) == never_named
 
 
-class TestTheFinding:
-    def test_a_spec_without_it_gets_a_major_finding_naming_it(self) -> None:
-        finding = _a_success_measure_the_specification_drops(_state(), "addTask and deleteTask")
+def test_a_spec_without_it_gets_a_major_finding_naming_it() -> None:
+    finding = _a_success_measure_the_specification_drops(_state(), "addTask and deleteTask")
 
-        assert finding is not None
-        assert finding.severity == "major"
-        assert "'edit'" in finding.description
-        assert MEASURE in finding.description
+    assert finding is not None
+    assert finding.severity == "major"
+    assert "'edit'" in finding.description
+    assert MEASURE in finding.description
 
-    def test_a_spec_with_it_gets_nothing(self) -> None:
-        assert _a_success_measure_the_specification_drops(_state(), "addTask, editTask, deleteTask") is None
 
-    def test_only_once_per_run(self) -> None:
-        state = _state(specification_coverage_checked=True)
-
-        assert _a_success_measure_the_specification_drops(state, "addTask and deleteTask") is None
-
-    def test_never_on_the_revision_that_would_end_the_run(self) -> None:
-        """The sprint-plan check and the milestone review are still behind it."""
-        state = _state(architecture_revision_count=MAX_ARCHITECTURE_REVISIONS - 1)
-
-        assert _a_success_measure_the_specification_drops(state, "addTask and deleteTask") is None
-
-    def test_no_measures_no_finding(self) -> None:
-        state = {"product_intake": SimpleNamespace(success_measures=[])}
-
-        assert _a_success_measure_the_specification_drops(state, "anything") is None
+@pytest.mark.parametrize(("state", "text"), [
+    (_state(), "addTask, editTask, deleteTask"),
+    (_state(specification_coverage_checked=True), "addTask and deleteTask"),  # only once per run
+    # Never on the revision that would end the run: the sprint-plan check and the milestone review are still behind it.
+    (_state(architecture_revision_count=MAX_ARCHITECTURE_REVISIONS - 1), "addTask and deleteTask"),
+    ({"product_intake": SimpleNamespace(success_measures=[])}, "anything"),
+], ids=["names-it", "already-checked", "last-revision", "no-measures"])
+def test_no_finding_when_named_already_checked_on_the_last_revision_or_without_measures(state, text) -> None:
+    assert _a_success_measure_the_specification_drops(state, text) is None
 
 
 def _script(agents: ScriptedAgents, *specs: Any) -> None:

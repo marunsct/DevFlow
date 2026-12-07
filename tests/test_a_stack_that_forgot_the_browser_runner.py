@@ -1,31 +1,10 @@
-"""A UI stack must name the browser runner, because saying so was not enough.
+"""A UI stack must name the browser runner, because saying so in the prompt was not enough.
 
-The stack selector's own prompt says it in capitals, with the measurement behind
-it: "A PRODUCT WITH A USER INTERFACE NEEDS BOTH RUNNERS, AND NAMING BOTH IS THE
-RIGHT ANSWER ... write both into `testing_framework` - for example 'node --test
-for the logic, Playwright for the page'". It also says twice that there is no
-display and nobody to look at one, so manual browser checking is impossible.
-
-One run did neither. For a brief asking for a "Simple web-based interface
-with HTML/CSS/JavaScript" its stack came back:
-
-    Testing framework: node --test
-
-    ... The app's extreme simplicity means configuring multiple test frameworks
-    would consume disproportionate effort ...; a single-page vanilla JS app of
-    this size is adequately verified by testing its core logic and manual
-    browser verification.
-
-Its specialists then did the right thing - `package.json` ran
-`test:unit && test:e2e` with `@playwright/test` declared - so the delivered
-product was correct and the stack document contradicted it. That contradiction is
-a blocking finding: `_a_test_runner_the_stack_did_not_choose` reports a package
-the stack never named, and it fires against every UI run whose specialists behave
-well.
-
-The three sprints were otherwise clean: 16, 56 and 42 tests, all passing, 384
-code lines against a 500-line budget, and this was the only problem the checks
-found in what it delivered.
+Measured on one run: for a brief asking for a "Simple web-based interface with HTML/CSS/JavaScript" the stack came
+back "Testing framework: node --test", arguing the page was "adequately verified by testing its core logic and manual
+browser verification" - though the prompt says in capitals to name both runners and that there is no display. Its
+specialists declared `@playwright/test` anyway, so the stack document contradicted the product: a blocking finding
+(`_a_test_runner_the_stack_did_not_choose`) on a run otherwise clean, which fires against every well-behaved UI run.
 """
 
 from __future__ import annotations
@@ -181,15 +160,17 @@ def _the_stack_is_chosen(tmp_path, testing_framework: str):
     return update, (tmp_path / "docs" / "technology_stack.md").read_text(encoding="utf-8")
 
 
-def test_the_node_applies_the_repair_before_rendering_the_document(tmp_path) -> None:
+def test_the_node_repairs_the_field_and_the_rationale_before_rendering_the_document(tmp_path) -> None:
     """The document readers see is rendered from the selection, so the repair
     has to happen before `_record_document`, not after."""
     update, document = _the_stack_is_chosen(tmp_path, "node --test")
 
     corrected = "node --test for the logic, Playwright for the page"
-    assert update["stack_selection"].technology_stack.testing_framework == corrected
+    selection = update["stack_selection"]
+    assert selection.technology_stack.testing_framework == corrected
     assert corrected in document
-
+    assert f"as recorded by the workflow: {corrected}" in selection.rationale
+    assert "manual" not in selection.rationale and "manual" not in document
 
 
 # --- the prose is corrected with the field -----------------------------------
@@ -213,59 +194,35 @@ RATIONALE = (
 CORRECTED = "node:test for the logic, Playwright for the page"
 
 
-class TestTheRationaleNoLongerArguesAgainstTheField:
-    def _corrected(self) -> str:
-        from app.agents.stack_selector import the_rationale_for_the_corrected_runner
-
-        return the_rationale_for_the_corrected_runner(RATIONALE, CORRECTED)
-
-    def test_the_case_against_the_runner_is_gone(self) -> None:
-        text = self._corrected()
-
-        assert "Playwright is not needed" not in text
-        assert "Adding Playwright would install" not in text
-
-    def test_what_was_recorded_is_said_and_why(self) -> None:
-        text = self._corrected()
-
-        assert f"as recorded by the workflow: {CORRECTED}" in text
-        assert "no display" in text
-
-    def test_the_rest_of_the_rationale_is_kept(self) -> None:
-        text = self._corrected()
-
-        assert "Framework: None — vanilla HTML5 + CSS3. The app is a single list view." in text
-        assert "Node.js's built-in test runner (available since v18)" in text
-        assert "It tests pure logic functions headlessly without any browser." in text
-        assert "Additional tools: None." in text
-
-    def test_a_sentence_that_checks_the_product_by_hand_is_dropped(self) -> None:
-        from app.agents.stack_selector import the_rationale_for_the_corrected_runner
-
-        text = the_rationale_for_the_corrected_runner(
-            "A page this small is adequately verified by testing its core logic and manual "
-            "browser verification. The logic is plain functions.",
-            CORRECTED,
-        )
-
-        assert "manual" not in text
-        assert "The logic is plain functions." in text
-
-    def test_an_empty_rationale_still_says_what_was_recorded(self) -> None:
-        from app.agents.stack_selector import the_rationale_for_the_corrected_runner
-
-        assert the_rationale_for_the_corrected_runner("", CORRECTED).startswith(
-            "Testing framework, as recorded by the workflow"
-        )
-
-
-def test_the_node_corrects_the_rationale_with_the_field(tmp_path) -> None:
+def test_the_rationale_says_what_was_recorded_and_why_and_keeps_the_rest() -> None:
     from app.agents.stack_selector import the_rationale_for_the_corrected_runner
 
-    update, document = _the_stack_is_chosen(tmp_path, "node --test")
+    text = the_rationale_for_the_corrected_runner(RATIONALE, CORRECTED)
 
-    rationale = the_rationale_for_the_corrected_runner(
-        "A page this small is adequately verified by manual browser verification.",
-        "node --test for the logic, Playwright for the page")
-    assert update["stack_selection"].rationale == rationale != ""
-    assert rationale.splitlines()[0] in document
+    assert "Playwright is not needed" not in text and "Adding Playwright would install" not in text
+    assert f"as recorded by the workflow: {CORRECTED}" in text and "no display" in text
+    for kept in ("Framework: None — vanilla HTML5 + CSS3. The app is a single list view.",
+                 "Node.js's built-in test runner (available since v18)",
+                 "It tests pure logic functions headlessly without any browser.", "Additional tools: None."):
+        assert kept in text
+
+
+def test_a_sentence_that_checks_the_product_by_hand_is_dropped() -> None:
+    from app.agents.stack_selector import the_rationale_for_the_corrected_runner
+
+    text = the_rationale_for_the_corrected_runner(
+        "A page this small is adequately verified by testing its core logic and manual "
+        "browser verification. The logic is plain functions.",
+        CORRECTED,
+    )
+
+    assert "manual" not in text
+    assert "The logic is plain functions." in text
+
+
+def test_an_empty_rationale_still_says_what_was_recorded() -> None:
+    from app.agents.stack_selector import the_rationale_for_the_corrected_runner
+
+    assert the_rationale_for_the_corrected_runner("", CORRECTED).startswith(
+        "Testing framework, as recorded by the workflow"
+    )

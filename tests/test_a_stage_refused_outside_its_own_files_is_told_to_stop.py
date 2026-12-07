@@ -8,6 +8,7 @@ never reached its threshold and no refusal said how many there had been.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,7 @@ def test_the_third_refusal_counts_them_whatever_the_file(acceptance_writer):
     assert "not part of the acceptance suite" in first and "now been refused" not in first + second
     assert third.startswith("This stage has now been refused 3 writes outside its own files")
     assert "return your structured response" in third
+    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", third.split("'notes-api")[0], re.I)
 
 
 def test_the_count_is_the_stage_s_own(acceptance_writer, monkeypatch):
@@ -46,15 +48,6 @@ def test_the_count_is_the_stage_s_own(acceptance_writer, monkeypatch):
     monkeypatch.setattr(stage_memory, "current_stage_key", lambda: "run-x/acceptance_author_0/visit-2")
 
     assert "now been refused" not in _refused(acceptance_writer, "notes-api/notes_api/d.py")
-
-
-def test_the_lead_uses_none_of_the_banned_words(acceptance_writer):
-    import re
-
-    for name in ("a.py", "b.py", "c.py"):
-        last = _refused(acceptance_writer, f"notes-api/notes_api/{name}")
-    lead = last.split("'notes-api")[0]
-    assert not re.search(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", lead, re.I)
 
 
 def test_asking_whether_a_write_is_refused_is_not_a_refusal(acceptance_writer):

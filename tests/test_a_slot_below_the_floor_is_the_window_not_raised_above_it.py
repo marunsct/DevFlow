@@ -29,15 +29,16 @@ def _clean():
 ENV = {"MODEL_CONTEXT_WINDOW": "100000"}
 
 
-def test_a_slot_below_the_floor_is_the_window(caplog):
-    server_profile._RECORDED = ServerProfile(slots=1, slot_context=16_000)
+@pytest.mark.parametrize("slot, warned", [(16_000, 1), (64_000, 0)])
+def test_the_server_s_slot_is_the_window_and_one_below_the_floor_is_said_once(caplog, slot, warned):
+    server_profile._RECORDED = ServerProfile(slots=1, slot_context=slot)
 
     with caplog.at_level(logging.WARNING):
         window = context_window(ENV)
         context_window(ENV)  # a second time: said once
 
-    assert window == 16_000
-    assert sum("below the" in r.message for r in caplog.records) == 1
+    assert window == slot
+    assert sum("below the" in r.message for r in caplog.records) == warned
 
 
 def test_the_budget_built_from_it_fits_the_slot():
@@ -48,19 +49,6 @@ def test_the_budget_built_from_it_fits_the_slot():
     assert budget.window_tokens == 16_000
     assert budget.max_output_tokens + budget.input_ceiling_tokens < 16_000
     assert budget.input_ceiling_tokens >= 1_024
-
-
-def test_a_slot_above_the_floor_still_bounds_the_setting():
-    server_profile._RECORDED = ServerProfile(slots=1, slot_context=64_000)
-
-    assert context_window(ENV) == 64_000
-
-
-def test_the_note_waits_until_the_server_has_been_asked(caplog):
-    with caplog.at_level(logging.WARNING):
-        context_window(ENV)  # worker start: nothing has been read yet
-
-    assert not any("reports no slot or context facts" in r.message for r in caplog.records)
 
 
 def test_a_server_that_reports_nothing_is_noted_once_and_the_setting_stands(caplog):

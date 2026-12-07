@@ -50,14 +50,15 @@ def a_workspace(root: Path, *, locked: bool = False) -> Path:
     return project
 
 
-def timed_out(root: Path, command: list[str], *, stage: str = WRITER) -> None:
-    """The ledger's record of a run that used the whole 300 seconds, as the sandbox writes it."""
+def timed_out(root: Path, command: list[str], *, stage: str = WRITER, error: str = CAPTURED["timeout_error"],
+              seconds: float = 300.4) -> None:
+    """The ledger's record of a run that used the whole 300 seconds (or `seconds`), as the sandbox writes it."""
     path = _ledger_path(str(root))
     path.parent.mkdir(parents=True, exist_ok=True)
     entry = {
         "at": datetime.now(timezone.utc).isoformat(), "role": "testing_specialist", "stage": stage,
         "command": command, "working_directory": PROJECT, "category": "test", "returncode": None,
-        "error": CAPTURED["timeout_error"], "by": "agent", "duration_seconds": 300.4,
+        "error": error, "by": "agent", "duration_seconds": seconds,
     }
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry) + "\n")
@@ -178,40 +179,23 @@ def test_a_narrower_run_or_another_stage_s_run_goes_ahead(tmp_path, ran, again, 
     assert ran == [again]
 
 
-def test_a_change_to_the_product_since_lets_the_whole_run_be_tried_again(tmp_path, ran):
+@pytest.mark.parametrize("changed, tried_again", [("index.html", True), ("e2e/app.spec.js", False)],
+                         ids=["the product changed since", "the suite alone changed"])
+def test_only_a_change_to_the_product_lets_the_whole_run_be_tried_again(tmp_path, ran, changed, tried_again):
     project = a_workspace(tmp_path, locked=True)
     timed_out(tmp_path, WHOLE[0])
-    page = project / "index.html"
-    page.write_text("<!doctype html>\n", encoding="utf-8")
+    (project / changed).write_text("<!doctype html>\n", encoding="utf-8")
     later = time.time() + 5
-    os.utime(page, (later, later))
+    os.utime(project / changed, (later, later))
 
     run(tmp_path, WHOLE[1])
 
-    assert ran == [WHOLE[1]]
-
-
-def test_a_change_to_the_suite_alone_does_not(tmp_path, ran):
-    project = a_workspace(tmp_path, locked=True)
-    timed_out(tmp_path, WHOLE[0])
-    spec = project / "e2e" / "app.spec.js"
-    later = time.time() + 5
-    os.utime(spec, (later, later))
-
-    run(tmp_path, WHOLE[1])
-
-    assert ran == []
+    assert (ran == [WHOLE[1]]) is tried_again
 
 
 def test_a_run_stopped_at_a_shorter_retry_limit_does_not_count(tmp_path, ran):
     a_workspace(tmp_path, locked=True)
-    path = _ledger_path(str(tmp_path))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({
-        "at": datetime.now(timezone.utc).isoformat(), "stage": WRITER, "command": WHOLE[0],
-        "working_directory": PROJECT, "category": "test", "error": CAPTURED["timeout_error"].replace("300", "60"),
-        "by": "agent", "duration_seconds": 60.2,
-    }) + "\n", encoding="utf-8")
+    timed_out(tmp_path, WHOLE[0], error=CAPTURED["timeout_error"].replace("300", "60"), seconds=60.2)
 
     run(tmp_path, WHOLE[1])
 

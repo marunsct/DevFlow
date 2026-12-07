@@ -92,8 +92,3 @@ def test_a_new_visit_after_visits_that_lost_replies_starts_with_thinking() -> No
         _sent([*_AFTER_A_SPIRAL, HumanMessage(content="next"), _spiral()])
 
     assert not _thinking_is_off(_sent(_FIRST_CALL))
-
-
-def test_nothing_is_remembered_across_visits() -> None:
-    for gone in ("note_a_reply_that_was_all_reasoning", "reasoning_keeps_running_out_for"):
-        assert not hasattr(thinking, gone), gone

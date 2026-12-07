@@ -75,6 +75,7 @@ def test_the_captured_runner_that_crashes_on_a_failure_is_not_proven(tmp_path):
     assert "can only join an iterable" in result.problem, "the setup stage is told what the runner raised"
     assert not list(Path(custom_setup.library_directory()).glob("*.json")), "it is not kept for later runs"
     assert not list(project.rglob(f"*{runner_check.STEM}*")), "the failing tests are removed"
+    assert not BANNED.search(result.problem.split("Its output ended:")[0])
 
 
 def test_the_same_runner_that_reports_the_failure_is_proven_and_kept(tmp_path):
@@ -104,13 +105,6 @@ def test_a_kept_setup_whose_runner_crashes_on_a_failure_is_set_aside_at_its_next
     assert [(name, ok) for name, ok, _ in results] == [(entry.name, False)]
     assert "cannot report a failing test" in results[0][2]
     assert not entry.exists() and (library / "failed" / entry.name).exists()
-
-
-def test_what_the_setup_stage_is_told_avoids_the_banned_words(tmp_path):
-    project = _the_captured_setup(tmp_path)
-    result = custom_setup.prove(tmp_path, project.name, STACK, run=_runs_here(tmp_path))
-    told = result.problem.split("Its output ended:")[0]
-    assert told and not BANNED.search(told)
 
 
 @pytest.mark.parametrize(("pattern", "folder", "words", "file", "says"), [

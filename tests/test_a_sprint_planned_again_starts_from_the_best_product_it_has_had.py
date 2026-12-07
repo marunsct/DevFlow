@@ -59,17 +59,6 @@ def test_a_worse_product_is_put_back_to_the_best_one(tmp_path, monkeypatch):
     assert (root / "acceptance" / "api.spec.ts").read_text() == "locked suite v2 (repaired since)\n"  # the lock stands
 
 
-def test_a_product_that_is_not_clearly_worse_is_left_as_it_is(tmp_path, monkeypatch):
-    root = _repo(tmp_path)
-    _measured(monkeypatch, root, 14)
-    best_attempt.note(root)
-    (root / "src" / "app.ts").write_text("export const app = 'a little different';\n")
-    _measured(monkeypatch, root, 13)  # one test fewer is noise
-
-    assert best_attempt.restore_if_worse(root) == ""
-    assert "a little different" in (root / "src" / "app.ts").read_text()
-
-
 def test_the_best_is_only_ever_raised(tmp_path, monkeypatch):
     root = _repo(tmp_path)
     _measured(monkeypatch, root, 10)

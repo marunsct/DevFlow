@@ -5,7 +5,6 @@ its module with empty state; no test reached the product. Only text is read here
 """
 from __future__ import annotations
 
-import inspect
 import re
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from app.stacks.packs import python_cli, python_http_api, python_library
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 SAID = "Server not started - did the session-scoped 'server' fixture run?"
+RAISED = f"RuntimeError: {SAID}"
 HELPER = f'''STATE = {{}}
 
 
@@ -79,9 +79,9 @@ def test_the_lines_are_found_in_any_language_s_words_and_not_inside_a_longer_nam
         "import { other } from './conftest-two';\n"
         "// conftest is named in a comment\n"
     )
-    lines = suite._the_lines_that_bring_in(root, "notes/acceptance/conftest.py")
-    assert "notes/acceptance/test_y.js:1: const { request } = require('./conftest');" in lines
-    assert not any("conftest-two" in line or "in a comment" in line for line in lines)
+    finding = _own(root, _result([f"RuntimeError: {SAID}"] * 6))[0]
+    assert "notes/acceptance/test_y.js:1: const { request } = require('./conftest');" in finding
+    assert "conftest-two" not in finding and "in a comment" not in finding
 
 
 def test_when_nothing_names_the_helper_the_finding_says_so(tmp_path):
@@ -126,36 +126,21 @@ def test_what_speaks_of_the_product_is_left_alone(tmp_path, helper, message):
     assert _own(root, _result([message] * 20)) == []
 
 
-def test_a_product_that_stopped_by_itself_is_the_product_s(tmp_path):
-    root = _make(tmp_path)
-    assert _own(root, _result([f"RuntimeError: {SAID}"] * 46, server_log=STOPPED)) == []
-
-
-def test_without_the_start_s_evidence_nothing_is_said(tmp_path):
-    root = _make(tmp_path)
-    assert _own(root, _result([f"RuntimeError: {SAID}"] * 46, server_log="")) == []
-
-
-def test_errors_the_service_logged_mean_the_product_was_reached(tmp_path):
-    root = _make(tmp_path)
-    assert _own(root, _result([f"RuntimeError: {SAID}"] * 46, server_log=f"Error: boom at main.py:3\n{STILL_UP}")) == []
-    logged = f"RuntimeError: {SAID}\nThe service logged this while the suite ran:\nboom"
-    assert _own(root, _result([logged] * 46)) == []
-
-
-def test_too_few_tests_are_left_alone(tmp_path):
-    root = _make(tmp_path)
-    assert _own(root, _result([f"RuntimeError: {SAID}"] * 4)) == []
-
-
-def test_differing_messages_are_left_alone(tmp_path):
-    root = _make(tmp_path)
-    assert _own(root, _result([f"RuntimeError: {SAID}"] * 45 + ["RuntimeError: something else altogether here"])) == []
-
-
-def test_a_test_that_passed_reached_the_product(tmp_path):
-    root = _make(tmp_path)
-    assert _own(root, _result([f"RuntimeError: {SAID}"] * 45, passed=1)) == []
+@pytest.mark.parametrize("result", [
+    # A product that stopped by itself is the product's fault.
+    _result([RAISED] * 46, server_log=STOPPED),
+    # Without the start's evidence nothing is said.
+    _result([RAISED] * 46, server_log=""),
+    # Errors the service logged mean the product was reached.
+    _result([RAISED] * 46, server_log=f"Error: boom at main.py:3\n{STILL_UP}"),
+    _result([f"{RAISED}\nThe service logged this while the suite ran:\nboom"] * 46),
+    # Too few tests, differing messages, or a test that passed (it reached the product).
+    _result([RAISED] * 4),
+    _result([RAISED] * 45 + ["RuntimeError: something else altogether here"]),
+    _result([RAISED] * 45, passed=1),
+])
+def test_without_every_test_failing_alike_on_a_running_product_nothing_is_said(tmp_path, result):
+    assert _own(_make(tmp_path), result) == []
 
 
 def test_words_the_product_also_writes_are_left_alone(tmp_path):
@@ -200,16 +185,18 @@ def test_a_repair_that_leaves_it_as_it_was_is_not_locked_on_it(tmp_path, monkeyp
     assert len(_own(root, result)) == 1
 
 
+def _last_measured_failing_in_its_own_words(monkeypatch) -> None:
+    saved = {"passed": 0, "problem": "", "server_log": STILL_UP, "criteria": {
+        f"AC-{i}": {"tests": [{"name": f"test_ac{i}_x", "outcome": "failed", "message": RAISED}]} for i in range(46)}}
+    monkeypatch.setattr(suite, "last_result", lambda _: saved)
+
+
 def test_the_dispute_is_told(tmp_path, monkeypatch):
     root = _make(tmp_path)
-    saved = {"passed": 0, "problem": "", "server_log": STILL_UP, "criteria": {
-        f"AC-{i}": {"tests": [{"name": f"test_ac{i}_x", "outcome": "failed", "message": f"RuntimeError: {SAID}"}]} for i in range(46)
-    }}
-    monkeypatch.setattr(suite, "last_result", lambda _: saved)
-    told = getattr(suite, "the_suite_s_own_words_when_last_measured", lambda _: [])(root)
+    _last_measured_failing_in_its_own_words(monkeypatch)
+    told = suite.the_suite_s_own_words_when_last_measured(root)
     assert len(told) == 1 and "no test reached the product" in told[0]
 
-    assert "measured" in inspect.signature(suite_dispute.build_dispute_request).parameters, "the request takes no measurement"
     text = suite_dispute.build_dispute_request([("t", "AC-1: x", "m")], "code", "brief", measured=told)["messages"][0]["content"]
     assert "no test reached the product" in text and "not only on what they assert" in text
     plain = suite_dispute.build_dispute_request([("t", "AC-1: x", "m")], "code", "brief")["messages"][0]["content"]
@@ -217,15 +204,11 @@ def test_the_dispute_is_told(tmp_path, monkeypatch):
     assert not BANNED.search(text.split("--- The suite's code ---")[0].replace("AC-1: x", "").replace(SAID, ""))
 
 
-
 def test_the_dispute_node_tells_its_judge(tmp_path, monkeypatch):
     from workflow_nodes import a_dispute
 
     _make(tmp_path)
-    saved = {"passed": 0, "problem": "", "server_log": STILL_UP, "criteria": {
-        f"AC-{i}": {"tests": [{"name": f"test_ac{i}_x", "outcome": "failed", "message": f"RuntimeError: {SAID}"}]} for i in range(46)
-    }}
-    monkeypatch.setattr(suite, "last_result", lambda _: saved)
+    _last_measured_failing_in_its_own_words(monkeypatch)
     judged = []
 
     def the_judge(state, config, *, initial_request, output_key, **kwargs):

@@ -18,13 +18,14 @@ from app.stacks import contract, pack_named
 from app.tools import sandbox
 
 
-@pytest.fixture
-def product(tmp_path):
+@pytest.mark.parametrize("then, returncode", [
+    (None, "0"),
+    (subprocess.TimeoutExpired(["node"], 30, output="", stderr=""), "124"),
+], ids=["it ran", "it timed out"])
+def test_the_directory_is_gone_once_the_command_has_ended(tmp_path, monkeypatch, then, returncode):
     contract.write(tmp_path, pack_named("node-hono-native-api"), "notes", "Notes")
-    return tmp_path
+    given: dict = {}
 
-
-def _a_command_that_writes_data(monkeypatch, given: dict, then=None):
     def run(argv, **kwargs):
         data = Path(kwargs["env"]["DATA_DIR"])
         (data / "notes.json").write_text("x" * 1000)
@@ -36,25 +37,10 @@ def _a_command_that_writes_data(monkeypatch, given: dict, then=None):
     monkeypatch.setattr(sandbox, "_run_and_watch_the_tree", run)
     monkeypatch.setattr(sandbox.SandboxExecutor, "_resolve_executable", staticmethod(lambda name, *a, **k: "/usr/bin/" + name))
 
+    outcome = sandbox.SandboxExecutor._execute_here(["node", "--test"], str(tmp_path), "testing_specialist", "test", 30, None)
 
-def test_the_directory_is_gone_once_the_command_has_run(product, monkeypatch):
-    given: dict = {}
-    _a_command_that_writes_data(monkeypatch, given)
-
-    outcome = sandbox.SandboxExecutor._execute_here(["node", "--test"], str(product), "testing_specialist", "test", 30, None)
-
-    assert outcome["returncode"] == "0"
+    assert outcome["returncode"] == returncode
     assert given["data"].name.startswith("unit-data-") and not given["data"].exists()
-
-
-def test_the_directory_is_gone_when_the_command_timed_out(product, monkeypatch):
-    given: dict = {}
-    _a_command_that_writes_data(monkeypatch, given, then=subprocess.TimeoutExpired(["node"], 30, output="", stderr=""))
-
-    outcome = sandbox.SandboxExecutor._execute_here(["node", "--test"], str(product), "testing_specialist", "test", 30, None)
-
-    assert outcome["returncode"] == "124"
-    assert not given["data"].exists()
 
 
 def test_only_a_directory_made_for_a_command_is_removed(tmp_path):

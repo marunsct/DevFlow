@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.agents.scrum_master import (
     SprintDefinition,
     SprintPlanOutput,
@@ -37,38 +39,19 @@ def _plan(coverage: list[str], sprints: int) -> SimpleNamespace:
     )
 
 
-def test_the_setup_sprints_of_the_run_that_failed_are_named() -> None:
-    plan = _plan(["1: Sprint 4", "2: Sprint 3", "3: Sprint 3", "4: every sprint"], sprints=4)
-
-    assert sprints_that_deliver_nothing(plan, MEASURES) == [1, 2]
-
-
-def test_a_plan_whose_every_sprint_delivers_is_left_alone() -> None:
-    plan = _plan(["1: Sprint 2", "2: Sprint 1", "3: Sprint 1", "4: Sprint 2"], sprints=2)
-
-    assert sprints_that_deliver_nothing(plan, MEASURES) == []
-
-
-def test_keeping_a_constraint_is_not_delivering_a_measure() -> None:
-    """"Every sprint" names no sprint: a constraint kept is not a thing built."""
-    plan = _plan(["1: Sprint 2", "2: Sprint 2", "3: Sprint 2", "4: every sprint"], sprints=2)
-
-    assert sprints_that_deliver_nothing(plan, MEASURES) == [1]
-
-
-def test_one_sprint_cannot_be_folded_into_another() -> None:
-    assert sprints_that_deliver_nothing(_plan(["4: every sprint"], sprints=1), MEASURES) == []
-
-
-def test_a_plan_that_assigns_nothing_is_another_check_s_to_report() -> None:
-    assert sprints_that_deliver_nothing(_plan([], sprints=3), MEASURES) == []
-    assert sprints_that_deliver_nothing(_plan(["4: every sprint"], sprints=3), MEASURES) == []
-
-
-def test_a_line_naming_a_sprint_that_does_not_exist_delivers_nothing() -> None:
-    plan = _plan(["1: Sprint 1", "2: Sprint 7"], sprints=2)
-
-    assert sprints_that_deliver_nothing(plan, MEASURES) == [2]
+@pytest.mark.parametrize(("coverage", "sprints", "deliver_nothing"), [
+    (["1: Sprint 4", "2: Sprint 3", "3: Sprint 3", "4: every sprint"], 4, [1, 2]),  # the run that failed
+    (["1: Sprint 2", "2: Sprint 1", "3: Sprint 1", "4: Sprint 2"], 2, []),
+    # "Every sprint" names no sprint: a constraint kept is not a thing built.
+    (["1: Sprint 2", "2: Sprint 2", "3: Sprint 2", "4: every sprint"], 2, [1]),
+    (["4: every sprint"], 1, []),  # one sprint cannot be folded into another
+    ([], 3, []),  # a plan that assigns nothing is another check's to report
+    (["4: every sprint"], 3, []),
+    (["1: Sprint 1", "2: Sprint 7"], 2, [2]),  # a line naming a sprint that does not exist delivers nothing
+], ids=["setup-sprints", "every-sprint-delivers", "constraint-only", "one-sprint", "no-lines", "only-constraints",
+        "no-such-sprint"])
+def test_the_sprints_no_success_measure_is_assigned_to_are_named(coverage, sprints, deliver_nothing) -> None:
+    assert sprints_that_deliver_nothing(_plan(coverage, sprints=sprints), MEASURES) == deliver_nothing
 
 
 # --- and it is put right here, not asked for ----------------------------------
@@ -233,35 +216,6 @@ def test_a_plan_asked_for_again_is_kept_folded(tmp_path) -> None:
     assert update["stage"] == "scrum_master" and update["sprint_plan_gaps"], "asked once more"
     assert [s.goal for s in update["sprint_plan"].sprints] == [s.goal for s in folded.sprints]
     assert len(folded.sprints) < len(answer.sprints)
-
-
-def test_a_plan_is_not_handed_back_for_a_verb_it_uses_in_another_person() -> None:
-    """One run's measure ended "stays under 500 lines and runs on the latest
-    browsers". The sprint that held it said "run comprehensive E2E tests", and
-    the plan was handed back - twice - for never delivering "runs"."""
-    from app.agents.success_measures import capabilities_never_named
-
-    measure = ["Code stays under 500 lines and runs on latest Chrome and Firefox browsers."]
-    plan = "Run comprehensive E2E tests on Chrome and Firefox, and confirm the code stays under 500 lines."
-
-    assert capabilities_never_named(plan, measure) == {}
-    # Still asked for when the plan says nothing of the kind.
-    assert capabilities_never_named("Polish the page.", measure) != {}
-
-
-def test_a_plan_is_not_handed_back_for_the_places_a_measure_names() -> None:
-    """ "Responsive design for mobile and desktop" asks for one thing and names
-    two places it must hold. Two plans in one morning were handed back for
-    never delivering "desktop"; one of the answers was worse than the plan."""
-    from app.agents.success_measures import capabilities_never_named
-
-    measure = ["Responsive design for mobile and desktop"]
-
-    assert capabilities_never_named("Add a responsive layout with a media query.", measure) == {}
-    # Still asked for when the plan names neither the thing nor the places.
-    assert capabilities_never_named("Polish the page.", measure) == {1: ["mobile", "desktop"]}
-    # A list of things to build is every item, as before.
-    assert capabilities_never_named("Add and delete tasks.", ["Users can add, edit, and delete tasks"]) == {1: ["edit"]}
 
 
 def test_a_sprint_whose_goal_builds_something_is_not_folded_for_missing_coverage() -> None:

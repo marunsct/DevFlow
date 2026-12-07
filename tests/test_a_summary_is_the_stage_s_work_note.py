@@ -86,26 +86,14 @@ def clean_memory():
     stage_memory.forget_everything()
 
 
-def test_the_summariser_is_told_what_the_stage_was_asked_to_do(tmp_path):
-    asked, _ = _summarised(tmp_path, _a_stage_that_reads())
-
-    assert "Write the tests of this sprint's criteria now: AC-7" in asked
-    assert "The workspace is rooted" not in asked.split("Messages to summarize:")[1]
-
-
-def test_the_summariser_is_told_the_stage_s_role(tmp_path):
+def test_the_summariser_is_told_the_stage_s_role_and_ask_and_asked_for_a_work_note_not_the_files(tmp_path):
     asked, _ = _summarised(tmp_path, _a_stage_that_reads(), role=ROLE)
 
     assert ROLE in asked
-
-
-def test_the_summariser_is_asked_for_a_work_note_not_the_files(tmp_path):
-    asked, _ = _summarised(tmp_path, _a_stage_that_reads())
-
-    for heading in ("## Found", "## Decided", "## Changed", "## Left"):
-        assert heading in asked
-    assert "`path:line`" in asked
-    assert "Do not restate, describe or copy the text of a file" in asked
+    assert "Write the tests of this sprint's criteria now: AC-7" in asked
+    assert "The workspace is rooted" not in asked.split("Messages to summarize:")[1]
+    assert [h for h in ("## Found", "## Decided", "## Changed", "## Left") if h not in asked] == []
+    assert "`path:line`" in asked and "Do not restate, describe or copy the text of a file" in asked
 
 
 def test_the_summariser_sees_every_call_of_the_work_it_replaces(tmp_path):

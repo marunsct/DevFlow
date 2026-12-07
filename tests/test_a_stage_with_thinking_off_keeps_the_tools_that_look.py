@@ -65,17 +65,16 @@ def _offered(request: _Request) -> list[str]:
     return sorted(tool.name for tool in request.tools)
 
 
-def test_with_the_switch_on_the_stage_keeps_the_tools_that_look(monkeypatch, thinking_off_for_the_stage):
-    monkeypatch.setenv("THINKING_OFF_KEEPS_LOOKING_TOOLS", "on")
+@pytest.mark.parametrize("switch, offered", [
+    ("on", ["edit_artifact", "glob", "grep", "ls", "read_command_output", "read_file", "run_terminal_command",
+            "write_artifact"]),
+    ("off", ["edit_artifact", "run_terminal_command", "write_artifact"]),
+])
+def test_with_the_switch_on_the_stage_keeps_the_tools_that_look(monkeypatch, thinking_off_for_the_stage, switch,
+                                                                 offered):
+    monkeypatch.setenv("THINKING_OFF_KEEPS_LOOKING_TOOLS", switch)
 
-    assert _offered(_sent()) == ["edit_artifact", "glob", "grep", "ls", "read_command_output", "read_file",
-                                 "run_terminal_command", "write_artifact"]
-
-
-def test_with_the_switch_off_only_the_tools_that_act_are_offered(monkeypatch, thinking_off_for_the_stage):
-    monkeypatch.setenv("THINKING_OFF_KEEPS_LOOKING_TOOLS", "off")
-
-    assert _offered(_sent()) == ["edit_artifact", "run_terminal_command", "write_artifact"]
+    assert _offered(_sent()) == offered
 
 
 def test_with_the_switch_on_the_stage_is_told_so_and_the_transcript_records_it_once(

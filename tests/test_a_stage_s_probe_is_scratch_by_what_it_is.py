@@ -162,7 +162,8 @@ def test_a_fixer_creating_a_probe_is_told_once_to_name_it_or_delete_it(tmp_path)
     second = _write_as(root, "defect_fix_2_7", "check_filter2.mjs", "diag2.mjs")
 
     note = first.get("note") or ""
-    assert "check_filter.js" in note and "tmp-" in note and "delete" in note
+    told = note[note.index("check_filter.js") - 1:]
+    assert "tmp-" in told and "delete" in told and not BANNED.search(told)
     assert "tmp-" not in (second.get("note") or "")
 
 
@@ -172,15 +173,6 @@ def test_a_builder_creating_a_file_is_not_told_it_is_a_probe(tmp_path):
     written = _write_as(root, "specialist_ui_ux_0", "check_filter.js", "diag.js")
 
     assert "probe" not in (written.get("note") or "")
-
-
-def test_the_probe_note_uses_no_product_word(tmp_path):
-    root = _workspace(tmp_path)
-
-    note = _write_as(root, "defect_fix_2_4", "check_filter.js", "diag.js").get("note") or ""
-
-    told = note[note.index("check_filter.js") - 1:]
-    assert "tmp-" in told and not BANNED.search(told)
 
 
 def test_a_file_a_fixer_s_command_created_is_recorded_as_its_own(tmp_path, monkeypatch):

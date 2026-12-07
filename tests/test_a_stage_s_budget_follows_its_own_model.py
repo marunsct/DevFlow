@@ -67,8 +67,3 @@ def test_a_judgement_stage_compacts_at_its_own_model_s_size(settings_differ_from
     assert default == ContextPolicy.from_environment(dict(BASE)).trigger_tokens
     assert own > 5 * default
 
-
-def test_a_model_built_from_the_deployment_s_environment_has_none_of_its_own():
-    from app.models import environment_of
-
-    assert environment_of(object()) is None

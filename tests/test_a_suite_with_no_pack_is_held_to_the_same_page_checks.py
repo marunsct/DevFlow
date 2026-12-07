@@ -9,6 +9,9 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from app.acceptance import suite
 
@@ -45,18 +48,22 @@ def test_a_suite_finding_records_by_a_class_is_told_the_brief_s_kind(tmp_path):
     assert not BANNED.search(found[0])
 
 
-def test_a_suite_finding_records_by_role_or_element_passes(tmp_path):
-    for index, text in enumerate((BY_ROLE, PLAYWRIGHT + "await page.locator('ul > li');\n",
-                                  'from playwright.sync_api import Page\npage.get_by_role("listitem")\n')):
-        root = tmp_path / str(index)
-        _a_suite(root, text)
-        assert suite.records_never_found_as_the_brief_shows_them(root, BRIEF) == []
-
-
 def test_a_table_row_is_asked_for_too(tmp_path):
     _a_suite(tmp_path, BY_CLASS)
 
     assert "row" in suite.records_never_found_as_the_brief_shows_them(tmp_path, "Each entry is a row of a table.")[0]
+
+
+@pytest.mark.parametrize("text, brief", [
+    (BY_ROLE, BRIEF),
+    (PLAYWRIGHT + "await page.locator('ul > li');\n", BRIEF),
+    ('from playwright.sync_api import Page\npage.get_by_role("listitem")\n', BRIEF),
+    (BY_CLASS, "Show the bookmarks."),
+], ids=["by role", "by element", "by role in Python", "a brief that says no kind"])
+def test_records_found_as_the_brief_shows_them_or_a_brief_naming_no_kind_ask_nothing(tmp_path, text, brief):
+    _a_suite(tmp_path, text)
+
+    assert suite.records_never_found_as_the_brief_shows_them(tmp_path, brief) == []
 
 
 def test_a_suite_with_no_browser_is_not_asked(tmp_path):
@@ -67,41 +74,31 @@ def test_a_suite_with_no_browser_is_not_asked(tmp_path):
     assert suite.locators_nobody_sees(tmp_path) == []
 
 
-def test_a_brief_that_says_no_kind_asks_nothing(tmp_path):
-    _a_suite(tmp_path, BY_CLASS)
-
-    assert suite.records_never_found_as_the_brief_shows_them(tmp_path, "Show the bookmarks.") == []
-
-
-def _result(message: str):
-    from types import SimpleNamespace
-
+def _a_label_lookup_that_matched_two(root: Path, criterion: str):
     from app.acceptance.junit import Report, TestResult
 
-    failed = TestResult(name="[AC-7] form", outcome="failed", message=message)
+    (root / ".harness").mkdir()
+    (root / ".harness" / "acceptance.json").write_text(json.dumps({"criteria": [{"id": "AC-7", "text": criterion}]}))
+    failed = TestResult(name="[AC-7] form", outcome="failed",
+                        message="Error: strict mode violation: getByLabel('Tag') resolved to 2 elements:")
     return SimpleNamespace(report=Report(tests=[failed], found=True), output="", problem="", ran=True)
 
 
 def test_a_label_lookup_that_also_matches_a_longer_name_is_the_suite_s_to_fix(tmp_path):
-    (tmp_path / ".harness").mkdir()
-    (tmp_path / ".harness" / "acceptance.json").write_text(json.dumps({"criteria": [
-        {"id": "AC-7", "text": 'A text field labelled "Tag" and a text field labelled "Filter by tag"'}]}))
-    message = "Error: strict mode violation: getByLabel('Tag') resolved to 2 elements:"
+    result = _a_label_lookup_that_matched_two(
+        tmp_path, 'A text field labelled "Tag" and a text field labelled "Filter by tag"')
 
-    found = suite.tests_whose_label_also_matches_a_longer_name(tmp_path, _result(message))
+    found = suite.tests_whose_label_also_matches_a_longer_name(tmp_path, result)
 
     assert len(found) == 1 and '"Tag"' in found[0] and '"Filter by tag"' in found[0] and "exact" in found[0]
     assert "[AC-7] form" in found[0] and not BANNED.search(found[0])
-    assert any("[AC-7] form" in p for p in suite.tests_that_cannot_pass(tmp_path, _result(message)))
+    assert any("[AC-7] form" in p for p in suite.tests_that_cannot_pass(tmp_path, result))
 
 
 def test_two_controls_with_one_name_are_the_product_s_fault_not_the_suite_s(tmp_path):
-    (tmp_path / ".harness").mkdir()
-    (tmp_path / ".harness" / "acceptance.json").write_text(json.dumps({"criteria": [
-        {"id": "AC-7", "text": 'A text field labelled "Tag" and a text field labelled "Title"'}]}))
-    message = "Error: strict mode violation: getByLabel('Tag') resolved to 2 elements:"
+    result = _a_label_lookup_that_matched_two(tmp_path, 'A text field labelled "Tag" and a text field labelled "Title"')
 
-    assert suite.tests_whose_label_also_matches_a_longer_name(tmp_path, _result(message)) == []
+    assert suite.tests_whose_label_also_matches_a_longer_name(tmp_path, result) == []
 
 
 def test_at_the_lock_a_lookup_that_could_match_a_longer_name_is_named(tmp_path):
@@ -117,14 +114,11 @@ def test_at_the_lock_a_lookup_that_could_match_a_longer_name_is_named(tmp_path):
 def test_a_pack_with_no_page_patterns_borrows_the_browser_pack_s(tmp_path, monkeypatch):
     # Measured on one run: a replayed proven setup gave the run a derived pack with no page patterns, every page check
     # stayed silent, the suite found the filter field by its placeholder, and the hidden test by label timed out.
-    from types import SimpleNamespace
-
-    from app.acceptance import suite as s
     from app.stacks import contract
 
     _a_suite(tmp_path, BY_CLASS)
     derived = SimpleNamespace(name="proven-setup", finds_by_name=(), locators_nobody_sees=(), locators_that_pick_one=())
     monkeypatch.setattr(contract, "the_pack", lambda root: (derived, {"pack": "proven-setup"}))
 
-    assert any('"Filter by tag"' in p for p in s.controls_never_found_by_name(tmp_path, BRIEF))
-    assert s.locators_nobody_sees(tmp_path)
+    assert any('"Filter by tag"' in p for p in suite.controls_never_found_by_name(tmp_path, BRIEF))
+    assert suite.locators_nobody_sees(tmp_path)

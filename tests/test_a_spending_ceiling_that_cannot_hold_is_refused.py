@@ -21,32 +21,23 @@ def _check(monkeypatch, ceiling: str, **environment: str) -> None:
     WorkflowRunner._require_a_ceiling_that_can_hold(object())
 
 
-def test_a_hosted_model_with_no_price_under_a_ceiling_is_refused(monkeypatch) -> None:
-    with pytest.raises(RunConflict, match="some-unlisted-model.*MODEL_PRICES_JSON"):
-        _check(monkeypatch, "5", LLM_PROVIDER="openai", OPENAI_MODEL="some-unlisted-model")
+@pytest.mark.parametrize("environment, unpriced", [
+    ({"LLM_PROVIDER": "openai", "OPENAI_MODEL": "some-unlisted-model"}, "some-unlisted-model.*MODEL_PRICES_JSON"),
+    ({"LLM_PROVIDER": "local", "OPENAI_MODEL": "anything", "JUDGEMENT_MODEL": "another-unlisted-model",
+      "JUDGEMENT_PROVIDER": "openai"}, "another-unlisted-model"),
+], ids=["a hosted model", "a hosted judgement model"])
+def test_an_unpriced_hosted_model_under_a_ceiling_is_refused(monkeypatch, environment, unpriced) -> None:
+    with pytest.raises(RunConflict, match=unpriced):
+        _check(monkeypatch, "5", **environment)
 
 
-def test_an_unpriced_judgement_model_is_refused_too(monkeypatch) -> None:
-    with pytest.raises(RunConflict, match="another-unlisted-model"):
-        _check(
-            monkeypatch, "5", LLM_PROVIDER="local", OPENAI_MODEL="anything",
-            JUDGEMENT_MODEL="another-unlisted-model", JUDGEMENT_PROVIDER="openai",
-        )
-
-
-def test_a_local_model_is_priced_at_nothing_and_starts(monkeypatch) -> None:
-    _check(monkeypatch, "5", LLM_PROVIDER="local", OPENAI_MODEL="some-unlisted-model")
-
-
-def test_without_a_ceiling_nothing_is_refused(monkeypatch) -> None:
-    _check(monkeypatch, "", LLM_PROVIDER="openai", OPENAI_MODEL="some-unlisted-model")
-
-
-def test_a_rate_given_in_the_settings_makes_it_priced(monkeypatch) -> None:
-    monkeypatch.setenv(
-        "MODEL_PRICES_JSON", '{"some-unlisted-model": {"input": 1.0, "output": 2.0}}'
-    )
-    _check(monkeypatch, "5", LLM_PROVIDER="openai", OPENAI_MODEL="some-unlisted-model")
+@pytest.mark.parametrize("ceiling, provider, prices", [
+    ("5", "local", "{}"), ("", "openai", "{}"),
+    ("5", "openai", '{"some-unlisted-model": {"input": 1.0, "output": 2.0}}'),
+], ids=["a local model is priced at nothing", "no ceiling", "a rate given in the settings"])
+def test_a_ceiling_that_can_hold_lets_the_run_start(monkeypatch, ceiling, provider, prices) -> None:
+    monkeypatch.setenv("MODEL_PRICES_JSON", prices)
+    _check(monkeypatch, ceiling, LLM_PROVIDER=provider, OPENAI_MODEL="some-unlisted-model")
 
 
 class _Runs:

@@ -9,6 +9,8 @@ defect closed the run.
 
 from __future__ import annotations
 
+import re
+
 from app.agents.technical_lead import build_milestone_planning_request
 from app.graph.workflow import _the_last_failed_attempt_at_this_sprint
 
@@ -28,23 +30,13 @@ def _request(last_attempt) -> str:
     )["messages"][0]["content"]
 
 
-def test_the_lead_is_told_the_sprint_was_tried_and_why_it_ended() -> None:
+def test_the_lead_is_told_before_it_plans_that_the_sprint_was_tried_why_it_ended_and_what_is_open() -> None:
     body = _request(FAILED)
 
     assert "already been attempted and was not accepted" in body
     assert "Attempt 2 ended: exhausted remediation attempts." in body
-
-
-def test_the_open_defects_are_named_with_their_owners() -> None:
-    body = _request(FAILED)
-
     assert "- [owner: backend] Editing a task does not persist after a reload." in body
     assert "The add form does not submit." not in body, "a fixed defect is not left to plan for"
-
-
-def test_it_comes_before_the_instruction_to_plan() -> None:
-    body = _request(FAILED)
-
     assert body.index("was not accepted") < body.index("You are now planning the milestone")
 
 
@@ -56,19 +48,15 @@ def test_the_attempt_is_the_current_sprint_s_last_and_only_if_it_failed() -> Non
     other = {**FAILED, "sprint_index": 1}
     accepted = {**FAILED, "number": 3, "status": "Completed"}
 
-    assert _the_last_failed_attempt_at_this_sprint(
-        {"current_sprint_index": 0, "sprint_attempts": [FAILED]}
-    ) == FAILED
-    assert _the_last_failed_attempt_at_this_sprint(
-        {"current_sprint_index": 0, "sprint_attempts": [other]}
-    ) is None
-    assert _the_last_failed_attempt_at_this_sprint(
-        {"current_sprint_index": 0, "sprint_attempts": [FAILED, accepted]}
-    ) is None
+    def last(*attempts):
+        return _the_last_failed_attempt_at_this_sprint({"current_sprint_index": 0, "sprint_attempts": list(attempts)})
+
+    assert last(FAILED) == FAILED
+    assert last(other) is None and last(FAILED, accepted) is None
     assert _the_last_failed_attempt_at_this_sprint({"current_sprint_index": 0}) is None
 
 
-BANNED = __import__("re").compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", __import__("re").I)
+BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 NOT_STARTED = "The product does not start for the acceptance suite, so no test can reach it."
 ROUNDS = {
     "sprint_index": 0, "number": 2, "status": "Failed", "reason": "exhausted remediation attempts",

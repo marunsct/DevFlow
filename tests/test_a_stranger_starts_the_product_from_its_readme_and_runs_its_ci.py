@@ -157,22 +157,13 @@ def test_a_ci_file_whose_unit_tests_fail_is_a_blocking_gap(tmp_path, monkeypatch
     assert completion_verdict.is_blocking(gaps[0])
 
 
-def test_a_ci_file_whose_unit_tests_pass_adds_no_gap(tmp_path, monkeypatch):
+@pytest.mark.parametrize("ran", [{"returncode": 0}, {"error": "disabled"}],
+                         ids=["its unit tests pass", "the sandbox cannot run the step"])
+def test_a_ci_file_that_passes_or_cannot_be_run_adds_no_gap(tmp_path, monkeypatch, ran):
     _a_cli_with_its_ci_file(tmp_path)
     monkeypatch.setenv("MEASURE_ONCE", "off")
 
-    gaps = stranger_replay.what_a_stranger_finds(tmp_path, runner=lambda argv, category, where: {"returncode": 0})
-
-    assert gaps == []
-
-
-def test_a_ci_step_the_sandbox_cannot_run_says_nothing(tmp_path, monkeypatch):
-    _a_cli_with_its_ci_file(tmp_path)
-    monkeypatch.setenv("MEASURE_ONCE", "off")
-
-    gaps = stranger_replay.what_a_stranger_finds(tmp_path, runner=lambda argv, category, where: {"error": "disabled"})
-
-    assert gaps == []
+    assert stranger_replay.what_a_stranger_finds(tmp_path, runner=lambda argv, category, where: ran) == []
 
 
 def _a_service(tmp_path, readme: str, needs_data_dir: bool = True, with_a_pack: bool = True):

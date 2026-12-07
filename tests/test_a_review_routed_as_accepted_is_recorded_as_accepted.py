@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.graph.workflow import _accepted_when_nothing_in_it_gates
 
 
@@ -28,19 +30,13 @@ def test_changes_required_over_minor_findings_alone_is_accepted() -> None:
     assert _accepted_when_nothing_in_it_gates(review, "/nowhere").status == "accepted"
 
 
-def test_a_gating_finding_keeps_it_as_written() -> None:
-    review = _Review(status="changes_required", findings=[_finding("minor"), _finding("major")])
+@pytest.mark.parametrize("status, severities", [
+    ("changes_required", ["minor", "major"]),
+    ("changes_required", []),
+    ("accepted", ["minor"]),
+    ("blocked", ["minor"]),
+], ids=["a-gating-finding", "no-findings", "accepted", "blocked"])
+def test_any_other_review_is_kept_as_written(status, severities) -> None:
+    review = _Review(status=status, findings=[_finding(severity) for severity in severities])
 
     assert _accepted_when_nothing_in_it_gates(review, "/nowhere") is review
-
-
-def test_a_review_with_no_findings_is_left_to_its_own_handling() -> None:
-    review = _Review(status="changes_required", findings=[])
-
-    assert _accepted_when_nothing_in_it_gates(review, "/nowhere") is review
-
-
-def test_other_statuses_are_untouched() -> None:
-    for status in ("accepted", "blocked"):
-        review = _Review(status=status, findings=[_finding("minor")])
-        assert _accepted_when_nothing_in_it_gates(review, "/nowhere") is review

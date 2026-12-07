@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 
 from app.stacks import contract, pack_named
-from app.tools.sandbox import _child_environment, _the_project_virtualenv
+from app.tools.sandbox import _child_environment
 
 
 def _a_python_workspace(tmp_path: Path) -> Path:
@@ -31,24 +31,6 @@ def _a_python_workspace(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_project_virtualenv_is_found(tmp_path: Path) -> None:
-    workspace = _a_python_workspace(tmp_path)
-
-    found = _the_project_virtualenv(str(workspace))
-
-    assert found == str(workspace / "notes-app" / ".venv" / "bin")
-
-
-def test_without_a_virtualenv_or_a_contract_nothing_is_claimed(tmp_path: Path) -> None:
-    workspace = _a_python_workspace(tmp_path)
-    (workspace / "notes-app" / ".venv" / "bin" / "python").unlink()
-    assert _the_project_virtualenv(str(workspace)) is None
-
-    bare = tmp_path / "bare"
-    bare.mkdir()
-    assert _the_project_virtualenv(str(bare)) is None
-
-
 def test_every_sandbox_command_puts_the_virtualenv_first(tmp_path: Path) -> None:
     workspace = _a_python_workspace(tmp_path)
 
@@ -58,15 +40,15 @@ def test_every_sandbox_command_puts_the_virtualenv_first(tmp_path: Path) -> None
     assert first == str(workspace / "notes-app" / ".venv" / "bin")
 
 
-def test_a_workspace_without_a_virtualenv_keeps_its_path(tmp_path: Path) -> None:
+def test_without_a_virtualenv_or_a_contract_nothing_is_claimed(tmp_path: Path) -> None:
+    workspace = _a_python_workspace(tmp_path / "no-python")
+    (workspace / "notes-app" / ".venv" / "bin" / "python").unlink()
     bare = tmp_path / "bare"
     bare.mkdir()
 
-    environment = _child_environment(str(bare), None)
-
-    # Nothing of this workspace is prepended: no virtualenv, no claim.
-    # (The inherited PATH may mention other virtualenvs - the host's own.)
-    assert str(bare) not in environment["PATH"]
+    # Nothing of these workspaces is prepended. (The inherited PATH may mention other virtualenvs - the host's own.)
+    assert str(workspace) not in _child_environment(str(workspace), None)["PATH"]
+    assert str(bare) not in _child_environment(str(bare), None)["PATH"]
 
 
 def test_a_tool_in_the_project_virtualenv_is_found_by_its_bare_name(tmp_path: Path, monkeypatch) -> None:

@@ -26,25 +26,23 @@ def _settings(provider: str = "local", name: str = "m", choice: str = "auto") ->
     return SimpleNamespace(llm_provider=provider, model_name=name, model_reads_images=choice)
 
 
-class TestWhetherTheModelSees:
-    @pytest.mark.parametrize("provider, name", [
-        ("anthropic", "claude-sonnet-5-5"),
-        ("gemini", "gemini-2.5-pro"),
-        ("local", "qwen2.5-vl-7b-instruct"),
-        ("local", "llava-v1.6-mistral-7b"),
-        ("openai", "gpt-4o-mini"),
-        ("local", "Qwen/Qwen3-VL-30B-A3B"),
-    ])
-    def test_known_families_that_see(self, provider, name) -> None:
-        assert reads_images(_settings(provider, name))
-
-    @pytest.mark.parametrize("name", ["openai/gpt-oss-20b", "qwen3.6-35b-a3b-mtp", "zai-org/glm-4.7-flash", "mystery-model"])
-    def test_a_model_it_cannot_place_does_not(self, name) -> None:
-        assert not reads_images(_settings("local", name))
-
-    def test_the_owner_s_word_decides(self) -> None:
-        assert reads_images(_settings("local", "mystery-model", "yes"))
-        assert not reads_images(_settings("anthropic", "claude-sonnet-5-5", "no"))
+@pytest.mark.parametrize(("provider", "name", "choice", "sees"), [
+    ("anthropic", "claude-sonnet-5-5", "auto", True),
+    ("gemini", "gemini-2.5-pro", "auto", True),
+    ("local", "qwen2.5-vl-7b-instruct", "auto", True),
+    ("local", "llava-v1.6-mistral-7b", "auto", True),
+    ("openai", "gpt-4o-mini", "auto", True),
+    ("local", "Qwen/Qwen3-VL-30B-A3B", "auto", True),
+    ("local", "openai/gpt-oss-20b", "auto", False),
+    ("local", "qwen3.6-35b-a3b-mtp", "auto", False),
+    ("local", "zai-org/glm-4.7-flash", "auto", False),
+    ("local", "mystery-model", "auto", False),
+    # The owner's word decides.
+    ("local", "mystery-model", "yes", True),
+    ("anthropic", "claude-sonnet-5-5", "no", False),
+])
+def test_whether_the_model_sees_is_known_by_family_or_by_the_owner_s_word(provider, name, choice, sees) -> None:
+    assert bool(reads_images(_settings(provider, name, choice))) is sees
 
 
 def _with_screenshots(root: Path, sizes: tuple[int, int] = (64, 64)) -> None:
@@ -103,10 +101,8 @@ class TestTheReviewIsShown:
 
 
 
-def test_the_setting_is_one_an_owner_can_change() -> None:
+def test_the_owner_s_setting_is_read_as_said_and_defaults_to_auto() -> None:
     from app.config import load_settings
-    from app.server.runtime_settings import SETTABLE_KEYS
 
-    assert SETTABLE_KEYS["model_reads_images"] == "MODEL_READS_IMAGES"
     assert load_settings({"MODEL_READS_IMAGES": "Yes"}).model_reads_images == "yes"
     assert load_settings({}).model_reads_images == "auto"

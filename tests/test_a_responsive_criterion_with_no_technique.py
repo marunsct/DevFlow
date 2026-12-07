@@ -6,11 +6,7 @@ so "Responsive design for mobile and desktop" - one of the four acceptance
 criteria in the brief these runs are given - could be satisfied on paper by a
 stylesheet that renders at one width and is scrolled sideways on a phone.
 
-Breakpoints are not the only technique, and this is the failure mode to avoid:
-One run's stylesheet has no `@media` in it and is fluid throughout, built
-from `clamp()`, `min()` and viewport units. A check that demanded `@media`
-would have filed a blocking finding against the best product this harness has
-produced.
+Breakpoints are not the only technique: one run's stylesheet has no `@media` and is fluid throughout.
 """
 
 from __future__ import annotations
@@ -63,46 +59,21 @@ def test_a_fixed_width_product_is_reported(workspace: Path) -> None:
     assert "answers to the width" in problems[0]
 
 
-def test_a_breakpoint_satisfies_it(workspace: Path) -> None:
-    (workspace / "style.css").write_text(
-        FIXED + "@media (max-width: 600px) { .app { width: 100%; } }", encoding="utf-8"
-    )
-
-    assert _run(workspace) == []
-
-
-def test_fluid_units_satisfy_it_without_any_breakpoint(workspace: Path) -> None:
-    """One run's shape. A check that demanded `@media` would have called
-    the best product this harness has built broken."""
-    (workspace / "style.css").write_text(
+@pytest.mark.parametrize(
+    "css",
+    [
+        FIXED + "@media (max-width: 600px) { .app { width: 100%; } }",
         ".app { max-width: min(48rem, 100%); padding: clamp(0.5rem, 3vw, 1.5rem); }",
-        encoding="utf-8",
-    )
-
-    assert _run(workspace) == []
-
-
-def test_a_wrapping_flex_row_satisfies_it(workspace: Path) -> None:
-    (workspace / "style.css").write_text(
-        ".row { display: flex; flex-wrap: wrap; }", encoding="utf-8"
-    )
-
-    assert _run(workspace) == []
-
-
-def test_a_responsive_grid_satisfies_it(workspace: Path) -> None:
-    (workspace / "style.css").write_text(
+        ".row { display: flex; flex-wrap: wrap; }",
         ".grid { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }",
-        encoding="utf-8",
-    )
-
-    assert _run(workspace) == []
-
-
-def test_a_container_query_satisfies_it(workspace: Path) -> None:
-    (workspace / "style.css").write_text(
-        "@container (min-width: 20rem) { .app { display: grid; } }", encoding="utf-8"
-    )
+        "@container (min-width: 20rem) { .app { display: grid; } }",
+    ],
+    ids=["a-breakpoint", "fluid-units", "a-wrapping-flex-row", "a-responsive-grid", "a-container-query"],
+)
+def test_any_responsive_technique_satisfies_it(workspace: Path, css: str) -> None:
+    """Fluid units with no breakpoint are one run's shape: a check that demanded `@media` would have called the
+    best product this harness has built broken."""
+    (workspace / "style.css").write_text(css, encoding="utf-8")
 
     assert _run(workspace) == []
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_core.runnables.config import var_child_runnable_config
 
@@ -174,36 +175,30 @@ def test_a_product_whose_files_fit_is_reviewed_as_before(tmp_path, monkeypatch):
         assert NUMBERED not in memory and "=== Outline" not in memory, "LF.1287 too: no outline while the files fit"
 
 
-def test_a_milestone_review_of_a_product_past_its_room_holds_the_changed_files(tmp_path, monkeypatch):
+def _milestone_accepted():
     from app.agents.milestone_reviewer import MilestoneReviewOutput
 
-    _settings(monkeypatch, 65_536)
-    _specification(tmp_path, 58_000)
-    changed = _routes(tmp_path, 12, 3_000)
-
-    seen = run_node(monkeypatch, tmp_path, "milestone_review",
-                    answer=MilestoneReviewOutput(status="accepted", findings=[], acceptance_evidence="ok",
-                                                 documentation_reviewed=True, tests_reviewed=True),
-                    milestone_plan=two_work_orders(),
-                    specialist_outputs={"specialist_backend_0": SpecialistOutput(changed_files=changed)})
-    stage, request = seen.requests[0]
-    opening = request["messages"][-1]["content"]
-
-    assert HELD in opening
-    assert set(changed) <= set(_memory(tmp_path, opening, stage)[1])
+    return {"answer": MilestoneReviewOutput(status="accepted", findings=[], acceptance_evidence="ok",
+                                            documentation_reviewed=True, tests_reviewed=True)}
 
 
-def test_an_advice_review_of_a_product_past_its_room_holds_the_changed_files(tmp_path, monkeypatch):
+def _advice_answered():
+    return {"answer": SimpleNamespace(not_built=[], design_problems=[]),
+            "specialist_advice": {"backend": ["Validate every input."]},
+            "technical_specification": SimpleNamespace(specialist_advice_decisions=[], interface_design=[])}
+
+
+@pytest.mark.parametrize(("node", "given"), [("milestone_review", _milestone_accepted),
+                                             ("advice_review", _advice_answered)])
+def test_a_review_of_a_product_past_its_room_holds_the_changed_files(tmp_path, monkeypatch, node, given):
     """The security-and-reliability advice review of the measured run read 112 times: it was given names only."""
     _settings(monkeypatch, 65_536)
     _specification(tmp_path, 58_000)
     changed = _routes(tmp_path, 12, 3_000)
 
-    seen = run_node(monkeypatch, tmp_path, "advice_review", answer=SimpleNamespace(not_built=[], design_problems=[]),
-                    milestone_plan=two_work_orders(), specialist_advice={"backend": ["Validate every input."]},
-                    technical_specification=SimpleNamespace(specialist_advice_decisions=[], interface_design=[]),
-                    specialist_outputs={"specialist_backend_0": SpecialistOutput(changed_files=changed)})
-    ((stage, request),) = seen.requests
+    seen = run_node(monkeypatch, tmp_path, node, milestone_plan=two_work_orders(),
+                    specialist_outputs={"specialist_backend_0": SpecialistOutput(changed_files=changed)}, **given())
+    stage, request = seen.requests[0]
     opening = request["messages"][-1]["content"]
 
     assert HELD in opening

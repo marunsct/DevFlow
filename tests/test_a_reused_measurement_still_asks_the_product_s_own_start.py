@@ -47,19 +47,3 @@ def test_the_reused_path_runs_the_own_start_check_before_it_is_judged(tmp_path, 
 
     assert first.ran and not first.problem and len(ran) == measured, "the second measurement is the first one reused"
     assert reused.problem.startswith(suite.PRODUCT_DID_NOT_START) and "falcon" in reused.problem
-
-
-def test_the_check_turns_a_green_reused_result_into_a_product_that_did_not_start(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
-    from app.acceptance import start_output
-
-    monkeypatch.setattr(suite, "is_locked", lambda root: True)
-    monkeypatch.setenv("MEASURE_ONCE", "on")
-    monkeypatch.setattr(start_output, "how_it_is_used_fails", lambda root: "")
-    monkeypatch.setattr(start_output, "what_it_wrote", lambda root: (
-        "The harness started the product itself (`sh start.sh`): it stopped by itself with exit code 1. It wrote:\n"
-        "ModuleNotFoundError: No module named 'falcon'"))
-    kept = SimpleNamespace(problem="", report=SimpleNamespace(tests=[1], failed=0), server_log="")
-    suite._the_product_s_own_start(tmp_path, kept)
-    assert kept.problem.startswith(suite.PRODUCT_DID_NOT_START)

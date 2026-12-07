@@ -8,30 +8,25 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.graph import surrender_to_rewrite as s
 
 
-def _run(output, rewritten):
-    said = []
-    s.after_a_surrender(output, lambda: rewritten, note=said.append)
-    return said
-
-
-def test_a_rewrite_that_writes_is_recorded(monkeypatch):
+@pytest.mark.parametrize("stage_changed, rewrote, said", [
+    ([], ["notes/app.py"], ["wrote notes/app.py"]),
+    ([], None, ["declined"]),
+    ([], [], ["declined"]),
+    (["a.py"], None, []),
+], ids=["wrote", "declined", "wrote-nothing", "the-stage-changed-files"])
+def test_the_rewrite_after_a_surrender_records_what_it_did(monkeypatch, stage_changed, rewrote, said):
     monkeypatch.setattr(s, "enabled", lambda: True)
-    said = _run(SimpleNamespace(changed_files=[]), SimpleNamespace(changed_files=["notes/app.py"]))
-    assert said == ["wrote notes/app.py"]
+    rewritten = None if rewrote is None else SimpleNamespace(changed_files=rewrote)
+    noted = []
 
+    s.after_a_surrender(SimpleNamespace(changed_files=stage_changed), lambda: rewritten, note=noted.append)
 
-def test_a_rewrite_that_declines_is_recorded(monkeypatch):
-    monkeypatch.setattr(s, "enabled", lambda: True)
-    assert _run(SimpleNamespace(changed_files=[]), None) == ["declined"]
-    assert _run(SimpleNamespace(changed_files=[]), SimpleNamespace(changed_files=[])) == ["declined"]
-
-
-def test_nothing_is_recorded_when_the_stage_changed_files(monkeypatch):
-    monkeypatch.setattr(s, "enabled", lambda: True)
-    assert _run(SimpleNamespace(changed_files=["a.py"]), None) == []
+    assert noted == said
 
 
 def test_the_fix_stage_records_it_with_the_reason(tmp_path, monkeypatch):

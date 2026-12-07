@@ -24,44 +24,25 @@ from app.tools import sandbox
 from app.tools.sandbox import execution_readiness
 
 
-def test_execution_turned_off_is_not_ready_and_names_the_setting(monkeypatch) -> None:
-    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "false")
-    ready, detail = execution_readiness()
-    assert not ready and "ALLOW_COMMAND_EXECUTION" in detail
+@pytest.mark.parametrize("allowed, mode, docker, daemon, ready, named", [
+    ("false", "in-container", None, None, False, "ALLOW_COMMAND_EXECUTION"),
+    ("true", "in-container", None, None, True, ""),
+    ("true", "container", None, None, False, "SANDBOX_EXECUTION_MODE=in-container"),
+    ("true", "container", "/usr/bin/docker", (1, "", "Cannot connect to the Docker daemon\nmore"), False,
+     "Cannot connect to the Docker daemon"),
+    ("true", "container", "/usr/bin/docker", (0, "27.0", ""), True, ""),
+], ids=["turned off", "in the worker's own container", "container mode with no runtime",
+        "a daemon that does not answer", "a daemon that answers"])
+def test_whether_commands_can_run_and_what_to_change_when_not(monkeypatch, allowed, mode, docker, daemon, ready,
+                                                              named) -> None:
+    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", allowed)
+    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", mode)
+    monkeypatch.setattr(sandbox.shutil, "which", lambda name: docker)
+    monkeypatch.setattr(sandbox.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, *(daemon or (0, "", ""))))
 
+    found, detail = execution_readiness()
 
-def test_running_in_the_workers_own_container_is_ready(monkeypatch) -> None:
-    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
-    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "in-container")
-    assert execution_readiness()[0]
-
-
-def test_container_mode_without_a_runtime_is_not_ready(monkeypatch) -> None:
-    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
-    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "container")
-    monkeypatch.setattr(sandbox.shutil, "which", lambda name: None)
-    ready, detail = execution_readiness()
-    assert not ready and "SANDBOX_EXECUTION_MODE=in-container" in detail
-
-
-def test_container_mode_whose_daemon_does_not_answer_is_not_ready(monkeypatch) -> None:
-    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
-    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "container")
-    monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/docker")
-    monkeypatch.setattr(
-        sandbox.subprocess, "run",
-        lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "Cannot connect to the Docker daemon\nmore"),
-    )
-    ready, detail = execution_readiness()
-    assert not ready and "Cannot connect to the Docker daemon" in detail and "more" not in detail
-
-
-def test_container_mode_whose_daemon_answers_is_ready(monkeypatch) -> None:
-    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
-    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "container")
-    monkeypatch.setattr(sandbox.shutil, "which", lambda name: "/usr/bin/docker")
-    monkeypatch.setattr(sandbox.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "27.0", ""))
-    assert execution_readiness()[0]
+    assert found is ready and named in detail and "more" not in detail
 
 
 def test_only_a_record_that_says_not_ready_refuses() -> None:

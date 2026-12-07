@@ -57,19 +57,13 @@ def test_actions_only_an_unused_export_performs_are_reported(tmp_path) -> None:
     assert "be able to `delete`" in reported and "`deleteTask` in app/src/business.js" in reported
     assert "be able to `add`" not in reported
     assert "nothing the page loads imports or calls" in reported
+    assert len(found) == 2, "a test that imports both exports does not make them reached"
 
 
 def test_a_product_that_wires_them_up_is_silent(tmp_path) -> None:
     assert _a_required_action_only_unreached_code_performs(
         _project(tmp_path, DOES_ALL_THREE), tmp_path, BRIEF
     ) == []
-
-
-def test_a_test_that_uses_the_export_does_not_make_it_reached(tmp_path) -> None:
-    """The fixture's test file imports both. They are still unreached."""
-    found = _a_required_action_only_unreached_code_performs(_project(tmp_path, ONLY_ADDS), tmp_path, BRIEF)
-
-    assert len(found) == 2
 
 
 def test_without_a_page_exports_are_the_product(tmp_path) -> None:

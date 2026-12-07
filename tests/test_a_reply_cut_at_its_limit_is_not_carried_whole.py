@@ -14,7 +14,6 @@ from typing import Any
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
-from app.agents import settled_answer
 from app.agents.settled_answer import CUT_REPLY_KEPT, build_settled_answer_middleware
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
@@ -69,11 +68,8 @@ def test_a_long_reply_that_ran_out_of_room_is_cut_too_and_named_so():
 
 
 def test_a_finished_reply_and_a_short_cut_one_are_untouched():
-    finished = AIMessage(content=LOOPED)
-    short = _cut("{ \"product_scope\": ")
-
-    for message in (finished, short):
-        assert settled_answer._the_cut_reply_shortened(message) is message
+    for message in (AIMessage(content=LOOPED), _cut('{ "product_scope": ')):
+        assert _sent([HumanMessage(content="go"), message])[-1].content == message.content
 
 
 def _cut_with_a_call(text: str) -> AIMessage:
@@ -91,12 +87,9 @@ def test_a_cut_reply_that_ends_in_a_call_reaches_the_next_call_as_its_head_and_i
     assert [call["id"] for call in reply.tool_calls] == ["c1"]
 
 
-def test_the_note_on_a_cut_reply_with_a_call_uses_none_of_the_banned_words():
-    shown = settled_answer._the_cut_reply_shortened(_cut_with_a_call(LONG_PROSE)).content
+def test_the_notes_on_a_cut_reply_use_none_of_the_banned_words():
+    for cut in (_cut(LOOPED), _cut(LONG_PROSE), _cut_with_a_call(LONG_PROSE)):
+        shown = next(m for m in _sent([HumanMessage(content="go"), cut]) if getattr(m, "type", None) == "ai")
 
-    assert not BANNED.search(shown[CUT_REPLY_KEPT:])
-
-
-def test_the_note_uses_none_of_the_banned_words():
-    for text in (LOOPED, LONG_PROSE):
-        assert not BANNED.search(settled_answer._the_cut_reply_shortened(_cut(text)).content[CUT_REPLY_KEPT:])
+        assert len(shown.content) < CUT_REPLY_KEPT + 600
+        assert not BANNED.search(shown.content[CUT_REPLY_KEPT:])

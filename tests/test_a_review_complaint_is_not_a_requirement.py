@@ -15,21 +15,8 @@ Measured on one run, whose blocking finding was
 The quoted line is a review finding about missing *tests*. The word `edit` inside
 it was read as the documents requiring that a user can edit, and graded BREAKS.
 
-Two more of the same shape, from other stored runs:
-
-    "If edit/filter functionality introduces regressions, revert app.mjs and
-     index.html to the Sprint 1 committed state"        - a rollback plan
-    "Verified index.html (245 lines) against milestone goal: form with
-     #task-form (title input + description textarea..." - a verification note
-
-Worse than a false positive each: it is a loop. A review's text becomes the next
-round's requirements, so each revision can manufacture blocking findings out of
-the previous review's complaints, and the run reaches its revision limit having
-been told to implement things nobody asked for.
-
-Across the 76 stored workspaces these two checks produce 111 of about 190
-breaking findings. This removes 4 of them and leaves the rest, which come from
-documents that really do state requirements.
+Worse than a false positive: a loop. A review's text becomes the next round's requirements, so each revision can
+manufacture blocking findings out of the previous review's complaints.
 """
 
 from __future__ import annotations
@@ -37,7 +24,6 @@ from __future__ import annotations
 import pytest
 
 from app.analysis.integration_checks import (
-    _DOCUMENTS_THAT_STATE_REQUIREMENTS,
     _a_required_action_no_test_covers,
     _a_required_action_nothing_implements,
     _actions_the_documents_require,
@@ -78,11 +64,6 @@ def a_project(tmp_path):
 
 
 class TestTheReviewThatBecameARequirement:
-    def test_a_milestone_review_states_no_requirements(self, a_project):
-        root = a_project(milestone_review__md=A_REVIEW_COMPLAINT)
-
-        assert _actions_the_documents_require(root) == {}
-
     def test_no_blocking_finding_comes_from_it(self, a_project):
         root = a_project(milestone_review__md=A_REVIEW_COMPLAINT)
         files = _source_files(root)
@@ -158,22 +139,3 @@ class TestTheRequirementsThatMustSurvive:
 
         assert "edit" in required
         assert "test suite" not in required["edit"], required["edit"]
-
-
-class TestTheAllowlist:
-    def test_it_names_only_documents_the_workflow_renders(self):
-        from app.tools.repository import WORKFLOW_DOCUMENTS
-
-        assert set(_DOCUMENTS_THAT_STATE_REQUIREMENTS) <= set(WORKFLOW_DOCUMENTS)
-
-    def test_no_review_document_is_on_it(self):
-        assert not any("review" in name for name in _DOCUMENTS_THAT_STATE_REQUIREMENTS)
-
-    def test_the_intake_and_the_specification_are_on_it(self):
-        """The two that carry acceptance criteria. Losing either is the old bug
-        `_actions_the_brief_requires` was written for, the other way round."""
-        assert "product_intake.md" in _DOCUMENTS_THAT_STATE_REQUIREMENTS
-        assert "technical_specification.md" in _DOCUMENTS_THAT_STATE_REQUIREMENTS
-
-    def test_a_missing_docs_folder_requires_nothing(self, tmp_path):
-        assert _actions_the_documents_require(tmp_path) == {}

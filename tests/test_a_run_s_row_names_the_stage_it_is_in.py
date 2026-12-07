@@ -13,7 +13,6 @@ old gate was answered again on a run not parked on any.
 
 from __future__ import annotations
 
-import inspect
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -26,19 +25,31 @@ from app.server import run_store
 from app.server.events import EventBus
 
 
-def test_entering_a_stage_names_it_on_the_running_run_s_row(monkeypatch):
-    named = []
+OLD_GATE = "awaiting_approval:specialist_testing_2"
 
-    class _Store:
-        def record_stage(self, run_id, stage, meaning, updated_at):
-            named.append((run_id, stage, meaning))
-            return True
 
-    monkeypatch.setattr(run_store.RunStore, "shared", classmethod(lambda cls: _Store()))
+def _enter_the_lead_s_stage(tmp_path) -> None:
+    agent = SimpleNamespace(invoke=lambda request, config=None: {"messages": [], "structured_response": "answer"},
+                            get_state=lambda config: SimpleNamespace(values={}, next=()))
+    workflow._run_gated_agent(
+        {"stage": "technical_lead", "repository": SimpleNamespace(root_path=str(tmp_path))},
+        {"configurable": {"thread_id": "outer", workflow.APP_RUN_ID_KEY: "run-row"}},
+        stage_name="technical_lead", agent=agent, initial_request={"messages": [{"role": "user", "content": "plan"}]},
+        output_key="out", next_stage="next",
+    )
 
-    workflow._name_the_stage_on_the_run("run-x", "technical_lead")
 
-    assert named and named[0][:2] == ("run-x", "technical_lead") and named[0][2]
+@pytest.mark.parametrize(("status", "named"), [("running", "technical_lead"), ("paused", OLD_GATE)])
+def test_entering_a_stage_names_it_on_the_row_of_a_running_run_only(run_store, tmp_path, status, named):
+    from app.server.runner import RunRecord
+
+    run_store.save(RunRecord(run_id="run-row", thread_id="thread-row", document_names=[], document_paths=[],
+                             status=status, current_stage=OLD_GATE))
+
+    _enter_the_lead_s_stage(tmp_path)
+
+    stored = run_store.load("run-row")
+    assert (stored.status, stored.current_stage) == (status, named)
 
 
 def test_a_store_that_cannot_answer_never_stops_the_stage(monkeypatch):
@@ -48,32 +59,6 @@ def test_a_store_that_cannot_answer_never_stops_the_stage(monkeypatch):
     monkeypatch.setattr(run_store.RunStore, "shared", classmethod(broken))
 
     workflow._name_the_stage_on_the_run("run-x", "technical_lead")
-
-
-def test_only_a_running_row_is_changed():
-    source = inspect.getsource(run_store.RunStore.record_stage)
-    assert "AND status = 'running'" in source
-
-
-def test_every_stage_names_itself(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
-    named = []
-    monkeypatch.setattr(workflow, "_name_the_stage_on_the_run", lambda run_id, stage: named.append((run_id, stage)))
-    agent = SimpleNamespace(invoke=lambda request, config=None: {"messages": [], "structured_response": "answer"},
-                            get_state=lambda config: SimpleNamespace(values={}, next=()))
-
-    workflow._run_gated_agent(
-        {"stage": "technical_lead", "repository": SimpleNamespace(root_path=str(tmp_path))},
-        {"configurable": {"thread_id": "outer", workflow.APP_RUN_ID_KEY: "run-x"}},
-        stage_name="technical_lead", agent=agent, initial_request={"messages": [{"role": "user", "content": "plan"}]},
-        output_key="out", next_stage="next",
-    )
-
-    assert named == [("run-x", "technical_lead")]
-
-
-OLD_GATE = "awaiting_approval:specialist_testing_2"
 
 
 @pytest.fixture

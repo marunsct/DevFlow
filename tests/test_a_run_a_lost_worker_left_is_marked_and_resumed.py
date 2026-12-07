@@ -9,13 +9,15 @@ page said it was running all that time, with nothing driving it.
 
 It is marked the way orphan recovery marks a run a stopped worker left
 (`STOPPED_WORKER_MARKER`), so the same resume carries it on, and if that
-resume is lost, a starting worker's `runs_a_restart_left_failed` finds it.
+resume is lost, a starting worker's `runs_a_restart_left_failed` finds it (plan OP.1): after every host restart the
+operator resumed such runs by hand, because no sweep looked at a failed row again. A paused run is someone's decision
+and is never touched.
 """
 
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -134,3 +136,49 @@ def test_a_task_that_raised_is_not_taken_for_a_lost_process(monkeypatch):
 
 def test_another_task_s_lost_process_is_not_a_run(monkeypatch):
     assert _fail(WorkerLostError("signal 9"), monkeypatch, task_name="diagnose_the_model") == []
+
+
+def _row(run_id: str, status: str, error: str = "", hours_ago: float = 1, cancel: bool = False):
+    when = (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()
+    return SimpleNamespace(run_id=run_id, status=status, error=error, updated_at=when, cancel_requested=cancel)
+
+
+def test_only_a_recent_run_recovery_failed_for_a_stopped_worker_is_picked_on_boot():
+    stopped = f"{manage.STOPPED_WORKER_MARKER} - the host or the container went away mid-task."
+    records = [
+        _row("run-a", "failed", stopped),
+        _row("run-b", "failed", stopped, hours_ago=30),
+        _row("run-c", "failed", "The acceptance suite cannot run"),
+        _row("run-d", "paused"),
+        _row("run-e", "failed", stopped, cancel=True),
+    ]
+
+    assert manage.runs_a_restart_left_failed(records) == ["run-a"]
+
+
+@pytest.mark.parametrize("oom_killed", [False, True])
+def test_the_words_recovery_writes_are_the_words_the_boot_sweep_reads(oom_killed):
+    written = manage._the_words_recovery_writes(oom_killed)
+    assert manage.runs_a_restart_left_failed([_row("run-a", "failed", written)]) == ["run-a"]
+
+
+def test_the_startup_sweep_resumes_them(monkeypatch):
+    """The run store (no database here) and the queue are stood in for; the sweep itself runs."""
+    from app.server import tasks
+
+    stopped = manage._the_words_recovery_writes(False)
+    rows = [_row("run-a", "failed", stopped), _row("run-c", "failed", "The acceptance suite cannot run")]
+    queued = []
+    monkeypatch.setattr(tasks, "_SWEEP_INTERVAL_SECONDS", 0)
+    monkeypatch.setattr(tasks, "_SECOND_SWEEP_DELAY_SECONDS", 0)
+    monkeypatch.setattr(manage, "_live_task_ids", lambda: set())
+    monkeypatch.setattr(manage, "recover_orphaned_runs", lambda **kwargs: 0)
+    monkeypatch.setattr("app.server.run_store.RunStore.shared",
+                        classmethod(lambda cls: SimpleNamespace(list_all=lambda limit=500: rows)))
+    monkeypatch.setattr(manage, "_worker_ran_out_of_memory", lambda: False)
+    monkeypatch.setattr(manage, "_resume_one", queued.append)
+    monkeypatch.setattr(manage, "_RESUMED_ON_START", {})
+
+    tasks._sweep_for_abandoned_runs()
+
+    assert queued == ["run-a"]

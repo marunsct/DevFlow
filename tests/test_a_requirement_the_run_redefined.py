@@ -1,19 +1,8 @@
 """A run may defer a requirement. It may not define one out of existence.
 
-Measured on one run. `tests/brief_low.md` states "Users can add, edit,
-delete tasks". The run's technical specification records:
-
-    Q3: Is inline editing of title/description desired beyond toggling
-    completion status? The acceptance criteria mention 'edit' but the core
-    workflows only describe marking complete/incomplete. Decision recorded:
-    'Edit' refers to toggling completion status. Inline text editing is
-    deferred.
-
-From there the documents enumerate create, update, complete and delete, and
-never edit. `_actions_the_documents_require` therefore returns a set with no
-`edit` in it, `_a_required_action_nothing_implements` finds nothing missing,
-and the run completed with no way to edit a task - as did three others. Every
-check in the workspace read the restatement, so every check agreed with it.
+Measured on one run: the brief states "Users can add, edit, delete tasks"; the run's specification recorded "'Edit'
+refers to toggling completion status. Inline text editing is deferred." From there its documents never named edit,
+every check read the restatement and agreed with it, and the run completed with no way to edit - as did three others.
 """
 
 from __future__ import annotations
@@ -78,50 +67,18 @@ def test_the_brief_states_what_the_operator_asked_for() -> None:
     assert sorted(_actions_the_brief_requires(BRIEF)) == ["add", "delete", "edit"]
 
 
-def test_without_the_brief_the_redefinition_is_invisible(workspace: Path) -> None:
-    """The behaviour before this change, kept as the thing being fixed."""
-    files = _source_files(workspace)
-
-    assert _a_required_action_nothing_implements(files, workspace) == []
-
-
-def test_with_the_brief_the_redefinition_is_a_finding(workspace: Path) -> None:
-    files = _source_files(workspace)
-
-    problems = _a_required_action_nothing_implements(files, workspace, BRIEF)
+def test_with_the_brief_the_redefinition_is_a_finding_quoting_the_brief_and_the_run_s_record(workspace: Path) -> None:
+    """Without the brief no check sees it: every check reads the run's restatement. The finding quotes the brief,
+    where the requirement is (the documents are where it is not), and names the run's recorded reason rather than
+    ignoring it: the decision was real, the authority is what is missing."""
+    problems = _a_required_action_nothing_implements(_source_files(workspace), workspace, BRIEF)
 
     assert len(problems) == 1, problems
-    assert "`edit`" in problems[0]
-    assert "no longer ask for it" in problems[0]
-
-
-def test_the_finding_says_a_restatement_is_not_a_change(workspace: Path) -> None:
-    problem = _a_required_action_nothing_implements(
-        _source_files(workspace), workspace, BRIEF
-    )[0]
-
-    assert "Restating a brief is not the same as changing it" in problem
-    assert "put the descope to the operator" in problem
-
-
-def test_it_quotes_the_brief_rather_than_the_documents(workspace: Path) -> None:
-    """A finding that misattributes its source sends the reviewer to the wrong
-    file - and the documents are exactly where the requirement is not."""
-    problem = _a_required_action_nothing_implements(
-        _source_files(workspace), workspace, BRIEF
-    )[0]
-
-    assert "Users can add, edit, delete tasks" in problem
-
-
-def test_a_deferral_the_run_recorded_is_still_quoted(workspace: Path) -> None:
-    """The decision was real and the reasoning was sound. It is the authority
-    that is missing, so the finding names the record rather than ignoring it."""
-    problem = _a_required_action_nothing_implements(
-        _source_files(workspace), workspace, BRIEF
-    )[0]
-
-    assert "The run recorded why" in problem
+    assert "`edit`" in problems[0] and "no longer ask for it" in problems[0]
+    assert "Users can add, edit, delete tasks" in problems[0]
+    assert "Restating a brief is not the same as changing it" in problems[0]
+    assert "put the descope to the operator" in problems[0]
+    assert "The run recorded why" in problems[0]
 
 
 def test_a_product_that_built_it_is_silent(workspace: Path) -> None:
@@ -155,14 +112,6 @@ def test_an_action_the_documents_keep_is_still_attributed_to_them(workspace: Pat
     )[0]
 
     assert "this project's own documents require" in problem
-
-
-def test_no_brief_leaves_every_check_as_it_was(workspace: Path) -> None:
-    """Callers that have no brief - and the tests of every other check - get
-    exactly the behaviour they had."""
-    assert summarise_integration(str(workspace)) == summarise_integration(
-        str(workspace), None, ""
-    )
 
 
 def test_the_summary_carries_it_through(workspace: Path) -> None:

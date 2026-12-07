@@ -86,13 +86,11 @@ def _thinking_is_off(request: _Request) -> bool:
     return (extra.get("chat_template_kwargs") or {}).get("enable_thinking") is False
 
 
-@pytest.mark.parametrize("reported", [True, False], ids=["reasoning tokens reported", "only its length known"])
-def test_after_twenty_thousand_tokens_of_reasoning_ending_in_a_read_the_next_reply_goes_without_thinking(reported):
-    assert _thinking_is_off(_sent(*_reply(20_000, "read_file", reported=reported)))
-
-
-def test_a_long_deliberation_over_several_reads_turns_thinking_off_too():
-    assert _thinking_is_off(_sent(*_reply(15_000, "read_file", "grep", "ls")))
+@pytest.mark.parametrize("reply", [
+    _reply(20_000, "read_file"), _reply(20_000, "read_file", reported=False), _reply(15_000, "read_file", "grep", "ls"),
+], ids=["reasoning tokens reported", "only its length known", "over several reads"])
+def test_after_long_reasoning_ending_in_reads_the_next_reply_goes_without_thinking(reply):
+    assert _thinking_is_off(_sent(*reply))
 
 
 def test_thinking_is_back_on_for_the_reply_after_the_one_without_it():

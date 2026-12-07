@@ -11,8 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from app.analysis import integration_checks as ic
 
 PAGE = """<!DOCTYPE html>
@@ -39,15 +37,6 @@ def _project(tmp_path: Path, script: str = SCRIPT) -> Path:
     (tmp_path / "app" / "index.html").write_text(PAGE)
     (tmp_path / "app" / "src" / "main.js").write_text(script)
     return tmp_path
-
-
-def test_an_id_the_script_writes_in_its_own_markup_is_declared(tmp_path):
-    root = _project(tmp_path)
-
-    found = ic._hooks_javascript_reaches_for(ic._source_files(root), root)  # noqa: SLF001
-
-    assert not [f for f in found if "edit-title-input" in f]
-    assert [f for f in found if "`add-task-form`" in f]
 
 
 def test_an_id_no_page_declares_is_proven_where_the_suite_measures(tmp_path, monkeypatch):

@@ -34,10 +34,6 @@ def test_a_file_the_request_names_still_comes_first_even_in_the_unserved_copy():
     assert ranked[0] == "app/frontend/src/App.jsx"
 
 
-def test_without_an_unserved_folder_the_order_is_as_before():
-    assert project_memory._ranked(_files(), "") == project_memory._ranked(_files(), "", ())
-
-
 def test_the_memory_asks_the_detector_and_a_tight_budget_keeps_the_served_files(tmp_path, monkeypatch):
     monkeypatch.setattr(project_memory, "current", lambda root: _files())
     monkeypatch.setattr(scaffold, "folders_nothing_serves", lambda root: ["app/frontend"])

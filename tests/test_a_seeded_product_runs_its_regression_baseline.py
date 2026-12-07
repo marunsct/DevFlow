@@ -48,15 +48,11 @@ def _nothing_set(tmp_path, monkeypatch):
     monkeypatch.setenv("PREMIUM_DEEP_VERIFICATION", "off")
 
 
-def test_a_seeded_product_s_green_tests_are_the_baseline_with_nothing_switched_on(tmp_path, monkeypatch):
+def test_a_seeded_product_s_green_tests_are_the_baseline_recorded_in_the_transcript_with_nothing_switched_on(
+        tmp_path, monkeypatch):
     baseline = _locked(tmp_path, monkeypatch, seeded=True)
 
     assert baseline.passing() == {"unit: test_existing_checkout"}
-
-
-def test_the_baseline_is_a_record_in_the_run_s_transcript(tmp_path, monkeypatch):
-    _locked(tmp_path, monkeypatch, seeded=True)
-
     baselines = [entry for entry in _transcript(tmp_path) if entry["kind"] == "baseline"]
     assert [(entry["held"], entry["tests"]) for entry in baselines] == [(1, ["unit: test_existing_checkout"])]
 

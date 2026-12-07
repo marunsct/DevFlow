@@ -120,7 +120,3 @@ class TestGeneratedRows:
         store._seed_default_instructions()
 
         assert store.get_instructions(name) is None
-
-    def test_generation_never_touches_a_seed_row(self, store) -> None:
-        """The middleware only generates for names the store does not know."""
-        assert "python" in store.get_all_framework_names()

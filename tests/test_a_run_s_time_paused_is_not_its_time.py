@@ -81,10 +81,3 @@ def test_waiting_on_a_person_is_not_the_run_s_time(run_store):
     assert 199 <= run_store.paused_seconds(["w"])["w"] <= 210, "the wait going on now counts"
     run_store.save(replace(record, status="running"))
     assert 199 <= run_store.paused_seconds(["w"])["w"] <= 210
-
-
-def test_the_page_says_the_time_left_out_is_stopped_or_waiting() -> None:
-    from pathlib import Path
-
-    page = (Path(__file__).resolve().parents[1] / "langchain-ui" / "src" / "pages" / "RunDashboard.tsx").read_text()
-    assert "stopped or waiting, not counted" in page

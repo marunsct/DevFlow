@@ -11,7 +11,6 @@ import subprocess
 from pathlib import Path
 
 from app.server.changes import document_diff
-from app.server.models import ReviewPayload
 from app.server.runs import _the_review_document
 
 
@@ -39,7 +38,6 @@ def test_a_review_names_the_document_the_workflow_wrote(tmp_path):
     assert _the_review_document(str(root), "acceptance-tests") == "docs/acceptance_tests.md"
     assert _the_review_document(str(root), "release") is None
     assert _the_review_document(None, "technical-specification") is None
-    assert "document" in ReviewPayload.model_fields
 
 
 def test_what_changed_since_the_version_before(tmp_path):

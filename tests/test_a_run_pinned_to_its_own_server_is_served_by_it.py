@@ -20,14 +20,14 @@ def test_a_pin_to_a_local_server_is_served_locally(hosted):
     assert pinned["OPENAI_BASE_URL"] == LOCAL and pinned["OPENAI_MODEL"] == "local-model"
 
 
-def test_a_pin_that_names_no_server_or_a_hosted_one_keeps_the_provider():
-    base = {"LLM_PROVIDER": "anthropic", "OPENAI_BASE_URL": "", "OPENAI_MODEL": "a-hosted-model"}
-    assert snapshot_for(base, None, "another-hosted-model")["LLM_PROVIDER"] == "anthropic"
-    assert snapshot_for(base, "https://gateway.example/v1", None)["LLM_PROVIDER"] == "anthropic"
-
-
-def test_a_local_provider_stays_local():
-    assert snapshot_for({"LLM_PROVIDER": "local"}, LOCAL, None)["LLM_PROVIDER"] == "local"
+@pytest.mark.parametrize("provider, server, model", [
+    ("anthropic", None, "another-hosted-model"),
+    ("anthropic", "https://gateway.example/v1", None),
+    ("local", LOCAL, None),
+], ids=["a pin naming no server", "a pin to a hosted server", "a local provider"])
+def test_a_pin_that_moves_no_provider_keeps_it(provider, server, model):
+    settings = {"LLM_PROVIDER": provider, "OPENAI_BASE_URL": "", "OPENAI_MODEL": "a-hosted-model"}
+    assert snapshot_for(settings, server, model)["LLM_PROVIDER"] == provider
 
 
 def test_a_pin_to_another_server_takes_that_server_s_saved_limits_not_the_settings_model_s(monkeypatch):

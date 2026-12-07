@@ -26,25 +26,23 @@ class APITimeoutError(Exception):
     """Named the way a client's timeout is."""
 
 
-def test_a_slow_proxy_cut_off_halves_the_reply() -> None:
-    assert after_a_failed_call(_Status(502), 1200.0, 20_000, 0) == (1.0, 10_000, 0)
-    assert after_a_failed_call(APITimeoutError(), 1800.0, 20_000, 0) == (1.0, 10_000, 0)
-
-
-def test_it_stops_when_half_would_be_no_answer() -> None:
-    assert after_a_failed_call(_Status(502), 1200.0, 3_000, 0) is None
+@pytest.mark.parametrize("error, seconds, cap, retries, then", [
+    (_Status(502), 1200.0, 20_000, 0, (1.0, 10_000, 0)),
+    (APITimeoutError(), 1800.0, 20_000, 0, (1.0, 10_000, 0)),
+    (_Status(502), 1200.0, 3_000, 0, None),
+    (_Status(500), 0.2, 20_000, 3, None),
+    (_Status(400), 0.1, 20_000, 0, None),
+    (_Status(401), 0.1, 20_000, 0, None),
+], ids=["a proxy cut-off halves the reply", "a client timeout halves the reply", "half would be no answer",
+        "a fast failure retried enough", "a refused request", "a refused key"])
+def test_what_follows_a_failed_call(error, seconds, cap, retries, then) -> None:
+    assert after_a_failed_call(error, seconds, cap, retries) == then
 
 
 def test_a_failure_that_comes_back_at_once_is_retried_unchanged() -> None:
     wait, cap, count = after_a_failed_call(_Status(500), 0.2, 20_000, 0)
 
     assert cap is None and count == 1 and wait > 0
-    assert after_a_failed_call(_Status(500), 0.2, 20_000, 3) is None
-
-
-def test_a_refused_request_is_not_retried() -> None:
-    assert after_a_failed_call(_Status(400), 0.1, 20_000, 0) is None
-    assert after_a_failed_call(_Status(401), 0.1, 20_000, 0) is None
 
 
 @pytest.fixture

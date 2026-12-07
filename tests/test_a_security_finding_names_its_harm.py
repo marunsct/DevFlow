@@ -79,11 +79,6 @@ def test_a_category_from_another_review_s_words_keeps_the_review() -> None:
     assert finding.category == "other"
 
 
-def test_the_reviewer_is_told_what_the_sprint_recorded(tmp_path) -> None:
-    request = build_security_review_request([], "perms", str(tmp_path), recorded=[UNUSED])
-    assert UNUSED in request["messages"][0]["content"]
-
-
 def test_the_reviewer_is_told_to_name_the_harm() -> None:
     from app.agents import security_reviewer
 

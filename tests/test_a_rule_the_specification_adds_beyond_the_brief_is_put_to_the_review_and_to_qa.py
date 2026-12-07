@@ -45,15 +45,11 @@ def _author(project: Path) -> str:
 
 def test_with_the_switch_on_the_review_can_compare_the_specification_with_the_brief_s_own_lines(monkeypatch):
     monkeypatch.setenv(NAME, "on")
-    said = _review()
+    said = " ".join(_review().split())
     assert LINE in said
     assert "beyond the brief" in said and "plainer reading stands" in said
-
-
-def test_the_review_is_told_a_rule_on_a_subject_the_brief_leaves_alone_is_no_finding(monkeypatch):
-    monkeypatch.setenv(NAME, "on")
-    said = " ".join(_review().split())
     assert "subject the brief does not speak to" in said and "no finding" in said
+    assert switch_firing.SIGNALS[NAME] in said, "a run says whether the switch acted"
 
 
 def test_with_the_switch_off_the_review_is_as_it_was(monkeypatch):
@@ -87,9 +83,3 @@ def test_the_rule_names_nothing_it_was_measured_on(monkeypatch):
     for said in (brief_over_spec.review_section("B"), brief_over_spec.QA_RULE, brief_over_spec.explanation):
         assert not BANNED.search(said)
         assert not TOO_NEAR_THE_CASE.search(said)
-
-
-
-def test_a_run_says_whether_the_switch_acted(monkeypatch):
-    monkeypatch.setenv(NAME, "on")
-    assert switch_firing.SIGNALS[NAME] in _review()

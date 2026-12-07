@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from langchain_core.messages import AIMessage
 
 from app.agents.settled_answer import _answer_in, _without_repeats
@@ -55,22 +56,11 @@ def test_the_workflow_path_keeps_each_entry_once() -> None:
     assert answer.changed_files == ["app/tasks.js", "app/app.js"]
 
 
-class TestTheCleaning:
-    def test_order_and_first_occurrence_are_kept(self) -> None:
-        assert _without_repeats(["b", "a", "b", "c", "a"]) == ["b", "a", "c"]
-
-    def test_it_reaches_nested_lists(self) -> None:
-        payload = {"defects": [{"steps": ["x", "x", "y"]}, {"steps": ["x", "x", "y"]}]}
-
-        assert _without_repeats(payload) == {"defects": [{"steps": ["x", "y"]}]}
-
-    def test_distinct_entries_are_all_kept(self) -> None:
-        payload = {"tests": ["a", "b"], "risks": ["a"]}
-
-        assert _without_repeats(payload) == payload
-
-    def test_scalars_are_untouched(self) -> None:
-        assert _without_repeats({"status": "approved", "count": 3}) == {
-            "status": "approved",
-            "count": 3,
-        }
+@pytest.mark.parametrize("payload, cleaned", [
+    (["b", "a", "b", "c", "a"], ["b", "a", "c"]),
+    ({"defects": [{"steps": ["x", "x", "y"]}, {"steps": ["x", "x", "y"]}]}, {"defects": [{"steps": ["x", "y"]}]}),
+    ({"tests": ["a", "b"], "risks": ["a"]}, {"tests": ["a", "b"], "risks": ["a"]}),
+    ({"status": "approved", "count": 3}, {"status": "approved", "count": 3}),
+], ids=["order and first occurrence kept", "nested lists reached", "distinct entries all kept", "scalars untouched"])
+def test_an_answer_keeps_each_entry_once(payload, cleaned) -> None:
+    assert _without_repeats(payload) == cleaned

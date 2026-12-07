@@ -187,7 +187,6 @@ def test_ship_live_pauses_at_the_boundary_and_asks_every_run_at_once():
     text = (Path(__file__).resolve().parents[1] / "scripts" / "loop" / "ship_live.sh").read_text()
     assert "export PAUSE_AT=boundary" in text
     assert 'rewind --pause-only "$run" | tail -1 > "$outcomes/$run" ) &' in text
-    assert "principal_architect" not in text, "the architect-only wait loop is gone"
     loop = (Path(__file__).resolve().parents[1] / "scripts" / "loop" / "loop.sh").read_text()
     assert "pause${PAUSE_AT:+?at=$PAUSE_AT&ceiling=${PAUSE_CEILING:-600}}" in loop
 

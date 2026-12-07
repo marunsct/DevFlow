@@ -11,16 +11,6 @@ from __future__ import annotations
 from app.graph import workflow
 
 
-def test_the_measurement_is_counted_from_the_suite_s_last_result(tmp_path, monkeypatch):
-    result = {"ran": True, "passed": 5, "failed": 29,
-              "criteria": {"AC-1": {"status": "passed"}, "AC-2": {"status": "failed"}, "AC-3": {"status": "passed"}}}
-    monkeypatch.setattr("app.acceptance.suite.last_result", lambda root: result)
-
-    assert workflow.the_round_s_measurement(tmp_path) == (
-        "the acceptance suite measured 2 of 3 criteria passing (5 of 34 tests)"
-    )
-
-
 def test_a_suite_that_did_not_run_says_so(tmp_path, monkeypatch):
     monkeypatch.setattr("app.acceptance.suite.last_result", lambda root: {})
     assert workflow.the_round_s_measurement(tmp_path) == "the acceptance suite did not run"

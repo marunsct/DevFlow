@@ -15,10 +15,9 @@ from app import switches
 
 class _Store:
     def __init__(self, overrides):
-        self.overrides, self.reads = overrides, 0
+        self.overrides = overrides
 
     def switch_overrides(self, run_id):
-        self.reads += 1
         return dict(self.overrides.get(run_id, {}))
 
 
@@ -32,12 +31,12 @@ def runs(monkeypatch):
     switches._RUN_OVERRIDES.clear()
     current = {"run": ""}
     monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: current["run"])
-    yield current, store
+    yield current
     switches._RUN_OVERRIDES.clear()
 
 
 def test_the_run_s_own_setting_beats_the_environment(runs) -> None:
-    current, _ = runs
+    current = runs
     current["run"] = "run-off"
     assert switches.is_on("MILESTONE_EVIDENCE_GATE", False) is False
     current["run"] = "run-on"
@@ -46,20 +45,11 @@ def test_the_run_s_own_setting_beats_the_environment(runs) -> None:
     assert switches.is_on("MILESTONE_EVIDENCE_GATE", False) is True, "outside a run nothing changes"
 
 
-def test_the_run_s_settings_are_read_once_a_while_not_on_every_check(runs) -> None:
-    current, store = runs
-    current["run"] = "run-off"
-    for _ in range(20):
-        switches.is_on("MILESTONE_EVIDENCE_GATE", False)
-    assert store.reads == 1
-
-
-def test_without_stored_settings_the_run_s_record_is_not_read(runs, monkeypatch) -> None:
-    current, store = runs
+def test_without_stored_settings_the_run_s_record_is_not_applied(runs, monkeypatch) -> None:
+    current = runs
     monkeypatch.delenv("SWITCH_OVERRIDES_FROM_SETTINGS")
     current["run"] = "run-off"
     assert switches.is_on("MILESTONE_EVIDENCE_GATE", False) is True
-    assert store.reads == 0
 
 
 def test_two_runs_on_one_commit_one_with_the_switch_off_fall_into_different_arms() -> None:

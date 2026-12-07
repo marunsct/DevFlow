@@ -10,12 +10,12 @@ from __future__ import annotations
 import re
 from types import SimpleNamespace
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
 from app.agents import project_memory
 from app.agents.settled_answer import (
-    POINTERS_BEFORE_THE_ANSWER,
     TOOLS_WITHHELD_NOTICE,
     _STALLED_WITH_WRITERS_NOTICE,
     build_settled_answer_middleware,
@@ -55,23 +55,17 @@ def _captured(messages, names):
     return request.captured
 
 
-def test_two_pointers_in_a_row_leave_a_writer_only_its_writers(monkeypatch):
+@pytest.mark.parametrize("tools, kept, notice", [
+    (("read_file", "glob", "edit_artifact"), ["edit_artifact"], _STALLED_WITH_WRITERS_NOTICE),
+    (("read_file", "glob"), [], TOOLS_WITHHELD_NOTICE),
+], ids=["a writer keeps only its writers", "a reviewer keeps only its answer"])
+def test_a_second_pointer_in_a_row_ends_the_reading(monkeypatch, tools, kept, notice):
     # STABLE_TOOLS off: this checks the bound tool list, which that fix keeps whole (it refuses a withheld call).
     monkeypatch.setenv("STABLE_TOOLS", "off")
-    captured = _captured(_stage(["new bytes"] + [POINTER] * POINTERS_BEFORE_THE_ANSWER),
-                         ("read_file", "glob", "edit_artifact"))
+    captured = _captured(_stage(["new bytes", POINTER, POINTER]), tools)
 
-    assert [t.name for t in captured["tools"]] == ["edit_artifact"]
-    assert _STALLED_WITH_WRITERS_NOTICE in str(captured["messages"][-1])
-
-
-def test_two_pointers_leave_a_reviewer_only_its_answer(monkeypatch):
-    # STABLE_TOOLS off: this checks the bound tool list, which that fix keeps whole (it refuses a withheld call).
-    monkeypatch.setenv("STABLE_TOOLS", "off")
-    captured = _captured(_stage(["new bytes"] + [POINTER] * POINTERS_BEFORE_THE_ANSWER), ("read_file", "glob"))
-
-    assert captured.get("tools") == []
-    assert TOOLS_WITHHELD_NOTICE in str(captured["messages"][-1])
+    assert [t.name for t in captured["tools"]] == kept
+    assert notice in str(captured["messages"][-1])
 
 
 def test_one_pointer_is_not_yet_a_stall():
@@ -80,6 +74,5 @@ def test_one_pointer_is_not_yet_a_stall():
     assert "tools" not in captured or [t.name for t in captured["tools"]] != ["edit_artifact"]
 
 
-def test_the_pointer_says_a_second_one_ends_reading():
-    assert POINTERS_BEFORE_THE_ANSWER == 2
+def test_the_pointer_uses_none_of_the_banned_words():
     assert not BANNED.search(project_memory.POINTER_ENDS_READING)

@@ -1,27 +1,13 @@
 """The harness asked for this server and then blocked the sprint for it.
 
-`TESTABILITY_RULE` tells the model, in these words, to "let Playwright manage
-the server itself - declare a `webServer` in `playwright.config.ts`".
-One run's model did exactly that, with `command: 'node server.mjs'`, and
-two checks reported `server.mjs` as blocking:
+`TESTABILITY_RULE` tells the model to "let Playwright manage the server itself - declare a `webServer` in
+`playwright.config.ts`". One run's model did exactly that, with `command: 'node server.mjs'`, and two checks reported
+`server.mjs` as blocking: as a server in a browser-storage product, and as a file nothing runs. Playwright ran it on
+every test. Two causes, tested separately:
 
-  task-manager/server.mjs starts an HTTP server, and this run's stack declares
-  its storage as 'Browser localStorage' ... the product it describes has no
-  server
-  task-manager/server.mjs is never loaded by a page or imported by another
-  module. Nothing runs it.
-
-Playwright ran it on every test. Both findings are about a file the harness
-itself ordered into existence.
-
-Two separate causes, fixed separately and tested separately here:
-
-* `_orphaned_scripts` knew two kinds of caller, a `<script>` tag and an
-  `import`. A command that runs the file is a third, and it is written down in
-  a config, a Dockerfile, a CI workflow, a Procfile or a README in every
-  language. None were counted.
-* `_a_server_in_a_browser_only_product` could not tell a product server from
-  test infrastructure. A server a test runner starts ships to nobody.
+* `_orphaned_scripts` counted a `<script>` tag and an `import` as callers, not a command that runs the file (in a
+  config, a Dockerfile, a CI workflow, a Procfile or a README).
+* `_a_server_in_a_browser_only_product` could not tell a product server from a server a test runner starts.
 """
 
 from __future__ import annotations
@@ -94,14 +80,13 @@ def test_a_word_that_merely_reads_like_a_runtime_is_not_a_launch():
 # --- the orphan check ------------------------------------------------------
 
 
-def test_a_server_a_config_starts_is_not_an_orphan(tmp_path: Path):
-    files = _project(
-        tmp_path,
-        server__mjs=SERVER,
-        playwright__config__ts=CONFIG,
-        index__html=PAGE,
-        app__js="export const go = () => 1;",
-    )
+@pytest.mark.parametrize("launcher", [
+    {"playwright__config__ts": CONFIG},
+    {"Dockerfile": 'FROM node:22\nCMD ["node", "server.mjs"]\n'},
+], ids=["a-test-runner-config", "a-dockerfile"])
+def test_a_server_a_command_starts_is_not_an_orphan(tmp_path: Path, launcher: dict[str, str]):
+    """Deliberately not a test-runner rule: any command that runs it counts."""
+    files = _project(tmp_path, server__mjs=SERVER, index__html=PAGE, app__js="export const go = () => 1;", **launcher)
     assert _unreferenced_scripts(files, tmp_path) == []
 
 
@@ -118,18 +103,6 @@ def test_a_file_nothing_runs_is_still_an_orphan(tmp_path: Path):
     problems = _unreferenced_scripts(files, tmp_path)
     assert len(problems) == 1
     assert "stranded.js" in problems[0]
-
-
-def test_a_dockerfile_command_counts_too(tmp_path: Path):
-    """Deliberately not a test-runner rule: any command that runs it counts."""
-    files = _project(
-        tmp_path,
-        server__mjs=SERVER,
-        index__html=PAGE,
-        app__js="export const go = () => 1;",
-        Dockerfile='FROM node:22\nCMD ["node", "server.mjs"]\n',
-    )
-    assert _unreferenced_scripts(files, tmp_path) == []
 
 
 # --- the browser-only-storage check ---------------------------------------

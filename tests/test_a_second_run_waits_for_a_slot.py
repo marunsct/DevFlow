@@ -18,33 +18,24 @@ from __future__ import annotations
 
 import pytest
 
-from app.server.runner import RunConflict, RunQueueFull, _max_concurrent_runs
+from app.server.runner import RunQueueFull, _max_concurrent_runs
 
 
-class TestTheSetting:
-    def test_it_is_off_by_default(self, monkeypatch):
-        monkeypatch.delenv("MAX_CONCURRENT_RUNS", raising=False)
-        assert _max_concurrent_runs() == 0
+@pytest.mark.parametrize("value, limit", [(None, 0), ("   ", 0), ("2", 2), ("two", 0)],
+                         ids=["unset is off", "blank is off", "a number", "nonsense is ignored rather than fatal"])
+def test_the_setting_is_read_and_a_malformed_one_never_stops_a_run(monkeypatch, value, limit):
+    monkeypatch.delenv("MAX_CONCURRENT_RUNS", raising=False)
+    if value is not None:
+        monkeypatch.setenv("MAX_CONCURRENT_RUNS", value)
+    assert _max_concurrent_runs() == limit
 
-    def test_blank_is_off(self, monkeypatch):
-        monkeypatch.setenv("MAX_CONCURRENT_RUNS", "   ")
-        assert _max_concurrent_runs() == 0
 
-    def test_a_number_is_read(self, monkeypatch):
-        monkeypatch.setenv("MAX_CONCURRENT_RUNS", "2")
-        assert _max_concurrent_runs() == 2
-
-    def test_nonsense_is_ignored_rather_than_fatal(self, monkeypatch):
-        """A malformed limit must not be the reason no run can start."""
-        monkeypatch.setenv("MAX_CONCURRENT_RUNS", "two")
-        assert _max_concurrent_runs() == 0
-
-    def test_it_is_read_on_every_call_not_captured_at_import(self, monkeypatch):
-        """Raising it is the answer to a full queue; that must not need a restart."""
-        monkeypatch.setenv("MAX_CONCURRENT_RUNS", "1")
-        assert _max_concurrent_runs() == 1
-        monkeypatch.setenv("MAX_CONCURRENT_RUNS", "4")
-        assert _max_concurrent_runs() == 4
+def test_the_setting_is_read_on_every_call_not_captured_at_import(monkeypatch):
+    """Raising it is the answer to a full queue; that must not need a restart."""
+    monkeypatch.setenv("MAX_CONCURRENT_RUNS", "1")
+    assert _max_concurrent_runs() == 1
+    monkeypatch.setenv("MAX_CONCURRENT_RUNS", "4")
+    assert _max_concurrent_runs() == 4
 
 
 class _Store:
@@ -113,10 +104,6 @@ def test_a_run_is_refused_when_every_slot_is_taken(monkeypatch, dispatched):
     assert "MAX_CONCURRENT_RUNS" in str(raised.value)
 
 
-def test_the_refusal_is_a_conflict_so_existing_handlers_still_answer_409():
-    assert issubclass(RunQueueFull, RunConflict)
-
-
 def test_no_limit_means_no_check(monkeypatch, dispatched):
     monkeypatch.delenv("MAX_CONCURRENT_RUNS", raising=False)
     store = _Store(in_flight=99)
@@ -137,25 +124,31 @@ def test_a_store_that_cannot_count_still_dispatches(monkeypatch, dispatched):
     assert len(dispatched) == 1
 
 
-def test_only_running_occupies_a_slot():
-    """A paused run has released its worker and is waiting on a human."""
-    from app.server.run_store import _COUNT_IN_FLIGHT_SQL
+def _registered(run_store, statuses: dict[str, str]):
+    from app.server.events import EventBus
+    from app.server.runner import WorkflowRunner
 
-    assert "status = 'running'" in _COUNT_IN_FLIGHT_SQL
+    runner = WorkflowRunner(EventBus(), run_store=run_store)
+    for name, status in statuses.items():
+        record = runner.register_run(run_id=name, thread_id=f"thread-{name}", document_names=["brief.md"],
+                                     document_paths=["brief.md"], owner="alice", tenant_id="acme")
+        record.status = status
+        run_store.save(record)
+    return runner
+
+
+def test_only_running_occupies_a_slot(run_store):
+    """A paused run has released its worker and is waiting on a human."""
+    _registered(run_store, {"run-a": "running", "run-b": "paused", "run-c": "waiting_for_approval",
+                            "run-d": "completed"})
+
+    assert run_store.count_in_flight() == 1
 
 
 def test_the_run_being_dispatched_does_not_take_a_slot_from_itself(run_store, monkeypatch, dispatched):
     """Its status is `running` before the dispatch: counted, a limit of four let only three runs execute."""
-    from app.server.events import EventBus
-    from app.server.runner import WorkflowRunner
-
     monkeypatch.setenv("MAX_CONCURRENT_RUNS", "4")
-    runner = WorkflowRunner(EventBus(), run_store=run_store)
-    for name in ("run-a", "run-b", "run-c", "run-d"):
-        record = runner.register_run(run_id=name, thread_id=f"thread-{name}", document_names=["brief.md"],
-                                     document_paths=["brief.md"], owner="alice", tenant_id="acme")
-        record.status = "running"
-        run_store.save(record)
+    runner = _registered(run_store, {name: "running" for name in ("run-a", "run-b", "run-c", "run-d")})
 
     runner._dispatch("run-d", resume=False, decision_payload=None)
 

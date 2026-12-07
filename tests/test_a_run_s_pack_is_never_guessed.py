@@ -52,16 +52,10 @@ def _the_runs_workspace(root: Path) -> Path:
 
 
 class TestAStackNoPackFits:
-    def test_has_no_contract(self, tmp_path):
+    def test_has_no_contract_and_a_lookup_writes_none(self, tmp_path):
         _the_runs_workspace(tmp_path)
 
         assert contract.the_pack(tmp_path) is None
-
-    def test_a_lookup_writes_nothing(self, tmp_path):
-        _the_runs_workspace(tmp_path)
-
-        contract.the_pack(tmp_path)
-
         assert not (tmp_path / contract.CONTRACT_FILE).exists()
 
     def test_its_runner_configuration_stays_the_agents(self, tmp_path):

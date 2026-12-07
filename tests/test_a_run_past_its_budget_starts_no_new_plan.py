@@ -157,24 +157,16 @@ def test_a_resume_after_the_stop_goes_on_to_the_plan_that_was_not_started(tmp_pa
     assert resumed["run_budget_stop"]["resumed"] is True
 
 
-@pytest.mark.parametrize("stop", [
-    {"why": "x", "next_stage": "technical_lead", "resumed": True},
-    {"why": "x", "next_stage": "technical_lead"},  # resumed before resumes were marked
-])
-def test_a_run_resumed_past_its_budget_stop_that_fails_later_is_not_given_the_budget_s_verdict(stop):
+@pytest.mark.parametrize("stop, error, verdict", [
+    ({"why": "x"}, "Not deliverable (budget): x. Sprint 1 of 1 was not planned again.", "not_deliverable_budget"),
+    ({"why": "x", "next_stage": "technical_lead", "resumed": True}, "The escalation limit was reached.", ""),
+    # resumed before resumes were marked
+    ({"why": "x", "next_stage": "technical_lead"}, "The escalation limit was reached.", ""),
+], ids=["standing-at-the-stop", "resumed-then-failed", "resumed-unmarked-then-failed"])
+def test_only_a_run_standing_at_its_budget_stop_is_given_the_budget_s_verdict(stop, error, verdict):
     from app.server import runs
 
     shown = runs._the_verdict(SimpleNamespace(status="failed", completion_gaps=[]),
-                              {"run_budget_stop": stop, "error": "The escalation limit was reached."})
+                              {"run_budget_stop": stop, "error": error})
 
-    assert shown["verdict"] == ""
-
-
-def test_a_run_standing_at_its_budget_stop_has_its_verdict():
-    from app.server import runs
-
-    shown = runs._the_verdict(SimpleNamespace(status="failed", completion_gaps=[]),
-                              {"run_budget_stop": {"why": "x"}, "error": "Not deliverable (budget): x. Sprint 1 of 1 "
-                                                                        "was not planned again."})
-
-    assert shown["verdict"] == "not_deliverable_budget"
+    assert shown["verdict"] == verdict

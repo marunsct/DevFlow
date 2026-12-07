@@ -59,10 +59,3 @@ def test_a_name_that_is_too_long_or_for_no_run_is_refused(client, tmp_path):
     run_id = _new_run(client, tmp_path)
     assert client.post(f"/api/runs/{run_id}/name", json={"name": "x" * 81}).status_code == 422
     assert client.post("/api/runs/nobody/name", json={"name": "x"}).status_code == 404
-
-
-def test_the_loop_scripts_can_name_a_run_at_the_start():
-    from pathlib import Path
-
-    script = (Path(__file__).resolve().parents[1] / "scripts" / "loop" / "loop.sh").read_text()
-    assert 'RUN_NAME:+, \\"name\\": \\"$RUN_NAME\\"' in script

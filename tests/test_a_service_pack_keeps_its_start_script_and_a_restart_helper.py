@@ -1,7 +1,12 @@
-"""A Node service pack keeps a helper that starts the project's own start script on a chosen data folder, so a persistence criterion is tested.
+"""A service pack writes and keeps its own `start.sh`, and a helper that starts it on a chosen data folder.
 
-Measured over five runs: QA marked every criterion about data surviving a restart as one it "cannot verify, the server runs
-once per suite" and shipped it deferred. In one run the product lost its notes on a restart and the hidden test caught it.
+Measured:
+- On a small-model run the team wrote `start.sh` running the module that defines the application (it exports
+  `createApp` and listens on nothing). The suite runs the project's `start.sh` when there is one, so the web server
+  timed out and no test ran, for five QA rounds.
+- Over five runs QA marked every criterion about data surviving a restart as one it "cannot verify, the server runs
+  once per suite" and shipped it deferred. In one run the product lost its notes on a restart and the hidden test
+  caught it.
 """
 from __future__ import annotations
 
@@ -14,6 +19,32 @@ import pytest
 from app.stacks import contract, pack_named
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
+
+
+@pytest.mark.parametrize("name,command", [
+    ("node-hono-api", "exec node dist/main.js"),
+    ("node-hono-native-api", "exec node src/main.ts"),
+    ("go-http-api", "exec ./bin/server"),
+    ("node-http-api", ""),
+])
+def test_the_pack_writes_a_start_script_from_its_own_start_command(name, command):
+    pack = pack_named(name)
+    assert "start.sh" in pack.kept_files
+    script = pack.files["start.sh"]
+    assert script.startswith("#!/bin/sh\n") and command in script
+
+
+def test_a_start_script_that_runs_the_wrong_module_is_put_back(tmp_path):
+    pack = pack_named("node-hono-native-api")
+    contract.write(tmp_path, pack, "notes", "Notes")
+    project = tmp_path / "notes"
+    project.mkdir()
+    (project / "start.sh").write_text("#!/usr/bin/env bash\nnode src/app.ts\n")
+
+    repairs = contract.enforce(tmp_path)
+
+    assert "exec node src/main.ts" in (project / "start.sh").read_text()
+    assert any("start.sh" in line for line in repairs)
 
 
 @pytest.mark.parametrize("name", ["node-hono-api", "node-hono-native-api", "node-http-api", "go-http-api", "php-slim-api"])
@@ -73,8 +104,3 @@ def test_the_helper_starts_stops_and_restarts_on_the_same_data(tmp_path):
 
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == "kept,none"
-
-
-def test_the_express_pack_keeps_its_start_script_too():
-    pack = pack_named("node-http-api")
-    assert "start.sh" in pack.kept_files and pack.files["start.sh"].startswith("#!/bin/sh")

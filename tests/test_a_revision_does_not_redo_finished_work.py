@@ -13,25 +13,15 @@ from __future__ import annotations
 from app.agents.technical_lead import build_milestone_revision_request
 
 
-def _prompt() -> str:
+def test_the_lead_is_told_the_previous_plan_is_done_and_only_a_requested_change_earns_work() -> None:
     request = build_milestone_revision_request(
         '{"delegated_tasks": [{"task_description": "Remove the stray brace in style.css"}]}',
         ["[major] saveTasks() never checks window.__storageUnavailable."],
     )
-    return " ".join(request["messages"][0]["content"].split())
+    prompt = " ".join(request["messages"][0]["content"].split())
 
-
-def test_the_previous_tasks_are_said_to_be_done() -> None:
-    assert "The tasks in the plan above HAVE ALREADY BEEN CARRIED OUT" in _prompt()
-    assert "Do not assign them again" in _prompt()
-
-
-def test_only_a_requested_change_earns_a_task() -> None:
-    prompt = _prompt()
-
+    assert "The tasks in the plan above HAVE ALREADY BEEN CARRIED OUT" in prompt
+    assert "Do not assign them again" in prompt
     assert "A task belongs in this revision only if one of the requested changes asks for it" in prompt
     assert "work the review does not mention is done" in prompt
-
-
-def test_the_requested_change_still_reaches_the_lead() -> None:
-    assert "saveTasks() never checks window.__storageUnavailable" in _prompt()
+    assert "saveTasks() never checks window.__storageUnavailable" in prompt

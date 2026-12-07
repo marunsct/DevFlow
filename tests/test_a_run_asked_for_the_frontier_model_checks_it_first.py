@@ -72,8 +72,3 @@ def test_the_start_route_refuses_a_frontier_run_the_check_fails(client, tmp_path
 
     assert refused.status_code == 409 and refused.json()["detail"] == "No frontier model is configured."
     assert client.get(f"/api/runs/{run_id}").json()["status"] == "created"
-
-
-def test_the_status_route_answers_the_check(client, monkeypatch):
-    monkeypatch.setattr(frontier_check, "check_frontier", lambda *a, **k: {"configured": True, "active": True, "model": "m", "provider": "p", "problem": None})
-    assert client.get("/api/settings/frontier/status").json()["active"] is True

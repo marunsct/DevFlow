@@ -39,24 +39,16 @@ def _intake():
     )
 
 
-def test_a_flat_schema_becomes_sections():
+def test_a_flat_schema_becomes_sections_under_its_name_and_says_where_it_came_from():
     document = render_artifact(_intake(), title="Product Intake")
 
     assert document.startswith("# Product Intake — To-Do App")
+    assert "## Product name" not in document, "the naming field is the title, not a section"
     assert "## Core workflows" in document
     assert "- Add a task" in document
     assert "- No external dependencies" in document
-
-
-def test_the_naming_field_becomes_the_title_not_a_section():
-    document = render_artifact(_intake(), title="Product Intake")
-
-    assert "## Product name" not in document
-
-
-def test_an_empty_section_says_so():
-    """A gap a reviewer should notice is not the same as a gap that is hidden."""
-    assert "_Not specified._" in render_artifact(_intake(), title="Product Intake")
+    assert "_Not specified._" in document, "a gap a reviewer should notice is not hidden"
+    assert "Generated from this stage's structured response" in document
 
 
 def test_nested_records_render_with_a_readable_heading():
@@ -94,12 +86,6 @@ def test_every_schema_field_reaches_the_document():
             continue
         heading = field.replace("_", " ").strip().capitalize().lower()
         assert heading in document.lower() or field.replace("_", " ") in document.lower(), field
-
-
-def test_the_document_says_where_it_came_from():
-    document = render_artifact(_intake(), title="Product Intake")
-
-    assert "Generated from this stage's structured response" in document
 
 
 @pytest.mark.parametrize(("agent", "path"), GENERATED)
@@ -188,37 +174,16 @@ def test_json_stuffed_into_a_prose_field_is_unpacked():
     assert '{"in_scope"' not in document, "the raw blob must not survive"
 
 
-def test_a_json_array_in_a_prose_field_becomes_a_list():
-    from app.agents.artifact_document import _value_lines
+@pytest.mark.parametrize(("scope", "rendered"), [
+    ('["one", "two"]', "- one\n- two"),
+    ("A single-page list. Uses localStorage {no server}.", "A single-page list. Uses localStorage {no server}."),
+    ("{this is not json, just prose that opens with a brace", "{this is not json, just prose that opens with a brace"),
+], ids=["a JSON array becomes a list", "prose is left alone", "a leading brace alone is prose"])
+def test_only_text_that_parses_as_json_is_unpacked(scope, rendered):
+    from app.agents.principal_architect import TechnicalSpecificationOutput
+    from app.agents.specification_document import render_specification
 
-    assert _value_lines('["one", "two"]') == ["- one", "- two"]
-
-
-def test_ordinary_prose_is_left_exactly_alone():
-    """Only text that parses as JSON is touched."""
-    from app.agents.artifact_document import _value_lines
-
-    prose = "A single-page to-do list. Uses localStorage {no server}."
-
-    assert _value_lines(prose) == [prose]
-
-
-def test_text_that_merely_starts_with_a_brace_is_not_mangled():
-    from app.agents.artifact_document import _value_lines
-
-    text = "{this is not json, just prose that opens with a brace"
-
-    assert _value_lines(text) == [text]
-
-
-def test_both_renderers_share_one_behaviour():
-    """The spec renderer delegates, so a fix in one is a fix in both."""
-    from app.agents.artifact_document import _value_lines
-    from app.agents.specification_document import _as_lines
-
-    payload = '{"a": ["x"]}'
-
-    assert _as_lines(payload) == _value_lines(payload)
+    assert rendered in render_specification(TechnicalSpecificationOutput(product_scope=scope), "To-Do")
 
 
 # --- the invariant, not the instances ------------------------------------
@@ -263,55 +228,29 @@ def test_no_agent_is_told_not_to_write_while_holding_a_write_tool():
     )
 
 
-@pytest.mark.parametrize("role", ["ui_ux", "database", "backend", "testing", "documentation", "security_reliability"])
-def test_agents_that_do_write_code_keep_their_tools(role, tmp_path):
-    """The specialists build the product; removing their tools would be absurd."""
-    from app.agents.specialists import create_specialist_agent
-
-    agent = create_specialist_agent(role, model="openai:gpt-4o-mini", repo_root=str(tmp_path))
-
-    assert "write_artifact" in agent.nodes["tools"].bound._tools_by_name
-
-
-def test_a_read_only_agent_is_not_told_how_to_write():
+@pytest.mark.parametrize(("can_write", "told", "not_told"), [
+    (True, ["CRITICAL DIRECTORY RULES", "ONE top-level project folder"], ["You have no file-writing or editing tools"]),
+    (False, ["You have no file-writing or editing tools, and need none", "do not report that one is missing"],
+     ["CRITICAL DIRECTORY RULES", "write_artifact"]),
+], ids=["writes", "read-only"])
+def test_the_rules_follow_the_tools(can_write, told, not_told, tmp_path):
     """Contradictory instructions cost a stage.
 
-    Measured on one run: the scrum master - whose document the workflow
-    now renders - received "CRITICAL DIRECTORY RULES: Write all document
-    artifacts ... inside `docs/`" alongside its own "Do not write a document".
-    It went looking for the tool and reported "I don't have a `write_artifact`
-    tool or any file-writing/editing tools available" instead of returning its
-    structured response.
+    Measured on one run: the scrum master - whose document the workflow now
+    renders - received "CRITICAL DIRECTORY RULES: Write all document artifacts
+    ... inside `docs/`" alongside its own "Do not write a document". It went
+    looking for the tool and reported "I don't have a `write_artifact` tool"
+    instead of returning its structured response. The specialists build the
+    product and need every word of the directory rules.
     """
-    from app.agents.role_agent import _READ_ONLY_RULES, _WRITING_RULES
-
-    assert "write_artifact" in _WRITING_RULES
-    assert "write_artifact" not in _READ_ONLY_RULES
-    assert "CRITICAL DIRECTORY RULES" not in _READ_ONLY_RULES
-
-    flat = " ".join(_READ_ONLY_RULES.split())
-    assert "You have no file-writing or editing tools, and need none" in flat
-    assert "do not report that one is missing" in flat
-
-
-@pytest.mark.parametrize("can_write", [True, False], ids=["writes", "read-only"])
-def test_the_rules_follow_the_tools(can_write, tmp_path):
-    """Whichever half an agent gets must match what it actually holds."""
     from workflow_nodes import the_first_model_request
 
     sent = the_first_model_request(tmp_path, can_write=can_write)
+    system = " ".join(sent.system.split())
 
     assert ("write_artifact" in sent.tools) is can_write
-    assert ("CRITICAL DIRECTORY RULES" in sent.system) is can_write
-    assert ("You have no file-writing or editing tools" in " ".join(sent.system.split())) is not can_write
-
-
-def test_a_writing_agent_still_gets_the_directory_rules():
-    """The specialists build the product and need every word of this."""
-    from app.agents.role_agent import _WRITING_RULES
-
-    assert "CRITICAL DIRECTORY RULES" in _WRITING_RULES
-    assert "ONE top-level project folder" in _WRITING_RULES
+    assert [phrase for phrase in told if phrase not in system] == []
+    assert [phrase for phrase in not_told if phrase in system] == []
 
 
 def test_no_agent_writes_a_document_the_workflow_also_renders():

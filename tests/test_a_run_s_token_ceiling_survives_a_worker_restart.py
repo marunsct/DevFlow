@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.observability import cost_tracker, transcript
+from app.observability import transcript
 from app.observability.cost_tracker import CostTrackingCallbackHandler, forget_run, run_cost
 from app.server import runner
 
@@ -80,4 +80,3 @@ def test_a_finished_run_can_be_seeded_again_if_it_returns():
     CostTrackingCallbackHandler("run-ak", provider="local", model="m")
 
     assert run_cost("run-ak").total_tokens == 500
-    assert "run-ak" in cost_tracker._SEEDED

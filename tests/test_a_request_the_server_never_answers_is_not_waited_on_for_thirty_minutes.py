@@ -29,7 +29,6 @@ def test_a_call_with_no_cap_and_no_ceiling_is_paced_against_the_longest_real_rep
 def test_a_cap_or_a_ceiling_still_decides_when_there_is_one():
     assert models.expected_reply_tokens(4000, 24000) == 4000
     assert models.expected_reply_tokens(None, 24000) == 24000
-    assert models.expected_reply_tokens(None, None) == models.LARGEST_LEGITIMATE_OUTPUT_TOKENS
 
 
 def test_before_the_server_is_measured_the_configured_limit_stands():

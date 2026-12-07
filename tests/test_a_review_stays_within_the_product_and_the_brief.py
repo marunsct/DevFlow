@@ -43,6 +43,21 @@ def scaffolded(tmp_path):
     return tmp_path
 
 
+def _interface_defects(root, brief: str, **page):
+    """The page check's defects for a page probe that saw `page`."""
+    import json
+    from types import SimpleNamespace
+
+    from app.acceptance import suite
+    from app.graph import acceptance_nodes
+
+    path = root / suite.RESULT_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"ran": True, **page}))
+    return acceptance_nodes.interface_defects(
+        {"repository": SimpleNamespace(root_path=str(root)), "document": SimpleNamespace(text=brief)})
+
+
 class TestAFindingAboutTheHarnessSFiles:
     def test_is_left_out(self, scaffolded) -> None:
         review = SecurityReviewOutput(status="findings", findings=[
@@ -141,27 +156,6 @@ class TestTheBriefSControlsStayUsable:
 
         assert named_controls_disabled_on_load(self.BRIEF, shows) == ["Add task"]
         assert named_controls_disabled_on_load(self.BRIEF, '- button "Add task"') == []
-
-    def test_it_is_a_ui_ux_defect_that_names_no_product(self, tmp_path) -> None:
-        import json
-        from types import SimpleNamespace
-
-        from app.acceptance import suite
-        from app.graph import acceptance_nodes
-
-        path = tmp_path / suite.RESULT_FILE
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"ran": True, "shows": '- button "Add task" [disabled]'}))
-
-        defects = acceptance_nodes.interface_defects(
-            {"repository": SimpleNamespace(root_path=str(tmp_path)), "document": SimpleNamespace(text=self.BRIEF)}
-        )
-
-        [defect] = [d for d in defects if "disabled" in d.description]
-        assert defect.owner == "ui_ux" and '"Add task"' in defect.description
-        rule = f"{defect.expected_behavior} {defect.reproduction_steps}".lower()
-        for word in BANNED:
-            assert not re.search(rf"\b{word}\b", rule), word
 
     def test_advice_never_disables_one(self) -> None:
         from app.agents.specialist_advice import _SYSTEM_PROMPT as ADVISOR
@@ -372,23 +366,14 @@ class TestALocatorFilteredByAFieldValue:
             "What the page showed when this failed:\n- main:\n  - list:\n    - listitem:\n" + list_lines
         )
 
-    def test_the_title_moved_into_the_field(self) -> None:
+    @pytest.mark.parametrize(("looked_for", "list_lines"), [
+        ("getByLabel('Edit title')", '      - textbox "Edit title": Entry one\n      - button "Save"\n'),
+        ("getByRole('button', { name: 'Save' })", '      - textbox "Edit title": Entry two\n      - button "Save"\n'),
+    ], ids=["the title moved into the field", "the field already holds the new title"])
+    def test_an_item_found_by_a_title_now_held_in_a_field_is_named(self, looked_for, list_lines) -> None:
         from app.stacks.packs._javascript import a_locator_filtered_by_a_field_value
 
-        message = self._message(
-            "getByRole('listitem').filter({ hasText: 'Entry one' }).getByLabel('Edit title')",
-            '      - textbox "Edit title": Entry one\n      - button "Save"\n',
-        )
-
-        assert a_locator_filtered_by_a_field_value(message) == "Entry one"
-
-    def test_the_field_already_holds_the_new_title(self) -> None:
-        from app.stacks.packs._javascript import a_locator_filtered_by_a_field_value
-
-        message = self._message(
-            "getByRole('listitem').filter({ hasText: 'Entry one' }).getByRole('button', { name: 'Save' })",
-            '      - textbox "Edit title": Entry two\n      - button "Save"\n',
-        )
+        message = self._message(f"getByRole('listitem').filter({{ hasText: 'Entry one' }}).{looked_for}", list_lines)
 
         assert a_locator_filtered_by_a_field_value(message) == "Entry one"
 
@@ -449,18 +434,8 @@ class TestTheBriefSControlsKeepTheirNames:
         assert named_controls_renamed('A button named "Add".', '- button "Address book"') == [], "whole words only"
 
     def test_it_is_a_ui_ux_defect_that_names_no_product(self, tmp_path) -> None:
-        import json
-        from types import SimpleNamespace
+        defects = _interface_defects(tmp_path, self.BRIEF, shows=self.SHOWS)
 
-        from app.acceptance import suite
-        from app.graph import acceptance_nodes
-
-        path = tmp_path / suite.RESULT_FILE
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"ran": True, "shows": self.SHOWS}))
-        defects = acceptance_nodes.interface_defects(
-            {"repository": SimpleNamespace(root_path=str(tmp_path)), "document": SimpleNamespace(text=self.BRIEF)}
-        )
         [defect] = [d for d in defects if "another name" in d.description]
         assert defect.owner == "ui_ux" and '"All" is shown as "All (0)"' in defect.description
         rule = f"{defect.description} {defect.expected_behavior} {defect.reproduction_steps}".lower()
@@ -493,25 +468,16 @@ class TestADisabledControlDefectNamesWhereItIsDisabled:
             "app/main.js:2: add.disabled = title.value.length === 0;",
         ]
 
-    def test_the_defect_carries_them_and_their_files(self, tmp_path) -> None:
-        import json
-        from types import SimpleNamespace
+    def test_the_defect_is_ui_ux_s_and_carries_them_and_their_files(self, tmp_path) -> None:
+        defects = _interface_defects(self._workspace(tmp_path), self.BRIEF, shows='- button "Add task" [disabled]')
 
-        from app.acceptance import suite
-        from app.graph import acceptance_nodes
-
-        root = self._workspace(tmp_path)
-        path = root / suite.RESULT_FILE
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"ran": True, "shows": '- button "Add task" [disabled]'}))
-        defects = acceptance_nodes.interface_defects(
-            {"repository": SimpleNamespace(root_path=str(root)), "document": SimpleNamespace(text=self.BRIEF)}
-        )
         [defect] = [d for d in defects if "disabled" in d.description]
+        assert defect.owner == "ui_ux" and '"Add task"' in defect.description
         assert defect.affected_files == ["app/index.html", "app/main.js"]
         assert "app/main.js:2: add.disabled" in defect.actual_behavior
+        harness_words = " ".join([defect.expected_behavior, defect.reproduction_steps,
+                                  defect.actual_behavior.split("as the page shows it.", 1)[1].split(": app/", 1)[0]])
         for word in BANNED:
-            harness_words = defect.actual_behavior.split("as the page shows it.", 1)[1].split(": app/", 1)[0]
             assert not re.search(rf"\b{word}\b", harness_words.lower()), word
 
 
@@ -539,20 +505,10 @@ class TestAnAccessibilityDefectNamesItsFiles:
         assert where_selectors_are_defined(tmp_path, ["main > li"]) == [], "no id or class: nothing to look for"
 
     def test_the_defect_carries_them(self, tmp_path) -> None:
-        import json
-        from types import SimpleNamespace
-
-        from app.acceptance import suite
-        from app.graph import acceptance_nodes
-
-        root = self._workspace(tmp_path)
-        path = root / suite.RESULT_FILE
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"ran": True, "shows": '- list', "accessibility": [
+        defects = _interface_defects(self._workspace(tmp_path), "A list.", shows="- list", accessibility=[
             {"id": "color-contrast", "impact": "serious", "help": "Elements must meet contrast", "count": 1,
-             "where": [".empty-state"], "why": ["contrast 4.36"]}]}))
-        defects = acceptance_nodes.interface_defects(
-            {"repository": SimpleNamespace(root_path=str(root)), "document": SimpleNamespace(text="A list.")})
+             "where": [".empty-state"], "why": ["contrast 4.36"]}])
+
         [defect] = [d for d in defects if "accessibility" in d.description]
         assert defect.affected_files == ["app/main.js", "app/style.css"]
         assert "app/style.css:1: .empty-state {" in defect.actual_behavior

@@ -10,6 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from langgraph.checkpoint.memory import MemorySaver
 
 from app import delivery
@@ -45,16 +46,15 @@ def _dispatched(tmp_path, monkeypatch, *, revision: bool) -> dict:
         return graph.nodes["specialist_dispatch"].bound.invoke(state, {"configurable": {"thread_id": "t", "run_id": "r"}})
 
 
-def test_a_revision_s_work_order_on_a_kept_file_is_left_to_its_builder(tmp_path, monkeypatch):
-    update = _dispatched(tmp_path, monkeypatch, revision=True)
+@pytest.mark.parametrize(("revision", "counted_done"), [
+    (True, {"specialist_backend_1"}),
+    (False, {"specialist_database_0", "specialist_backend_1"}),
+], ids=["a revision leaves it to its builder", "a re-plan still counts it done"])
+def test_a_work_order_on_a_kept_file_is_counted_done_only_outside_a_revision(tmp_path, monkeypatch, revision,
+                                                                            counted_done):
+    update = _dispatched(tmp_path, monkeypatch, revision=revision)
 
-    assert set(update.get("specialist_outputs") or {}) == {"specialist_backend_1"}
-
-
-def test_a_re_plan_s_work_order_on_a_kept_file_is_still_done(tmp_path, monkeypatch):
-    update = _dispatched(tmp_path, monkeypatch, revision=False)
-
-    assert set(update.get("specialist_outputs") or {}) == {"specialist_database_0", "specialist_backend_1"}
+    assert set(update.get("specialist_outputs") or {}) == counted_done
 
 
 def test_the_lead_s_plan_says_whether_it_revises_the_sprint(tmp_path):

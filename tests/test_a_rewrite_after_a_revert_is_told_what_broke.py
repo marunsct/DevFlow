@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 import the_fix_stage
 from the_fix_stage import a_defect, a_state
 
@@ -138,17 +139,6 @@ def test_a_defect_whose_rewrites_broke_the_same_test_twice_goes_to_the_tool_usin
     assert ITS_RUNNER_SAID in asked
 
 
-def test_two_rewrites_that_broke_different_tests_do_not_stop_the_third(tmp_path):
-    root = _a_workspace(tmp_path)
-    state = a_state(root, a_defect(WRITES_AT_ONCE, affected_files=["notes-api/handlers.go"]))
-    first, _ = _a_round(root, state, 1, [BROKE_UNIT])
-    second, _ = _a_round(root, {**state, "remediation": first["remediation"]}, 2, ["unit: notes_api › notes_api › TestContentTypeAllHandlers"])
-
-    _, seen = _a_round(root, {**state, "remediation": second["remediation"]}, 3, [BROKE_UNIT])
-
-    assert "rewrite" in seen.events
-
-
 #: The fix guard's words for two of the measured Java run's reverts (LF.1612): the same import rejected, at another line.
 REJECTED_FIRST = ("it wrote code the compiler rejects: `notes-api/src/test/java/app/notes_api/NoteControllerTest.java` "
                   "line 38: package org.springframework.boot.test.mock.bean does not exist")
@@ -158,30 +148,24 @@ REJECTED_AGAIN = ("it wrote code the compiler rejects: `notes-api/src/test/java/
                   "(symbol: class MockBean)")
 
 
-def test_two_rewrites_the_compiler_rejected_the_same_way_stop_the_third(tmp_path):
-    """Measured on one Java run: three rewrites were each reverted for the same import the compiler rejected - no
-    test named, the compiler's words only - and the third was asked all the same."""
+@pytest.mark.parametrize(("first_broke", "second_broke", "rewritten_again"), [
+    (BROKE_UNIT, "unit: notes_api › notes_api › TestContentTypeAllHandlers", True),
+    # Measured on one Java run: three rewrites were each reverted for the same import the compiler rejected - no test
+    # named, the compiler's words only - and the third was asked all the same.
+    (REJECTED_FIRST, REJECTED_AGAIN, False),
+    (REJECTED_FIRST, "it wrote code the compiler rejects: `notes-api/handlers.go` line 7: undefined: store", True),
+], ids=["different tests broken", "the compiler rejected the same way", "the compiler rejected different lines"])
+def test_only_two_rewrites_reverted_for_the_same_failure_stop_the_third(tmp_path, first_broke, second_broke,
+                                                                         rewritten_again):
     root = _a_workspace(tmp_path)
     state = a_state(root, a_defect(WRITES_AT_ONCE, affected_files=["notes-api/handlers.go"]))
-    first, _ = _a_round(root, state, 1, [REJECTED_FIRST])
-    second, _ = _a_round(root, {**state, "remediation": first["remediation"]}, 2, [REJECTED_AGAIN])
+    first, _ = _a_round(root, state, 1, [first_broke])
+    second, _ = _a_round(root, {**state, "remediation": first["remediation"]}, 2, [second_broke])
 
-    _, seen = _a_round(root, {**state, "remediation": second["remediation"]}, 3, [REJECTED_FIRST])
+    _, seen = _a_round(root, {**state, "remediation": second["remediation"]}, 3, [first_broke])
 
-    assert "rewrite" not in seen.events, "not rewritten a third time"
-    assert "agent loop" in seen.events
-
-
-def test_two_rewrites_the_compiler_rejected_for_different_lines_do_not_stop_the_third(tmp_path):
-    root = _a_workspace(tmp_path)
-    state = a_state(root, a_defect(WRITES_AT_ONCE, affected_files=["notes-api/handlers.go"]))
-    first, _ = _a_round(root, state, 1, [REJECTED_FIRST])
-    second, _ = _a_round(root, {**state, "remediation": first["remediation"]}, 2, [
-        "it wrote code the compiler rejects: `notes-api/handlers.go` line 7: undefined: store"])
-
-    _, seen = _a_round(root, {**state, "remediation": second["remediation"]}, 3, [REJECTED_FIRST])
-
-    assert "rewrite" in seen.events
+    assert ("rewrite" in seen.events) is rewritten_again
+    assert ("agent loop" in seen.events) is not rewritten_again
 
 
 def _the_tasks_api_workspace(root: Path) -> Path:

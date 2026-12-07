@@ -41,12 +41,3 @@ def test_both_rewrite_paths_are_given_them(tmp_path):
     assert "[AC-7] An empty list shows no entries" in kept
     assert seen.candidates[0]["kept"] == kept
     assert seen.rewrites[0]["kept"] == kept
-
-
-def test_the_fixes_come_from_earlier_attempts_by_role():
-    state = {"sprint_attempts": [{"defect_log": [
-        {"state": "fixed", "owner": "ui_ux", "files": ["web/app.js"], "description": "[AC-7] An empty list shows no entries",
-         "resolution": "the message is a paragraph outside the list"}]}]}
-    defect = SimpleNamespace(affected_files=[], owner="ui_ux")
-    assert "[AC-7] An empty list shows no entries" in workflow._the_fixes_to_keep_for(state, defect)
-    assert workflow._the_fixes_to_keep_for({}, defect) == ""

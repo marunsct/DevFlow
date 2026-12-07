@@ -3,14 +3,25 @@
 The loop's audit scripts read the transcript inside the worker; the run page
 could not, so where a run spent its hours was answered only by an operator
 with a shell.
+
+A request with no reply is timed against no later reply. Measured: a request the server dropped (or a pause
+cancelled) was paired with the next reply in its stage, so the hours a run sat paused counted as waiting on the model
+and the model pressure card read 7.8 tokens a second on a run whose replies came at several times that; a request
+open when a host fault stopped a run was paired with the first reply after the resume 19 hours later (69,590 seconds
+of model time, 3.3 tokens a second instead of about 90).
 """
 
 from __future__ import annotations
 
+import importlib.util
+import json
+import sys
 from pathlib import Path
 
-from app.observability import transcript
-from app.observability.stage_usage import stage_usage
+from app.observability import run_kpis, transcript
+from app.observability.stage_usage import recent_calls, stage_usage
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts" / "loop"
 
 
 def _at(seconds: int) -> str:
@@ -78,3 +89,63 @@ def test_calls_older_than_the_hour_are_left_out():
 
     later = datetime(2026, 10, 19, 11, 0, 30, tzinfo=timezone.utc)
     assert [c["output_tokens"] for c in recent_calls(ENTRIES, now=later)] == [20000]
+
+
+#: A request the server dropped, three hours paused, then asked again and answered in ten seconds.
+ERRORED = [
+    {"kind": "model_request", "stage": "review", "at": "2026-01-01T00:00:00+00:00"},
+    {"kind": "model_error", "stage": "review", "at": "2026-01-01T00:00:40+00:00", "error": "502 lost connection"},
+    {"kind": "model_request", "stage": "review", "at": "2026-01-01T03:00:00+00:00"},
+    {"kind": "model_response", "stage": "review", "at": "2026-01-01T03:00:10+00:00",
+     "usage": {"input_tokens": 100, "output_tokens": 500}},
+]
+
+
+def test_a_request_that_errored_is_not_paired_with_a_later_reply():
+    assert stage_usage(ERRORED)[0]["model_seconds"] == 10.0
+    assert recent_calls(ERRORED)[0]["seconds"] == 10.0
+    # The run spans 3 h 0 min 10 s; the model was asked and answered for 10 s of it.
+    assert run_kpis.kpis(ERRORED)["model_busy_share"] < 0.01
+
+
+def test_a_new_segment_drops_the_requests_the_old_one_left_open() -> None:
+    entries = [
+        {"at": "2026-11-07T16:45:00+00:00", "stage": "technical_lead", "kind": "model_request"},
+        {"at": "2026-11-07T16:45:20+00:00", "stage": "technical_lead", "kind": "model_response",
+         "usage": {"output_tokens": 2000}},
+        {"at": "2026-11-07T16:45:23+00:00", "stage": "technical_lead", "kind": "model_request"},  # never answered
+        {"at": "2026-11-08T12:05:12+00:00", "stage": "", "kind": "provenance"},
+        {"at": "2026-11-08T12:05:12+00:00", "stage": "technical_lead", "kind": "model_request"},
+        {"at": "2026-11-08T12:05:32+00:00", "stage": "technical_lead", "kind": "model_response",
+         "usage": {"output_tokens": 2000}},
+    ]
+    row = stage_usage(entries)[0]
+    assert row["model_seconds"] == 40.0
+    assert row["output_tokens"] / row["model_seconds"] == 100.0
+
+
+def _timing_report(monkeypatch, tmp_path, capsys, records, paused_seconds=0.0) -> str:
+    """`loop.sh timing` on `records`, with the run store's recorded pauses (a database) stood in for."""
+    path = tmp_path / "run-x.jsonl"
+    path.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+    monkeypatch.setattr(sys, "argv", ["run_timing.py"])
+    spec = importlib.util.spec_from_file_location("run_timing_usage", SCRIPTS / "run_timing.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module.glob, "glob", lambda pattern: [str(path)])
+    monkeypatch.setattr(module, "paused_seconds_of", lambda records: paused_seconds)
+    module.analyse("run-x")
+    return capsys.readouterr().out
+
+
+def test_the_timing_report_closes_an_errored_request(monkeypatch, tmp_path, capsys):
+    said = _timing_report(monkeypatch, tmp_path, capsys, ERRORED)
+
+    assert "model busy 0 min (0%)" in said and "throughput: 50 output tok/s" in said
+
+
+def test_the_timing_report_says_how_much_of_the_wall_was_paused(monkeypatch, tmp_path, capsys):
+    """HR2.Q.10, measured: three of one day's five longest "stages" read from wall clock were deploy gaps."""
+    said = _timing_report(monkeypatch, tmp_path, capsys, ERRORED, paused_seconds=3600.0)
+
+    assert "paused 60 min for deploys" in said and "working 120 min" in said

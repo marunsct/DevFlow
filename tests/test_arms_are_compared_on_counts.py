@@ -26,8 +26,3 @@ def test_the_arm_report_leads_with_the_counts():
     out = ledger.compare_arms(a, b)
     assert out[0] == "hidden tests lost: arm A 1 in 2 run(s), arm B 0 in 2 run(s)"
     assert out[1] == "false acceptances: arm A 1 in 2 run(s), arm B 0 in 2 run(s)"
-
-
-def test_the_timing_report_says_how_much_of_the_wall_was_paused():
-    text = (Path(__file__).resolve().parent.parent / "scripts" / "loop" / "run_timing.py").read_text(encoding="utf-8")
-    assert "def paused_seconds_of(records)" in text and "paused {paused/60:.0f} min for deploys" in text

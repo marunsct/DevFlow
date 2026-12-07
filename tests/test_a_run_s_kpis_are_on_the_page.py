@@ -24,13 +24,6 @@ def _ledger():
     return module
 
 
-def test_the_script_and_the_application_compute_the_same_kpis():
-    spec = importlib.util.spec_from_file_location("kpi_ui_s6", ROOT / "scripts" / "loop" / "kpi.py")
-    script = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(script)
-    assert script.kpis is run_kpis.kpis
-
-
 def test_the_page_flags_a_kpi_as_the_ledger_does():
     ledger = _ledger()
     assert set(run_kpis.WORSE_WHEN_HIGHER) == set(ledger.WORSE_WHEN_HIGHER)

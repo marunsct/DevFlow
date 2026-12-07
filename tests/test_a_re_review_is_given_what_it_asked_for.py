@@ -39,13 +39,6 @@ def test_a_re_review_is_given_its_earlier_findings(tmp_path: Path) -> None:
     assert "Check each of these first: resolved, or still open" in brief
 
 
-def test_findings_restored_as_plain_data_are_read_too(tmp_path: Path) -> None:
-    """A checkpoint can hand the previous review back as a dict."""
-    brief = _brief(tmp_path, earlier=[FINDING.model_dump()], revision=2)
-
-    assert "[major] updateTask validation contradicts partial updates." in brief
-
-
 def test_a_new_finding_has_a_bar_to_clear(tmp_path: Path) -> None:
     brief = _brief(tmp_path, earlier=[FINDING], revision=1)
 

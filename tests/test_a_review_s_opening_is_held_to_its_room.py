@@ -75,10 +75,25 @@ def test_on_the_request_names_only_the_files_the_memory_holds(tmp_path, monkeypa
     assert all(f"=== {path} " in cut for path in named)
 
 
+def test_on_no_file_outside_the_review_is_held_whole_and_the_batch_s_page_and_form_are_held_numbered(
+        tmp_path, monkeypatch):
+    """LF.1567: cut to its room, the memory first held the migration tool's environment script and migration, the
+    manifest, and - outside the review altogether - the tool's settings file, both requirements files, a package
+    marker and a module nobody reviewed, while it left out the batch's page, its two form components, its hook and its
+    authentication module. A smaller memory that drops the code it is about is not the same review."""
+    cut, _ = _opened(tmp_path, monkeypatch, "on")
+    under_review = set(review_files.held_named_in(CAPTURED["opening_messages"][0]))
+    whole = [path for path in re.findall(r"^=== (\S+) ===$", cut, re.M) if not path.startswith("docs/")]
+
+    assert under_review
+    assert [path for path in whole if path not in under_review] == []
+    assert "=== task-management-dashboard/src/App.tsx (numbered lines, under review) ===" in cut
+    assert "=== task-management-dashboard/src/components/Login.tsx (numbered lines, under review) ===" in cut
+
+
 def test_off_the_review_s_memory_is_whole_as_before(tmp_path, monkeypatch):
     whole, records = _opened(tmp_path, monkeypatch, "off")
 
-    assert opening_room.for_reviews_switch.ON_BY_DEFAULT is False
     assert records[-1]["sent"] == records[-1]["built"]
 
 

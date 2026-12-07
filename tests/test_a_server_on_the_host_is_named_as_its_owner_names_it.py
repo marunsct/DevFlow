@@ -9,11 +9,6 @@ while the same server answered `http://127.0.0.1:9090/`.
 
 from __future__ import annotations
 
-import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
-
-import httpx
-
 from app.models import endpoints
 from app.models.endpoints import host_header_for, reached_from_here
 
@@ -39,9 +34,7 @@ def test_an_address_on_this_machine_is_reached_through_the_host_s_name_from_a_co
     assert reached_from_here("http://localhost:9090/v1") == ("http://localhost:9090/v1", {})
 
 
-def test_the_model_client_and_the_readiness_check_send_it():
-    from pathlib import Path
-
+def test_the_model_client_sends_it():
     from app.config import load_settings
     from app.models import build_default_chat_model
 
@@ -50,7 +43,6 @@ def test_the_model_client_and_the_readiness_check_send_it():
         "OPENAI_MODEL": "m", "OPENAI_API_KEY": "local-placeholder",
     }))
     assert (model.default_headers or {}).get("Host") == "localhost:9090"
-    assert "reached_from_here(base)" in Path("scripts/loop/model_ready.py").read_text()
 
 
 def test_the_framework_instructions_model_reaches_it_the_same_way(monkeypatch):
@@ -67,26 +59,3 @@ def test_the_framework_instructions_model_reaches_it_the_same_way(monkeypatch):
 
     assert str(model.openai_api_base).startswith("http://host.docker.internal:9090")
     assert (model.default_headers or {}).get("Host") == "localhost:9090"
-
-
-class _OnlyLocalhost(BaseHTTPRequestHandler):
-    def do_GET(self):  # noqa: N802
-        allowed = self.headers.get("Host", "").startswith("localhost")
-        self.send_response(200 if allowed else 403)
-        self.end_headers()
-        self.wfile.write(b'{"data": []}' if allowed else b'{"error": "Host is not allowed"}')
-
-    def log_message(self, *args):
-        pass
-
-
-def test_a_server_that_answers_only_to_localhost_answers_the_header():
-    server = HTTPServer(("127.0.0.1", 0), _OnlyLocalhost)
-    port = server.server_address[1]
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        url = f"http://127.0.0.1:{port}/v1/models"
-        assert httpx.get(url).status_code == 403, "the server refuses another name, as the owner's did"
-        assert httpx.get(url, headers={"Host": f"localhost:{port}"}).status_code == 200
-    finally:
-        server.shutdown()

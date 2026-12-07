@@ -24,40 +24,33 @@ from app.observability.proxy_timeouts import (
 TUNNEL = "https://factors-friendship-panels-medicare.trycloudflare.com/v1"
 
 
-class TestWhenItSpeaks:
-    def test_a_fixed_origin_timeout_that_cannot_carry_the_budget(self, monkeypatch):
-        monkeypatch.setattr("app.models._tokens_per_second", lambda: 30.0)
+def test_a_fixed_origin_timeout_that_cannot_carry_the_budget(monkeypatch):
+    monkeypatch.setattr("app.models._tokens_per_second", lambda: 30.0)
 
-        complaint = reply_budget_that_cannot_arrive(TUNNEL)
+    complaint = reply_budget_that_cannot_arrive(TUNNEL)
 
-        assert "trycloudflare.com" in complaint
-        assert "100s" in complaint
-        # It must quantify what does fit, not merely object.
-        assert "3,000 tokens is all that fits" in complaint
-
-    def test_a_direct_server_is_not_complained_about(self):
-        assert reply_budget_that_cannot_arrive("http://localhost:1234/v1") == ""
-
-    def test_a_fast_enough_server_behind_the_same_proxy_is_fine(self, monkeypatch):
-        """The complaint is about arithmetic, not about the hostname."""
-        monkeypatch.setattr("app.models._tokens_per_second", lambda: 500.0)
-        assert reply_budget_that_cannot_arrive(TUNNEL) == ""
-
-    def test_an_empty_url_says_nothing(self):
-        assert reply_budget_that_cannot_arrive("") == ""
+    assert "trycloudflare.com" in complaint
+    assert "100s" in complaint
+    # It must quantify what does fit, not merely object.
+    assert "3,000 tokens is all that fits" in complaint
 
 
-class TestItNeverBlocksAnything:
-    def test_a_rate_that_cannot_be_read_is_silent(self, monkeypatch):
-        def explode():
-            raise RuntimeError("settings are away")
+def _unreadable():
+    raise RuntimeError("settings are away")
 
-        monkeypatch.setattr("app.models._tokens_per_second", explode)
-        assert reply_budget_that_cannot_arrive(TUNNEL) == ""
 
-    def test_a_zero_rate_does_not_divide_by_zero(self, monkeypatch):
-        monkeypatch.setattr("app.models._tokens_per_second", lambda: 0.0)
-        assert reply_budget_that_cannot_arrive(TUNNEL) == ""
+@pytest.mark.parametrize("url, rate", [
+    ("http://localhost:1234/v1", lambda: 30.0),
+    (TUNNEL, lambda: 500.0),
+    ("", lambda: 30.0),
+    (TUNNEL, _unreadable),
+    (TUNNEL, lambda: 0.0),
+], ids=["a direct server", "fast enough behind the same proxy", "no url", "a rate that cannot be read",
+        "a zero rate"])
+def test_nothing_is_said_when_the_budget_fits_or_cannot_be_judged(monkeypatch, url, rate):
+    """The complaint is about arithmetic, not the hostname, and it never blocks anything."""
+    monkeypatch.setattr("app.models._tokens_per_second", rate)
+    assert reply_budget_that_cannot_arrive(url) == ""
 
 
 @pytest.mark.real_endpoint_probe

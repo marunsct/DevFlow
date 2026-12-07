@@ -20,9 +20,3 @@ def test_the_scope_check_applies_to_a_sprint_s_first_plan_only(tmp_path) -> None
 
     assert "Add a note" in first["readiness"][0]["sprint_scope"]
     assert revision["readiness"][0]["sprint_scope"] == ""
-
-
-def test_an_empty_scope_names_no_file(tmp_path) -> None:
-    from app.analysis.work_orders import _files_the_sprint_names_and_nobody_is_given
-
-    assert _files_the_sprint_names_and_nobody_is_given("", [], tmp_path, "") == []

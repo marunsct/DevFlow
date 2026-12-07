@@ -15,11 +15,16 @@ from pathlib import Path
 
 import pytest
 
+from app.tools import version_control
 from app.tools.version_control import (
+    SnapshotNotTaken,
+    StageSnapshot,
     commit_milestone,
     initialise_repository,
     restore_snapshot,
+    snapshot_for_checkpoint,
     snapshot_workspace,
+    stage_snapshots,
     workspace_snapshots,
 )
 from test_graph_routing import (  # noqa: F401 - `agents` is a fixture
@@ -114,13 +119,6 @@ def test_a_finished_run_is_rewound_to_a_stage_and_run_again_from_there(agents, t
     assert again["stage"] == "complete"
     assert len(agents.requests["scrum_master"]) == 2, "the scrum master ran again"
     assert len(agents.requests["product_manager"]) == 1, "nothing before it did"
-
-
-def test_only_the_start_of_a_stage_is_a_point(agents, tmp_path):
-    from app.graph.workflow import RewindError, rewind_to
-
-    with pytest.raises(RewindError):
-        rewind_to(_graph(), "no-such-run", "no-such-checkpoint", str(tmp_path))
 
 
 @pytest.fixture
@@ -254,12 +252,8 @@ def test_a_rewind_reads_its_one_checkpoint_not_the_history():
     done = rewind_to(graph, "thread", "c42")
 
     assert done["stage"] == "milestone_review" and asked == ["c42"]
-    try:
+    with pytest.raises(RewindError):  # a checkpoint the run does not have is refused
         rewind_to(graph, "thread", "c-missing")
-    except RewindError:
-        pass
-    else:
-        raise AssertionError("a checkpoint the run does not have is refused")
 
 
 def test_a_rewound_stage_starts_its_own_conversation_not_one_a_note_left(tmp_path):
@@ -327,3 +321,66 @@ async def test_a_rewound_run_names_the_stage_it_went_back_to_before_it_resumes(r
     await runner.rewind_run("run-back", "c1")
 
     assert seen == ["architecture_review"]
+
+
+# A rewind finds the stage's own snapshot by its checkpoint and refuses a point whose snapshot was never taken.
+# Deep review 2026-11-18, item D2a: a checkpoint was matched to a snapshot by the clock, and a snapshot that failed was
+# logged at debug and ignored, so a stage whose snapshot failed was rewound with its files as a later stage left them.
+
+def _a_finished_run(agents, tmp_path, thread_id: str):
+    from app.graph.workflow import rewind_points, start_workflow
+
+    initialise_repository(tmp_path)
+    _script_through_architecture(agents, _approved_review())
+    _script(agents)
+    graph = _graph()
+    state = start_workflow(graph, _document(), _repository(tmp_path), thread_id)
+    assert state["stage"] == "complete", state.get("error")
+    return graph, rewind_points(graph, thread_id)
+
+
+def test_each_stage_snapshot_names_the_checkpoint_its_stage_started_from(agents, tmp_path):
+    graph, points = _a_finished_run(agents, tmp_path, "run-named")
+
+    named = {s.checkpoint_id: s.stage for s in stage_snapshots(tmp_path)}
+
+    scrum = next(point for point in points if point["stage"] == "scrum_master")
+    assert named[scrum["checkpoint_id"]] == "scrum_master"
+
+
+def test_a_rewind_to_a_stage_whose_snapshot_failed_refuses_and_leaves_the_run_where_it_was(agents, tmp_path, monkeypatch):
+    from app.graph.workflow import RewindError, rewind_to
+
+    taking = version_control.snapshot_workspace
+
+    def git_fails_for_the_scrum_master(root, label, *args, **kwargs):
+        return None if label == "scrum_master" else taking(root, label, *args, **kwargs)
+
+    monkeypatch.setattr(version_control, "snapshot_workspace", git_fails_for_the_scrum_master)
+    graph, points = _a_finished_run(agents, tmp_path, "run-unsnapshotted")
+    target = next(point for point in points if point["stage"] == "scrum_master")
+    (tmp_path / "made_after.txt").write_text("a later stage's file")
+
+    with pytest.raises(RewindError, match="not snapshotted"):
+        rewind_to(graph, "run-unsnapshotted", target["checkpoint_id"], str(tmp_path))
+
+    assert graph.get_state({"configurable": {"thread_id": "run-unsnapshotted"}}).values["stage"] == "complete"
+    assert (tmp_path / "made_after.txt").exists()
+
+
+@pytest.mark.parametrize("snapshots, checkpoint, since, taken", [
+    ([(1_000, "early", None), (5_000, "mine", "cp-2"), (5_100, "retried", "cp-2")], "cp-2", 9_000, "mine"),
+    # A checkpoint from before snapshots named their checkpoint is matched by time.
+    ([(1_000, "older", None), (3_000, "its own", None), (8_000, "named later", "cp-9")], "cp-1", 2_500, "its own"),
+], ids=["named by the checkpoint whatever the clock says", "from before snapshots were named"])
+def test_the_snapshot_a_checkpoint_started_from_is_found(snapshots, checkpoint, since, taken):
+    found = [StageSnapshot(millis, "builder", commit, named) for millis, commit, named in snapshots]
+
+    assert snapshot_for_checkpoint(found, "builder", checkpoint, since_millis=since) == taken
+
+
+def test_a_checkpoint_written_after_snapshots_named_their_checkpoint_with_none_naming_it_was_never_snapshotted():
+    snapshots = [StageSnapshot(1_000, "builder", "first", "cp-1"), StageSnapshot(9_000, "builder", "a later entry", "cp-3")]
+
+    with pytest.raises(SnapshotNotTaken):
+        snapshot_for_checkpoint(snapshots, "builder", "cp-2", since_millis=5_000)

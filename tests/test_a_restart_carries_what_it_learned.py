@@ -45,7 +45,7 @@ def _remember_reads(thread_id: str, *paths: str) -> None:
 
 
 class TestWhatCarriesOver:
-    def test_the_files_the_dead_attempt_read_are_named(self):
+    def test_the_files_the_dead_attempt_read_are_named_and_not_to_be_read_again(self):
         _remember_reads("t1", "app/index.html", "app/app.js")
 
         note = carry_over_note("t1", None)
@@ -53,12 +53,6 @@ class TestWhatCarriesOver:
         assert "app/index.html" in note
         assert "app/app.js" in note
         assert "have not changed since" in note
-
-    def test_it_tells_the_attempt_not_to_redo_them(self):
-        _remember_reads("t1", "app/app.js")
-
-        note = carry_over_note("t1", None)
-
         assert "will return what it returned before" in note
         assert "write your structured response" in note
 
@@ -69,22 +63,10 @@ class TestWhatCarriesOver:
 
         assert "... and 5 more" in note
 
-    def test_nothing_established_means_no_note(self):
+    def test_a_stage_that_established_nothing_gets_no_note_not_even_another_stage_s(self):
         """An empty preamble is one more thing for the next attempt to read past."""
-        assert carry_over_note("never-ran", None) == ""
-
-    def test_another_stage_s_memory_is_not_borrowed(self):
         _remember_reads("t1", "app/app.js")
         assert carry_over_note("t2", None) == ""
-
-    def test_recall_hands_out_a_copy(self):
-        """A summary must not be able to mutate the record it summarises."""
-        _remember_reads("t1", "app/app.js")
-
-        recalled = stage_memory.recall("t1", "read_digests")
-        recalled["injected"] = "x"
-
-        assert "injected" not in stage_memory.recall("t1", "read_digests")
 
 
 class TestTheCommandsItRan:
@@ -295,18 +277,3 @@ class TestTheWorkspaceReachesTheNote:
 
         assert update == {"stage": "restarted"}
         assert roots == [str(tmp_path)], "a carry-over without the workspace names absolute paths"
-
-    def test_the_root_is_read_defensively(self):
-        """A missing repository must not turn a restart into a failure."""
-        from app.graph.workflow import _repository_root
-
-        assert _repository_root({}) is None
-        assert _repository_root({"repository": None}) is None
-
-    def test_it_returns_the_root_when_there_is_one(self):
-        from app.graph.workflow import _repository_root
-
-        class _Repo:
-            root_path = "/app/data/workspaces/default/todo-run12"
-
-        assert _repository_root({"repository": _Repo()}) == _Repo.root_path

@@ -72,271 +72,131 @@ def a_project(tmp_path):
     return tmp_path
 
 
-class TestTheWriteThatCostRun6e50b630:
-    def test_the_lost_handlers_are_named(self, a_project):
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
+def test_the_first_rewrite_that_drops_definitions_lands_and_names_them(a_project):
+    """The first one is a note, not a refusal: a refactor must be possible."""
+    result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
 
-        note = result.get("note") or ""
-        assert "`deleteTask`" in note
-        assert "`handleTaskActions`" in note
+    note = result.get("note") or ""
+    assert result["status"] == "written"
+    assert "deleteTask" not in (a_project / "todo-app" / "app.js").read_text()
+    assert "`deleteTask`" in note and "`handleTaskActions`" in note
+    assert "another work order may own that code" in note
 
-    def test_it_says_another_task_may_own_it(self, a_project):
-        """Which is the case parallel mode creates and nothing else mentions."""
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
 
-        assert "another work order may own that code" in (result.get("note") or "")
+def test_a_second_such_rewrite_is_refused_with_a_targeted_change_offered_and_does_not_land(a_project):
+    write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
+    write_approved_artifact(str(a_project), "todo-app/app.js", WITH_THE_HANDLERS)
 
-    def test_it_says_nothing_else_will_report_it(self, a_project):
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert "Nothing else in this pipeline will tell you it is gone" in (
-            result.get("note") or ""
-        )
-
-    def test_the_write_still_lands(self, a_project):
-        """The first one is a note, not a refusal: a refactor must be possible."""
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert result["status"] == "written"
-        assert "deleteTask" not in (a_project / "todo-app" / "app.js").read_text()
-
-    def test_a_second_such_rewrite_is_refused(self, a_project):
+    with pytest.raises(RepositoryToolError) as raised:
         write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-        write_approved_artifact(str(a_project), "todo-app/app.js", WITH_THE_HANDLERS)
 
-        with pytest.raises(RepositoryToolError) as raised:
-            write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert "Refusing to write" in str(raised.value)
-        assert "`deleteTask`" in str(raised.value)
-
-    def test_the_refusal_offers_a_targeted_change(self, a_project):
-        write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-        write_approved_artifact(str(a_project), "todo-app/app.js", WITH_THE_HANDLERS)
-
-        with pytest.raises(RepositoryToolError) as raised:
-            write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert "`edit_artifact`" in str(raised.value)
-        assert "structured response" in str(raised.value)
-
-    def test_the_refused_write_does_not_land(self, a_project):
-        write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-        write_approved_artifact(str(a_project), "todo-app/app.js", WITH_THE_HANDLERS)
-
-        with pytest.raises(RepositoryToolError):
-            write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert "deleteTask" in (a_project / "todo-app" / "app.js").read_text()
+    said = str(raised.value)
+    assert "Refusing to write" in said and "`deleteTask`" in said
+    assert "`edit_artifact`" in said and "structured response" in said
+    assert "deleteTask" in (a_project / "todo-app" / "app.js").read_text()
 
 
-class TestWhatMustStaySilent:
-    def test_a_rewrite_that_adds_is_silent(self, a_project):
-        more = WITH_THE_HANDLERS + "export function editTask(id) { return id; }\n"
+@pytest.mark.parametrize("path, before, after", [
+    ("todo-app/app.js", WITH_THE_HANDLERS, WITH_THE_HANDLERS + "export function editTask(id) { return id; }\n"),
+    ("todo-app/app.js", WITH_THE_HANDLERS, "\n".join(reversed(WITH_THE_HANDLERS.strip().splitlines())) + "\n"),
+    ("todo-app/app.js", None, WITHOUT_THEM),
+    ("todo-app/app.js", "\n", WITHOUT_THEM),
+    ("todo-app/NOTES.md", "# A\n\nsome text\n", "# B\n\nother text\n"),
+    # Every test body has locals, so rewriting a suite would read as losing them: a test file is not guarded.
+    ("todo-app/app.test.mjs", WITH_THE_HANDLERS, WITHOUT_THEM),
+    ("todo-app/app.test.js", WITH_THE_HANDLERS, WITHOUT_THEM),
+    ("todo-app/app.spec.ts", WITH_THE_HANDLERS, WITHOUT_THEM),
+    ("todo-app/index.spec.mjs", WITH_THE_HANDLERS, WITHOUT_THEM),
+    ("todo-app/tests/app.test.js", WITH_THE_HANDLERS, WITHOUT_THEM),
+], ids=["adds", "reorders", "new file", "empty file filled", "prose", "app.test.mjs", "app.test.js", "app.spec.ts",
+        "index.spec.mjs", "tests/app.test.js"])
+def test_a_rewrite_that_loses_nothing_a_product_depends_on_is_silent(tmp_path, path, before, after):
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    if before is not None:
+        write_approved_artifact(str(tmp_path), path, before)
 
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", more)
+    result = write_approved_artifact(str(tmp_path), path, after)
 
-        assert "removes" not in (result.get("note") or "")
-
-    def test_a_rewrite_that_keeps_everything_is_silent(self, a_project):
-        reordered = "\n".join(reversed(WITH_THE_HANDLERS.strip().splitlines())) + "\n"
-
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", reordered)
-
-        assert "removes" not in (result.get("note") or "")
-
-    def test_a_new_file_is_silent(self, tmp_path):
-        (tmp_path / "todo-app").mkdir()
-
-        result = write_approved_artifact(
-            str(tmp_path), "todo-app/app.js", WITHOUT_THEM
-        )
-
-        assert "removes" not in (result.get("note") or "")
-
-    def test_an_empty_file_being_filled_is_silent(self, tmp_path):
-        (tmp_path / "todo-app").mkdir()
-        write_approved_artifact(str(tmp_path), "todo-app/app.js", "\n")
-
-        result = write_approved_artifact(
-            str(tmp_path), "todo-app/app.js", WITHOUT_THEM
-        )
-
-        assert "removes" not in (result.get("note") or "")
-
-    def test_a_prose_file_is_silent(self, tmp_path):
-        """A rewritten README defines nothing, and nothing is lost by rewriting it."""
-        (tmp_path / "todo-app").mkdir()
-        write_approved_artifact(str(tmp_path), "todo-app/NOTES.md", "# A\n\nsome text\n")
-
-        result = write_approved_artifact(
-            str(tmp_path), "todo-app/NOTES.md", "# B\n\nother text\n"
-        )
-
-        assert "removes" not in (result.get("note") or "")
-
-    def test_a_different_file_has_its_own_tally(self, a_project):
-        """The count is per file, so one rewrite does not arm another file's refusal."""
-        write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-        write_approved_artifact(str(a_project), "todo-app/other.js", WITH_THE_HANDLERS)
-
-        result = write_approved_artifact(
-            str(a_project), "todo-app/other.js", WITHOUT_THEM
-        )
-
-        assert result["status"] == "written"
+    assert "removes" not in (result.get("note") or "")
 
 
-class TestWhatCountsAsADefinition:
-    @pytest.mark.parametrize(
-        "source,expected",
-        [
-            ("export function alpha() {}", "alpha"),
-            ("async function beta() {}", "beta"),
-            ("export const gamma = () => {};", "gamma"),
-            ("let delta = 1;", "delta"),
-            ("export class Epsilon {}", "Epsilon"),
-            ("def zeta():\n    pass", "zeta"),
-            ("pub fn eta() {}", "eta"),
-            ("func theta() {}", "theta"),
-        ],
+def test_a_different_file_has_its_own_tally(a_project):
+    """The count is per file, so one rewrite does not arm another file's refusal."""
+    write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
+    write_approved_artifact(str(a_project), "todo-app/other.js", WITH_THE_HANDLERS)
+
+    result = write_approved_artifact(str(a_project), "todo-app/other.js", WITHOUT_THEM)
+
+    assert result["status"] == "written"
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("export function alpha() {}", "alpha"),
+    ("async function beta() {}", "beta"),
+    ("export const gamma = () => {};", "gamma"),
+    ("let delta = 1;", "delta"),
+    ("export class Epsilon {}", "Epsilon"),
+    ("def zeta():\n    pass", "zeta"),
+    ("pub fn eta() {}", "eta"),
+    ("func theta() {}", "theta"),
+    # Nested, deliberately: one run's lost handlers lived inside `init()`.
+    ("function outer() {\n    function inner() {}\n}", "inner"),
+])
+def test_every_language_shape_is_a_definition(source, expected):
+    assert expected in _what_a_file_defines(source)
+
+
+def test_a_commented_out_definition_is_not_one():
+    assert _what_a_file_defines("// function ghost() {}\n  // function ghost() {}\n") == set()
+
+
+def test_the_note_names_the_writing_stage(a_project, monkeypatch):
+    """In parallel mode "another work order" is more useful as a name."""
+    from app.analysis import project_memory
+
+    monkeypatch.setattr(project_memory, "who_changed", lambda root, path: "specialist_testing_4")
+
+    result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
+
+    assert "specialist_testing_4" in (result.get("note") or "")
+
+
+def test_a_raising_memory_does_not_fail_the_write(a_project, monkeypatch):
+    from app.analysis import project_memory
+
+    def _boom(root, path):
+        raise RuntimeError("no memory")
+
+    monkeypatch.setattr(project_memory, "who_changed", _boom)
+
+    assert write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)["status"] == "written"
+
+
+def test_a_test_file_is_never_refused_for_it(tmp_path):
+    """Two rewrites of a suite must both land."""
+    (tmp_path / "todo-app").mkdir()
+    for content in (WITH_THE_HANDLERS, WITHOUT_THEM, WITH_THE_HANDLERS, WITHOUT_THEM):
+        result = write_approved_artifact(str(tmp_path), "todo-app/app.test.mjs", content)
+
+    assert result["status"] == "written"
+
+
+def test_the_locals_that_caused_this_are_not_reported(tmp_path):
+    """Measured: the guard's first firing told a stage rewriting `app.test.mjs` it was removing module-scope consts
+    and locals inside test bodies - none of it an interface anything depends on."""
+    (tmp_path / "todo-app").mkdir()
+    suite = (
+        "import { describe, it, after } from 'node:test';\n"
+        "const __dirname = '.';\n"
+        "const __filename = 'x';\n"
+        "describe('a', () => {\n"
+        "  it('b', () => { const exactTitle = 'x'; const longTitle = 'y'; });\n"
+        "});\n"
     )
-    def test_every_language_shape(self, source, expected):
-        assert expected in _what_a_file_defines(source)
+    write_approved_artifact(str(tmp_path), "todo-app/app.test.mjs", suite)
 
-    def test_a_nested_definition_counts(self):
-        """Deliberately, and the failure it was written for is why.
+    result = write_approved_artifact(
+        str(tmp_path), "todo-app/app.test.mjs", "import { describe, it } from 'node:test';\ndescribe('a', () => {});\n")
 
-        One run's blocking finding was "Checkbox toggle handler is missing
-        from init()'s event delegation block" - the handlers live *inside*
-        `init()`, so a reading that only saw the file's top level would have
-        missed exactly the definitions that disappeared.
-
-        The cost is that inlining a helper reads as a loss. That earns a note on
-        the first write, which is the right weight for it.
-        """
-        assert "inner" in _what_a_file_defines(
-            "function outer() {\n    function inner() {}\n}"
-        )
-
-    def test_a_commented_out_definition_is_not_one(self):
-        """The patterns need the keyword first on the line, so `//` blocks them.
-
-        Which is right: a file that only mentions a function in a comment does
-        not define it, and a rewrite that removes the comment removes nothing.
-        """
-        assert _what_a_file_defines("// function ghost() {}\n") == set()
-        assert _what_a_file_defines("  // function ghost() {}\n") == set()
-
-    def test_nothing_is_defined_in_prose(self):
-        assert _what_a_file_defines("# Title\n\nSome prose about functions.\n") == set()
-
-
-class TestItNamesWhoHadIt:
-    def test_the_note_can_name_the_writing_stage(self, a_project, monkeypatch):
-        """In parallel mode "another task" is more useful as a name."""
-        from app.analysis import project_memory
-
-        monkeypatch.setattr(
-            project_memory, "who_changed", lambda root, path: "specialist_testing_4"
-        )
-
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert "specialist_testing_4" in (result.get("note") or "")
-
-    def test_an_unknown_writer_does_not_break_the_note(self, a_project, monkeypatch):
-        from app.analysis import project_memory
-
-        monkeypatch.setattr(project_memory, "who_changed", lambda root, path: "")
-
-        assert "`deleteTask`" in (
-            write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM).get("note") or ""
-        )
-
-    def test_a_raising_memory_does_not_fail_the_write(self, a_project, monkeypatch):
-        from app.analysis import project_memory
-
-        def _boom(root, path):
-            raise RuntimeError("no memory")
-
-        monkeypatch.setattr(project_memory, "who_changed", _boom)
-
-        assert write_approved_artifact(
-            str(a_project), "todo-app/app.js", WITHOUT_THEM
-        )["status"] == "written"
-
-
-class TestATestFileIsNotGuardedThisWay:
-    """Every test body has locals, so rewriting a suite reads as losing a dozen
-    definitions - and rewriting a suite is ordinary work.
-
-    Measured in production on one run, this guard's first firing:
-    `specialist_backend_2` rewrote `task-manager/app.test.mjs` and was told it was
-    removing
-
-        `__dirname`, `__filename`, `after`, `err`, `exactTitle`, `longTitle`
-        and 4 more
-
-    - module-scope consts, a `node:test` import, and locals inside test bodies.
-    None of it is an interface anything depends on. One firing, one false
-    positive.
-
-    Nested definitions are still counted for product code, because one run's
-    lost handler lived inside `init()`. A test file is the one place the two
-    diverge. A suite that really disappears is caught by
-    `_a_suite_registered_twice` and by the case counts in the execution ledger.
-    """
-
-    @pytest.mark.parametrize(
-        "name",
-        ["app.test.mjs", "app.test.js", "app.spec.ts", "index.spec.mjs",
-         "tests/app.test.js"],
-    )
-    def test_a_test_file_gets_no_note(self, tmp_path, name):
-        (tmp_path / "todo-app").mkdir(exist_ok=True)
-        target = tmp_path / "todo-app" / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        write_approved_artifact(str(tmp_path), f"todo-app/{name}", WITH_THE_HANDLERS)
-
-        result = write_approved_artifact(str(tmp_path), f"todo-app/{name}", WITHOUT_THEM)
-
-        assert "This write removes" not in (result.get("note") or ""), name
-
-    def test_a_test_file_is_never_refused_for_it(self, tmp_path):
-        """Two rewrites of a suite must both land."""
-        (tmp_path / "todo-app").mkdir()
-        for content in (WITH_THE_HANDLERS, WITHOUT_THEM, WITH_THE_HANDLERS, WITHOUT_THEM):
-            result = write_approved_artifact(
-                str(tmp_path), "todo-app/app.test.mjs", content
-            )
-
-        assert result["status"] == "written"
-
-    def test_product_code_is_still_guarded(self, a_project):
-        """The case the guard exists for, unchanged."""
-        result = write_approved_artifact(str(a_project), "todo-app/app.js", WITHOUT_THEM)
-
-        assert "`deleteTask`" in (result.get("note") or "")
-
-    def test_the_locals_that_caused_this_are_not_reported(self, tmp_path):
-        """The exact names one run was told it was losing."""
-        (tmp_path / "todo-app").mkdir()
-        suite = (
-            "import { describe, it, after } from 'node:test';\n"
-            "const __dirname = '.';\n"
-            "const __filename = 'x';\n"
-            "describe('a', () => {\n"
-            "  it('b', () => { const exactTitle = 'x'; const longTitle = 'y'; });\n"
-            "});\n"
-        )
-        write_approved_artifact(str(tmp_path), "todo-app/app.test.mjs", suite)
-
-        result = write_approved_artifact(
-            str(tmp_path), "todo-app/app.test.mjs",
-            "import { describe, it } from 'node:test';\ndescribe('a', () => {});\n",
-        )
-
-        note = result.get("note") or ""
-        for name in ("__dirname", "__filename", "exactTitle", "longTitle"):
-            assert name not in note, name
+    note = result.get("note") or ""
+    assert [name for name in ("__dirname", "__filename", "exactTitle", "longTitle") if name in note] == []

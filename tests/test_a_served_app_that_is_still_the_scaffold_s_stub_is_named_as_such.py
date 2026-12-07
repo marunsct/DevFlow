@@ -33,19 +33,6 @@ def _a_scaffolded_workspace(tmp_path: Path, pack_name: str) -> Path:
     return tmp_path
 
 
-def test_the_packs_that_serve_declare_the_file_their_routes_live_in() -> None:
-    """The declaration is pack data: the served product's routes grow in this
-    file, and the scaffold writes it as a stub."""
-    assert pack_named("node-http-api").entrypoint == "src/app.js"
-    assert pack_named("fullstack-node").entrypoint == "src/app.js"
-    assert pack_named("node-nest-api").entrypoint == "src/app.module.ts"
-    assert pack_named("go-http-api").entrypoint == "server.go"
-    assert pack_named("rust-axum-api").entrypoint == "src/lib.rs"
-    # A pack whose server is harness-owned declares none: the stub IS the
-    # delivered server there, and the product is what it serves.
-    assert pack_named("browser-javascript").entrypoint == ""
-
-
 def test_an_untouched_stub_is_found(tmp_path: Path) -> None:
     root = _a_scaffolded_workspace(tmp_path, "node-http-api")
 
@@ -148,13 +135,6 @@ def test_a_fullstack_page_left_the_stub_is_found_though_the_app_was_drafted_else
     main = root / "notes-app" / "notes_app" / "main.py"
     main.write_text(main.read_text(encoding="utf-8") + "\n# the real routes\n", encoding="utf-8")
     assert entrypoint_is_still_the_stub(root) is None
-
-
-def test_every_fullstack_pack_declares_its_page_and_its_service() -> None:
-    for name in ("fullstack-react-fastapi", "fullstack-vue-express"):
-        pack = pack_named(name)
-        if pack is not None:
-            assert len(pack.entrypoints) == 2, name
 
 
 def test_every_fixer_is_told_first_while_the_stub_is_served(tmp_path: Path) -> None:

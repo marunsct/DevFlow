@@ -7,10 +7,13 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.graph import rewritten_fixes
 from app.observability.defect_ledger import defect_id
 
 DEFECT = SimpleNamespace(description="[AC-2] lists every note", source="acceptance", owner="backend")
+UNCHANGED = ("rewrite reply", "unchanged: notes/app.py")
 
 
 def _records(*events):
@@ -18,21 +21,14 @@ def _records(*events):
     return [{"defect_id": me, "event": event, "detail": detail} for event, detail in events]
 
 
-def test_an_all_unchanged_rewrite_is_not_repeated() -> None:
-    records = _records(("shown", "fingerprint a"), ("rewrite reply", "unchanged: notes/app.py"))
-    assert rewritten_fixes._the_last_rewrite_changed_nothing(DEFECT, ["notes/app.py"], records)
-
-
-def test_a_rewrite_that_changed_a_file_or_was_shown_other_files_is_tried() -> None:
-    changed = _records(("shown", "a"), ("rewrite reply", "unchanged: notes/app.py"), ("rewrite reply", "changed: notes/store.py"))
-    assert not rewritten_fixes._the_last_rewrite_changed_nothing(DEFECT, ["notes/app.py", "notes/store.py"], changed)
-    other = _records(("shown", "a"), ("rewrite reply", "unchanged: notes/app.py"))
-    assert not rewritten_fixes._the_last_rewrite_changed_nothing(DEFECT, ["notes/store.py"], other)
-
-
-def test_after_the_agent_loop_ran_a_rewrite_is_tried_again() -> None:
-    records = _records(("shown", "a"), ("rewrite reply", "unchanged: notes/app.py"), ("shown", "the loop"))
-    assert not rewritten_fixes._the_last_rewrite_changed_nothing(DEFECT, ["notes/app.py"], records)
+@pytest.mark.parametrize("files, events, changed_nothing", [
+    (["notes/app.py"], [("shown", "a"), UNCHANGED], True),
+    (["notes/app.py", "notes/store.py"], [("shown", "a"), UNCHANGED, ("rewrite reply", "changed: notes/store.py")], False),
+    (["notes/store.py"], [("shown", "a"), UNCHANGED], False),
+    (["notes/app.py"], [("shown", "a"), UNCHANGED, ("shown", "the loop")], False),
+], ids=["all unchanged", "a file changed", "shown other files", "the agent loop ran after"])
+def test_only_a_rewrite_that_sent_every_file_back_unchanged_is_not_repeated(files, events, changed_nothing) -> None:
+    assert bool(rewritten_fixes._the_last_rewrite_changed_nothing(DEFECT, files, _records(*events))) is changed_nothing
 
 
 def test_the_rewrite_hands_the_attempt_to_the_loop(tmp_path, monkeypatch) -> None:

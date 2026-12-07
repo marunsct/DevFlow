@@ -1,20 +1,9 @@
 """An action the run's own documents enumerate and the product never builds.
 
-`tests/brief_low.md` lists its features as "Add new tasks", "Mark tasks as
-complete/incomplete", "Delete tasks" and "Filter tasks by status", and states
-separately, under Acceptance Criteria, "Users can add, edit, delete tasks".
-Editing is in the second list and not the first.
-
-Two of three runs against that brief shipped no way to edit a task. One
-run's own `product_intake.md` had it right - "All four acceptance criteria
-delivered together: add/edit/delete, persistence, filtering, and responsive
-design" - and the product it then built has no edit control, no edit handler and
-no test naming one. Neither its security review nor its milestone review raised
-it. One run, from the same brief, built editing with a double-click handler
-and an Edit button, so this is what the workflow drops, not what it cannot do.
-
-The requirement is captured correctly and then lost between the intake and the
-code, which is precisely the gap no reviewer is looking at.
+Measured on two of three runs against one brief ("Users can add, edit, delete tasks"): the run's own intake had the
+requirement right, and the product it built had no edit control, no edit handler and no test naming one; neither its
+security review nor its milestone review raised it. The requirement is captured and then lost between the intake and
+the code.
 """
 
 from __future__ import annotations
@@ -22,8 +11,9 @@ from __future__ import annotations
 import pytest
 
 from app.analysis.integration_checks import (
+    _a_required_action_no_test_covers,
     _a_required_action_nothing_implements,
-    _actions_the_documents_require,
+    _severity_of,
     _source_files,
 )
 
@@ -60,8 +50,8 @@ def test_the_action_that_went_missing_is_named(project):
 
     assert len(problems) == 1, problems
     assert "`edit`" in problems[0]
-    # It must quote the line it read the requirement from.
-    assert "Users can add, edit, delete tasks" in problems[0]
+    assert "Users can add, edit, delete tasks" in problems[0], "it quotes the line it read the requirement from"
+    assert "Either build it or record why it was dropped" in problems[0]
 
 
 def test_a_product_that_implements_every_action_is_silent(project):
@@ -83,66 +73,28 @@ def test_a_synonym_counts_as_the_action(project):
     assert _problems(project) == []
 
 
-def test_a_test_naming_the_action_does_not_count(project):
-    """Corrected: a suite is not the product.
-
-    This asserted the opposite - "built or tested, either is evidence the
-    capability was not forgotten" - and that union was wrong. One run was
-    reported clean for `edit` on the strength of `app.test.mjs` mentioning it,
-    with no edit anywhere in `app.js`. Whether a suite covers the requirement
-    is `_a_required_action_no_test_covers`'s question, and it reads the suites;
-    this one reads the product.
-    """
-    (project / "app.js").write_text(
-        "function addTask(t) { return t; }\nfunction deleteTask(i) { return i; }\n"
-    )
-    (project / "app.test.mjs").write_text(
-        "import { test } from 'node:test';\ntest('edit a task', () => {});\n"
-    )
-
-    problems = _problems(project)
-
-    assert len(problems) == 1 and "`edit`" in problems[0]
-
-
-class TestItDoesNotInventRequirements:
-    """The narrowness, which is what makes this honest."""
-
-    def test_a_single_verb_in_prose_is_not_an_enumeration(self, tmp_path):
-        (tmp_path / "docs").mkdir()
-        (tmp_path / "docs" / "product_intake.md").write_text(
-            "# Intake\n## Acceptance criteria\n- Users can delete tasks\n"
-        )
-        (tmp_path / "app.js").write_text("const x = 1;\n")
-        (tmp_path / "index.html").write_text("<html></html>")
-        assert _problems(tmp_path) == []
-
-    def test_adjectives_are_not_actions(self, tmp_path):
-        """"simple, fast and lightweight" is not a feature list."""
-        (tmp_path / "docs").mkdir()
-        (tmp_path / "docs" / "product_intake.md").write_text(
-            "# Intake\n## Acceptance criteria\n"
-            "- The app must be simple, fast and lightweight\n"
+@pytest.mark.parametrize(
+    "documents",
+    [
+        {"product_intake.md": "# Intake\n## Acceptance criteria\n- Users can delete tasks\n"},
+        {
+            "product_intake.md": "# Intake\n## Acceptance criteria\n- The app must be simple, fast and lightweight\n"
             "- Responsive design for mobile and desktop\n"
-        )
-        (tmp_path / "app.js").write_text("const x = 1;\n")
-        (tmp_path / "index.html").write_text("<html></html>")
-        assert _actions_the_documents_require(tmp_path) == {}
-        assert _problems(tmp_path) == []
-
-    def test_a_line_that_is_not_a_criterion_is_ignored(self, tmp_path):
-        (tmp_path / "docs").mkdir()
-        (tmp_path / "docs" / "notes.md").write_text(
-            "We considered whether to add, edit, delete in one screen.\n"
-        )
-        (tmp_path / "app.js").write_text("const x = 1;\n")
-        (tmp_path / "index.html").write_text("<html></html>")
-        assert _problems(tmp_path) == []
-
-    def test_no_documents_require_nothing(self, tmp_path):
-        (tmp_path / "app.js").write_text("const x = 1;\n")
-        (tmp_path / "index.html").write_text("<html></html>")
-        assert _problems(tmp_path) == []
+        },
+        {"notes.md": "We considered whether to add, edit, delete in one screen.\n"},
+        {},
+    ],
+    ids=["a-single-verb", "adjectives", "not-a-criterion", "no-documents"],
+)
+def test_documents_that_enumerate_no_actions_require_nothing(tmp_path, documents):
+    """A single verb, adjectives ("simple, fast and lightweight"), prose outside a criterion and no documents at all
+    are not a feature list."""
+    (tmp_path / "docs").mkdir()
+    for name, text in documents.items():
+        (tmp_path / "docs" / name).write_text(text)
+    (tmp_path / "app.js").write_text("const x = 1;\n")
+    (tmp_path / "index.html").write_text("<html></html>")
+    assert _problems(tmp_path) == []
 
 
 class TestTheSynonymsAreEvidence:
@@ -235,43 +187,25 @@ class TestEvidenceIsBehaviourNotMarkup:
 
         assert any("`filter`" in p for p in problems), problems
 
-    def test_a_handler_in_a_script_is_the_feature(self, wants_filtering):
-        (wants_filtering / "index.html").write_text(
-            '<!doctype html><html><body><script src="ui.js"></script></body></html>'
-        )
-        (wants_filtering / "ui.js").write_text(
-            "function filterTasks(which) { return which; }\n"
-        )
-        assert _problems(wants_filtering) == []
-
-    def test_an_inline_module_still_counts_as_script(self, wants_filtering):
+    @pytest.mark.parametrize("files", [
+        {"index.html": '<!doctype html><html><body><script src="ui.js"></script></body></html>',
+         "ui.js": "function filterTasks(which) { return which; }\n"},
+        {"index.html": '<!doctype html><html><body>\n<script type="module">\n'
+                       "function filterTasks(which) { return which; }\n</script></body></html>\n"},
+    ], ids=["in-a-script", "in-an-inline-module"])
+    def test_a_handler_in_a_script_is_the_feature(self, wants_filtering, files):
         """One run kept its whole application inside the page."""
-        (wants_filtering / "index.html").write_text(
-            "<!doctype html><html><body>\n"
-            '<script type="module">\n'
-            "function filterTasks(which) { return which; }\n"
-            "</script></body></html>\n"
-        )
+        for name, text in files.items():
+            (wants_filtering / name).write_text(text)
         assert _problems(wants_filtering) == []
 
 
 class TestADescopeTheRunAuthorisedItself:
     """Recorded is better than forgotten, and still not the run's call.
 
-    One run captured "Users can successfully add, edit, and delete tasks
-    without errors" in its intake, then wrote into its technical specification
-
-        ADR-08 - Inline Editing: Deferred - not implemented in MVP
-
-    and its milestone reviewer cited that ADR to accept the milestone, calling
-    this check a false positive and suggesting the spec be reworded "to prevent
-    future cross-file check false positives regarding deferred features".
-
-    The ADR was real and the reasoning was reasonable. The authority was not:
-    the same workflow wrote the requirement and the deferral, so one cannot
-    overrule the other. This is the four-runs-running gap - runs 2, 3, 4 and 5
-    all shipped without editing - and the difference in run 5 is only that it
-    was argued rather than silent.
+    One run's intake required editing and its specification then wrote "ADR-08 - Inline Editing: Deferred - not
+    implemented in MVP"; its milestone reviewer cited the ADR to accept the milestone. The same workflow wrote the
+    requirement and the deferral, so one cannot overrule the other.
     """
 
     @pytest.fixture
@@ -295,12 +229,7 @@ class TestADescopeTheRunAuthorisedItself:
         assert "ADR-08" in problems[0], "the finding must quote the line it found"
         assert "carries no authority" in problems[0]
         assert "put the descope to the operator" in problems[0]
-
-    def test_without_a_deferral_the_plain_finding_stands(self, deferred):
-        problems = _problems(deferred)
-        assert len(problems) == 1
-        assert "also defer it" not in problems[0]
-        assert "Either build it or record why it was dropped" in problems[0]
+        assert _severity_of(problems[0]) == "BREAKS", "a recorded deferral still blocks"
 
     def test_a_deferral_of_something_else_is_not_this_one(self, deferred):
         """`add` and `delete` are built; only a deferral of `edit` counts."""
@@ -324,31 +253,13 @@ class TestADescopeTheRunAuthorisedItself:
         )
         assert _problems(project) == []
 
-    def test_it_still_blocks(self, deferred):
-        from app.analysis.integration_checks import _severity_of
-
-        (deferred / "docs" / "technical_specification.md").write_text(
-            "ADR-08 - Inline Editing: Deferred - not implemented in MVP\n"
-        )
-
-        assert all(_severity_of(p) == "BREAKS" for p in _problems(deferred))
-
 
 class TestARequirementSectionIsEnoughOnItsOwn:
     """A heading says these lines are requirements; the wording need not.
 
-    The per-line test was too narrow. One run's intake stated
-
-        ## Success measures
-        - All four CRUD operations (add, edit, delete, mark complete) work
-          without errors
-
-    which names no actor - no "users can", no "acceptance" - and so matched
-    nothing. That run shipped with no way to edit a task and this check said
-    nothing about it, which is the second time the same gap has gone unreported
-    for want of a phrase rather than for want of the requirement.
-
-    The document's own structure is the more reliable signal.
+    One run's intake stated, under "## Success measures", "All four CRUD operations (add, edit, delete, mark
+    complete) work without errors": no actor, so the per-line reading matched nothing, and the run shipped with no
+    way to edit unreported.
     """
 
     @pytest.fixture
@@ -384,6 +295,7 @@ class TestARequirementSectionIsEnoughOnItsOwn:
         problems = _problems(under_a_heading)
 
         assert len(problems) == 1 and "`edit`" in problems[0]
+        assert "All four CRUD operations" in problems[0], "the finding quotes the line it read"
 
     def test_the_section_ends_at_the_next_heading(self, under_a_heading):
         """A later section must not inherit the previous one's authority."""
@@ -399,79 +311,22 @@ class TestARequirementSectionIsEnoughOnItsOwn:
         )
         assert _problems(under_a_heading) == []
 
-    def test_the_measured_line_verbatim(self, under_a_heading):
-        """The exact text that went unreported."""
-        (under_a_heading / "docs" / "product_intake.md").write_text(
-            "# Product Intake\n\n## Success measures\n"
-            "- All four CRUD operations (add, edit, delete, mark complete) "
-            "work without errors\n"
-            "- Tasks persist correctly across page refreshes using local storage\n"
-        )
 
-        problems = _problems(under_a_heading)
+def test_a_test_naming_the_action_is_not_the_product_doing_it(project):
+    """One run was reported clean for `edit` because `app.test.mjs` named it while `app.js` had no edit anywhere.
+    Whether the product does it and whether a test covers it are separate checks on separate files."""
+    (project / "app.js").write_text("function addTask(t) { return t; }\nfunction deleteTask(id) { return id; }\n")
+    (project / "app.test.mjs").write_text("import { test } from 'node:test';\ntest('edits a task title', () => {});\n")
 
-        assert len(problems) == 1
-        assert "`edit`" in problems[0]
-        assert "All four CRUD operations" in problems[0]
+    files = _source_files(project)
+    built = _problems(project)
+    tested = _a_required_action_no_test_covers(files, project)
 
-
-class TestASuiteIsNotTheProduct:
-    """A test naming a feature is not the product having one.
-
-    One run was reported clean for `edit` because `app.test.mjs` mentions
-    it, while `app.js` has no edit anywhere. This check asks whether the product
-    does it; `_a_required_action_no_test_covers` asks whether anything would
-    notice if it stopped. They read different files on purpose, and neither may
-    borrow the other's evidence.
-
-    The same mistake in a different check gave one run's dead filter
-    buttons an alibi from the Playwright spec that located them.
-    """
-
-    @pytest.fixture
-    def tested_but_unbuilt(self, project):
-        (project / "app.js").write_text(
-            "function addTask(t) { return t; }\n"
-            "function deleteTask(id) { return id; }\n"
-        )
-        (project / "app.test.mjs").write_text(
-            "import { test } from 'node:test';\n"
-            "test('edits a task title', () => {});\n"
-        )
-        return project
-
-    def test_a_suite_does_not_satisfy_the_built_check(self, tested_but_unbuilt):
-        problems = _problems(tested_but_unbuilt)
-        assert len(problems) == 1 and "`edit`" in problems[0]
-
-    def test_the_two_checks_disagree_as_they_should(self, tested_but_unbuilt):
-        """Not built, and yet covered - both true, and both worth saying."""
-        from app.analysis.integration_checks import (
-            _a_required_action_no_test_covers,
-            _source_files,
-        )
-
-        files = _source_files(tested_but_unbuilt)
-        built = _problems(tested_but_unbuilt)
-        tested = _a_required_action_no_test_covers(files, tested_but_unbuilt)
-
-        assert len(built) == 1 and "`edit`" in built[0], "the product does not do it"
-        # `edit` is covered; `add` and `delete` are not named by this suite, so
-        # the other check reports those instead - which is the point: the two
-        # answer different questions about different files.
-        assert not any("`edit`" in p for p in tested), "a test does name edit"
-
-    def test_an_inline_script_in_the_page_still_counts_as_product(self, project):
-        """One run kept its whole application inside the page."""
-        (project / "app.js").write_text("function addTask(t) { return t; }\n")
-        (project / "index.html").write_text(
-            "<!doctype html><html><body>\n"
-            '<script type="module">\n'
-            "function editTask(id) { return id; }\n"
-            "function deleteTask(id) { return id; }\n"
-            "</script></body></html>\n"
-        )
-        assert _problems(project) == []
+    assert len(built) == 1 and "`edit`" in built[0], "the product does not do it"
+    # `edit` is covered; `add` and `delete` are not named by this suite, so
+    # the other check reports those instead - which is the point: the two
+    # answer different questions about different files.
+    assert not any("`edit`" in p for p in tested), "a test does name edit"
 
 
 def test_an_action_built_in_a_server_language_is_built(tmp_path):

@@ -49,44 +49,21 @@ def test_the_stored_forms_are_all_refused(tmp_path, directory, command):
     assert f"Drop the leading '{directory}/'" in str(refusal.value)
 
 
-@pytest.mark.parametrize(
-    "command",
-    [
-        "node --test app.test.mjs",
-        "node --test",
-        "node --test tests/app.test.mjs",
-        "node --test ./app.test.mjs",
-    ],
-)
-def test_a_path_relative_to_the_right_place_is_written(tmp_path, command):
-    _write(tmp_path, "todo-app", {"test": command})
-
-
-def test_a_filename_that_merely_starts_with_the_directory_name(tmp_path):
-    """A project called `app` must not collide with `app.test.mjs`; the name
-    is matched as a whole path segment, so only `app/` counts."""
-    _write(tmp_path, "app", {"test": "node --test app.test.mjs"})
+@pytest.mark.parametrize("directory, scripts", [
+    ("todo-app", {"test": "node --test app.test.mjs"}),
+    ("todo-app", {"test": "node --test"}),
+    ("todo-app", {"test": "node --test tests/app.test.mjs"}),
+    ("todo-app", {"test": "node --test ./app.test.mjs"}),
+    # A project called `app` must not collide with `app.test.mjs`: only the whole segment `app/` counts.
+    ("app", {"test": "node --test app.test.mjs"}),
+    ("todo-app", {}),
+    ("todo-app", {"test": ["node", "--test"]}),
+])
+def test_a_path_relative_to_the_right_place_is_written(tmp_path, directory, scripts):
+    assert _write(tmp_path, directory, scripts)["status"] == "written"
 
 
 def test_any_script_is_checked_not_only_test(tmp_path):
     with pytest.raises(RepositoryToolError) as refusal:
-        _write(
-            tmp_path,
-            "todo-app",
-            {"test": "node --test", "build": "cp todo-app/app.js dist/"},
-        )
+        _write(tmp_path, "todo-app", {"test": "node --test", "build": "cp todo-app/app.js dist/"})
     assert "`build` script" in str(refusal.value)
-
-
-def test_a_manifest_with_no_scripts_is_written(tmp_path):
-    _write(tmp_path, "todo-app", {})
-
-
-def test_a_non_string_script_does_not_break_the_check(tmp_path):
-    project = tmp_path / "todo-app"
-    project.mkdir()
-    write_approved_artifact(
-        tmp_path,
-        "todo-app/package.json",
-        json.dumps({"name": "x", "scripts": {"test": ["node", "--test"]}}),
-    )

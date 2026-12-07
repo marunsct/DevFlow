@@ -67,15 +67,9 @@ def _changed_a_run(calls: str) -> bool:
     return "/pause" in calls or "-X POST http://stand-in.invalid/api/runs/run-here/rewind" in calls
 
 
-@pytest.mark.parametrize("flag", ["--help", "-h"])
-def test_help_lists_the_points_and_pauses_nothing(rewind, flag):
+@pytest.mark.parametrize("flag", ["--help", "-h", "--list"])
+def test_help_and_list_list_the_points_and_pause_nothing(rewind, flag):
     done, calls = rewind(flag)
-    assert done.returncode == 0 and "usage:" in done.stdout and "technical_lead" in done.stdout
-    assert not _changed_a_run(calls)
-
-
-def test_list_lists_the_points_and_pauses_nothing(rewind):
-    done, calls = rewind("--list")
     assert done.returncode == 0 and "technical_lead" in done.stdout
     assert not _changed_a_run(calls)
 

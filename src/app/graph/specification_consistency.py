@@ -11,7 +11,9 @@ The values sections repeat are compared mechanically (`disagreements`):
 - each source file named with its folder, against the file plan, and a file the plan names with another extension;
 - the file a start command runs, across the sections that say how the product starts;
 - each limit - a number of characters, items, bytes, requests - given for one subject;
-- each advice item's decision: decided twice differently, or declined and then cited by another section.
+- each advice item's decision: decided twice differently, or declined and then cited by another section;
+- each line against the harness's rule on required values: one that accepts a required value of only whitespace
+  (`harness_rule_disagreements`, also the only check a revision gets).
 
 Statements that contradict each other in different words, which no comparison of values finds, are named by one
 call first (`specification_meaning`, a draft long enough that its reviewer would not read it whole).
@@ -395,6 +397,171 @@ def _distinctive_names(text: str) -> set[str]:
     return {name for name in names if len(name) >= 6}
 
 
+# --- the harness's rule on required values ---------------------------------------------------------------------------
+#
+# A value the product requires is refused when it is empty or only whitespace once trimmed, exactly as when it is
+# missing (the architect's `error_catalogue` description; the release probes it). Measured: on four runs of one family
+# and a run of another, the first draft said the opposite - "POST /notes with a whitespace-only title answers 201 and
+# the note is stored with the title verbatim (no trimming)" - the review accepted it, the acceptance author locked it
+# and the unit tests copied it; the release probe then found the product wrong and every fix contradicted the suite.
+# Matched with care, never by field or stack name: a line is raised only when one of its statements names a field
+# of only whitespace, says it is accepted or kept, says no refusal of it, and the specification does not mark that
+# field optional. When unsure, nothing is raised: a false match would rewrite a sound line.
+
+#: The rule, in the words the architect is given; the settle call is shown it.
+HARNESS_RULE = ("a value the product requires is refused when it is empty or only whitespace once trimmed, exactly "
+                "as when it is missing, with the same status and message as the missing or empty case")
+
+_OF_ONLY = (r"(?:only|solely|entirely|just|nothing but|all)\s+(?:of\s+)?"
+            r"(?:whitespace|white space|spaces|blanks|space characters)")
+#: The field named after the words: "a whitespace-only title", "a blank title", "space-only titles".
+_BLANK_BEFORE_FIELD = re.compile(
+    r"(?<![\w-])(?:(?:whitespace|white[- ]space|space|spaces|blank)[- ]only|(?<!non-)(?<!non )(?<!not )blank|"
+    + _OF_ONLY + r")\s+((?:[\w'\"`]+(?:\s+|$)){0,3})", re.I)
+#: The field named before the words: "a title that is blank", "a title consisting only of whitespace".
+_FIELD_IS_BLANK = re.compile(
+    r"([A-Za-z_]\w*)['\"`]?\s+(?:(?:that|which)\s+(?:is|are)|is|are)\s+(?:left\s+)?(?:" + _OF_ONLY
+    + r"|(?:whitespace|white[- ]space|space|blank)[- ]only\b|blank\b)", re.I)
+_FIELD_OF_ONLY_BLANKS = re.compile(
+    r"([A-Za-z_]\w*)['\"`]?\s+(?:consisting|made(?:\s+up)?|containing|composed|of|with|having)\s+(?:of\s+)?"
+    + _OF_ONLY, re.I)
+_FIELD_OF_SPACES = re.compile(r"['\"`]?([A-Za-z_]\w*)['\"`]?\s*(?:of|=|:|as)\s*['\"`] +['\"`]")
+#: Words that come between the blank words and the field, and words that are no field of a record.
+_BETWEEN = frozenset("or and nor a an the empty null missing blank whitespace only string strings value values text "
+                     "for as in of".split())
+_NOT_A_FIELD = frozenset("""
+input inputs text texts string strings line lines content contents document documents query queries search searches
+term terms filter filters argument arguments arg args parameter parameters param params stdin stdout output outputs
+file files word words row rows cell cells column columns separator separators delimiter delimiters prefix suffix
+padding value values character characters char chars token tokens field fields entry entries password passwords
+secret secrets space spaces page pages screen area areas element elements key keys header headers part parts
+is are was were be been being gets get answers answer returns return gives give yields yield that which who it they
+""".split())
+_ACCEPTS = re.compile(
+    r"\baccept(?:s|ed|ing|able)?\b|\ballow(?:s|ed)?\b|\bpermit(?:s|ted)?\b|\bstor(?:e|es|ed|ing)\b|\bsav(?:e|es|ed)\b"
+    r"|\bpersist(?:s|ed)?\b|\bkept\b|\bkeeps?\b|\bverbatim\b|\bas[- ]is\b|\bunchanged\b"
+    r"|\bas (?:given|sent|provided|submitted|received|written)\b|\bnot (?:trimmed|stripped)\b"
+    r"|\b(?:no|without) (?:trimming|stripping)\b|\buntrimmed\b|\b(?:is|are) valid\b|\bsucceed(?:s|ed)?\b", re.I)
+_REFUSES = re.compile(
+    r"refus\w*|reject\w*|\bden(?:y|ies|ied)\b|invalid|disallow\w*|forbid\w*"
+    r"|\bnot\s+(?:be\s+|been\s+|get\s+)?(?:accept|allow|permit|stor|sav|creat|kept|keep|persist|valid)\w*"
+    r"|\bnever\b|\bnothing\b(?!\s+but)|\bno\s+\w+\s+(?:is|are)\s+(?:stored|saved|created|written|persisted)"
+    r"|\bcannot\b|\bcan't\b|\bmust\b|\berror\w*\b|\bfail\w*\b|\bvalidat\w*|\bbad request\b"
+    r"|\bunprocessable\b|\btreated as (?:missing|absent)\b|(?<![\w.])4\d\d(?![\w])", re.I)
+_OPTIONAL = (r"(?:optional|may be (?:empty|blank|omitted|absent|left (?:empty|blank|out))"
+             r"|can be (?:empty|blank|omitted)|not required|need not be given|allowed to be (?:empty|blank)"
+             r"|defaults? to (?:an? )?(?:empty|blank))")
+_SAYS_OPTIONAL = re.compile(_OPTIONAL, re.I)
+#: A road not taken: "Alternatives considered: accept whitespace-only titles".
+_NOT_DECIDED = re.compile(r"\balternatives?\b|\boptions?\s+considered\b", re.I)
+#: The statements of a line: its sentences, and the parts a semicolon divides.
+_STATEMENT_END = re.compile(r"(?<=[A-Za-z0-9)\]'\"`.])[.!?]+\s+|;\s*|\n")
+
+
+def _a_field(word: str) -> str:
+    """`word` as a field's name (singular, lower case), or "" when it names no field of a record."""
+    word = word.strip("'\"`").lower()
+    if not re.fullmatch(r"[a-z_][a-z0-9_]{2,}", word) or word in _NOT_A_FIELD or word in _BETWEEN:
+        return ""
+    singular = word[:-1] if word.endswith("s") and not word.endswith("ss") and len(word) > 3 else word
+    return "" if singular in _NOT_A_FIELD else singular
+
+
+def _blank_fields(statement: str) -> list[str]:
+    """The fields a statement gives a value of only whitespace."""
+    found = []
+    for match in _BLANK_BEFORE_FIELD.finditer(statement):
+        for word in match.group(1).split():
+            plain = word.strip("'\"`").lower()
+            if plain in _BETWEEN:
+                continue
+            found.append(_a_field(word))
+            break
+    for pattern in (_FIELD_IS_BLANK, _FIELD_OF_ONLY_BLANKS, _FIELD_OF_SPACES):
+        found.extend(_a_field(match.group(1)) for match in pattern.finditer(statement))
+    return [name for name in dict.fromkeys(found) if name]
+
+
+def optional_fields(lines: Any) -> frozenset[str]:
+    """The fields some line marks optional or allowed empty: "body: string (optional)", "an optional note"."""
+    found: set[str] = set()
+    for line in lines:
+        for statement in _STATEMENT_END.split(str(line)):
+            for match in re.finditer(r"([A-Za-z_]\w*)['\"`]?[^,;.{}]{0,40}?\b" + _OPTIONAL, statement, re.I):
+                found.add(_a_field(match.group(1)))
+            for match in re.finditer(r"\boptional\s+(?:\w+\s+){0,2}?([A-Za-z_]\w*)", statement, re.I):
+                found.add(_a_field(match.group(1)))
+    return frozenset(name for name in found if name)
+
+
+def accepts_a_blank_required_value(line: str, optional: frozenset[str] = frozenset()) -> str:
+    """The field `line` says is accepted or kept when it is only whitespace, against the harness's rule; "" when it
+    says no such thing, says the value is refused, or is about a field marked optional (here or in `optional`)."""
+    blamed = ""
+    optional = optional | optional_fields([line])
+    for statement in _STATEMENT_END.split(str(line or "")):
+        fields = _blank_fields(statement)
+        if not fields:
+            continue
+        if _REFUSES.search(statement) or any(code.startswith("4") for code in _codes(statement)):
+            return ""  # a line that refuses the blank value anywhere is taken to mean it
+        if blamed or _SAYS_OPTIONAL.search(statement) or _NOT_DECIDED.search(statement):
+            continue
+        required = [name for name in fields if name not in optional]
+        if required and (_ACCEPTS.search(statement) or any(code.startswith("2") for code in _codes(statement))):
+            blamed = required[0]
+    return blamed
+
+
+#: Fields of a decision record that state what was decided; its title, context and alternatives (the roads not
+#: taken: "Accept whitespace-only titles") are not.
+_DECIDED = ("decision", "rationale", "trade_offs", "consequences")
+
+
+def _record_lines(specification: Any) -> list[tuple[str, str]]:
+    """The decided lines of each decision record, as ("decisions", line)."""
+    try:
+        records = (specification.model_dump(mode="json") if hasattr(specification, "model_dump")
+                   else dict(specification or {})).get("decisions") or []
+    except Exception:  # noqa: BLE001 - no records to read
+        return []
+    found = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        for name in _DECIDED:
+            value = record.get(name)
+            items = value if isinstance(value, list) else str(value or "").splitlines()
+            found.extend(("decisions", _normal(item)) for item in items if isinstance(item, str) and item.strip())
+    return found
+
+
+def _harness_rule_disagreements(sections: dict[str, list[str]], records: list[tuple[str, str]]) -> list[Disagreement]:
+    statements = [*((name, line) for name, lines in sections.items() for line in lines), *records]
+    optional = optional_fields(line for _, line in statements)
+    found: dict[str, Disagreement] = {}
+    for name, line in statements:
+        field_name = accepts_a_blank_required_value(line, optional)
+        if not field_name:
+            continue
+        entry = found.setdefault(field_name, Disagreement(
+            "harness rule", field_name,
+            f"the harness's rule is that {HARNESS_RULE}; the line below accepts or keeps a {field_name} of only "
+            f"whitespace, and the specification does not mark the {field_name} optional - rewrite it so that value "
+            f"is refused, exactly as a missing or empty {field_name} is, and nothing is stored"))
+        entry.lines.append((name, line))
+    return list(found.values())
+
+
+def harness_rule_disagreements(specification: Any) -> list[Disagreement]:
+    """Only the lines that break the harness's rule on required values. Never raises."""
+    try:
+        return _harness_rule_disagreements(_sections(specification), _record_lines(specification))
+    except Exception:  # noqa: BLE001 - nothing found is the draft as it was
+        logger.warning("%s: the harness's rule could not be checked", SAID, exc_info=True)
+        return []
+
+
 # --- the pass --------------------------------------------------------------------------------------------------------
 
 def disagreements(
@@ -407,6 +574,8 @@ def disagreements(
     try:
         sections = _sections(specification)
         found = [
+            # The harness's rule first: it is never one of those cut at `MOST_DISAGREEMENTS`.
+            *_harness_rule_disagreements(sections, _record_lines(specification)),
             *_route_disagreements(sections), *_file_disagreements(sections, kept or (lambda path: False)),
             *_start_disagreements(sections),
             *_limit_disagreements(sections), *_advice_disagreements(sections, advice),
@@ -431,6 +600,10 @@ def settle_request(found: list[Disagreement], context: str = "") -> str:
         "specification means - the brief and the API contracts first - and rewrite only the lines that must change "
         "to agree with it. A line that is already right is left out of your reply. An advice item that was "
         "declined is not specified anywhere else; one that is needed is recorded as adopted instead.",
+        ("A disagreement of kind \"harness rule\" is decided by that rule, not by the brief or by the other lines: "
+         "rewrite each line it names so the value of only whitespace is refused with the same status and message as "
+         "a missing or empty value, and nothing is stored or changed."
+         if any(entry.kind == "harness rule" for entry in found) else ""),
         (context or "").strip()[:20_000],
         "--- The lines that disagree ---\n" + "\n".join(listed),
         'Reply with one JSON object and nothing else: {"lines": [{"section": "<section name>", "old": "<the line '
@@ -451,19 +624,26 @@ def _normal(text: str) -> str:
 
 def settled(
     specification: Any, model: Any, context: str = "", advice: dict[str, list[str]] | None = None,
-    kept: Callable[[str], bool] | None = None,
+    kept: Callable[[str], bool] | None = None, only_the_harness_rule: bool = False,
 ) -> Any:
     """`specification` with the lines that disagree rewritten by one call, every other line as it was.
 
     `model` may be a function that builds it, called only when something disagrees. Unchanged when nothing
-    disagrees, there is no model, or the call fails or answers nothing usable. Never raises.
+    disagrees, there is no model, or the call fails or answers nothing usable. With `only_the_harness_rule` (a
+    revision, whose sections the review has already compared) only the lines breaking the harness's rule on required
+    values are settled. A rewrite that still breaks that rule is not taken: the line is left for the review. Never
+    raises.
     """
-    found = disagreements(specification, advice, kept)
+    if only_the_harness_rule:
+        found = harness_rule_disagreements(specification)
+    else:
+        found = disagreements(specification, advice, kept)
     if not hasattr(specification, "model_dump"):
         return specification
     from app.graph.specification_meaning import FEWEST_CHARACTERS, contradictions, statements
 
-    long_enough = sum(len(line) for _, line in statements(specification)) >= FEWEST_CHARACTERS
+    long_enough = not only_the_harness_rule and (
+        sum(len(line) for _, line in statements(specification)) >= FEWEST_CHARACTERS)
     if not found and not long_enough:
         return specification
     if callable(model) and not hasattr(model, "invoke"):
@@ -471,7 +651,8 @@ def settled(
     if model is None:
         return specification
     # Statements that disagree in different words, which no value comparison finds (PA.7, the rest).
-    found = [*found, *contradictions(specification, model, context, known=found)]
+    if long_enough:
+        found = [*found, *contradictions(specification, model, context, known=found)]
     if not found:
         return specification
     shown = {(section, _normal(line)) for entry in found for section, line in entry.lines}
@@ -492,20 +673,20 @@ def settled(
         logger.info("%s: the disagreements could not be settled: %s", SAID, str(error)[:200])
         return specification
     data = specification.model_dump()
+    optional = optional_fields([*(line for lines in _sections(specification).values() for line in lines),
+                                *(line for _, line in _record_lines(specification))])
     changed = 0
     for item in rewrites:
         section, old, new = str(item.get("section") or ""), _normal(item.get("old")), _normal(item.get("new"))
         if (section, old) not in shown or not new or new == old:
             continue
-        value = data.get(section)
-        if isinstance(value, list):
-            for index, line in enumerate(value):
-                if isinstance(line, str) and _normal(line) == old:
-                    value[index] = new
-                    changed += 1
-        elif isinstance(value, str) and old in _normal(value):
-            data[section] = "\n".join(new if _normal(line) == old else line for line in value.splitlines())
-            changed += 1
+        if accepts_a_blank_required_value(new, optional):
+            # Checked once, never asked again: the line stays as it was, for the review to see.
+            logger.info("%s: a rewrite still accepts a required value of only whitespace, not taken: %s", SAID,
+                        new[:200])
+            continue
+        data[section], count = _with_the_line_rewritten(data.get(section), old, new)
+        changed += count
     if not changed:
         logger.info("%s: the call rewrote no line that disagreed", SAID)
         return specification
@@ -515,7 +696,38 @@ def settled(
         logger.info("%s: the settled lines could not be joined: %s", SAID, str(error)[:200])
         return specification
     logger.info("%s: %d line(s) rewritten to agree", SAID, changed)
+    left = harness_rule_disagreements(joined)
+    if left:
+        logger.info("%s: %d line(s) still accept a required value of only whitespace, left for the review: %s", SAID,
+                    sum(len(entry.lines) for entry in left), "; ".join(entry.subject for entry in left))
     return joined
 
 
-__all__ = ["Disagreement", "SAID", "disagreements", "settle_request", "settled"]
+def _with_the_line_rewritten(value: Any, old: str, new: str) -> tuple[Any, int]:
+    """`value` - a section's text or list, or a decision record - with each line that reads `old` (spacing aside)
+    reading `new`, and how many were."""
+    if isinstance(value, str):
+        if old not in _normal(value):
+            return value, 0
+        if _normal(value) == old:
+            return new, 1
+        lines = value.splitlines()
+        rewritten = [new if _normal(line) == old else line for line in lines]
+        return "\n".join(rewritten), sum(1 for one, other in zip(lines, rewritten) if one != other) or 0
+    if isinstance(value, list):
+        total = 0
+        for index, item in enumerate(value):
+            value[index], count = _with_the_line_rewritten(item, old, new)
+            total += count
+        return value, total
+    if isinstance(value, dict):
+        total = 0
+        for key in list(value):
+            value[key], count = _with_the_line_rewritten(value[key], old, new)
+            total += count
+        return value, total
+    return value, 0
+
+
+__all__ = ["HARNESS_RULE", "Disagreement", "SAID", "accepts_a_blank_required_value", "disagreements",
+           "harness_rule_disagreements", "optional_fields", "settle_request", "settled"]

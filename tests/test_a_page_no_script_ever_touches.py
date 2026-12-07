@@ -64,66 +64,37 @@ def build(tmp_path: Path):
     return make
 
 
-def test_a_page_nothing_operates_is_reported(build):
+def test_a_page_nothing_operates_is_reported_as_breaking_whatever_the_suite_says(build):
+    """One run's suite was 9/9 green over this exact product; a reviewer must not wave it through as untidy."""
     files, root = build({"index.html": PAGE, "app.js": PURE})
 
     problems = unwired(files, root)
 
-    assert len(problems) == 1
-    assert "add-btn" in problems[0]
+    assert len(problems) == 1 and "add-btn" in problems[0]
+    assert _severity_of(problems[0]) == "BREAKS"
+    assert "tests import the functions directly" in problems[0]
 
 
-def test_it_blocks_rather_than_reading_as_untidy(build):
-    """The product does not work; a reviewer must not wave it through."""
-    files, root = build({"index.html": PAGE, "app.js": PURE})
-
-    assert _severity_of(unwired(files, root)[0]) == "BREAKS"
-
-
-def test_it_says_a_passing_suite_is_not_evidence(build):
-    """One run's suite was 9/9 green over this exact product."""
-    files, root = build({"index.html": PAGE, "app.js": PURE})
-
-    assert "tests import the functions directly" in unwired(files, root)[0]
-
-
-def test_a_wired_page_is_left_alone(build):
-    files, root = build({"index.html": PAGE, "app.js": WIRED})
-
-    assert unwired(files, root) == []
-
-
-def test_an_inline_script_counts_as_wiring(build):
-    page = PAGE.replace(
-        '<script type="module" src="app.js"></script>',
-        "<script>document.getElementById('add-btn').onclick = () => {};</script>",
-    )
-    files, root = build({"index.html": page, "app.js": PURE})
-
-    assert unwired(files, root) == []
-
-
-def test_a_script_wiring_by_class_is_left_alone(build):
-    """Not every page is addressed by id, and this must not force that style."""
-    by_class = PURE + "\ndocument.querySelector('.add').addEventListener('click', () => {});\n"
-    files, root = build({"index.html": PAGE, "app.js": by_class})
-
-    assert unwired(files, root) == []
-
-
-def test_a_page_with_no_controls_is_not_a_user_interface(build):
-    content_only = "<!DOCTYPE html><html><body><h1>About</h1><p>Text.</p></body></html>"
-    files, root = build({"index.html": content_only, "app.js": PURE})
-
-    assert unwired(files, root) == []
-
-
-def test_a_single_control_is_below_the_floor(build):
-    """One control is a fragment or a placeholder, not an interface."""
-    one = '<!DOCTYPE html><html><body><button id="go">Go</button></body></html>'
-    files, root = build({"index.html": one, "app.js": PURE})
-
-    assert unwired(files, root) == []
+@pytest.mark.parametrize("files", [
+    pytest.param({"index.html": PAGE, "app.js": WIRED}, id="wired-page"),
+    pytest.param({"index.html": PAGE.replace('<script type="module" src="app.js"></script>',
+                                             "<script>document.getElementById('add-btn').onclick = () => {};</script>"),
+                  "app.js": PURE}, id="inline-script"),
+    # Not every page is addressed by id, and this must not force that style.
+    pytest.param({"index.html": PAGE,
+                  "app.js": PURE + "\ndocument.querySelector('.add').addEventListener('click', () => {});\n"},
+                 id="wired-by-class"),
+    pytest.param({"index.html": "<!DOCTYPE html><html><body><h1>About</h1><p>Text.</p></body></html>", "app.js": PURE},
+                 id="no-controls"),
+    # One control is a fragment or a placeholder, not an interface.
+    pytest.param({"index.html": '<!DOCTYPE html><html><body><button id="go">Go</button></body></html>', "app.js": PURE},
+                 id="single-control"),
+    pytest.param({"index.html": PAGE,
+                  "app.js": "import ReactDOM from 'react-dom/client';\nReactDOM.createRoot(x).render(y);\n"},
+                 id="framework-mount"),
+])
+def test_a_page_its_script_operates_or_with_no_interface_is_left_alone(build, files):
+    assert unwired(*build(files)) == []
 
 
 def test_a_test_file_does_not_count_as_wiring_the_page(build):
@@ -134,10 +105,3 @@ def test_a_test_file_does_not_count_as_wiring_the_page(build):
     })
 
     assert len(unwired(files, root)) == 1
-
-
-def test_a_framework_mount_counts_as_touching_the_page(build):
-    react = "import ReactDOM from 'react-dom/client';\nReactDOM.createRoot(x).render(y);\n"
-    files, root = build({"index.html": PAGE, "app.js": react})
-
-    assert unwired(files, root) == []

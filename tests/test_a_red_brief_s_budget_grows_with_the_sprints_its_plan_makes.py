@@ -1,23 +1,18 @@
 """A red brief's whole-run budget scales with the sprints its plan makes (owner 2026-12-07); the measured bands stay."""
+import pytest
+
 from app.graph import run_fit
 
 
-def _red_measures(sprints: int) -> dict:
-    return {"criteria": 17, "sprints": sprints}
-
-
-def test_a_plan_of_six_sprints_has_more_minutes_than_the_band_floor():
-    fit = run_fit.fit_of(_red_measures(6))
+@pytest.mark.parametrize("criteria, sprints, minutes", [
+    pytest.param(17, 6, 720, id="six-sprints-has-more-than-the-band-floor"),
+    pytest.param(17, 4, 480, id="four-sprints-keeps-the-band-budget"),
+    pytest.param(40, 2, 480, id="never-below-the-band-for-a-short-plan"),
+])
+def test_a_red_plan_s_budget_follows_its_sprints(criteria, sprints, minutes):
+    fit = run_fit.fit_of({"criteria": criteria, "sprints": sprints})
     assert fit["verdict"] == run_fit.RED
-    assert fit["budget_minutes"] == 720
-
-
-def test_a_plan_of_four_sprints_keeps_the_band_budget():
-    assert run_fit.fit_of(_red_measures(4))["budget_minutes"] == 480
-
-
-def test_the_budget_never_falls_below_the_band_for_a_short_plan():
-    assert run_fit.fit_of({"criteria": 40, "sprints": 2})["budget_minutes"] == 480
+    assert fit["budget_minutes"] == minutes
 
 
 def test_green_and_amber_budgets_do_not_scale():

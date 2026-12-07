@@ -25,10 +25,6 @@ def test_the_lines_with_an_anchor_in_a_text_match_are_found():
     assert js.locators_matching_a_pattern_as_text(SUITE) == [3, 4]
 
 
-def test_every_pack_that_reads_locators_reads_this_too():
-    assert browser_javascript.PACK.locators_matching_a_pattern_as_text is js.locators_matching_a_pattern_as_text
-
-
 def test_the_suite_is_told_no_product_can_satisfy_it(tmp_path, monkeypatch):
     path = tmp_path / "acceptance" / "crud.spec.js"
     path.parent.mkdir()

@@ -87,33 +87,34 @@ def _model(server):
     )
 
 
-def _salvaged_with(tag_tokens):
+def _salvaged_with(tag_tokens, server_type=None):
+    """What the salvage request(s) sent, the reply salvaged."""
     reply_salvage.keep("local-model", reply_salvage.Support(shape="reasoning_field", tools=True, continuation=True,
                                                             model="local-model"))
     if tag_tokens is not None:
         merge_into_fitness("local-model", {capabilities.FOUND_KEY: {"think_tag_tokens": {
             "value": tag_tokens, "source": "server", "note": ""}}})
-    server = _Server([_completion("Changed the status code to 201.")])
+    server = (server_type or _Server)([_completion("Changed the status code to 201.")])
     reply_salvage.remember_reasoning("The status code should be 201; the route answers 200.")
     cut = ChatResult(generations=[ChatGeneration(message=AIMessage(content=""), generation_info={"finish_reason": "length"})])
     result = reply_salvage.salvaged(_model(server), [HumanMessage(content="Fix the defect.")], cut)
     assert result.generations[0].message.content == "Changed the status code to 201."
-    return server.sent[0]
+    return server.sent
 
 
 def test_a_one_token_tag_is_banned_and_stopped_at():
-    sent = _salvaged_with("<think> = 151667")
+    sent = _salvaged_with("<think> = 151667")[0]
     assert sent["logit_bias"] == {"151667": -100}
     assert sent["stop"] == ["<think>"]
 
 
 def test_a_tag_of_several_tokens_is_only_stopped_at():
-    sent = _salvaged_with("<think> = 27 26865 29")
+    sent = _salvaged_with("<think> = 27 26865 29")[0]
     assert "logit_bias" not in sent and sent["stop"] == ["<think>"]
 
 
 def test_an_unknown_tag_leaves_the_request_as_it_was():
-    sent = _salvaged_with(None)
+    sent = _salvaged_with(None)[0]
     assert "logit_bias" not in sent and "stop" not in sent
 
 
@@ -128,16 +129,7 @@ class _RefusesTheBan(_Server):
 
 
 def test_a_server_that_refuses_the_ban_is_asked_again_without_it_and_the_reply_is_still_salvaged():
-    reply_salvage.keep("local-model", reply_salvage.Support(shape="reasoning_field", tools=True, continuation=True,
-                                                            model="local-model"))
-    merge_into_fitness("local-model", {capabilities.FOUND_KEY: {"think_tag_tokens": {
-        "value": "<think> = 151667", "source": "server", "note": ""}}})
-    server = _RefusesTheBan([_completion("Changed the status code to 201.")])
-    reply_salvage.remember_reasoning("The status code should be 201; the route answers 200.")
-    cut = ChatResult(generations=[ChatGeneration(message=AIMessage(content=""), generation_info={"finish_reason": "length"})])
+    sent = _salvaged_with("<think> = 151667", _RefusesTheBan)
 
-    result = reply_salvage.salvaged(_model(server), [HumanMessage(content="Fix the defect.")], cut)
-
-    assert result.generations[0].message.content == "Changed the status code to 201."
-    assert "logit_bias" in server.sent[0] and "logit_bias" not in server.sent[1]
-    assert server.sent[1]["stop"] == ["<think>"]
+    assert "logit_bias" in sent[0] and "logit_bias" not in sent[1]
+    assert sent[1]["stop"] == ["<think>"]

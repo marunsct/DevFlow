@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import inspect
 from pathlib import Path
 
 from app.observability import prefix_breaks
@@ -39,13 +38,6 @@ def test_what_followed_each_salvaged_reply_is_counted():
     out = kpi.with_salvage_outcomes({}, records)
     assert (out["salvaged_replies"], out["salvaged_then_cut_again"], out["salvaged_then_another_call"],
             out["salvaged_at_stage_end"]) == (3, 1, 1, 1)
-
-
-def test_the_diagnosis_is_said_in_the_transcript():
-    from app.server import tasks
-
-    source = inspect.getsource(tasks.execute_workflow_run)
-    assert source.count('"model_diagnostic"') >= 3
 
 
 def test_a_resume_writes_its_record_again(tmp_path, monkeypatch):

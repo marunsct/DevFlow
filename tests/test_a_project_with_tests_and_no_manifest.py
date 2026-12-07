@@ -37,13 +37,6 @@ def test_tests_with_no_manifest_anywhere_are_reported(tmp_path):
     assert found
     assert "app.test.mjs" in found[0]
     assert "ENOENT" in found[0]
-
-
-def test_it_says_what_to_do(tmp_path):
-    project = tmp_path / "todo-app"
-    project.mkdir()
-    (project / "app.test.mjs").write_text(A_SUITE)
-    found = [f for f in _findings(tmp_path) if "no `package.json` at all" in f]
     assert "Add a `package.json` whose `test` script runs them" in found[0]
 
 

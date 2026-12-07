@@ -106,6 +106,16 @@ def _script(agents: ScriptedAgents, plan: MilestonePlanOutput) -> None:
     agents.script("security_reviewer", [responds_with(_security_review())])
 
 
+def _two_workers(agents: ScriptedAgents, database_pauses: bool) -> None:
+    """A backend worker and a database worker on files of their own; the backend pauses at its write, and the
+    database at its own when `database_pauses`."""
+    _script(agents, _plan(("backend", "Create api.py."), ("database", "Create schema.sql.")))
+    agents.script("specialist_backend", [pause_for_approval("api.py", "Backend write"), responds_with(_specialist())])
+    agents.script("specialist_database", [
+        *([pause_for_approval("schema.sql", "Schema write")] if database_pauses else []), responds_with(_specialist())])
+    agents.script("specialist_testing", [responds_with(_specialist())])
+
+
 def _of(calls: list[tuple[str, str, str]], role: str) -> list[tuple[str, str]]:
     return [(kind, thread) for who, kind, thread in calls if who == f"specialist_{role}"]
 
@@ -124,13 +134,7 @@ class TestTheOwnerResumes:
         self, agents: ScriptedAgents, parallel: None, calls: list, tmp_path: Any
     ) -> None:
         """The one run livelock, as one assertion."""
-        _script(agents, _plan(("backend", "Create api.py."), ("database", "Create schema.sql.")))
-        agents.script("specialist_backend", [
-            pause_for_approval("api.py", "Backend write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_database", [responds_with(_specialist())])
-        agents.script("specialist_testing", [responds_with(_specialist())])
+        _two_workers(agents, database_pauses=False)
         graph = _graph()
 
         state = start_workflow(graph, _document(), _repository(tmp_path), "run-own-thread")
@@ -149,16 +153,7 @@ class TestTheOwnerResumes:
         self, agents: ScriptedAgents, parallel: None, calls: list, tmp_path: Any
     ) -> None:
         """The triplication: one gated call executed once per concurrent branch."""
-        _script(agents, _plan(("backend", "Create api.py."), ("database", "Create schema.sql.")))
-        agents.script("specialist_backend", [
-            pause_for_approval("api.py", "Backend write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_database", [
-            pause_for_approval("schema.sql", "Schema write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_testing", [responds_with(_specialist())])
+        _two_workers(agents, database_pauses=True)
         graph = _graph()
 
         state = start_workflow(graph, _document(), _repository(tmp_path), "run-two-pauses")
@@ -180,16 +175,7 @@ class TestTheOwnerResumes:
         self, agents: ScriptedAgents, parallel: None, calls: list, tmp_path: Any
     ) -> None:
         """Two workers pause together; the second waits its turn without re-running."""
-        _script(agents, _plan(("backend", "Create api.py."), ("database", "Create schema.sql.")))
-        agents.script("specialist_backend", [
-            pause_for_approval("api.py", "Backend write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_database", [
-            pause_for_approval("schema.sql", "Schema write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_testing", [responds_with(_specialist())])
+        _two_workers(agents, database_pauses=True)
         graph = _graph()
 
         state = start_workflow(graph, _document(), _repository(tmp_path), "run-queued")
@@ -267,13 +253,7 @@ class TestIndependentTasksStillRunTogether:
     def test_two_tasks_with_different_files_both_go_at_once(
         self, agents: ScriptedAgents, parallel: None, calls: list, tmp_path: Any
     ) -> None:
-        _script(agents, _plan(("backend", "Create api.py."), ("database", "Create schema.sql.")))
-        agents.script("specialist_backend", [
-            pause_for_approval("api.py", "Backend write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_database", [responds_with(_specialist())])
-        agents.script("specialist_testing", [responds_with(_specialist())])
+        _two_workers(agents, database_pauses=False)
         graph = _graph()
 
         start_workflow(graph, _document(), _repository(tmp_path), "run-together")
@@ -293,16 +273,7 @@ class TestAnsweredTogether:
     ) -> None:
         from app.graph.workflow import queued_parallel_pauses
 
-        _script(agents, _plan(("backend", "Create api.py."), ("database", "Create schema.sql.")))
-        agents.script("specialist_backend", [
-            pause_for_approval("api.py", "Backend write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_database", [
-            pause_for_approval("schema.sql", "Schema write"),
-            responds_with(_specialist()),
-        ])
-        agents.script("specialist_testing", [responds_with(_specialist())])
+        _two_workers(agents, database_pauses=True)
         graph = _graph()
 
         state = start_workflow(graph, _document(), _repository(tmp_path), "run-together")

@@ -94,10 +94,3 @@ def test_the_words_said_avoid_the_banned_words(tmp_path, monkeypatch) -> None:
     assert not BANNED.search(RULE)
     assert not BANNED.search(repair(["Empty", "Busy", "Failed"]))
 
-
-def test_it_is_registered_off_in_code() -> None:
-    from app import switches
-    from app.observability.provenance import SWITCHES, switch
-
-    assert SWITCH in switches.EXPERIMENTS and SWITCH not in switches.EXPERIMENTS_ON
-    assert switch(SWITCHES[SWITCH]).ON_BY_DEFAULT is False

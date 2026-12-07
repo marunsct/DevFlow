@@ -85,95 +85,61 @@ def test_the_exact_page_that_shipped_broken(site):
     assert "app-logic.mjs" in reported
 
 
-def test_a_page_that_imports_what_it_calls_is_silent(site):
-    (site / "index.html").write_text(_page("""
+@pytest.mark.parametrize("body", [
+    pytest.param("""
     import { addTaskAndPersist, loadPersistedTasks } from './app-logic.mjs';
-
     loadPersistedTasks();
     addTaskAndPersist('x');
-    """))
-    assert _problems(site) == []
-
-
-def test_a_renamed_import_still_counts_as_bound(site):
-    """`as` binds the name on the right, and that is the one being called."""
-    (site / "index.html").write_text(_page("""
+    """, id="imports-what-it-calls"),
+    # `as` binds the name on the right, and that is the one being called.
+    pytest.param("""
     import { addTaskAndPersist as add } from './app-logic.mjs';
     add('x');
-    """))
-    assert _problems(site) == []
-
-
-def test_a_namespace_import_is_not_reported(site):
-    """`appLogic.addTaskAndPersist(...)` is a member call, never a bare name."""
-    (site / "index.html").write_text(_page("""
+    """, id="renamed-import"),
+    # `appLogic.addTaskAndPersist(...)` is a member call, never a bare name.
+    pytest.param("""
     import * as appLogic from './app-logic.mjs';
     appLogic.addTaskAndPersist('x');
-    """))
-    assert _problems(site) == []
-
-
-def test_a_name_the_module_does_not_export_is_left_alone(site):
-    """The narrowness that keeps this check honest.
-
-    A bare call to something the module has no export for may be a browser
-    global, a name from another script, or a genuine mistake this check cannot
-    tell apart. Only the case whose fix is already on disk is reported.
-    """
-    (site / "index.html").write_text(_page("""
+    """, id="namespace-import"),
+    # The narrowness that keeps the check honest: a bare call to something the module does not export may be a
+    # browser global or a name from another script; only the case whose fix is already on disk is reported.
+    pytest.param("""
     import { addTask } from './app-logic.mjs';
     fetch('/x');
     structuredClone({});
     requestAnimationFrame(() => addTask('y'));
-    """))
-    assert _problems(site) == []
-
-
-def test_a_locally_declared_function_is_bound(site):
-    """Shadowing an export is legal; the page defines its own and calls that."""
-    (site / "index.html").write_text(_page("""
+    """, id="name-the-module-does-not-export"),
+    # Shadowing an export is legal; the page defines its own and calls that.
+    pytest.param("""
     import { addTask } from './app-logic.mjs';
     function loadPersistedTasks() { return []; }
     const setRenderCallback = (fn) => fn;
     loadPersistedTasks();
     setRenderCallback(() => addTask('x'));
-    """))
-    assert _problems(site) == []
-
-
-def test_a_call_inside_a_comment_is_not_a_call(site):
-    (site / "index.html").write_text(_page("""
+    """, id="locally-declared"),
+    pytest.param("""
     import { addTask } from './app-logic.mjs';
     // loadPersistedTasks();
     /* addTaskAndPersist('x'); */
     addTask('x');
-    """))
-    assert _problems(site) == []
-
-
-def test_a_page_with_no_relative_import_is_silent(site):
-    """Nothing to compare against, so nothing can be said."""
-    (site / "index.html").write_text(_page("""
+    """, id="call-in-a-comment"),
+    # Nothing to compare against, so nothing can be said.
+    pytest.param("""
     loadPersistedTasks();
-    """))
-    assert _problems(site) == []
-
-
-def test_a_missing_module_file_is_not_guessed_at(site):
-    (site / "index.html").write_text(_page("""
+    """, id="no-relative-import"),
+    pytest.param("""
     import { addTask } from './not-written-yet.mjs';
     loadPersistedTasks();
-    """))
-    assert _problems(site) == []
-
-
-def test_keywords_that_take_a_parenthesis_are_not_calls(site):
-    """`if (`, `for (`, `catch (` and friends must not read as bare calls."""
-    (site / "index.html").write_text(_page("""
+    """, id="missing-module-file"),
+    # `if (`, `for (`, `catch (` must not read as bare calls.
+    pytest.param("""
     import { addTask } from './app-logic.mjs';
     if (true) { for (let i = 0; i < 1; i++) { try { addTask('x'); } catch (e) {} } }
     switch (1) { case 1: break; }
-    """))
+    """, id="keywords-with-a-parenthesis"),
+])
+def test_a_page_whose_every_call_is_bound_or_unknown_is_silent(site, body):
+    (site / "index.html").write_text(_page(body))
     assert _problems(site) == []
 
 

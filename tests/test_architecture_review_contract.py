@@ -64,12 +64,3 @@ def test_the_severity_of_a_finding_still_decides_nothing_by_itself() -> None:
     )
     with pytest.raises(Exception):
         ArchitectureReviewOutput.model_validate({"findings": "not a list"})
-
-
-def test_a_malformed_findings_list_produces_no_status() -> None:
-    import pytest
-
-    from app.agents.architecture_reviewer import ArchitectureReviewOutput
-
-    with pytest.raises(Exception):
-        ArchitectureReviewOutput.model_validate({"findings": "not a list"})

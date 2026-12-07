@@ -171,6 +171,8 @@ def _the_fix_request(
     from app.graph import what_a_revert_broke
 
     add(EVIDENCE, what_a_revert_broke.told(root, defect))
+    # The tool-using fixer has now been shown them: no longer something new for the defect (LF.2091).
+    what_a_revert_broke.shown_to_the_tool_using_fixer(root, defect)
     # What was tried on its cause in earlier cycles too: a re-plan clears the cycle, not the journal (deep review 1.4).
     from app.graph import cause_journal
 
@@ -731,6 +733,15 @@ def _fix_one(state: Any, config: RunnableConfig, defect_index: int, ctx: GraphCo
         return third_attempt.left_open(state, cycle, defect_index, stage_name, nothing_new)
     if not state.get("pending_inner_thread_id"):
         third_attempt.sent(state["repository"].root_path, cycle, defect_index)
+    # Sent on because a unit test a put-back change broke was never shown to the tool-using fixer: that fixer, not the
+    # rewrite, takes it (LF.2091).
+    to_tools = "" if state.get("pending_inner_thread_id") else third_attempt.to_the_tool_using_fixer(
+        state["repository"].root_path, cycle, defect_index)
+    if to_tools:
+        from app.observability import defect_ledger
+
+        defect_ledger.note("rewrite skipped", stage_name, defect=defect, round_=state.get("test_round", 0),
+                           index=defect_index, sprint=state.get("current_sprint_index", 0), detail=to_tools)
     # A mutation finding whose file's last two fixes this sprint broke the same thing is a completion gap (LF.1622).
     from app.graph import what_a_revert_broke
 
@@ -786,9 +797,9 @@ def _fix_one(state: Any, config: RunnableConfig, defect_index: int, ctx: GraphCo
     if not state.get("pending_inner_thread_id"):
         _diagnosed_if_it_keeps_failing(state, defect, ctx)
     replay = None if state.get("pending_inner_thread_id") else kept_fix_candidates.replayed(repo, defect, stage_name)
-    rewritten = None if state.get("pending_inner_thread_id") else (replay or _fixed_by_rewriting(
+    rewritten = None if state.get("pending_inner_thread_id") else (replay or (None if to_tools else _fixed_by_rewriting(
         state, config, defect, fix_model, failed_fix_tries(cycle, defect_index), ctx=ctx, stage=stage_name,
-    ))
+    )))
     # How the change measured below was made: a revert of the harness's own rewrite counts toward its repeats (LF.1547).
     made_by = "replay" if replay is not None else "rewrite" if rewritten is not None else "agent"
     if rewritten is not None:

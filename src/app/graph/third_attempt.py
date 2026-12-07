@@ -14,7 +14,10 @@ says more), the harness asks whether anything is new since its last attempt (`wh
   set aside). A new failure also brings its own lookup: lookups are made once per distinct error (`stuck_lookup`);
 - **a diagnosis made since its last failed fix** is in the fix journal (`cause_journal`);
 - **a fix kept for it** waits to be replayed (`kept_fix_candidates`);
-- **a cause its stack pack knows** is on it that no attempt was shown (`defect_budget`).
+- **a cause its stack pack knows** is on it that no attempt was shown (`defect_budget`);
+- **a unit test a put-back change broke, never shown to the tool-using fixer** (`what_a_revert_broke.out_of_date_untried`,
+  LF.2091): the fixer sent is then the tool-using one (`to_the_tool_using_fixer`), which can change a unit test that
+  asserts what the defect replaces; a rewrite of the product's files would be put back for it again.
 
 Nothing new: no fixer is sent. The defect is left open with that reason (ledger `left open`, and one `RECORD_KIND`
 transcript record, the switch's firing signal), and where it is a criterion's - its tests are locked tests - and a
@@ -115,7 +118,32 @@ def what_is_new(root: str | Path, cycle: Any, index: int) -> str:
         return "a fix kept for it waits to be measured again"
     if _a_cause_no_attempt_has_seen(cycle, index):
         return "a cause its stack pack knows, which no attempt was shown"
-    return ""
+    return _the_tool_using_route_untried(root, defect)
+
+
+def _the_tool_using_route_untried(root: str | Path, defect: Any) -> str:
+    from app.graph import what_a_revert_broke
+
+    return what_a_revert_broke.out_of_date_untried(root, defect)
+
+
+def to_the_tool_using_fixer(root: str | Path | None, cycle: Any, index: int) -> str:
+    """Why defect `index`'s next fixer is the tool-using one and not the one-shot rewrite, "" when not; "" when off
+    (LF.2091). With the switch on, a defect past `AFTER` failed fixes is sent on only with something new; a put-back
+    change that broke a unit test the tool-using fixer was never shown is new only to that fixer, which can change
+    a unit test that is out of date - a rewrite of the product's files would be put back for it again. Never raises:
+    on any doubt the fixer is chosen as before."""
+    if not enabled() or not root:
+        return ""
+    try:
+        from app.graph.web_tools_after_two_failed_fixes import failed_fixes
+
+        if failed_fixes(cycle, index, root) < AFTER:
+            return ""
+        return _the_tool_using_route_untried(root, cycle.defects[index])
+    except Exception:  # noqa: BLE001 - chosen as before
+        logger.debug("Could not tell whether the tool-using fixer is the one to send", exc_info=True)
+        return ""
 
 
 def held(root: str | Path | None, cycle: Any, index: int) -> str:
@@ -183,7 +211,7 @@ def left_open(state: Any, cycle: Any, index: int, stage: str, why: str) -> dict[
 
 
 __all__ = ["AFTER", "FILE", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled", "failure_seen", "held",
-           "left_open", "sent", "what_is_new"]
+           "left_open", "sent", "to_the_tool_using_fixer", "what_is_new"]
 
 
 declare_switch("THIRD_ATTEMPT_NEEDS_SOMETHING_NEW", "Recurring causes", signal=SAID, record=RECORD_KIND)

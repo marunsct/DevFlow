@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-07 14:54 JST (written by `loop.sh state`). Harness 0f0e42e5 committed; 6fa78eb3 deployed (not the same).
-**Live, and stopped in the last day:** run-6756a9f3 failed at failed
-**Last scored:** run-03ad3062 fullstack-bookmarks 7/8 (completed, FALSE ACCEPTANCE, handoff 0.875; scored 12-07 14:54 JST); run-2ac23b77 expenses-api 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-07 14:52 JST); run-6756a9f3 csvsum-cli 1/9 (failed, 481 active min, handoff 0.875; scored 12-07 09:44 JST).
+**As of:** 12-07 17:53 JST (written by `loop.sh state`). Harness 8c6965ce committed; 6fa78eb3 deployed (not the same).
+**Live, and stopped in the last day:** run-ab278e9f running at advice_review_together; run-b599ea77 running at product_manager; run-6756a9f3 failed at failed
+**Last scored:** run-277acdb9 fullstack-reading-list 6/10 (completed, FALSE ACCEPTANCE, handoff 1.0; scored 12-07 17:53 JST); run-03ad3062 fullstack-bookmarks 7/8 (completed, FALSE ACCEPTANCE, mixed, 163 active min, handoff 0.875; scored 12-07 14:54 JST); run-2ac23b77 expenses-api 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-07 14:52 JST).
 <!-- /state:generated -->
 
 ## Live now

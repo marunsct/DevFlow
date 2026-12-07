@@ -417,7 +417,7 @@ _OF_ONLY = (r"(?:only|solely|entirely|just|nothing but|all)\s+(?:of\s+)?"
 #: The field named after the words: "a whitespace-only title", "a blank title", "space-only titles".
 _BLANK_BEFORE_FIELD = re.compile(
     r"(?<![\w-])(?:(?:whitespace|white[- ]space|space|spaces|blank)[- ]only|(?<!non-)(?<!non )(?<!not )blank|"
-    + _OF_ONLY + r")\s+((?:[\w'\"`]+(?:\s+|$)){0,3})", re.I)
+    + _OF_ONLY + r")\s+((?:[\w'\"`]+(?:\s+|$|(?=[^\w\s'\"`]))){0,3})", re.I)
 #: The field named before the words: "a title that is blank", "a title consisting only of whitespace".
 _FIELD_IS_BLANK = re.compile(
     r"([A-Za-z_]\w*)['\"`]?\s+(?:(?:that|which)\s+(?:is|are)|is|are)\s+(?:left\s+)?(?:" + _OF_ONLY
@@ -456,6 +456,65 @@ _SAYS_OPTIONAL = re.compile(_OPTIONAL, re.I)
 _NOT_DECIDED = re.compile(r"\balternatives?\b|\boptions?\s+considered\b", re.I)
 #: The statements of a line: its sentences, and the parts a semicolon divides.
 _STATEMENT_END = re.compile(r"(?<=[A-Za-z0-9)\]'\"`.])[.!?]+\s+|;\s*|\n")
+#: A list of negations is a statement each: "no title length limit, no refusal of whitespace-only titles, no
+#: refusal of empty body" - so an item about an optional field is judged alone.
+_LISTED_NEGATION = re.compile(r",\s*(?=(?:and\s+|or\s+)?(?:no|nor|not|without)\b)", re.I)
+#: A refusal said not to happen: "no refusal of", "no whitespace rejection", "does not refuse", "is not rejected",
+#: "without refusing", "declines to refuse", "no whitespace validation". Not a refusal, and it accepts the value.
+#: The words between may not be a verb's participle ("not stored and rejected" is two statements in one).
+_NEGATED_REFUSAL = re.compile(
+    r"\b(?:no|not|never|without|nor)\s+(?:(?!(?:and|or|but|is|are)\b)[A-Za-z-]+(?<!ed)\s+){0,2}?"
+    r"(?:refus|reject|validat)\w*|\bdeclin\w*\s+to\s+(?:refuse|reject|validate)\b", re.I)
+#: A negated refusal that names no field: "no whitespace rejection"; its field is the line's subject.
+_NEGATED_BLANK_REFUSAL = re.compile(
+    r"\b(?:no|without)\s+(?:whitespace|white[- ]space|blank|space)(?:[- ]only)?\s+(?:refus|reject|validat|check)\w*",
+    re.I)
+#: A field said to be kept untrimmed: "the title is not trimmed", "no trimming of the title".
+_UNTRIMMED = re.compile(
+    r"([A-Za-z_]\w*)['\"`]?\s+(?:is|are)\s+(?:(?:stored|kept|saved|taken)\s+)?(?:not|never)\s+(?:be\s+)?trimmed\b"
+    r"|([A-Za-z_]\w*)['\"`]?\s+(?:is|are)\s+(?:stored|kept|saved)\s+(?:untrimmed|without trimming)\b"
+    r"|\b(?:no|without)\s+trimming\s+of\s+(?:the\s+)?([A-Za-z_]\w*)", re.I)
+_NO_TRIMMING = re.compile(r"\b(?:no|without)\s+trimming\b(?!\s+of\b)", re.I)
+#: A field refused when empty once trimmed: "a title that is empty once trimmed is refused".
+_EMPTY_ONCE_TRIMMED = re.compile(
+    r"([A-Za-z_]\w*)['\"`]?\s+(?:(?:that|which)\s+(?:is|are)\s+|(?:is|are)\s+)?(?:empty|blank)\s+(?:once|after|when)\s+"
+    r"trimm\w*", re.I)
+#: The field a line's rule is about, where a statement names none: "title rule is exactly the brief's: ...".
+_RULE_SUBJECT = re.compile(r"\b([A-Za-z_]\w*)\s+rules?\b", re.I)
+
+
+def _statements(line: str) -> list[str]:
+    return [part for piece in _STATEMENT_END.split(str(line or "")) for part in _LISTED_NEGATION.split(piece)]
+
+
+def _untrimmed_fields(statement: str) -> list[str]:
+    found = [_a_field(next(group for group in match.groups() if group)) for match in _UNTRIMMED.finditer(statement)]
+    return [name for name in dict.fromkeys(found) if name]
+
+
+def _the_line_s_field(line: str) -> str:
+    """The field a line is about, for a statement in it that names none; "" when unsure."""
+    for match in _RULE_SUBJECT.finditer(line):
+        if _a_field(match.group(1)):
+            return _a_field(match.group(1))
+    named = [*_blank_fields(line), *_untrimmed_fields(line)]
+    return named[0] if named else ""
+
+
+def _refuses(statement: str) -> bool:
+    """Whether a statement refuses: a refusal it says does not happen does not count; a negated acceptance does."""
+    rest = _NEGATED_REFUSAL.sub(" ", statement)
+    return bool(_REFUSES.search(rest)) or any(code.startswith("4") for code in _codes(rest))
+
+
+def fields_refused_when_blank(lines: Any) -> frozenset[str]:
+    """The fields some line refuses when only whitespace: "a whitespace-only title is refused with 400"."""
+    found: set[str] = set()
+    for line in lines:
+        for statement in _statements(str(line)):
+            if _refuses(statement):
+                found.update(_blank_fields(statement))
+    return frozenset(found)
 
 
 def _a_field(word: str) -> str:
@@ -477,7 +536,7 @@ def _blank_fields(statement: str) -> list[str]:
                 continue
             found.append(_a_field(word))
             break
-    for pattern in (_FIELD_IS_BLANK, _FIELD_OF_ONLY_BLANKS, _FIELD_OF_SPACES):
+    for pattern in (_FIELD_IS_BLANK, _FIELD_OF_ONLY_BLANKS, _FIELD_OF_SPACES, _EMPTY_ONCE_TRIMMED):
         found.extend(_a_field(match.group(1)) for match in pattern.finditer(statement))
     return [name for name in dict.fromkeys(found) if name]
 
@@ -494,22 +553,45 @@ def optional_fields(lines: Any) -> frozenset[str]:
     return frozenset(name for name in found if name)
 
 
-def accepts_a_blank_required_value(line: str, optional: frozenset[str] = frozenset()) -> str:
+def accepts_a_blank_required_value(
+    line: str, optional: frozenset[str] = frozenset(), refused: frozenset[str] = frozenset(),
+) -> str:
     """The field `line` says is accepted or kept when it is only whitespace, against the harness's rule; "" when it
-    says no such thing, says the value is refused, or is about a field marked optional (here or in `optional`)."""
+    says no such thing, says the value is refused, or is about a field marked optional (here or in `optional`).
+
+    Accepted: a statement naming the value with an acceptance ("is stored verbatim", "answers 201") or a refusal it
+    says does not happen ("no refusal of whitespace-only titles", "no whitespace rejection"); or one keeping a
+    field untrimmed ("the title is not trimmed") when no line refuses that field blank (here or in `refused`).
+    """
+    line = str(line or "")
     blamed = ""
     optional = optional | optional_fields([line])
-    for statement in _STATEMENT_END.split(str(line or "")):
+    refused = refused | fields_refused_when_blank([line])
+    subject = ""
+    for statement in _statements(line):
+        negated = bool(_NEGATED_REFUSAL.search(statement))
         fields = _blank_fields(statement)
-        if not fields:
+        if not fields and _NEGATED_BLANK_REFUSAL.search(statement):
+            subject = subject or _the_line_s_field(line)
+            fields = [subject] if subject else []
+        untrimmed = _untrimmed_fields(statement)
+        if not untrimmed and _NO_TRIMMING.search(statement) and not fields:
+            subject = subject or _the_line_s_field(line)
+            untrimmed = [subject] if subject else []
+        if not fields and not untrimmed:
             continue
-        if _REFUSES.search(statement) or any(code.startswith("4") for code in _codes(statement)):
+        if fields and _refuses(statement):
             return ""  # a line that refuses the blank value anywhere is taken to mean it
         if blamed or _SAYS_OPTIONAL.search(statement) or _NOT_DECIDED.search(statement):
             continue
         required = [name for name in fields if name not in optional]
-        if required and (_ACCEPTS.search(statement) or any(code.startswith("2") for code in _codes(statement))):
+        rest = _NEGATED_REFUSAL.sub(" ", statement)
+        if required and (negated or _ACCEPTS.search(rest) or any(code.startswith("2") for code in _codes(rest))):
             blamed = required[0]
+            continue
+        kept = [name for name in untrimmed if name not in optional and name not in refused]
+        if kept and not _refuses(statement):
+            blamed = kept[0]
     return blamed
 
 
@@ -539,16 +621,18 @@ def _record_lines(specification: Any) -> list[tuple[str, str]]:
 def _harness_rule_disagreements(sections: dict[str, list[str]], records: list[tuple[str, str]]) -> list[Disagreement]:
     statements = [*((name, line) for name, lines in sections.items() for line in lines), *records]
     optional = optional_fields(line for _, line in statements)
+    refused = fields_refused_when_blank(line for _, line in statements)
     found: dict[str, Disagreement] = {}
     for name, line in statements:
-        field_name = accepts_a_blank_required_value(line, optional)
+        field_name = accepts_a_blank_required_value(line, optional, refused)
         if not field_name:
             continue
         entry = found.setdefault(field_name, Disagreement(
             "harness rule", field_name,
-            f"the harness's rule is that {HARNESS_RULE}; the line below accepts or keeps a {field_name} of only "
-            f"whitespace, and the specification does not mark the {field_name} optional - rewrite it so that value "
-            f"is refused, exactly as a missing or empty {field_name} is, and nothing is stored"))
+            f"the harness's rule is that {HARNESS_RULE}; the line below accepts a {field_name} of only whitespace "
+            f"(or says it is not refused, or keeps it untrimmed with no refusal of it), and the specification does "
+            f"not mark the {field_name} optional - rewrite it so that value is refused, exactly as a missing or empty "
+            f"{field_name} is, and nothing is stored"))
         entry.lines.append((name, line))
     return list(found.values())
 
@@ -602,7 +686,9 @@ def settle_request(found: list[Disagreement], context: str = "") -> str:
         "declined is not specified anywhere else; one that is needed is recorded as adopted instead.",
         ("A disagreement of kind \"harness rule\" is decided by that rule, not by the brief or by the other lines: "
          "rewrite each line it names so the value of only whitespace is refused with the same status and message as "
-         "a missing or empty value, and nothing is stored or changed."
+         "a missing or empty value, and nothing is stored or changed. A line recording an advice item's decision "
+         "keeps its id, its decision and its other words; only what it says about that value changes, to say a "
+         "value of only whitespace is refused as a missing one."
          if any(entry.kind == "harness rule" for entry in found) else ""),
         (context or "").strip()[:20_000],
         "--- The lines that disagree ---\n" + "\n".join(listed),
@@ -673,14 +759,15 @@ def settled(
         logger.info("%s: the disagreements could not be settled: %s", SAID, str(error)[:200])
         return specification
     data = specification.model_dump()
-    optional = optional_fields([*(line for lines in _sections(specification).values() for line in lines),
-                                *(line for _, line in _record_lines(specification))])
+    every_line = [*(line for lines in _sections(specification).values() for line in lines),
+                  *(line for _, line in _record_lines(specification))]
+    optional, refused = optional_fields(every_line), fields_refused_when_blank(every_line)
     changed = 0
     for item in rewrites:
         section, old, new = str(item.get("section") or ""), _normal(item.get("old")), _normal(item.get("new"))
         if (section, old) not in shown or not new or new == old:
             continue
-        if accepts_a_blank_required_value(new, optional):
+        if accepts_a_blank_required_value(new, optional, refused):
             # Checked once, never asked again: the line stays as it was, for the review to see.
             logger.info("%s: a rewrite still accepts a required value of only whitespace, not taken: %s", SAID,
                         new[:200])

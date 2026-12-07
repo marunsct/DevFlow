@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import host_browser
+
 from app.stacks import contract, pack_named
 from test_graph_routing import agents  # noqa: F401 - `agents` is a fixture
 
@@ -175,8 +177,8 @@ input:focus { outline: none; }
 </body></html>"""
 
 
-@pytest.mark.skipif(not (PLAYWRIGHT.is_dir() and CHROMES and shutil.which("node")),
-                    reason="needs node, playwright-core and a headless Chromium")
+@pytest.mark.skipif(not host_browser.can_draw(),
+                    reason="needs node, playwright-core and a headless Chromium that can read a canvas back")
 class TestInABrowser:
     def test_the_page_check_measures_the_facts(self, tmp_path) -> None:
         from app.stacks.packs._javascript import PAGE_FACTS

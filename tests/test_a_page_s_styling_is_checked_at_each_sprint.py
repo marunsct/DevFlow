@@ -17,6 +17,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests import host_browser
+
 from app.acceptance import suite
 from app.analysis import interface_style_checks
 from app.graph import acceptance_nodes
@@ -225,8 +227,8 @@ class TestNotHoldingTheSprint:
         assert update["remediation"].defects[0].accepted_risk_reason == interface_style_checks.SET_ASIDE
 
 
-@pytest.mark.skipif(not (PLAYWRIGHT.is_dir() and CHROMES and shutil.which("node")),
-                    reason="needs node, playwright-core and a headless Chromium")
+@pytest.mark.skipif(not host_browser.can_draw(),
+                    reason="needs node, playwright-core and a headless Chromium that can read a canvas back")
 def test_the_page_check_measures_the_dark_scheme_and_the_declared_tokens(tmp_path):
     """The page check reads the same facts in the dark scheme, and lists the custom properties the page declares."""
     from app.stacks.packs import _javascript

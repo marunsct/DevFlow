@@ -6,6 +6,7 @@ fails on one that does not. Each falls in one of these kinds:
 | Kind | Example reason | Owner | What makes it run |
 |---|---|---|---|
 | A tool the machine lacks | `needs node`, `git is not installed`, `needs /proc`, `needs fork()`, the TypeScript compiler, Pyright | the environment | the worker image and the CI runner have them; a bare host may not |
+| A browser that cannot draw | `needs ... a headless Chromium that can read a canvas back` (`tests/host_browser.py` asks once) | the environment: the host's GPU is held by the model servers | the browser answering a canvas read-back within 8 seconds |
 | An optional package | `pytest.importorskip("deepagents")`, `httpx`, `tree_sitter_language_pack` | `pyproject.toml` `[test]` extras | `uv pip install ".[test]"` |
 | Data a run leaves | `no corpus harvested on this host yet`, `not a git checkout` | the loop (`loop.sh corpus harvest`, a git clone) | a run's harvest; a checkout |
 | A credential the host lacks | `OPENAI_API_KEY` (the agent smoke test), S3 (the three seeding tests, failing rather than skipped) | the owner | the key or bucket being configured |

@@ -5,7 +5,9 @@ The harness's rule: a value the product requires is refused when it is empty or 
 as when it is missing. Measured: on four runs of one family and a run of another, the first draft said the opposite -
 "POST /notes with a whitespace-only title answers 201 and the note is stored with the title verbatim (no trimming)" -
 the review accepted it, the acceptance author locked it and the unit tests copied it. The release probe then found a
-title of only spaces accepted, every fix contradicted the locked suite, and the release was not deliverable.
+title of only spaces accepted, every fix contradicted the locked suite, and the release was not deliverable. Two
+later runs said it as a refusal that does not happen ("no refusal of whitespace-only titles", "no whitespace
+rejection") or as a title kept untrimmed, which the first check took for refusals or missed.
 """
 from __future__ import annotations
 
@@ -29,6 +31,12 @@ DECLINED = ("Accepting whitespace-only titles ... the brief states only the miss
 LOCKED = "a whitespace-only title is accepted and stored verbatim"
 CRITERION = "AC-6: a whitespace-only title is accepted and stored verbatim"
 REFUSED = "AC-6: a whitespace-only title is refused with 400, exactly as a missing or empty one, and nothing is stored"
+#: Lines two later runs wrote, each saying a refusal does not happen or the value is kept untrimmed.
+NOT_REFUSED = ("Validation rules the brief does not state: no title length limit, no refusal of whitespace-only titles, "
+               "no body length limit, no refusal of empty body")
+ADOPTED = ("SR-8: adopted - decisions (title rule is exactly the brief's: refuse missing or empty; no trimming, no "
+           "whitespace rejection, no length cap, no body requirement)")
+UNTRIMMED = "title ... Per DB-3/BE-3/SR-8 the title is not trimmed"
 
 
 def _harness_rule_lines(specification):
@@ -44,6 +52,11 @@ def _harness_rule_lines(specification):
     ("acceptance_criteria", CRITERION),
     ("interface_contract", "POST /notes with a title of '   ' answers 201 with the stored note"),
     ("error_catalogue", "A name consisting only of spaces is stored as is."),
+    ("data_contracts", NOT_REFUSED),
+    ("specialist_advice_decisions", ADOPTED),
+    ("domain_model", UNTRIMMED),
+    ("error_catalogue", "The service does not refuse a whitespace-only title."),
+    ("acceptance_criteria", "A whitespace-only name is not rejected."),
 ])
 def test_a_line_accepting_a_required_value_of_only_whitespace_is_found(section, line):
     assert _harness_rule_lines(a_specification(**{section: [line]})) == [(section, " ".join(line.split()))]
@@ -58,6 +71,10 @@ def test_a_line_accepting_a_required_value_of_only_whitespace_is_found(section, 
     "Blank lines in the input are kept in the output",
     "A whitespace-only search query answers 200 with every note",
     "Alternatives: accept whitespace-only titles; trim and accept them if anything is left",
+    "Whitespace-only titles are refused",
+    "No title length limit",
+    "A whitespace-only title is never accepted, and is not stored",
+    "A whitespace-only title is not stored and rejected with 400",
 ])
 def test_a_refusal_an_optional_value_or_an_unrelated_line_is_not_found(line):
     assert _harness_rule_lines(a_specification(acceptance_criteria=[line])) == []
@@ -70,6 +87,22 @@ def test_a_field_another_section_marks_optional_is_not_found():
     )
 
     assert _harness_rule_lines(specification) == [("acceptance_criteria", LOCKED)]
+
+
+def test_an_empty_body_marked_optional_is_judged_apart_from_the_title_in_one_list():
+    specification = a_specification(
+        data_contracts=["Note: {id: integer, title: string (required), body: string (optional, default '')}"],
+        acceptance_criteria=["No refusal of an empty body", NOT_REFUSED],
+    )
+
+    assert _harness_rule_lines(specification) == [("acceptance_criteria", NOT_REFUSED)]
+
+
+def test_a_title_kept_untrimmed_is_not_found_where_another_line_refuses_it_blank():
+    specification = a_specification(domain_model=[UNTRIMMED],
+                                    error_catalogue=["A whitespace-only title is refused with 400 and nothing is stored"])
+
+    assert _harness_rule_lines(specification) == []
 
 
 def test_the_real_draft_that_refuses_blank_titles_in_many_lines_is_not_found():
@@ -165,6 +198,16 @@ def test_a_rewrite_that_still_accepts_the_value_is_not_taken(tmp_path):
     specification = _architect(tmp_path, settler, a_specification(acceptance_criteria=[CRITERION]))
 
     assert specification.acceptance_criteria == [CRITERION]
+
+
+def test_the_settling_request_keeps_an_advice_decision_s_id_and_decision():
+    from app.graph.specification_consistency import disagreements, settle_request
+
+    request = settle_request(disagreements(a_specification(specialist_advice_decisions=[ADOPTED])))
+
+    assert ADOPTED in request
+    assert "keeps its id, its decision" in request and "refused as a missing one" in request
+    assert not BANNED.search(request.replace(ADOPTED, ""))
 
 
 def test_a_revision_is_held_to_the_rule_too(tmp_path):

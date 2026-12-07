@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import host_browser
+
 from app.analysis import product_quality
 from app.stacks import pack_named
 
@@ -92,8 +94,8 @@ PAGE = """<!doctype html><html><head><meta name="viewport" content="width=device
 </main></body></html>"""
 
 
-@pytest.mark.skipif(not (PLAYWRIGHT.is_dir() and CHROMES and shutil.which("node")),
-                    reason="needs node, playwright-core and a headless Chromium")
+@pytest.mark.skipif(not host_browser.can_draw(),
+                    reason="needs node, playwright-core and a headless Chromium that can read a canvas back")
 @pytest.mark.parametrize("pack, path", [SHEETS[0], SHEETS[1]])
 def test_plain_markup_fits_a_phone_and_reads_in_both_schemes(tmp_path, pack, path):
     from app.stacks.packs._javascript import PAGE_FACTS

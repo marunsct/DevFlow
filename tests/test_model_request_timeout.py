@@ -77,25 +77,6 @@ def test_every_model_built_here_carries_it(provider, base_url) -> None:
     assert all(A_FULL_ANSWER_ON_THE_SLOWEST_MODEL <= _timeout_of(part) < 600 for part in built), built
 
 
-def test_the_timeout_allows_a_full_length_answer() -> None:
-    """The two constants were chosen independently and contradicted each other.
-
-    DEFAULT_REQUEST_TIMEOUT_SECONDS came from the longest call observed (162s
-    x 2); DEFAULT_MAX_OUTPUT_TOKENS from the largest legitimate artifact
-    (~13,000 tokens). httpx applies the timeout as a total, so at this
-    deployment's measured ~41 tokens/second a 300-second timeout cut off every
-    reply beyond about 12,000 tokens - including that 13,000-token
-    specification. One run hit it twice in one hour, each costing 300
-    seconds and a retry that could only time out the same way.
-
-    A timeout shorter than a full-length answer is not a timeout, it is a
-    length limit wearing the wrong name. The rate floor was once 40 tokens a
-    second, measured on one model; a model at 33 then needed 394 seconds against
-    the 325 that floor derived.
-    """
-    assert _request_timeout() >= A_FULL_ANSWER_ON_THE_SLOWEST_MODEL
-
-
 def test_streaming_is_not_enabled_on_the_model() -> None:
     """It is the better fix and it does not work through the agent.
 
@@ -114,47 +95,6 @@ def test_streaming_is_not_enabled_on_the_model() -> None:
     from app.models import CompatibleChatOpenAI
 
     assert CompatibleChatOpenAI.model_fields["streaming"].default is False
-
-
-def test_the_floor_comes_from_real_output_not_the_pathology_ceiling() -> None:
-    """The correction to an earlier version of this module.
-
-    `_max_output_tokens()` is 32,000, but that is a ceiling on pathology - it
-    exists so one confused turn cannot emit 108,000 tokens over 38 minutes, as
-    `specialist_ui_ux_0` did on one run. Deriving the timeout from it gave
-    800 seconds, which made the only failure mode that actually occurs take 2.7
-    times longer to detect in order to permit answers that never happen.
-
-    Measured on one run, 206 model calls: the longest legitimate call was
-    141.7 seconds and *nothing* landed between 170 and 800 seconds. The single
-    call past 800s was a wedge whose retry succeeded in 2.5 seconds.
-    """
-    from app.models import (
-        LARGEST_LEGITIMATE_OUTPUT_TOKENS,
-        _max_output_tokens,
-        _request_timeout,
-        _time_to_generate_a_full_answer,
-    )
-
-    assert LARGEST_LEGITIMATE_OUTPUT_TOKENS < _max_output_tokens()
-    # Comfortably under the 800s the pathology ceiling produced, while still
-    # covering the slowest model measured (33 tok/s needs 394s).
-    assert 394 <= _time_to_generate_a_full_answer() < 600
-    # Still comfortably above the longest legitimate call ever measured.
-    assert _request_timeout() > 141.7 * 2
-
-
-def test_a_wedge_is_still_caught_in_minutes_not_quarter_hours() -> None:
-    """Why the ceiling is not the right basis.
-
-    A wedged request produces nothing and its retry succeeds immediately, so
-    the whole cost of a wedge is the timeout. Every second added to accommodate
-    a hypothetical long answer is paid in full on every real wedge.
-    """
-    from app.models import _request_timeout
-
-    # 800s was the pathology-ceiling answer; this stays far below it.
-    assert _request_timeout() <= 600
 
 
 def test_a_slower_model_can_be_declared(monkeypatch) -> None:

@@ -43,49 +43,43 @@ def _named_runs(text: str) -> list[str]:
     )
 
 
-@pytest.mark.parametrize(
-    "path",
-    sorted(
-        p
-        for p in [*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").rglob("*.py")]
+def test_no_file_names_a_run() -> None:
+    found = {}
+    for path in sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "tests").rglob("*.py")]):
         # This file holds real-shaped ids on purpose, to prove they are caught.
-        if p.resolve() != Path(__file__).resolve()
-    ),
-    ids=lambda p: str(p.relative_to(ROOT)),
+        if path.resolve() == Path(__file__).resolve():
+            continue
+        if named := _named_runs(path.read_text(encoding="utf-8", errors="replace")):
+            found[str(path.relative_to(ROOT))] = named
+
+    assert found == {}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "# Measured on run 1c9854c7's `test_round_0`",
+        "Run f81808a4 spent two calls",
+        "# misplaced brace. Run-df4dc6f5 took five edits",
+        "# three separate sprints of run\n    # b0db10b1 - so a note",
+        "    Measured on run\n    1c9854c7's `test_round_0`",
+        "Measured on runs 2b5def74, da6c5e19",
+    ],
 )
-def test_the_file_names_no_run(path: Path) -> None:
-    found = _named_runs(path.read_text(encoding="utf-8", errors="replace"))
-
-    assert not found, f"{path.relative_to(ROOT)} names {found}"
+def test_each_shape_the_first_version_let_through_is_found(text: str) -> None:
+    assert _named_runs(text)
 
 
-class TestTheCheckItself:
-    """Each shape the first version let through, and the placeholders it must not flag."""
-
-    @pytest.mark.parametrize(
-        "text",
-        [
-            "# Measured on run 1c9854c7's `test_round_0`",
-            "Run f81808a4 spent two calls",
-            "# misplaced brace. Run-df4dc6f5 took five edits",
-            "# three separate sprints of run\n    # b0db10b1 - so a note",
-            "    Measured on run\n    1c9854c7's `test_round_0`",
-            "Measured on runs 2b5def74, da6c5e19",
-        ],
-    )
-    def test_a_real_id_is_found(self, text: str) -> None:
-        assert _named_runs(text)
-
-    @pytest.mark.parametrize(
-        "text",
-        [
-            "run_id = 'run-a000000c-0000-0000-0000-000000000000'",
-            "'run-11111111'",
-            "'run-aaaaaaa1'",
-            "'run-deadbeef'",
-            "'run-abc12345'",
-            "runs a dozen checks",
-        ],
-    )
-    def test_a_placeholder_is_not(self, text: str) -> None:
-        assert not _named_runs(text)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "run_id = 'run-a000000c-0000-0000-0000-000000000000'",
+        "'run-11111111'",
+        "'run-aaaaaaa1'",
+        "'run-deadbeef'",
+        "'run-abc12345'",
+        "runs a dozen checks",
+    ],
+)
+def test_a_placeholder_is_not(text: str) -> None:
+    assert not _named_runs(text)

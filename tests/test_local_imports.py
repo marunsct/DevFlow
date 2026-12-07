@@ -77,29 +77,18 @@ def test_an_import_that_works_says_nothing(project: Path, content: str) -> None:
     assert import_problems(project / "app.test.mjs", content, project) == []
 
 
-def test_a_default_export_is_recognised(tmp_path: Path) -> None:
-    (tmp_path / "api.js").write_text("export default function api() {}\n", encoding="utf-8")
+@pytest.mark.parametrize("module, importer, content", [
+    ("export default function api() {}\n", "a.mjs", "import api from './api.js';\n"),
+    # `module.exports` is decided at runtime and cannot be read statically.
+    ("module.exports = { a: 1 };\n", "a.cjs", "const { anything } = require('./api.js');\n"),
+    ("export * from './other.js';\n", "a.mjs", "import { anything } from './api.js';\n"),
+])
+def test_a_module_whose_names_are_a_default_or_unknowable_is_not_judged(
+    tmp_path: Path, module: str, importer: str, content: str
+) -> None:
+    (tmp_path / "api.js").write_text(module, encoding="utf-8")
 
-    assert import_problems(
-        tmp_path / "a.mjs", "import api from './api.js';\n", tmp_path
-    ) == []
-
-
-def test_a_commonjs_module_is_not_judged(tmp_path: Path) -> None:
-    """`module.exports` is decided at runtime and cannot be read statically."""
-    (tmp_path / "api.js").write_text("module.exports = { a: 1 };\n", encoding="utf-8")
-
-    assert import_problems(
-        tmp_path / "a.cjs", "const { anything } = require('./api.js');\n", tmp_path
-    ) == []
-
-
-def test_a_re_export_star_is_not_judged(tmp_path: Path) -> None:
-    (tmp_path / "api.js").write_text("export * from './other.js';\n", encoding="utf-8")
-
-    assert import_problems(
-        tmp_path / "a.mjs", "import { anything } from './api.js';\n", tmp_path
-    ) == []
+    assert import_problems(tmp_path / importer, content, tmp_path) == []
 
 
 def test_it_is_a_note_and_not_a_refusal(tmp_path: Path) -> None:

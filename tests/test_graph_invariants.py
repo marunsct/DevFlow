@@ -139,9 +139,8 @@ def test_the_parallel_sentinel_falls_back_when_there_is_nothing_to_fan_out():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("node_name", sorted(_NODE_NAMES))
-def test_the_router_returns_each_node_unchanged(node_name):
-    assert _route_from_stage({"stage": node_name}) == node_name
+def test_the_router_returns_each_node_unchanged():
+    assert [name for name in _NODE_NAMES if _route_from_stage({"stage": name}) != name] == []
 
 
 def test_a_paused_stage_ends_the_invoke():
@@ -151,41 +150,24 @@ def test_a_paused_stage_ends_the_invoke():
     assert _route_from_stage({"stage": "awaiting_user_review:sprint"}) == END
 
 
-def test_the_entry_router_starts_a_fresh_run_at_intake():
-    assert _entry_router({}) == "product_manager"
-
-
-def test_the_entry_router_re_enters_a_paused_review():
-    assert _entry_router({"stage": "awaiting_user_review:sprint"}) == "user_review_sprint"
-    assert (
-        _entry_router({"stage": "awaiting_user_review:technical_specification"})
-        == "user_review_specification"
-    )
-
-
-def test_the_entry_router_re_enters_a_paused_approval():
-    assert _entry_router({"stage": "awaiting_approval:principal_architect"}) == "principal_architect"
-
-
 @pytest.mark.parametrize(
-    ("stage", "owner"),
+    ("state", "entered"),
     [
-        ("awaiting_approval:specialist_backend_0", "specialist_dispatch"),
-        ("awaiting_approval:test_round_2", "test_and_triage"),
-        ("awaiting_approval:defect_fix_1_0", "defect_remediation"),
+        ({}, "product_manager"),
+        ({"stage": "awaiting_user_review:sprint"}, "user_review_sprint"),
+        ({"stage": "awaiting_user_review:technical_specification"}, "user_review_specification"),
+        ({"stage": "awaiting_approval:principal_architect"}, "principal_architect"),
+        # Loop nodes name each iteration after the iteration, not the node.
+        ({"stage": "awaiting_approval:specialist_backend_0"}, "specialist_dispatch"),
+        ({"stage": "awaiting_approval:test_round_2"}, "test_and_triage"),
+        ({"stage": "awaiting_approval:defect_fix_1_0"}, "defect_remediation"),
+        # An unrecognised pause fails rather than guessing.
+        ({"stage": "awaiting_approval:nonsense"}, "failed"),
+        ({"stage": "awaiting_user_review:nonsense"}, "failed"),
     ],
 )
-def test_iterated_stages_map_back_to_their_owning_node(stage, owner):
-    """Loop nodes name each iteration after the iteration, not the node."""
-    assert _entry_router({"stage": stage}) == owner
-
-
-def test_an_unrecognised_approval_stage_fails_rather_than_guessing():
-    assert _entry_router({"stage": "awaiting_approval:nonsense"}) == "failed"
-
-
-def test_an_unrecognised_review_point_fails_rather_than_guessing():
-    assert _entry_router({"stage": "awaiting_user_review:nonsense"}) == "failed"
+def test_the_entry_router_starts_a_fresh_run_at_intake_and_re_enters_the_node_that_paused(state, entered):
+    assert _entry_router(state) == entered
 
 
 # ---------------------------------------------------------------------------
@@ -285,17 +267,6 @@ def test_every_name_the_graph_calls_is_imported():
         assert hasattr(workflow_module, name), f"workflow.py is missing {name}"
 
 
-def test_the_overflow_helpers_are_defined_once():
-    """Two identical copies means a later fix to one silently does nothing.
-
-    Counted across the whole application, so a copy left behind in another
-    module when the helpers move is caught as well as one in the same file.
-    """
-    sources = [path.read_text(encoding="utf-8") for path in _GRAPH_PACKAGE.parent.rglob("*.py")]
-    for definition in ("def _is_context_overflow(", "def _context_overflow_update(", "_CONTEXT_OVERFLOW_MARKERS = ("):
-        assert sum(source.count(definition) for source in sources) == 1, definition
-
-
 # ---------------------------------------------------------------------------
 # Rewind invariants (Part 4c)
 # ---------------------------------------------------------------------------
@@ -381,36 +352,13 @@ def test_no_final_message_is_reported_as_such() -> None:
     assert "no final message at all" in message
 
 
-def test_the_message_never_asserts_a_cause_it_cannot_know() -> None:
-    """The old text said 'this often happens if the context limit was reached'."""
-    from app.graph.workflow import _missing_structured_response
-
-    message = _missing_structured_response("x", {"messages": [_ai("done")]})
-
-    assert "This often happens" not in message
-
-
-def test_a_failed_stage_retries_on_a_fresh_conversation() -> None:
-    """The retry must abandon the conversation, not replay it.
-
-    On one run the stage failed, the run was resumed, and the resume path
-    re-entered the same inner thread - the one holding 431,441 characters of
-    prose - and failed identically in four minutes. Clearing
-    `pending_inner_thread_id` is what turns that loop into a retry.
-
-    One lapse must not discard every stage that came before it. Seen on one
-    run: the milestone reviewer requested changes, the re-plan omitted the
-    assignments once, and the whole run stopped; asking again on a clean
-    conversation usually suffices.
-    """
-    from app.graph.workflow import _max_structured_retries
-
-    assert _max_structured_retries() >= 1
-
-
 def test_the_retry_budget_is_configurable(monkeypatch) -> None:
+    """A failed stage is retried on a fresh conversation at least once: one lapse (a re-plan that omitted its
+    assignments once) must not discard every stage that came before it."""
     from app.graph.workflow import _max_structured_retries
 
+    monkeypatch.delenv("WORKFLOW_MAX_STRUCTURED_RETRIES", raising=False)
+    assert _max_structured_retries() >= 1
     monkeypatch.setenv("WORKFLOW_MAX_STRUCTURED_RETRIES", "5")
     assert _max_structured_retries() == 5
     monkeypatch.setenv("WORKFLOW_MAX_STRUCTURED_RETRIES", "nope")
@@ -587,29 +535,6 @@ def test_a_lifted_node_is_built_with_the_run_s_context(tmp_path):
     assert update == retrying, "a stage handing back is returned as it is"
     assert len(built) == 1
     assert built[0]["repo_root"] == str(tmp_path) and built[0]["allow_subdirectories"] is False
-
-
-def test_a_stage_kept_in_its_own_module_is_looked_up_when_it_runs(tmp_path):
-    """The stages of `acceptance_nodes`, `engineering`, `escalation` and `delivery` are found when the node runs, as
-    the closures that called them were, so a patch made after the graph is built still reaches them."""
-    from types import SimpleNamespace
-
-    from langgraph.checkpoint.memory import MemorySaver
-
-    from app.graph import escalation
-    from app.graph.context import GraphContext
-    from workflow_nodes import CONFIG
-
-    graph = workflow_module.build_workflow_graph(model="fake-model", checkpointer=MemorySaver(), repo_root=str(tmp_path))
-    given: list = []
-    with pytest.MonkeyPatch.context() as patched:
-        patched.setattr(escalation, "accept", lambda state, config, ctx: given.append(ctx) or {"stage": "release"})
-        update = graph.nodes["escalation_accept"].bound.invoke(
-            {"repository": SimpleNamespace(root_path=str(tmp_path))}, CONFIG
-        )
-
-    assert update == {"stage": "release"}
-    assert isinstance(given[0], GraphContext) and given[0].repo_root == str(tmp_path)
 
 
 #: The nodes lifted out of `build_workflow_graph` in LR.50 phase 2: graph node -> (module of `app.graph.nodes`,

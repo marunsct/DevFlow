@@ -48,43 +48,25 @@ def test_browser_packs_define_locators_that_do_not_exist() -> None:
         assert pack.locators_that_do_not_exist, f"{name} must have non-empty locators_that_do_not_exist"
 
 
-def test_suite_catches_nonexistent_locators(tmp_path: Path) -> None:
+@pytest.mark.parametrize("lines, named, at", [
+    # Testing Library's locators, which Playwright does not have.
+    (["const input = page.getByLabelText('Name', { exact: true });", "const query = page.queryByRole('region');",
+      "const finder = page.findByText('Submit');"], "getByLabelText", "line(s) 3, 4, 5"),
+    # Roles that are not ARIA roles.
+    (["const area = page.getByRole('textarea', { name: 'Details', exact: true });",
+      "const field = page.getByRole('input', { name: 'Name', exact: true });"], "textarea", "line(s) 3, 4"),
+])
+def test_suite_catches_locators_that_do_not_exist(tmp_path: Path, lines: list[str], named: str, at: str) -> None:
     acceptance = _scaffolded(tmp_path)
     acceptance.mkdir(parents=True, exist_ok=True)
     (acceptance / "items.spec.js").write_text(
-        "test('[AC-1] displays items', async ({ page }) => {\n"
-        "  await page.goto('/');\n"
-        "  const input = page.getByLabelText('Name', { exact: true });\n"
-        "  const query = page.queryByRole('region');\n"
-        "  const finder = page.findByText('Submit');\n"
-        "});\n"
+        "test('[AC-1] displays items', async ({ page }) => {\n  await page.goto('/');\n"
+        + "".join(f"  {line}\n" for line in lines) + "});\n"
     )
 
-    problems = suite.locators_that_do_not_exist(tmp_path)
-    assert len(problems) == 1, f"Expected 1 problem report, got: {problems}"
-    problem = problems[0]
-    assert "items.spec.js" in problem
-    assert "getByLabelText" in problem
-    assert "line(s) 3, 4, 5" in problem
+    (problem,) = suite.locators_that_do_not_exist(tmp_path)
 
-
-def test_suite_catches_invalid_role_locators(tmp_path: Path) -> None:
-    acceptance = _scaffolded(tmp_path)
-    acceptance.mkdir(parents=True, exist_ok=True)
-    (acceptance / "items.spec.js").write_text(
-        "test('[AC-1] displays items', async ({ page }) => {\n"
-        "  await page.goto('/');\n"
-        "  const area = page.getByRole('textarea', { name: 'Details', exact: true });\n"
-        "  const field = page.getByRole('input', { name: 'Name', exact: true });\n"
-        "});\n"
-    )
-
-    problems = suite.locators_that_do_not_exist(tmp_path)
-    assert len(problems) == 1, f"Expected 1 problem report, got: {problems}"
-    problem = problems[0]
-    assert "items.spec.js" in problem
-    assert "textarea" in problem
-    assert "line(s) 3, 4" in problem
+    assert "items.spec.js" in problem and named in problem and at in problem
 
 
 def test_suite_allows_valid_playwright_locators(tmp_path: Path) -> None:
@@ -151,7 +133,6 @@ def test_new_locator_rule_contains_no_forbidden_words(word: str) -> None:
     from app.stacks.packs._javascript import PLAYWRIGHT_LOCATORS_RULE
 
     assert not re.search(rf"\b{re.escape(word)}\b", PLAYWRIGHT_LOCATORS_RULE, re.I), f"Forbidden word found: {word}"
-
 
 
 def test_a_locator_used_as_a_list_is_caught_at_its_use(tmp_path: Path) -> None:

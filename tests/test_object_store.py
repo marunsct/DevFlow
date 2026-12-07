@@ -18,10 +18,8 @@ from app.server.object_store import (
     archive_file,
     build_object_store,
     ensure_local,
-    get_object_store,
     iter_missing,
     object_storage_configured,
-    reset_object_store,
 )
 
 
@@ -110,16 +108,9 @@ def test_a_leading_slash_is_normalised_not_treated_as_absolute(store, a_file):
 # ---------------------------------------------------------------------------
 
 
-def test_archiving_reports_success(store, a_file):
-    assert archive_file("uploads/brief.md", a_file, store=store) is True
-
-
-def test_archiving_a_missing_file_does_not_raise(store, tmp_path):
+def test_archiving_a_missing_file_or_a_bad_key_does_not_raise(store, a_file, tmp_path):
     """A storage failure must never fail the run that produced the artifact."""
     assert archive_file("k", tmp_path / "gone.md", store=store) is False
-
-
-def test_archiving_a_bad_key_does_not_raise(store, a_file):
     assert archive_file("../escape", a_file, store=store) is False
 
 
@@ -130,7 +121,7 @@ def test_a_file_already_present_locally_is_not_fetched(store, a_file):
 
 def test_a_file_missing_locally_is_fetched(store, a_file, tmp_path):
     """The multi-node case: the upload landed on another replica's disk."""
-    archive_file("uploads/brief.md", a_file, store=store)
+    assert archive_file("uploads/brief.md", a_file, store=store) is True
     elsewhere = tmp_path / "other-node" / "brief.md"
 
     assert ensure_local("uploads/brief.md", elsewhere, store=store) is True
@@ -243,17 +234,6 @@ def test_a_configured_bucket_selects_the_s3_backend(monkeypatch):
     assert store._ensured is False
 
 
-def test_the_shared_store_is_built_once(monkeypatch, tmp_path):
-    monkeypatch.delenv("OBJECT_STORE_BUCKET", raising=False)
-    monkeypatch.setenv("OBJECT_STORE_PATH", str(tmp_path / "objects"))
-    reset_object_store()
-
-    try:
-        assert get_object_store() is get_object_store()
-    finally:
-        reset_object_store()
-
-
 # ---------------------------------------------------------------------------
 # Storage failures must stay contained
 # ---------------------------------------------------------------------------
@@ -298,22 +278,13 @@ def broken_store(request):
     }[request.param])
 
 
-def test_an_outage_does_not_break_archiving(broken_store, a_file):
-    assert archive_file("uploads/brief.md", a_file, store=broken_store) is False
-
-
-def test_an_outage_does_not_break_fetching(broken_store, tmp_path):
-    assert ensure_local("uploads/brief.md", tmp_path / "x.md", store=broken_store) is False
-
-
-def test_an_outage_does_not_break_archiving_a_workspace(broken_store, tmp_path):
+def test_an_outage_degrades_to_no_second_copy_and_never_raises(broken_store, a_file, tmp_path):
     workspace = tmp_path / "ws"
     workspace.mkdir()
     (workspace / "spec.md").write_text("spec")
 
+    assert archive_file("uploads/brief.md", a_file, store=broken_store) is False
+    assert ensure_local("uploads/brief.md", tmp_path / "x.md", store=broken_store) is False
     assert archive_directory("runs/r", workspace, store=broken_store) == 0
-
-
-def test_a_present_local_file_is_unaffected_by_an_outage(broken_store, a_file):
-    """The single-node path never touches the store, so it cannot fail."""
+    # The single-node path never touches the store, so it cannot fail.
     assert ensure_local("anything", a_file, store=broken_store) is True

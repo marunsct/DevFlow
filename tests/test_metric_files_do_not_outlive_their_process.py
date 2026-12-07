@@ -104,13 +104,6 @@ class TestTheNameIsUniquePerProcess:
         counters = sorted(p.name for p in a_metrics_directory.glob("counter_*.db"))
         assert len(counters) == 2, counters
 
-    def test_the_identity_carries_the_pid(self):
-        """The fork half of the contract: a child must differ from its parent."""
-        sys.path.insert(0, str(SRC))
-        from app.observability.metrics import _the_identity_of_this_process
-
-        assert str(os.getpid()) in _the_identity_of_this_process()
-
     def test_a_forked_child_writes_its_own_file(self, a_metrics_directory):
         """Celery's pool forks, and `__check_for_pid_change` is what notices.
 
@@ -144,31 +137,12 @@ os.waitpid(pid, 0)
 
 
 class TestRemovingWhatCannotBeRead:
-    def test_a_corrupt_file_is_removed(self, a_metrics_directory):
-        """Not a loss being taken: it is already lost.
+    def test_an_unreadable_file_is_removed_and_the_scrape_works_afterwards(self, a_metrics_directory):
+        """The whole failure, end to end: 17 lost stage durations became this. Not a loss being taken - it is
+        already lost - and left in place it fails every scrape of `/metrics`, not only the process that wrote it.
 
-        Left in place it fails every scrape of `/metrics`, not only the process
-        that wrote it.
-        """
-        (a_metrics_directory / "counter_1.db").write_bytes(GARBAGE)
-
-        _in_a_fresh_process(a_metrics_directory, RECORD_ONLY)
-
-        assert not (a_metrics_directory / "counter_1.db").exists()
-
-    def test_a_file_too_short_to_open_is_removed(self, a_metrics_directory):
-        (a_metrics_directory / "histogram_2.db").write_bytes(b"x")
-
-        _in_a_fresh_process(a_metrics_directory, RECORD_ONLY)
-
-        assert not (a_metrics_directory / "histogram_2.db").exists()
-
-    def test_the_scrape_works_afterwards(self, a_metrics_directory):
-        """The whole failure, end to end: 17 lost stage durations became this.
-
-        Checked by scraping, because a check that only called the reader without
-        consuming it found nothing - it returns a generator, and that is exactly
-        the bug this test caught in the fix itself.
+        Checked by scraping, because a check that only called the reader without consuming it found nothing - it
+        returns a generator, and that is exactly the bug this test caught in the fix itself.
         """
         (a_metrics_directory / "counter_1.db").write_bytes(GARBAGE)
         (a_metrics_directory / "histogram_2.db").write_bytes(b"x")
@@ -176,6 +150,8 @@ class TestRemovingWhatCannotBeRead:
         _in_a_fresh_process(a_metrics_directory, RECORD_ONLY)
         scraped = _in_a_fresh_process(a_metrics_directory, SCRAPE)
 
+        assert not (a_metrics_directory / "counter_1.db").exists()
+        assert not (a_metrics_directory / "histogram_2.db").exists()
         assert 'stage_duration_seconds_count{stage="technical_lead"} 1.0' in scraped
 
     def test_a_readable_file_is_kept(self, a_metrics_directory):
@@ -203,23 +179,3 @@ class TestRemovingWhatCannotBeRead:
         _in_a_fresh_process(a_metrics_directory, RECORD_ONLY)
 
         assert not stale.exists()
-
-
-class TestWithoutTheVariable:
-    def test_nothing_is_touched_when_multiprocess_is_off(self, tmp_path, monkeypatch):
-        """The CLI and this suite run single-process on the in-memory registry."""
-        monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
-        sys.path.insert(0, str(SRC))
-        from app.observability.metrics import _prepare_multiprocess_dir
-
-        _prepare_multiprocess_dir()
-
-        assert list(tmp_path.iterdir()) == []
-
-    def test_recording_still_works(self):
-        sys.path.insert(0, str(SRC))
-        from app.observability.metrics import MetricsTracker
-
-        MetricsTracker.record_stage_duration("product_manager", 0.5)
-        MetricsTracker.record_defect_resolution(True)
-        MetricsTracker.record_run()

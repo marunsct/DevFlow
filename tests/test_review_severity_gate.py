@@ -25,73 +25,33 @@ format the message printed *after* the revision limit was reached.
 
 from __future__ import annotations
 
-from app.agents.architecture_reviewer import (
-    ArchitectureReviewFinding,
-    ArchitectureReviewOutput,
-)
+from types import SimpleNamespace
+
+import pytest
+
+from app.agents.architecture_reviewer import ArchitectureReviewOutput
 from app.graph.workflow import _findings_that_block
 
 
-def _finding(severity: str) -> ArchitectureReviewFinding:
-    return ArchitectureReviewFinding(
-        severity=severity,
-        description="something",
-        evidence="somewhere",
-        required_remediation="change it",
-    )
+@pytest.mark.parametrize(
+    ("severities", "blocking"),
+    [
+        # Rounds 2, 3 and 4 of one run.
+        (["minor", "minor", "minor", "minor"], []),
+        (["blocking", "minor"], ["blocking"]),
+        (["major", "minor", "major"], ["major", "major"]),
+        # The lowest rungs: `informational` is the architecture reviewer's.
+        (["informational", "suggestion"], []),
+        # Four reviewers, four vocabularies: a gating set that covered only one
+        # would gate that reviewer and let the others through.
+        (["critical", "high", "medium", "low", "info"], ["critical", "high"]),
+        (["  Blocking "], ["  Blocking "]),
+    ],
+)
+def test_only_blocking_major_critical_and_high_findings_block(severities, blocking) -> None:
+    review = SimpleNamespace(findings=[SimpleNamespace(severity=s) for s in severities])
 
-
-def _review(*severities: str) -> ArchitectureReviewOutput:
-    return ArchitectureReviewOutput(
-        status="changes_required",
-        findings=[_finding(s) for s in severities],
-    )
-
-
-def test_minor_findings_do_not_block() -> None:
-    """Rounds 2, 3 and 4 of one run."""
-    assert _findings_that_block(_review("minor", "minor", "minor", "minor")) == []
-
-
-def test_blocking_and_major_do_block() -> None:
-    assert len(_findings_that_block(_review("blocking", "minor"))) == 1
-    assert len(_findings_that_block(_review("major", "minor", "major"))) == 2
-
-
-def test_informational_and_suggestion_do_not_block() -> None:
-    """The two vocabularies' lowest rungs. `suggestion` belongs to the
-    milestone reviewer, `informational` to the architecture reviewer."""
-    assert _findings_that_block(_review("informational")) == []
-
-
-def test_the_security_vocabulary_is_covered_too() -> None:
-    """Four reviewers, four vocabularies. A gating set that covered only one
-    would gate that reviewer and let the others through - or, as it did, gate
-    none of them.
-    """
-    from types import SimpleNamespace
-
-    security = SimpleNamespace(
-        findings=[
-            SimpleNamespace(severity="critical"),
-            SimpleNamespace(severity="high"),
-            SimpleNamespace(severity="medium"),
-            SimpleNamespace(severity="low"),
-            SimpleNamespace(severity="info"),
-        ]
-    )
-
-    blocking = _findings_that_block(security)
-
-    assert [f.severity for f in blocking] == ["critical", "high"]
-
-
-def test_severity_is_matched_regardless_of_case_or_spacing() -> None:
-    from types import SimpleNamespace
-
-    review = SimpleNamespace(findings=[SimpleNamespace(severity="  Blocking ")])
-
-    assert len(_findings_that_block(review)) == 1
+    assert [f.severity for f in _findings_that_block(review)] == blocking
 
 
 def test_a_review_with_no_findings_blocks_nothing() -> None:

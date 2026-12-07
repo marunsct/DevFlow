@@ -82,23 +82,13 @@ def _read_until_the_exit_is_named(backend) -> str:
     return out
 
 
-def test_cycling_the_whole_file_set_does_name_the_exit(backend):
-    """The case the per-file rungs are slow to reach."""
-    assert EXIT in _read_until_the_exit_is_named(backend)
-
-
-def test_it_names_both_exits_and_neither_is_read_again(backend):
+def test_cycling_the_whole_file_set_names_both_exits_and_still_says_where_the_content_is(backend):
+    """The case the per-file rungs are slow to reach. The measured principle: every rung that takes something away
+    does worse, so this one adds the exits and still says what the file is, or where its content already is."""
     out = _read_until_the_exit_is_named(backend)
 
-    assert "structured response" in out
-    assert "blockers" in out
-
-
-def test_the_rung_adds_information_rather_than_removing_it(backend):
-    """The measured principle: every rung that takes something away does worse."""
-    out = _read_until_the_exit_is_named(backend)
-
-    # It still says what the file is, or where the content already is.
+    assert EXIT in out
+    assert "structured response" in out and "blockers" in out
     assert "same bytes" in out or "already have it" in out
 
 

@@ -57,21 +57,18 @@ def test_a_step_of_a_repair_is_allowed(workspace, name, body, line, replacement)
 
     assert result["status"] == "edited"
     assert replacement.strip() in target.read_text(encoding="utf-8")
+    assert "Nothing was written" not in (result.get("note") or ""), (
+        "the change is on disk; saying otherwise is the tool lying about what it did"
+    )
 
 
-@pytest.mark.parametrize("name,body,line,replacement", BROKEN, ids=lambda v: str(v)[:10])
-def test_the_model_is_told_what_is_still_wrong(workspace, name, body, line, replacement):
-    target = workspace / "p" / name
-    target.write_text(body, encoding="utf-8")
+def test_the_model_is_told_what_is_still_wrong(workspace):
+    target = workspace / "p" / "main.js"
+    target.write_text("const li = 1;\nconst li = 2;\nfunction f() {\n", encoding="utf-8")
 
-    result = replace_approved_lines(workspace, f"p/{name}", line, line, replacement)
-    note = result.get("note") or ""
+    result = replace_approved_lines(workspace, "p/main.js", 2, 2, "const other = 2;")
 
-    if note:
-        assert "still does not parse" in note or "already broken" in note
-        assert "Nothing was written" not in note, (
-            "the change is on disk; saying otherwise is the tool lying about what it did"
-        )
+    assert "still does not parse" in result["note"] or "already broken" in result["note"]
 
 
 def test_an_edit_that_breaks_a_healthy_file_is_still_refused(workspace):

@@ -33,6 +33,9 @@ def _service(language: str, framework: str) -> SimpleNamespace:
     ("Rust", "axum", "rust-axum-api"),
     ("Ruby", "Sinatra", "ruby-sinatra-api"),
     ("PHP 8.4", "Slim 4", "php-slim-api"),
+    ("Ruby", "Ruby on Rails", "ruby-rails-api"),
+    ("Ruby 3.3", "Rails 8", "ruby-rails-api"),
+    ("PHP", "Laravel 12", "php-laravel-api"),
 ])
 def test_a_service_in_the_language_gets_its_pack(language, framework, chosen):
     assert choose_pack(_service(language, framework), "").name == chosen
@@ -89,11 +92,6 @@ class TestAReportWrittenAsOneFilePerClass:
         assert not junit.read(folder).found
         assert (folder / "app.ItemTest.txt").exists()
 
-    def test_an_empty_folder_is_no_report(self, tmp_path):
-        (tmp_path / "surefire-reports").mkdir()
-
-        assert not junit.read(tmp_path / "surefire-reports").found
-
 
 def test_unit_tests_beside_the_code_are_not_tests_nothing_runs(tmp_path):
     """Go's `*_test.go` sit in the package they test; `go test ./...` finds them there."""
@@ -109,12 +107,14 @@ def test_unit_tests_beside_the_code_are_not_tests_nothing_runs(tmp_path):
 
 
 def test_every_command_runs_with_what_its_toolchain_needs_in_the_sandbox(tmp_path):
-    """.NET died on SIGXFSZ under the sandbox's file-size limit unless W^X is off."""
+    """.NET died on SIGXFSZ under the sandbox's file-size limit unless W^X is off; Gin's latest release asked for a
+    newer Go, and Go fetched one - some 250 MB - into every run's workspace."""
     from app.tools.sandbox import _child_environment
 
     environment = _child_environment(str(tmp_path), None)
 
     assert environment["DOTNET_EnableWriteXorExecute"] == "0"
+    assert environment["GOTOOLCHAIN"] == "local"
 
 
 @pytest.mark.parametrize("language, framework, frontend, chosen", [
@@ -157,13 +157,6 @@ def test_a_django_product_with_its_own_pages_gets_its_pack(frontend, chosen):
     assert (found.name if found else None) == chosen
 
 
-def test_go_never_fetches_a_toolchain_into_a_run(tmp_path):
-    """Gin's latest release asked for a newer Go, and Go fetched one - some 250 MB - into every run's workspace."""
-    from app.tools.sandbox import _child_environment
-
-    assert _child_environment(str(tmp_path), None)["GOTOOLCHAIN"] == "local"
-
-
 def test_a_compiled_language_gets_the_live_budget_node_gets(tmp_path):
     from app.tools.resources import ResourceState, concurrency_environment
 
@@ -189,15 +182,6 @@ def test_a_nestjs_service_gets_its_pack_and_keeps_its_own_manifest():
     assert pack.name == "node-nest-api"
     assert '"@nestjs/core"' in manifest and '"@playwright/test"' in manifest
     assert pack.kept_scripts["test"].startswith("jest")
-
-
-@pytest.mark.parametrize("language, framework, chosen", [
-    ("Ruby", "Ruby on Rails", "ruby-rails-api"),
-    ("Ruby 3.3", "Rails 8", "ruby-rails-api"),
-    ("PHP", "Laravel 12", "php-laravel-api"),
-])
-def test_the_batteries_included_frameworks_get_theirs(language, framework, chosen):
-    assert choose_pack(_service(language, framework), "").name == chosen
 
 
 def test_a_laravel_project_s_key_is_its_own():

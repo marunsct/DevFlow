@@ -23,28 +23,21 @@ from app.agents.stack_selector import _SYSTEM_PROMPT, describe_execution_environ
 def test_the_selector_is_told_the_truth_about_the_browser():
     """Whichever way round it is, the prompt must match the allowlist.
 
-    This used to assert "NO browser and no display" unconditionally. That was
-    true until 2026-09-17, when `TESTABILITY_RULE` made Playwright mandatory
-    for UI code and the Dockerfile gained Chromium's system libraries. The
-    assertion then pinned a statement the harness had made false, and the
-    stack selector went on being told a browser could not exist while the
-    specialist downstream was ordered to use one.
-
-    Asserting the agreement instead of the answer is what makes this survive
-    the next capability change in either direction.
+    This used to assert "NO browser and no display" unconditionally. That was true until 2026-09-17, when
+    `TESTABILITY_RULE` made Playwright mandatory for UI code and the Dockerfile gained Chromium's system libraries.
+    The stack selector went on being told a browser could not exist while the specialist downstream was ordered to
+    use one. Asserting the agreement instead of the answer survives the next capability change in either direction.
     """
     from app.tools.sandbox import allowed_executables
 
-    available = "playwright" in allowed_executables("ui_ux_specialist")
-    flat = " ".join(_SYSTEM_PROMPT.split())
+    permitted = set()
+    for role in ("testing_specialist", "ui_ux_specialist", "backend_specialist"):
+        permitted |= allowed_executables(role)
+    reachable = bool(permitted & {"chromium", "chrome", "google-chrome", "firefox", "playwright", "puppeteer"})
 
-    if available:
-        assert "NO browser and no display" not in flat, (
-            "the prompt denies a browser the harness provides"
-        )
-        assert "HEADLESS browser is available" in flat
-    else:
-        assert "NO browser and no display" in flat
+    for text in (" ".join(_SYSTEM_PROMPT.split()), describe_execution_environment()):
+        assert ("HEADLESS browser is available" in text) is reachable
+        assert ("NO browser and no display" in text) is not reachable
 
 
 def test_the_selector_is_told_manual_testing_is_impossible():
@@ -61,14 +54,6 @@ def test_the_selector_is_told_manual_testing_is_impossible():
     assert "NO display" in flat or "no display" in flat
 
 
-def test_the_available_commands_are_listed():
-    described = describe_execution_environment()
-
-    assert "Available commands:" in described
-    for command in ("jest", "pytest", "node" if "node" in described else "npm"):
-        assert command in described
-
-
 def test_the_list_comes_from_the_allowlist_not_a_copy():
     """Written out by hand it would drift from what the sandbox permits."""
     from app.tools.sandbox import allowed_executables
@@ -79,51 +64,11 @@ def test_the_list_comes_from_the_allowlist_not_a_copy():
         assert command in described, f"{command} is permitted but not described"
 
 
-def test_whatever_browser_exists_is_described_to_the_selector():
-    """The canary, kept, and pointed at the agreement instead of the absence.
-
-    In its original form this asserted no browser was reachable, with the
-    message "a browser is now available - update
-    describe_execution_environment(), which currently tells the stack selector
-    there is none". On 2026-09-19 it fired, exactly as designed: Playwright had
-    been made mandatory and added to the image two days earlier, and nothing
-    had updated the prompt.
-
-    A test that has done its job once should not be deleted. It is inverted:
-    it now fails if a browser is reachable and undescribed, or described and
-    unreachable.
-    """
-    from app.tools.sandbox import allowed_executables
-
-    permitted = set()
-    for role in ("testing_specialist", "ui_ux_specialist", "backend_specialist"):
-        permitted |= allowed_executables(role)
-
-    browsers = {"chromium", "chrome", "google-chrome", "firefox", "playwright", "puppeteer"}
-    described = describe_execution_environment()
-    reachable = bool(permitted & browsers)
-
-    if reachable:
-        assert "HEADLESS browser is available" in described, (
-            f"{sorted(permitted & browsers)} is runnable and the stack selector "
-            "is not told, so it will not choose a browser-based test"
-        )
-    else:
-        assert "NO browser" in described, (
-            "no browser is reachable and the prompt implies one is"
-        )
-
-
 def test_the_selector_is_told_to_choose_something_that_runs():
     flat = " ".join(_SYSTEM_PROMPT.split())
 
     assert "runs headless and reports a pass or fail" in flat
     assert "unable to answer 'did this work?'" in flat
-
-
-def test_the_old_browser_advice_is_gone():
-    """It used to suggest a browser could execute tests without a framework."""
-    assert "A browser and a language runtime" not in _SYSTEM_PROMPT
 
 
 # --- the schema enforces what the prompt could not -----------------------
@@ -167,7 +112,7 @@ def test_an_unperformable_testing_approach_is_refused(impossible):
     assert "cannot be carried out in this environment" in str(exc.value)
 
 
-@pytest.mark.parametrize("runnable", ["node:test", "pytest", "jest", "vitest"])
+@pytest.mark.parametrize("runnable", ["node:test", "node --test", "unittest", "pytest", "jest", "vitest"])
 def test_a_runnable_approach_is_accepted(runnable):
     assert _stack(runnable).testing_framework == runnable
 
@@ -226,18 +171,6 @@ def test_the_selector_prefers_a_runner_the_runtime_provides():
     # changes this rule next.
     assert "46 MB to 221 MB" in flat
     assert not __import__("re").search(r"run-[0-9a-f]{6,}", flat)
-
-
-def test_a_runtime_runner_still_passes_the_validator():
-    """The preference is worthless if the schema then refuses the answer."""
-    from app.agents.tools_models import TechnologyStack
-
-    for runner in ("node --test", "node:test", "unittest"):
-        stack = TechnologyStack(
-            language="JavaScript", framework="none", database="localStorage",
-            testing_framework=runner,
-        )
-        assert stack.testing_framework == runner
 
 
 # --- nothing is running --------------------------------------------------

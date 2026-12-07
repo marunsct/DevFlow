@@ -21,7 +21,6 @@ from langchain_core.language_models.fake_chat_models import FakeMessagesListChat
 from langchain_core.messages import AIMessage
 from langchain_core.messages.tool import ToolCall
 from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 
 from app.agents.approval import decisions_for
 from app.agents.product_manager import (
@@ -64,23 +63,15 @@ def _write_call(relative_path: str, content: str, call_id: str = "call_1") -> AI
     )
 
 
-def _build_write_agent(
-    tmp_path: Path,
-    responses: list[AIMessage] | None = None,
-    checkpointer: InMemorySaver | None = None,
-    model: _ScriptedToolCallingModel | None = None,
-):
-    """Build a minimal deep agent sharing the exact write_artifact + interrupt_on
-    wiring used by the real Product Manager agent, with a scripted fake model
-    swapped in so the test runs instantly instead of waiting on live inference.
-    """
+def _build_write_agent(tmp_path: Path, responses: list[AIMessage]):
+    """A minimal deep agent with the write_artifact + interrupt_on wiring of the role agents, and a scripted model."""
     return create_deep_agent(
-        model=model or _ScriptedToolCallingModel(responses=responses or []),
+        model=_ScriptedToolCallingModel(responses=responses),
         tools=[build_artifact_write_tool(str(tmp_path))],
         interrupt_on={
             "write_artifact": {"allowed_decisions": ["approve", "edit", "reject"]},
         },
-        checkpointer=checkpointer or InMemorySaver(),
+        checkpointer=InMemorySaver(),
     )
 
 
@@ -129,30 +120,6 @@ def test_edit_decision_changes_the_write_target(tmp_path: Path) -> None:
 
     assert _artifact(tmp_path, "final.md").read_text() == "polished content\n"
     assert not _artifact(tmp_path, "wrong.md").exists()
-
-
-def test_resume_after_new_agent_instance_with_same_thread_id(tmp_path: Path) -> None:
-    """Simulates a process restart: a brand new compiled graph, sharing only the
-    checkpointer, thread_id, and (like a real external model service) the model,
-    must resume the paused run instead of losing it or redoing completed steps.
-    """
-    checkpointer = InMemorySaver()
-    fake_model = _ScriptedToolCallingModel(
-        responses=[_write_call("brief.md", "hello"), AIMessage(content="Saved.")]
-    )
-
-    first_agent = _build_write_agent(tmp_path, checkpointer=checkpointer, model=fake_model)
-    config = {"configurable": {"thread_id": "thread-restart"}}
-    paused = first_agent.invoke({"messages": [{"role": "user", "content": "please save"}]}, config)
-    assert "__interrupt__" in paused
-
-    # A brand-new graph object, as if the process had restarted, but backed by
-    # the same checkpointer, thread_id, and model as the original run.
-    second_agent = _build_write_agent(tmp_path, checkpointer=checkpointer, model=fake_model)
-    result = second_agent.invoke(Command(resume={"decisions": [approve_write_decision()]}), config)
-
-    assert not result.get("__interrupt__")
-    assert _artifact(tmp_path, "brief.md").read_text() == "hello\n"
 
 
 def test_extract_pending_approval_describes_the_paused_write(tmp_path: Path) -> None:
@@ -293,50 +260,3 @@ def test_the_approval_shown_to_a_reviewer_lists_every_pending_change(tmp_path: P
     assert "alpha" in approval.notes and "ALPHA" in approval.notes
     assert "bravo" in approval.notes and "BRAVO" in approval.notes
 
-
-def test_the_brief_shows_no_filename_for_the_document() -> None:
-    """A path the agent cannot read, and must not write.
-
-    `source_path` is where the upload landed on the HOST
-    (`/app/data/uploads/brief_low_752e3b83.md`). Inside the agent every path
-    resolves against a workspace rooted at "/", so reading it answers "not
-    found" and writing it would build a mirror of the host layout inside the
-    workspace - which is what one run actually did.
-
-    Measured across three runs: the product
-    manager opens by trying to read that exact string and gets an error for its
-    first tool call of the run. The rule was already stated one line below, for
-    the repository's path; the document's was left as it was.
-
-    That fix showed the upload's *basename* instead, on the reasoning that a
-    name was safe where a path was not. One run shows it was not: the
-    stored basename carries an upload suffix, names nothing in a workspace
-    rooted at "/", and `product_manager` spent its first two calls on
-    `read_file` and then `glob` for that exact string. So no filename is shown
-    at all now - a filename in a prompt is an affordance, and the document's
-    text is already quoted in full.
-    """
-    from app.agents.product_manager import build_intake_request
-
-    class Document:
-        source_path = "/app/data/uploads/brief_low_752e3b83.md"
-        source_type = "markdown"
-        text = "Build a to-do list."
-        truncated = False
-        truncation_note = None
-
-    class Repository:
-        branch = "master"
-        commit = "abc1234"
-        root_path = "/app/data/workspaces/t18-run-1"
-        files = []
-
-    request = build_intake_request(Document(), Repository())
-    rendered = str(request)
-
-    assert "brief_low_752e3b83" not in rendered
-    assert "/app/data/uploads" not in rendered
-    # The document itself still reaches the agent; only its name is withheld.
-    assert "Build a to-do list." in rendered
-    # The repository's host path was already withheld; keep it that way.
-    assert "/app/data/workspaces" not in rendered

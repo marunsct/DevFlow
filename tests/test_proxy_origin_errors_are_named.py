@@ -46,23 +46,19 @@ def _httpx_record(status: int) -> logging.LogRecord:
     )
 
 
+def _watched(handler: logging.Handler) -> bool:
+    return any(isinstance(f, _ProxyErrorFilter) for f in handler.filters)
+
+
 class TestItNamesTheCause:
-    def test_a_524_is_explained(self, caplog):
+    def test_a_524_is_explained_with_both_timeouts_and_what_to_change(self, caplog):
         with caplog.at_level(logging.WARNING, logger="app.observability.proxy_timeouts"):
             _ProxyErrorFilter().filter(_httpx_record(524))
         assert "524" in caplog.text
         assert "proxy" in caplog.text.lower()
         assert "100 seconds" in caplog.text, "the actual cap should be named"
-
-    def test_it_names_the_derived_timeout_that_is_being_overridden(self, caplog):
-        """The mismatch is the finding; one number without the other is half of it."""
-        with caplog.at_level(logging.WARNING, logger="app.observability.proxy_timeouts"):
-            _ProxyErrorFilter().filter(_httpx_record(524))
+        # The mismatch is the finding; one number without the other is half of it.
         assert "request timeout this deployment derived" in caplog.text
-
-    def test_it_says_what_to_change(self, caplog):
-        with caplog.at_level(logging.WARNING, logger="app.observability.proxy_timeouts"):
-            _ProxyErrorFilter().filter(_httpx_record(524))
         assert "MODEL_MAX_OUTPUT_TOKENS" in caplog.text
 
     @pytest.mark.parametrize("code", sorted(PROXY_ORIGIN_ERRORS))
@@ -131,52 +127,24 @@ class TestItIsActuallyInstalled:
 
         assert any(isinstance(f, _ProxyErrorFilter) for f in httpx_logger.filters)
 
-    def test_installing_twice_is_harmless(self):
-        from app.observability.proxy_timeouts import install
-
-        install()
-        install()
-
-    def test_it_attaches_to_handlers_not_only_the_logger(self):
-        """A logger filter runs only where the record is created.
-
-        Verified live on 2026-09-21: attached to the `httpx` logger alone, in
-        the Celery pool child, two real `HTTP/1.1 524` responses went past
-        without the diagnostic firing - Celery routes worker output through its
-        own handlers. A handler filter sees a record wherever it came from.
-        """
-        import logging
-
-        from app.observability.proxy_timeouts import _already_watching, install
-
-        handler = logging.StreamHandler()
-        logging.getLogger().addHandler(handler)
-        try:
-            install()
-            # Asked of the handler, not of a set of remembered ids. See
-            # `_already_watching`: an id set answers a different question and
-            # gets it wrong as soon as an address is reused.
-            assert _already_watching(handler)
-        finally:
-            logging.getLogger().removeHandler(handler)
-
     def test_a_later_call_picks_up_handlers_that_appeared_since(self):
         """Celery installs its handlers after `worker_process_init` fires.
 
         A single "already installed" flag meant the first call attached to the
         handlers that existed then - none - and every later call returned early.
+        It attaches to handlers, not only the logger: verified live on
+        2026-09-21, attached to the `httpx` logger alone, in the Celery pool
+        child, two real `HTTP/1.1 524` responses went past unnamed.
         """
-        import logging
-
-        from app.observability.proxy_timeouts import _already_watching, install
+        from app.observability.proxy_timeouts import install
 
         install()
         handler = logging.StreamHandler()
         logging.getLogger().addHandler(handler)
         try:
-            assert not _already_watching(handler)
+            assert not _watched(handler)
             install()
-            assert _already_watching(handler)
+            assert _watched(handler)
         finally:
             logging.getLogger().removeHandler(handler)
 
@@ -189,16 +157,14 @@ class TestItIsActuallyInstalled:
         filter. Simulated here by attaching, dropping the handler, and bringing
         a fresh one in: the new handler must be watched on its own account.
         """
-        import logging
-
-        from app.observability.proxy_timeouts import _already_watching, install
+        from app.observability.proxy_timeouts import install
 
         root = logging.getLogger()
         first = logging.StreamHandler()
         root.addHandler(first)
         try:
             install()
-            assert _already_watching(first)
+            assert _watched(first)
         finally:
             root.removeHandler(first)
         del first
@@ -207,7 +173,7 @@ class TestItIsActuallyInstalled:
         root.addHandler(second)
         try:
             install()
-            assert _already_watching(second), (
+            assert _watched(second), (
                 "a new handler was skipped, so the 524 it carries goes unnamed"
             )
         finally:

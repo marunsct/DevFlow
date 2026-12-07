@@ -56,7 +56,6 @@ def test_removing_one_of_two_names_only_that_one(project: Path):
 
     assert len(problems) == 1
     assert "`getTasks`" in problems[0]
-    assert "`addTask`" in problems[0].split("imports")[0] or True
     assert "exports `addTask`" in problems[0]
 
 
@@ -129,24 +128,19 @@ def test_installed_packages_are_not_walked(tmp_path: Path):
     assert any("app.test.mjs" in problem for problem in problems)
 
 
-def test_an_import_inside_a_comment_does_not_count(project: Path):
+@pytest.mark.parametrize(
+    "commented",
+    ["// import { addTask, getTasks } from './app.js';\n", "/* import { addTask } from './app.js'; */\n"],
+    ids=["line comment", "block comment"],
+)
+def test_an_import_inside_a_comment_does_not_count(project: Path, commented: str):
     """`_RELATIVE` is anchored to a line start and ignores these already.
 
     `_NAMED_FROM`, which this check uses, is not - it matches an import
     wherever it appears, including inside a comment. The note would then tell
     an agent it was breaking an import that nothing makes.
     """
-    (project / "app.test.mjs").write_text(
-        "// import { addTask, getTasks } from './app.js';\n", encoding="utf-8"
-    )
-
-    assert who_would_break(project / "app.js", EXPORTS_NEITHER, project) == []
-
-
-def test_an_import_inside_a_block_comment_does_not_count(project: Path):
-    (project / "app.test.mjs").write_text(
-        "/* import { addTask } from './app.js'; */\n", encoding="utf-8"
-    )
+    (project / "app.test.mjs").write_text(commented, encoding="utf-8")
 
     assert who_would_break(project / "app.js", EXPORTS_NEITHER, project) == []
 

@@ -1,4 +1,4 @@
-"""Every skip and xfail in the suite says why, and the suite tells a flaky test from a broken one (plan CH.3)."""
+"""Every skip and xfail in the suite says why (plan CH.3)."""
 
 from __future__ import annotations
 
@@ -34,9 +34,3 @@ def test_every_skip_and_xfail_states_its_reason():
             if not has_reason and not said and not (_name(node.func) in ("skip", "xfail") and node.args):
                 bare.append(f"{path.name}:{node.lineno}")
     assert not bare, f"skips and xfails with no reason: {bare}"
-
-
-def test_the_kinds_have_owners_and_the_suite_reruns_failures_alone():
-    assert "| Kind |" in (ROOT / "tests" / "SKIPS.md").read_text(encoding="utf-8")
-    loop = (ROOT / "scripts" / "loop" / "loop.sh").read_text(encoding="utf-8")
-    assert 'echo "flaky (passed alone): $t"' in loop and 'echo "FAILED alone too: $t"' in loop

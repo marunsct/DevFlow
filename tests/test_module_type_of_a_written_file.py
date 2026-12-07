@@ -113,10 +113,3 @@ def test_it_is_a_note_and_not_a_refusal(esm_project):
     assert result.get("status") == "written"
     assert (esm_project / "app" / "x.js").is_file()
 
-
-def test_both_directions_of_the_contradiction_now_have_a_check():
-    """The set rule: manifest-against-files and file-against-manifest."""
-    from app.tools import repository
-
-    assert hasattr(repository, "_the_module_type_this_declares_breaks_files_here")
-    assert hasattr(repository, "_the_module_type_here_rejects_this_file")

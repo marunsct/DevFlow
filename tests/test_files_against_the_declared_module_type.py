@@ -20,196 +20,69 @@ from pathlib import Path
 
 import pytest
 
-from app.analysis.integration_checks import (
-    _files_that_contradict_the_declared_module_type as contradictions,
-)
+from app.analysis.integration_checks import summarise_integration
 
 ESM_MANIFEST = '{"name":"p","type":"module","scripts":{"test":"node --test"}}'
 PLAIN_MANIFEST = '{"name":"p","scripts":{"test":"node --test"}}'
 REQUIRES = "const { addTask } = require('../app.js');\n"
 EXPORTS = "function addTask() {}\nmodule.exports = { addTask };\n"
 IMPORTS = "import { addTask } from '../app.js';\n"
+FINDING = "require is not defined in ES module scope"
 
 
-@pytest.fixture
-def workspace(tmp_path: Path):
-    def build(files: dict[str, str]) -> tuple[list[Path], Path]:
-        project = tmp_path / "app"
-        written = []
-        for name, content in files.items():
-            path = project / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8")
-            written.append(path)
-        return written, tmp_path
-
-    return build
+def _summary(tmp_path: Path, files: dict[str, str]) -> str:
+    for name, content in files.items():
+        path = tmp_path / "app" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    return summarise_integration(str(tmp_path))
 
 
-def test_every_contradicting_file_is_named_in_one_finding(workspace):
-    files, root = workspace({
+def test_every_contradicting_file_is_named_in_one_finding_that_says_why(tmp_path):
+    summary = _summary(tmp_path, {
         "package.json": ESM_MANIFEST,
         "test/addTask.test.js": REQUIRES,
         "test/editTask.test.js": REQUIRES,
         "app.js": IMPORTS,
     })
 
-    problems = contradictions(files, root)
-
-    assert len(problems) == 1
-    assert "test/addTask.test.js" in problems[0]
-    assert "test/editTask.test.js" in problems[0]
+    assert summary.count(FINDING) == 1
+    assert "test/addTask.test.js" in summary and "test/editTask.test.js" in summary
+    assert "a failing test run per file" in summary, "one at a time is the expensive way"
 
 
-def test_the_finding_says_why_one_at_a_time_is_the_expensive_way(workspace):
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "test/a.test.js": REQUIRES,
-    })
-
-    assert "a failing test run per file" in contradictions(files, root)[0]
-
-
-def test_the_finding_names_the_error_node_actually_throws(workspace):
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "test/a.test.js": REQUIRES,
-    })
-
-    assert "require is not defined in ES module scope" in contradictions(files, root)[0]
+@pytest.mark.parametrize("source", [
+    EXPORTS,  # `module.exports` counts as well as `require`
+    "const fs = require('fs');\n",  # the feature-detection exemption is per file
+    # Blanking string literals removes the quote `require('y')` was matched by; the first version of the stripper
+    # insisted on that quote and so hid every real require it was meant to preserve.
+    "const x = require('y');\n",
+])
+def test_commonjs_in_a_js_file_under_a_module_manifest_is_reported(tmp_path, source):
+    assert FINDING in _summary(tmp_path, {"package.json": ESM_MANIFEST, "app.js": source})
 
 
-def test_module_exports_counts_as_well_as_require(workspace):
-    files, root = workspace({"package.json": ESM_MANIFEST, "app.js": EXPORTS})
-
-    assert len(contradictions(files, root)) == 1
-
-
-def test_a_package_whose_files_all_agree_is_left_alone(workspace):
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "test/a.test.js": IMPORTS,
-        "app.js": IMPORTS,
-    })
-
-    assert contradictions(files, root) == []
-
-
-def test_a_cjs_file_keeps_require_and_is_exempt(workspace):
-    """Verified in the worker image: `.cjs` keeps `require` under type: module."""
-    files, root = workspace({"package.json": ESM_MANIFEST, "test/a.test.cjs": REQUIRES})
-
-    assert contradictions(files, root) == []
-
-
-def test_a_manifest_that_declares_nothing_is_not_this_check(workspace):
-    """Node reparses a typeless `.js` that uses module syntax - measured."""
-    files, root = workspace({"package.json": PLAIN_MANIFEST, "test/a.test.js": REQUIRES})
-
-    assert contradictions(files, root) == []
-
-
-def test_installed_packages_are_not_the_project(workspace):
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "node_modules/left-pad/index.js": REQUIRES,
-    })
-
-    assert contradictions(files, root) == []
-
-
-def test_the_reviewer_reports_it(tmp_path: Path):
-    from app.analysis.integration_checks import summarise_integration
-
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(ESM_MANIFEST, encoding="utf-8")
-    (project / "app.js").write_text(EXPORTS, encoding="utf-8")
-
-    assert "ES module scope" in summarise_integration(str(tmp_path))
-
-
-def test_a_file_that_feature_detects_commonjs_is_left_alone(workspace):
-    """`typeof module !== 'undefined'` is the safe way to touch it, and works.
-
-    Run 9ff00d's `todo-app/app.js` ends with
-
-        if (typeof module !== 'undefined' && module.exports) {
-            module.exports = { Task, AppState, render };
-        }
-
-    under a manifest declaring `"type": "module"`. Verified in the worker image
-    on Node 20.20.2: the file loads and runs, because `typeof` on an undeclared
-    identifier does not throw and the branch is simply not taken. This check
-    reported it as broken until the guard was recognised.
-
-    The guard is recognised by `'undefined'`, which stripping removes: matching
-    it against stripped code made every guarded file among the stored
-    workspaces report as broken again.
-    """
-    guarded = (
+@pytest.mark.parametrize("files", [
+    pytest.param({"package.json": ESM_MANIFEST, "test/a.test.js": IMPORTS, "app.js": IMPORTS}, id="all-agree"),
+    # Verified in the worker image: `.cjs` keeps `require` under type: module.
+    pytest.param({"package.json": ESM_MANIFEST, "test/a.test.cjs": REQUIRES}, id="cjs-file"),
+    # Node reparses a typeless `.js` that uses module syntax - measured.
+    pytest.param({"package.json": PLAIN_MANIFEST, "test/a.test.js": REQUIRES}, id="no-declared-type"),
+    pytest.param({"package.json": ESM_MANIFEST, "node_modules/left-pad/index.js": REQUIRES}, id="installed-package"),
+    # An agent converting a file comments the old call out; a check reading raw text went on reporting it.
+    pytest.param({"package.json": ESM_MANIFEST, "app.js": "// const x = require('y');\nexport const z = 1;\n"},
+                 id="line-comment"),
+    pytest.param({"package.json": ESM_MANIFEST, "app.js": "/* module.exports = {}; */\nexport const z = 1;\n"},
+                 id="block-comment"),
+    pytest.param({"package.json": ESM_MANIFEST, "app.js": "export const s = \"require('x')\";\n"}, id="in-a-string"),
+    # `typeof module !== 'undefined'` does not throw on an undeclared identifier, so the file loads and runs
+    # (verified on Node 20.20.2). The guard is recognised by `'undefined'`, which stripping removes: matching it
+    # against stripped code made every guarded file among the stored workspaces report as broken again.
+    pytest.param({"package.json": ESM_MANIFEST, "app.js": (
         "export const Task = 1;\n"
         "if (typeof module !== 'undefined' && module.exports) {\n"
         "  module.exports = { Task };\n"
-        "}\n"
-    )
-    files, root = workspace({"package.json": ESM_MANIFEST, "app.js": guarded})
-
-    assert contradictions(files, root) == []
-
-
-def test_an_unguarded_require_beside_a_guarded_one_is_still_reported(workspace):
-    """The exemption is per file, and only for files that really do detect."""
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "helper.js": "const fs = require('fs');\n",
-    })
-
-    assert len(contradictions(files, root)) == 1
-
-
-def test_a_require_inside_a_comment_is_not_a_require(workspace):
-    """It matters most in exactly the situation this check exists for.
-
-    An agent converting a file from CommonJS to ES modules comments the old
-    call out, and a check reading the raw text goes on reporting the file as
-    broken after it has been fixed.
-    """
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "app.js": "// const x = require('y');\nexport const z = 1;\n",
-    })
-
-    assert contradictions(files, root) == []
-
-
-def test_a_require_inside_a_block_comment_is_not_a_require(workspace):
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "app.js": "/* module.exports = {}; */\nexport const z = 1;\n",
-    })
-
-    assert contradictions(files, root) == []
-
-
-def test_a_require_inside_a_string_is_not_a_require(workspace):
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "app.js": "export const s = \"require('x')\";\n",
-    })
-
-    assert contradictions(files, root) == []
-
-
-def test_a_real_require_survives_the_stripping(workspace):
-    """Blanking string literals removes the quote `require('y')` was matched by.
-
-    The first version of the stripper insisted on that quote and so hid every
-    real require it was meant to preserve.
-    """
-    files, root = workspace({
-        "package.json": ESM_MANIFEST,
-        "app.js": "const x = require('y');\n",
-    })
-
-    assert len(contradictions(files, root)) == 1
+        "}\n")}, id="feature-detected"),
+])
+def test_a_package_that_node_loads_is_left_alone(tmp_path, files):
+    assert FINDING not in _summary(tmp_path, files)

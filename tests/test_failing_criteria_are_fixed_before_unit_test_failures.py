@@ -84,12 +84,14 @@ def test_side_by_side_the_failing_criteria_go_in_the_first_batch(monkeypatch, tm
     assert update["fix_batch"] == [10, 11]
 
 
-def test_side_by_side_with_the_switch_off_the_defects_go_as_raised(monkeypatch, tmp_path, two_side_by_side):
+def test_side_by_side_with_the_switch_off_the_defects_go_as_raised_and_nothing_is_recorded(
+        monkeypatch, tmp_path, two_side_by_side, transcript):
     monkeypatch.setenv("FIX_ORDER_CRITERIA_FIRST", "off")
 
     update, _ = the_fix_stage.run(tmp_path, the_fix_stage.a_state(tmp_path, *_the_round_as_raised()), side_by_side=True)
 
     assert update["fix_batch"] == [0, 1]
+    assert transcript() == []
 
 
 def test_every_open_defect_is_still_sent_in_the_same_round(monkeypatch, tmp_path, two_side_by_side):
@@ -132,14 +134,6 @@ def test_a_round_whose_order_changed_is_recorded_once_with_what_moved_ahead(monk
     assert [moved["index"] for moved in entry["moved_ahead"]] == list(CRITERIA)
     assert entry["round"] == 2 and entry["behind"] == 10
     assert switch_firing.fired([entry]) == ["FIX_ORDER_CRITERIA_FIRST"]
-
-
-def test_nothing_is_recorded_with_the_switch_off(monkeypatch, tmp_path, two_side_by_side, transcript):
-    monkeypatch.setenv("FIX_ORDER_CRITERIA_FIRST", "off")
-
-    the_fix_stage.run(tmp_path, the_fix_stage.a_state(tmp_path, *_the_round_as_raised()), side_by_side=True)
-
-    assert transcript() == []
 
 
 @pytest.mark.parametrize("finding", [

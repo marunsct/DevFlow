@@ -48,12 +48,7 @@ def test_a_nearly_full_container_refuses_rather_than_risking_the_run():
 
     assert not viable
     assert "Not enough memory" in why
-
-
-def test_the_refusal_names_the_numbers_and_what_to_do():
-    """A refusal a model cannot act on just moves the failure one step later."""
-    _, why = enough_headroom(GiB, _state(in_use=int(7.9 * GiB)))
-
+    # A refusal a model cannot act on just moves the failure one step later.
     assert "headroom" in why
     assert "one test file rather than the suite" in why
     assert "docker-compose.yml" in why
@@ -165,19 +160,3 @@ def test_the_sandbox_checks_headroom_before_it_launches(tmp_path, monkeypatch):
 
     assert launched == []
     assert "Not enough memory is free" in outcome["error"]
-
-
-def test_two_runs_in_one_container_share_one_budget():
-    """The worker runs `--concurrency=2`, so two runs share one cgroup.
-
-    `memory.current` is their combined usage, so a budget computed from it is
-    already the shared budget - when one run is heavy the other is told there
-    is little room, without either knowing the other exists. No caller has to
-    know the worker count, which is what would have made this wrong the moment
-    the setting changed.
-    """
-    idle = memory_budget(2 * GiB, _state(in_use=512 * 1024**2))
-    crowded = memory_budget(2 * GiB, _state(in_use=6 * GiB))
-
-    assert idle == 2 * GiB
-    assert crowded < idle

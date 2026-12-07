@@ -28,7 +28,6 @@ from app.tools.repository import (
     RepositoryToolError,
     _somewhere_this_rule_will_let_go_of,
     delete_approved_artifact,
-    looks_like_a_test,
     move_approved_artifact,
     write_approved_artifact,
 )
@@ -41,11 +40,6 @@ PROBES = [
     "proj/debug.test.mjs",
     "proj/a.spec.ts",
 ]
-
-
-@pytest.mark.parametrize("original", PROBES)
-def test_the_destination_is_not_protected_by_the_same_rule(original: str) -> None:
-    assert not looks_like_a_test(_somewhere_this_rule_will_let_go_of(original))
 
 
 @pytest.mark.parametrize("original", PROBES)

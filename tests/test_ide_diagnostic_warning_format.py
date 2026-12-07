@@ -12,24 +12,12 @@ from app.analysis.language_service import Underlined
 BANNED = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")
 
 
-def test_ide_diagnostic_note_is_direct_and_imperative() -> None:
-    findings = [
-        {"line": 15, "message": "Cannot find name 'missingVar'", "text": "missingVar()"}
-    ]
-    u = Underlined(here=findings, elsewhere=[])
-    note = u.note()
+def test_the_ide_diagnostic_note_is_direct_and_names_no_banned_word() -> None:
+    note = Underlined(here=[{"line": 15, "message": "Cannot find name 'missingVar'", "text": "missingVar()"}],
+                      elsewhere=[]).note()
+
     assert "IDE DIAGNOSTIC WARNING" in note
     assert "Fix these errors now before completing this stage" in note
     assert "missingVar" in note
-
-
-def test_ide_diagnostic_note_has_no_banned_words() -> None:
-    findings = [
-        {"line": 15, "message": "Cannot find name 'missingVar'", "text": "missingVar()"}
-    ]
-    u = Underlined(here=findings, elsewhere=[])
-    note = u.note()
     outside = re.sub(r"`[^`]*`", "", note).lower()
-    for word in BANNED:
-        assert not re.search(rf"\b{word}\b", outside), f"Banned word '{word}' found in IDE note"
-
+    assert [word for word in BANNED if re.search(rf"\b{word}\b", outside)] == []

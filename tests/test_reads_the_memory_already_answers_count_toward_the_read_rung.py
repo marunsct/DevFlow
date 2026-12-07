@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.agents.settled_answer import POINTED_READS_BEFORE_WITHHOLDING_THE_TOOL
 
-from tests.test_the_read_tool_is_taken_away import _call, _names
+from tests.test_the_read_tool_is_taken_away import _call
 
 
 def _pointers() -> dict[str, str]:
@@ -85,9 +85,11 @@ def _each_followed_by_a_write(pointers: int) -> list:
     return messages
 
 
-def test_a_few_pointers_take_nothing_away() -> None:
+def test_a_few_pointers_take_nothing_away(monkeypatch) -> None:
     # Two in a row are a stall since Initiative BC; apart, with work between
     # them, they are counted toward the read rung and take nothing yet.
+    monkeypatch.setenv("STABLE_TOOLS", "off")
     captured = _call(_each_followed_by_a_write(POINTED_READS_BEFORE_WITHHOLDING_THE_TOOL - 1))
 
-    assert "read_file" in _names(captured) if "tools" in captured else True
+    assert "file by file" not in str(captured.get("messages", [""])[-1])
+    assert "tools" not in captured

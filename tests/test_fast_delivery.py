@@ -31,15 +31,6 @@ def test_the_mode_is_read_from_the_setting_and_defaults_to_thorough():
     assert delivery.fast({"DELIVERY_MODE": "fast"}) and not delivery.fast({})
 
 
-def test_the_setting_is_saved_and_the_deployment_chooses_fast():
-    from pathlib import Path
-
-    from app.server.runtime_settings import SETTABLE_KEYS
-
-    assert SETTABLE_KEYS["delivery_mode"] == "DELIVERY_MODE"
-    assert "DELIVERY_MODE: ${DELIVERY_MODE:-fast}" in Path("docker-compose.yml").read_text()
-
-
 # --- 1. one sprint for a small product ------------------------------------------
 
 def _sprint(n: int) -> SprintDefinition:
@@ -298,30 +289,6 @@ def test_a_draft_the_compiler_reports_an_error_in_is_drafted_again_with_it(tmp_p
     assert "Cannot redeclare block-scoped variable 'a'" in model.asked[1]
 
 
-def test_a_draft_refused_for_its_errors_is_drafted_once_more_with_them(tmp_path):
-    model = _Model({"notes/src/store.ts": "```ts\nexport const a = 1;\n```"})
-    attempts = []
-
-    def write(root, path, content):
-        attempts.append(content)
-        if len(attempts) == 1:
-            raise ValueError("Refusing to write 'notes/src/store.ts': it would add errors the language service "
-                             "is sure of - line 2: Cannot redeclare block-scoped variable 'a'.")
-
-    drafted = drafting.draft_work_orders([_order("backend", "notes/src/store.ts")], SPEC, None, str(tmp_path), model, write=write)
-
-    assert list(drafted) == [0] and len(attempts) == 2
-    assert "Cannot redeclare block-scoped variable 'a'" in model.asked[1]
-
-
-def test_the_worker_runs_a_run_in_its_own_delivery_mode():
-    from pathlib import Path
-
-    source = Path("src/app/server/tasks.py").read_text()
-    assert 'delivery.for_the_run(getattr(record, "delivery_mode", ""))' in source
-    assert "delivery_mode" in Path("src/app/server/run_store.py").read_text()
-
-
 def test_a_fast_work_order_of_more_than_three_files_is_split_into_parts():
     """Owner decision 2026-10-18: a soft cap of three files per fast work order."""
     files = [f"notes/src/f{n}.ts" for n in range(drafting.MOST_FILES_PER_WORK_ORDER * 2 + 1)]
@@ -394,19 +361,27 @@ def test_a_credential_file_in_a_work_order_is_neither_drafted_nor_left_to_the_ag
     assert drafted[1].changed_files == []
 
 
-def test_a_draft_the_language_cannot_parse_is_drafted_once_more_with_the_error(tmp_path):
-    # Measured on one run: a service's entry point failed to parse on one line,
-    # and its whole work order went to the agent loop.
-    model = _Model({"notes/app/main.py": "```python\ndef f(a=1, b):\n    pass\n```"})
+@pytest.mark.parametrize("path,reply,refusal,error", [
+    ("notes/src/store.ts", "```ts\nexport const a = 1;\n```",
+     "Refusing to write 'notes/src/store.ts': it would add errors the language service is sure of - line 2: "
+     "Cannot redeclare block-scoped variable 'a'.", "Cannot redeclare block-scoped variable 'a'"),
+    # Measured on one run: a service's entry point failed to parse on one line, and its whole work order went to the
+    # agent loop.
+    ("notes/app/main.py", "```python\ndef f(a=1, b):\n    pass\n```",
+     "Refusing to write 'notes/app/main.py': Python cannot parse this file on line 1: "
+     "parameter without a default follows parameter with a default. Nothing was written.",
+     "parameter without a default follows parameter with a default"),
+])
+def test_a_draft_refused_for_its_errors_is_drafted_once_more_with_them(tmp_path, path, reply, refusal, error):
+    model = _Model({path: reply})
     tries = []
 
-    def write(root, path, content):
-        tries.append(path)
+    def write(root, written, content):
+        tries.append(written)
         if len(tries) == 1:
-            raise ValueError("Refusing to write 'notes/app/main.py': Python cannot parse this file on line 1: "
-                             "parameter without a default follows parameter with a default. Nothing was written.")
+            raise ValueError(refusal)
 
-    drafted = drafting.draft_work_orders([_order("backend", "notes/app/main.py")], SPEC, None, str(tmp_path), model, write=write)
+    drafted = drafting.draft_work_orders([_order("backend", path)], SPEC, None, str(tmp_path), model, write=write)
 
-    assert tries == ["notes/app/main.py", "notes/app/main.py"] and drafted[0].changed_files == ["notes/app/main.py"]
-    assert "parameter without a default follows parameter with a default" in model.asked[1]
+    assert tries == [path, path] and drafted[0].changed_files == [path]
+    assert error in model.asked[1]

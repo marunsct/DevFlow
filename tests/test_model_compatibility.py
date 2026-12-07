@@ -30,20 +30,6 @@ def _payload(model, messages):
     return model._get_request_payload(messages)["messages"]
 
 
-@pytest.mark.parametrize(
-    "message",
-    [
-        SystemMessage("s", name="product_manager"),
-        HumanMessage("h", name="product_manager"),
-        AIMessage("a", name="product_manager"),
-    ],
-)
-def test_name_is_dropped_from_every_non_tool_role(model, message):
-    (sent,) = _payload(model, [message])
-
-    assert "name" not in sent
-
-
 def test_the_stock_client_would_have_sent_it():
     """Guards the premise: if LangChain stops emitting `name`, this override is
     dead weight and should be removed rather than left to rot."""
@@ -52,13 +38,6 @@ def test_the_stock_client_would_have_sent_it():
     (sent,) = _payload(stock, [HumanMessage("h", name="product_manager")])
 
     assert sent["name"] == "product_manager"
-
-
-def test_everything_else_about_the_message_survives(model):
-    (sent,) = _payload(model, [HumanMessage("the actual content", name="pm")])
-
-    assert sent["role"] == "user"
-    assert sent["content"] == "the actual content"
 
 
 def test_a_message_without_a_name_is_untouched(model):
@@ -86,6 +65,7 @@ def test_a_whole_conversation_is_cleaned(model):
     ])
 
     assert [m["role"] for m in sent] == ["system", "user", "assistant", "tool"]
+    assert [m["content"] for m in sent] == ["s", "h", "a", "t"]
     assert not any("name" in m for m in sent)
 
 

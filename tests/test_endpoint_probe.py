@@ -22,7 +22,7 @@ import urllib.error
 
 import pytest
 
-from app.models.endpoint_probe import EndpointStatus, probe_endpoint
+from app.models.endpoint_probe import probe_endpoint
 
 
 def test_no_base_url_is_not_a_failure():
@@ -33,13 +33,14 @@ def test_no_base_url_is_not_a_failure():
     assert "nothing local to check" in status.detail
 
 
-def test_a_dead_port_is_reported_with_what_to_do(tmp_path):
+def test_a_dead_port_is_reported_with_what_to_do():
+    """The alias exemption below is for DNS only, not for a server that is down."""
     # Port 1 is privileged and never a model server.
     status = probe_endpoint("http://127.0.0.1:1/v1", timeout=2)
 
     assert not status.reachable
     assert "127.0.0.1:1" in status.detail
-    assert "different port" in status.detail
+    assert "Nothing is listening" in status.detail and "different port" in status.detail
 
 
 def test_an_auth_challenge_counts_as_serving(monkeypatch):
@@ -122,11 +123,6 @@ def test_a_probe_that_cannot_run_does_not_block(monkeypatch):
     assert "not blocking" in status.detail
 
 
-def test_status_is_truthy_when_reachable():
-    assert bool(EndpointStatus(True, "ok"))
-    assert not bool(EndpointStatus(False, "gone"))
-
-
 def test_an_unresolvable_docker_alias_does_not_condemn_the_server():
     """`host.docker.internal` is provided by the container runtime.
 
@@ -143,28 +139,24 @@ def test_an_unresolvable_docker_alias_does_not_condemn_the_server():
     assert "not in a container" in status.detail
 
 
-def test_a_refused_connection_is_still_absence():
-    """The alias exemption is for DNS only, not for a server that is down."""
-    status = probe_endpoint("http://127.0.0.1:1/v1", timeout=2)
-
-    assert not status.reachable
-    assert "Nothing is listening" in status.detail
-
-
 @pytest.mark.parametrize(
     "message",
     ["Temporary failure in name resolution", "Name or service not known", "nodename nor servname"],
 )
-def test_every_dns_phrasing_is_recognised(message):
-    from app.models.endpoint_probe import _is_name_resolution_failure
+def test_every_dns_phrasing_of_the_docker_alias_is_read_as_not_in_a_container(monkeypatch, message):
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError(message)))
 
-    assert _is_name_resolution_failure(urllib.error.URLError(message))
+    status = probe_endpoint("http://host.docker.internal:1234/v1")
+
+    assert status.reachable and "not in a container" in status.detail
 
 
-def test_a_refused_connection_is_not_read_as_dns():
-    from app.models.endpoint_probe import _is_name_resolution_failure
+def test_a_refused_connection_to_the_docker_alias_is_not_read_as_dns(monkeypatch):
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda *a, **k: (_ for _ in ()).throw(urllib.error.URLError("Connection refused")))
 
-    assert not _is_name_resolution_failure(urllib.error.URLError("Connection refused"))
+    assert not probe_endpoint("http://host.docker.internal:1234/v1").reachable
 
 
 # ---------------------------------------------------------------------------

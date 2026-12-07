@@ -79,15 +79,8 @@ async def test_a_gate_with_no_timeout_past_its_deadline_is_parked_for_a_person_a
     assert runner.run_store.count_in_flight() == 0  # it holds no run slot
     assert dispatched == []
     assert [notice["kind"] for notice in webhook] == ["gate expired"]
-
-
-async def test_a_parked_gate_is_parked_and_told_once(runner, dispatched, webhook):
-    _waiting(runner, 61)
-
     await approval_timeouts.approve_what_is_due(runner)
-    await approval_timeouts.approve_what_is_due(runner)
-
-    assert [notice["kind"] for notice in webhook] == ["gate expired"]
+    assert [notice["kind"] for notice in webhook] == ["gate expired"], "a parked gate is told once"
 
 
 async def test_an_answer_resumes_a_parked_gate_and_the_run_no_longer_says_it_expired(runner, dispatched):

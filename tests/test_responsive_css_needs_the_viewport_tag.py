@@ -56,30 +56,17 @@ def _page(root, head_extra=""):
     )
 
 
-class TestItCatchesTheRealDefect:
-    def test_a_page_without_the_tag_is_reported(self, site):
-        _page(site)
-        found = _problems(site)
-        assert found, "the defect that shipped was not caught"
-        assert "viewport" in found[0]
+def test_a_page_without_the_tag_is_reported_with_what_to_add_and_why(site):
+    _page(site)
 
-    def test_it_counts_the_queries_that_are_dead(self, site):
-        _page(site)
-        assert "2 width-based media queries" in _problems(site)[0]
+    (message,) = _problems(site)
 
-    def test_it_names_both_files(self, site):
-        _page(site)
-        message = _problems(site)[0]
-        assert "index.html" in message and "style.css" in message
-
-    def test_it_says_what_to_add(self, site):
-        _page(site)
-        assert 'content="width=device-width' in _problems(site)[0]
-
-    def test_it_says_why_the_suite_did_not_catch_it(self, site):
-        """An agent told only "add a tag" will wonder why its tests were green."""
-        _page(site)
-        assert "end-to-end run cannot see this" in _problems(site)[0]
+    assert "viewport" in message, "the defect that shipped was not caught"
+    assert "2 width-based media queries" in message, "it counts the queries that are dead"
+    assert "index.html" in message and "style.css" in message
+    assert 'content="width=device-width' in message, "it says what to add"
+    # An agent told only "add a tag" will wonder why its tests were green.
+    assert "end-to-end run cannot see this" in message
 
 
 class TestItStaysQuietWhenItShould:
@@ -121,10 +108,10 @@ class TestItStaysQuietWhenItShould:
         assert _problems(site) == []
 
 
-class TestItIsRegistered:
-    def test_the_check_runs_in_the_summary(self):
-        from app.analysis.integration_checks import _CHECKS
+def test_the_check_runs_in_the_summary(site):
+    """A check nothing calls is the defect this module exists to prevent."""
+    from app.analysis.integration_checks import summarise_integration
 
-        assert any("viewport" in describe for describe, _ in _CHECKS), (
-            "a check nothing calls is the defect this module exists to prevent"
-        )
+    _page(site)
+
+    assert 'content="width=device-width' in summarise_integration(site)

@@ -29,11 +29,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.tools.repository import (
-    RepositoryToolError,
-    _the_one_line_it_pins,
-    replace_approved_lines,
-)
+from app.tools.repository import RepositoryToolError, replace_approved_lines
 
 A_MANIFEST = '{\n  "name": "simple-to-do-list-app",\n  "version": "1.0.0"\n}\n'
 
@@ -47,94 +43,52 @@ def a_project(tmp_path):
     return tmp_path
 
 
-class TestReducingItToTheLineItPins:
-    @pytest.mark.parametrize("sent, expected", [
-        (TWO_LINES, "{"),
-        ("const a = 1;", "const a = 1;"),
-        ("\n\n  const a = 1;\n  const b = 2;", "  const a = 1;"),
-        ("", ""),
-        ("\n\n", "\n\n"),
-    ])
-    def test_the_first_line_with_anything_on_it(self, sent, expected):
-        assert _the_one_line_it_pins(sent) == expected
+def test_the_call_that_was_refused_twice_now_succeeds_and_teaches_the_rule(a_project):
+    """The agent should learn the rule, and not by losing a call to it."""
+    result = replace_approved_lines(a_project, "package.json", 1, 4, '{\n  "name": "app"\n}\n', expect_start=TWO_LINES)
 
-    def test_indentation_is_kept_because_the_comparison_strips_it_later(self):
-        """Stripping here would lose the line the message prints back."""
-        assert _the_one_line_it_pins("    indented();\nsecond();") == "    indented();"
+    assert result["status"] == "edited"
+    assert (a_project / "package.json").read_text() == '{\n  "name": "app"\n}\n'
+    assert "pins one line" in result["detail"] and "sent 2" in result["detail"]
 
 
-class TestTheCallThatWasRefusedTwice:
-    def test_it_now_succeeds(self, a_project):
-        result = replace_approved_lines(
-            a_project, "package.json", 1, 4,
-            '{\n  "name": "app"\n}\n',
-            expect_start=TWO_LINES,
-        )
+def test_one_line_is_not_remarked_on(a_project):
+    """A correct call must not be told about a rule it kept."""
+    result = replace_approved_lines(
+        a_project, "package.json", 2, 2,
+        '  "name": "renamed",\n', expect_start='  "name": "simple-to-do-list-app",',
+    )
 
-        assert result["status"] == "edited"
-        assert (a_project / "package.json").read_text() == '{\n  "name": "app"\n}\n'
-
-    def test_the_contract_is_taught_without_a_failure(self, a_project):
-        """The agent should learn the rule, and not by losing a call to it."""
-        result = replace_approved_lines(
-            a_project, "package.json", 1, 4,
-            '{\n  "name": "app"\n}\n',
-            expect_start=TWO_LINES,
-        )
-
-        assert "pins one line" in result["detail"]
-        assert "sent 2" in result["detail"]
-
-    def test_one_line_is_not_remarked_on(self, a_project):
-        """A correct call must not be told about a rule it kept."""
-        result = replace_approved_lines(
-            a_project, "package.json", 2, 2,
-            '  "name": "renamed",\n', expect_start='  "name": "simple-to-do-list-app",',
-        )
-
-        assert "pins one line" not in result.get("detail", "")
+    assert "pins one line" not in result.get("detail", "")
 
 
-class TestStillRefusingWhatItShould:
-    def test_a_genuine_mismatch_is_still_refused(self, a_project):
-        """Forgiving the shape must not forgive the content."""
-        with pytest.raises(RepositoryToolError) as refused:
-            replace_approved_lines(
-                a_project, "package.json", 1, 2, "x\n",
-                expect_start='"not in this file at all"\n  "second line"',
-            )
+def test_a_real_mismatch_is_still_refused_comparing_one_line_with_one_line(a_project):
+    """Forgiving the shape must not forgive the content; the old message set the blob against the line."""
+    with pytest.raises(RepositoryToolError) as refused:
+        replace_approved_lines(a_project, "package.json", 1, 2, "x\n", expect_start='"gone"\n  "also gone"')
 
-        assert "is not what you expected" in str(refused.value)
+    assert "is not what you expected" in str(refused.value)
+    assert "also gone" not in str(refused.value), "only the pinned line belongs in the report"
 
-    def test_the_refusal_now_compares_one_line_with_one_line(self, a_project):
-        """What made the old message unreadable was the blob against the line."""
-        with pytest.raises(RepositoryToolError) as refused:
-            replace_approved_lines(
-                a_project, "package.json", 1, 2, "x\n",
-                expect_start='"gone"\n  "also gone"',
-            )
 
-        message = str(refused.value)
-        assert "also gone" not in message, "only the pinned line belongs in the report"
+def test_a_drifted_range_with_both_ends_sent_as_pairs_still_relocates(tmp_path):
+    """`expect_end` takes the same treatment, or the relocation path breaks.
 
-    def test_a_drifted_range_with_both_ends_sent_as_pairs_still_relocates(self, tmp_path):
-        """`expect_end` takes the same treatment, or the relocation path breaks.
+    Both ends pinned is what lets a drifted edit be applied rather than
+    reported, and it compares `expect_end` the same way.
+    """
+    (tmp_path / "app.js").write_text(
+        "// added header\n// another\nconst a = 1;\nconst b = 2;\nconst c = 3;\n"
+    )
 
-        Both ends pinned is what lets a drifted edit be applied rather than
-        reported, and it compares `expect_end` the same way.
-        """
-        (tmp_path / "app.js").write_text(
-            "// added header\n// another\nconst a = 1;\nconst b = 2;\nconst c = 3;\n"
-        )
+    result = replace_approved_lines(
+        tmp_path, "app.js", 1, 2, "const a = 9;\nconst b = 8;\n",
+        expect_start="const a = 1;\nconst b = 2;",
+        expect_end="const b = 2;\nconst c = 3;",
+    )
 
-        result = replace_approved_lines(
-            tmp_path, "app.js", 1, 2, "const a = 9;\nconst b = 8;\n",
-            expect_start="const a = 1;\nconst b = 2;",
-            expect_end="const b = 2;\nconst c = 3;",
-        )
-
-        assert result["status"] == "edited"
-        assert "const a = 9;" in (tmp_path / "app.js").read_text()
-        assert "// added header" in (tmp_path / "app.js").read_text(), (
-            "the header must survive; the range moved rather than being overwritten"
-        )
+    assert result["status"] == "edited"
+    assert "const a = 9;" in (tmp_path / "app.js").read_text()
+    assert "// added header" in (tmp_path / "app.js").read_text(), (
+        "the header must survive; the range moved rather than being overwritten"
+    )

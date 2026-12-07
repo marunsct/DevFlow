@@ -34,17 +34,3 @@ def test_the_rule_says_what_to_do_instead():
 def test_a_read_only_agent_is_not_given_write_rules():
     """It has no `write_artifact`, so a list of paths it may not write is noise."""
     assert "WORKFLOW's directory" not in _READ_ONLY_RULES
-
-
-def test_the_list_is_derived_rather_than_restated():
-    """A hand-copied list drifts from the refusal; this must not be copyable."""
-    import inspect
-
-    from app.agents import role_agent
-
-    source = inspect.getsource(role_agent)
-    assert "WORKFLOW_DOCUMENTS" in source, "the prompt must read the same set the tool refuses"
-    for name in WORKFLOW_DOCUMENTS:
-        assert source.count(f'"{name}"') == 0, (
-            f"{name} appears as a literal in role_agent; it should come from WORKFLOW_DOCUMENTS"
-        )

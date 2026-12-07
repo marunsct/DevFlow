@@ -82,49 +82,27 @@ def store(monkeypatch):
     return the_store
 
 
-class TestAnUnseededLanguage:
-    def test_its_instructions_are_generated_and_kept(self, a_workspace, store, monkeypatch):
-        model = _AServerThatRefusesSystemOnlyRequests("javascript, postgres")
-        monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: model)
+def test_an_unseeded_language_s_instructions_are_generated_and_kept(a_workspace, store, monkeypatch):
+    model = _AServerThatRefusesSystemOnlyRequests("javascript, postgres")
+    monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: model)
 
-        keywords = _extract_stack_keywords(str(a_workspace))
+    keywords = _extract_stack_keywords(str(a_workspace))
 
-        assert keywords == ["javascript", "postgres"]
-        assert "javascript" in store.saved
-
-    def test_every_request_carries_a_non_system_message(self, a_workspace, store, monkeypatch):
-        model = _AServerThatRefusesSystemOnlyRequests("javascript")
-        monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: model)
-
-        _extract_stack_keywords(str(a_workspace))
-
-        for request in model.requests:
-            assert any(getattr(m, "type", "") != "system" for m in request)
+    assert keywords == ["javascript", "postgres"]
+    assert "javascript" in store.saved
+    assert all(any(getattr(m, "type", "") != "system" for m in request) for request in model.requests), (
+        "every request carries a non-system message")
 
 
-class TestOneFailureCostsOnlyItself:
-    def test_the_seeded_frameworks_survive_a_failed_generation(self, a_workspace, store, monkeypatch):
-        class GenerationFails(_AServerThatRefusesSystemOnlyRequests):
-            def invoke(self, messages):
-                if self.requests:
-                    self.requests.append(messages)
-                    raise ConnectionError("generation failed")
-                return super().invoke(messages)
+def test_one_failed_generation_costs_only_itself_and_is_not_a_failed_attempt(a_workspace, store, monkeypatch):
+    """The seeded frameworks survive, and the run keeps its instructions rather than giving up after two tries."""
+    class GenerationFails(_AServerThatRefusesSystemOnlyRequests):
+        def invoke(self, messages):
+            if self.requests:
+                raise ConnectionError("generation failed")
+            return super().invoke(messages)
 
-        monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: GenerationFails("javascript, postgres"))
+    monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: GenerationFails("javascript, postgres"))
 
-        assert _extract_stack_keywords(str(a_workspace)) == ["postgres"]
-
-    def test_it_is_not_counted_as_a_failed_attempt(self, a_workspace, store, monkeypatch):
-        """The run keeps its instructions rather than giving up after two tries."""
-        class GenerationFails(_AServerThatRefusesSystemOnlyRequests):
-            def invoke(self, messages):
-                if self.requests:
-                    raise ConnectionError("generation failed")
-                return super().invoke(messages)
-
-        monkeypatch.setattr(plugin_middleware, "_extraction_model", lambda: GenerationFails("javascript, postgres"))
-
-        _extract_stack_keywords(str(a_workspace))
-
-        assert not plugin_middleware._FAILURES
+    assert _extract_stack_keywords(str(a_workspace)) == ["postgres"]
+    assert not plugin_middleware._FAILURES

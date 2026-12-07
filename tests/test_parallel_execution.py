@@ -93,31 +93,18 @@ class TestTheFanOutTerminates:
         `Send` per task on every pass. Each worker then produces another fan-out,
         so the count of specialist calls grows with each superstep until the
         recursion limit ends the run. "Invoked once" is the assertion that says
-        the fan-out closed.
+        the fan-out closed. And three concurrent writers leave three results: the
+        outputs are one merged dictionary precisely so a fan-out cannot end with
+        two of its three results discarded by a last-write-wins channel.
         """
         _script_a_parallel_sprint(agents, "backend", "database", "ui_ux")
 
         state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-parallel")
 
-        if state["stage"] == "failed":
-            print("ERROR:", state.get("error"))
-        assert state["stage"] == "complete"
+        assert state["stage"] == "complete", state.get("error")
         assert len(agents.requests["specialist_backend"]) == 1
         assert len(agents.requests["specialist_database"]) == 1
         assert len(agents.requests["specialist_ui_ux"]) == 1
-
-    def test_every_worker_s_output_survives_the_superstep(
-        self, agents: ScriptedAgents, parallel: None, tmp_path: Any
-    ) -> None:
-        """Three concurrent writers, three results.
-
-        The outputs are one merged dictionary precisely so a fan-out cannot end
-        with two of its three results discarded by a last-write-wins channel.
-        """
-        _script_a_parallel_sprint(agents, "backend", "database", "ui_ux")
-
-        state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-parallel-outputs")
-
         assert set(state["specialist_outputs"]) == {
             "specialist_backend_0", "specialist_database_1", "specialist_ui_ux_2",
         }
@@ -181,8 +168,6 @@ class TestPausingInsideAFanOut:
 
         state = resume_pending_approval(graph, "run-parallel-resume", approve_write_decision())
 
-        if state["stage"] == "failed":
-            print("ERROR:", state.get("error"))
         assert len(agents.requests["specialist_database"]) == database_calls, (
             "the finished task was not run a second time"
         )
@@ -226,8 +211,6 @@ class TestTheToggleIsHonoured:
         _script_a_parallel_sprint(agents, "backend", "database", "ui_ux")
         state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-toggle")
 
-        if state["stage"] == "failed":
-            print("ERROR:", state.get("error"))
         assert state["stage"] == "complete"
         assert set(state["specialist_outputs"]) == {
             "specialist_backend_0", "specialist_database_1", "specialist_ui_ux_2",
@@ -257,26 +240,16 @@ class TestTheModesAgree:
 class TestTheOutputsReducer:
     """`specialist_outputs` has to merge concurrently *and* be resettable."""
 
-    def test_entries_from_separate_writers_merge(self):
-        merged = workflow_module._merge_or_reset({"a": 1}, {"b": 2})
-
-        assert merged == {"a": 1, "b": 2}
-
-    def test_an_empty_update_means_start_again(self):
-        """`operator.ior` could not express this, and four nodes asked for it.
-
-        `sprint_advance`, the re-plan, the blocked review and the run reset all
-        hand on `specialist_outputs={}` to begin with a clean slate.
-        `current |= {}` leaves the dictionary untouched, so every one of them
-        carried the previous milestone's outputs forward - and
-        `test_and_triage` builds the file list it hands the Test Engineer from
-        exactly that dictionary.
-        """
-        assert workflow_module._merge_or_reset({"a": 1}, {}) == {}
-        assert workflow_module._merge_or_reset({"a": 1}, None) == {}
-
-    def test_it_survives_an_unset_channel(self):
-        assert workflow_module._merge_or_reset(None, {"a": 1}) == {"a": 1}
+    @pytest.mark.parametrize("current, update, merged", [
+        ({"a": 1}, {"b": 2}, {"a": 1, "b": 2}),
+        # `operator.ior` could not express a reset, and four nodes hand on `specialist_outputs={}` to begin clean:
+        # `current |= {}` carried the previous milestone's outputs into the Test Engineer's file list.
+        ({"a": 1}, {}, {}),
+        ({"a": 1}, None, {}),
+        (None, {"a": 1}, {"a": 1}),
+    ], ids=["separate-writers-merge", "empty-update-starts-again", "none-starts-again", "unset-channel"])
+    def test_it_merges_writers_and_an_empty_update_starts_again(self, current, update, merged):
+        assert workflow_module._merge_or_reset(current, update) == merged
 
     def test_a_second_sprint_does_not_inherit_the_first_s_outputs(
         self, agents: ScriptedAgents, tmp_path: Any
@@ -307,8 +280,6 @@ class TestTheOutputsReducer:
 
         state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-two-sprints")
 
-        if state["stage"] == "failed":
-            print("ERROR:", state.get("error"))
         assert state["stage"] == "complete"
         assert set(state["specialist_outputs"]) == {"specialist_ui_ux_0"}, (
             "the second sprint's outputs are its own"

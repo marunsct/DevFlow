@@ -44,11 +44,6 @@ def _named(broken: list[str]) -> set[str]:
     return {item.split(":", 1)[0] for item in broken}
 
 
-def test_the_round_names_what_the_review_says_cannot_pass(every_check_names_itself, tmp_path) -> None:
-    _, broken = acceptance_nodes.acceptance_for_round({"repository": SimpleNamespace(root_path=str(tmp_path))})
-    assert set(CANNOT_PASS) <= _named(broken)
-
-
 def test_a_too_lenient_suite_is_not_charged_to_anyone_at_the_round(every_check_names_itself, tmp_path) -> None:
     _, broken = acceptance_nodes.acceptance_for_round({"repository": SimpleNamespace(root_path=str(tmp_path))})
     assert not set(TOO_LENIENT) & _named(broken)

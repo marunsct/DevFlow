@@ -196,22 +196,27 @@ def test_a_dry_run_of_reconcile_reports_without_writing(run_store, capsys):
     assert "would be repaired" in capsys.readouterr().out
 
 
-def test_consistent_rows_are_left_alone(run_store, capsys):
-    _stored_run(run_store, "run-ok", "failed", "principal_architect")
+@pytest.mark.parametrize("status, stage, unattended", [
+    # Consistent: failed at a stage that is not a pause.
+    ("failed", "principal_architect", False),
+    # A cancelled run must not be dragged back to a gate by its stale stage.
+    ("cancelled", "awaiting_approval:principal_architect", False),
+    # Setting a live unattended run to `waiting_for_approval` is the row state that lets a second Celery task be
+    # dispatched onto a thread the first is still driving.
+    ("running", "awaiting_approval:product_manager", True),
+    # Unattended runs parked on a gate were marked `failed` deliberately; they are not "repaired" back.
+    ("failed", "awaiting_approval:product_manager", True),
+])
+def test_reconcile_leaves_alone_a_row_it_must_not_reopen(run_store, capsys, status, stage, unattended):
+    record = _stored_run(run_store, "run-kept", status, stage)
+    record.auto_approve = unattended
+    run_store.save(record)
 
     assert manage.reconcile_runs() == 0
 
-    assert run_store.load("run-ok").status == "failed"
-    assert "All runs agree" in capsys.readouterr().out
-
-
-def test_terminal_runs_are_never_reopened(run_store):
-    """A cancelled run must not be dragged back to a gate by its stale stage."""
-    _stored_run(run_store, "run-cancelled", "cancelled", "awaiting_approval:principal_architect")
-
-    manage.reconcile_runs()
-
-    assert run_store.load("run-cancelled").status == "cancelled"
+    assert run_store.load("run-kept").status == status
+    said = capsys.readouterr().out
+    assert "All runs agree" in said and "waiting_for_approval" not in said
 
 
 # ---------------------------------------------------------------------------
@@ -272,33 +277,6 @@ def test_runs_without_a_pin_are_left_alone(run_store, capsys):
 def test_an_unknown_run_fails(run_store, capsys):
     assert manage.clear_run_overrides("run-nope") == 1
     assert "No run named" in capsys.readouterr().err
-
-
-def test_reconcile_leaves_a_live_unattended_run_alone(run_store, capsys):
-    """The command used to set an unattended run to `waiting_for_approval`,
-    which is the row state that lets a second Celery task be dispatched onto a
-    thread the first is still driving."""
-    record = _stored_run(run_store, "run-unattended", "running",
-                         "awaiting_approval:product_manager")
-    record.auto_approve = True
-    run_store.save(record)
-
-    manage.reconcile_runs(dry_run=True)
-
-    assert "waiting_for_approval" not in capsys.readouterr().out
-    assert run_store.load("run-unattended").status == "running"
-
-
-def test_reconcile_does_not_unrepair_a_damaged_run(run_store):
-    """Item 4 of the previous phase marked these `failed` deliberately."""
-    record = _stored_run(run_store, "run-repaired", "failed",
-                         "awaiting_approval:product_manager")
-    record.auto_approve = True
-    run_store.save(record)
-
-    manage.reconcile_runs()
-
-    assert run_store.load("run-repaired").status == "failed"
 
 
 # ---------------------------------------------------------------------------

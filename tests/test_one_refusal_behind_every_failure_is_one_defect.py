@@ -40,6 +40,20 @@ def test_mixed_failures_or_too_few_criteria_keep_their_own_defects():
     assert nodes.one_refusal_for_all(_failing(["assert 404 == 404"] * 4)) is None
 
 
+def _playwright(expected: int, received: int) -> str:
+    return (f"crud.spec.js:12:1 › creates a note\n\n    Error: expect(received).toBe(expected) // Object.is equality\n\n"
+            f"    Expected: {expected}\n    Received: {received}\n")
+
+
+def test_a_playwright_status_assertion_is_read_like_a_pytest_one():
+    """Measured on a Rust run: 14 of 19 failing Playwright tests answered 500 on every route ("Expected: 201 /
+    Received: 500"); none was read as one cause, and nine fixers each chased it, one criterion at a time."""
+    assert nodes.one_refusal_for_all(_failing([_playwright(201, 500), _playwright(200, 500), _playwright(204, 500),
+                                               _playwright(200, 500)])) == ("500", 4)
+    assert nodes.one_refusal_for_all(_failing([_playwright(201, 500), _playwright(200, 404),
+                                               _playwright(204, 422)])) is None
+
+
 def test_any_one_wrong_answer_everywhere_is_one_cause():
     # Measured after a rewind of the same run: 12 tests answered 422 where they expected 201 or 200, 8 a KeyError after.
     failing = _failing(["assert 422 == 201"] * 3 + ["assert 422 == 200"] * 2 + ["E   KeyError: 'id'"] * 3)

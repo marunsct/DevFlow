@@ -7,7 +7,7 @@ project is pinned, and there is one - so the harness does what it was asking
 for and says where it ran.
 """
 
-import json
+import pytest
 
 from app.tools.sandbox import (
     manifest_written_outside_the_project,
@@ -24,24 +24,14 @@ def _pinned(tmp_path, name="todo-app"):
     return tmp_path
 
 
-def test_it_names_the_pinned_project_for_a_bare_install(tmp_path):
-    root = _pinned(tmp_path)
-    assert the_project_this_command_belongs_in(["npm", "install"], str(root)) == "todo-app"
-
-
-def test_a_command_aimed_with_prefix_is_left_alone(tmp_path):
-    root = _pinned(tmp_path)
-    assert (
-        the_project_this_command_belongs_in(
-            ["npm", "install", "--prefix", "todo-app"], str(root)
-        )
-        is None
-    )
-
-
-def test_a_command_that_writes_no_manifest_is_left_alone(tmp_path):
-    root = _pinned(tmp_path)
-    assert the_project_this_command_belongs_in(["npm", "test"], str(root)) is None
+@pytest.mark.parametrize("argv, project", [
+    (["npm", "install"], "todo-app"),
+    # Aimed with `--prefix` already, or writing no manifest: left alone.
+    (["npm", "install", "--prefix", "todo-app"], None),
+    (["npm", "test"], None),
+])
+def test_a_bare_install_is_aimed_at_the_pinned_project(tmp_path, argv, project):
+    assert the_project_this_command_belongs_in(argv, str(_pinned(tmp_path))) == project
 
 
 def test_nothing_to_redirect_to_when_no_project_is_pinned(tmp_path):
@@ -55,11 +45,16 @@ def test_the_old_message_still_describes_the_same_commands(tmp_path):
     assert manifest_written_outside_the_project(["npm", "test"], str(root)) is None
 
 
-def test_the_run_is_redirected_and_says_so(tmp_path, monkeypatch):
+@pytest.mark.parametrize("chosen, ran_in, said", [
+    (None, "todo-app", True),
+    # A directory the model chose is not overridden.
+    ("somewhere-else", "somewhere-else", False),
+])
+def test_the_run_is_redirected_and_says_so(tmp_path, monkeypatch, chosen, ran_in, said):
+    from app.tools.sandbox import SandboxExecutor
+
     root = _pinned(tmp_path)
     seen = {}
-
-    from app.tools.sandbox import SandboxExecutor
 
     def fake_run(command, repo_root, role_name, category, extra_env, working_directory):
         seen["working_directory"] = working_directory
@@ -69,30 +64,8 @@ def test_the_run_is_redirected_and_says_so(tmp_path, monkeypatch):
     monkeypatch.setattr("app.tools.sandbox._record_execution", lambda *a, **k: None)
     monkeypatch.setattr("app.tools.sandbox._note_about_running_this_again", lambda *a, **k: "")
 
-    outcome = SandboxExecutor.execute(["npm", "install"], str(root), category="install")
+    outcome = SandboxExecutor.execute(["npm", "install"], str(root), category="install", working_directory=chosen)
 
-    assert seen["working_directory"] == "todo-app"
+    assert seen["working_directory"] == ran_in
     assert "error" not in outcome
-    assert "Ran this in 'todo-app'" in outcome["note"]
-
-
-def test_a_directory_the_model_chose_is_not_overridden(tmp_path, monkeypatch):
-    root = _pinned(tmp_path)
-    seen = {}
-
-    from app.tools.sandbox import SandboxExecutor
-
-    def fake_run(command, repo_root, role_name, category, extra_env, working_directory):
-        seen["working_directory"] = working_directory
-        return {"stdout": "", "stderr": "", "returncode": 0}
-
-    monkeypatch.setattr(SandboxExecutor, "_run", staticmethod(fake_run))
-    monkeypatch.setattr("app.tools.sandbox._record_execution", lambda *a, **k: None)
-    monkeypatch.setattr("app.tools.sandbox._note_about_running_this_again", lambda *a, **k: "")
-
-    outcome = SandboxExecutor.execute(
-        ["npm", "install"], str(root), category="install", working_directory="somewhere-else"
-    )
-
-    assert seen["working_directory"] == "somewhere-else"
-    assert "Ran this in" not in (outcome.get("note") or "")
+    assert ("Ran this in" in (outcome.get("note") or "")) is said

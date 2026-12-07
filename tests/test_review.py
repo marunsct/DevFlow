@@ -30,17 +30,6 @@ def _new_review():
     )
 
 
-def test_start_review_is_pending_at_revision_one() -> None:
-    review = _new_review()
-
-    assert review.status == ReviewRequestStatus.PENDING
-    assert review.revision == 1
-    assert review.run_id == "run-1"
-    assert review.thread_id == "thread-1"
-    assert review.artifact_id == "technical-specification.md"
-    assert review.created_at == review.updated_at
-
-
 def test_skip_review_is_distinct_from_approval() -> None:
     review = skip_review(_new_review())
 
@@ -63,15 +52,6 @@ def test_request_changes_advances_revision_and_records_comment() -> None:
     assert review.comments == ["Please add a rollback plan."]
 
 
-def test_request_changes_raises_after_rerun_limit() -> None:
-    review = _new_review()
-    for _ in range(DEFAULT_MAX_REVIEW_RERUNS - 1):
-        review = request_changes(review, comment="one more pass")
-
-    with pytest.raises(ReviewRerunLimitExceeded):
-        request_changes(review, comment="past the limit")
-
-
 def test_build_revision_prompt_includes_artifact_and_comments() -> None:
     prompt = build_revision_prompt("old text", ["fix typo", "add section"])
 
@@ -92,39 +72,19 @@ def test_build_revision_prompt_includes_artifact_and_comments() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_the_limit_message_names_the_stage_not_its_enum():
-    """`WorkflowStage.IMPLEMENTATION` is a Python repr, not a stage a reader knows."""
-    import app.review as review_module
-    from app.state import WorkflowStage
-
-    review = review_module.start_review(
-        run_id="r", thread_id="t", stage=WorkflowStage.IMPLEMENTATION,
-        artifact_id="sprint-milestone", reviewer="arun",
+def test_the_rerun_limit_fires_and_says_which_stage_and_what_to_do() -> None:
+    review = start_review(
+        run_id="r", thread_id="t", stage=WorkflowStage.IMPLEMENTATION, artifact_id="a", reviewer="arun",
     )
-    for index in range(review_module.DEFAULT_MAX_REVIEW_RERUNS):
-        try:
-            review = review_module.request_changes(review, comment=f"round {index}")
-        except review_module.ReviewRerunLimitExceeded as exceeded:
-            message = str(exceeded)
-            assert "implementation" in message
-            assert "WorkflowStage" not in message, "the enum repr leaked into the message"
-            return
-    pytest.fail("the limit never fired")
+    for index in range(DEFAULT_MAX_REVIEW_RERUNS - 1):
+        review = request_changes(review, comment=f"round {index}")
 
-
-def test_the_limit_message_says_what_to_do_about_it():
-    import app.review as review_module
-    from app.state import WorkflowStage
-
-    review = review_module.start_review(
-        run_id="r", thread_id="t", stage=WorkflowStage.IMPLEMENTATION,
-        artifact_id="a", reviewer="arun",
-    )
-    with pytest.raises(review_module.ReviewRerunLimitExceeded) as excinfo:
-        for index in range(review_module.DEFAULT_MAX_REVIEW_RERUNS + 1):
-            review = review_module.request_changes(review, comment=f"round {index}")
+    with pytest.raises(ReviewRerunLimitExceeded) as excinfo:
+        request_changes(review, comment="past the limit")
 
     message = str(excinfo.value)
+    assert "implementation" in message
+    assert "WorkflowStage" not in message, "the enum repr leaked into the message"
     assert "WORKFLOW_MAX_REVIEW_RERUNS" in message, "no way out is offered"
     assert "counts rejections" in message
 

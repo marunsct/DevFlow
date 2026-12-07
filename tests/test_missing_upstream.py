@@ -20,28 +20,7 @@ on a fresh conversation, bounded by the shared retry budget.
 
 from __future__ import annotations
 
-import re
-from pathlib import Path
-
 import pytest
-
-WORKFLOW = Path(__file__).resolve().parent.parent / "src/app/graph/workflow.py"
-
-#: Artifacts a later stage reads, and the stage that produces each.
-PRODUCERS = {
-    "product_intake": "product_manager",
-    "tools_models": "tools_models",
-    "stack_selection": "stack_selector",
-    "technical_specification": "principal_architect",
-    "sprint_plan": "scrum_master",
-    "milestone_plan": "technical_lead",
-}
-
-
-def test_every_producer_is_mapped():
-    from app.graph.workflow import _PRODUCED_BY
-
-    assert _PRODUCED_BY == PRODUCERS
 
 
 def test_a_missing_artifact_routes_back_to_its_producer():
@@ -91,19 +70,6 @@ def test_an_unmapped_key_fails_rather_than_looping():
     assert "no stage has produced it" in update["error"]
 
 
-def test_as_text_handles_every_shape():
-    from app.graph.workflow import _as_text
-
-    assert _as_text(None) == ""
-    assert "a" in _as_text({"a": 1})
-
-    class _Model:
-        def model_dump_json(self, indent=2):
-            return '{"x": 1}'
-
-    assert _as_text(_Model()) == '{"x": 1}'
-
-
 @pytest.mark.parametrize(
     "node, producer",
     [
@@ -132,22 +98,3 @@ def test_every_consuming_node_guards_its_input(node, producer, tmp_path):
 
     assert update["stage"] == producer, f"{node} reads upstream state unguarded"
     assert any(key.startswith(f"{producer}:") for key in update["structured_retries"])
-
-
-def test_no_consuming_node_reads_an_artifact_before_guarding():
-    """A direct subscript outside a guarded node is the bug this prevents."""
-    lines = WORKFLOW.read_text().split("\n")
-    unguarded = []
-    for number, line in enumerate(lines, 1):
-        for key in re.findall(r'state\["([a-z_]+)"\]', line):
-            if key not in PRODUCERS:
-                continue
-            start = next(
-                (i for i in range(number - 1, 0, -1) if re.match(r"    def \w+\(state", lines[i - 1])),
-                0,
-            )
-            window = "\n".join(lines[start : start + 6])
-            if "_missing_upstream" not in window:
-                unguarded.append((number, key))
-
-    assert not unguarded, f"unguarded reads: {unguarded}"

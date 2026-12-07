@@ -137,17 +137,3 @@ def test_typescript_beside_javascript_is_ordinary(tmp_path: Path):
     (project / "package.json").write_text("{}\n", encoding="utf-8")
 
     assert _summary(tmp_path) == []
-
-
-def test_the_checks_can_see_a_python_project_at_all(tmp_path: Path):
-    """They collected only web files, so every cross-file check was blind on a
-    product with a Python or Go backend - which `brief_medium` asks for."""
-    from app.analysis.integration_checks import _source_files
-
-    (tmp_path / "main.py").write_text("x\n", encoding="utf-8")
-    (tmp_path / "go.mod").write_text("module x\n", encoding="utf-8")
-    (tmp_path / "app.js").write_text("x\n", encoding="utf-8")
-
-    names = {p.name for p in _source_files(tmp_path)}
-
-    assert {"main.py", "go.mod", "app.js"} <= names

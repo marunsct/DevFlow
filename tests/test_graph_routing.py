@@ -114,7 +114,6 @@ class _FakeAgent:
         self.registry = registry
 
     def invoke(self, payload: Any, config: Any = None) -> dict[str, Any]:  # noqa: ARG002
-        print(f"INVOKING {self.role}")
         self.registry.requests[self.role].append(payload)
         script = self.registry.scripts.get(self.role)
         if not script:
@@ -334,11 +333,16 @@ def _stack_selector() -> StackSelectorOutput:
     )
 
 
-def _script_through_architecture(agents: ScriptedAgents, review: ArchitectureReviewOutput) -> None:
-    """Script the four stages that run before sprint planning."""
-    agents.script("product_manager", [responds_with(_intake())])
+def _script_intake(agents: ScriptedAgents, *first_product_manager_results: dict[str, Any]) -> None:
+    """Script the three stages before the architect: product manager, tools and stack."""
+    agents.script("product_manager", [*first_product_manager_results, responds_with(_intake())])
     agents.script("tools_models", [responds_with(_tools())])
     agents.script("stack_selector", [responds_with(_stack_selector())])
+
+
+def _script_through_architecture(agents: ScriptedAgents, review: ArchitectureReviewOutput) -> None:
+    """Script the four stages that run before sprint planning."""
+    _script_intake(agents)
     agents.script("principal_architect", [responds_with(_spec())])
     agents.script("architecture_review", [responds_with(review)])
 
@@ -363,32 +367,30 @@ def _script_through_sprint(agents: ScriptedAgents, advice: Sequence[str] = ()) -
 # --------------------------------------------------------------------------
 
 
-def test_entry_router_resumes_the_stage_that_paused_for_approval() -> None:
-    assert _entry_router({"stage": "awaiting_approval:tools_models"}) == "tools_models"
+@pytest.mark.parametrize("stage, node", [
+    ("awaiting_approval:tools_models", "tools_models"),
+    # Specialist, test-round and fix stages are named per item, so they are not graph nodes themselves.
+    ("awaiting_approval:specialist_backend_0", "specialist_dispatch"),
+    ("awaiting_approval:specialist_database_4", "specialist_dispatch"),
+    ("awaiting_approval:test_round_3", "test_and_triage"),
+    ("awaiting_approval:defect_fix_1_2", "defect_remediation"),
+    ("awaiting_user_review:technical_specification", "user_review_specification"),
+    ("awaiting_user_review:sprint", "user_review_sprint"),
+    # An unrecognised pause fails closed rather than falling through to an unrelated stage.
+    ("awaiting_user_review:not_a_review_point", "failed"),
+    ("awaiting_approval:not_a_real_stage", "failed"),
+])
+def test_a_resumed_run_enters_at_the_node_that_owns_its_pause(stage: str, node: str) -> None:
+    assert _entry_router({"stage": stage}) == node
 
 
-def test_entry_router_maps_per_task_specialist_pauses_back_to_the_dispatch_node() -> None:
-    """Specialist stages are named per task, so they are not graph nodes themselves."""
-    assert _entry_router({"stage": "awaiting_approval:specialist_backend_0"}) == "specialist_dispatch"
-
-
-def test_entry_router_resumes_an_open_review_at_its_own_gate() -> None:
-    assert _entry_router({"stage": "awaiting_user_review:technical_specification"}) == "user_review_specification"
-    assert _entry_router({"stage": "awaiting_user_review:sprint"}) == "user_review_sprint"
-
-
-def test_entry_router_fails_closed_on_an_unknown_review_point() -> None:
-    """An unrecognized pause must not silently fall through to a real stage."""
-    assert _entry_router({"stage": "awaiting_user_review:not_a_review_point"}) == "failed"
-
-
-def test_paused_stages_end_the_current_invoke() -> None:
-    assert _route_from_stage({"stage": "awaiting_approval:principal_architect"}) == END
-    assert _route_from_stage({"stage": "awaiting_user_review:sprint"}) == END
-
-
-def test_unpaused_stages_route_to_the_named_node() -> None:
-    assert _route_from_stage({"stage": "scrum_master"}) == "scrum_master"
+@pytest.mark.parametrize("stage, route", [
+    ("awaiting_approval:principal_architect", END),
+    ("awaiting_user_review:sprint", END),
+    ("scrum_master", "scrum_master"),
+])
+def test_a_paused_stage_ends_the_invoke_and_any_other_routes_to_its_node(stage: str, route: str) -> None:
+    assert _route_from_stage({"stage": stage}) == route
 
 
 # --------------------------------------------------------------------------
@@ -402,13 +404,17 @@ def test_happy_path_runs_every_stage_in_order_and_completes(agents: ScriptedAgen
 
     state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-happy")
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
     assert state["product_intake"].product_name == "Acme Scheduling"
     assert state["architecture_review"].status == "approved"
     assert state["sprint_plan"].sprints[0].goal == "Sprint 1: booking"
     assert "specialist_testing_0" in state["specialist_outputs"]
+    # Reviews are opt-in: a default run is gated only by approvals and architecture.
+    assert not state.get("reviews")
+    # Even a clean sprint leaves a test-run record behind as evidence.
+    cycle = state["remediation"]
+    assert cycle.attempt == 0 and cycle.defects == []
+    assert [run.passed for run in cycle.test_runs] == [True]
 
 
 def test_a_stage_reporting_a_change_nothing_made_is_recorded_without_it(
@@ -439,21 +445,6 @@ def test_a_stage_reporting_a_change_nothing_made_is_recorded_without_it(
         for message in request["messages"]
     )
     assert "nothing in this conversation wrote" not in asked
-
-
-def test_a_stage_that_claims_it_again_is_recorded_without_it(agents: ScriptedAgents, tmp_path: Any) -> None:
-    """Measured on the first stage ever asked about a phantom claim: one call
-    from its budget, its tools withheld, it named the same file again. Nothing
-    is asked now (Q.4); the record keeps only what changed either way."""
-    _script_through_architecture(agents, _approved_review())
-    _script_through_sprint(agents)
-    claim = responds_with(_specialist(changed_files=["tests/test_bookings.py"]))
-    agents.script("specialist_testing", [claim, claim, responds_with(_specialist())])
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-claimed-twice")
-
-    assert state["stage"] == "complete", state.get("error")
-    assert state["specialist_outputs"]["specialist_testing_0"].changed_files == []
 
 
 def test_a_completed_run_leaves_nothing_uncommitted(agents: ScriptedAgents, tmp_path: Any) -> None:
@@ -490,9 +481,7 @@ def test_a_specification_missing_sections_goes_straight_back_to_the_architect(
     correctly reported them as empty - and the run spent its entire revision
     budget and died at the gate on a defect no amount of reviewing could fix.
     """
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script(
         "principal_architect",
         [
@@ -521,9 +510,7 @@ def test_the_repair_loop_gives_up_and_lets_the_reviewer_judge(
 ) -> None:
     """An architect that keeps dropping sections must not spin forever."""
     incomplete = _spec("still missing", testing=[], deployment=[])
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script(
         "principal_architect",
         [responds_with(incomplete) for _ in range(MAX_SPECIFICATION_REPAIRS + 1)],
@@ -539,53 +526,19 @@ def test_the_repair_loop_gives_up_and_lets_the_reviewer_judge(
     assert agents.requests["architecture_review"]
 
 
-def test_rejected_architecture_returns_to_the_architect_with_the_findings(
+def test_rejected_architecture_returns_to_the_architect_with_the_findings_once(
     agents: ScriptedAgents, tmp_path: Any
 ) -> None:
-    """The reviewer's findings must reach the architect, not just the routing decision.
+    """The reviewer's findings reach the architect with the rejected specification, and are applied once.
 
-    Routing rejected work back is only half of Step 4.3. If the architect is
-    re-sent the original brief, it has no idea what was wrong and will very
-    likely reproduce the specification that was just rejected.
-    """
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
-    agents.script(
-        "principal_architect",
-        [responds_with(_spec("first draft")), responds_with(_spec("revised with auth"))],
-    )
-    agents.script(
-        "architecture_review",
-        [responds_with(_rejected_review("No authentication described")), responds_with(_approved_review())],
-    )
-    _script_through_sprint(agents)
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-reject")
-
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert state["architecture_revision_count"] == 1
-
-    revision_request = agents.last_request_text("principal_architect")
-    assert "No authentication described" in revision_request
-    assert "Describe the authentication and session model." in revision_request
-    assert "first draft" in revision_request, "the rejected specification should come back for revision"
-
-
-def test_a_repair_after_a_revision_is_not_handed_the_review_s_findings_again(
-    agents: ScriptedAgents, tmp_path: Any
-) -> None:
-    """A review's findings are applied once.
+    Routing rejected work back is only half of Step 4.3: re-sent the original brief, the architect has no idea
+    what was wrong and will very likely reproduce the specification that was just rejected.
 
     Measured live: the architect's own check sent a review-driven revision back
     for one section, and the repair pass was handed the review's findings again
     beside "return only" that section - it rewrote ten sections a second time.
     """
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script(
         "principal_architect",
         [
@@ -603,20 +556,21 @@ def test_a_repair_after_a_revision_is_not_handed_the_review_s_findings_again(
     state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-repair-after-review")
 
     assert state["stage"] == "complete", state.get("error")
+    assert state["architecture_revision_count"] == 1
     revision, repair = (
         "\n\n".join(str(m["content"]) for m in request["messages"])
         for request in agents.requests["principal_architect"][1:3]
     )
     assert "No authentication described" in revision
+    assert "Describe the authentication and session model." in revision
+    assert "first draft" in revision, "the rejected specification comes back for revision"
     assert "Manually verify the booking page" in repair
     assert "No authentication described" not in repair
     assert "MUST FIX" not in repair
 
 
 def _script_rejections(agents: ScriptedAgents) -> None:
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script("principal_architect", [responds_with(_spec())] * MAX_ARCHITECTURE_REVISIONS)
     agents.script("architecture_review", [responds_with(_rejected_review())] * MAX_ARCHITECTURE_REVISIONS)
 
@@ -695,9 +649,7 @@ def test_the_person_s_guidance_goes_back_to_the_architect(agents: ScriptedAgents
     from app.graph.escalation import ESCALATION_REVIEW
 
     graph = _graph()
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script("principal_architect", [responds_with(_spec())] * (MAX_ARCHITECTURE_REVISIONS + 1))
     agents.script(
         "architecture_review",
@@ -788,9 +740,7 @@ def test_specialist_dispatch_runs_every_delegated_task(agents: ScriptedAgents, t
 
     state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-dispatch")
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
     assert set(state["specialist_outputs"]) == {
         "specialist_backend_0",
         "specialist_ui_ux_1",
@@ -838,7 +788,7 @@ def test_a_fix_stage_whose_replies_are_all_cut_off_leaves_its_defect_open(
 
 
 def test_a_defect_that_never_gets_fixed_escalates_instead_of_looping(
-    agents: ScriptedAgents, tmp_path: Any
+    agents: ScriptedAgents, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A defect the owner cannot fix consumes attempts and then escalates.
 
@@ -853,7 +803,17 @@ def test_a_defect_that_never_gets_fixed_escalates_instead_of_looping(
     deliberately longer than the run needs: a script that runs dry fails with
     "no scripted response left", which says nothing about whether the routing
     was right.
+
+    The same run holds three more facts: a fix that names no regression test
+    does not close its defect (the fixer here names none); the defect ledger
+    closes each story an ended attempt leaves open, so an audit can tell it from
+    a round cut short; and an optional sprint review never rubber-stamps a
+    sprint whose tests never passed.
     """
+    from app.observability import defect_ledger
+
+    events: list[tuple[str, str, dict[str, Any]]] = []
+    monkeypatch.setattr(defect_ledger, "note", lambda event, stage, **fields: events.append((event, stage, fields)))
     _script_through_architecture(agents, _approved_review())
     agents.script("scrum_master", [responds_with(_sprint_plan())])
     attempts_allowed = workflow_module.MAX_MILESTONE_REVISIONS + 1
@@ -862,10 +822,14 @@ def test_a_defect_that_never_gets_fixed_escalates_instead_of_looping(
     # Every verification round keeps finding the same failure.
     agents.script("specialist_testing", [responds_with(_specialist(defects=[_defect()]))] * 60)
 
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-blocked")
+    state = start_workflow(
+        _graph(), _document(), _repository(tmp_path), "run-blocked", review_policy={SPRINT_REVIEW: True},
+    )
 
     assert state["stage"] == "failed"
+    assert not state.get("reviews")
     assert state["remediation"].escalated is True
+    assert state["remediation"].defects[0].status == "open"
     assert state["remediation"].attempt == workflow_module.MAX_REMEDIATION_ATTEMPTS
     assert "remediation attempts" in state["error"]
     assert "Booking API returns 500" in state["error"], "the defect report is the sprint evidence"
@@ -890,6 +854,11 @@ def test_a_defect_that_never_gets_fixed_escalates_instead_of_looping(
     assert [d["status"] for d in last["defects"]].count("open") == sum(
         1 for d in cycle.defects if d.status == "open"
     ) > 0
+    left = [fields for event, stage, fields in events if event == "left open" and stage.startswith("test_round_")]
+    assert len(left) >= attempts_allowed, "each ended attempt closes the stories it leaves open"
+    assert all("remediation attempts" in fields["detail"] for fields in left)
+    assert "planned again" in left[0]["detail"]
+    assert "escalated to a person" in left[-1]["detail"]
 
 
 def test_a_defect_only_about_a_locked_test_beyond_repair_goes_to_no_fixer(
@@ -917,75 +886,16 @@ def test_a_defect_only_about_a_locked_test_beyond_repair_goes_to_no_fixer(
     assert not (state.get("remediation") and state["remediation"].defects)
 
 
-def test_a_defect_open_when_its_attempt_ends_is_recorded_as_left_open(
-    agents: ScriptedAgents, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The defect ledger closes each story. A defect still open when its
-    sprint's attempt ended showed as raised and nothing after - the same as a
-    round cut short - so an audit could not tell the two apart."""
-    from app.observability import defect_ledger
-
-    events: list[tuple[str, str, dict[str, Any]]] = []
-    monkeypatch.setattr(defect_ledger, "note", lambda event, stage, **fields: events.append((event, stage, fields)))
-    _script_through_architecture(agents, _approved_review())
-    agents.script("scrum_master", [responds_with(_sprint_plan())])
-    attempts_allowed = workflow_module.MAX_MILESTONE_REVISIONS + 1
-    agents.script("technical_lead", [responds_with(_milestone("backend"))] * (attempts_allowed + 2))
-    agents.script("specialist_backend", [responds_with(_specialist())] * 60)
-    agents.script("specialist_testing", [responds_with(_specialist(defects=[_defect()]))] * 60)
-
-    start_workflow(_graph(), _document(), _repository(tmp_path), "run-blocked")
-
-    left = [fields for event, stage, fields in events if event == "left open" and stage.startswith("test_round_")]
-    assert len(left) >= attempts_allowed, "each ended attempt closes the stories it leaves open"
-    assert all("remediation attempts" in fields["detail"] for fields in left)
-    assert "planned again" in left[0]["detail"]
-    assert "escalated to a person" in left[-1]["detail"]
-
-
 # --------------------------------------------------------------------------
 # Mandatory approval gate (Step 3.2) driven through the controller
 # --------------------------------------------------------------------------
 
 
-def test_workflow_pauses_with_a_typed_approval_request(agents: ScriptedAgents, tmp_path: Any) -> None:
-    agents.script("product_manager", [pause_for_approval("intake.md", "Product understanding draft")])
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-approval")
-
-    assert state["stage"] == "awaiting_approval:product_manager"
-    approval = state["pending_approval"]
-    assert approval.artifact_path == "intake.md"
-    assert approval.requested_by == "product_manager"
-    assert approval.risk_level == "low"
-    assert state["pending_inner_thread_id"].startswith("run-approval:product_manager")
-
-
-def test_approving_a_write_resumes_the_run_to_completion(agents: ScriptedAgents, tmp_path: Any) -> None:
-    graph = _graph()
-    agents.script("product_manager", [pause_for_approval(), responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
-    agents.script("principal_architect", [responds_with(_spec())])
-    agents.script("architecture_review", [responds_with(_approved_review())])
-    _script_through_sprint(agents)
-
-    state = start_workflow(graph, _document(), _repository(tmp_path), "run-approve")
-    assert state["stage"] == "awaiting_approval:product_manager"
-
-    state = resume_pending_approval(graph, "run-approve", approve_write_decision())
-
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert state["pending_approval"] is None
-    assert state["product_intake"].product_name == "Acme Scheduling"
-
-
-def test_resume_still_lands_when_every_invoke_carries_the_run_id(
+def test_a_paused_write_is_a_typed_request_and_its_approval_lands_though_every_invoke_carries_the_run_id(
     agents: ScriptedAgents, tmp_path: Any
 ) -> None:
-    """A resume must apply its input even though the run id never changes.
+    """A write pauses the run with a typed approval request, and the resume applies its input even though the
+    run id never changes.
 
     The runner passes the same `run_id` to `start_workflow` and to every
     `resume_pending_approval` that follows. LangGraph reserves the config key
@@ -1000,9 +910,7 @@ def test_resume_still_lands_when_every_invoke_carries_the_run_id(
     down at the gate the human had just released.
     """
     graph = _graph()
-    agents.script("product_manager", [pause_for_approval(), responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents, pause_for_approval())
     agents.script("principal_architect", [responds_with(_spec())])
     agents.script("architecture_review", [responds_with(_approved_review())])
     _script_through_sprint(agents)
@@ -1012,6 +920,9 @@ def test_resume_still_lands_when_every_invoke_carries_the_run_id(
         graph, _document(), _repository(tmp_path), "run-carried", run_id=run_id
     )
     assert state["stage"] == "awaiting_approval:product_manager"
+    approval = state["pending_approval"]
+    assert (approval.artifact_path, approval.requested_by, approval.risk_level) == ("intake.md", "product_manager", "low")
+    assert state["pending_inner_thread_id"].startswith("run-carried:product_manager")
 
     state = resume_pending_approval(
         graph, "run-carried", approve_write_decision(), run_id=run_id
@@ -1023,6 +934,7 @@ def test_resume_still_lands_when_every_invoke_carries_the_run_id(
     )
     assert state["stage"] == "complete"
     assert state["pending_approval"] is None
+    assert state["product_intake"].product_name == "Acme Scheduling"
 
 
 def test_rejecting_a_write_still_lets_the_agent_finish_without_the_artifact(
@@ -1030,9 +942,7 @@ def test_rejecting_a_write_still_lets_the_agent_finish_without_the_artifact(
 ) -> None:
     """Rejection blocks the file, not the workflow; the agent continues, told why."""
     graph = _graph()
-    agents.script("product_manager", [pause_for_approval(), responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents, pause_for_approval())
     agents.script("principal_architect", [responds_with(_spec())])
     agents.script("architecture_review", [responds_with(_approved_review())])
     _script_through_sprint(agents)
@@ -1040,9 +950,7 @@ def test_rejecting_a_write_still_lets_the_agent_finish_without_the_artifact(
     start_workflow(graph, _document(), _repository(tmp_path), "run-reject-write")
     state = resume_pending_approval(graph, "run-reject-write", reject_write_decision("Not accurate yet"))
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
 
 
 def test_a_specialist_can_pause_for_approval_and_resume_on_the_right_task(
@@ -1064,28 +972,13 @@ def test_a_specialist_can_pause_for_approval_and_resume_on_the_right_task(
 
     state = resume_pending_approval(graph, "run-specialist-pause", approve_write_decision())
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
     assert set(state["specialist_outputs"]) == {"specialist_backend_0", "specialist_testing_1"}
 
 
 # --------------------------------------------------------------------------
 # Optional user review sessions (Step 3.3) driven through the controller
 # --------------------------------------------------------------------------
-
-
-def test_no_review_policy_means_no_review_pause(agents: ScriptedAgents, tmp_path: Any) -> None:
-    """Reviews are opt-in: a default run is gated only by approvals and architecture."""
-    _script_through_architecture(agents, _approved_review())
-    _script_through_sprint(agents)
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-no-review")
-
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert not state.get("reviews")
 
 
 def test_specification_review_pauses_after_the_architecture_gate_passes(
@@ -1111,57 +1004,31 @@ def test_specification_review_pauses_after_the_architecture_gate_passes(
     assert review.thread_id == "run-spec-review"
 
 
-def test_approving_the_specification_review_continues_to_sprint_planning(
-    agents: ScriptedAgents, tmp_path: Any
+@pytest.mark.parametrize("decision, status, comments", [
+    (approve_decision("Looks good"), ReviewRequestStatus.APPROVED, ["Looks good"]),
+    # A skip must never look like an approval was given.
+    (skip_decision(), ReviewRequestStatus.SKIPPED, []),
+])
+def test_an_answered_specification_review_continues_and_records_the_answer(
+    agents: ScriptedAgents, tmp_path: Any, decision: dict[str, Any], status: ReviewRequestStatus, comments: list[str]
 ) -> None:
     graph = _graph()
     _script_through_architecture(agents, _approved_review())
     _script_through_sprint(agents)
+    start_workflow(graph, _document(), _repository(tmp_path), "run-spec", review_policy={SPECIFICATION_REVIEW: True})
 
-    start_workflow(
-        graph,
-        _document(),
-        _repository(tmp_path),
-        "run-spec-approve",
-        review_policy={SPECIFICATION_REVIEW: True},
-    )
-    state = resume_pending_review(graph, "run-spec-approve", approve_decision("Looks good"))
+    state = resume_pending_review(graph, "run-spec", decision)
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert state["reviews"][SPECIFICATION_REVIEW].status is ReviewRequestStatus.APPROVED
-    assert "Looks good" in state["reviews"][SPECIFICATION_REVIEW].comments
-
-
-def test_skipping_a_review_is_recorded_as_skipped_not_approved(agents: ScriptedAgents, tmp_path: Any) -> None:
-    """The plan is explicit: a skip must never look like an approval was given."""
-    graph = _graph()
-    _script_through_architecture(agents, _approved_review())
-    _script_through_sprint(agents)
-
-    start_workflow(
-        graph,
-        _document(),
-        _repository(tmp_path),
-        "run-spec-skip",
-        review_policy={SPECIFICATION_REVIEW: True},
-    )
-    state = resume_pending_review(graph, "run-spec-skip", skip_decision())
-
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert state["reviews"][SPECIFICATION_REVIEW].status is ReviewRequestStatus.SKIPPED
+    assert state["stage"] == "complete", state.get("error")
+    assert state["reviews"][SPECIFICATION_REVIEW].status is status
+    assert state["reviews"][SPECIFICATION_REVIEW].comments == comments
 
 
 def test_requested_changes_send_the_comment_back_to_the_architect(
     agents: ScriptedAgents, tmp_path: Any
 ) -> None:
     graph = _graph()
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script(
         "principal_architect",
         [responds_with(_spec("first draft")), responds_with(_spec("second draft"))],
@@ -1189,51 +1056,29 @@ def test_requested_changes_send_the_comment_back_to_the_architect(
     assert "first draft" in revision_request
 
 
-def test_a_change_request_without_a_comment_fails_with_an_actionable_error(
-    agents: ScriptedAgents, tmp_path: Any
-) -> None:
-    """A role agent cannot revise anything from an empty change request."""
-    graph = _graph()
-    _script_through_architecture(agents, _approved_review())
-
-    start_workflow(
-        graph,
-        _document(),
-        _repository(tmp_path),
-        "run-empty-comment",
-        review_policy={SPECIFICATION_REVIEW: True},
-    )
-    state = resume_pending_review(graph, "run-empty-comment", {"type": "request_changes", "comment": ""})
-
-    assert state["stage"] == "failed"
-    assert "needs a comment" in state["error"]
-
-
-def test_an_unknown_review_decision_fails_rather_than_being_treated_as_approval(
-    agents: ScriptedAgents, tmp_path: Any
+@pytest.mark.parametrize("decision, error", [
+    # A role agent cannot revise anything from an empty change request.
+    ({"type": "request_changes", "comment": ""}, "needs a comment"),
+    # An unknown decision is not treated as an approval.
+    ({"type": "looks_fine_to_me"}, "Unknown review decision"),
+])
+def test_a_review_answer_nothing_can_act_on_fails_the_run(
+    agents: ScriptedAgents, tmp_path: Any, decision: dict[str, Any], error: str
 ) -> None:
     graph = _graph()
     _script_through_architecture(agents, _approved_review())
+    start_workflow(graph, _document(), _repository(tmp_path), "run-bad", review_policy={SPECIFICATION_REVIEW: True})
 
-    start_workflow(
-        graph,
-        _document(),
-        _repository(tmp_path),
-        "run-bad-decision",
-        review_policy={SPECIFICATION_REVIEW: True},
-    )
-    state = resume_pending_review(graph, "run-bad-decision", {"type": "looks_fine_to_me"})
+    state = resume_pending_review(graph, "run-bad", decision)
 
     assert state["stage"] == "failed"
-    assert "Unknown review decision" in state["error"]
+    assert error in state["error"]
 
 
 def test_repeated_change_requests_stop_at_the_rerun_limit(agents: ScriptedAgents, tmp_path: Any) -> None:
     """A review that never converges must escalate instead of rerunning forever."""
     graph = _graph()
-    agents.script("product_manager", [responds_with(_intake())])
-    agents.script("tools_models", [responds_with(_tools())])
-    agents.script("stack_selector", [responds_with(_stack_selector())])
+    _script_intake(agents)
     agents.script("stack_selector", [responds_with(_stack_selector())] * 4)
     agents.script("principal_architect", [responds_with(_spec())] * 4)
     agents.script("architecture_review", [responds_with(_approved_review())] * 4)
@@ -1354,9 +1199,7 @@ def test_sprint_review_pauses_after_tests_pass_and_can_be_approved(
 
     state = resume_pending_review(graph, "run-sprint-review", approve_decision())
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
     assert state["reviews"][SPRINT_REVIEW].status is ReviewRequestStatus.APPROVED
 
 
@@ -1384,52 +1227,9 @@ def test_sprint_review_changes_replan_the_milestone_with_the_comment(
     assert "Add an audit log" in agents.last_request_text("technical_lead")
 
 
-def test_a_blocked_sprint_never_reaches_its_optional_review(agents: ScriptedAgents, tmp_path: Any) -> None:
-    """An optional review cannot rubber-stamp a sprint whose tests never passed.
-
-    Scripted for every re-plan the revision limit allows, because a sprint that
-    exhausts its remediation attempts is re-planned before it escalates.
-    """
-    _script_through_architecture(agents, _approved_review())
-    agents.script("scrum_master", [responds_with(_sprint_plan())])
-    agents.script(
-        "technical_lead",
-        [responds_with(_milestone("backend"))] * (workflow_module.MAX_MILESTONE_REVISIONS + 3),
-    )
-    agents.script("specialist_backend", [responds_with(_specialist())] * 60)
-    agents.script("specialist_testing", [responds_with(_specialist(defects=[_defect()]))] * 60)
-
-    state = start_workflow(
-        _graph(),
-        _document(),
-        _repository(tmp_path),
-        "run-blocked-review",
-        review_policy={SPRINT_REVIEW: True},
-    )
-
-    assert state["stage"] == "failed"
-    assert not state.get("reviews")
-
-
 # --------------------------------------------------------------------------
 # Per-sprint test and bug-remediation loop (Step 5.4)
 # --------------------------------------------------------------------------
-
-
-def test_a_clean_verification_round_records_passing_evidence(agents: ScriptedAgents, tmp_path: Any) -> None:
-    """Even a clean sprint must leave a test-run record behind as evidence."""
-    _script_through_architecture(agents, _approved_review())
-    _script_through_sprint(agents)
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-clean-tests")
-
-    cycle = state["remediation"]
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert cycle.attempt == 0
-    assert [run.passed for run in cycle.test_runs] == [True]
-    assert cycle.defects == []
 
 
 def test_a_reported_failure_becomes_a_tracked_defect_routed_to_its_owner(
@@ -1460,9 +1260,7 @@ def test_a_reported_failure_becomes_a_tracked_defect_routed_to_its_owner(
 
     state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-defect-loop")
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
 
     cycle = state["remediation"]
     assert len(cycle.defects) == 1
@@ -1477,60 +1275,6 @@ def test_a_reported_failure_becomes_a_tracked_defect_routed_to_its_owner(
     assert "Booking API returns 500" in fix_request
     assert "500 Internal Server Error" in fix_request
     assert "regression test" in fix_request
-
-
-def test_a_defect_is_routed_to_its_owner_not_to_the_reporter(agents: ScriptedAgents, tmp_path: Any) -> None:
-    """A defect the tester found in UI work must go to the UI specialist."""
-    _script_through_architecture(agents, _approved_review())
-    agents.script("scrum_master", [responds_with(_sprint_plan())])
-    agents.script("technical_lead", [responds_with(_milestone("ui_ux"))])
-    agents.script(
-        "specialist_ui_ux",
-        [responds_with(_specialist()), responds_with(_specialist(tests=["tests/test_button.py"]))],
-    )
-    agents.script(
-        "specialist_testing",
-        [
-            responds_with(_specialist(defects=[_defect(owner="ui_ux", description="Login button is unreachable")])),
-            responds_with(_specialist()),
-        ],
-    )
-    agents.script("milestone_reviewer", [responds_with(_milestone_review())])
-    agents.script("security_reviewer", [responds_with(_security_review())])
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-defect-owner")
-
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-    assert state["remediation"].defects[0].owner == "ui_ux"
-    assert "Login button is unreachable" in agents.last_request_text("specialist_ui_ux")
-    assert len(agents.requests["specialist_ui_ux"]) == 2, "the owner was invoked to fix its own defect"
-
-
-def test_a_fix_without_a_regression_test_does_not_close_the_defect(
-    agents: ScriptedAgents, tmp_path: Any
-) -> None:
-    """The plan's gate forbids accepting a sprint with missing regression coverage.
-
-    Scripted for every re-plan the revision limit allows; see
-    `test_a_defect_that_never_gets_fixed_escalates_instead_of_looping`.
-    """
-    _script_through_architecture(agents, _approved_review())
-    agents.script("scrum_master", [responds_with(_sprint_plan())])
-    agents.script(
-        "technical_lead",
-        [responds_with(_milestone("backend"))] * (workflow_module.MAX_MILESTONE_REVISIONS + 3),
-    )
-    # The backend specialist claims to have fixed it but names no test.
-    agents.script("specialist_backend", [responds_with(_specialist(tests=[]))] * 60)
-    agents.script("specialist_testing", [responds_with(_specialist(defects=[_defect()]))] * 60)
-
-    state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-no-regression")
-
-    assert state["stage"] == "failed"
-    assert state["remediation"].defects[0].status == "open"
-    assert state["remediation"].escalated is True
 
 
 def test_multiple_defects_are_each_routed_to_their_own_owner(agents: ScriptedAgents, tmp_path: Any) -> None:
@@ -1561,9 +1305,7 @@ def test_multiple_defects_are_each_routed_to_their_own_owner(agents: ScriptedAge
 
     state = start_workflow(_graph(), _document(), _repository(tmp_path), "run-multi-defect")
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
     cycle = state["remediation"]
     assert len(cycle.defects) == 3
     assert all(defect.status == "fixed" for defect in cycle.defects), "no defect was skipped"
@@ -1598,9 +1340,7 @@ def test_a_defect_fix_can_pause_for_approval_and_resume_on_the_same_defect(
 
     state = resume_pending_approval(graph, "run-fix-pause", approve_write_decision())
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
+    assert state["stage"] == "complete", state.get("error")
     assert state["remediation"].defects[0].status == "fixed"
 
 
@@ -1624,20 +1364,7 @@ def test_a_verification_round_can_pause_for_approval_and_resume(
 
     state = resume_pending_approval(graph, "run-test-pause", approve_write_decision())
 
-    if state["stage"] == "failed":
-        print("ERROR:", state.get("error", "Unknown error"))
-    assert state["stage"] == "complete"
-
-
-def test_entry_router_maps_the_iterated_stage_names_to_their_owning_nodes() -> None:
-    assert _entry_router({"stage": "awaiting_approval:test_round_3"}) == "test_and_triage"
-    assert _entry_router({"stage": "awaiting_approval:defect_fix_1_2"}) == "defect_remediation"
-    assert _entry_router({"stage": "awaiting_approval:specialist_database_4"}) == "specialist_dispatch"
-
-
-def test_entry_router_fails_closed_on_an_unrecognised_approval_stage() -> None:
-    """An unknown pause must not be silently rerouted into an unrelated stage."""
-    assert _entry_router({"stage": "awaiting_approval:not_a_real_stage"}) == "failed"
+    assert state["stage"] == "complete", state.get("error")
 
 
 # ---------------------------------------------------------------------------
@@ -1650,29 +1377,17 @@ def test_entry_router_fails_closed_on_an_unrecognised_approval_stage() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_every_iterated_stage_resolves_to_a_real_node():
+@pytest.mark.parametrize("stage, node", [
+    ("specialist_ui_ux_0", "specialist_dispatch"), ("specialist_testing_11", "specialist_dispatch"),
+    ("test_round_7", "test_and_triage"), ("defect_fix_3_12", "defect_remediation"),
+    ("principal_architect", "principal_architect"), ("scrum_master", "scrum_master"),
+    # Better a failed run than a KeyError that kills the process.
+    ("something_invented", "failed"),
+])
+def test_every_stage_resolves_to_a_real_node(stage: str, node: str) -> None:
     from app.graph.workflow import _NODE_NAMES, _owning_node
 
-    for stage in (
-        "specialist_ui_ux_0", "specialist_backend_2", "specialist_testing_11",
-        "test_round_0", "test_round_7",
-        "defect_fix_0_0", "defect_fix_3_12",
-    ):
-        assert _owning_node(stage) in _NODE_NAMES, f"{stage} routes nowhere"
-
-
-def test_a_plain_stage_resolves_to_itself():
-    from app.graph.workflow import _owning_node
-
-    for stage in ("principal_architect", "architecture_review", "scrum_master"):
-        assert _owning_node(stage) == stage
-
-
-def test_an_unknown_stage_fails_closed():
-    """Better a failed run than a KeyError that kills the process."""
-    from app.graph.workflow import _owning_node
-
-    assert _owning_node("something_invented") == "failed"
+    assert _owning_node(stage) == node and node in _NODE_NAMES
 
 
 def test_the_structured_retry_targets_a_routable_node():

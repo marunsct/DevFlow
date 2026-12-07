@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from types import SimpleNamespace
 
-from app.acceptance import junit, suite
+from app.acceptance import junit, suite, suite_repair
 from app.graph import acceptance_nodes
 from workflow_nodes import an_acceptance_review_measured
 
@@ -80,6 +80,12 @@ def test_a_version_better_than_before_the_repair_but_worse_than_its_best_puts_ba
     told = next(item for item in update["acceptance_feedback"] if "worse" in item)
     assert "runs 3 test(s) and 2 pass" in told and "best measured version ran 3 and 3 passed" in told
     assert not BANNED.search(told)
+    # The repair's record holds every version measured and which is the best.
+    record = suite_repair.read(tmp_path)
+    assert [(v["by"], v["tests"], v["passed"]) for v in record["versions"]] == [
+        ("lock", 3, 1), ("writers", 3, 3), ("writers", 3, 2), ("put back", 3, 3)]
+    assert record["versions"][record["best"]]["passed"] == 3
+    assert list(record["sent"]) == ["[AC-1] a"]
 
 
 def test_a_repair_out_of_rounds_locks_its_best_measured_version_not_the_lock(tmp_path):
@@ -93,24 +99,7 @@ def test_a_repair_out_of_rounds_locks_its_best_measured_version_not_the_lock(tmp
     assert "best measured version was kept" in update["acceptance_open_problems"][0]
 
 
-def test_the_repair_s_record_holds_every_version_measured_and_which_is_the_best(tmp_path):
-    from app.acceptance import suite_repair
-
-    _reopened(tmp_path)
-    _reviewed(tmp_path, REWRITTEN, 1)
-
-    _reviewed(tmp_path, HALFWAY, 2)
-
-    record = suite_repair.read(tmp_path)
-    assert [(v["by"], v["tests"], v["passed"]) for v in record["versions"]] == [
-        ("lock", 3, 1), ("writers", 3, 3), ("writers", 3, 2), ("put back", 3, 3)]
-    assert record["versions"][record["best"]]["passed"] == 3
-    assert list(record["sent"]) == ["[AC-1] a"]
-
-
 def test_the_lock_ends_the_repair_s_record(tmp_path):
-    from app.acceptance import suite_repair
-
     _reopened(tmp_path)
     _reviewed(tmp_path, REWRITTEN, 1)
 

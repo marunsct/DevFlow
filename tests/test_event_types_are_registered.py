@@ -22,7 +22,6 @@ a run.
 from __future__ import annotations
 
 import ast
-import typing
 from pathlib import Path
 
 import pytest
@@ -53,11 +52,6 @@ def _emitted_event_types() -> set[str]:
     return found
 
 
-def _accepted_event_types() -> set[str]:
-    annotation = RunEvent.model_fields["event_type"].annotation
-    return set(typing.get_args(annotation))
-
-
 def test_the_source_emits_at_least_the_ones_we_know_about() -> None:
     """A guard on the guard: if the scan finds nothing, it has stopped working.
 
@@ -75,16 +69,7 @@ def test_the_source_emits_at_least_the_ones_we_know_about() -> None:
 
 @pytest.mark.parametrize("event_type", sorted(_emitted_event_types()))
 def test_every_emitted_event_type_is_accepted(event_type: str) -> None:
-    assert event_type in _accepted_event_types(), (
-        f"`{event_type}` is passed as event_type= somewhere in app/ but "
-        "RunEvent does not accept it; publishing one raises ValidationError "
-        "and ends the run."
-    )
-
-
-@pytest.mark.parametrize("event_type", sorted(_emitted_event_types()))
-def test_the_model_actually_builds_with_it(event_type: str) -> None:
-    """The literal check and the model agreeing is not quite proof."""
+    """Publishing a type `RunEvent` does not accept raises ValidationError and ends the run."""
     event = RunEvent(run_id="r", sequence=1, stage="s", event_type=event_type, message="m")
 
     assert event.event_type == event_type

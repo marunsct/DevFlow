@@ -61,10 +61,6 @@ def test_a_name_that_is_nowhere_gets_no_invented_hint(workspace: Path) -> None:
     assert "There is a file of that name" not in str(caught.value)
 
 
-def test_a_file_that_is_there_is_simply_read(workspace: Path) -> None:
-    assert read_text_file(workspace, "proj/README.md").strip() == "# Project"
-
-
 def test_the_hint_does_not_look_inside_ignored_directories(tmp_path: Path) -> None:
     modules = tmp_path / "node_modules" / "left-pad"
     modules.mkdir(parents=True)

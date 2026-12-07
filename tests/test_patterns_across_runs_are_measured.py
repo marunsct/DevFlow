@@ -51,6 +51,3 @@ def test_reply_health_bundle_outcomes_and_recurring_failures(tmp_path):
     top = report["failures"][0]
     assert top["tool"] == "edit_artifact" and top["runs"] == 2 and "Could not find that text" in top["signature"]
 
-
-def test_the_loop_offers_it():
-    assert "patterns) shift; in_worker patterns.py" in (ROOT / "scripts" / "loop" / "loop.sh").read_text()

@@ -19,11 +19,12 @@ import pytest
 from app.tools.repository import _the_test_command_will_not_run_this
 
 
+MANIFEST = '{"name":"p","scripts":{"test":"node --test app.test.mjs"}}'
+
+
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    (tmp_path / "package.json").write_text(
-        '{"name":"p","scripts":{"test":"node --test app.test.mjs"}}', encoding="utf-8"
-    )
+    (tmp_path / "package.json").write_text(MANIFEST, encoding="utf-8")
     return tmp_path
 
 
@@ -35,31 +36,14 @@ def test_a_stranded_suite_is_still_told(project: Path) -> None:
     assert "will not reach 'store.test.mjs'" in note
 
 
-def test_the_application_file_is_not(project: Path) -> None:
-    """83 of the false firings were this file."""
-    (project / "app.js").write_text("export function addTask() {}", encoding="utf-8")
+@pytest.mark.parametrize("name, content", [
+    ("app.js", "export function addEntry() {}"),  # 83 of the false firings were this file
+    ("package.json", MANIFEST),
+    ("styles.css", ":root { --bg: #fff; }"),
+    ("index.html", "<!doctype html>"),
+    ("app.test.mjs", "import {test} from 'node:test';"),  # in the command, so nothing is stranded
+])
+def test_a_file_that_is_not_a_stranded_suite_is_not_told(project: Path, name: str, content: str) -> None:
+    (project / name).write_text(content, encoding="utf-8")
 
-    assert _the_test_command_will_not_run_this(project / "app.js") == ""
-
-
-def test_the_manifest_is_not(project: Path) -> None:
-    assert _the_test_command_will_not_run_this(project / "package.json") == ""
-
-
-def test_the_stylesheet_is_not(project: Path) -> None:
-    (project / "styles.css").write_text(":root { --bg: #fff; }", encoding="utf-8")
-
-    assert _the_test_command_will_not_run_this(project / "styles.css") == ""
-
-
-def test_the_page_is_not(project: Path) -> None:
-    (project / "index.html").write_text("<!doctype html>", encoding="utf-8")
-
-    assert _the_test_command_will_not_run_this(project / "index.html") == ""
-
-
-def test_the_named_suite_itself_is_still_silent(project: Path) -> None:
-    """It is in the command, so nothing is stranded."""
-    (project / "app.test.mjs").write_text("import {test} from 'node:test';", encoding="utf-8")
-
-    assert _the_test_command_will_not_run_this(project / "app.test.mjs") == ""
+    assert _the_test_command_will_not_run_this(project / name) == ""

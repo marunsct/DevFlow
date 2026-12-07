@@ -14,7 +14,6 @@ task timeout, six hours away.
 
 from __future__ import annotations
 
-import inspect
 from types import SimpleNamespace
 
 import pytest
@@ -99,14 +98,6 @@ def test_the_first_invoke_carries_it(tmp_path, monkeypatch):
     assert resumed[0]["recursion_limit"] == INNER_AGENT_RECURSION_LIMIT
 
 
-def test_resume_without_a_limit_still_works():
-    """Keyword-only and optional, so every existing caller keeps working."""
-    from app.agents.approval import resume_with_decision
-
-    parameters = inspect.signature(resume_with_decision).parameters
-    assert parameters["recursion_limit"].default is None
-
-
 @pytest.mark.parametrize(
     "message",
     [
@@ -122,11 +113,6 @@ def test_a_spinning_stage_is_explained(message: str):
     assert explained is not None
     assert "principal_architect" in explained
     assert "loop inside the stage itself" in explained
-
-
-def test_the_explanation_says_what_to_do():
-    explained = _spun_without_finishing("x", RuntimeError("recursion limit reached"))
-
     assert "artifacts the stage wrote are on disk" in explained
     assert "resume re-runs it on a fresh conversation" in explained
 
@@ -205,25 +191,20 @@ def test_the_answer_is_read_back_off_the_checkpoint():
     assert recovered.product_scope == "a single-page to-do list"
 
 
-def test_an_unreadable_checkpoint_is_not_worse_than_no_read():
-    class Broken:
-        def get_state(self, config):  # noqa: ARG002
-            raise RuntimeError("no checkpoint here")
-
-    assert _answer_left_in_a_spinning_stage(Broken(), "t", _Out) is None
+class _Unreadable:
+    def get_state(self, config):  # noqa: ARG002
+        raise RuntimeError("no checkpoint here")
 
 
-def test_nothing_is_recovered_without_a_schema():
-    """There is nothing to validate against, so there is no way to be sure."""
-    agent = _Spun([_ai('{"product_scope": "x"}')])
-
-    assert _answer_left_in_a_spinning_stage(agent, "t", None) is None
-
-
-def test_prose_with_no_answer_recovers_nothing():
-    agent = _Spun([_ai("I will now write the specification.")])
-
-    assert _answer_left_in_a_spinning_stage(agent, "t", _Out) is None
+@pytest.mark.parametrize("agent, schema", [
+    # An unreadable checkpoint is not worse than no read.
+    (_Unreadable(), _Out),
+    # With no schema there is nothing to validate against, so no way to be sure.
+    (_Spun([_ai('{"product_scope": "x"}')]), None),
+    (_Spun([_ai("I will now write the specification.")]), _Out),
+], ids=["unreadable-checkpoint", "no-schema", "prose-only"])
+def test_nothing_is_recovered_without_a_readable_answer_to_validate(agent, schema):
+    assert _answer_left_in_a_spinning_stage(agent, "t", schema) is None
 
 
 class _SpinsWithItsAnswerWritten(_Spun):

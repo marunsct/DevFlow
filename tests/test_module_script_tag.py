@@ -41,16 +41,7 @@ def test_the_measured_shape_is_reported(tmp_path: Path) -> None:
     assert "plain <script> tag" in problem
     assert 'type="module"' in problem
     assert "test suite cannot catch this" in problem
-
-
-def test_it_counts_as_breaking_the_product(tmp_path: Path) -> None:
-    (problem,) = _check(tmp_path, '<html><script src="app.js"></script></html>')
-
     assert _severity_of(problem) == "BREAKS"
-
-
-def test_a_module_tag_is_correct(tmp_path: Path) -> None:
-    assert _check(tmp_path, '<html><script type="module" src="app.js"></script></html>') == []
 
 
 def test_a_classic_script_is_correct(tmp_path: Path) -> None:
@@ -60,6 +51,7 @@ def test_a_classic_script_is_correct(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "tag",
     [
+        '<script type="module" src="app.js"></script>',
         "<script type='module' src='app.js'></script>",
         '<SCRIPT TYPE="MODULE" SRC="app.js"></SCRIPT>',
         '<script defer type="module" src="app.js"></script>',

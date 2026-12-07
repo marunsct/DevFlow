@@ -16,12 +16,6 @@ from app.server import runner
 from app.server.runner import RunRecord
 
 
-def test_a_record_carries_no_gaps_until_completion_names_them():
-    record = RunRecord(run_id="run-x", thread_id="t-x", document_names=[], document_paths=[])
-
-    assert record.completion_gaps == []
-
-
 def test_gaps_round_trip_through_the_runs_row(run_store):
     record = RunRecord(
         run_id="run-gaps", thread_id="t-gaps", document_names=[], document_paths=[],

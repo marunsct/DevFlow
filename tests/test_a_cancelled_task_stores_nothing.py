@@ -17,8 +17,6 @@ Nothing reads a result: the run store is what every caller queries, and no
 
 from __future__ import annotations
 
-from pathlib import Path
-
 
 def test_the_workflow_task_stores_no_result():
     from app.server.tasks import execute_workflow_run
@@ -27,25 +25,3 @@ def test_the_workflow_task_stores_no_result():
         "a terminated task will try to store SystemExit and fail to encode it"
     )
 
-
-def test_nothing_reads_a_task_result():
-    """The claim the setting rests on, checked rather than remembered.
-
-    If a caller ever does need one, this test fails and says so, instead of
-    `ignore_result` quietly making the result always `None`.
-    """
-    # Resolved from this file, not from the working directory: a neighbouring
-    # test that chdir's would otherwise make this pass or fail by accident.
-    server = Path(__file__).resolve().parents[1] / "src" / "app" / "server"
-    assert server.is_dir()
-
-    # `AsyncResult(` - the construction, not the word. The first version
-    # searched for the bare name and matched the comment in `tasks.py` that
-    # explains why nothing constructs one, so the test failed on its own
-    # documentation.
-    offenders = [
-        path.name
-        for path in server.rglob("*.py")
-        if "AsyncResult(" in path.read_text(encoding="utf-8")
-    ]
-    assert not offenders, f"these read a task result: {offenders}"

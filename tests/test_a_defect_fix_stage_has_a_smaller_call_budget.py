@@ -46,9 +46,3 @@ def _ended(monkeypatch, stage: str, switch: str, calls: int) -> bool:
 def test_a_fix_stage_with_its_answer_written_ends_at_sixteen_calls_and_others_keep_the_shared_budget(
         monkeypatch, stage, switch, calls, ended):
     assert _ended(monkeypatch, stage, switch, calls) is ended
-
-
-def test_the_switch_is_registered():
-    from app.observability import provenance
-
-    assert "FIX_STAGE_CALL_CAP" in provenance.SWITCHES

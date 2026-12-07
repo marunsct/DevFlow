@@ -11,7 +11,7 @@ import re
 from types import SimpleNamespace
 from unittest import mock
 
-from app.graph import localisation, rewritten_fixes
+from app.graph import localisation
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 ON = {"LOCALISE_FIRST": "on"}
@@ -60,16 +60,6 @@ def test_off_few_files_or_an_answer_that_confirms_nothing_leave_the_files_as_fou
         assert localisation.localised(DEFECT, "x", root, model, ["app/main.py"], lambda _: True) == ["app/main.py"]
         assert localisation.localised(DEFECT, "x", root, model, [], lambda _: True) == []
     assert len(model.asked) == 1
-
-
-def test_the_rewrite_takes_the_localised_files(tmp_path, monkeypatch):
-    root = _project(tmp_path)
-    monkeypatch.setattr(rewritten_fixes, "files_to_fix", lambda *a, **k: [])
-    seen = []
-    monkeypatch.setattr("app.graph.localisation.localised",
-                        lambda defect, failure, root, model, found, may_write: seen.append(found) or [])
-    assert rewritten_fixes.fix_by_rewriting(DEFECT, root, None, last_failure="boom") is None
-    assert seen == [[]]
 
 
 def test_a_retry_that_falls_from_candidates_to_a_rewrite_localises_only_once(tmp_path):

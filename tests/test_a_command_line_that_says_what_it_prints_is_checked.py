@@ -47,8 +47,8 @@ def _release(check, printed: str, code: int = 0):
 def test_the_release_checks_what_it_printed():
     check = _one(LINE)
     assert _release(check, "hello-world\n") == ([], [])
-    failed, _ = _release(check, "Hello-World\n")
-    assert failed and "it printed 'Hello-World'" in failed[0]
+    failed, unchecked = _release(check, "Hello-World\n")
+    assert failed and "it printed 'Hello-World'" in failed[0] and unchecked == []
     failed, _ = _release(check, "hello-world\n", code=1)
     assert failed and "it exited 1" in failed[0]
 
@@ -74,11 +74,6 @@ def test_output_described_not_given_is_unchecked_not_broken():
     check = _one(r'AC-3 command wordstats sample.txt --json -> stdout "{\"words\": n, \"lines\": n}" exit 0')
     failed, unchecked = _release(check, '{"words": 9, "lines": 2}\n')
     assert failed == [] and unchecked and "described, not given" in unchecked[0]
-
-
-def test_literal_text_that_differs_still_fails():
-    failed, unchecked = _release(_one(LINE), "Hello-World\n")
-    assert failed and unchecked == []
 
 
 # LF.773, measured on one release: `--top N <file>` ran with those words and was reported as a broken contract.

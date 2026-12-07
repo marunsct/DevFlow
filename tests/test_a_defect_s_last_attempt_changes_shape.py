@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from app.graph import workflow
 from app.sprint import Defect, RemediationCycle
 
@@ -33,12 +35,9 @@ def _cycle(*defects: Defect) -> RemediationCycle:
     return RemediationCycle(sprint_goal="Sprint 2", defects=list(defects))
 
 
-def test_an_attempt_below_the_escalation_rung_gets_the_usual_order() -> None:
-    assert workflow._the_last_attempt_section(_cycle(_defect(fix_attempts=1)), 0) == ""
-
-
-def test_a_defect_that_never_failed_gets_nothing_extra() -> None:
-    assert workflow._the_last_attempt_section(_cycle(_defect()), 0) == ""
+@pytest.mark.parametrize("attempts", [1, 0], ids=["below the escalation rung", "never failed"])
+def test_an_attempt_before_the_last_gets_the_usual_order(attempts) -> None:
+    assert workflow._the_last_attempt_section(_cycle(_defect(fix_attempts=attempts)), 0) == ""
 
 
 def test_the_last_permitted_attempt_changes_the_shape_of_the_order() -> None:

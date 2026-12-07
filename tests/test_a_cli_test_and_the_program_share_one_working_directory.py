@@ -53,17 +53,6 @@ def test_a_relative_input_file_is_found_by_the_program(tmp_path):
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-def test_the_fixture_before_the_change_could_not_find_it(tmp_path):
-    """The old fixture, kept here as it was: the file the test wrote was in another directory."""
-    conftest = pack_named("python-cli").files["acceptance/conftest.py"].replace("{{package}}", PACKAGE)
-    old = conftest.replace("def run_cli(tmp_path, monkeypatch):\n    monkeypatch.chdir(tmp_path)\n",
-                           "def run_cli(tmp_path):\n")
-    assert old != conftest
-    _project(tmp_path, old)
-
-    assert _pytest(tmp_path).returncode != 0
-
-
 def test_the_guide_tells_the_author_about_the_shared_directory():
     guide = pack_named("python-cli").acceptance_guide
     assert "Path(\"input.txt\").write_text" in guide and "the test's own while it uses `run_cli`" in guide

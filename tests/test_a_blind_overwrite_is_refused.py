@@ -47,15 +47,7 @@ def _page(root: Path) -> str:
 
 
 class TestRefused:
-    def test_an_unseen_file_of_another_stage_is_not_replaced(self, workspace):
-        with pytest.raises(RepositoryToolError) as caught:
-            write_approved_artifact(workspace, "todo-app/index.html", MINE)
-
-        message = str(caught.value)
-        assert "'specialist_testing_4' wrote the version there now" in message
-        assert _page(workspace) == THEIRS
-
-    def test_a_short_file_is_shown_in_the_refusal(self, workspace):
+    def test_an_unseen_file_of_another_stage_is_not_replaced_and_a_short_one_is_shown(self, workspace):
         """"Read it first" cost a call the stage often did not make. One fix
         stage sent the same whole-file write of a 13-line manifest twice, tried
         to delete the file, and reported the change as blocked."""
@@ -63,6 +55,8 @@ class TestRefused:
             write_approved_artifact(workspace, "todo-app/index.html", MINE)
 
         message = str(caught.value)
+        assert "'specialist_testing_4' wrote the version there now" in message
+        assert _page(workspace) == THEIRS
         assert '<form id="task-form">' in message
         assert "You have now seen it" in message
         assert "Read it first" not in message

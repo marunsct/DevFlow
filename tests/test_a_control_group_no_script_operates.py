@@ -82,35 +82,15 @@ def test_the_dead_filter_group_that_shipped(site):
     assert "data-filter" in problems[0]
 
 
-def test_a_script_reading_the_attribute_is_wiring(site):
-    (site / "app.js").write_text(
-        WIRED + "document.querySelectorAll('[data-filter]').forEach(b => b);\n"
-    )
-    (site / "index.html").write_text(_page(BUTTONS))
-    assert _problems(site) == []
-
-
-def test_a_script_reading_the_dataset_is_wiring(site):
-    (site / "app.js").write_text(WIRED + "const which = btn.dataset.filter;\n")
-    (site / "index.html").write_text(_page(BUTTONS))
-    assert _problems(site) == []
-
-
-def test_wiring_by_class_counts(site):
-    (site / "app.js").write_text(
-        WIRED + "document.querySelectorAll('.filter-btn').forEach(b => b);\n"
-    )
-    (site / "index.html").write_text(_page(BUTTONS))
-    assert _problems(site) == []
-
-
-def test_delegation_on_the_enclosing_container_counts(site):
-    (site / "app.js").write_text(
-        WIRED + "document.getElementById('filter-buttons').addEventListener('click', f);\n"
-    )
-    (site / "index.html").write_text(
-        _page(BUTTONS, nav_id="filter-buttons")
-    )
+@pytest.mark.parametrize("script", [
+    "document.querySelectorAll('[data-filter]').forEach(b => b);\n",
+    "const which = btn.dataset.filter;\n",
+    "document.querySelectorAll('.filter-btn').forEach(b => b);\n",
+    "document.getElementById('filter-buttons').addEventListener('click', f);\n",
+], ids=["the attribute", "the dataset", "the class", "delegation on the enclosing container"])
+def test_a_script_reaching_the_controls_is_wiring(site, script):
+    (site / "app.js").write_text(WIRED + script)
+    (site / "index.html").write_text(_page(BUTTONS, nav_id="filter-buttons"))
     assert _problems(site) == []
 
 

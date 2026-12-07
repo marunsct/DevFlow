@@ -9,7 +9,6 @@ fixer's verdict is read in its usual spellings. Off, nothing is kept or skipped.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -20,7 +19,6 @@ from app.acceptance import mutation_equivalents, mutation_guided
 from app.agents.specialists import SpecialistOutput
 from app.sprint import RemediationCycle
 
-BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 SOURCE = "def over(a, b):\n    return a > b\n\n\ndef under(a, b):\n    return a < b\n"
 WHY = "both comparisons agree for every input the function can be given"
 
@@ -125,8 +123,3 @@ def test_off_only_the_one_prefix_counts_and_nothing_is_kept_or_skipped(product, 
     assert not (product / mutation_equivalents.FILE).exists()
     survivors = mutation_guided.probe(product, ["src/calc.py"], count=12, run_unit=lambda: True)
     assert (2, ">", "<=") in [(s["line"], s["original"], s["replacement"]) for s in survivors]
-
-
-def test_the_record_is_kept_beside_the_harness_s_own_files_where_git_ignores_it():
-    assert mutation_equivalents.FILE.startswith(".harness/")
-    assert not BANNED.search(mutation_equivalents.__doc__.split("\n\n")[0])

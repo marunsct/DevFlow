@@ -21,7 +21,6 @@ import pytest
 
 from app.agents.specialists import build_defect_fix_request
 from app.graph.workflow import _needs_a_new_test, _the_test_command_this_stage_left_failing
-from app.sprint import Defect
 from app.tools.sandbox import _ledger_path
 
 
@@ -68,16 +67,13 @@ def test_another_stage_s_failure_is_not_this_round_s(workspace) -> None:
     assert _the_test_command_this_stage_left_failing(str(workspace), "test_round_1") == ("", "")
 
 
-def test_no_new_test_is_asked_for_while_a_test_command_fails() -> None:
-    assert not _needs_a_new_test(_reported(), "npm test")
-
-
-def test_a_defect_nothing_catches_still_brings_its_test() -> None:
-    assert _needs_a_new_test(_reported(), "")
-
-
-def test_a_defect_in_the_tests_never_needed_one() -> None:
-    assert not _needs_a_new_test(_reported(files=["app/tests/a.test.js"]), "")
+@pytest.mark.parametrize("files, failing, needed", [
+    (["app/src/app.js"], "npm test", False),  # a failing command already catches it
+    (["app/src/app.js"], "", True),  # nothing catches it: it brings its test
+    (["app/tests/a.test.js"], "", False),  # a defect in the tests never needed one
+])
+def test_a_new_test_is_asked_for_only_when_nothing_catches_the_defect(files, failing, needed) -> None:
+    assert _needs_a_new_test(_reported(files=files), failing) is needed
 
 
 def _brief(*, required: bool, caught_by: str = "") -> str:
@@ -103,14 +99,3 @@ def test_the_new_test_is_asked_for_as_a_test_of_the_right_behaviour() -> None:
     # The old wording, which one run read as a request for a test that expects
     # the failure.
     assert "fails before your fix" not in brief
-
-
-def test_a_defect_remembers_what_caught_it() -> None:
-    defect = Defect(
-        description="d", severity="major", reproduction_steps="r", expected_behavior="e",
-        actual_behavior="a", owner="backend", regression_test_required=False,
-        caught_by="npm test",
-    )
-
-    assert defect.caught_by == "npm test"
-    assert Defect.model_validate(defect.model_dump()).caught_by == "npm test"

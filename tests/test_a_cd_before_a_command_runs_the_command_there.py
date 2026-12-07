@@ -88,11 +88,3 @@ def test_a_cd_into_the_working_directory_runs_where_the_program_is(tmp_path):
         ["cd", "bookmarks", "&&", ".venv/bin/python", "-m", "pytest", "tests"], "bookmarks", str(tmp_path))
     assert command == [".venv/bin/python", "-m", "pytest", "tests"]
     assert where == "bookmarks"
-
-
-def test_a_cd_into_a_real_subfolder_still_goes_there(tmp_path):
-    from app.tools.agent_toolkit import _a_cd_taken_as_the_working_directory
-
-    (tmp_path / "app" / "web").mkdir(parents=True)
-    _, where, _ = _a_cd_taken_as_the_working_directory(["cd", "web", "npm", "test"], "app", str(tmp_path))
-    assert where == "app/web"

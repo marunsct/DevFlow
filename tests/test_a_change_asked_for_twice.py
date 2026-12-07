@@ -54,10 +54,14 @@ class TestWhenItFires:
     def test_a_first_round_says_nothing(self) -> None:
         assert _a_change_asked_for_twice([THE_LINE_LIMIT]) == ""
 
-    def test_a_different_finding_says_nothing(self) -> None:
-        """Round three raised the test failure; that is progress, not a repeat."""
-        moved_on = "Test suites reference removed Sprint 2 functionality."
-
+    @pytest.mark.parametrize("moved_on", [
+        # Round three raised the test failure; that is progress, not a repeat.
+        "Test suites reference removed Sprint 2 functionality.",
+        # One run's rounds 3 and 4 overlapped 0.14 - a size limit and missing responsive CSS share almost no words.
+        "The milestone requires 'use the app on any screen size from mobile "
+        "to desktop' but the CSS in index.html contains no responsive rules.",
+    ], ids=["a test failure", "missing responsive rules"])
+    def test_a_different_finding_says_nothing(self, moved_on: str) -> None:
         assert _a_change_asked_for_twice([THE_LINE_LIMIT, moved_on]) == ""
 
     def test_a_reworded_finding_is_still_a_repeat(self) -> None:
@@ -90,16 +94,6 @@ class TestWhenItFires:
 
         assert _a_change_asked_for_twice([THE_LINE_LIMIT, later]) != ""
 
-    def test_a_genuinely_different_finding_still_says_nothing(self) -> None:
-        """One run's rounds 3 and 4 overlapped 0.14 - a size limit and
-        missing responsive CSS share almost no words."""
-        responsive = (
-            "The milestone requires 'use the app on any screen size from mobile "
-            "to desktop' but the CSS in index.html contains no responsive rules."
-        )
-
-        assert _a_change_asked_for_twice([THE_LINE_LIMIT, responsive]) == ""
-
     @pytest.mark.parametrize("comments", ([], [""], ["   "], [THE_LINE_LIMIT, ""]))
     def test_nothing_to_compare_says_nothing(self, comments: list[str]) -> None:
         assert _a_change_asked_for_twice(comments) == ""
@@ -110,21 +104,12 @@ class TestWhenItFires:
 
 
 class TestWhatItSays:
-    def test_it_asks_for_the_file_and_the_edit(self) -> None:
+    def test_it_asks_for_the_edit_forbids_deleting_behaviour_and_offers_what_to_remove(self) -> None:
+        """Deleting behaviour is the remedy that ended one run."""
         note = _a_change_asked_for_twice([THE_LINE_LIMIT, THE_LINE_LIMIT])
 
         assert "Name the file and the specific edit" in note
-
-    def test_it_forbids_meeting_a_limit_by_deleting_behaviour(self) -> None:
-        """The remedy that ended one run."""
-        note = _a_change_asked_for_twice([THE_LINE_LIMIT, THE_LINE_LIMIT])
-
-        assert "Do NOT meet it by deleting" in note
-        assert "tests that cover it" in note
-
-    def test_it_offers_what_to_remove_instead(self) -> None:
-        note = _a_change_asked_for_twice([THE_LINE_LIMIT, THE_LINE_LIMIT])
-
+        assert "Do NOT meet it by deleting" in note and "tests that cover it" in note
         for allowed in ("duplication", "dead code", "comments"):
             assert allowed in note
 
@@ -165,15 +150,14 @@ class TestTheThresholdCameFromMeasurement:
             "the reworded repeats"
         )
 
-    def test_identical_text_is_total_overlap(self) -> None:
-        assert _the_same_words(THE_LINE_LIMIT, THE_LINE_LIMIT) == 1.0
-
-    def test_nothing_in_common_is_no_overlap(self) -> None:
-        assert _the_same_words("alpha beta", "gamma delta") == 0.0
-
-    def test_an_empty_side_is_no_overlap(self) -> None:
-        assert _the_same_words("", THE_LINE_LIMIT) == 0.0
-        assert _the_same_words(THE_LINE_LIMIT, "") == 0.0
+    @pytest.mark.parametrize("first, second, overlap", [
+        (THE_LINE_LIMIT, THE_LINE_LIMIT, 1.0),
+        ("alpha beta", "gamma delta", 0.0),
+        ("", THE_LINE_LIMIT, 0.0),
+        (THE_LINE_LIMIT, "", 0.0),
+    ], ids=["identical", "nothing in common", "empty first", "empty second"])
+    def test_the_overlap_of_two_texts(self, first: str, second: str, overlap: float) -> None:
+        assert _the_same_words(first, second) == overlap
 
     def test_numbers_are_kept(self) -> None:
         """A budget finding that moves 506 to 688 is a different measurement.

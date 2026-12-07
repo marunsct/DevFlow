@@ -60,22 +60,11 @@ def test_the_third_is_refused() -> None:
     with pytest.raises(RepositoryToolError) as raised:
         _refuse_a_hand_built_dom_again("app.test.mjs", A_MOCK)
 
-    assert "told twice already" in str(raised.value)
-
-
-def test_the_refusal_names_a_way_out() -> None:
-    """A refusal with no alternative is a stage with nothing left to do."""
-    for _ in range(MOCK_DOM_WARNINGS_BEFORE_REFUSING):
-        record_mock_dom_warning("app.test.mjs")
-
-    with pytest.raises(RepositoryToolError) as raised:
-        _refuse_a_hand_built_dom_again("app.test.mjs", A_MOCK)
     message = str(raised.value)
-
-    assert "jsdom" in message
-    assert "@playwright/test" in message
-    assert "-D" in message
-    # And the honest third option, so a stage that can do neither is not stuck.
+    assert "told twice already" in message
+    # A refusal with no alternative is a stage with nothing left to do: it names the ways out, and the honest third
+    # option, so a stage that can do neither is not stuck.
+    assert "jsdom" in message and "@playwright/test" in message and "-D" in message
     assert "say in your response that the UI is untested" in message
 
 

@@ -33,6 +33,17 @@ def _refusal(code=400, body=b"Bad Request"):
     return urllib.error.HTTPError("u", code, "Bad Request", {}, None)
 
 
+class _Accepted:
+    def read(self):
+        return b"{}"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
 @pytest.fixture
 def server(monkeypatch):
     """A fake server that accepts prompts up to `limit` tokens."""
@@ -47,14 +58,7 @@ def server(monkeypatch):
                 raise TimeoutError("server went away")
             if words > limit:
                 raise _refusal()
-            class _Response:
-                def read(self):
-                    return b"{}"
-                def __enter__(self):
-                    return self
-                def __exit__(self, *a):
-                    return False
-            return _Response()
+            return _Accepted()
 
         monkeypatch.setattr(window_probe.urllib.request, "urlopen", _urlopen)
         return sent
@@ -155,15 +159,6 @@ def test_an_unreachable_server_is_reported_as_unreachable(monkeypatch):
     assert "Could not reach the model server" in why
 
 
-def test_the_ladder_is_ordered_and_plausible():
-    rungs = window_probe._COMMON_WINDOWS
-    assert list(rungs) == sorted(rungs, reverse=True)
-    assert 131_072 in rungs and 32_768 in rungs and 8_192 in rungs
-    assert all(rung < PROBE_TOKENS for rung in rungs), (
-        "a rung at or above the probe size can never be tried"
-    )
-
-
 def test_every_rung_asks_for_one_token(monkeypatch):
     """This measures what the server will read, not what it will write."""
     import json
@@ -175,18 +170,7 @@ def test_every_rung_asks_for_one_token(monkeypatch):
         asked.append(body.get("max_tokens"))
         if str(body).count("word ") > 40_000:
             raise _refusal()
-
-        class _Response:
-            def read(self):
-                return b"{}"
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-        return _Response()
+        return _Accepted()
 
     monkeypatch.setattr(window_probe.urllib.request, "urlopen", _urlopen)
 

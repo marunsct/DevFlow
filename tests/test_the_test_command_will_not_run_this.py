@@ -46,45 +46,34 @@ def project(tmp_path: Path):
     return build
 
 
-def test_a_new_file_the_named_command_excludes_is_reported(project):
+def test_a_new_file_the_named_command_excludes_is_reported_with_the_danger(project):
+    """That is the whole danger: nothing reports an uncollected test, and the suite passes regardless."""
     root = project("node --test app.test.mjs")
 
     note = write_approved_artifact(root, "todo/app.filter.test.mjs", SUITE).get("note", "")
 
     assert "will not reach 'app.filter.test.mjs'" in note
-
-
-def test_it_says_the_suite_will_pass_regardless(project):
-    """That is the whole danger: nothing reports an uncollected test."""
-    root = project("node --test app.test.mjs")
-
-    note = write_approved_artifact(root, "todo/app.filter.test.mjs", SUITE).get("note", "")
-
     assert "assertions never execute" in note
     assert "node --test" in note
 
 
-def test_rewriting_a_file_the_command_names_is_silent(project):
-    root = project("node --test app.test.mjs")
+@pytest.mark.parametrize("command, written", [
+    ("node --test app.test.mjs", "todo/app.test.mjs"),
+    # `node --test` with no arguments searches the project; nothing is excluded.
+    ("node --test", "todo/app.filter.test.mjs"),
+    ("node --test app.test.mjs app.filter.test.mjs", "todo/app.filter.test.mjs"),
+    # One run's testing specialist was told its new test "will not be reached" by the runner itself, run by path,
+    # which then found and ran it on the next call.
+    ("node --experimental-vm-modules ./node_modules/jest/bin/jest.js", "todo/app.filter.test.mjs"),
+    ("node node_modules/vitest/vitest.mjs run", "todo/app.filter.test.mjs"),
+    # A runner script may import anything; only named suites are known to strand.
+    ("node scripts/run-all.js", "todo/app.filter.test.mjs"),
+], ids=["a file the command names", "a discovery command", "a file already listed", "jest by path",
+        "vitest by path", "a script of the project's own"])
+def test_a_file_the_command_does_reach_is_silent(project, command, written):
+    root = project(command)
 
-    note = write_approved_artifact(root, "todo/app.test.mjs", SUITE).get("note", "")
-
-    assert "will not reach" not in note
-
-
-def test_a_discovery_command_is_silent(project):
-    """`node --test` with no arguments searches the project; nothing is excluded."""
-    root = project("node --test")
-
-    note = write_approved_artifact(root, "todo/app.filter.test.mjs", SUITE).get("note", "")
-
-    assert "will not reach" not in note
-
-
-def test_a_file_the_command_already_lists_is_silent(project):
-    root = project("node --test app.test.mjs app.filter.test.mjs")
-
-    note = write_approved_artifact(root, "todo/app.filter.test.mjs", SUITE).get("note", "")
+    note = write_approved_artifact(root, written, SUITE).get("note", "")
 
     assert "will not reach" not in note
 
@@ -97,32 +86,5 @@ def test_a_project_with_no_test_script_is_silent(tmp_path: Path):
     )
 
     note = write_approved_artifact(tmp_path, "todo/app.test.mjs", SUITE).get("note", "")
-
-    assert "will not reach" not in note
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
-        "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
-        "node node_modules/vitest/vitest.mjs run",
-    ],
-)
-def test_an_installed_runner_named_by_path_is_not_a_suite(project, command):
-    """One run's `specialist_testing_1` was told its new `app.test.js` "will not
-    be reached" by `node ... ./node_modules/jest/bin/jest.js` - the runner
-    itself, which then found and ran it on the next call."""
-    root = project(command)
-
-    note = write_approved_artifact(root, "todo/app.filter.test.mjs", SUITE).get("note", "")
-
-    assert "will not reach" not in note
-
-
-def test_a_script_of_the_project_s_own_is_not_judged(project):
-    """A runner script may import anything; only named suites are known to strand."""
-    root = project("node scripts/run-all.js")
-
-    note = write_approved_artifact(root, "todo/app.filter.test.mjs", SUITE).get("note", "")
 
     assert "will not reach" not in note

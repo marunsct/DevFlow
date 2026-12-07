@@ -65,117 +65,53 @@ def workspaces(tmp_path, monkeypatch):
     return root
 
 
-def test_it_reports_every_workspace_with_its_run_status(workspaces, capsys) -> None:
+def test_it_reports_every_workspace_of_both_layouts_with_its_run_status(workspaces, capsys) -> None:
+    """`allocate_workspace` put workspaces directly under the root before tenant
+    segments existed. Their `.git` and `docs` were listed in their own right,
+    each with a status of "no run", and the real workspace never was."""
     manage.workspaces()
     out = capsys.readouterr().out
 
-    assert "todo-run-11111111-aaaa" in out
-    assert "completed" in out
-    assert "running" in out
+    assert "todo-run-11111111-aaaa" in out and "todo-run-44444444-dddd" in out
+    assert "completed" in out and "running" in out
     assert "total across 4 workspace(s)" in out
-
-
-def test_nothing_is_offered_without_an_age(workspaces, capsys) -> None:
-    manage.workspaces()
-
-    assert "Would delete" not in capsys.readouterr().out
+    assert "/docs" not in out and "/.git" not in out and "no run" not in out
+    assert "Would delete" not in out, "nothing is offered without an age"
 
 
 def test_an_age_reports_what_could_go_and_removes_nothing(workspaces, capsys) -> None:
+    """The pre-tenant workspace is offered like any other: it never was, because a
+    `docs` directory's status read "no run", which is not terminal."""
     manage.workspaces(older_than_days=7)
     out = capsys.readouterr().out
 
     assert "Would delete todo-run-11111111-aaaa" in out
+    assert "Would delete todo-run-44444444-dddd" in out
     assert "Re-run with --delete" in out
     assert (workspaces / "default" / "todo-run-11111111-aaaa").exists()
 
 
-def test_a_live_run_keeps_its_workspace_however_old(workspaces, capsys) -> None:
-    """A run parked for a human decision is still going to be resumed."""
-    manage.workspaces(older_than_days=7, delete=True)
-    out = capsys.readouterr().out
-
-    assert "Kept todo-run-22222222-bbbb" in out
-    assert (workspaces / "default" / "todo-run-22222222-bbbb").exists()
-
-
-def test_a_younger_workspace_is_left_alone(workspaces) -> None:
-    manage.workspaces(older_than_days=7, delete=True)
-
-    assert (workspaces / "default" / "todo-run-33333333-cccc").exists()
-
-
 def test_delete_removes_only_the_finished_and_old(workspaces, capsys) -> None:
+    """A run parked for a human decision is still going to be resumed, however old."""
     manage.workspaces(older_than_days=7, delete=True)
     out = capsys.readouterr().out
 
     assert not (workspaces / "default" / "todo-run-11111111-aaaa").exists()
     assert "Reclaimed" in out
+    assert "Kept todo-run-22222222-bbbb" in out
+    assert (workspaces / "default" / "todo-run-22222222-bbbb").exists()
+    assert (workspaces / "default" / "todo-run-33333333-cccc").exists()
 
 
-def test_the_cli_reaches_it(monkeypatch) -> None:
-    seen: dict = {}
+@pytest.mark.parametrize(("argv", "removed"), [
+    (["workspaces", "--older-than-days", "14", "--delete"], True),
+    (["workspaces"], False),
+], ids=["deletes-when-told", "reports-by-default"])
+def test_the_cli_reaches_it_and_defaults_to_reporting(workspaces, monkeypatch, capsys, argv, removed) -> None:
     monkeypatch.setattr(manage, "init_db_pool", lambda: None)
-    monkeypatch.setattr(
-        manage,
-        "workspaces",
-        lambda older_than_days=None, delete=False: seen.update(
-            older=older_than_days, delete=delete
-        )
-        or 0,
-    )
 
-    assert manage.main(["workspaces", "--older-than-days", "14", "--delete"]) == 0
-    assert seen == {"older": 14.0, "delete": True}
-
-
-def test_the_cli_defaults_to_reporting(monkeypatch) -> None:
-    seen: dict = {}
-    monkeypatch.setattr(manage, "init_db_pool", lambda: None)
-    monkeypatch.setattr(
-        manage,
-        "workspaces",
-        lambda older_than_days=None, delete=False: seen.update(
-            older=older_than_days, delete=delete
-        )
-        or 0,
-    )
-
-    assert manage.main(["workspaces"]) == 0
-    assert seen == {"older": None, "delete": False}
-
-
-# --- the two layouts on disk at once --------------------------------------
-
-
-def test_a_pre_tenant_workspace_is_found(workspaces, capsys) -> None:
-    """`allocate_workspace` put workspaces directly under the root before
-    tenant segments existed, and six of them are still there."""
-    manage.workspaces()
-    out = capsys.readouterr().out
-
-    assert "todo-run-44444444-dddd" in out
-    assert "total across 4 workspace(s)" in out
-
-
-def test_its_subdirectories_are_not_counted_as_workspaces(workspaces, capsys) -> None:
-    """The bug this fixes: `.git` and `docs` were listed in their own right,
-    each with a status of "no run", and the real workspace was never listed."""
-    manage.workspaces()
-    out = capsys.readouterr().out
-
-    assert "/docs" not in out
-    assert "/.git" not in out
-    assert "no run" not in out
-
-
-def test_it_is_offered_for_deletion_like_any_other(workspaces, capsys) -> None:
-    """It never was: a `docs` directory carries no run id, so its status read
-    "no run", which is not terminal, so nothing was ever reclaimed."""
-    manage.workspaces(older_than_days=7)
-    out = capsys.readouterr().out
-
-    assert "Would delete todo-run-44444444-dddd" in out
+    assert manage.main(argv) == 0
+    assert (workspaces / "default" / "todo-run-11111111-aaaa").exists() is not removed
 
 
 def test_a_workspace_that_exists_never_reads_as_empty(workspaces, capsys) -> None:

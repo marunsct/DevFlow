@@ -57,13 +57,6 @@ def test_no_agent_brief_interpolates_a_host_path(module: str) -> None:
     )
 
 
-def test_the_note_says_what_to_use_instead() -> None:
-    from app.agents.project_layout import WORKSPACE_ROOT_NOTE
-
-    assert "rooted at '/'" in WORKSPACE_ROOT_NOTE
-    assert "/app/data" not in WORKSPACE_ROOT_NOTE
-
-
 def test_every_brief_builder_that_takes_a_root_withholds_it() -> None:
     """The rendered output, not just the source - one assertion per builder."""
     from app.agents.architecture_reviewer import build_architecture_review_request

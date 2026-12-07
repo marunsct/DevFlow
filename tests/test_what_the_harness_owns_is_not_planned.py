@@ -231,31 +231,31 @@ def test_a_plan_of_only_run_only_orders_is_left_as_it_is_for_the_check(project) 
     assert with_run_only_testing_orders_left_to_the_test_round(plan) == (plan, [])
 
 
-def test_the_measured_run_only_orders_are_left_and_a_writing_order_is_not() -> None:
-    from app.analysis.work_orders import _ONLY_RUNS, _WRITES
+RUN_ONLY = (
+    "Run unit tests to verify database fix and model/route corrections",
+    "Run Playwright acceptance suite to verify all previously failing criteria",
+    # Measured: criteria quoted in a run-only order read as writing, it was kept, and the plan was sent back for it
+    # naming no files.
+    "Run the full acceptance suite to verify every criterion passes.\n\nConfirm:\n"
+    "- AC-3: Create item returns 201 with id\n- [AC-9]: Add a second record\n1. AC-12 - Write rejected\n\n"
+    "Also run unit tests to verify no regressions.",
+)
+WRITES = (
+    "Run the suite, then add tests for the empty title",
+    RUN_ONLY[2] + "\nThen write a test for the empty title.",
+    "do testing work",
+)
 
-    for said in ("Run unit tests to verify database fix and model/route corrections",
-                 "Run Playwright acceptance suite to verify all previously failing criteria"):
-        assert _ONLY_RUNS.search(said) and not _WRITES.search(said), said
-    assert _WRITES.search("Run the suite, then add tests for the empty title")
-    assert not _ONLY_RUNS.search("do testing work")
 
+@pytest.mark.parametrize(("said", "left"), [*((said, 1) for said in RUN_ONLY), *((said, 0) for said in WRITES)],
+                         ids=["unit-tests", "acceptance-suite", "quoting-criteria", "adds-tests",
+                              "quoting-criteria-then-writing", "not-a-run"])
+def test_only_an_order_that_only_runs_the_tests_is_left_to_the_test_round(said, left) -> None:
+    from app.analysis.work_orders import with_run_only_testing_orders_left_to_the_test_round
 
-def test_a_run_only_order_quoting_criteria_is_still_left_to_the_test_round(project) -> None:
-    """Measured: "Run the full acceptance suite ... - AC-3: Create item returns 201" read as writing, was kept, and the
-    plan was sent back for it naming no files."""
-    from app.analysis.work_orders import _its_own_words, with_run_only_testing_orders_left_to_the_test_round
+    order = SpecialistTask(specialist_role="testing", title="", task_description=said, files=[], test_cases=["x"])
+    plan = _plan(_task("backend", "notes/src/app.js"), _task("testing", "notes/tests/app.test.js"), order)
 
-    said = ("Run the full acceptance suite to verify every criterion passes.\n\nConfirm:\n"
-            "- AC-3: Create item returns 201 with id\n- [AC-9]: Add a second record\n1. AC-12 - Write rejected\n\n"
-            "Also run unit tests to verify no regressions.")
-    run_only = SpecialistTask(specialist_role="testing", title="", task_description=said, files=[], test_cases=["x"])
-    plan = _plan(_task("backend", "notes/src/app.js"), _task("testing", "notes/tests/app.test.js"), run_only)
+    _, labels = with_run_only_testing_orders_left_to_the_test_round(plan)
 
-    left, labels = with_run_only_testing_orders_left_to_the_test_round(plan)
-
-    assert len(labels) == 1 and len(left.delegated_tasks) == 2
-    assert "Create" not in _its_own_words(said) and "Also run unit tests" in _its_own_words(said)
-    # A writing order says so in its own words, criteria or not.
-    writes = said + "\nThen write a test for the empty title."
-    assert "write a test" in _its_own_words(writes)
+    assert len(labels) == left

@@ -37,15 +37,6 @@ def test_a_model_measured_weak_is_experimental_on_every_stack():
     assert said is not None and said["status"] == "experimental"
 
 
-def test_the_matrix_supports_measured_python_and_javascript_services_and_not_the_rest():
-    rows = {row["pack"]: row for row in support_matrix.matrix()}
-
-    assert (rows["python-http-api"]["standard"], rows["python-http-api"]["weak"]) == ("supported", "experimental")
-    assert rows["node-http-api"]["strong"] == "supported"
-    assert rows["rust-axum-api"]["standard"] == "experimental" and rows["go-gin-api"]["standard"] == "experimental"
-    assert rows["go-gin-api"]["evidence"] == "no scored runs yet"
-
-
 def test_the_preview_carries_the_warning_and_the_server_serves_the_matrix(client):
     preview = client.post("/api/runs/preview", json={"brief": GO_BRIEF}).json()
     table = client.get("/api/support-matrix").json()

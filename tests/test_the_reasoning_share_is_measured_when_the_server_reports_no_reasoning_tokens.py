@@ -34,9 +34,22 @@ def test_a_reply_keeps_its_whole_reasoning_length_out_of_what_is_sent_back():
     assert len(message.additional_kwargs[REASONING_FIELD]) < 5000
 
 
-def test_the_transcript_records_the_reasoning_length():
-    source = (SCRIPTS.parents[1] / "src" / "app" / "observability" / "transcript.py").read_text()
-    assert 'reasoning_chars=(getattr(message, "response_metadata", None) or {}).get("reasoning_chars")' in source
+def test_the_transcript_records_the_reasoning_length(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from langchain_core.outputs import ChatGeneration
+
+    from app.observability import transcript
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    model = CompatibleChatOpenAI(base_url="http://local:1234/v1", api_key="k", model="m")
+    message = model._create_chat_result(_response("x" * 5000)).generations[0].message
+
+    transcript.build_transcript_callback("run-r", "drafting").on_llm_end(
+        SimpleNamespace(generations=[[ChatGeneration(message=message)]]))
+
+    [recorded] = transcript.read_transcript("run-r", {"model_response"})
+    assert recorded["reasoning_chars"] == 5000
 
 
 def test_the_timing_report_estimates_the_share_from_the_length(monkeypatch, tmp_path):

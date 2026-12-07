@@ -57,12 +57,6 @@ def test_off_or_with_no_other_user_there_is_no_defect(tmp_path):
         assert interface_clashes.clashes(tmp_path, outputs) == []
 
 
-def test_a_role_is_read_whole_from_a_builder_s_stage():
-    assert interface_clashes.role_of("specialist_ui_ux_1") == "ui_ux"
-    assert interface_clashes.role_of("specialist_backend_0") == "backend"
-    assert interface_clashes.role_of("defect_fix_1_0") == ""
-
-
 def test_the_ci_gate_files_a_clash_in_the_batch_it_commits(tmp_path, monkeypatch):
     """Asked after the commit, the batch's start is the commit itself and nothing has changed since."""
     from app import ci

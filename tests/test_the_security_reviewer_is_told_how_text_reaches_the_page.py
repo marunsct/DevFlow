@@ -15,6 +15,8 @@ Two stages can make this finding. The answer was computed for one of them.
 
 from __future__ import annotations
 
+import pytest
+
 from app.agents.security_reviewer import build_security_review_request
 
 
@@ -23,15 +25,19 @@ def _brief(root) -> str:
     return built["messages"][0]["content"]
 
 
-def test_a_product_that_only_writes_text_says_so(tmp_path):
-    (tmp_path / "app.js").write_text(
-        "const li = document.createElement('li');\n"
-        "li.textContent = task.title;\n"
-        "list.innerHTML = '';\n"
-    )
+@pytest.mark.parametrize("code", [
+    "const li = document.createElement('li');\nli.textContent = task.title;\nlist.innerHTML = '';\n",
+    # `innerHTML = ""` parses nothing: calling it an injection route is the mistake this exists to prevent.
+    "list.innerHTML = '';\nli.textContent = t;\n",
+    # The run that prompted this, reduced to the three writes its `app.js` actually made.
+    "list.textContent = '';\nspan.textContent = `${sanitizedTitle}${sanitizedDescription}`;\n"
+    "deleteBtn.textContent = 'Delete';\n",
+], ids=["text writes and a cleared list", "clearing a container", "the measured run"])
+def test_a_product_that_only_writes_text_says_a_dom_injection_finding_would_be_incorrect(tmp_path, code):
+    (tmp_path / "app.js").write_text(code)
     brief = _brief(tmp_path)
     assert "only through `textContent`" in brief
-    assert "would be incorrect" in brief
+    assert "An injection finding about DOM insertion would be incorrect" in brief
 
 
 def test_a_product_that_assigns_markup_says_that_instead(tmp_path):
@@ -41,28 +47,9 @@ def test_a_product_that_assigns_markup_says_that_instead(tmp_path):
     assert "worth checking" in brief
 
 
-def test_clearing_a_container_is_not_markup(tmp_path):
-    """`innerHTML = ""` parses nothing, and calling it an injection route is
-    the mistake this exists to prevent."""
-    (tmp_path / "app.js").write_text("list.innerHTML = '';\nli.textContent = t;\n")
-    assert "would be incorrect" in _brief(tmp_path)
-
-
 def test_a_product_with_no_dom_writes_adds_nothing(tmp_path):
     (tmp_path / "app.js").write_text("export function addTask(t) { return t; }\n")
     brief = _brief(tmp_path)
     assert "How this product writes to the page" not in brief
     # and the rest of the brief is still intact
     assert "Tool permissions context" in brief
-
-
-def test_the_run_that_prompted_this(tmp_path):
-    """One run, reduced to the three writes its `app.js` actually made."""
-    (tmp_path / "app.js").write_text(
-        "list.textContent = '';\n"
-        "span.textContent = `${sanitizedTitle}${sanitizedDescription}`;\n"
-        "deleteBtn.textContent = 'Delete';\n"
-    )
-    assert "An injection finding about DOM insertion would be incorrect" in _brief(
-        tmp_path
-    )

@@ -24,37 +24,36 @@ import pytest
 from app.tools.sandbox import (
     WorkingDirectoryRejected,
     resolve_working_directory,
+    workspace_rooted_arguments,
 )
 
 
-def test_no_working_directory_means_the_workspace_root(tmp_path):
-    assert resolve_working_directory(str(tmp_path), None) == str(tmp_path.resolve())
-    assert resolve_working_directory(str(tmp_path), "") == str(tmp_path.resolve())
-
-
-def test_a_subdirectory_resolves_inside_the_workspace(tmp_path):
+@pytest.mark.parametrize(("given", "resolved"), [
+    (None, ""),
+    ("", ""),
+    ("todo-app", "todo-app"),
+    # Agents read the absolute path out of tool results and pass it back.
+    ("{workspace}/todo-app", "todo-app"),
+    # `/project` is how every other tool here is addressed. Measured on one run: the UI specialist ran its
+    # verifier with `working_directory="/todo-app"` and was told it was "outside the workspace".
+    ("/todo-app", "todo-app"),
+    # Measured on one run: the defect-fix agent passed `/`, was refused, and spent two more gates on `pwd` and `ls`.
+    ("/", ""),
+], ids=["none", "empty", "relative", "the-workspace-s-own-absolute-path", "workspace-rooted", "the-bare-root"])
+def test_a_working_directory_resolves_inside_the_workspace(tmp_path, given, resolved):
     (tmp_path / "todo-app").mkdir()
+    given = given if given is None else given.format(workspace=tmp_path)
 
-    resolved = resolve_working_directory(str(tmp_path), "todo-app")
-
-    assert resolved == str((tmp_path / "todo-app").resolve())
-
-
-def test_the_workspace_own_absolute_path_is_accepted(tmp_path):
-    """Agents read the absolute path out of tool results and pass it back."""
-    (tmp_path / "todo-app").mkdir()
-
-    resolved = resolve_working_directory(str(tmp_path), str(tmp_path / "todo-app"))
-
-    assert resolved == str((tmp_path / "todo-app").resolve())
+    assert resolve_working_directory(str(tmp_path), given) == str((tmp_path / resolved).resolve())
 
 
-@pytest.mark.parametrize("escape", ["..", "../..", "/etc", "todo-app/../.."])
-def test_a_path_outside_the_workspace_is_refused(tmp_path, escape):
+@pytest.mark.parametrize("refused", ["..", "../..", "/etc", "todo-app/../..", "/../..", "nope"])
+def test_a_path_outside_the_workspace_or_missing_is_refused(tmp_path, refused):
+    """Reading the slash as workspace-relative must not become a way out."""
     (tmp_path / "todo-app").mkdir()
 
     with pytest.raises(WorkingDirectoryRejected):
-        resolve_working_directory(str(tmp_path), escape)
+        resolve_working_directory(str(tmp_path), refused)
 
 
 def test_a_file_is_not_a_working_directory(tmp_path):
@@ -66,9 +65,20 @@ def test_a_file_is_not_a_working_directory(tmp_path):
     assert "not a directory" in str(exc.value)
 
 
-def test_a_missing_directory_is_refused(tmp_path):
-    with pytest.raises(WorkingDirectoryRejected):
-        resolve_working_directory(str(tmp_path), "nope")
+def _validation_runs_in(tmp_path, monkeypatch):
+    from app.tools import repository
+
+    seen = {}
+
+    class _Executor:
+        @staticmethod
+        def execute(**kwargs):
+            seen.update(kwargs)
+            return {"returncode": "0", "stdout": "", "stderr": ""}
+
+    monkeypatch.setattr("app.tools.sandbox.SandboxExecutor", _Executor)
+    repository.run_approved_validation(str(tmp_path), ["npm", "test"])
+    return seen["working_directory"]
 
 
 def test_validation_runs_in_the_pinned_project_by_default(tmp_path, monkeypatch):
@@ -77,41 +87,14 @@ def test_validation_runs_in_the_pinned_project_by_default(tmp_path, monkeypatch)
     The pin already decides where code is written. A test command that ignored
     it reported a failure that had nothing to do with the tests.
     """
-    from app.tools import repository
-
     (tmp_path / "todo-app").mkdir()
     (tmp_path / ".project-directory").write_text("todo-app")
 
-    seen = {}
-
-    class _Executor:
-        @staticmethod
-        def execute(**kwargs):
-            seen.update(kwargs)
-            return {"returncode": "0", "stdout": "", "stderr": ""}
-
-    monkeypatch.setattr("app.tools.sandbox.SandboxExecutor", _Executor)
-    result = repository.run_approved_validation(str(tmp_path), ["npm", "test"])
-
-    assert seen["working_directory"] == "todo-app"
-    assert result["working_directory"] == "todo-app"
+    assert _validation_runs_in(tmp_path, monkeypatch) == "todo-app"
 
 
 def test_validation_without_a_pin_runs_at_the_root(tmp_path, monkeypatch):
-    seen = {}
-
-    class _Executor:
-        @staticmethod
-        def execute(**kwargs):
-            seen.update(kwargs)
-            return {"returncode": "0", "stdout": "", "stderr": ""}
-
-    monkeypatch.setattr("app.tools.sandbox.SandboxExecutor", _Executor)
-    from app.tools import repository as repo
-
-    repo.run_approved_validation(str(tmp_path), ["pytest", "-q"])
-
-    assert seen["working_directory"] is None
+    assert _validation_runs_in(tmp_path, monkeypatch) is None
 
 
 def test_a_manifest_command_aimed_at_the_project_is_allowed(tmp_path, monkeypatch):
@@ -120,8 +103,7 @@ def test_a_manifest_command_aimed_at_the_project_is_allowed(tmp_path, monkeypatc
     This used to refuse the un-aimed command and name the directory to use.
     It now runs it there, because the refusal could only ever name the one
     pinned project and the model's next call was always the same command with
-    that directory filled in - see `test_install_runs_in_the_project`. Both
-    forms must end up running in `todo-app`.
+    that directory filled in. Both forms must end up running in `todo-app`.
     """
     from app.tools.sandbox import SandboxExecutor
 
@@ -159,187 +141,46 @@ def test_the_backend_specialist_can_run_node():
     assert "node" in allowed_executables("backend_specialist")
 
 
-def test_a_workspace_rooted_path_names_the_subdirectory(tmp_path):
-    """`/project` is how every other tool in this codebase is addressed.
-
-    The read tools, the write tool and the prompt all teach the leading slash
-    as "from the workspace root". `working_directory` alone read it as the
-    filesystem root and refused it. Measured on one run: the UI
-    specialist ran its verifier with `working_directory="/simple-to-do-list-app"`
-    and was told that directory was "outside the workspace".
-    """
-    from app.tools.sandbox import resolve_working_directory
-
-    (tmp_path / "simple-to-do-list-app").mkdir()
-
-    resolved = resolve_working_directory(str(tmp_path), "/simple-to-do-list-app")
-
-    assert resolved == str((tmp_path / "simple-to-do-list-app").resolve())
-
-
-def test_the_workspace_s_own_absolute_path_still_works(tmp_path):
-    """Agents read it out of tool results; it must not regress."""
-    from app.tools.sandbox import resolve_working_directory
-
-    (tmp_path / "app").mkdir()
-
-    resolved = resolve_working_directory(str(tmp_path), str(tmp_path / "app"))
-
-    assert resolved == str((tmp_path / "app").resolve())
-
-
-def test_a_workspace_rooted_path_cannot_reach_the_real_filesystem(tmp_path):
-    """Reading the slash as workspace-relative must not become a way out."""
-    import pytest
-
-    from app.tools.sandbox import WorkingDirectoryRejected, resolve_working_directory
-
-    with pytest.raises(WorkingDirectoryRejected):
-        resolve_working_directory(str(tmp_path), "/etc")
-
-    with pytest.raises(WorkingDirectoryRejected):
-        resolve_working_directory(str(tmp_path), "/../..")
-
-
-def test_the_bare_workspace_root_is_accepted(tmp_path):
-    """`working_directory="/"` means the workspace root, not the host's.
-
-    Measured on one run: the defect-fix agent passed `/`, was refused,
-    and spent two more gates on `pwd` and `ls` working out where it was.
-    """
-    from app.tools.sandbox import resolve_working_directory
-
-    assert resolve_working_directory(str(tmp_path), "/") == str(tmp_path.resolve())
-
-
 # --- the same convention, in command arguments ----------------------------
 
 
-def test_a_workspace_rooted_argument_names_the_file_it_means(tmp_path):
-    """`/project/file` is how every other tool in this codebase is addressed.
+@pytest.mark.parametrize(("directories", "files", "argv", "runs_in", "sent"), [
+    # Measured on one run: `wc -l /simple-to-do-list-app/index.html` found nothing, and the documentation
+    # specialist spent six approval gates on `pwd`, `ls /`, `find` and two more spellings of the same command.
+    (["proj"], ["proj/index.html"], ["wc", "-l", "/proj/index.html"], "", ["wc", "-l", "proj/index.html"]),
+    # The workspace is mounted at /workspace in a sandbox container and used in place otherwise; a path relative
+    # to where the command runs is right in both.
+    (["proj"], ["proj/index.html"], ["wc", "-l", "/proj/index.html"], "proj", ["wc", "-l", "index.html"]),
+    # A `mkdir` target does not exist yet by definition. Measured on one run: the testing specialist spent five
+    # gates on `mkdir -p /simple-to-do-list-app/tests` and left the tests in the wrong directory.
+    (["proj"], [], ["mkdir", "-p", "/proj/tests"], "", ["mkdir", "-p", "proj/tests"]),
+    ([], [], ["mkdir", "-p", "/tests"], "", ["mkdir", "-p", "tests"]),
+], ids=["a-file", "relative-to-where-it-runs", "a-directory-being-created", "a-new-directory-at-the-root"])
+def test_a_workspace_rooted_argument_names_the_file_it_means(tmp_path, directories, files, argv, runs_in, sent):
+    for directory in directories:
+        (tmp_path / directory).mkdir(parents=True)
+    for relative in files:
+        (tmp_path / relative).write_text("x", encoding="utf-8")
 
-    Measured on one run: `wc -l /simple-to-do-list-app/index.html` found
-    nothing, and the documentation specialist spent six approval gates on
-    `pwd`, `ls /`, `find` and two more spellings of the same command.
-    """
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    (tmp_path / "proj").mkdir()
-    (tmp_path / "proj/index.html").write_text("x", encoding="utf-8")
-
-    argv = workspace_rooted_arguments(
-        ["wc", "-l", "/proj/index.html"], str(tmp_path), str(tmp_path)
-    )
-
-    assert argv == ["wc", "-l", "proj/index.html"]
-
-
-def test_the_rewrite_is_relative_to_where_the_command_runs(tmp_path):
-    """The workspace is mounted at /workspace in a sandbox container and used
-    in place otherwise; a relative path is right in both."""
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    (tmp_path / "proj").mkdir()
-    (tmp_path / "proj/index.html").write_text("x", encoding="utf-8")
-
-    argv = workspace_rooted_arguments(
-        ["wc", "-l", "/proj/index.html"], str(tmp_path), str(tmp_path / "proj")
-    )
-
-    assert argv == ["wc", "-l", "index.html"]
+    assert workspace_rooted_arguments(argv, str(tmp_path), str(tmp_path / runs_in)) == sent
 
 
-def test_a_real_absolute_path_is_left_alone(tmp_path):
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    argv = workspace_rooted_arguments(["node", "/usr"], str(tmp_path), str(tmp_path))
-
-    assert argv == ["node", "/usr"]
-
-
-def test_an_argument_that_is_not_a_path_is_left_alone(tmp_path):
-    """A regex, a URL or a flag has no workspace file behind it, so nothing fires."""
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    argv = workspace_rooted_arguments(
-        ["grep", "/nothing-here/", "-r"], str(tmp_path), str(tmp_path)
-    )
-
-    assert argv == ["grep", "/nothing-here/", "-r"]
-
-
-def test_the_executable_itself_is_never_rewritten(tmp_path):
-    """argv[0] goes through the allowlist by basename; rewriting it would change
-    which program the allowlist approved."""
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    (tmp_path / "node").write_text("#!/bin/sh\n", encoding="utf-8")
-
-    argv = workspace_rooted_arguments(["/node", "x"], str(tmp_path), str(tmp_path))
-
-    assert argv[0] == "/node"
-
-
-def test_a_rewrite_cannot_reach_outside_the_workspace(tmp_path):
-    """`/../secret` must not become a way to name a file the sandbox hides."""
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    outside = tmp_path.parent / "secret.txt"
-    outside.write_text("s", encoding="utf-8")
+@pytest.mark.parametrize(("present", "argv"), [
+    ([], ["node", "/usr"]),
+    ([], ["cat", "/etc/passwd"]),
+    # A regex, a URL or a flag has no workspace file behind it, so nothing fires.
+    ([], ["grep", "/nothing-here/", "-r"]),
+    # argv[0] goes through the allowlist by basename; rewriting it would change which program was approved.
+    (["node"], ["/node", "x"]),
+    # `/../secret` must not become a way to name a file the sandbox hides.
+    (["../secret.txt"], ["wc", "-l", "/../secret.txt"]),
+    # Accepting a missing path must not widen the rule to everything absolute.
+    ([], ["mkdir", "-p", "/nothing/here/deep"]),
+], ids=["a-system-path", "a-system-file", "not-a-path", "the-executable", "outside-the-workspace", "no-parent-here"])
+def test_any_other_argument_is_left_alone(tmp_path, present, argv):
     workspace = tmp_path / "ws"
     workspace.mkdir()
+    for relative in present:
+        (workspace / relative).write_text("s", encoding="utf-8")
 
-    argv = workspace_rooted_arguments(
-        ["wc", "-l", f"/../{outside.name}"], str(workspace), str(workspace)
-    )
-
-    assert argv == ["wc", "-l", f"/../{outside.name}"]
-
-
-def test_a_directory_being_created_is_rewritten_too(tmp_path):
-    """A `mkdir` target does not exist yet by definition.
-
-    Requiring the path itself to be present excluded exactly the case that
-    needs the rewrite. Measured on one run: the testing specialist spent
-    five gates on `mkdir -p /simple-to-do-list-app/tests`, `mkdir -p /tests`,
-    `ls`, `pwd` and finally a relative path - and left the tests in the wrong
-    directory as a result.
-    """
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    (tmp_path / "proj").mkdir()
-
-    argv = workspace_rooted_arguments(
-        ["mkdir", "-p", "/proj/tests"], str(tmp_path), str(tmp_path)
-    )
-
-    assert argv == ["mkdir", "-p", "proj/tests"]
-
-
-def test_a_new_directory_at_the_workspace_root_is_rewritten(tmp_path):
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    argv = workspace_rooted_arguments(
-        ["mkdir", "-p", "/tests"], str(tmp_path), str(tmp_path)
-    )
-
-    assert argv == ["mkdir", "-p", "tests"]
-
-
-def test_a_path_whose_parent_is_not_here_is_left_alone(tmp_path):
-    """Accepting a missing path must not widen the rule to everything absolute."""
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    argv = workspace_rooted_arguments(
-        ["mkdir", "-p", "/nothing/here/deep"], str(tmp_path), str(tmp_path)
-    )
-
-    assert argv == ["mkdir", "-p", "/nothing/here/deep"]
-
-
-def test_a_real_system_path_is_still_left_alone(tmp_path):
-    from app.tools.sandbox import workspace_rooted_arguments
-
-    argv = workspace_rooted_arguments(["cat", "/etc/passwd"], str(tmp_path), str(tmp_path))
-
-    assert argv == ["cat", "/etc/passwd"]
+    assert workspace_rooted_arguments(argv, str(workspace), str(workspace)) == argv

@@ -55,23 +55,18 @@ def test_a_clean_run_is_kept_with_each_check_s_result(a_page_project, monkeypatc
                                                             "the brief does not say the data persists"]
 
 
-def test_a_run_with_no_report_is_kept_as_not_run(a_page_project, monkeypatch):
-    monkeypatch.setattr(ic, "_the_probe_s_report", lambda *a, **k: None)
+def _raises(*a, **k):
+    raise OSError("the sandbox is gone")
+
+
+@pytest.mark.parametrize("report, kept", [(lambda *a, **k: None, "could not run"), (_raises, "OSError")],
+                         ids=["no report", "the probe raised"])
+def test_a_run_that_did_not_finish_is_kept_as_not_run_with_why(a_page_project, monkeypatch, report, kept):
+    monkeypatch.setattr(ic, "_the_probe_s_report", report)
 
     assert page_probe.page_errors(a_page_project, "A list of notes.", runner=lambda *a, **k: {}) is None
 
-    assert _kept(a_page_project)["outcome"].startswith("could not run")
-
-
-def test_a_probe_that_raised_is_kept_as_not_run_with_why(a_page_project, monkeypatch):
-    def broken(*a, **k):
-        raise OSError("the sandbox is gone")
-
-    monkeypatch.setattr(ic, "_the_probe_s_report", broken)
-
-    assert page_probe.page_errors(a_page_project, "A list of notes.", runner=lambda *a, **k: {}) is None
-
-    assert "OSError" in _kept(a_page_project)["outcome"]
+    assert _kept(a_page_project)["outcome"].startswith("could not run") and kept in _kept(a_page_project)["outcome"]
 
 
 def test_the_effects_report_shows_the_outcome():

@@ -61,7 +61,12 @@ def _measured(root: Path, project: Path, starts: _Starts):
 
 
 def test_a_second_check_on_unchanged_code_starts_nothing_and_a_change_starts_it_again(tmp_path, monkeypatch):
+    """The reuse is recorded where the switch's firing is read."""
+    from app.observability.transcript import read_transcript
+
     monkeypatch.setenv(SWITCH, "on")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path.with_name(tmp_path.name + "-data")))
+    monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-r")
     project = _a_locked_product(tmp_path)
     starts = _Starts()
 
@@ -73,6 +78,7 @@ def test_a_second_check_on_unchanged_code_starts_nothing_and_a_change_starts_it_
 
     assert unchanged == 1
     assert starts.count == 2
+    assert SWITCH in fired(read_transcript("run-r"))
 
 
 def test_a_start_that_failed_still_fails_the_check_when_reused(tmp_path, monkeypatch):
@@ -113,9 +119,3 @@ def test_a_start_that_could_not_run_is_asked_again(tmp_path, monkeypatch):
 
     assert starts.count == 2
 
-
-def test_the_harness_s_record_of_a_reused_start_is_the_switch_s_firing_signal():
-    record = {"kind": "own_start_reused",
-              "message": "The product's own start was not run again: its code is unchanged since it last ran"}
-
-    assert SWITCH in fired([record])

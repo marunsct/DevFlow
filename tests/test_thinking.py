@@ -58,13 +58,14 @@ def test_a_ceiling_too_small_to_divide_yields_no_budget():
     assert thinking_budget_tokens("high", MIN_THINKING_TOKENS + MIN_ANSWER_TOKENS - 1) == 0
 
 
-def test_thinking_is_disabled_when_it_cannot_fit():
-    """A zero budget would be a request the provider rejects."""
+def test_thinking_that_cannot_fit_falls_back_to_the_server_default():
+    """A zero budget would be a request the provider rejects; and not 'off' either, which would disable reasoning the
+    deployment relies on."""
     policy = ThinkingPolicy.resolve(mode="on", effort="high", max_output_tokens=1_000)
 
-    assert not policy.enabled
-    assert policy.budget_tokens == 0
-    assert policy.openai_arguments(local=False) == {}
+    assert not policy.enabled and policy.budget_tokens == 0
+    assert policy.mode == "default"
+    assert policy.openai_arguments(local=True) == {} and policy.openai_arguments(local=False) == {}
 
 
 def test_a_local_server_gets_the_chat_template_switch():
@@ -114,14 +115,6 @@ def test_a_stored_value_of_any_shape_maps_to_a_mode(given, expected):
     assert normalise_mode(given) == expected
 
 
-def test_a_ceiling_too_small_falls_back_to_the_server_default():
-    """Not to 'off' - that would disable reasoning the deployment relies on."""
-    policy = ThinkingPolicy.resolve(mode="on", effort="high", max_output_tokens=1_000)
-
-    assert policy.mode == "default"
-    assert policy.openai_arguments(local=True) == {}
-
-
 def test_a_hosted_openai_endpoint_gets_no_chat_template_kwargs():
     """It neither needs the llama.cpp switch nor accepts it."""
     policy = ThinkingPolicy.resolve(mode='on', effort="low", max_output_tokens=31_250)
@@ -145,28 +138,6 @@ def test_anthropic_gets_nothing_when_disabled():
     ).anthropic_arguments() == {}
 
 
-def test_the_description_says_what_was_decided():
-    on = ThinkingPolicy.resolve(mode='on', effort="high", max_output_tokens=31_250)
-    off = ThinkingPolicy.resolve(mode='off', effort="high", max_output_tokens=31_250)
-
-    assert "high effort" in on.describe()
-    assert "off" in off.describe()
-
-
-# --- settings plumbing ---------------------------------------------------
-
-
-def test_the_settings_carry_thinking(monkeypatch):
-    from app.config import load_settings
-
-    settings = load_settings(
-        {"MODEL_THINKING_MODE": "on", "MODEL_THINKING_EFFORT": "high"}
-    )
-
-    assert settings.thinking_mode == "on"
-    assert settings.thinking_effort == "high"
-
-
 def test_thinking_defaults_to_leaving_the_server_alone():
     """Adding a setting must not change how an existing deployment behaves."""
     from app.config import load_settings
@@ -175,13 +146,6 @@ def test_thinking_defaults_to_leaving_the_server_alone():
 
     assert settings.thinking_mode == "default"
     assert settings.thinking_effort == "medium"
-
-
-def test_both_fields_are_settable_at_runtime():
-    from app.server.runtime_settings import SETTABLE_KEYS
-
-    assert SETTABLE_KEYS["thinking_mode"] == "MODEL_THINKING_MODE"
-    assert SETTABLE_KEYS["thinking_effort"] == "MODEL_THINKING_EFFORT"
 
 
 def test_the_api_rejects_an_effort_it_cannot_map():

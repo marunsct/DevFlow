@@ -28,11 +28,7 @@ import pathlib
 
 import pytest
 
-from app.tools.repository import (
-    RepositoryToolError,
-    _content_a_model_escaped_twice,
-    write_approved_artifact,
-)
+from app.tools.repository import RepositoryToolError, write_approved_artifact
 
 
 @pytest.fixture()
@@ -66,20 +62,17 @@ def test_the_model_is_told_what_was_repaired(workspace):
     assert "`find`" not in note, "that is the edit tool's argument, not this one's"
 
 
-def test_content_that_legitimately_holds_a_backslash_n_is_untouched(workspace):
-    """Valid content is never repaired, because it never fails the check."""
-    valid = json.dumps({"pattern": "a\\nb"})
-    assert _content_a_model_escaped_twice("app/x.json", valid) is None
+@pytest.mark.parametrize(("name", "valid"), [
+    # Valid content is never repaired, because it never fails the check.
+    ("app/x.json", json.dumps({"pattern": "a\\nb"}) + "\n"),
+    # Prose may contain anything; there is no grammar to say it is broken.
+    ("app/notes.txt", "one\\ntwo\n"),
+], ids=["a-literal-backslash-n", "no-structural-check"])
+def test_content_that_is_not_broken_is_written_untouched(workspace, name, valid):
+    result = write_approved_artifact(workspace, name, valid)
 
-    write_approved_artifact(workspace, "app/x.json", valid)
-    assert json.loads((workspace / "app" / "x.json").read_text(encoding="utf-8")) == {
-        "pattern": "a\\nb"
-    }
-
-
-def test_a_file_with_no_structural_check_is_never_repaired(workspace):
-    """Prose may contain anything; there is no grammar to say it is broken."""
-    assert _content_a_model_escaped_twice("app/notes.txt", "one\\ntwo") is None
+    assert (workspace / name).read_text(encoding="utf-8") == valid
+    assert "escaped twice over" not in (result.get("note") or "")
 
 
 def test_content_broken_for_a_real_reason_is_still_refused(workspace):

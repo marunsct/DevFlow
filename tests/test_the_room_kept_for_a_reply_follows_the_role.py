@@ -88,7 +88,9 @@ def test_a_set_input_ceiling_is_not_moved(stage, monkeypatch):
     assert _rewritten_at(stage("specialist_testing", "on")) == 32_000
 
 
-def test_the_stage_is_noted_once_with_the_reservation_used(stage, monkeypatch, tmp_path):
+def test_the_stage_is_noted_once_with_the_reservation_used_as_the_switch_having_acted(stage, monkeypatch, tmp_path):
+    from app.observability import switch_firing
+
     monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-r")
     monkeypatch.setattr("app.observability.transcript._stage_from_config", lambda fallback: "specialist_testing_5")
     middleware = stage("specialist_testing", "on")
@@ -98,16 +100,7 @@ def test_the_stage_is_noted_once_with_the_reservation_used(stage, monkeypatch, t
     records = [json.loads(line) for line in (tmp_path / "transcripts" / "run-r.jsonl").read_text().splitlines()]
 
     assert [(r["kind"], r["stage"], r["reserved_tokens"]) for r in records] == [("reply_room", "specialist_testing_5", 9_000)]
-
-
-def test_the_note_is_read_as_the_switch_having_acted(stage, monkeypatch, tmp_path):
-    from app.observability import switch_firing
-
-    monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-s")
-    stage("specialist_testing", "on")._should_summarize(MESSAGES, 10)
-    line = (tmp_path / "transcripts" / "run-s.jsonl").read_text().splitlines()[0]
-
-    assert switch_firing.fired([json.loads(line)]) == ["REPLY_ROOM_SIZED_PER_ROLE"]
+    assert switch_firing.fired(records) == ["REPLY_ROOM_SIZED_PER_ROLE"]
 
 
 def test_with_the_switch_off_nothing_is_noted(stage, monkeypatch, tmp_path):

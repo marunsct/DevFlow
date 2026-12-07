@@ -71,6 +71,14 @@ def _runner(root: Path, pack, problems: list[str]):
     return run
 
 
+def _state(root: Path, *criteria: str) -> dict:
+    return {
+        "repository": SimpleNamespace(root_path=str(root)),
+        "sprint_plan": SimpleNamespace(sprints=[SimpleNamespace(criteria=list(criteria))]),
+        "current_sprint_index": 0,
+    }
+
+
 def _locked(tmp_path: Path):
     pack = pack_named("browser-javascript")
     def smoke(argv, category, wd):
@@ -112,11 +120,7 @@ def test_a_report_from_an_earlier_run_is_not_read_again(tmp_path, monkeypatch) -
 def test_they_become_one_blocking_defect_ahead_of_the_criteria(tmp_path) -> None:
     pack = _locked(tmp_path)
     suite.run(tmp_path, runner=_runner(tmp_path, pack, ["uncaught error: loadTasks(...).then is not a function"]))
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "sprint_plan": SimpleNamespace(sprints=[SimpleNamespace(criteria=["AC-1", "AC-2"])]),
-        "current_sprint_index": 0,
-    }
+    state = _state(tmp_path, "AC-1", "AC-2")
 
     defects = nodes.failing_due_defects(state, [])
 
@@ -159,11 +163,7 @@ def test_what_the_page_shows_reaches_the_summary_and_every_criterion_s_defect(tm
 
     assert result.shows == SHOWN and result.runtime_problems == []
     assert SHOWN in result.summary()
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "sprint_plan": SimpleNamespace(sprints=[SimpleNamespace(criteria=["AC-1"])]),
-        "current_sprint_index": 0,
-    }
+    state = _state(tmp_path, "AC-1")
     (defect,) = nodes.failing_due_defects(state, [])
     assert defect.description.startswith("[AC-1") and SHOWN in defect.actual_behavior
 
@@ -218,11 +218,7 @@ def test_a_failing_test_carries_the_page_it_failed_on(tmp_path) -> None:
 
     summary = result.summary()
     assert "the page when it failed:" in summary and 'button "Edit"' in summary
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "sprint_plan": SimpleNamespace(sprints=[SimpleNamespace(criteria=["AC-1"])]),
-        "current_sprint_index": 0,
-    }
+    state = _state(tmp_path, "AC-1")
     (defect,) = nodes.failing_due_defects(state, [])
     assert "The page when it failed:" in defect.actual_behavior and "checkbox [checked]" in defect.actual_behavior
 
@@ -232,11 +228,7 @@ def test_each_criterion_s_defect_carries_what_the_page_reported_while_loading(tm
     could never send, and each fixer - shown only the timeouts - spent 19 calls without the cause."""
     pack = _locked(tmp_path)
     suite.run(tmp_path, runner=_runner(tmp_path, pack, ["HTTP 404 for http://127.0.0.1:9/favicon.ico"]))
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "sprint_plan": SimpleNamespace(sprints=[SimpleNamespace(criteria=["AC-1", "AC-2"])]),
-        "current_sprint_index": 0,
-    }
+    state = _state(tmp_path, "AC-1", "AC-2")
 
     defects = nodes.failing_due_defects(state, [])
 
@@ -245,16 +237,11 @@ def test_each_criterion_s_defect_carries_what_the_page_reported_while_loading(tm
         assert "HTTP 404 for http://127.0.0.1:9/favicon.ico" in defect.actual_behavior
 
 
-
 def test_a_page_whose_script_did_not_load_is_raised_alone(tmp_path) -> None:
     """Measured on one run: the page's script answered 404, all 17 criteria were raised, and each got a fixer of its
     own shown only timeouts. A dead page is one cause, raised alone, as a product that never starts is."""
     pack = _locked(tmp_path)
     suite.run(tmp_path, runner=_runner(tmp_path, pack, ["HTTP 404 for http://127.0.0.1:9/src/main.js"]))
-    state = {
-        "repository": SimpleNamespace(root_path=str(tmp_path)),
-        "sprint_plan": SimpleNamespace(sprints=[SimpleNamespace(criteria=["AC-1", "AC-2"])]),
-        "current_sprint_index": 0,
-    }
+    state = _state(tmp_path, "AC-1", "AC-2")
     defects = nodes.failing_due_defects(state, [])
     assert len(defects) == 1 and "by itself" in defects[0].description

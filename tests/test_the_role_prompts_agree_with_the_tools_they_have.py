@@ -14,7 +14,11 @@ Found in a pass over every role's rendered system prompt, after the four of LF.9
   the suite needs in the test-only scope;
 - a builder that writes the code was told to explain it in "inline comments you propose";
 - the technical lead was told the testing specialist "is the only role told which runner this run's stack chose",
-  while every specialist's request names the stack's testing framework.
+  while every specialist's request names the stack's testing framework;
+- read-only roles were told to delegate changes with no tool to delegate with, and that reading widely was "the whole
+  of" their job beside a memory that says not to read again what it holds; builders were told not to "separate" core
+  logic beside the testability rule's "keep the pure logic apart from I/O"; and "read the entire file in one call"
+  beside a read tool that returns 100 lines unless asked for more.
 """
 from __future__ import annotations
 
@@ -106,6 +110,17 @@ def test_the_lead_is_not_told_only_the_testing_role_knows_the_runner(rendered) -
     assert "only role told which runner" not in _flat(rendered["technical_lead"][0])
 
 
+def test_no_role_is_told_to_delegate_to_read_everything_or_to_leave_pure_logic_unseparated(rendered) -> None:  # noqa: F811
+    every = " ".join(_flat(prompt) for prompt, _ in rendered.values())
+
+    # The lead delegates in its work orders; no other role has anyone to delegate to.
+    assert {name for name, (prompt, _) in rendered.items() if "must be delegated" in _flat(prompt)} <= {"technical_lead"}
+    assert "is the whole of your job" not in every
+    assert "'separate' core application logic" not in every
+    assert "`read_file` call with no `limit`: it returns the whole" in every
+    assert "is not removing it: the product still runs it" in every
+
+
 NEW_WORDS = (
     "A successful write is saved: never write a file again only to confirm it.",
     "and compile, fixing errors iteratively; prove the service starts by running its tests, as the tool refuses a "
@@ -118,6 +133,11 @@ NEW_WORDS = (
     "Here critical and high are blocking and major findings, and a suggestion is info.",
     "informational is this review's word for a suggestion.",
     "even one a test imports",
+    "structured response, for the stage that writes it.",
+    "Read what your answer rests on - the files the request names or points at, and what they lead to;",
+    "read the entire file in one `read_file` call with no `limit`: it returns the whole file up to 400 lines.",
+    "Keeping pure logic in its own functions, called by the entry point that does the I/O, is not removing it: the "
+    "product still runs it.",
 )
 
 

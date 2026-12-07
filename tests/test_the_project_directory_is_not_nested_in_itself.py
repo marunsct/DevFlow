@@ -34,16 +34,11 @@ def test_the_doubled_path_is_refused_and_the_real_one_named(workspace) -> None:
     assert not (workspace / "the-app" / "the-app").exists()
 
 
-def test_the_real_path_is_written(workspace) -> None:
-    write_approved_artifact(workspace, "the-app/index.html", PAGE)
+@pytest.mark.parametrize("path", ["the-app/index.html", "the-app/src/the-app.html"])
+def test_the_real_path_and_a_subdirectory_of_another_name_are_written(workspace, path) -> None:
+    write_approved_artifact(workspace, path, PAGE)
 
-    assert (workspace / "the-app" / "index.html").read_text(encoding="utf-8") == PAGE
-
-
-def test_a_subdirectory_with_another_name_is_fine(workspace) -> None:
-    write_approved_artifact(workspace, "the-app/src/the-app.css", "body { margin: 0; }\n")
-
-    assert (workspace / "the-app" / "src" / "the-app.css").exists()
+    assert (workspace / path).read_text(encoding="utf-8") == PAGE
 
 
 def test_a_package_named_like_its_project_is_written(workspace) -> None:

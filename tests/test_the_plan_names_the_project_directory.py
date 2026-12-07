@@ -13,7 +13,12 @@ import pytest
 from pathlib import Path
 
 from app.agents.workspace_digest import render_workspace_digest
-from app.tools.repository import pin_the_directory_a_plan_names, pinned_project_directory
+from app.tools.repository import (
+    _directory_name_for,
+    pin_the_directory_a_plan_names,
+    pin_the_directory_the_product_names,
+    pinned_project_directory,
+)
 
 #: Shaped like the measured plan: the directory twice, `test/` ten times.
 PLAN = (
@@ -39,15 +44,10 @@ class TestPinning:
         assert pin_the_directory_a_plan_names(root, PLAN) == "simple-to-do-list-app"
         assert pinned_project_directory(root) == "simple-to-do-list-app"
 
-    def test_a_subfolder_is_never_the_project(self, tmp_path):
-        root = _workspace(tmp_path)
-
-        assert pin_the_directory_a_plan_names(root, "test/a test/b e2e-tests/c e2e-tests/d") is None
-
-    def test_one_mention_is_not_enough(self, tmp_path):
-        root = _workspace(tmp_path)
-
-        assert pin_the_directory_a_plan_names(root, "see my-app/index.html") is None
+    @pytest.mark.parametrize("plan", ["test/a test/b e2e-tests/c e2e-tests/d", "see my-app/index.html"],
+                             ids=["a subfolder is never the project", "one mention is not enough"])
+    def test_nothing_is_pinned(self, tmp_path, plan):
+        assert pin_the_directory_a_plan_names(_workspace(tmp_path), plan) is None
 
     def test_an_existing_pin_is_kept(self, tmp_path):
         root = _workspace(tmp_path)
@@ -130,35 +130,25 @@ class TestTheProductNamesItFirst:
     product called "Simple To-Do List App" before anything had pinned or made it."""
 
     def test_the_name_becomes_the_directory(self, tmp_path):
-        from app.tools.repository import pin_the_directory_the_product_names, pinned_project_directory
-
         assert pin_the_directory_the_product_names(tmp_path, "Simple To-Do List App") == "simple-to-do-list-app"
         assert pinned_project_directory(tmp_path) == "simple-to-do-list-app"
         assert (tmp_path / "simple-to-do-list-app").is_dir()
 
     def test_a_later_plan_does_not_move_it(self, tmp_path):
-        from app.tools.repository import pin_the_directory_the_product_names, pinned_project_directory
-
         pin_the_directory_the_product_names(tmp_path, "Inventory Service")
         assert pin_the_directory_a_plan_names(tmp_path, PLAN) is None
         assert pinned_project_directory(tmp_path) == "inventory-service"
 
     def test_an_existing_codebase_is_left_where_it_is(self, tmp_path):
-        from app.tools.repository import pin_the_directory_the_product_names, pinned_project_directory
-
         (tmp_path / "billing-api").mkdir()
         assert pin_the_directory_the_product_names(tmp_path, "Billing API") is None
         assert pinned_project_directory(tmp_path) is None
 
     def test_a_name_with_no_latin_letters_pins_nothing(self, tmp_path):
-        from app.tools.repository import pin_the_directory_the_product_names
-
         assert pin_the_directory_the_product_names(tmp_path, "待办事项") is None
 
     def test_a_description_after_the_name_is_not_the_directory(self, tmp_path):
         """One run's intake: the name, an em dash, and a description of the product."""
-        from app.tools.repository import pin_the_directory_the_product_names
-
         named = (
             "Simple To-Do List App — greenfield single-page task manager "
             "(create/read/update/delete + status filter, browser-only persistence)"
@@ -175,15 +165,10 @@ class TestTheProductNamesItFirst:
         ],
     )
     def test_the_name_ends_where_its_description_begins(self, named, directory):
-        from app.tools.repository import _directory_name_for
-
         assert _directory_name_for(named) == directory
 
     def test_a_long_name_is_cut_between_words(self):
         """It became `...-single-page-tas`, the last word cut in half."""
-        from app.tools.repository import _MOST_NAME_CHARACTERS, _directory_name_for
-
         name = _directory_name_for("simple to do list app greenfield single page task manager")
 
-        assert len(name) <= _MOST_NAME_CHARACTERS
         assert name == "simple-to-do-list-app-greenfield-single-page"

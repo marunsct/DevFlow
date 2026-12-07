@@ -41,25 +41,13 @@ def _body(project: Path, files: list[str]) -> str:
     ][0]["content"]
 
 
-def test_the_source_is_in_the_request(project: Path):
+def test_the_request_carries_the_source_the_file_list_and_the_tool_permissions(project: Path):
     body = _body(project, ["app/app.js"])
 
     assert "document.body.innerHTML = t;" in body
-
-
-def test_the_filenames_are_still_listed(project: Path):
-    body = _body(project, ["app/app.js"])
-
-    assert "--- Changed files under review ---" in body
-    assert "- app/app.js" in body
-
-
-def test_it_says_this_is_the_code_not_a_summary(project: Path):
-    assert "not a summary" in _body(project, ["app/app.js"])
-
-
-def test_the_tool_permissions_survive(project: Path):
-    assert "role: security" in _body(project, ["app/app.js"])
+    assert "not a summary" in body
+    assert "--- Changed files under review ---" in body and "- app/app.js" in body
+    assert "role: security" in body
 
 
 def test_a_lockfile_or_test_is_not_put_in_front_of_it(project: Path):

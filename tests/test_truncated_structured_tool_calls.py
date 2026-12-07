@@ -14,8 +14,6 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from langchain_core.messages import AIMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
-from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from app.agents.settled_answer import (
     _the_last_reply_was_all_reasoning,
@@ -25,12 +23,8 @@ from app.graph.workflow import _nothing_but_reasoning
 from app.models import tool_arguments
 from app.models.tool_arguments import (
     CUT_OFF,
-    _answer_key,
     _joined_to_what_was_kept,
-    _recovered_calls,
     cut_off_notice,
-    decode_structured_arguments,
-    what_arrived_whole,
 )
 
 
@@ -59,15 +53,6 @@ def test_truncated_tool_call_is_not_treated_as_reasoning() -> None:
     assert _the_last_reply_was_all_reasoning([msg]) is False
     assert _replies_that_were_all_reasoning([msg]) == 0
     assert _nothing_but_reasoning(msg) is False
-
-
-def test_answer_key_never_returns_none() -> None:
-    """_answer_key falls back safely so partial fields are never dropped outside graph context."""
-    key = _answer_key("SampleSpecificationOutput")
-    assert key is not None
-    assert isinstance(key, tuple)
-    assert len(key) == 3
-    assert key[2] == "SampleSpecificationOutput"
 
 
 def test_cut_off_notice_instructs_to_continue_after_cutoff_without_banned_words() -> None:

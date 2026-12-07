@@ -49,26 +49,17 @@ def test_the_servers_own_limit_is_read_out_of_its_refusal(message, expected):
     assert limit_from_error(message) == expected
 
 
-def test_the_probe_size_is_never_mistaken_for_the_limit():
-    """Both numbers appear in the same sentence, and only one is the answer.
-
-    A pattern loose enough to match "(400068 tokens)" would configure a window
-    four times larger than the model has - the exact failure this prevents.
-    """
-    assert limit_from_error(LM_STUDIO) != 400_068
-    assert limit_from_error(OPENAI) != 400_068
-    assert limit_from_error(ANTHROPIC) != 400_068
-
-
-def test_a_number_at_or_above_the_probe_size_is_refused():
-    assert limit_from_error(f"maximum context length is {PROBE_TOKENS} tokens") is None
-    assert limit_from_error(f"maximum context length is {PROBE_TOKENS + 1} tokens") is None
-
-
-def test_an_unrecognised_refusal_yields_nothing_rather_than_a_guess():
-    assert limit_from_error("Bad request") is None
-    assert limit_from_error("") is None
-    assert limit_from_error("rate limit exceeded, try again in 20s") is None
+@pytest.mark.parametrize("message", [
+    f"maximum context length is {PROBE_TOKENS} tokens",
+    f"maximum context length is {PROBE_TOKENS + 1} tokens",
+    "Bad request",
+    "",
+    "rate limit exceeded, try again in 20s",
+])
+def test_an_unrecognised_refusal_or_the_probe_s_own_size_yields_nothing_rather_than_a_guess(message):
+    """A pattern loose enough to match the probe's own "(400068 tokens)" would
+    configure a window four times larger than the model has."""
+    assert limit_from_error(message) is None
 
 
 def test_detection_never_raises_on_an_unreachable_server():

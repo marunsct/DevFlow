@@ -12,7 +12,6 @@ from pathlib import Path
 
 from app.analysis import project_memory
 from app.observability import transcript
-from app.tools import repository
 from app.tools.repository import _another_stage_s_test, record_work_order_files
 
 TEST_FILE = "app/tests/app.test.js"
@@ -45,9 +44,3 @@ def test_a_file_the_plan_gave_to_a_third_stage_is_not_this_one_s(tmp_path: Path,
 
     assert _another_stage_s_test(tmp_path, TEST_FILE) == "specialist_testing_3"
 
-
-def test_the_plan_is_read_from_the_workspace(tmp_path: Path) -> None:
-    record_work_order_files(tmp_path, {TEST_FILE: "specialist_testing_1"})
-
-    assert repository._the_plan_gave_it_to(tmp_path, TEST_FILE) == "specialist_testing_1"
-    assert repository._the_plan_gave_it_to(tmp_path, "app/other.js") == ""

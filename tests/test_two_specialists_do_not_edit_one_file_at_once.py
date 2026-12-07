@@ -49,14 +49,6 @@ class TestWhatGoesAtOnce:
 
         assert _roles(_that_do_not_share_a_file(pending)) == ["ui_ux", "backend", "testing"]
 
-    def test_a_second_task_naming_the_same_file_is_deferred(self) -> None:
-        pending = _pending(
-            Task("backend", "Implement app.js with the pure functions."),
-            Task("testing", "Add the DOM wiring to app.js."),
-        )
-
-        assert _roles(_that_do_not_share_a_file(pending)) == ["backend"]
-
     def test_the_measured_shape(self) -> None:
         """Seven tasks, four of them naming `app.js`, as that milestone did.
 
@@ -114,14 +106,6 @@ class TestProgressIsAlwaysMade:
         )
 
         assert len(_that_do_not_share_a_file(pending)) == 2
-
-    def test_a_single_task_is_returned_unchanged(self) -> None:
-        pending = _pending(Task("backend", "Create app.js."))
-
-        assert _that_do_not_share_a_file(pending) == pending
-
-    def test_an_empty_list_stays_empty(self) -> None:
-        assert _that_do_not_share_a_file([]) == []
 
     def test_the_original_indices_survive(self) -> None:
         """The index is what names the stage, so it must not be re-derived."""

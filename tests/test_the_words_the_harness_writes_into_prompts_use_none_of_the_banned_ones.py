@@ -41,11 +41,8 @@ def test_the_completion_gap_strings():
     assert not any(BANNED.search(text) for text in [*gaps, *sentences])
 
 
-def test_the_steering_and_lesson_headers():
+def test_the_lessons_frame():
+    """The owner's direction block is checked where it is built (`test_a_person_points_at_a_part_of_the_preview...`)."""
     from app.plugins import lessons
-    from app.server import steering
 
-    assert not BANNED.search(steering.as_instructions.__doc__ or "")
-    assert not BANNED.search("=== THE OWNER'S DIRECTION FOR THIS RUN ===\nThe owner sent these while the run was going; they come before any other preference:")
-    assert not BANNED.search("=== LESSONS FROM EARLIER RUNS ===")
-    assert lessons.MOST_RULE_LINES == 2
+    assert not BANNED.search(lessons.FRAME)

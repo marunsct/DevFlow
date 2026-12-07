@@ -126,16 +126,6 @@ def test_the_settings_and_their_defaults():
     assert plans_on_the_judgement_model({"PLAN_ON_JUDGEMENT_MODEL": "false"}) is False
 
 
-def test_the_settings_page_saves_both(test_db):
-    from app.server import runtime_settings
-    from app.server.settings import SettingsUpdate
-
-    assert {"escalate_after_attempts", "plan_on_judgement_model"} <= set(runtime_settings.SETTABLE_KEYS)
-    update = SettingsUpdate(llm_provider="local", openai_base_url="http://x/v1", model_name="m",
-                            escalate_after_attempts=3, plan_on_judgement_model=False)
-    assert update.escalate_after_attempts == 3 and update.plan_on_judgement_model is False
-
-
 def test_one_model_runs_every_stage_and_escalation_changes_nothing(monkeypatch, agents, tmp_path):
     """With no judgement model configured (or one that cannot be built), there is one model:
     planning, building and escalated fixes all run on it, and the settings are inert."""

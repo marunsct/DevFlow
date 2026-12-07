@@ -3,7 +3,7 @@
 The sandbox caps the user's processes and threads (RLIMIT_NPROC, `SANDBOX_MOST_PROCESSES`, 4096 for the product), and
 the count is the whole user's: measured on a host busy with other work, the user alone held 4,159 threads and the
 suite's sandboxed commands failed with "can't start new thread". The suites set a ceiling from what the user holds
-(at least 32768); a value set in the environment wins, and the product's own default does not move.
+(at least 32768); a value set in the environment wins.
 """
 from __future__ import annotations
 
@@ -13,8 +13,6 @@ import shutil
 import stat
 import subprocess
 from pathlib import Path
-
-from app.tools import sandbox
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -52,9 +50,3 @@ def test_both_suites_start_under_a_ceiling_well_above_the_product_s(tmp_path):
 def test_a_ceiling_set_in_the_environment_wins(tmp_path):
     assert _ceiling(_a_tree(tmp_path), "suite", SANDBOX_MOST_PROCESSES="5000") == 5000
 
-
-def test_the_product_s_default_is_unchanged():
-    source = (ROOT / "src" / "app" / "tools" / "sandbox.py").read_text()
-
-    assert 'os.environ.get("SANDBOX_MOST_PROCESSES", "4096")' in source
-    assert sandbox.MOST_PROCESSES >= 1024

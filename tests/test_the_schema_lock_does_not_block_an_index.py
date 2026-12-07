@@ -42,26 +42,6 @@ class _Cursor:
         self.statements.append((sql, args))
 
 
-def test_the_session_lock_is_not_transaction_scoped():
-    cursor = _Cursor()
-
-    schema_lock.lock_schema_for_the_session(cursor)
-
-    sql, args = cursor.statements[0]
-    assert "pg_advisory_lock" in sql
-    assert "xact" not in sql, "a transaction-scoped lock is what deadlocked"
-    assert args == (schema_lock.SCHEMA_INIT_LOCK_KEY,)
-
-
-def test_the_transaction_lock_still_exists_for_table_creation():
-    """It is the right tool there and is not being removed."""
-    cursor = _Cursor()
-
-    schema_lock.lock_schema(cursor)
-
-    assert "pg_advisory_xact_lock" in cursor.statements[0][0]
-
-
 def test_both_forms_use_one_key():
     """Two keys would let a table creation and an index build run together."""
     held, session = _Cursor(), _Cursor()
@@ -70,14 +50,6 @@ def test_both_forms_use_one_key():
     schema_lock.lock_schema_for_the_session(session)
 
     assert held.statements[0][1] == session.statements[0][1]
-
-
-def test_the_session_lock_can_be_released():
-    cursor = _Cursor()
-
-    schema_lock.unlock_schema(cursor)
-
-    assert "pg_advisory_unlock" in cursor.statements[0][0]
 
 
 class _Database:

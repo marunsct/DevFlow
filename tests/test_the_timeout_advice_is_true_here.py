@@ -18,12 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from app.tools.sandbox import (
-    _TIMEOUT_ADVICE,
-    _TIMEOUT_ADVICE_WITH_A_BROWSER,
-    _a_browser_runner_is_installed,
-    _timeout_advice,
-)
+from app.tools.sandbox import _timeout_advice
 
 
 @pytest.fixture
@@ -32,73 +27,41 @@ def workspace(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _manifest(where: Path, packages: dict) -> None:
+def _manifest(where: Path, packages: dict, field: str = "devDependencies") -> None:
     import json
 
-    (where / "package.json").write_text(
-        json.dumps({"name": "p", "devDependencies": packages}), encoding="utf-8"
-    )
+    (where / "package.json").write_text(json.dumps({"name": "p", field: packages}), encoding="utf-8")
 
 
-def test_a_workspace_with_playwright_is_told_browsers_work(workspace: Path) -> None:
+def _as_written(where: Path, text: str) -> None:
+    (where / "package.json").write_text(text, encoding="utf-8")
+
+
+@pytest.mark.parametrize("arrange, browsers", [
+    (lambda ws: _manifest(ws / "app", {"@playwright/test": "^1.40.0"}), True),
+    (lambda ws: _manifest(ws / "app", {"playwright": "^1.40.0"}), True),
+    (lambda ws: _manifest(ws / "app", {"playwright": "^1.40.0"}, field="dependencies"), True),
+    # `npm test` from a subdirectory of a project that installed it.
+    (lambda ws: _manifest(ws, {"@playwright/test": "^1.40.0"}), True),
+    (lambda ws: _manifest(ws / "app", {"eslint": "^9.0.0"}), False),
+    (lambda ws: _as_written(ws / "app", "{not json"), False),
+    (lambda ws: None, False),
+], ids=["playwright test", "playwright", "a runtime dependency", "a manifest above the working directory",
+        "no browser runner", "an unreadable manifest", "no manifest"])
+def test_only_a_workspace_with_a_browser_runner_is_told_browsers_work(workspace: Path, arrange, browsers) -> None:
+    arrange(workspace)
+
+    assert ("--project=" in _timeout_advice(str(workspace), "app")) is browsers
+
+
+def test_the_browser_advice_names_what_to_try_and_not_what_the_harness_refuses(workspace: Path) -> None:
     _manifest(workspace / "app", {"@playwright/test": "^1.40.0"})
-
-    assert _a_browser_runner_is_installed(str(workspace), "app")
-    assert _timeout_advice(str(workspace), "app") == _TIMEOUT_ADVICE_WITH_A_BROWSER
-
-
-def test_it_names_what_to_try_instead(workspace: Path) -> None:
-    _manifest(workspace / "app", {"playwright": "^1.40.0"})
 
     advice = _timeout_advice(str(workspace), "app")
 
-    assert "--project=" in advice
-    assert "webServer" in advice
-
-
-def test_it_does_not_ask_for_the_thing_the_harness_refuses(workspace: Path) -> None:
-    _manifest(workspace / "app", {"@playwright/test": "^1.40.0"})
-
-    advice = _timeout_advice(str(workspace), "app")
-
-    assert "global.document" in advice
-    assert "refused elsewhere" in advice
+    assert "--project=" in advice and "webServer" in advice
+    assert "global.document" in advice and "refused elsewhere" in advice
     assert "read the file and assert on its contents" not in advice
-
-
-def test_a_workspace_without_one_reads_as_before(workspace: Path) -> None:
-    _manifest(workspace / "app", {"eslint": "^9.0.0"})
-
-    assert not _a_browser_runner_is_installed(str(workspace), "app")
-    assert _timeout_advice(str(workspace), "app") == _TIMEOUT_ADVICE
-
-
-def test_no_manifest_at_all_reads_as_before(workspace: Path) -> None:
-    assert _timeout_advice(str(workspace), "app") == _TIMEOUT_ADVICE
-
-
-def test_the_manifest_may_be_above_the_working_directory(workspace: Path) -> None:
-    """`npm test` from a subdirectory of a project that installed it."""
-    _manifest(workspace, {"@playwright/test": "^1.40.0"})
-
-    assert _a_browser_runner_is_installed(str(workspace), "app")
-
-
-def test_a_runtime_dependency_counts_too(workspace: Path) -> None:
-    import json
-
-    (workspace / "app" / "package.json").write_text(
-        json.dumps({"name": "p", "dependencies": {"playwright": "^1.40.0"}}),
-        encoding="utf-8",
-    )
-
-    assert _a_browser_runner_is_installed(str(workspace), "app")
-
-
-def test_an_unreadable_manifest_is_not_a_browser(workspace: Path) -> None:
-    (workspace / "app" / "package.json").write_text("{not json", encoding="utf-8")
-
-    assert not _a_browser_runner_is_installed(str(workspace), "app")
 
 
 @pytest.fixture(autouse=True)
@@ -158,25 +121,23 @@ def test_a_timeout_and_the_refusal_to_repeat_it_both_say_browsers_work_here(work
     assert "Not running this again" in refused["error"] and "--project=" in refused["error"]
 
 
-def test_the_plain_advice_claims_nothing_false_about_this_environment() -> None:
-    """A browser runner can be installed here at any time; a workspace without
-    one yet is not a machine without browsers."""
-    assert "no browser" not in _TIMEOUT_ADVICE
-    assert "read the file and assert on its contents" not in _TIMEOUT_ADVICE
+def test_the_plain_advice_claims_nothing_false_and_names_a_runner_left_watching(workspace: Path) -> None:
+    """A browser runner can be installed here at any time; a workspace without one yet is not a machine without
+    browsers. And one run's `npm test` was `vitest` - watch mode - and ran the full 300 seconds: the cause is named
+    without naming a runner."""
+    advice = _timeout_advice(str(workspace), "app")
 
-
-def test_the_plain_advice_names_a_runner_left_watching() -> None:
-    """One run's `npm test` was `vitest` - watch mode - and ran the full 300
-    seconds. The cause is named without naming a runner."""
-    assert "watches for changes by default" in _TIMEOUT_ADVICE
-    assert "run-once mode" in _TIMEOUT_ADVICE
-    assert "vitest" not in _TIMEOUT_ADVICE.lower()
+    assert "no browser" not in advice
+    assert "read the file and assert on its contents" not in advice
+    assert "watches for changes by default" in advice and "run-once mode" in advice
+    assert "vitest" not in advice.lower()
 
 
 def test_a_command_that_is_not_a_test_run_gets_the_general_advice(workspace: Path) -> None:
     """One run's testing specialist started `node server.js`, which never exits,
     and was told "the likely causes are different" from the server it was."""
+    general = _timeout_advice(str(workspace), "app")
     _manifest(workspace / "app", {"@playwright/test": "^1"})
 
-    assert _timeout_advice(str(workspace), "app", ["node", "server.js"]) == _TIMEOUT_ADVICE
-    assert _timeout_advice(str(workspace), "app", ["npx", "playwright", "test"]) == _TIMEOUT_ADVICE_WITH_A_BROWSER
+    assert _timeout_advice(str(workspace), "app", ["node", "server.js"]) == general
+    assert "--project=" in _timeout_advice(str(workspace), "app", ["npx", "playwright", "test"])

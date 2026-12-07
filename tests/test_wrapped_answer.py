@@ -38,33 +38,13 @@ ANSWER = {
 
 
 @pytest.mark.parametrize(
-    "key", ["SpecialistOutput", "specialist_output", "specialistOutput", "SPECIALISTOUTPUT"]
+    "key",
+    ["SpecialistOutput", "specialist_output", "specialistOutput", "SPECIALISTOUTPUT",
+     # The value is the answer whatever the wrapper is called.
+     "response", "output", "answer", "result", "data"],
 )
-def test_the_schema_name_as_a_wrapper_is_removed(key: str) -> None:
+def test_a_wrapper_carrying_the_fields_is_removed(key: str) -> None:
     assert unwrapped({key: ANSWER}, SpecialistOutput) == ANSWER
-
-
-@pytest.mark.parametrize("key", ["response", "output", "answer", "result", "data"])
-def test_a_generic_wrapper_carrying_the_fields_is_removed(key: str) -> None:
-    """The value is the answer whatever the wrapper is called."""
-    assert unwrapped({key: ANSWER}, SpecialistOutput) == ANSWER
-
-
-def test_an_unwrapped_answer_is_untouched() -> None:
-    assert unwrapped(ANSWER, SpecialistOutput) == ANSWER
-
-
-def test_an_answer_with_one_real_field_is_untouched() -> None:
-    """A single top-level key is not, on its own, a wrapper."""
-    payload = {"changed_files": ["a.js"]}
-
-    assert unwrapped(payload, SpecialistOutput) == payload
-
-
-def test_a_single_key_that_means_nothing_to_the_schema_is_untouched() -> None:
-    payload = {"note": {"a": 1, "b": 2, "c": 3}}
-
-    assert unwrapped(payload, SpecialistOutput) == payload
 
 
 def test_a_schema_that_owns_the_key_is_never_unwrapped() -> None:
@@ -79,7 +59,13 @@ def test_a_schema_that_owns_the_key_is_never_unwrapped() -> None:
     assert unwrapped(payload, Reply) == payload
 
 
-@pytest.mark.parametrize("payload", [None, [], "text", {}, {"a": "not an object"}])
+@pytest.mark.parametrize("payload", [
+    ANSWER,
+    # A single top-level key is not, on its own, a wrapper.
+    {"changed_files": ["a.js"]},
+    {"note": {"a": 1, "b": 2, "c": 3}},
+    None, [], "text", {}, {"a": "not an object"},
+])
 def test_what_is_not_a_wrapped_object_comes_back_as_it_went_in(payload) -> None:
     assert unwrapped(payload, SpecialistOutput) == payload
 

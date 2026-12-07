@@ -73,7 +73,7 @@ def test_the_reference_passes_every_quality_test_too(tmp_path):
     assert " passed" in done.stdout and "failed" not in done.stdout, done.stdout[-1500:] + done.stderr[-800:]
 
 
-def test_the_score_carries_the_quality_set_apart_and_the_ledger_carries_all_three_scores(tmp_path):
+def test_the_ledger_carries_all_three_scores_and_names_a_quality_regression(tmp_path):
     import importlib.util
 
     def load(name, path):
@@ -83,8 +83,6 @@ def test_the_score_carries_the_quality_set_apart_and_the_ledger_carries_all_thre
         return module
 
     root = Path(__file__).resolve().parents[1]
-    score = load("score_q", root / "scripts" / "bench" / "score.py")
-    assert "_the_quality_set" in dir(score)
     ledger = load("ledger_q", root / "scripts" / "loop" / "kpi_ledger.py")
     bench = tmp_path / "bench"
     (bench / "mutation").mkdir(parents=True)

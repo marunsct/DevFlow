@@ -39,19 +39,13 @@ RESPONSE = '{"role":"Testing and Quality Engineering Specialist","output":{}}'
         "simple-to-do-list-app/structured_response.json",
     ],
 )
-def test_writing_the_response_as_a_file_is_refused(tmp_path: Path, path: str):
+def test_writing_the_response_as_a_file_is_refused_and_told_what_to_do_instead(tmp_path: Path, path: str):
+    """The loop is a stage that does not know how to finish; tell it."""
     with pytest.raises(RepositoryToolError) as raised:
         write_approved_artifact(tmp_path, path, RESPONSE)
 
-    assert "returned, not written" in str(raised.value)
-
-
-def test_the_refusal_says_what_to_do_instead(tmp_path: Path):
-    """The loop is a stage that does not know how to finish; tell it."""
-    with pytest.raises(RepositoryToolError) as raised:
-        write_approved_artifact(tmp_path, "docs/structured_response.md", RESPONSE)
-
     message = str(raised.value)
+    assert "returned, not written" in message
     assert "Stop calling tools" in message
     assert "return the structured response now" in message
 

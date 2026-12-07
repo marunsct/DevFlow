@@ -57,36 +57,17 @@ def _brief(root, stack="javascript"):
     return request["messages"][0]["content"]
 
 
-class TestHandingOverWhatIsProven:
-    def test_the_defect_that_cost_a_run_its_sprint(self, a_workspace):
-        brief = _brief(a_workspace)
+def test_the_defect_that_cost_a_run_its_sprint_is_handed_over_as_decided(a_workspace):
+    """This stage may argue with a suite, not with the filesystem; prose in its report is not something the
+    controller can route; and the suite was green while the page was unstyled - that is the whole point. The section
+    is read as context for the round, not as an afterthought to it."""
+    brief = _brief(a_workspace)
 
-        assert "style.css" in brief
-
-    def test_it_is_marked_as_decided_rather_than_suggested(self, a_workspace):
-        """This stage may argue with a suite. It may not argue with the filesystem."""
-        brief = _brief(a_workspace)
-
-        assert "Already proven by reading the files" in brief
-        assert "not by judgement" in brief
-
-    def test_it_asks_for_them_as_defects(self, a_workspace):
-        """Prose in this stage's report is not something the controller can route."""
-        brief = _brief(a_workspace)
-
-        assert "Report every one as a defect" in brief
-
-    def test_it_says_a_passing_suite_does_not_clear_them(self, a_workspace):
-        """The suite was green while the page was unstyled. That is the whole point."""
-        brief = _brief(a_workspace)
-
-        assert "passing suite" in brief
-
-    def test_the_section_comes_before_the_instruction_to_run_tests(self, a_workspace):
-        """Read as context for the round, not as an afterthought to it."""
-        brief = _brief(a_workspace)
-
-        assert brief.index("Already proven") < brief.index("Run the unit, integration")
+    assert "style.css" in brief
+    assert "Already proven by reading the files" in brief and "not by judgement" in brief
+    assert "Report every one as a defect" in brief
+    assert "passing suite" in brief
+    assert brief.index("Already proven") < brief.index("Run the unit, integration")
 
 
 class TestSayingNothingWhenThereIsNothing:
@@ -119,20 +100,10 @@ class TestSayingNothingWhenThereIsNothing:
         assert "no test mentions" not in brief
 
 
-class TestTheRestOfTheBriefIsIntact:
-    def test_the_stage_is_still_told_not_to_install_anything(self, a_workspace):
-        """The constraint this stage breaks most often, and it must survive."""
-        brief = _brief(a_workspace)
+def test_the_rest_of_the_brief_is_intact(a_workspace):
+    """Not installing a test framework is the constraint this stage breaks most often, and it must survive."""
+    brief = _brief(a_workspace)
 
-        assert "Do not install a test framework" in brief
-
-    def test_the_milestone_and_changed_files_are_still_there(self, a_workspace):
-        brief = _brief(a_workspace)
-
-        assert "Milestone under test" in brief
-        assert "Files changed in this milestone" in brief
-
-    def test_the_defect_fields_are_still_demanded(self, a_workspace):
-        brief = _brief(a_workspace)
-
-        assert "`defects`" in brief
+    assert "Do not install a test framework" in brief
+    assert "Milestone under test" in brief and "Files changed in this milestone" in brief
+    assert "`defects`" in brief

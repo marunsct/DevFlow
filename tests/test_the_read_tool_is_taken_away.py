@@ -17,6 +17,7 @@ the stage answered.
 
 from __future__ import annotations
 
+import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel
 
@@ -87,41 +88,27 @@ def _names(captured):
     return {getattr(t, "name", "") for t in captured.get("tools", [])}
 
 
-def test_once_the_stage_is_refused_enough_its_reads_are_decided_per_file(monkeypatch) -> None:
+def test_once_the_stage_is_refused_enough_its_reads_are_decided_per_file_and_it_is_told_how(monkeypatch) -> None:
     """TR.2 (LF.1517): withholding the whole tool refused 51 of 85 reads of files whose text the request no longer
-    held; the read tool now stays listed and each read is decided by what the conversation holds."""
+    held; the read tool now stays listed and each read is decided by what the conversation holds. A tool that changes
+    how it answers with no explanation is a tool the model keeps calling as before."""
     # STABLE_TOOLS off: this checks the bound tool list.
     monkeypatch.setenv("STABLE_TOOLS", "off")
     captured = _call(_conversation(READ_REFUSALS_BEFORE_WITHHOLDING_THE_TOOL))
-
-    assert "tools" not in captured, "every tool stays listed: grep, the listings, the writers and the readers"
-    assert "file by file" in str(captured["messages"][-1])
-
-
-def test_a_stage_below_the_threshold_is_told_nothing_about_reading() -> None:
-    captured = _call(_conversation(READ_REFUSALS_BEFORE_WITHHOLDING_THE_TOOL - 1))
-
-    assert "file by file" not in str(captured.get("messages", [""])[-1])
-
-
-def test_a_stage_below_the_threshold_keeps_everything() -> None:
-    captured = _call(_conversation(READ_REFUSALS_BEFORE_WITHHOLDING_THE_TOOL - 1))
-
-    assert "tools" not in captured
-
-
-def test_a_stage_that_was_never_refused_keeps_everything() -> None:
-    assert "tools" not in _call(_conversation(0))
-
-
-def test_the_model_is_told_how_reads_are_decided() -> None:
-    """A tool that changes how it answers with no explanation is a tool the model keeps calling as before."""
-    captured = _call(_conversation(READ_REFUSALS_BEFORE_WITHHOLDING_THE_TOOL))
     said = str(captured["messages"][-1])
 
-    assert "file by file" in said
-    assert "can still be read" in said
+    assert "tools" not in captured, "every tool stays listed: grep, the listings, the writers and the readers"
+    assert "file by file" in said and "can still be read" in said
     assert "still work" not in said, "what may be called is said once, by the call's own list (TR.3)"
+
+
+@pytest.mark.parametrize("refusals", [0, READ_REFUSALS_BEFORE_WITHHOLDING_THE_TOOL - 1],
+                         ids=["never refused", "below the threshold"])
+def test_a_stage_below_the_threshold_keeps_everything_and_is_told_nothing_about_reading(refusals) -> None:
+    captured = _call(_conversation(refusals))
+
+    assert "tools" not in captured
+    assert "file by file" not in str(captured.get("messages", [""])[-1])
 
 
 def test_it_does_not_narrow_a_request_that_has_no_read_tool() -> None:

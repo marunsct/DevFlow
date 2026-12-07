@@ -186,12 +186,9 @@ def test_an_agent_cannot_write_into_the_workspace_s_history(tmp_path):
 
 
 def test_the_evidence_names_what_the_release_did_not_prove_and_how_the_stack_is_covered(tmp_path, monkeypatch):
-    from app.server import runs
-
     client = _client(tmp_path, monkeypatch, completion_gaps=["AC-2 ships deferred, unproven by the suite: no test"])
 
     evidence = client.get("/api/runs/run-1/evidence").json()
 
     assert evidence["completion_gaps"] == ["AC-2 ships deferred, unproven by the suite: no test"]
     assert "support_tier" in evidence
-    assert runs._support_tier_of("/nowhere") == ""

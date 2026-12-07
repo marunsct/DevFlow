@@ -60,6 +60,9 @@ def test_a_shipped_dependency_is_reported(project):
 
     assert len(found) == 1
     assert "`express`" in found[0]
+    # A shipped dependency is forbidden whatever it was for, in the brief's own words.
+    assert "rules that out in its own words" in found[0]
+    assert "Whatever it was needed for" in found[0]
 
 
 def test_a_test_only_devdependency_is_not_a_violation(project):
@@ -101,56 +104,6 @@ def test_a_devdependency_the_product_itself_imports_is_still_reported(project):
     assert "rules that out in its own words" in found[0]
 
 
-def test_it_says_the_brief_rules_it_out_in_its_own_words(project):
-    root = project({"name": "t", "dependencies": {"express": "^4"}})
-    (root / "todo" / "index.js").write_text("const express = require('express');\n")
-
-    assert "rules that out in its own words" in what_the_brief_forbids_that_is_there(FORBIDS, root)[0]
-
-
-def test_it_does_not_argue_about_why_it_was_needed(project):
-    """A shipped dependency is forbidden whatever it was for."""
-    root = project({"name": "t", "dependencies": {"express": "^4"}})
-    (root / "todo" / "index.js").write_text("const express = require('express');\n")
-
-    assert "Whatever it was needed for" in what_the_brief_forbids_that_is_there(FORBIDS, root)[0]
-
-
-def test_a_manifest_with_no_dependencies_is_silent(project):
-    root = project({"name": "t", "scripts": {"test": "node --test"}})
-
-    assert what_the_brief_forbids_that_is_there(FORBIDS, root) == []
-
-
-def test_a_brief_that_allows_them_is_silent(project):
-    """`brief_medium.md` names Express and React in its own constraints."""
-    root = project({"name": "t", "dependencies": {"express": "^4"}})
-
-    assert what_the_brief_forbids_that_is_there(ALLOWS, root) == []
-
-
-def test_a_project_with_no_manifest_is_silent(project):
-    assert what_the_brief_forbids_that_is_there(FORBIDS, project(None)) == []
-
-
-def test_an_empty_brief_is_silent(project):
-    root = project({"name": "t", "dependencies": {"express": "^4"}})
-
-    assert what_the_brief_forbids_that_is_there("", root) == []
-
-
-def test_installed_packages_are_not_read_as_the_projects_own(project):
-    """`node_modules/*/package.json` declares the dependencies of a dependency."""
-    root = project({"name": "t"})
-    buried = root / "todo" / "node_modules" / "left-pad"
-    buried.mkdir(parents=True)
-    (buried / "package.json").write_text(
-        json.dumps({"name": "left-pad", "dependencies": {"nope": "1"}}), encoding="utf-8"
-    )
-
-    assert what_the_brief_forbids_that_is_there(FORBIDS, root) == []
-
-
 def test_the_milestone_reviewer_is_given_it(project):
     from app.agents.milestone_reviewer import build_milestone_review_request
 
@@ -165,59 +118,31 @@ def test_the_milestone_reviewer_is_given_it(project):
     assert "Checked deterministically against what was built" in body
 
 
-def test_a_package_imported_but_never_declared_is_still_a_dependency(tmp_path):
-    """One run imported `jsdom` into three test files under an empty
-    `devDependencies`, with a full `node_modules` and a lockfile of thirty-nine
-    packages. Reading declarations alone, the check went dark on it.
-    """
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(json.dumps({"devDependencies": {}}))
-    (project / "app.test.mjs").write_text("import { JSDOM } from 'jsdom';\n")
-    found = what_the_brief_forbids_that_is_there(FORBIDS, tmp_path)
-    assert found and "jsdom" in found[0] and "without declaring it" in found[0]
+def _files(root: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        target = root / "app" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+    return root
 
 
-def test_a_package_the_product_imports_but_never_declares_is_reported(tmp_path):
-    """The undeclared-import check still fires for product code: a package the
-    shipped code needs is a dependency whether it is declared or not.
-    """
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(json.dumps({"dependencies": {}}))
-    (project / "index.js").write_text("const express = require('express');\n")
-    found = what_the_brief_forbids_that_is_there(FORBIDS, tmp_path)
-    assert found and "express" in found[0] and "without declaring it" in found[0]
+@pytest.mark.parametrize("files, package", [
+    # One run imported `jsdom` into three test files under an empty `devDependencies`, with a full `node_modules`
+    # and a lockfile of thirty-nine packages; reading declarations alone, the check went dark on it.
+    ({"package.json": '{"devDependencies": {}}', "app.test.mjs": "import { JSDOM } from 'jsdom';\n"}, "jsdom"),
+    # A package the shipped code needs is a dependency whether it is declared or not.
+    ({"package.json": '{"dependencies": {}}', "index.js": "const express = require('express');\n"}, "express"),
+    # Undeclared is still undeclared for test tooling: `npm ci` will not install it.
+    ({"package.json": '{"devDependencies": {}}', "app.js": "export const x = 1;\n",
+      "app.test.mjs": "import { test } from '@playwright/test';\n"}, "@playwright/test"),
+    # Declared test-only packages are no violation; the undeclared one beside them still is.
+    ({"package.json": '{"devDependencies": {"jsdom": "^1", "vitest": "^1"}}',
+      "app.test.mjs": "import { parseHTML } from 'linkedom';\n"}, "linkedom"),
+], ids=["test-only", "product", "test-runner", "beside-declared-ones"])
+def test_a_package_imported_but_never_declared_is_named(tmp_path, files, package):
+    found = what_the_brief_forbids_that_is_there(FORBIDS, _files(tmp_path, files))
 
-
-def test_a_test_only_package_imported_but_never_declared_is_reported(tmp_path):
-    """Undeclared is still undeclared, even for test tooling: `npm ci` will not
-    install it, so the suite fails on any other machine for a second reason.
-    """
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(json.dumps({"devDependencies": {}}))
-    (project / "app.js").write_text("export const x = 1;\n")
-    (project / "app.test.mjs").write_text("import { test } from '@playwright/test';\n")
-    found = what_the_brief_forbids_that_is_there(FORBIDS, tmp_path)
-    assert found and "@playwright/test" in found[0] and "without declaring it" in found[0]
-
-
-def test_a_declared_package_and_an_undeclared_one_are_both_named(tmp_path):
-    """Run a000000c declared `jsdom` and `vitest` and imported `linkedom` too.
-
-    The two declared ones are test-only, so they are no longer a violation; the
-    undeclared one still is, because `npm ci` will not install it and the suite
-    fails on any other machine.
-    """
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(
-        json.dumps({"devDependencies": {"jsdom": "^1", "vitest": "^1"}})
-    )
-    (project / "app.test.mjs").write_text("import { parseHTML } from 'linkedom';\n")
-    found = what_the_brief_forbids_that_is_there(FORBIDS, tmp_path)
-    assert found and "linkedom" in found[0] and "without declaring it" in found[0]
+    assert found and package in found[0] and "without declaring it" in found[0]
 
 
 def test_a_shipped_package_and_a_test_only_one_are_named_separately(tmp_path):
@@ -240,30 +165,25 @@ def test_a_shipped_package_and_a_test_only_one_are_named_separately(tmp_path):
     assert "vitest" not in found[0]
 
 
-def test_node_builtins_are_not_dependencies(tmp_path):
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(json.dumps({"devDependencies": {}}))
-    (project / "app.test.mjs").write_text(
-        "import { test } from 'node:test';\n"
-        "import assert from 'assert';\n"
-        "import fs from 'fs';\n"
-        "const path = require('path');\n"
-    )
-    assert what_the_brief_forbids_that_is_there(FORBIDS, tmp_path) == []
-
-
-def test_relative_and_url_imports_are_not_packages(tmp_path):
-    project = tmp_path / "app"
-    project.mkdir()
-    (project / "package.json").write_text(json.dumps({"devDependencies": {}}))
-    (project / "app.js").write_text(
-        "import { addTask } from './app.js';\n"
-        "import x from '../lib/x.mjs';\n"
-        "import y from 'https://cdn.example.com/y.js';\n"
-        "import z from '/src/z.js';\n"
-    )
-    assert what_the_brief_forbids_that_is_there(FORBIDS, tmp_path) == []
+@pytest.mark.parametrize("brief, files", [
+    (FORBIDS, {"package.json": '{"name": "t", "scripts": {"test": "node --test"}}'}),
+    # `brief_medium.md` names Express and React in its own constraints.
+    (ALLOWS, {"package.json": '{"name": "t", "dependencies": {"express": "^4"}}'}),
+    (FORBIDS, {"index.html": "<html></html>\n"}),
+    ("", {"package.json": '{"name": "t", "dependencies": {"express": "^4"}}'}),
+    # `node_modules/*/package.json` declares the dependencies of a dependency.
+    (FORBIDS, {"package.json": '{"name": "t"}',
+               "node_modules/left-pad/package.json": '{"name": "left-pad", "dependencies": {"nope": "1"}}'}),
+    (FORBIDS, {"package.json": '{"devDependencies": {}}',
+               "app.test.mjs": "import { test } from 'node:test';\nimport assert from 'assert';\n"
+                               "import fs from 'fs';\nconst path = require('path');\n"}),
+    (FORBIDS, {"package.json": '{"devDependencies": {}}',
+               "app.js": "import { addTask } from './app.js';\nimport x from '../lib/x.mjs';\n"
+                         "import y from 'https://cdn.example.com/y.js';\nimport z from '/src/z.js';\n"}),
+], ids=["no-dependencies", "brief-allows-them", "no-manifest", "empty-brief", "installed-packages",
+        "node-builtins", "relative-and-url-imports"])
+def test_nothing_to_report_is_silent(tmp_path, brief, files):
+    assert what_the_brief_forbids_that_is_there(brief, _files(tmp_path, files)) == []
 
 
 def test_a_test_framework_config_file_is_test_tooling_not_product_code(tmp_path):

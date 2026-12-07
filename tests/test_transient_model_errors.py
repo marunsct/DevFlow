@@ -48,20 +48,15 @@ def test_a_generation_fault_is_transient(message):
     "message",
     [
         "This model's maximum context length is 131072 tokens",
+        # Overflow compacts, a transient fault retries: they need different responses.
+        "prompt is too long: 200000 tokens > 131072 maximum",
         "Incorrect API key provided",
         "model not found",
     ],
 )
-def test_a_refusal_is_not_transient(message):
+def test_a_refusal_is_not_retried(message):
     """Re-sending an oversized or unauthorised request changes nothing."""
-    assert not _is_transient_model_error(RuntimeError(message))
-
-
-def test_context_overflow_is_never_classified_as_transient():
-    """They need different responses: overflow compacts, transient retries."""
-    assert not _is_transient_model_error(
-        RuntimeError("prompt is too long: 200000 tokens > 131072 maximum")
-    )
+    assert _transient_retry_update({}, "product_manager", RuntimeError(message)) is None
 
 
 def test_a_transient_error_routes_back_to_the_stage():
@@ -89,10 +84,6 @@ def test_the_budget_is_bounded():
     spent = {"structured_retries": {"product_manager:transient": _max_structured_retries()}}
 
     assert _transient_retry_update(spent, "product_manager", RuntimeError(MALFORMED)) is None
-
-
-def test_a_non_transient_error_is_not_retried():
-    assert _transient_retry_update({}, "product_manager", RuntimeError("bad api key")) is None
 
 
 @pytest.mark.parametrize("on", ["the first call", "a resume"])

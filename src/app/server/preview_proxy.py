@@ -75,7 +75,7 @@ async def serve(run_id: str, token: str, path: str, request: Request) -> Respons
                                trust_env=False)
     try:
         outgoing = client.build_request(request.method, target, content=body or None,
-                                        headers=preview.forwarded_request_headers(request.headers, run_id))
+                                        headers=preview.forwarded_request_headers(request.headers, run_id, int(state["port"])))
         upstream = await asyncio.wait_for(client.send(outgoing, stream=True), preview.REQUEST_TIMEOUT)
     except (httpx.HTTPError, asyncio.TimeoutError) as error:
         await client.aclose()

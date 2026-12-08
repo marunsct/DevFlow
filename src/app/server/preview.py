@@ -609,13 +609,24 @@ def upstream_url(host: str, port: int, path: str, query: str) -> Any:
     return httpx.URL(scheme="http", host=host, port=int(port), path=clean, **extra)
 
 
-def forwarded_request_headers(headers: Any, run_id: str = "") -> dict[str, str]:
+def the_host_a_product_expects(port: int) -> str:
+    """The `Host` a product is asked under: the one it has at home. A development server (Vite, webpack, Angular)
+    answers only `localhost`, a loopback address or a name it was configured with, so the preview container's own name
+    got "Blocked request. This host is not allowed" for a page that served fine on the builder's machine (LF.2098)."""
+    return f"localhost:{int(port)}"
+
+
+def forwarded_request_headers(headers: Any, run_id: str = "", port: int | None = None) -> dict[str, str]:
     """The browser's headers the product is given; on the run's own preview origin, its cookies too (plan UX.9): that
-    origin holds no cookie but the product's own. Never on the app's host."""
+    origin holds no cookie but the product's own. Never on the app's host. With the product's `port`, it is asked
+    under `the_host_a_product_expects`."""
     kept = set(FORWARDED_REQUEST_HEADERS)
     if run_id and origin_for(run_id):
         kept.add("cookie")
-    return {key: value for key, value in headers.items() if key.lower() in kept}
+    given = {key: value for key, value in headers.items() if key.lower() in kept}
+    if port:
+        given["host"] = the_host_a_product_expects(port)
+    return given
 
 
 def cookie_path(run_id: str) -> str:

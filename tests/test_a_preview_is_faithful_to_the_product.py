@@ -438,3 +438,22 @@ def _no_preview_left_from_another_test():
     client = get_redis_client()
     for key in client.scan_iter(match="devflow:preview:*"):
         client.delete(key)
+
+
+# --- LF.2098: the product is asked under the host it has at home ----------------------------------------------------
+
+
+def test_the_product_is_asked_under_localhost_and_not_the_container_s_name(tmp_path, preview_on, signs_in):
+    """A development server answers only `localhost`, loopback and configured names: measured on a real preview, a
+    Vite page answered "Blocked request. This host (devflow-preview-...) is not allowed"."""
+    run_id = _a_run()
+    client = _client(_workspace(tmp_path), run_id)
+    link = _a_ready_preview(client, run_id, signs_in)["url"]
+
+    assert client.get(link + "me").status_code == 200
+    assert _SignsIn.seen[-1]["headers"]["host"] == f"localhost:{signs_in}"
+
+
+def test_the_host_a_product_expects_is_added_only_when_the_product_s_port_is_known():
+    assert preview.forwarded_request_headers({"host": "app.example.com", "accept": "text/html"}) == {"accept": "text/html"}
+    assert preview.forwarded_request_headers({"host": "app.example.com"}, "", 5173) == {"host": "localhost:5173"}

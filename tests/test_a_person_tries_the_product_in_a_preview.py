@@ -285,7 +285,7 @@ def test_every_path_goes_to_the_preview_s_own_host_and_port(tmp_path, preview_on
 
     assert answered.status_code == 200
     assert len(_Product.seen) == before + 1
-    assert {k.lower(): v for k, v in _Product.seen[-1]["headers"].items()}["host"] == f"127.0.0.1:{product}"
+    assert {k.lower(): v for k, v in _Product.seen[-1]["headers"].items()}["host"] == f"localhost:{product}"
 
 
 def test_with_a_separate_origin_the_product_is_served_only_there(tmp_path, preview_on, audited, product, monkeypatch):

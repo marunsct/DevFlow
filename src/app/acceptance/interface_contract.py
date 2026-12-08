@@ -1750,7 +1750,8 @@ def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: An
                 sample.write_text(SAMPLE_TEXT, encoding="utf-8")
             except OSError:  # a line reading it then exits otherwise, and is unchecked
                 logger.debug("Could not write the contract's sample file", exc_info=True)
-        _run_each_command(checks, project, runner, failed, unchecked, _the_product_s_program(root), brief=brief)
+        _run_each_command(checks, project, runner, failed, unchecked, _the_product_s_program(root), brief=brief,
+                          root=root)
     finally:
         sample.unlink(missing_ok=True)
         if checks:
@@ -1942,9 +1943,45 @@ def _a_crash(output: str) -> bool:
     return bool(_A_CRASH.search(text)) or sum(1 for line in text.splitlines() if is_a_frame(line)) >= 2
 
 
+#: A word that names a file by its extension: `sample.txt`, `data.csv`, never a flag, a number or a bare word.
+_A_FILE_NAME = re.compile(r"^[\w][\w.-]*\.[A-Za-z][A-Za-z0-9]{0,4}$")
+
+
+def _a_file_only_the_tests_make(argv: list[str], root: Path | None, project: str) -> str:
+    """The first argument of a command line that names a file the product does not carry; "" when none does.
+
+    A contract line such as `<program> sample.txt -> exit 0` names a fixture the locked tests create under a temporary
+    folder and never commit, so run at release the product rightly answers that the file is missing. Measured on one
+    release: ten such lines were reported as a broken contract on a product that passed every hidden test and every
+    edge (LF.2097).
+    """
+    if root is None:
+        return ""
+    folder = root / project if project else root
+    for word in argv[1:]:
+        if word.startswith("-") or "/" in word and word.startswith(("http:", "https:")) or not _A_FILE_NAME.match(word):
+            continue
+        try:
+            if not (folder / word).exists() and not (root / word).exists():
+                return word
+        except OSError:
+            continue
+    return ""
+
+
+def _answered_that_the_file_is_missing(code: int, name: str, codes: Any, outcome: dict[str, Any]) -> bool:
+    """Whether the product refused a file it was not given: it exited with a code the brief sets for a failure, or its
+    output names the file. Any other answer to a missing file is the product's own fault and stays a failure."""
+    said = f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}"
+    try:
+        return code in set(codes or ()) or name in said
+    except TypeError:
+        return name in said
+
+
 def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str],
                       program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset()), *,
-                      brief: str | None = None) -> None:
+                      brief: str | None = None, root: Path | None = None) -> None:
     """Each command line run as itself, its failures and the lines left unchecked added to `failed` and `unchecked`.
 
     A failure line (a non-zero exit) holds its exact code only where `brief` sets that code; otherwise any non-zero
@@ -2002,7 +2039,11 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             else:
                 unchecked.append(f"{check.line} ({with_a_sample} with a crash's traceback)")
         elif not kept:
-            if decided:
+            if decided and (absent := _a_file_only_the_tests_make(argv, root, project)) \
+                    and _answered_that_the_file_is_missing(code, absent, codes, outcome):
+                unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
+                                 f"it exited {code})")
+            elif decided:
                 failed.append(f"{charged}{check.line} - it exited {code}"
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))
             else:

@@ -439,7 +439,10 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
                     continue
                 at += length
                 if isinstance(value, dict) and value:
-                    said = _what_the_example_is(lead)
+                    # An object that is an element of a list example (`Example: [{"id": 1, ...}]`) is a record as a
+                    # read answers with it, whatever else the entry says of "body": its server-given fields are never
+                    # a request's.
+                    said = "response" if lead.rstrip().endswith("[") else _what_the_example_is(lead)
                     kept = (answers if said == "response" else about_a_request if said == "request"
                             or re.search(r"request|body|input|create", text, re.I) else others)
                     if value not in kept:

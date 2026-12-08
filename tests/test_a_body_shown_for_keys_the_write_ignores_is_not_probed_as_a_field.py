@@ -38,3 +38,29 @@ def test_a_body_with_no_word_of_extras_keeps_all_its_keys():
 
     assert ic.example_bodies(spec)
     assert all(set(body) == {"title", "tag"} for body in ic.example_bodies(spec))
+
+
+def test_a_record_shaped_body_is_not_a_request_whose_fields_the_probe_varies():
+    """Measured on one run: `NoteListResponse - the body of GET /notes: [{"id": 1, ...}]` held "body", its record was
+    taken as a request body, and the probe sent `id` as the text "not-a-number" to a write that never accepts one."""
+    from app.acceptance import edge_probe as ep
+
+    lines = ic.parse(["AC-1 POST /notes -> 201", "AC-2 GET /notes -> 200"])[0]
+    bodies = [{"title": "a", "body": "b"}, {"id": 1, "title": "a", "body": ""}]
+
+    asked = [case["id"] for case in ep.edge_cases(lines, bodies)]
+
+    assert any("with `title`" in name for name in asked)
+    assert not any("with `id`" in name for name in asked)
+
+
+def test_a_record_that_is_a_list_s_element_is_an_answer_so_it_comes_after_every_request_body():
+    spec = SimpleNamespace(
+        data_contracts=[
+            'NoteListResponse - the body of `GET /notes`: a JSON array. Example: `[{"id": 1, "title": "a", "body": ""}]`.',
+            'CreateNote (POST /notes request): {"title": "a", "body": "b"}',
+        ],
+        api_and_event_contracts=[],
+    )
+
+    assert ic.example_bodies(spec)[0] == {"title": "a", "body": "b"}

@@ -194,7 +194,9 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
             cases.append(_a_case(len(cases) + 1, check, "with its example body", send=examples[0], has_body=True,
                                  round_trip=texts, **back))
         fields: dict[str, dict[str, Any]] = {}
-        for example in examples:
+        # A body carrying an `id` is a record as the store keeps and answers it: its fields are no request's to vary
+        # (an `id` is given by the store), so while any body without one is known, only those bodies' fields are asked.
+        for example in [e for e in examples if "id" not in e] or examples:
             for name in example:
                 fields.setdefault(name, example)
         for name, example in fields.items():

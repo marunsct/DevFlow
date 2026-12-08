@@ -377,6 +377,17 @@ NOT_THIS_WRITE_S_BODY = "the write refused the example body as it is, so it does
 MADE_NO_RECORD = "the contract's write line made no record to probe with"
 
 
+#: A line that gives a body to say what happens to keys the write does not name.
+_ABOUT_EXTRA_KEYS = re.compile(r"\b(?:extra|unknown|unexpected|unrecogni[sz]ed|additional|surplus|undeclared)\s+"
+                               r"(?:\w+\s+){0,2}(?:keys?|fields?|propert(?:y|ies)|attributes?|parameters?)\b", re.I)
+
+
+def _is_about_extra_keys(text: str, start: int, end: int) -> bool:
+    """Whether the line holding the example at `text[start:end]` is about keys the write does not name."""
+    line = text[text.rfind("\n", 0, start) + 1:(text.find("\n", end) if text.find("\n", end) >= 0 else len(text))]
+    return bool(_ABOUT_EXTRA_KEYS.search(line))
+
+
 def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any]]:
     """The literal JSON examples the specification's request and data shapes give, those about a request first, then
     the request bodies the product's criteria (`criteria`, their texts) write after a write; [] if none.
@@ -392,6 +403,7 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
     # request bodies stood in the test cases, and the emptied-field probe found no title to empty; the product
     # accepted an update that emptied it and a hidden test failed.
     sent: list[dict[str, Any]] = []
+    extras: list[dict[str, Any]] = []
     texts = [str(entry) for field in ("api_and_event_contracts", "data_contracts", "test_cases", "function_contracts",
                                       "acceptance_criteria")
              for entry in getattr(specification, field, None) or ()]
@@ -402,7 +414,7 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
             except ValueError:
                 value = _the_fields_written(text[match.end():])
             if isinstance(value, dict) and value and value not in sent:
-                sent.append(value)
+                (extras if _is_about_extra_keys(text, match.start(), match.end()) else sent).append(value)
     about_a_request: list[dict[str, Any]] = list(sent)
     others: list[dict[str, Any]] = []
     answers: list[dict[str, Any]] = []
@@ -421,6 +433,10 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
                         continue
                     value, length = _filled(typed[0], texts), typed[1]
                 lead = text[text.rfind("\n", 0, at) + 1:at]
+                if isinstance(value, dict) and value and _is_about_extra_keys(text, at, at + length):
+                    extras.append(value)
+                    at += length
+                    continue
                 at += length
                 if isinstance(value, dict) and value:
                     said = _what_the_example_is(lead)
@@ -434,6 +450,13 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
     # {"error": "Invalid JSON"} when request body is not valid JSON" made four error bodies the probes' only examples,
     # and every field the write takes went unasked.
     written = len(sent)
+    # A body a line gives to show that unknown keys are ignored carries a key that is no field of the write: probing it
+    # as a field (a text sent as its number) asks for a refusal the specification says is never made. Only the keys the
+    # other bodies name are kept.
+    known = {k for body in [*about_a_request, *others] for k in body}
+    for body in extras:
+        if (reduced := {k: v for k, v in body.items() if k in known}) and reduced not in [*about_a_request, *others]:
+            others.append(reduced)
     found = about_a_request[written:]
     found = [b for b in found if "id" not in b] + [b for b in found if "id" in b]
     return _within_the_cap([*_covering([*about_a_request[:written], *found]), *others, *answers])

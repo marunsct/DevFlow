@@ -15,12 +15,14 @@ The values sections repeat are compared mechanically (`disagreements`):
 - each line against the harness's rule on required values: one that accepts a required value of only whitespace
   (`harness_rule_disagreements`, also the only check a revision gets). The pattern is only the first filter: one
   call reads the statements for that rule too (`specification_meaning.accepting_blank_values`), draft and revision.
+  A line both rewrites leave breaking it is followed by the rule, mechanically (LF.2096).
 
 Statements that contradict each other in different words, which no comparison of values finds, are named by one
 call first (`specification_meaning`, a draft long enough that its reviewer would not read it whole).
 
 Only when some disagree, one call is shown just those lines and rewrites the ones that must change
-(`settled`); every other line is kept as it was, and a call that fails leaves the draft as it was. Always on: it
+(`settled`); every other line is kept as it was, and a call that fails leaves the draft as it was but for the lines
+breaking the harness's rule, which are followed by it (LF.2096). Always on: it
 is a quality fix, and costs no call on a draft with nothing to settle.
 """
 from __future__ import annotations
@@ -450,11 +452,15 @@ _ACCEPTS = re.compile(
     r"|\bpersist(?:s|ed)?\b|\bkept\b|\bkeeps?\b|\bverbatim\b|\bas[- ]is\b|\bunchanged\b"
     r"|\bas (?:given|sent|provided|submitted|received|written)\b|\bnot (?:trimmed|stripped)\b"
     r"|\b(?:no|without) (?:trimming|stripping)\b|\buntrimmed\b|\b(?:is|are) valid\b|\bsucceed(?:s|ed)?\b", re.I)
+#: Not refusals, though their words are (LF.2096, measured lines the check missed): "never" said of trimming ("never
+#: call .trim()", "never trimmed") keeps the value as given; "validation" in a file's name
+#: ("acceptance/validation.spec.js") refuses nothing.
 _REFUSES = re.compile(
     r"refus\w*|reject\w*|\bden(?:y|ies|ied)\b|invalid|disallow\w*|forbid\w*"
     r"|\bnot\s+(?:be\s+|been\s+|get\s+)?(?:accept|allow|permit|stor|sav|creat|kept|keep|persist|valid)\w*"
-    r"|\bnever\b|\bnothing\b(?!\s+but)|\bno\s+\w+\s+(?:is|are)\s+(?:stored|saved|created|written|persisted)"
-    r"|\bcannot\b|\bcan't\b|\bmust\b|\berror\w*\b|\bfail\w*\b|\bvalidat\w*|\bbad request\b"
+    r"|\bnever\b(?!\s+(?:[A-Za-z]+\s+)?\.?trim)|\bnothing\b(?!\s+but)"
+    r"|\bno\s+\w+\s+(?:is|are)\s+(?:stored|saved|created|written|persisted)"
+    r"|\bcannot\b|\bcan't\b|\bmust\b|\berror\w*\b|\bfail\w*\b|(?<!/)\bvalidat\w*\b(?!\.[A-Za-z])|\bbad request\b"
     r"|\bunprocessable\b|\btreated as (?:missing|absent)\b|(?<![\w.])4\d\d(?![\w])", re.I)
 _OPTIONAL = (r"(?:optional|may be (?:empty|blank|omitted|absent|left (?:empty|blank|out))"
              r"|can be (?:empty|blank|omitted)|not required|need not be given|allowed to be (?:empty|blank)"
@@ -468,11 +474,13 @@ _STATEMENT_END = re.compile(r"(?<=[A-Za-z0-9)\]'\"`.])[.!?]+\s+|;\s*|\n")
 #: refusal of empty body" - so an item about an optional field is judged alone.
 _LISTED_NEGATION = re.compile(r",\s*(?=(?:and\s+|or\s+)?(?:no|nor|not|without)\b)", re.I)
 #: A refusal said not to happen: "no refusal of", "no whitespace rejection", "does not refuse", "is not rejected",
-#: "without refusing", "declines to refuse", "no whitespace validation". Not a refusal, and it accepts the value.
-#: The words between may not be a verb's participle ("not stored and rejected" is two statements in one).
+#: "without refusing", "declines to refuse", "no whitespace validation", "nothing else is refused". Not a refusal,
+#: and it accepts the value. The words between may not be a verb's participle ("not stored and rejected" is two
+#: statements in one).
 _NEGATED_REFUSAL = re.compile(
     r"\b(?:no|not|never|without|nor)\s+(?:(?!(?:and|or|but|is|are)\b)[A-Za-z-]+(?<!ed)\s+){0,2}?"
-    r"(?:refus|reject|validat)\w*|\bdeclin\w*\s+to\s+(?:refuse|reject|validate)\b", re.I)
+    r"(?:refus|reject|validat)\w*|\bdeclin\w*\s+to\s+(?:refuse|reject|validate)\b"
+    r"|\bnothing\s+(?:else\s+)?(?:is|are)\s+(?:refus|reject)\w*", re.I)
 #: A negated refusal that names no field: "no whitespace rejection"; its field is the line's subject.
 _NEGATED_BLANK_REFUSAL = re.compile(
     r"\b(?:no|without)\s+(?:whitespace|white[- ]space|blank|space)(?:[- ]only)?\s+(?:refus|reject|validat|check)\w*",
@@ -765,7 +773,9 @@ def settled(
     values are settled. Lines breaking that rule are those the pattern finds and those one reading call names
     (`specification_meaning.accepting_blank_values`, made only when some statement speaks of whitespace). A rewrite
     that still breaks that rule is not taken. Lines still breaking it after the call are asked for once more, alone;
-    what the pattern still finds then is logged and left for the review. Never raises.
+    a line the reading call named or the pattern still finds after that - or after a call that failed - keeps its
+    words and is followed by the rule for its field (`rule_stated_for`), so none reaches the build as it was (LF.2096).
+    Never raises.
     """
     if only_the_harness_rule:
         found = _capped(harness_rule_disagreements(specification))
@@ -798,26 +808,37 @@ def settled(
     logger.info("%s: %d disagreement(s) between sections: %s", SAID, len(found),
                 "; ".join(f"{entry.kind} {entry.subject}" for entry in found))
     rewrites = _asked(model, settle_request(found, context))
-    if rewrites is None:
-        return specification  # the draft goes to its review as it was
     every_line = [*(line for lines in _sections(specification).values() for line in lines),
                   *(line for _, line in _record_lines(specification))]
     optional, refused = optional_fields(every_line), fields_refused_when_blank(every_line)
-    settled_so_far, changed = _applied(specification, rewrites, found, optional, refused)
-    # A line still breaking the harness's rule is asked for once more, alone (measured: a reply rewrote some of the
-    # lines it was shown and left the rest, and the locked criteria were written from those). Never a third time.
-    left = [*_still_there(read_for_the_rule, settled_so_far), *_capped(harness_rule_disagreements(settled_so_far))]
-    if left:
-        logger.info("%s: %d line(s) still accept a required value of only whitespace, asked once more", SAID,
-                    sum(len(entry.lines) for entry in left))
-        again = _asked(model, settle_request(left, context, again=True))
-        if again:
-            settled_so_far, more = _applied(settled_so_far, again, left, optional, refused)
-            changed += more
-        left = harness_rule_disagreements(settled_so_far)
+    settled_so_far, changed = specification, 0
+    if rewrites is not None:
+        settled_so_far, changed = _applied(specification, rewrites, found, optional, refused)
+        # A line still breaking the harness's rule is asked for once more, alone (measured: a reply rewrote some of
+        # the lines it was shown and left the rest, and the locked criteria were written from those). Never a third
+        # time.
+        left = [*_still_there(read_for_the_rule, settled_so_far),
+                *_capped(harness_rule_disagreements(settled_so_far))]
         if left:
-            logger.info("%s: %d line(s) still accept a required value of only whitespace, left for the review: %s",
-                        SAID, sum(len(entry.lines) for entry in left), "; ".join(entry.subject for entry in left))
+            logger.info("%s: %d line(s) still accept a required value of only whitespace, asked once more", SAID,
+                        sum(len(entry.lines) for entry in left))
+            again = _asked(model, settle_request(left, context, again=True))
+            if again:
+                settled_so_far, more = _applied(settled_so_far, again, left, optional, refused)
+                changed += more
+    # The last resort (LF.2096): a line the rewrites left breaking the harness's rule - one the reading call named or
+    # the pattern still finds, in any section, those the revision did not touch included - never reaches the build
+    # as it was. Measured: a decision record whose whole point was accepting the value, a step of the build order and
+    # a test row kept saying so through three settles, the build followed them, and the hidden edge was lost.
+    left = [*_still_there(read_for_the_rule, settled_so_far), *harness_rule_disagreements(settled_so_far)]
+    if left:
+        settled_so_far, stated = _with_the_rule_stated(settled_so_far, left)
+        changed += stated
+        if stated:
+            logger.info("%s: %d line(s) the rewrites left accepting a required value of only whitespace were given "
+                        "the harness's rule: %s", SAID, stated, "; ".join(entry.subject for entry in left))
+    if rewrites is None and not changed:
+        return specification  # the draft goes to its review as it was
     if not changed:
         logger.info("%s: the call rewrote no line that disagreed", SAID)
         return specification
@@ -837,6 +858,60 @@ def _still_there(found: list[Disagreement], specification: Any) -> list[Disagree
         if lines:
             left.append(Disagreement(entry.kind, entry.subject, entry.why, lines))
     return left
+
+
+def rule_stated_for(field_name: str) -> str:
+    """The statement the last resort puts after a line still breaking the harness's rule, for `field_name` ("" when
+    the line names none). The check reads it as a refusal, so the line is not found again."""
+    subject = field_name or "required value"
+    return (f"Harness rule, overriding whatever this line says otherwise: a whitespace-only {subject} (empty once "
+            f"trimmed) is refused exactly as a missing {subject} is, with the same status and message, and nothing "
+            "is stored or changed.")
+
+
+def _the_field_of(line: str, counted: dict[str, int], text: str) -> str:
+    """The field a line accepts a value of only whitespace for: of the fields it names so, the one the specification's
+    lines name so most often (`counted`), then the one its `text` mentions most ("over" of "whitespace-only or
+    over-long titles" is no field); else the most often named one the line mentions; "" when none."""
+    def weight(name: str) -> tuple[int, int]:
+        return counted.get(name, 0), len(re.findall(rf"\b{re.escape(name)}s?\b", text, re.I))
+
+    named = [_a_field(match.group(1)) for match in _RULE_SUBJECT.finditer(line)]
+    named = [name for name in dict.fromkeys([*named, *_blank_fields(line), *_untrimmed_fields(line)]) if name]
+    if named:
+        return max(named, key=weight)
+    mentioned = [name for name in counted if re.search(rf"\b{re.escape(name)}s?\b", line, re.I)]
+    return max(mentioned, key=weight) if mentioned else ""
+
+
+def _with_the_rule_stated(specification: Any, left: list[Disagreement]) -> tuple[Any, int]:
+    """`specification` with each line of `left` followed by the harness's rule for its field, and how many lines
+    were. The rest of the line is kept: a step of the build order or a test row says more than the one value, and a
+    decision record's other choices stand. Never raises."""
+    try:
+        every_line = [*(line for lines in _sections(specification).values() for line in lines),
+                      *(line for _, line in _record_lines(specification))]
+        counted: dict[str, int] = {}
+        for line in every_line:
+            for statement in _statements(line):
+                for name in [*_blank_fields(statement), *_untrimmed_fields(statement)]:
+                    counted[name] = counted.get(name, 0) + 1
+        text = "\n".join(every_line)
+        data = specification.model_dump()
+        changed = 0
+        for section, line in dict.fromkeys(line for entry in left for line in entry.lines):
+            whole = _normal(line)
+            stated = rule_stated_for(_the_field_of(whole, counted, text))
+            if stated in whole:
+                continue
+            data[section], count = _with_the_line_rewritten(data.get(section), whole, f"{whole} {stated}")
+            changed += count
+        if not changed:
+            return specification, 0
+        return type(specification).model_validate(data), changed
+    except Exception as error:  # noqa: BLE001 - the specification as it was
+        logger.info("%s: the harness's rule could not be stated on the lines left: %s", SAID, str(error)[:200])
+        return specification, 0
 
 
 def _capped(found: list[Disagreement]) -> list[Disagreement]:
@@ -941,4 +1016,4 @@ def _with_the_line_rewritten(value: Any, old: str, new: str) -> tuple[Any, int]:
 
 
 __all__ = ["HARNESS_RULE", "Disagreement", "SAID", "accepts_a_blank_required_value", "disagreements",
-           "harness_rule_disagreements", "optional_fields", "settle_request", "settled"]
+           "harness_rule_disagreements", "optional_fields", "rule_stated_for", "settle_request", "settled"]

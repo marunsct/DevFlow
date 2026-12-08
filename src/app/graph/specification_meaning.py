@@ -184,6 +184,28 @@ def blank_audit_statements(specification: Any) -> list[tuple[str, str]]:
     return [every[index] for index in sorted(chosen)]
 
 
+def blank_audit_batches(specification: Any) -> list[list[tuple[str, str]]]:
+    """Every statement speaking of whitespace, read: the statements `blank_audit_statements` chooses, then each one
+    speaking of whitespace that the budget left out, in further lists within `AUDIT_MOST_CHARACTERS` each.
+
+    Measured (LF.2096): on a long final specification the budget was spent on the lines already refusing the value,
+    and the decision record whose decision and rationale accepted it, read last, was never shown."""
+    first = blank_audit_statements(specification)
+    shown = set(first)
+    batches, batch, total = [first], [], 0
+    for section, line in _every_statement(specification):
+        if (section, line) in shown or not _BLANK_WORDS.search(line):
+            continue
+        shown.add((section, line))
+        cost = min(len(line), AUDIT_STATEMENT_LIMIT) + len(section) + 8
+        if batch and total + cost > AUDIT_MOST_CHARACTERS:
+            batches.append(batch)
+            batch, total = [], 0
+        batch.append((section, line))
+        total += cost
+    return [part for part in (*batches, batch) if part]
+
+
 def blank_audit_request(numbered: list[tuple[str, str]]) -> str:
     """What the one call is asked: the statements numbered, the rule, and how to answer."""
     from app.graph.specification_consistency import HARNESS_RULE
@@ -234,38 +256,44 @@ def accepting_blank_values(specification: Any, model: Any, known: Any = ()) -> l
     try:
         if model is None or not speaks_of_blank_values(specification):
             return []
-        numbered = blank_audit_statements(specification)
         from langchain_core.messages import HumanMessage, SystemMessage
 
         from app.agents.thinking import without_reasoning
         from app.observability.direct_calls import config_for_this_run
 
-        reply = without_reasoning(model).invoke([
-            SystemMessage(content="You check a software technical specification against one rule on required "
-                                  "values."),
-            HumanMessage(content=blank_audit_request(numbered)),
-        ], **config_for_this_run("principal_architect"))
         held = {(section, " ".join(line.split())) for entry in known or () for section, line in entry.lines}
         optional = optional_fields(line for _, line in _every_statement(specification))
         lines = []
-        for number in _numbers(reply):
-            if not 0 < number <= len(numbered):
-                continue
-            section, line = numbered[number - 1]
-            fields = _blank_fields(line)
-            if (section, " ".join(line.split())) in held or (fields and all(name in optional for name in fields)):
-                continue
-            lines.append((section, line))
+        read = 0
+        # Every statement speaking of whitespace is read, in as many calls as it takes (LF.2096).
+        for numbered in blank_audit_batches(specification):
+            read += len(numbered)
+            reply = without_reasoning(model).invoke([
+                SystemMessage(content="You check a software technical specification against one rule on required "
+                                      "values."),
+                HumanMessage(content=blank_audit_request(numbered)),
+            ], **config_for_this_run("principal_architect"))
+            for number in _numbers(reply):
+                if not 0 < number <= len(numbered):
+                    continue
+                section, line = numbered[number - 1]
+                fields = _blank_fields(line)
+                if (section, " ".join(line.split())) in held or (fields and all(name in optional for name in fields)):
+                    continue
+                lines.append((section, line))
         logger.info("Specification consistency pass: %d statement(s) of %d read accept a required value of only "
-                    "whitespace", len(lines), len(numbered))
-        if not lines:
-            return []
+                    "whitespace", len(lines), read)
+        lines = list(dict.fromkeys(lines))
+        # Every line named is shown to the settle call: in parts of `MOST_HARNESS_RULE_LINES`, none cut off (LF.2096:
+        # 21 were named and the 16 first shown, and the five left out - the build order's steps, a test row, a
+        # decision record's lines - were never asked for again).
         return [Disagreement(
             "harness rule", "a required value",
             f"the harness's rule is that {HARNESS_RULE}; each line below accepts a required value of only whitespace "
             "(or keeps it as given, refuses it only when absent or of length zero, or has a test assert it is "
             "stored) - rewrite it so that value is refused, exactly as a missing or empty one is, and nothing is "
-            "stored", list(dict.fromkeys(lines))[:MOST_HARNESS_RULE_LINES])]
+            "stored", lines[start:start + MOST_HARNESS_RULE_LINES])
+            for start in range(0, len(lines), MOST_HARNESS_RULE_LINES)]
     except Exception as error:  # noqa: BLE001 - nothing found is the draft as it was
         logger.info("Specification consistency pass: the statements could not be read for the rule on required "
                     "values: %s", str(error)[:200])
@@ -273,5 +301,5 @@ def accepting_blank_values(specification: Any, model: Any, known: Any = ()) -> l
 
 
 __all__ = ["AUDIT_MOST_CHARACTERS", "AUDIT_WHOLE_CHARACTERS", "FEWEST_CHARACTERS", "MOST_CHARACTERS",
-           "accepting_blank_values", "blank_audit_request", "blank_audit_statements", "contradictions",
-           "find_request", "speaks_of_blank_values", "statements"]
+           "accepting_blank_values", "blank_audit_batches", "blank_audit_request", "blank_audit_statements",
+           "contradictions", "find_request", "speaks_of_blank_values", "statements"]

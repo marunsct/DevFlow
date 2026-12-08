@@ -197,7 +197,10 @@ def test_a_rewrite_that_still_accepts_the_value_is_not_taken(tmp_path):
 
     specification = _architect(tmp_path, settler, a_specification(acceptance_criteria=[CRITERION]))
 
-    assert specification.acceptance_criteria == [CRITERION]
+    # Not taken: the line keeps its words, and is followed by the rule as the last resort (LF.2096).
+    from app.graph.specification_consistency import rule_stated_for
+
+    assert specification.acceptance_criteria == [f"{CRITERION} {rule_stated_for('title')}"]
 
 
 def test_the_settling_request_keeps_an_advice_decision_s_id_and_decision():
@@ -306,8 +309,13 @@ def test_lines_still_left_after_the_second_call_are_not_asked_for_a_third_time(t
 
     specification = _architect(tmp_path, model, _a_draft_with_five_lines_that_accept())
 
+    from app.graph.specification_consistency import rule_stated_for
+
     assert len(_settling(model)) == 2
-    assert specification.test_cases == [UNIT_ROW, ACCEPTANCE_ROW]
+    # Left as written by both calls: each keeps its words and is followed by the rule (LF.2096).
+    assert specification.test_cases == [f"{UNIT_ROW} {rule_stated_for('title')}",
+                                        f"{ACCEPTANCE_ROW} {rule_stated_for('title')}"]
+    assert _harness_rule_lines(specification) == []
 
 
 def test_a_reply_with_bare_double_quotes_and_section_names_before_its_lines_is_still_taken(tmp_path):

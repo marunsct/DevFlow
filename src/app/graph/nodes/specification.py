@@ -192,12 +192,13 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
         )
     elif not _hand_back(update, "technical_specification"):
         # A revision is held to the harness's rule on required values too: a line accepting one of only whitespace
-        # is settled to a refusal, at no call when there is none (LF.2092).
+        # is settled to a refusal, at no call when there is none (LF.2092). Read whole: the sections a revision left
+        # empty are the previous specification's below, so they are put back first and held to the rule too (LF.2096).
         from app.graph.specification_consistency import settled
 
         update["technical_specification"] = settled(
-            update["technical_specification"], lambda: _a_model_to_revise_with(ctx.judgement_model), parts_context(),
-            only_the_harness_rule=True,
+            _with_the_sections_it_dropped(update["technical_specification"], previous_specification),
+            lambda: _a_model_to_revise_with(ctx.judgement_model), parts_context(), only_the_harness_rule=True,
         )
     if not _hand_back(update, "technical_specification"):
         # An item beyond the brief adopted with no line of the brief quoted is declined (ADVICE_SIZED_TO_THE_BRIEF).

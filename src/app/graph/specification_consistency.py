@@ -39,6 +39,13 @@ SAID = "Specification consistency pass"
 MOST_DISAGREEMENTS = 20
 MOST_LINES = 6
 LINE_LIMIT = 700
+#: Lines breaking the harness's rule are each rewritten, not chosen between: more of them are shown, and whole. A
+#: first draft once held eight such lines; six were shown, and a component line cut at 700 characters could not
+#: be matched when it came back rewritten.
+MOST_HARNESS_RULE_LINES = 16
+HARNESS_RULE_LINE_LIMIT = 4_000
+#: The fewest characters of a line's start a reply may quote for "old" and still name the line, when only one starts so.
+SHORTEST_QUOTED_START = 60
 
 #: The sections that give a route its status codes.
 _ROUTE_AUTHORITY = ("api_and_event_contracts", "interface_contract")
@@ -668,17 +675,29 @@ def disagreements(
         logger.warning("%s: the sections could not be compared", SAID, exc_info=True)
         return []
     for entry in found:
-        entry.lines = list(dict.fromkeys(entry.lines))[:MOST_LINES]
+        most = MOST_HARNESS_RULE_LINES if entry.kind == "harness rule" else MOST_LINES
+        entry.lines = list(dict.fromkeys(entry.lines))[:most]
     return found[:MOST_DISAGREEMENTS]
 
 
-def settle_request(found: list[Disagreement], context: str = "") -> str:
-    """What the one call is asked: only the lines that disagree, and how to answer."""
+def _limit(entry: Disagreement) -> int:
+    return HARNESS_RULE_LINE_LIMIT if entry.kind == "harness rule" else LINE_LIMIT
+
+
+#: Said when the lines still breaking the harness's rule after the first rewrite are asked for once more.
+LEFT_UNCHANGED = ("These lines were left unchanged by the first rewrite, and each still accepts a value of only "
+                  "whitespace that the product requires: rewrite every one of them, leaving none out.")
+
+
+def settle_request(found: list[Disagreement], context: str = "", again: bool = False) -> str:
+    """What the one call is asked: only the lines that disagree, and how to answer. `again`: the lines still breaking
+    the harness's rule after the first rewrite."""
     listed = []
     for number, entry in enumerate(found, start=1):
         listed.append(f"{number}. {entry.kind}, {entry.subject}: {entry.why}.")
-        listed.extend(f"   - `{section}`: {line[:LINE_LIMIT]}" for section, line in entry.lines)
+        listed.extend(f"   - `{section}`: {line[:_limit(entry)]}" for section, line in entry.lines)
     return "\n\n".join(part for part in (
+        LEFT_UNCHANGED if again else "",
         "These lines of a software product's technical specification were written in separate parts and say "
         "different things about the same value or behaviour. For each numbered disagreement, decide which the "
         "specification means - the brief and the API contracts first - and rewrite only the lines that must change "
@@ -693,15 +712,40 @@ def settle_request(found: list[Disagreement], context: str = "") -> str:
         (context or "").strip()[:20_000],
         "--- The lines that disagree ---\n" + "\n".join(listed),
         'Reply with one JSON object and nothing else: {"lines": [{"section": "<section name>", "old": "<the line '
-        'exactly as given above>", "new": "<the line rewritten>"}]}',
+        'exactly as given above, without its section name>", "new": "<the line rewritten>"}]}. Inside a string, '
+        'write each double quote as \\".',
     ) if part)
 
 
+#: One rewrite of a reply whose JSON does not parse - a line quoting JSON with its double quotes left bare, as one
+#: model answered: each item is read between its keys, in the order the request gives them.
+_SALVAGED_ITEM = re.compile(
+    r'"section"\s*:\s*"(?P<section>[^"]*)"\s*,\s*"old"\s*:\s*"(?P<old>.*?)"\s*,\s*"new"\s*:\s*"(?P<new>.*?)"\s*\}'
+    r'\s*(?=,\s*\{|\]|$)', re.S)
+
+
+def _unescaped(text: str) -> str:
+    try:
+        return json.loads(f'"{text}"', strict=False)
+    except ValueError:
+        return re.sub(r"\\(u[0-9a-fA-F]{4}|.)", lambda found: (
+            chr(int(found.group(1)[1:], 16)) if len(found.group(1)) == 5
+            else {"n": "\n", "t": "\t"}.get(found.group(1), found.group(1))), text)
+
+
 def _rewrites(reply: Any) -> list[dict[str, str]]:
-    from app.graph.specification_parts import _the_object_in
+    from app.graph.specification_parts import _the_object_in, reply_text
 
     found = _the_object_in(reply) or {}
-    return [item for item in found.get("lines") or [] if isinstance(item, dict)]
+    items = [item for item in found.get("lines") or [] if isinstance(item, dict)]
+    if items:
+        return items
+    try:
+        text = reply_text(reply)
+    except Exception:  # noqa: BLE001 - nothing to read
+        return []
+    return [{key: _unescaped(match.group(key)) for key in ("section", "old", "new")}
+            for match in _SALVAGED_ITEM.finditer(text or "")]
 
 
 def _normal(text: str) -> str:
@@ -717,11 +761,11 @@ def settled(
     `model` may be a function that builds it, called only when something disagrees. Unchanged when nothing
     disagrees, there is no model, or the call fails or answers nothing usable. With `only_the_harness_rule` (a
     revision, whose sections the review has already compared) only the lines breaking the harness's rule on required
-    values are settled. A rewrite that still breaks that rule is not taken: the line is left for the review. Never
-    raises.
+    values are settled. A rewrite that still breaks that rule is not taken. Lines still breaking it after the call
+    are asked for once more, alone; what is left then is left for the review. Never raises.
     """
     if only_the_harness_rule:
-        found = harness_rule_disagreements(specification)
+        found = _capped(harness_rule_disagreements(specification))
     else:
         found = disagreements(specification, advice, kept)
     if not hasattr(specification, "model_dump"):
@@ -741,9 +785,44 @@ def settled(
         found = [*found, *contradictions(specification, model, context, known=found)]
     if not found:
         return specification
-    shown = {(section, _normal(line)) for entry in found for section, line in entry.lines}
     logger.info("%s: %d disagreement(s) between sections: %s", SAID, len(found),
                 "; ".join(f"{entry.kind} {entry.subject}" for entry in found))
+    rewrites = _asked(model, settle_request(found, context))
+    if rewrites is None:
+        return specification  # the draft goes to its review as it was
+    every_line = [*(line for lines in _sections(specification).values() for line in lines),
+                  *(line for _, line in _record_lines(specification))]
+    optional, refused = optional_fields(every_line), fields_refused_when_blank(every_line)
+    settled_so_far, changed = _applied(specification, rewrites, found, optional, refused)
+    # A line still breaking the harness's rule is asked for once more, alone (measured: a reply rewrote some of the
+    # lines it was shown and left the rest, and the locked criteria were written from those). Never a third time.
+    left = _capped(harness_rule_disagreements(settled_so_far))
+    if left:
+        logger.info("%s: %d line(s) still accept a required value of only whitespace, asked once more", SAID,
+                    sum(len(entry.lines) for entry in left))
+        again = _asked(model, settle_request(left, context, again=True))
+        if again:
+            settled_so_far, more = _applied(settled_so_far, again, left, optional, refused)
+            changed += more
+        left = harness_rule_disagreements(settled_so_far)
+        if left:
+            logger.info("%s: %d line(s) still accept a required value of only whitespace, left for the review: %s",
+                        SAID, sum(len(entry.lines) for entry in left), "; ".join(entry.subject for entry in left))
+    if not changed:
+        logger.info("%s: the call rewrote no line that disagreed", SAID)
+        return specification
+    logger.info("%s: %d line(s) rewritten to agree", SAID, changed)
+    return settled_so_far
+
+
+def _capped(found: list[Disagreement]) -> list[Disagreement]:
+    for entry in found:
+        entry.lines = list(dict.fromkeys(entry.lines))[:MOST_HARNESS_RULE_LINES]
+    return found
+
+
+def _asked(model: Any, request: str) -> list[dict[str, str]] | None:
+    """The rewrites one settle call answers; None when the call fails."""
     try:
         from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -752,42 +831,63 @@ def settled(
 
         reply = without_reasoning(model).invoke([
             SystemMessage(content="You make the sections of a software technical specification agree."),
-            HumanMessage(content=settle_request(found, context)),
+            HumanMessage(content=request),
         ], **config_for_this_run("principal_architect"))
-        rewrites = _rewrites(reply)
-    except Exception as error:  # noqa: BLE001 - the draft goes to its review as it was
+        return _rewrites(reply)
+    except Exception as error:  # noqa: BLE001 - the draft as it was
         logger.info("%s: the disagreements could not be settled: %s", SAID, str(error)[:200])
-        return specification
+        return None
+
+
+def _applied(
+    specification: Any, rewrites: list[dict[str, str]], found: list[Disagreement], optional: frozenset[str],
+    refused: frozenset[str],
+) -> tuple[Any, int]:
+    """`specification` with each rewrite of a line `found` shows put in, and how many lines changed.
+
+    The line is the one shown: a reply that repeats the "`section`: " it was shown with, or names another section
+    for a line shown once, still names it; a line shown cut short keeps the part not shown after its rewrite. A
+    rewrite that still accepts a required value of only whitespace is not taken: the line stays as it was."""
+    shown: dict[tuple[str, str], str] = {}
+    for entry in found:
+        for section, line in entry.lines:
+            shown[(section, _normal(line[:_limit(entry)]))] = _normal(line)
     data = specification.model_dump()
-    every_line = [*(line for lines in _sections(specification).values() for line in lines),
-                  *(line for _, line in _record_lines(specification))]
-    optional, refused = optional_fields(every_line), fields_refused_when_blank(every_line)
     changed = 0
     for item in rewrites:
         section, old, new = str(item.get("section") or ""), _normal(item.get("old")), _normal(item.get("new"))
-        if (section, old) not in shown or not new or new == old:
+        for prefix in (f"`{section}`:", f"{section}:"):
+            old = old[len(prefix):].strip() if old.startswith(prefix) else old
+            new = new[len(prefix):].strip() if new.startswith(prefix) else new
+        old = old.rstrip(".… ") if old.endswith(("...", "…")) else old
+        cut_short_by_the_reply = False
+        if (section, old) not in shown:
+            named = [key for key in shown if key[1] == old]
+            if not named and len(old) >= SHORTEST_QUOTED_START:
+                # The reply quoted only the start of the line, and rewrote all of it.
+                named = [key for key in shown if key[1].startswith(old)]
+                cut_short_by_the_reply = True
+            if len(named) != 1:
+                continue
+            section, old = named[0]
+        whole = shown[(section, old)]
+        if not new or new == old:
             continue
+        if whole != old and whole.startswith(old) and not cut_short_by_the_reply:
+            new = _normal(new + whole[len(old):])  # shown cut short here: the part not shown is kept
         if accepts_a_blank_required_value(new, optional, refused):
-            # Checked once, never asked again: the line stays as it was, for the review to see.
             logger.info("%s: a rewrite still accepts a required value of only whitespace, not taken: %s", SAID,
                         new[:200])
             continue
-        data[section], count = _with_the_line_rewritten(data.get(section), old, new)
+        data[section], count = _with_the_line_rewritten(data.get(section), whole, new)
         changed += count
     if not changed:
-        logger.info("%s: the call rewrote no line that disagreed", SAID)
-        return specification
+        return specification, 0
     try:
-        joined = type(specification).model_validate(data)
+        return type(specification).model_validate(data), changed
     except Exception as error:  # noqa: BLE001 - the draft as it was
         logger.info("%s: the settled lines could not be joined: %s", SAID, str(error)[:200])
-        return specification
-    logger.info("%s: %d line(s) rewritten to agree", SAID, changed)
-    left = harness_rule_disagreements(joined)
-    if left:
-        logger.info("%s: %d line(s) still accept a required value of only whitespace, left for the review: %s", SAID,
-                    sum(len(entry.lines) for entry in left), "; ".join(entry.subject for entry in left))
-    return joined
+        return specification, 0
 
 
 def _with_the_line_rewritten(value: Any, old: str, new: str) -> tuple[Any, int]:

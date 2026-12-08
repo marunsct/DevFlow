@@ -220,3 +220,120 @@ def test_a_revision_is_held_to_the_rule_too(tmp_path):
     assert specification.acceptance_criteria == [REFUSED]
     settling = [text for text in settler.asked if "harness rule" in text]
     assert len(settling) == 1 and CRITERION in settling[0]
+
+
+# --- a reply that rewrites only some of the lines ---------------------------------------------------------------------
+#
+# Measured on a later run: the settle calls ran, yet the final specification still accepted a title of only spaces in
+# a criterion, two test-case rows, two decision records and a component line, and the locked criteria came from them.
+# Of the first draft's eight such lines six were shown; the reply quoted JSON with its double quotes left bare, so none
+# of it was read; the revision's reply put each line's "`section`: " before it, and quoted only the start of a long
+# decision line, so none of its rewrites named a line shown.
+
+UNIT_ROW = "AC-6 | Unit: parseInput keeps a whitespace-only title as-is | Steps: parse a title of spaces"
+ACCEPTANCE_ROW = "AC-6 | Acceptance: POST /notes with a whitespace-only title answers 201 and stores it"
+UNIT_REFUSED = "AC-6 | Unit: parseInput refuses a whitespace-only title as a missing one | Steps: parse a title of spaces"
+ACCEPTANCE_REFUSED = "AC-6 | Acceptance: POST /notes with a whitespace-only title answers 400 and stores nothing"
+SPACES_NAME = "A name consisting only of spaces is stored as is."
+SPACES_NAME_REFUSED = "A name consisting only of spaces is refused with 400, as a missing one."
+DECIDED = ("Invalid title (missing, not a string, or exactly \"\") -> 400, nothing stored. Titles are NOT trimmed (a "
+           "whitespace-only title is valid; trimming would add a refusal the brief does not state) and no length "
+           "limit exists, as the brief sets none.")
+DECIDED_REFUSED = "Invalid title (missing, not a string, empty, or whitespace-only once trimmed) -> 400, nothing stored."
+
+
+class _Replies(BaseChatModel):
+    """The model endpoint: answers each settling request with the next reply, as written, and records the request."""
+
+    asked: list = []
+    replies: list = []
+
+    @property
+    def _llm_type(self) -> str:
+        return "stand-in"
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        text = str(messages[-1].content)
+        self.asked.append(text)
+        reply = self.replies.pop(0) if "harness rule" in text and self.replies else "{}"
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=reply))])
+
+
+def _replies(*replies):
+    model = _Replies()
+    model.asked, model.replies = [], list(replies)
+    return model
+
+
+def _lines(*rewrites):
+    return json.dumps({"lines": [{"section": section, "old": old, "new": new} for section, old, new in rewrites]})
+
+
+def _a_draft_with_five_lines_that_accept():
+    from app.agents.principal_architect import ArchitectureDecisionRecord
+
+    return a_specification(
+        acceptance_criteria=[CRITERION, "AC-1: written"], test_cases=[UNIT_ROW, ACCEPTANCE_ROW],
+        error_catalogue=[SPACES_NAME],
+        decisions=[ArchitectureDecisionRecord(title="Titles", context="The brief.", decision=DECIDED, rationale="r")])
+
+
+def _settling(model):
+    return [text for text in model.asked if "harness rule" in text]
+
+
+def test_lines_the_first_rewrite_leaves_are_asked_for_once_more_and_settled(tmp_path):
+    model = _replies(
+        _lines(("acceptance_criteria", CRITERION, REFUSED), ("error_catalogue", SPACES_NAME, SPACES_NAME_REFUSED)),
+        _lines(("test_cases", UNIT_ROW, UNIT_REFUSED), ("test_cases", ACCEPTANCE_ROW, ACCEPTANCE_REFUSED),
+               ("decisions", DECIDED, DECIDED_REFUSED)),
+    )
+
+    specification = _architect(tmp_path, model, _a_draft_with_five_lines_that_accept())
+
+    assert _harness_rule_lines(specification) == []
+    assert specification.acceptance_criteria == [REFUSED, "AC-1: written"]
+    assert specification.test_cases == [UNIT_REFUSED, ACCEPTANCE_REFUSED]
+    assert specification.decisions[0].decision == DECIDED_REFUSED
+    first, again = _settling(model)
+    assert "left unchanged by the first rewrite" in again and "leaving none out" in again
+    assert UNIT_ROW in again and CRITERION not in again
+    assert not BANNED.search(again.split("--- The lines that disagree ---")[0])
+
+
+def test_lines_still_left_after_the_second_call_are_not_asked_for_a_third_time(tmp_path):
+    model = _replies(_lines(), _lines(), _lines())
+
+    specification = _architect(tmp_path, model, _a_draft_with_five_lines_that_accept())
+
+    assert len(_settling(model)) == 2
+    assert specification.test_cases == [UNIT_ROW, ACCEPTANCE_ROW]
+
+
+def test_a_reply_with_bare_double_quotes_and_section_names_before_its_lines_is_still_taken(tmp_path):
+    refused = 'AC-6: a whitespace-only title is refused with 400 {"error": "title must be a non-empty string"}'
+    reply = ('```json\n{"lines": [{"section": "acceptance_criteria", "old": "`acceptance_criteria`: ' + CRITERION
+             + '", "new": "`acceptance_criteria`: ' + refused + '"}]}\n```')
+    model = _replies(reply)
+
+    specification = _architect(tmp_path, model, a_specification(acceptance_criteria=[CRITERION]))
+
+    assert specification.acceptance_criteria == [refused]
+    assert len(_settling(model)) == 1
+
+
+def test_a_reply_quoting_only_the_start_of_a_long_line_rewrites_that_line(tmp_path):
+    model = _replies(_lines(("decisions", DECIDED[:120], DECIDED_REFUSED)))
+
+    specification = _architect(tmp_path, model, _a_draft_with_five_lines_that_accept())
+
+    assert specification.decisions[0].decision == DECIDED_REFUSED
+
+
+def test_every_line_that_accepts_the_value_is_shown_in_the_first_request(tmp_path):
+    rows = [f"AC-{number} | Acceptance: a whitespace-only title answers 201 (case {number})" for number in range(9)]
+    model = _replies(_lines(), _lines())
+
+    _architect(tmp_path, model, a_specification(test_cases=rows))
+
+    assert all(row in _settling(model)[0] for row in rows)

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-08 15:22 JST (written by `loop.sh state`). Harness 45287bf1 committed; 5aa64026 deployed (not the same).
-**Live, and stopped in the last day:** run-a346d5c0 running at acceptance_author_3
-**Last scored:** run-1ac4926a notes-api 9/9 (completed, handoff 0.75; scored 12-08 15:22 JST); run-9044816a web-todo 10/10 (completed, 121 active min, handoff 1.0; scored 12-08 14:05 JST); run-cf159246 tasks-api 10/10 (completed, mixed, 170 active min, handoff 1.0; scored 12-08 13:22 JST).
+**As of:** 12-08 16:15 JST (written by `loop.sh state`). Harness 6ba9f2e5 committed; 6ba9f2e5 deployed.
+**Live, and stopped in the last day:** run-82e4a00a running at product_manager; run-5246ae7e running at milestone_review
+**Last scored:** run-a346d5c0 notes-api-hono 9/9 (completed, handoff 1.0; scored 12-08 16:15 JST); run-1ac4926a notes-api 9/9 (completed, 55 active min, handoff 0.75; scored 12-08 15:22 JST); run-9044816a web-todo 10/10 (completed, 121 active min, handoff 1.0; scored 12-08 14:05 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green 12-08 16:12 JST on c3588f71 (17,995 passed; 5 host-browser tests skip). Deployed 5aa64026 at 14:11 JST. Committed, NOT deployed (deploy at the next run boundary, no live run): LF.2095 (a README that names the start script only in a sentence gets its Running section) and LF.2096 (what the blank-value settle left: lines it never read or never named now get the harness rule appended, the pattern no longer takes "never .trim()" or a file name `validation.spec.js` for a refusal). Measured: notes-api 5 9/9 (delivered but for the README line); notes-api-hono 5 kept accepting lines in implementation_order, test_cases and ADR-02 after the settle and lost the blank-title edge (LF.2096). Live: RC notes-api-hono 5 (14:13 JST), RC wordstats-cli 1 (15:23 JST), qwen4. |
+| Suites | both green 12-08 16:12 JST on c3588f71 (17,995 passed; 5 host-browser tests skip). Deployed 6ba9f2e at 16:13 JST (LF.2095 README Running section for a start script named only in a sentence; LF.2096 the blank-value settle now reads decision records, keeps every named line, appends the harness rule to lines both calls leave, and the pattern no longer takes "never .trim()" or `validation.spec.js` for a refusal). Scored 12-08: notes-api 5 9/9, every edge held (not deliverable only on the README start line, LF.2095); notes-api-hono 5 9/9, lost the blank-title edge (LF.2096). Live: RC wordstats-cli 1 (15:23 JST, MIXED VERSIONS: deployed into at 16:13), RC notes-api-hono 6 (16:15 JST, first run wholly on 6ba9f2e), qwen4. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

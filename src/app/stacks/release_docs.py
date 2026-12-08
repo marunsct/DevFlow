@@ -182,10 +182,12 @@ def what_the_handoff_lacks(repo_root: str | Path) -> list[str]:
         if getattr(pack, "kind", "") == "library":
             # A library is not started: its user imports it, so its README says how - an example that uses it by name
             # (OR.5). Measured on one release: the README held only how to install and test it.
-            from app.stacks import python_package_name
+            from app.stacks import package_on_disk, python_package_name
 
-            if not _shows_how_to_use_it(text, str((record or {}).get("package") or ""), project,
-                                        python_package_name(project) if project else ""):
+            recorded = str((record or {}).get("package") or "")
+            held = package_on_disk(root, project, recorded or (python_package_name(project) if project else "")) \
+                if getattr(pack, "language", "") == "python" else ""
+            if not _shows_how_to_use_it(text, recorded, project, python_package_name(project) if project else "", held):
                 lacks.append(f"`{readme.relative_to(root).as_posix()}` says nowhere how to use the library: show an "
                              "example that imports it by its name and calls its public interface.")
         if not any(way in text for way in ways) and not (pack is None and _a_block_runs_something(text, root)):

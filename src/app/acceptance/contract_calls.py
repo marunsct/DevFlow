@@ -296,6 +296,10 @@ def kept(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
     from app.stacks import python_package_name
 
     name = (str(record.get("package") or "") or python_package_name(project)) if how["name"] == "package" else project
+    if how["name"] == "package" and language == "python":
+        from app.stacks import package_on_disk
+
+        name = package_on_disk(root, project, name)
     cases = [{"n": n, "imports": c.imports, "call": c.call, "returns": c.returns, "raises": c.raises}
              for n, c in enumerate(checks)]
     from app.acceptance.interface_contract import _put_back_what_the_commands_wrote, _what_git_sees_changed

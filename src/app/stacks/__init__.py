@@ -541,6 +541,34 @@ def python_package_name(project: str) -> str:
     return name
 
 
+#: Folders at a project's top that are never a library's importable package.
+_NOT_A_PACKAGE = frozenset({"tests", "test", "acceptance", "docs", "venv", "node_modules", "build", "dist", "data",
+                            "test-results", "scripts", "examples"})
+
+
+def package_on_disk(root: Any, project: str, named: str = "") -> str:
+    """The Python package a library project actually holds, for `named` when that is what it holds.
+
+    The record a scaffold keeps names the package from the project's directory; a setup that wrote the package the
+    brief names (`import textkit` in a project directory `text-toolkit-library`) holds another one, and every check that
+    imported the recorded name reported a working library as broken. So: `named` when its folder is there, else the
+    one importable package folder the project has (at its top or under `src/`), else `named`. Never raises.
+    """
+    try:
+        from pathlib import Path
+
+        base = Path(root) / project if project else Path(root)
+        places = [base, base / "src"]
+        if named and any((place / named / "__init__.py").is_file() for place in places):
+            return named
+        found = sorted({child.name for place in places if place.is_dir() for child in place.iterdir()
+                        if child.is_dir() and (child / "__init__.py").is_file() and child.name.isidentifier()
+                        and not child.name.startswith((".", "_")) and child.name not in _NOT_A_PACKAGE})
+        return found[0] if len(found) == 1 else named
+    except Exception:  # noqa: BLE001 - the recorded name, as before
+        return named
+
+
 #: How a brief names the module a user runs or imports: `python -m wordstats`,
 #: `import textkit`, "a package named `textkit`".
 _A_STATED_MODULE = (

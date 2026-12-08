@@ -472,6 +472,9 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     code = acceptance_suite.the_code_for_a_dispute(root, [name for name, _, _ in failing])
     # What the runner's own matching rules out in a failing test's code: told to the judge, and never kept as sound.
     shown_by_the_code = acceptance_suite.what_the_code_shows_of(root, [name for name, _, _ in failing])
+    # And a failure that is the suite's own call or name going wrong, read from the failure itself.
+    shown_by_the_code += [item for item in acceptance_suite.what_the_failure_shows_of(failing, root)
+                          if not any(item[0] == name for name, _ in shown_by_the_code)]
     # What may explain a failing test's failure without ruling the test out: weighed by the judge, never reopened alone.
     suggested_by_the_code = acceptance_suite.what_the_code_suggests_of(root, [name for name, _, _ in failing])
     agent = create_suite_dispute_agent(

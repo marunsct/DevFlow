@@ -7224,6 +7224,52 @@ def what_the_code_shows_of(repo_root: str | Path, names: Sequence[str]) -> list[
         return []
 
 
+#: A failure the suite's own code raises before it asks the product anything: a call its helper cannot take, or a name
+#: it never defines - the traceback's last line is in a file of the suite and the error is of the call or the name.
+_A_NAME_THE_SUITE_NEVER_DEFINES = re.compile(r"^E\s+(?:NameError: name '\w+' is not defined|UnboundLocalError)", re.M)
+_A_CALL_ITS_CALLEE_CANNOT_TAKE = re.compile(
+    r"^E\s+TypeError: (?P<callee>\w+)\(\) (?:takes|missing \d+ required|got an unexpected keyword|got multiple values)",
+    re.M)
+
+
+def _the_suite_defines(repo_root: str | Path | None, name: str) -> bool:
+    """Whether a file of the suite (a path with `acceptance` in it) defines the function `name`."""
+    if repo_root is None:
+        return False
+    pattern = re.compile(rf"^\s*(?:async\s+)?def {re.escape(name)}\(", re.M)
+    for path in Path(repo_root).rglob("*.py"):
+        parts = path.relative_to(repo_root).parts
+        if "acceptance" in parts and not {"node_modules", ".venv", "site-packages"} & set(parts):
+            try:
+                if pattern.search(path.read_text(errors="replace")):
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def what_the_failure_shows_of(failing: Sequence[tuple[str, str, str]],
+                              repo_root: str | Path | None = None) -> list[tuple[str, str]]:
+    """(test name, finding) for each failing test, (name, criterion, failure), whose failure is a name its own code
+    never defines or a call to a helper of the suite that the helper cannot take: no product can pass it, so it needs no
+    judgement and takes no place under the cap. A call to anything the suite does not define - the product's own
+    functions, in a library - is the product's to answer, and is never read as the test's fault.
+
+    Measured on one run: a locked test called its account helper with three arguments to a helper that takes two, failed
+    with a TypeError in the test's own file through every round and re-plan of two sprints, and the dispute, with the
+    cap spent, left it as it was while the fixers rewrote a product that was never asked.
+    """
+    found: list[tuple[str, str]] = []
+    for name, _criterion, failure in failing:
+        text = str(failure or "")
+        call = _A_CALL_ITS_CALLEE_CANNOT_TAKE.search(text)
+        if _A_NAME_THE_SUITE_NEVER_DEFINES.search(text) or (call and _the_suite_defines(repo_root, call.group("callee"))):
+            line = next((ln.strip() for ln in text.splitlines()
+                         if re.match(r"E\s+(?:TypeError|NameError|UnboundLocalError)", ln)), "")
+            found.append((name, f"the test's own code fails before it asks the product anything ({line[:160]})."))
+    return found
+
+
 #: The checks whose finding is advice: what each reads in a test may explain its failure, and a product can still pass
 #: it. The QA lead and a dispute are told it; nothing is reopened for it alone.
 _ADVICE = (items_found_again_after_an_action, answers_read_without_their_status)

@@ -87,6 +87,18 @@ def _what_a_project_with_no_pack_declares(root: Path) -> tuple[list[str], list[s
     return install, [shlex.join(started[0])] if started else [], [shlex.join(declared[0])] if declared else []
 
 
+_A_FENCED_BLOCK_OF_A_README = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.M | re.S)
+
+
+def _the_commands_shown(text: str) -> str:
+    """What the README shows as commands: the inside of its fenced blocks, not its prose.
+
+    A README whose title said the product is "started by `start.sh`" counted as saying how to run it, so no Running or
+    Testing section was added and a stranger found no line that starts the product (LF.2095).
+    """
+    return "\n".join(match.group(2) for match in _A_FENCED_BLOCK_OF_A_README.finditer(text or ""))
+
+
 def _ways_to_run(root: Path, project: str, pack: object | None) -> list[str]:
     ways = ["start.sh"]
     if pack is not None:
@@ -500,7 +512,8 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
             f"# {(record or {}).get('title') or project or root.name}\n")
         added = ""
         ways = _ways_to_run(root, project, pack)
-        if not any(way in text for way in ways):
+        shown = _the_commands_shown(text)
+        if not any(way in shown for way in ways):
             base = root / project if project else root
             if pack is None:
                 commands = [*install, *start, *test]
@@ -509,7 +522,7 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
                 commands += ["sh start.sh"] if (base / "start.sh").is_file() else _the_pack_s_start(pack, base)
                 commands += [shlex.join(getattr(pack, name, ()) or ()) for name in ("unit_test", "acceptance_test")]
             # A command the README already has is not added again, on a later attempt included.
-            commands = [c for c in dict.fromkeys(commands) if c.strip() and c not in text]
+            commands = [c for c in dict.fromkeys(commands) if c.strip() and c not in shown]
             if commands:
                 # A README at the workspace root runs the project's commands from the project.
                 where = (f"From `{project}/`:" if project and readme.parent != root / project else "From this directory:")

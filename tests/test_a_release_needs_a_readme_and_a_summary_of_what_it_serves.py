@@ -113,7 +113,8 @@ def test_an_own_readme_keeps_its_words_and_gains_only_what_it_lacks(product):
     with mock.patch.dict(os.environ, ON):
         release_docs.complete_the_handoff(product)
     text = (product / "app" / "README.md").read_text()
-    assert text.startswith("# Items\n\nRun `sh start.sh`.") and "Running it" not in text
+    # A command named only in a sentence is not a line a stranger can run: the block is added, the words are kept.
+    assert text.startswith("# Items\n\nRun `sh start.sh`.\n\n- GET /items lists them") and "## Running it" in text
     assert "DELETE | `/items/{id}`" in text and "| GET | `/items`" not in text
 
 

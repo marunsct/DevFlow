@@ -83,9 +83,9 @@ def test_a_readme_the_product_already_has_keeps_every_word_and_gains_a_section(p
     assert text.startswith(own) and "python3 server.py" in text
 
 
-def test_a_readme_naming_a_known_command_is_left_alone(project):
+def test_a_readme_showing_a_known_command_in_a_block_is_left_alone(project):
     _with_a_start(project)
-    own = "# Seeded\n\nRun `python3 server.py`.\n"
+    own = "# Seeded\n\n```sh\npython3 server.py\n```\n"
     (project / "app" / "README.md").write_text(own)
     with mock.patch.dict(os.environ, ON):
         assert release_docs.complete_the_handoff(project) == []

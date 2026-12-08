@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-07 22:06 JST (written by `loop.sh state`). Harness d57d46f3 committed; aea72185 deployed (not the same).
-**Live, and stopped in the last day:** run-6756a9f3 failed at failed
-**Last scored:** run-961f183b shortlinks-api 8/8 (completed, handoff 0.875; scored 12-07 22:06 JST); run-3044a1b9 notes-api-js 9/9 (completed, 112 active min, handoff 1.0; scored 12-07 21:37 JST); run-2645f16a notes-api-hono 9/9 (completed, 45 active min, handoff 1.0; scored 12-07 20:37 JST).
+**As of:** 12-08 10:24 JST (written by `loop.sh state`). Harness 56413697 committed; afd88292 deployed (not the same).
+**Live, and stopped in the last day:** run-cf159246 running at stack_selector; run-d491c1f4 running at stack_selector
+**Last scored:** run-4f0a5697 notes-api-hono 9/9 (completed, handoff 1.0; scored 12-08 10:24 JST); run-45e6280f notes-api 9/9 (completed, 65 active min, handoff 1.0; scored 12-08 10:23 JST); run-961f183b shortlinks-api 8/8 (completed, 82 active min, handoff 0.875; scored 12-07 22:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | green 12-07 23:15 JST on 13b5e62e + LF.2092 follow-up (17,953 passed; 5 host-browser tests skip because this host's headless Chromium hangs on a canvas read-back since ~22:30 - environmental, fails on HEAD too, `tests/host_browser.py`; the live runs' page probes run in containers). Deployed afd88292 at 23:21 JST (LF.2087-2093 + follow-up). Live: RC notes-api 3 and RC notes-api-hono 3 (23:23 JST, qwen4, switch off) - the first with the blank-value spec check that also catches "no refusal of" phrasings; the two 2-runs were cancelled mid-build (their specs predated the follow-up). Filed: README that names no start line (shortlinks-api) - not fixed. |
+| Suites | both green 12-08 10:50 JST on 43dc2aa3 (17,964 passed; 5 host-browser tests skip, see `tests/host_browser.py`; desktop now renders on the Intel iGPU, udev rule in /etc). Deployed afd88292 (12-07 23:21 JST); 43dc2aa3 (LF.2092 follow-up 2: the blank-value settle reads its replies and retries once) and LF.2093 pushed, NOT yet deployed - ships at the next run boundary. Live: RC tasks-api 1 and RC textkit-lib 1 (10:23 JST, qwen4). RC notes-api 3 delivered 9/9; hono 3 lost the blank-title edge to the unread settle replies. Server now 150k context, 1 slot per GPU, harness window 100k. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-08 16:15 JST (written by `loop.sh state`). Harness 6ba9f2e5 committed; 6ba9f2e5 deployed.
-**Live, and stopped in the last day:** run-82e4a00a running at product_manager; run-5246ae7e running at milestone_review
-**Last scored:** run-a346d5c0 notes-api-hono 9/9 (completed, handoff 1.0; scored 12-08 16:15 JST); run-1ac4926a notes-api 9/9 (completed, 55 active min, handoff 0.75; scored 12-08 15:22 JST); run-9044816a web-todo 10/10 (completed, 121 active min, handoff 1.0; scored 12-08 14:05 JST).
+**As of:** 12-08 17:25 JST (written by `loop.sh state`). Harness 0e1af37f committed; 0e1af37f deployed.
+**Live, and stopped in the last day:** run-642ade17 running at product_manager; run-59d8063c running at defect_fix_1_1
+**Last scored:** run-82e4a00a notes-api-hono 9/9 (completed, handoff 1.0; scored 12-08 17:25 JST); run-5246ae7e wordstats-cli 8/8 (completed, mixed, 56 active min, handoff 1.0; scored 12-08 16:24 JST); run-a346d5c0 notes-api-hono 9/9 (completed, 108 active min, handoff 1.0; scored 12-08 16:15 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green 12-08 16:31 JST on 3c479d65 + LF.2097 (18,001 passed; 5 host-browser tests skip). Deployed 6ba9f2e at 16:13 JST (LF.2095, LF.2096). Committed, NOT deployed: LF.2097 (a contract command line naming a fixture only the locked tests create, answered with the brief's missing-file exit, is unchecked, not a broken contract). Scored 12-08: notes-api 5 9/9 (README line, LF.2095); notes-api-hono 5 9/9, lost the blank-title edge (LF.2096); wordstats-cli 1 8/8, mixed, false alarm on ten fixture lines (LF.2097). Live: RC notes-api-hono 6 (16:15 JST, wholly on 6ba9f2e), RC csvsum-cli 2 (16:24 JST), qwen4. |
+| Suites | both green 12-08 16:31 JST on 3c479d65 + LF.2097 (18,001 passed; 5 host-browser tests skip). Deployed 0e1af37 at 17:24 JST (LF.2095 README Running section, LF.2096 blank-value settle last resort, LF.2097 fixture-file contract lines unchecked). Scored 12-08: notes-api 5 9/9 (README line); notes-api-hono 5 lost the blank-title edge (LF.2096); wordstats-cli 1 mixed, false alarm (LF.2097); notes-api-hono 6 DELIVERED 9/9, 8/8 edges, wholly on 6ba9f2e (counts). Live: RC csvsum-cli 2 (16:24 JST, MIXED: deployed into at 17:24), RC web-todo-react 1 (17:25 JST, wholly on 0e1af37), qwen4. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

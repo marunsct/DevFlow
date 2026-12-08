@@ -13,7 +13,8 @@ The values sections repeat are compared mechanically (`disagreements`):
 - each limit - a number of characters, items, bytes, requests - given for one subject;
 - each advice item's decision: decided twice differently, or declined and then cited by another section;
 - each line against the harness's rule on required values: one that accepts a required value of only whitespace
-  (`harness_rule_disagreements`, also the only check a revision gets).
+  (`harness_rule_disagreements`, also the only check a revision gets). The pattern is only the first filter: one
+  call reads the statements for that rule too (`specification_meaning.accepting_blank_values`), draft and revision.
 
 Statements that contradict each other in different words, which no comparison of values finds, are named by one
 call first (`specification_meaning`, a draft long enough that its reviewer would not read it whole).
@@ -761,8 +762,10 @@ def settled(
     `model` may be a function that builds it, called only when something disagrees. Unchanged when nothing
     disagrees, there is no model, or the call fails or answers nothing usable. With `only_the_harness_rule` (a
     revision, whose sections the review has already compared) only the lines breaking the harness's rule on required
-    values are settled. A rewrite that still breaks that rule is not taken. Lines still breaking it after the call
-    are asked for once more, alone; what is left then is left for the review. Never raises.
+    values are settled. Lines breaking that rule are those the pattern finds and those one reading call names
+    (`specification_meaning.accepting_blank_values`, made only when some statement speaks of whitespace). A rewrite
+    that still breaks that rule is not taken. Lines still breaking it after the call are asked for once more, alone;
+    what the pattern still finds then is logged and left for the review. Never raises.
     """
     if only_the_harness_rule:
         found = _capped(harness_rule_disagreements(specification))
@@ -770,11 +773,16 @@ def settled(
         found = disagreements(specification, advice, kept)
     if not hasattr(specification, "model_dump"):
         return specification
-    from app.graph.specification_meaning import FEWEST_CHARACTERS, contradictions, statements
+    from app.graph.specification_meaning import (
+        FEWEST_CHARACTERS, accepting_blank_values, contradictions, speaks_of_blank_values, statements,
+    )
 
     long_enough = not only_the_harness_rule and (
         sum(len(line) for _, line in statements(specification)) >= FEWEST_CHARACTERS)
-    if not found and not long_enough:
+    # The harness's rule read by the model, the pattern above being only its first filter (LF.2092 follow-up 3): only
+    # when the pattern found a line or some statement speaks of whitespace, blanks, spaces or trimming.
+    audited = any(entry.kind == "harness rule" for entry in found) or speaks_of_blank_values(specification)
+    if not found and not long_enough and not audited:
         return specification
     if callable(model) and not hasattr(model, "invoke"):
         model = model()  # built only when there is something to settle or to read
@@ -783,6 +791,8 @@ def settled(
     # Statements that disagree in different words, which no value comparison finds (PA.7, the rest).
     if long_enough:
         found = [*found, *contradictions(specification, model, context, known=found)]
+    read_for_the_rule = accepting_blank_values(specification, model, known=found) if audited else []
+    found = [*read_for_the_rule, *found]
     if not found:
         return specification
     logger.info("%s: %d disagreement(s) between sections: %s", SAID, len(found),
@@ -796,7 +806,7 @@ def settled(
     settled_so_far, changed = _applied(specification, rewrites, found, optional, refused)
     # A line still breaking the harness's rule is asked for once more, alone (measured: a reply rewrote some of the
     # lines it was shown and left the rest, and the locked criteria were written from those). Never a third time.
-    left = _capped(harness_rule_disagreements(settled_so_far))
+    left = [*_still_there(read_for_the_rule, settled_so_far), *_capped(harness_rule_disagreements(settled_so_far))]
     if left:
         logger.info("%s: %d line(s) still accept a required value of only whitespace, asked once more", SAID,
                     sum(len(entry.lines) for entry in left))
@@ -813,6 +823,20 @@ def settled(
         return specification
     logger.info("%s: %d line(s) rewritten to agree", SAID, changed)
     return settled_so_far
+
+
+def _still_there(found: list[Disagreement], specification: Any) -> list[Disagreement]:
+    """The disagreements in `found` with only their lines `specification` still holds unchanged."""
+    if not found:
+        return []
+    present = {(section, _normal(line)) for section, lines in _sections(specification).items() for line in lines}
+    present |= {(section, _normal(line)) for section, line in _record_lines(specification)}
+    left = []
+    for entry in found:
+        lines = [(section, line) for section, line in entry.lines if (section, _normal(line)) in present]
+        if lines:
+            left.append(Disagreement(entry.kind, entry.subject, entry.why, lines))
+    return left
 
 
 def _capped(found: list[Disagreement]) -> list[Disagreement]:

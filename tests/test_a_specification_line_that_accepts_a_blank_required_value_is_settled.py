@@ -172,7 +172,7 @@ def test_the_first_draft_s_line_is_rewritten_to_a_refusal_before_its_review(tmp_
     specification = _architect(tmp_path, settler, a_specification(acceptance_criteria=[CRITERION, "AC-1: written"]))
 
     assert specification.acceptance_criteria == [REFUSED, "AC-1: written"]
-    assert len(settler.asked) == 1
+    assert len([text for text in settler.asked if "harness rule" in text]) == 1
 
 
 def test_a_decision_record_that_accepts_the_value_is_rewritten(tmp_path):

@@ -2353,6 +2353,10 @@ def interface_defects(state: Any) -> list[Any]:
 
     defects += interface_style_checks.defects(root, saved.get("accessibility") or [])
     defects += interface_style_checks.states_defect(state, root)
+    # A list, table or region the interface contract names, on its page with no records too (LF.2144).
+    from app.analysis import page_regions
+
+    defects += page_regions.defect(state, root)
     return defects
 
 

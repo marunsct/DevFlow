@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-10 00:36 JST (written by `loop.sh state`). Harness 229f9170 committed; 53281238 deployed (not the same).
-**Live, and stopped in the last day:** run-463f17df running at architecture_review; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
-**Last scored:** run-6d2771de textkit-lib 0/1 (completed, FALSE ACCEPTANCE, 25 active min, handoff 1.0; scored 12-10 00:21 JST); run-8b79a1c9 csvsum-cli 9/9 (completed, 78 active min, handoff 1.0; scored 12-09 22:06 JST); run-b7e27096 textkit-lib 8/8 (completed, 73 active min, handoff 1.0; scored 12-09 20:36 JST).
+**As of:** 12-10 00:45 JST (written by `loop.sh state`). Harness 9711c687 committed; 9711c687 deployed.
+**Live, and stopped in the last day:** run-45286dfe running at tools_models; run-4ca7b02f running at tools_models; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
+**Last scored:** run-b4ceae37 tasks-api 10/10 (completed, 140 active min, handoff 1.0; scored 12-10 00:36 JST); run-6d2771de textkit-lib 0/1 (completed, FALSE ACCEPTANCE, 25 active min, handoff 1.0; scored 12-10 00:21 JST); run-8b79a1c9 csvsum-cli 9/9 (completed, 78 active min, handoff 1.0; scored 12-09 22:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | green 12-10 on 229f917. DEPLOYED 5328123 22:10 JST (LF.2102-2138). HELD for the next boundary (merged, both suites green on 229f917): LF.2139 (a proven setup no longer keeps product code), LF.2140 (lookup store files follow the store name: the misfit-install flake), LF.2141 (a Python library's project folder is never its package, textkit-lib 6). Live on 5328123 (FRONTIER=false): tasks-api (run-b4ceae37, 22:10 JST), shortlinks-api (run-463f17df, 00:23 JST). Counting on a179fc1: csvsum-cli 5. Counting on d7b68f7: bookmarks-py 3, csvsum-cli 4. Counted on 8e81f8a: hono 6, 8; web-todo-react 1, 2; wordstats 2, 3; tasks-api 2; textkit 2, 3; bookmarks 2; shortlinks 2; csvsum 3; notes-api 7. Filed: the suite-repair and dispute path at medium size, the catch-all page route, the list region. |
+| Suites | both green 12-10 on 229f917. DEPLOYED 9711c68 00:44 JST (LF.2102-2141; LF.2139 a proven setup no longer keeps product code, LF.2140 lookup-store files follow the store name, LF.2141 a Python library's project folder is never its package). Live on 9711c68 (FRONTIER=false): notes-api-js (run-45286dfe), textkit-lib (run-4ca7b02f), both 00:44 JST. Counting on 5328123: tasks-api 7. On a179fc1: csvsum-cli 5. On d7b68f7: bookmarks-py 3, csvsum-cli 4. Counted on 8e81f8a: hono 6, 8; web-todo-react 1, 2; wordstats 2, 3; tasks-api 2; textkit 2, 3; bookmarks 2; shortlinks 2; csvsum 3; notes-api 7. Filed: the suite-repair and dispute path at medium size, the catch-all page route, the list region. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

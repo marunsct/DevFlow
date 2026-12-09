@@ -77,6 +77,8 @@ class Service:
     #: The service language's known errors and their causes (`app.stacks.known_errors`): a full-stack pack is its
     #: service's language too. Measured on one run: the composed pack carried none, so no Python cause reached a fixer.
     known_errors: dict[str, str] = field(default_factory=dict)
+    #: The paths the framework serves by itself for the service's documentation and schema (`StackPack.generated_docs`).
+    generated_docs: tuple[str, ...] = ()
 
 
 # --- the page -------------------------------------------------------------------
@@ -509,6 +511,18 @@ writeFileSync('test-results/unit.xml', `<?xml version="1.0" encoding="UTF-8"?>\\
 process.exit(failed ? 1 : 0);
 """
 
+#: What FastAPI serves by itself, by its default: the interactive documentation pages and the schema they read.
+FASTAPI_GENERATED_DOCS = ("/docs", "/redoc", "/openapi.json")
+
+#: Where the page's catch-all must stay (LF.2143). Measured on one medium run: the service's page middleware was
+#: rewritten to answer every address outside `/api` before any route ran, and FastAPI's own `/docs` and
+#: `/openapi.json` - which the brief and the README promised - answered with the page.
+FASTAPI_PAGE_LAST = (
+    "The page's middleware answers only a GET that no route answered (a 404 outside `/api/`): keep it so, as the "
+    "scaffold wrote it. A page served ahead of the routes takes FastAPI's own `/docs` and `/openapi.json`, and every "
+    "address the service documents answers with the page."
+)
+
 FASTAPI = Service(
     unit_names=_python.UNIT_TEST_NAMES,
     test_helpers=_python.TEST_HELPERS,
@@ -542,7 +556,7 @@ def test_the_service_reports_its_health():
 '''),
     guide="""The service is FastAPI in Python: the application object is `app` in
 `{{package}}/main.py` - the JSON interface under `/api/` (keep every route there), and
-the built page from `dist/`. Its unit tests go in `tests/`, named `test_<module>.py`, as
+the built page from `dist/`. """ + FASTAPI_PAGE_LAST + """ Its unit tests go in `tests/`, named `test_<module>.py`, as
 pytest functions calling routes through `fastapi.testclient.TestClient(app)`. Install a
 Python dependency by adding it to `requirements.txt` (`requirements-dev.txt` for one
 only tests use) and running `.venv/bin/python -m pip install -r requirements.txt`. Anything a
@@ -577,6 +591,7 @@ CMD ["sh", "-c", "exec python -m uvicorn {{package}}.main:app --host \\"$HOST\\"
         ".dockerignore": _python.DOCKERIGNORE + "node_modules/\ndist/\n",
     },
     known_errors=_python.PYTHON_KNOWN_ERRORS,
+    generated_docs=FASTAPI_GENERATED_DOCS,
 )
 
 
@@ -764,6 +779,7 @@ def fullstack_pack(frontend: Frontend, service: Service) -> StackPack:
         data_store=DATA_GUIDE,
         entrypoints=tuple(e for e in (frontend.entry, service.entry) if e),
         known_errors=dict(service.known_errors),
+        generated_docs=service.generated_docs,
         wired_by_imports=True,
         acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{js.FRESH_STORE_PER_FILE_GUIDE}",
         stack={

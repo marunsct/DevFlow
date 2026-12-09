@@ -4,27 +4,32 @@ Measured on a medium run: sign-up answered 500 for hours (its tables were never 
 404 under a doubled prefix, and all 24 per-criterion fixers of a sprint worked on a product where no account could be
 made - each was judged by the suite's pass count, which could not move while the foundation stood broken.
 
-The smoke is compiled from the locked interface contract with no model, and run against the started product the way
-the contract's probes are (`round_trip_probe`): the product answers; when its pack's kind serves a page
-(`PAGE_BY_KIND`), the page answers with HTML (LF.2112: one medium run's service looked for its built page one folder too
-high, then returned the file's bytes through a JSON answer, and `/` answered 404 for 30 hours while no step of the smoke
-asked for it); when the contract has a sign-up and a sign-in that
-are due, a fresh account is made and signed in; one create of the main resource (the first due create line) with the
-contract's example bodies, and one read of it back - the record by its id, else the list. Only a clear fault fails a
-step: no answer, a server error, a route that is not there (404, 405), a fresh account that cannot sign in, a token
-from the sign-in refused, a record just made not read back. Any other answer - a body refused, a rate limit, a sign-in
-whose answer carries no token the smoke can read - leaves the smoke unsettled, and an unsettled smoke changes nothing.
+The smoke is compiled from the locked interface contract with no model, and run against the started product the way the
+contract's probes are (`round_trip_probe`): the product answers; when its pack's kind serves a page (`PAGE_BY_KIND`),
+the page answers with HTML (LF.2112: one medium run's service looked for its built page one folder too high, then
+returned the file's bytes through a JSON answer, and `/` answered 404 for 30 hours while no step of the smoke asked for
+it); beside a page, each documentation or schema path the pack's framework serves by itself (`StackPack.generated_docs`)
+that the product's documents, criteria or suite name answers with something other than the page's own document (LF.2143:
+on the same run the page was served for every address ahead of the routes and took the framework's `/docs` and
+`/openapi.json`; the contract held page lines only, so the smoke asked nothing; a path no document names is never asked,
+since a product may move or turn off its framework's own); when the contract has a sign-up and a sign-in that are due, a
+fresh account is made and signed in; one create of the main resource (the first due create line) with the contract's
+example bodies, and one read of it back - the record by its id, else the list. Only a clear fault fails a step: no
+answer, a server error, a route that is not there (404, 405), a fresh account that cannot sign in, a token from the
+sign-in refused, a record just made not read back. Any other answer - a body refused, a rate limit, a sign-in whose
+answer carries no token the smoke can read - leaves the smoke unsettled, and an unsettled smoke changes nothing.
 
 A failed smoke is one blocking defect for its first failing step, with the request, the answer and the server's log;
 while it is open the fix round sends a fixer to it alone (`start_first.held_back`: the next tier after a product that
-does not start). A product with no HTTP contract (a command line, a library), a stack whose pack names no probe
-runner, or a contract with nothing due beyond the start is not smoked. Each result is kept in `RECORD_FILE` and the
-run's transcript.
+does not start). A product with no HTTP contract and no documentation path to ask (a command line, a library), a stack
+whose pack names no probe runner, or a contract with nothing due beyond the start is not smoked. Each result is kept in
+`RECORD_FILE` and the run's transcript.
 """
 from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,6 +53,7 @@ _NOT_THERE = (404, 405)
 STEPS = {
     "start": "the product answers a request",
     "page": "the page answers with HTML",
+    "docs": "the service's own documentation and schema answer, not the page",
     "sign_up": "a fresh account is made",
     "sign_in": "the fresh account signs in",
     "create": "one record of the main resource is made",
@@ -58,6 +64,46 @@ STEPS = {
 #: Where the page is asked for, by the kind of product a pack builds: only a kind that serves a page has the step. A
 #: table, not a rule per stack.
 PAGE_BY_KIND = {"fullstack": "/", "browser_app": "/"}
+
+#: Why the documentation step fails: the path answered with the very document the page answers.
+THE_PAGE_ANSWERED = "the page answered"
+
+
+#: The scheme and host of a full address, taken off so its path reads as one.
+_AN_ORIGIN = re.compile(r"\bhttps?://[^/\s'\"`)]+")
+
+
+def _a_path_named(path: str) -> re.Pattern[str]:
+    """`path` written as an address of its own: `/docs` in "at `/docs`" or `get('/docs')`, never in `/docs/spec.md`."""
+    return re.compile(r"(?<![\w/.~-])" + re.escape(path) + r"(?![\w-]|/[\w.-]|\.\w)")
+
+
+def the_docs_named(paths: Sequence[str], texts: Sequence[str]) -> list[str]:
+    """The pack's documentation and schema paths (`StackPack.generated_docs`) that `texts` name, in the pack's order.
+
+    Only a path named is asked: a product may move or turn off its framework's own documentation, and a path nobody
+    promised may answer with the page (LF.2143). Pure."""
+    # A full address names its path: `http://localhost:8000/docs` is `/docs`.
+    text = _AN_ORIGIN.sub("", "\n".join(str(t or "") for t in texts))
+    return [p for p in dict.fromkeys(str(p) for p in paths or ())
+            if p.startswith("/") and _a_path_named(p).search(text)]
+
+
+def _the_product_s_texts(root: Path, project: str, pack: Any) -> list[str]:
+    """What names the paths a product serves: its README and documents, its criteria and its locked suite's files."""
+    from app.acceptance import suite
+    from app.stacks import release_docs
+
+    texts = [release_docs._the_product_s_documents(root, project)]  # noqa: SLF001 - the one reader of them
+    texts += [str(getattr(c, "text", "") or "") for c in suite.criteria(root)]
+    folder = root / project / str(getattr(pack, "acceptance_dir", "") or "acceptance")
+    pattern = str(getattr(pack, "acceptance_pattern", "") or "*")
+    for path in sorted(folder.glob(pattern))[:50] if folder.is_dir() else ():
+        try:
+            texts.append(path.read_text(encoding="utf-8", errors="replace")[:20_000])
+        except OSError:
+            continue
+    return texts
 
 
 @dataclass
@@ -80,18 +126,23 @@ def _is_due(check: Any, due: Sequence[str] | None) -> bool:
 
 
 def the_smoke(lines: list[Any], bodies: list[Any], due: Sequence[str] | None = None,
-              page: str = "") -> tuple[dict[str, Any] | None, str]:
+              page: str = "", docs: Sequence[str] = ()) -> tuple[dict[str, Any] | None, str]:
     """(what the smoke asks, compiled from the contract; or None and why it asks nothing). Pure.
 
     `due` is the criteria the sprint answers for (None: all of them); a step whose line belongs to a later sprint is
     not asked. `page` is where the product serves its page ("" when it serves none): asked from the first sprint on,
-    whatever is due, since the first sprint is the whole thin path and every later page test opens it.
+    whatever is due, since the first sprint is the whole thin path and every later page test opens it. `docs` are the
+    framework's documentation and schema paths the product's documents name (`the_docs_named`), asked beside the page
+    alone: none may answer with the page's own document (LF.2143), whatever lines the contract has.
     """
     from app.acceptance import edge_probe
     from app.acceptance import interface_contract as ic
 
     http = [ic._a_literal_id_as_a_parameter(c) for c in lines if getattr(c, "kind", "") == "http"]  # noqa: SLF001
-    if not http:
+    docs = list(dict.fromkeys(docs or ())) if page else []
+    if not http and not docs:
+        # Measured on one medium run: a contract of page lines alone, and no step was asked while the page took the
+        # framework's documentation; with documentation paths to ask, the page and they are smoked by themselves.
         return None, "the contract has no HTTP line"
     templated = ic._A_TEMPLATE  # noqa: SLF001
 
@@ -124,7 +175,7 @@ def the_smoke(lines: list[Any], bodies: list[Any], due: Sequence[str] | None = N
     if sign_in is None and made is None and not page:
         return None, "nothing due beyond the start: no sign-up, sign-in or create line of this sprint's criteria"
     start = (made or {}).get("list") or "/"
-    return {"start": start, "page": page, "sign_in": sign_in, "create": made,
+    return {"start": start, "page": page, "docs": docs, "sign_in": sign_in, "create": made,
             "token_keys": list(ic._TOKEN_KEYS)}, ""  # noqa: SLF001
 
 
@@ -139,6 +190,7 @@ import pytest
 
 SMOKE = json.loads(__SMOKE__)
 MARKER = __MARKER__
+THE_PAGE_ANSWERED = __THE_PAGE_ANSWERED__
 NOT_THERE = (404, 405)
 
 
@@ -234,6 +286,12 @@ def _smoke(base_url):
         if not _ok(status):
             return unsettled("page", "GET", SMOKE["page"], status, raw, "the page was refused")
         passed.append("page")
+        for path in SMOKE.get("docs") or []:
+            got_status, got_raw, _ = _answered(base_url, "GET", path, None)
+            if _ok(got_status) and (raw or b"").strip() and (got_raw or b"").strip() == (raw or b"").strip():
+                return failed("docs", "GET", path, got_status, got_raw, THE_PAGE_ANSWERED)
+        if SMOKE.get("docs"):
+            passed.append("docs")
     extra, signed_up = {}, False
     plan = SMOKE["sign_in"]
     if plan:
@@ -308,13 +366,14 @@ def test_foundation_smoke(base_url):
 def pytest_smoke(plans: list[dict[str, Any]]) -> str:
     """A pytest module running the smoke as one test, with the suite's own `base_url`."""
     return (_PYTEST_MODULE.replace("__SMOKE__", repr(json.dumps(plans[0])))
-            .replace("__MARKER__", repr(MARKER)))
+            .replace("__MARKER__", repr(MARKER)).replace("__THE_PAGE_ANSWERED__", repr(THE_PAGE_ANSWERED)))
 
 
 _PLAYWRIGHT_SPEC = """import { test } from '@playwright/test';
 
 const SMOKE = __SMOKE__;
 const MARKER = __MARKER__;
+const THE_PAGE_ANSWERED = __THE_PAGE_ANSWERED__;
 const NOT_THERE = [404, 405];
 
 async function call(request, method, path, body, headers) {
@@ -370,6 +429,14 @@ async function smoke(request) {
     if (ok(got.status) && !html(got)) return failed('page', 'GET', SMOKE.page, got, 'not a page');
     if (!ok(got.status)) return unsettled('page', 'GET', SMOKE.page, got, 'the page was refused');
     passed.push('page');
+    const page = String(got.text || '').trim();
+    for (const path of SMOKE.docs || []) {
+      const asked = await call(request, 'GET', path, null, {});
+      if (ok(asked.status) && page && String(asked.text || '').trim() === page) {
+        return failed('docs', 'GET', path, asked, THE_PAGE_ANSWERED);
+      }
+    }
+    if ((SMOKE.docs || []).length) passed.push('docs');
   }
   let headers = {};
   let signedUp = false;
@@ -434,7 +501,7 @@ test('foundation smoke', async ({ request }) => {
 def playwright_smoke(plans: list[dict[str, Any]]) -> str:
     """A Playwright spec running the smoke as one test, against the suite's own web server."""
     return (_PLAYWRIGHT_SPEC.replace("__SMOKE__", json.dumps(plans[0]))
-            .replace("__MARKER__", json.dumps(MARKER)))
+            .replace("__MARKER__", json.dumps(MARKER)).replace("__THE_PAGE_ANSWERED__", json.dumps(THE_PAGE_ANSWERED)))
 
 
 #: The spec or module each probe runner compiles the smoke into.
@@ -466,8 +533,12 @@ def _the_server_log(project: Path, method: str, path: str) -> str:
     return f"{near}\n\n{tail}" if near and near not in tail else tail
 
 
-def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any = None) -> Result | None:
-    """The smoke against the product as it is now; None when it does not apply or cannot run. Never raises."""
+def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any = None,
+        docs_only: bool = False) -> Result | None:
+    """The smoke against the product as it is now; None when it does not apply or cannot run. Never raises.
+
+    `docs_only`: the page and its documentation paths alone, and None when no such path is named - what the release
+    asks again (`probes_at_release`), where a suite that never asked them can be green."""
     try:
         from app.acceptance import interface_contract as ic
         from app.acceptance import suite
@@ -476,8 +547,13 @@ def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any 
         root = Path(repo_root)
         found = contract.the_pack(root)
         page = PAGE_BY_KIND.get(str(getattr(found[0], "kind", "") or ""), "") if found else ""
-        plan, why = the_smoke(ic.the_locked_contract(root)[:ic.MOST_CHECKS], ic.bodies_for_the_probes(root), due,
-                              page=page)
+        generated = tuple(getattr(found[0], "generated_docs", ()) or ()) if found and page else ()
+        docs = the_docs_named(generated, _the_product_s_texts(
+            root, str((found[1] or {}).get("project") or ""), found[0])) if generated else []
+        if docs_only and not docs:
+            return None
+        lines = [] if docs_only else ic.the_locked_contract(root)[:ic.MOST_CHECKS]
+        plan, why = the_smoke(lines, ic.bodies_for_the_probes(root), due, page=page, docs=docs)
         if plan is None:
             logger.debug("No foundation smoke: %s", why)
             return None
@@ -494,7 +570,7 @@ def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any 
             return None
         test = report.tests[0]
         if getattr(test, "outcome", "") == "passed":
-            steps = ["start", *(["page"] if plan.get("page") else []),
+            steps = ["start", *(["page"] if plan.get("page") else []), *(["docs"] if plan.get("docs") else []),
                      *(["sign_up"] if (plan["sign_in"] or {}).get("signup") else []),
                      *(["sign_in"] if plan["sign_in"] else []), *(["create"] if plan["create"] else []),
                      *(["read"] if plan["create"] and (plan["create"]["read"] or plan["create"]["list"]) else [])]
@@ -558,6 +634,9 @@ def _what_came_back(result: Result) -> str:
         "refused a fresh account": " to the account the smoke had just made",
         "refused the token the sign-in gave": " with the token the sign-in had just given",
         "not a page": ", but not with HTML",
+        THE_PAGE_ANSWERED: (" with the very document the page answers: a page served for every address took this "
+                            "path ahead of the service's own route, so a page served so must answer only what no "
+                            "route of the service answered"),
     }.get(result.why, "")
     return f"{answered}{why}{said}"
 
@@ -590,8 +669,9 @@ def a_defect(result: Result, owner: str) -> Any:
             + "; ".join(STEPS[step] for step in STEPS if step in (*result.passed, result.step))
             + f". The step that fails sends {_the_request(result)}."),
         expected_behavior=(
-            "The product answers; the page it serves, when it serves one, answers with HTML; a fresh account is made "
-            "and signs in; a record made through the contract's create is read back - each with the status the "
+            "The product answers; the page it serves, when it serves one, answers with HTML, and the documentation "
+            "and schema its documents name answer as the service serves them, not with the page; a fresh account is "
+            "made and signs in; a record made through the contract's create is read back - each with the status the "
             "contract gives. Until this holds, every test built on it fails "
             "the same way, so this is fixed first and every other failure is measured again once it holds."),
         actual_behavior=(f"{_the_request(result)} {_what_came_back(result)}."
@@ -616,7 +696,7 @@ def still_raised(repo_root: str | Path, text: str, *, runner: Any = None) -> boo
 
 
 __all__ = [
-    "FOUNDATION_FAILS", "MARKER", "PAGE_BY_KIND", "RECORD_FILE", "RECORD_KIND", "RUNNERS", "STEPS", "Result", "a_defect",
-    "description", "is_a_smoke_defect", "last", "playwright_smoke", "pytest_smoke", "record", "run", "still_raised",
-    "the_smoke",
+    "FOUNDATION_FAILS", "MARKER", "PAGE_BY_KIND", "RECORD_FILE", "RECORD_KIND", "RUNNERS", "STEPS",
+    "THE_PAGE_ANSWERED", "Result", "a_defect", "description", "is_a_smoke_defect", "last", "playwright_smoke",
+    "pytest_smoke", "record", "run", "still_raised", "the_docs_named", "the_smoke",
 ]

@@ -5,7 +5,8 @@ per-criterion fixers of a sprint worked on a product where no account could be m
 (`acceptance.foundation_smoke`) once the product starts: a smoke that fails raises one blocking defect for its first
 failing step, and while that is open the fix round sends a fixer to it alone (`start_first.held_back`). A smoke that
 holds closes it; one that could not be asked or settled this round releases it, so a hold never outlives the
-measurement that made it. A product with no HTTP contract, or one the smoke cannot read, is not affected.
+measurement that made it. A product with no HTTP contract (and no documentation path beside a page to ask), or one
+the smoke cannot read, is not affected.
 """
 from __future__ import annotations
 

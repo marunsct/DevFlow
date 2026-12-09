@@ -113,6 +113,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `PROFILE_FROM_DIAGNOSIS` | Model profile | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `MILESTONE_EVIDENCE_GATE` | Review gates | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
 | `SETUP_SCOPE_GUARD` | Setup scope | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
+| `GATING_FINDING_HOLDS_RELEASE` | Review gates | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off (LF.2107; cost: one extra sprint pass) |
 | `CONTESTED_TESTS_CONFIRMED` | Suite disputes | off | 2 | 0 | 53 | measured: hidden 1.00 on / 0.96 off; minutes 123.35 / 89.90 |
 | `UNIT_TEST_QUARANTINE` | Unit test signal | on | 91 | no signal | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |

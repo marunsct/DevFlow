@@ -6504,6 +6504,38 @@ def pin_the_directory_the_product_names(root: str | Path, product_name: str) -> 
     return name
 
 
+def keep_the_project_apart_from_its_package(root: str | Path, stack: Any, brief: str) -> str | None:
+    """Rename the pinned project folder, while nothing is in it, when the stack's package would share its name.
+
+    The folder is pinned at intake, before the stack is known; the stack decides whether a folder named like the
+    package is a fault (`app.stacks.a_project_folder_apart_from_its_package`). Done right after the stack is chosen,
+    before any stage writes a plan or a file into the folder. A folder with anything in it - a seeded product - keeps
+    its name. Returns the new name, or None when nothing changed. Never raises.
+    """
+    try:
+        from app.stacks import a_project_folder_apart_from_its_package
+
+        base = Path(root)
+        project = pinned_project_directory(base)
+        if not project:
+            return None
+        renamed = a_project_folder_apart_from_its_package(project, stack, brief)
+        if renamed == project or not _is_project_directory(renamed):
+            return None
+        folder = base / project
+        if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+            return None
+        if folder.is_dir():
+            folder.rmdir()
+        (base / PROJECT_MARKER).write_text(f"{renamed}\n", encoding="utf-8")
+        (base / renamed).mkdir(parents=True, exist_ok=True)
+        logger.info("Project folder `%s/` renamed `%s/`: the package it holds is named `%s`", project, renamed, project)
+        return renamed
+    except Exception:  # noqa: BLE001 - the folder stays as pinned
+        logger.warning("Could not keep the project folder apart from its package", exc_info=True)
+        return None
+
+
 def _file_blocking_directory(root: Path, target: Path) -> str | None:
     """The workspace-relative path of a plain file standing where a directory must go.
 

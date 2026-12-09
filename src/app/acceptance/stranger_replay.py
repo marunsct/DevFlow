@@ -93,6 +93,11 @@ _NOT_A_COMMAND = re.compile(r"(?:curl|wget|https?:|HTTP/)|^(?:GET|POST|PUT|PATCH
 _A_CONTAINER_RUNTIME = re.compile(r"^(?:sudo\s+)?(?:docker|podman|nerdctl)\b")
 _A_PORT_GIVEN = re.compile(r"\bPORT=(\d+)\b")
 _A_PORT_FLAG = re.compile(r"(--port[= ])(\d+)\b")
+#: A setting the README leaves for the reader to fill in (`PORT=<port>`, `DATA_DIR=<dir>`, `--port <port>`): a stranger
+#: writes a value there, and a shell reads `<port>` as a redirect from a file of that name.
+_A_PLACEHOLDER_SETTING = re.compile(r"\b([A-Z][A-Z0-9_]*)=<[^<>\s/]{1,40}>")
+_A_PLACEHOLDER_PORT_FLAG = re.compile(r"(--port[= ])<[^<>\s/]{1,40}>")
+_A_PLACE_NAME = re.compile(r"(?:DIR|PATH|FILE|FOLDER|ROOT)$")
 _A_PARAMETER = re.compile(r"\{[^}/]*\}|:[A-Za-z_]\w*|<[^>/]*>")
 
 
@@ -148,6 +153,17 @@ def _with_its_set_up(lines: list[str], index: int) -> list[str]:
 def on_this_port(lines: Sequence[str], port: int) -> str:
     """The start lines as one script, each port the README writes out given as `port`."""
     script = "\n".join(lines)
+
+    def filled(found: re.Match[str]) -> str:
+        name = found.group(1)
+        if name.endswith("PORT"):
+            return f"{name}={port}"
+        if _A_PLACE_NAME.search(name):
+            return f'{name}="$(mktemp -d)"'
+        return found.group(0)
+
+    script = _A_PLACEHOLDER_SETTING.sub(filled, script)
+    script = _A_PLACEHOLDER_PORT_FLAG.sub(lambda m: f"{m.group(1)}{port}", script)
     script = _A_PORT_GIVEN.sub(f"PORT={port}", script)
     return _A_PORT_FLAG.sub(lambda m: f"{m.group(1)}{port}", script)
 

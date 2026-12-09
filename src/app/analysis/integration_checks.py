@@ -5484,6 +5484,8 @@ def _actions_required_in(text: str, required: dict[str, str]) -> dict[str, str]:
                 if not _LOOKS_LIKE_A_CRITERION.search(lowered):
                     continue
         for match in _ACTION_LIST.finditer(lowered):
+            if _A_NEGATED_LIST.search(lowered[: match.start()]):
+                continue
             parts = [
                 piece.strip()
                 for piece in re.split(r",\s*(?:and|or)\s+|/|,|\s+and\s+|\s+or\s+", match.group(1))
@@ -5640,10 +5642,27 @@ def _actions_the_brief_requires(brief: str) -> dict[str, str]:
 #: was held as "the brief is not delivered" for `search` and `filter`, read
 #: from "Replacement criteria: Move to SQLite when ... or search/filter/pagination
 #: enters scope. None of these is in the current acceptance criteria."
+#:
+#: Also a line that disposes of actions it was asked about (LF.2138). Measured on one run of a library of four pure
+#: string functions: sent back by this check, its milestone plan answered "This revision's deliverable is the
+#: disposition of the three requested changes (user can `create`, `edit`, `rename`). All three are the same
+#: pattern-match false positive ...", and that answer, in a document this check reads, was the requirement the run
+#: then finished `not_deliverable` on with every test green. A false positive, a descope, a requested change, a
+#: disposition, "beyond the brief", or this check's own words quoted back is a reply to a finding, never the
+#: product's requirement - the loop `_DOCUMENTS_THAT_STATE_REQUIREMENTS` closes for reviews, here through the plan.
 _NOT_A_REQUIREMENT = re.compile(
     r"replacement criteri|out of (?:this |the )?(?:release|scope)|not in (?:the )?(?:current )?scope|"
     r"enters? (?:the )?scope|none of these (?:is|are) in|not (?:in|part of) (?:the |this )?(?:current )?"
     r"(?:release|mvp|acceptance criteria)"
+    r"|false positive|\bdescop|requested changes?\b|\bdisposition|beyond the (?:approved |operator's )?brief"
+    r"|own documents require|brief requires that a user can"
+)
+
+#: What makes a list of actions say they are absent: "contains no create/edit/rename criterion", "the absence of any
+#: add/edit/delete surface", "works without add/edit". Read just before the list, so a requirement on the same line
+#: ("users can add, edit and delete notes; the suite has no sort/filter criterion") still counts (LF.2138).
+_A_NEGATED_LIST = re.compile(
+    r"\b(?:no|not|never|without|lacks?|lack of|absence of)\s+(?:(?:a|an|any|the)\s+)?[`'\"(]*$"
 )
 
 #: A short label line that is not a heading and ends in a colon: "**Acceptance:**", "Out of scope:".

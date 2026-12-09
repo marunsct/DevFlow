@@ -190,6 +190,7 @@ def each_test_its_own_lookup_store(monkeypatch):
 
     The lookups share one store across runs and machines (plan KS.5, `app.tools.lookup_store`), and the suite's Redis
     is one for all tests and workers: without a name of its own, one test's kept answer or spent cap is another's.
+    The name covers the files the store falls back to while Redis does not answer (`lookup_store._folder`) as well.
     """
     import uuid
 

@@ -32,7 +32,8 @@ What it holds:
   a label copies the answer the store holds then - or the one it asks for - into the snapshot, where it never goes
   stale; every later read under that label, by either arm of a pair or a rerun, gets that same answer.
 
-`LOOKUPS_STORE_PREFIX` names the deployment's keys (default `lookups`), so two deployments may share one Redis.
+`LOOKUPS_STORE_PREFIX` names the deployment's keys (default `lookups`), so two deployments may share one Redis; it
+names the files it falls back to too (`DATA_DIR/lookups-<name>`; the default name keeps `DATA_DIR/lookups`).
 
 The rest of HK.12 (LF.1308) added, used by `app.tools.lookup_service`:
 
@@ -145,7 +146,11 @@ def _prefix() -> str:
 
 
 def _folder() -> Path:
-    return Path(os.environ.get("DATA_DIR") or "data") / "lookups"
+    """This machine's files for the store named `_prefix()`: `DATA_DIR/lookups` for the default name, else
+    `DATA_DIR/lookups-<name>`. A value is read from these files whenever the store holds none, so one folder for every
+    name let a value kept under one name while the store did not answer be read under another."""
+    name = _prefix()
+    return Path(os.environ.get("DATA_DIR") or "data") / ("lookups" if name == "lookups" else f"lookups-{name}")
 
 
 def _client() -> Any | None:

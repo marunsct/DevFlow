@@ -228,6 +228,7 @@ For each stage: owner module, what it reads, what it writes, how it fails and wh
 | Specification section repairs | 2 | `MAX_SPECIFICATION_REPAIRS` | proceeds to review |
 | Acceptance review rounds | 3 (+2 for a suite that cannot run or proves nothing); fast delivery: 1 send-back | `acceptance_nodes.MAX_ACCEPTANCE_ROUNDS` | lock with problems open, or fail when the suite cannot run |
 | Suite repairs (reopen after lock) | 2 shared; past them each test never sent before earns one repair of its own (bounded per distinct test, LF.1998) | `MAX_SUITE_REPAIRS` | later failures of those tests are "beyond repair": deferred and named |
+| Failing tests a dispute shows | 6; past six, one test for each way they fail (a shared helper and answer is one way), criterion by criterion, and last those the harness already sends to QA by itself (LF.2142); up to 12 with `DISPUTE_SEES_EVERY_CAUSE` (off until measured), the characters shown kept the same | `suite_dispute.MOST_TESTS`, `MOST_CAUSES` | the rest wait for the next dispute |
 | Reclassifications by dispute | max(2, a tenth of the locked tests), for rulings on the lead's judgement alone; a test the harness proved (a settling check, or measured order dependence) takes no place (LF.1998) | `MOST_RECLASSIFICATIONS` | further rulings are refused |
 | Remediation attempts (charged rounds) | 3 | `sprint.DEFAULT_MAX_REMEDIATION_ATTEMPTS` | `_replan_or_escalate` |
 | Re-plans of one sprint | 3 re-plans (four attempts); past it the sprint escalates | `MAX_MILESTONE_REVISIONS` used by `_replan_or_escalate` | escalation |

@@ -454,7 +454,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
 
     from app.acceptance import suite as acceptance_suite
     from app.acceptance.requests import shares_one_service
-    from app.agents.suite_dispute import build_dispute_request, tests_it_names
+    from app.agents.suite_dispute import build_dispute_request, tests_it_names, the_failures_to_show
     from app.graph.acceptance_nodes import SPRINT_REPLAN, reopen_the_suite_for
 
     # Held mid-attempt, it goes back to the attempt: a repaired suite to the
@@ -468,13 +468,24 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     if not failing:
         return _handing_on(stage=carry_on, disputed_sprints=disputed, dispute_returns_to=None, dispute_reason=None)
     root = state["repository"].root_path
-    # The files of the tests judged first, so the cut never falls on them (LF.1618).
-    code = acceptance_suite.the_code_for_a_dispute(root, [name for name, _, _ in failing])
     # What the runner's own matching rules out in a failing test's code: told to the judge, and never kept as sound.
     shown_by_the_code = acceptance_suite.what_the_code_shows_of(root, [name for name, _, _ in failing])
     # And a failure that is the suite's own call or name going wrong, read from the failure itself.
     shown_by_the_code += [item for item in acceptance_suite.what_the_failure_shows_of(failing, root)
                           if not any(item[0] == name for name, _ in shown_by_the_code)]
+    # A test that failed on a refusal for calling too often is named even when the judge kept it (LF.1896, LF.2109): by
+    # the test server's contract that is the contract's fault, not a judgement, so it takes no place under the cap.
+    from app.graph import first_failure
+
+    refused_by_a_limit = [name for name, _ in first_failure.refused_by_a_limit(root)
+                          if any(name == shown for shown, _, _ in failing)]
+    # The judge's window, one test for each way they fail before a second of any, and what the harness names by
+    # itself last (LF.2142): measured on a medium run's copy, six tests refused at one helper filled it.
+    named_by_the_harness = [*(name for name, _ in shown_by_the_code), *refused_by_a_limit,
+                            *(name for name, _, _ in failing if "missing from locked suite" in name)]
+    in_view = [name for name, _, _ in the_failures_to_show(failing, named_by_the_harness)]
+    # The files of the tests judged first, so the cut never falls on them (LF.1618).
+    code = acceptance_suite.the_code_for_a_dispute(root, in_view)
     # What may explain a failing test's failure without ruling the test out: weighed by the judge, never reopened alone.
     suggested_by_the_code = acceptance_suite.what_the_code_suggests_of(root, [name for name, _, _ in failing])
     agent = create_suite_dispute_agent(
@@ -492,7 +503,8 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                                   measured=acceptance_suite.the_suite_s_own_words_when_last_measured(root),
                                   shared_service=shares_one_service(root),
                                   found_in_the_code=list(dict.fromkeys(finding for _, finding in shown_by_the_code)),
-                                  suggested_by_the_code=list(dict.fromkeys(item for _, item in suggested_by_the_code))),
+                                  suggested_by_the_code=list(dict.fromkeys(item for _, item in suggested_by_the_code)),
+                                  named_by_the_harness=named_by_the_harness),
             str(state.get("dispute_reason") or ""),
         ), state), state["repository"].root_path),
         output_key="__suite_dispute__",
@@ -520,12 +532,6 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             logger.warning("The dispute kept `%s`, which its own code shows cannot pass; it is reopened", name)
             named.append(f"`{name}` cannot pass for any product that does what its criterion says: {finding} "
                          "Fix the test so that it checks what the criterion says.")
-    # A test that failed on a refusal for calling too often is named even when the judge kept it (LF.1896, LF.2109): by
-    # the test server's contract that is the contract's fault, not a judgement, so it takes no place under the cap.
-    from app.graph import first_failure
-
-    refused_by_a_limit = [name for name, _ in first_failure.refused_by_a_limit(root)
-                          if any(name == shown for shown, _, _ in failing)]
     for name in refused_by_a_limit:
         if not any(f"`{name}`" in item for item in named):
             named.append(f"`{name}` failed on a refusal for calling too often (429), answered or expected: by the test "
@@ -626,7 +632,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         from app.graph import dispute_outcomes
 
         record = dispute_outcomes.outcome(
-            shown=[name for name, _, _ in failing], called_wrong=called_wrong, refused=refused,
+            shown=in_view, called_wrong=called_wrong, refused=refused,
             passed_alone=passed_alone, service_stopped=service_stopped, past_the_cap=past_the_cap,
             missing=missing, reopened=reopened, confirmed=confirmed,
             # By the rulings themselves, so each is the name `passed_alone` records for it.

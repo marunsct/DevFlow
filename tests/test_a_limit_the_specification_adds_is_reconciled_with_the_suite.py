@@ -161,7 +161,7 @@ def test_a_limit_the_suite_fits_within_is_no_finding(tmp_path):
 
     assert client_limits.collisions("\n".join(roomy), the_measured_suite()) == []
     assert client_limits.reconcile_before_the_lock(a_state(root, roomy), {}) == ""
-    assert client_limits.environment(root) == {}
+    assert not (root / client_limits.RECORD_FILE).exists()
 
 
 def test_a_specification_with_no_limit_is_left_as_it_was(tmp_path):

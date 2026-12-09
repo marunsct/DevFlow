@@ -124,6 +124,21 @@ def unchanged_since_the_suite_measured(repo_root: str | Path) -> bool:
     return bool(measured) and measured == fingerprint(repo_root)
 
 
+def product_changed_since(repo_root: str | Path, commit: str, besides: tuple[str, ...] = ()) -> bool | None:
+    """Whether any of the product's files differs now from `commit` - changed, removed or added - leaving out the
+    harness's paths and the workspace-relative folders `besides`; None when git cannot tell."""
+    if not commit:
+        return None
+    root = Path(repo_root)
+    changed = _git(root, "diff", "--name-only", "-z", commit, "--", ".", *_NOT_THE_PRODUCT)
+    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", ".", *_NOT_THE_PRODUCT)
+    if changed is None or untracked is None:
+        return None
+    folders = tuple(folder.strip("/") + "/" for folder in besides if folder.strip("/"))
+    names = [name for name in f"{changed}\0{untracked}".split("\0") if name.strip()]
+    return any(not (folders and name.startswith(folders)) for name in names)
+
+
 def reason(criteria: list[str]) -> str:
     """What the dispute is told about an unstable criterion."""
     named = ", ".join(criteria) or "this criterion"
@@ -133,4 +148,4 @@ def reason(criteria: list[str]) -> str:
             "what they read and not rely on what ran before them.")
 
 
-__all__ = ["fingerprint", "reason", "unchanged_since_the_suite_measured"]
+__all__ = ["fingerprint", "product_changed_since", "reason", "unchanged_since_the_suite_measured"]

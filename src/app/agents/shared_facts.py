@@ -235,7 +235,16 @@ def what_the_setup_decides(pack: Any, project: str, package: str | None) -> list
     for fact in getattr(pack, "design_facts", None) or ():
         lines.append("- " + pack.filled(fact, project, "", package))
     lines.extend(_what_the_setup_already_writes(pack, project, package))
+    if str(getattr(pack, "kind", "")) in _KINDS_WITH_A_SERVICE:
+        # The test server's contract, before any limit or test is written (LF.2109).
+        from app.acceptance.client_limits import TEST_SERVER_CONTRACT
+
+        lines.append(TEST_SERVER_CONTRACT)
     return lines
+
+
+#: Products whose acceptance suite calls one running service.
+_KINDS_WITH_A_SERVICE = frozenset({"http_api", "fullstack"})
 
 
 #: Dependency manifests whose runtime lines the setup's design stages are told; a development one is left out.

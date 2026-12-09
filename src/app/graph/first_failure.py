@@ -25,7 +25,9 @@ Measured on a medium run, where two fixers spent 46 minutes on one criterion and
 - **A limit the suite spends on itself (LF.1895).** On another medium run, 23 tests of earlier sprints' files that had
   passed were answered 429 once a later sprint's file signed in more on the one service. Before a fixer of a defect
   about the refusal is sent, such tests - passing when the last sprint was accepted, refused by a limit now, with tests
-  added since - hold the same dispute, with a reason naming them and how a suite spends a limit once.
+  added since - hold the same dispute, with a reason naming them and how a suite spends a limit once. Since LF.2109
+  any test failing on such a refusal, answered or expected, at any count, holds it: by the test server's contract
+  (`client_limits.TEST_SERVER_CONTRACT`) a refusal for calling too often is the contract's fault before any fixer's.
 
 Nothing here names a language, a framework or a runner: the files are run as the suite's own command runs them, the
 status is read from what the test printed, and the server's log is what the run already captures. Never raises.
@@ -271,12 +273,11 @@ def dispute_reason(defect: Any, held: Sequence[tuple[str, str]]) -> str:
             + ". Judge whether each can pass for a product that meets its criterion in this sprint.")
 
 
-# --- a limit the suite spends on its own earlier tests -----------------------------------------------------------------
+# --- a refusal for calling too often is the test server's contract broken ------------------------------------------
 
-#: Earlier tests refused by a limit before the suite, not the product, is blamed: as many as one cause needs elsewhere.
-LEAST_SPENT = 3
-#: A failure that says a limit refused it, whatever the runner printed around it.
+#: A failure that says a limit refused it, or that a test expected such a refusal, whatever the runner printed.
 _REFUSED_BY_A_LIMIT = re.compile(r"\b429\b|\btoo many requests\b", re.I)
+_AN_ANSI_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _the_tests_measured(saved: dict[str, Any]) -> list[dict[str, Any]]:
@@ -284,56 +285,56 @@ def _the_tests_measured(saved: dict[str, Any]) -> list[dict[str, Any]]:
             if isinstance(c, dict) for t in c.get("tests") or [] if isinstance(t, dict)]
 
 
-def spent_by_the_suite(root: str | Path | None) -> list[tuple[str, str]]:
-    """(test, what it said) for each test that passed when the last sprint was accepted and is now refused by a limit on
-    how often one client may call, when the suite has gained tests since; [] when fewer than `LEAST_SPENT` are.
+def refused_by_a_limit(root: str | Path | None) -> list[tuple[str, str]]:
+    """(test, what it said) for each test the latest measurement failed on a refusal for calling too often - answered
+    429 or "too many requests", or expecting that answer; [] for none. Any count, whatever the suite did since the last
+    sprint was accepted (LF.2109, generalising LF.1895).
 
-    Measured on a medium run (LF.1895): one service served the whole suite, a later sprint's file signed in more often
-    than the limit left room for, and 23 tests of the earlier files - each passing when its sprint was accepted - were
-    answered 429. Nothing in the product they test had changed; the suite had grown. Never raises.
+    The acceptance start always gives the product `CLIENT_RATE_LIMIT` (`client_limits.environment`), and no locked test
+    may expect a refusal unless it calls as a client no other test is: by that contract a measured refusal is the
+    contract's fault - files spending a limit, a limit that reads no count from the variable, or a test expecting what
+    the contract rules out - before it is any fixer's. Measured on two medium runs: 22 of 37 final failures were
+    answered 429, and fixers were sent at the product for most of a day. Never raises.
     """
     if not root:
         return []
     try:
-        from app import ci
         from app.acceptance import first_failing_step
         from app.graph import fresh_evidence
 
-        accepted = ci.load(root, "accepted")
-        if accepted is None or not accepted.acceptance_ran or not accepted.acceptance:
-            return []
         saved = fresh_evidence.latest(root)
         if not saved:
             return []
-        before = accepted.acceptance
-        tests = _the_tests_measured(saved)
-        if not any(not ci.the_same_test(before, str(t.get("name") or "")) for t in tests):
-            return []  # the suite has not grown since the last sprint was accepted
-        failed = [t for t in tests if t.get("outcome") == "failed"]
-        spent: dict[str, str] = {}
+        failed = [t for t in _the_tests_measured(saved) if t.get("outcome") == "failed"]
+        refused: dict[str, str] = {}
         for test, answer in zip(failed, first_failing_step.answers(failed)):
             name, message = str(test.get("name") or ""), str(test.get("message") or "")
-            same = ci.the_same_test(before, name)
-            if (name and same and all(before[key] == "passed" for key in same)
-                    and (answer == first_failing_step.RATE_LIMITED or _REFUSED_BY_A_LIMIT.search(message))):
-                spent.setdefault(name, message)
-        return list(spent.items()) if len(spent) >= LEAST_SPENT else []
+            if name and (answer == first_failing_step.RATE_LIMITED
+                         or _REFUSED_BY_A_LIMIT.search(_AN_ANSI_COLOUR.sub("", message))):
+                refused.setdefault(name, message)
+        return list(refused.items())
     except Exception:  # noqa: BLE001 - the product is blamed, as before
-        logger.debug("Could not tell whether the suite spends a limit on its earlier tests", exc_info=True)
+        logger.debug("Could not tell whether a limit on calling refused the suite", exc_info=True)
         return []
 
 
-def spent_reason(spent: Sequence[tuple[str, str]]) -> str:
-    """Why the QA lead is asked about tests the suite's own growth had refused by a limit."""
-    from app.acceptance.client_limits import SPEND_A_LIMIT_ONCE
+def refused_reason(refused: Sequence[tuple[str, str]], root: str | Path | None = None) -> str:
+    """Why the QA lead is asked about tests a limit on calling refused, before any fixer: the contract's fault."""
+    from app.acceptance.client_limits import (
+        ENVIRONMENT_NAME, LEAST_COUNT_GIVEN, ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN, SPEND_A_LIMIT_ONCE, environment,
+    )
 
-    names = [name for name, _ in spent]
+    names = [name for name, _ in refused]
     shown = ", ".join(f"`{name}`" for name in names[:8]) + (f" and {len(names) - 8} more" if len(names) > 8 else "")
-    return (f"{len(names)} locked tests that passed when the last sprint was accepted are now refused by a limit on how "
-            f"often one client may call (429, too many requests): {shown}. Only the suite has grown since: its files "
-            "run against one service from one address, and the tests added since spend the limit before these run. "
-            "That is a fault of the suite, not of the product: these tests go to the suite's repair, which changes how "
-            f"the files spend the limit, not what any test checks. {SPEND_A_LIMIT_ONCE}")
+    given = environment(root).get(ENVIRONMENT_NAME) if root else str(LEAST_COUNT_GIVEN)
+    return (f"{len(names)} locked test{'s' if len(names) != 1 else ''} failed on a refusal for calling too often "
+            f"(429, too many requests), answered or expected: {shown}. By the test server's contract that is not the "
+            f"product's fault alone: the acceptance start runs the product with `{ENVIRONMENT_NAME}={given}`, every "
+            f"file runs against one service from one address, and {ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN[0].lower()}"
+            f"{ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN[1:]} These tests go to the suite's repair, which changes how the "
+            "files spend the limit, or takes out an expectation of a refusal the contract rules out, and nothing else "
+            f"any test checks; a limit the product keeps reads its count from `{ENVIRONMENT_NAME}`. "
+            + SPEND_A_LIMIT_ONCE)
 
 
 def _about_the_limit(defect: Any, spent: Sequence[tuple[str, str]]) -> bool:
@@ -369,8 +370,8 @@ def held_as_a_dispute(state: Any, cycle: Any, index: int) -> dict[str, Any] | No
             return None
         defect = cycle.defects[index]
         root = state["repository"].root_path
-        # Earlier tests the suite's own growth had refused by a limit: the suite's to repair, before any fixer (LF.1895).
-        spent = spent_by_the_suite(root)
+        # A refusal for calling too often, in any test: the test server's contract broken, before any fixer (LF.2109).
+        spent = refused_by_a_limit(root)
         if spent and _about_the_limit(defect, spent):
             from app.graph.workflow import _a_dispute_may_be_held_now, _handing_on
 
@@ -381,12 +382,16 @@ def held_as_a_dispute(state: Any, cycle: Any, index: int) -> dict[str, Any] | No
 
             defect_ledger.note("held for the lead", stage, defect=defect, round_=state.get("test_round", 0),
                                index=index, sprint=state.get("current_sprint_index", 0),
-                               detail=f"{len(spent)} earlier test(s) that passed are refused by a limit the suite spends")
-            logger.warning("Defect '%s': %d test(s) that passed when the last sprint was accepted are refused by a "
-                           "limit since the suite grew; the QA lead judges the suite before a fixer is sent",
-                           str(defect.description)[:80], len(spent))
+                               detail=f"{len(spent)} test(s) failed on a refusal for calling too often")
+            logger.warning("Defect '%s': %d test(s) failed on a refusal for calling too often; the test server's "
+                           "contract is judged before a fixer is sent", str(defect.description)[:80], len(spent))
+            # Its criterion's other tests no fix of this sprint can make pass go to the same dispute, as below.
+            held = (held_for_the_lead(root, run_alone(root, defect), _the_specification_text(state))
+                    if _its_criteria(defect) else [])
+            held = [(name, why) for name, why in held if name not in dict(spent)]
             return _handing_on(stage="acceptance_dispute", dispute_returns_to="test_and_triage", fix_base_commit="",
-                               dispute_reason=spent_reason(spent))
+                               dispute_reason=refused_reason(spent, root)
+                               + (f"\n{dispute_reason(defect, held)}" if held else ""))
         if not _its_criteria(defect):
             return None
         from app.graph.workflow import _a_dispute_may_be_held_now, _handing_on
@@ -467,7 +472,7 @@ def after_a_write(root: str | Path, defect: Any) -> str:
 
 
 __all__ = [
-    "HEADING", "LEAST_SPENT", "MOST_SHOWN", "UNLOGGED_HEADING", "after_a_write", "dispute_reason", "for_a_fixer",
-    "held_as_a_dispute", "held_for_the_lead", "received", "result", "run_alone", "spent_by_the_suite", "spent_reason",
+    "HEADING", "MOST_SHOWN", "UNLOGGED_HEADING", "after_a_write", "dispute_reason", "for_a_fixer",
+    "held_as_a_dispute", "held_for_the_lead", "received", "refused_by_a_limit", "refused_reason", "result", "run_alone",
     "unlogged", "unlogged_section",
 ]

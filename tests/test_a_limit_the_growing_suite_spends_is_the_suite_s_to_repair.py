@@ -6,7 +6,7 @@ spent more. 23 tests of the earlier files that had passed were then answered 429
 product's, and the sprint ran 257 active minutes against a budget of 126 with its fixers at product code.
 
 - the writers of the suite are told, when the brief, criteria or specification state a limit, how not to spend it;
-- before a fixer is sent, earlier tests that passed and are refused 429 only since the suite grew go to the QA lead;
+- before a fixer is sent, tests that fail on a refusal for calling too often go to the QA lead (any count since LF.2109);
 - the dispute names them even when the judge kept them, and the repair is told the limit is the cause;
 - a fixer told the product's limit is the cause is told what the suite's own start gives the product.
 """
@@ -73,26 +73,38 @@ def test_earlier_tests_refused_by_a_limit_only_since_the_suite_grew_go_to_the_le
     assert "agent loop" not in seen.events, "no fixer before the lead has judged the suite"
     reason = update["dispute_reason"]
     assert all(f"`{name}`" in reason for name in EARLIER)
-    assert "429" in reason and "shared setup" in reason and "runs last" in reason
+    assert "429" in reason and "shared setup" in reason and "`CLIENT_RATE_LIMIT=1000`" in reason
     assert not BANNED.search(reason)
 
 
-def test_the_same_refusals_with_no_test_added_since_stay_the_product_s(tmp_path, monkeypatch):
-    root = _measured(tmp_path, grown=False)
+# --- LF.2109: any refusal for calling too often is the test server's contract broken, before any fixer ----------------
+
+
+def test_a_single_refusal_with_no_test_added_since_goes_to_the_lead_before_a_fixer(tmp_path, monkeypatch):
+    """Generalises LF.1895: by the test server's contract a measured 429 in any test, at any count, whether or not the
+    suite grew, is the contract's fault before it is a fixer's."""
+    root = _measured(tmp_path, grown=False, refused=1)
 
     update, seen = _dispatched(root, monkeypatch)
 
-    assert update.get("stage") != "acceptance_dispute"
-    assert "agent loop" in seen.events
+    assert update["stage"] == "acceptance_dispute"
+    assert "agent loop" not in seen.events
+    assert f"`{EARLIER[0]}`" in update["dispute_reason"]
 
 
-def test_one_or_two_earlier_tests_refused_are_not_yet_called_the_suite_s(tmp_path, monkeypatch):
-    root = _measured(tmp_path, refused=2)
+def test_a_test_expecting_a_refusal_the_contract_rules_out_goes_to_the_lead_before_a_fixer(tmp_path, monkeypatch):
+    """The other half of the measured collision: once the limit reads the acceptance start's count, the locked test
+    that called 21 times for a 429 gets 200 - the contract's fault, not a limit for a fixer to tighten."""
+    root = _measured(tmp_path, grown=False, refused=0)
+    expected_a_refusal = "Error: expect(received).toBe(expected)\n\n    Expected: 429\n    Received: 200\n"
+    saved = json.loads((root / suite.RESULT_FILE).read_text())
+    saved["criteria"]["AC-1"]["tests"][0].update(outcome="failed", message=expected_a_refusal)
+    (root / suite.RESULT_FILE).write_text(json.dumps(saved))
 
     update, seen = _dispatched(root, monkeypatch)
 
-    assert update.get("stage") != "acceptance_dispute"
-    assert "agent loop" in seen.events
+    assert update["stage"] == "acceptance_dispute"
+    assert "expected" in update["dispute_reason"] and "identity of its own" in update["dispute_reason"]
 
 
 # --- LF.1896: the dispute names them, and the repair is told the cause ------------------------------------------------
@@ -153,7 +165,7 @@ def test_a_brief_that_limits_sign_ins_tells_the_writers_to_sign_in_once_and_shar
 
     assert "limits how often one client may call" in said
     assert "once, in the suite's shared setup" in said
-    assert "in the file that runs last" in said and "an identity of its own" in said
+    assert "unless it calls under a client identity of its own that no other test uses" in said
     assert "Assert no count that depends on how many requests the files before it made" in said
 
 
@@ -184,5 +196,5 @@ def test_the_fixer_is_told_the_suite_s_own_start_sets_only_the_port_and_the_data
     said = acceptance_nodes.A_LIMIT_THE_SUITE_MEETS
 
     assert "Keep the limit" in said and "size it for the use the brief describes" in said
-    assert "`PORT`" in said and "`DATA_DIR`" in said and "sets only" in said
+    assert "`PORT`" in said and "`DATA_DIR`" in said and "`CLIENT_RATE_LIMIT`" in said
     assert not BANNED.search(said)

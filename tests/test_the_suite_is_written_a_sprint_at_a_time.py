@@ -218,28 +218,28 @@ class TestALaterSprint:
 
     def test_sprint_two_s_tests_are_written_and_locked_at_its_start_and_sprint_one_s_still_run(self, sprint_one_locked):
         root = sprint_one_locked.root
-        first = (root / PROJECT / "acceptance" / "test_part_1.py").read_text()
+        first = (root / PROJECT / "acceptance" / "test_s01_part_1.py").read_text()
 
         locked = _write_and_lock(root, 1)
 
         assert sprint_one_locked.writers.asked[-1][0] == ["AC-3", "AC-4"]
         assert locked["stage"] == "technical_lead" and suite._state(root)["lock_version"] == 2
-        assert (root / PROJECT / "acceptance" / "test_part_1.py").read_text() == first
+        assert (root / PROJECT / "acceptance" / "test_s01_part_1.py").read_text() == first
         assert _tests_ran(root) == ["test_ac1_holds", "test_ac2_holds", "test_ac3_holds", "test_ac4_holds"]
 
     def test_its_writers_are_told_what_is_locked_and_what_decides_a_test(self, sprint_one_locked):
         _write_and_lock(sprint_one_locked.root, 1)
 
         text = sprint_one_locked.writers.asked[-1][1]
-        assert "items/acceptance/test_part_1.py" in text and "put back" in text
+        assert "items/acceptance/test_s01_part_1.py" in text and "put back" in text
         assert "never open the product's files" in text
         assert "Nothing of the product's features is built yet" not in text
 
     def test_a_change_to_an_earlier_sprint_s_file_is_put_back_and_said(self, sprint_one_locked):
         root = sprint_one_locked.root
-        earlier = root / PROJECT / "acceptance" / "test_part_1.py"
+        earlier = root / PROJECT / "acceptance" / "test_s01_part_1.py"
         first = earlier.read_text()
-        sprint_one_locked.writers.also = {f"{PROJECT}/acceptance/test_part_1.py": "def test_ac1_holds():\n    pass\n"}
+        sprint_one_locked.writers.also = {f"{PROJECT}/acceptance/test_s01_part_1.py": "def test_ac1_holds():\n    pass\n"}
         state = _state(root, sprint_plan=_plan(), current_sprint_index=1)
         started = nodes.sprint_acceptance(state, CONFIG, CTX)
         written = nodes.acceptance_author({**state, **started}, CONFIG, CTX)
@@ -248,7 +248,7 @@ class TestALaterSprint:
 
         assert earlier.read_text() == first
         assert sent["stage"] == "acceptance_author"
-        said = [item for item in sent["acceptance_feedback"] if "test_part_1.py" in item and "back as it was locked" in item]
+        said = [item for item in sent["acceptance_feedback"] if "test_s01_part_1.py" in item and "back as it was locked" in item]
         assert said and not BANNED.search(said[0])
 
     def test_qa_adding_a_sprint_is_refused_a_write_to_an_earlier_sprint_s_file(self, sprint_one_locked, monkeypatch):
@@ -258,7 +258,7 @@ class TestALaterSprint:
         monkeypatch.setattr("app.observability.transcript._stage_from_config", lambda default="": "acceptance_author_0")
 
         with pytest.raises(repository.RepositoryToolError) as refused:
-            repository.write_approved_artifact(sprint_one_locked.root, f"{PROJECT}/acceptance/test_part_1.py", "x = 1\n")
+            repository.write_approved_artifact(sprint_one_locked.root, f"{PROJECT}/acceptance/test_s01_part_1.py", "x = 1\n")
 
         assert "earlier sprint" in str(refused.value)
         assert not BANNED.search(str(refused.value))

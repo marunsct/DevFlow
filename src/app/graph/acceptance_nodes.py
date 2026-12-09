@@ -32,6 +32,7 @@ from langchain_core.runnables import RunnableConfig
 from app.observability.degraded import degraded
 from app.acceptance import requests as acceptance_requests
 from app.acceptance import first_failing_step, start_output, suite
+from app.acceptance.client_limits import ENVIRONMENT_NAME
 from app.acceptance.criteria import number
 from app.graph import acceptance_batches, suite_by_file
 from app.agents.shared_facts import with_the_facts
@@ -1114,6 +1115,11 @@ def _the_repair_measured(root: str | Path) -> tuple[list[str], Any, str]:
     untouched = suite.put_back_tests_the_repair_was_not_sent_for(root)
     if untouched:
         logger.warning("Put back %d test(s) the repair was not sent for: %s", len(untouched), ", ".join(untouched[:8]))
+    # The expected value the repair corrected, corrected the same in every other locked test making the same call
+    # (LF.2111).
+    from app.acceptance import same_expectation
+
+    same_expectation.repaired_alike(root)
     problems = suite.gaps(root)
     result = suite.run(root)
     worse = suite.a_repair_that_made_it_worse(root, result)
@@ -1165,6 +1171,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     written = suite.test_bodies(root)
     # A file the runner skips only for its name's separator is renamed, not sent back (five rounds once ran out on it).
     suite.rename_files_the_runner_skips(root)
+    # A sprint's new files are named to run after the earlier sprints' (LF.2110).
+    by_sprint.name_the_addition_s_files(root)
     # So is a read of `request.baseURL`, left through three rounds although each named the corrected line.
     suite.correct_reads_of_the_fixture_s_baseurl(root)
     # At the review's limit, a repaired test left making fewer checks than it was locked with - the harness never having
@@ -1335,6 +1343,11 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
         problems = [p for p in problems if str(p) not in held]
         cannot = [f for f in cannot if str(f) not in held]
         partial = [f for f in partial if str(f) not in held]
+    if adding is not None and result.ran:
+        # The earlier sprints' tests are a ratchet, checked at the lock (LF.2110): one that passed when the last sprint
+        # was accepted and fails beside this addition, the product unchanged since, sends the addition back. It names
+        # this sprint's files, so the filter below keeps it for their writers.
+        problems.extend(by_sprint.earlier_tests_the_addition_broke(root, result))
     if adding is not None:
         # The earlier sprints' tests are locked and put back as locked: what is found in them alone is for the paths
         # that reopen a locked suite, not for this sprint's writers.
@@ -2915,9 +2928,9 @@ A_LIMIT_THE_SUITE_MEETS = (
     "the product limits how often one client may call it (a sign-up or sign-in limit), and the acceptance suite, like "
     "any client, makes many calls from one address: once the limit is reached every later request is refused. Keep "
     "the limit, but size it for the use the brief describes - a suite that signs up an account per test is such use - "
-    "or read it from the environment with a default that use passes: the suite's own start sets only `PORT` and "
-    "`DATA_DIR` for the product (and a count a ruling on the specification names, where one does), so the default is "
-    "the limit the suite meets"
+    f"and read it from the environment variable `{ENVIRONMENT_NAME}` when it is set: the suite's own start sets "
+    "only that, `PORT` and `DATA_DIR` for the product, so a limit that reads no such variable keeps the count the "
+    "suite meets"
 )
 
 

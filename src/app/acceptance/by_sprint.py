@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import shutil
 from pathlib import Path
 from typing import Any, Sequence
@@ -178,6 +179,137 @@ def new_files(repo_root: str | Path) -> list[str]:
             if path.relative_to(root).as_posix() not in base]
 
 
+#: What a sprint's own test files' names begin with, so a runner that takes files in name order reaches them after the
+#: earlier sprints' (LF.2110).
+_A_SPRINT_S_PREFIX = re.compile(r"^s\d{2,}_")
+#: A line that brings in another file of the suite, in the languages the packs write.
+_BRINGS_IN = re.compile(r"\b(?:import|require|from|mod|use|include)\b")
+
+
+def sprint_prefix(sprint: int) -> str:
+    """The start of the name of each test file sprint `sprint` adds: `s02_`."""
+    return f"s{max(int(sprint), 1):02d}_"
+
+
+def _brought_in_by_another(stem: str, texts: dict[str, str], relative: str) -> bool:
+    word = re.compile(rf"(?<![\w-]){re.escape(stem)}(?![\w-])")
+    return any(word.search(line) for other, text in texts.items() if other != relative
+               for line in text.splitlines() if _BRINGS_IN.search(line))
+
+
+def name_the_addition_s_files(repo_root: str | Path) -> list[str]:
+    """Rename each test file the addition open now added so its name begins with its sprint's prefix, after the fixed
+    start the runner's file pattern needs; "old -> new" for each moved. Never raises.
+
+    Measured on a medium run: the runner took files in name order, a later sprint's file sorted before two earlier
+    ones, spent a sign-in limit first and passed, and the earlier files failed whole. A file another suite file brings
+    in, one whose new name is taken, or one the pattern would no longer match, keeps its name.
+    """
+    try:
+        adding = addition(repo_root)
+        if not adding or not is_on(repo_root):
+            return []
+        from fnmatch import fnmatch
+
+        from app.stacks import contract
+
+        pattern = str((contract.read(repo_root) or {}).get("acceptance_pattern") or "").rsplit("/", 1)[-1]
+        if "*" not in pattern:
+            return []
+        lead, prefix = pattern[:pattern.index("*")], sprint_prefix(int(adding.get("sprint") or 1))
+        root = Path(repo_root)
+        texts = {path.relative_to(root).as_posix(): path.read_text(encoding="utf-8", errors="replace")
+                 for path in suite.suite_files(repo_root)}
+        moved: list[str] = []
+        for relative in new_files(repo_root):
+            path = root / relative
+            name = path.name
+            if not fnmatch(name, pattern) or not name.startswith(lead) or _A_SPRINT_S_PREFIX.match(name[len(lead):]):
+                continue
+            target = path.with_name(lead + prefix + name[len(lead):])
+            if target.exists() or not fnmatch(target.name, pattern):
+                continue
+            if _brought_in_by_another(name.split(".")[0], texts, relative):
+                continue
+            path.rename(target)
+            moved.append(f"{relative} -> {target.relative_to(root).as_posix()}")
+        if moved:
+            logger.info("Named this sprint's test files to run after the earlier sprints': %s", "; ".join(moved))
+        return moved
+    except Exception:  # noqa: BLE001 - the files keep the names they were written with
+        logger.debug("Could not name the addition's files by their sprint", exc_info=True)
+        return []
+
+
+def earlier_tests_the_addition_broke(repo_root: str | Path, result: Any) -> list[str]:
+    """One finding for the addition's writers when a test that passed at the last sprint's acceptance fails in `result`,
+    the run of the whole suite with the addition, and the product has not changed since; [] otherwise. Never raises.
+
+    Measured on a medium run: a later sprint's files signed in more on the one service, 23 tests of the earlier files
+    that had passed were refused, and the sprint's fixers were sent at a product that had not changed. The earlier
+    sprints' tests are a ratchet: any of them that falls, at any status, sends the addition back at its lock.
+    """
+    try:
+        adding = addition(repo_root)
+        if not adding or not adding.get("base") or not getattr(result, "ran", False):
+            return []
+        from app import ci
+        from app.acceptance import unstable
+
+        accepted = ci.load(repo_root, "accepted")
+        if accepted is None or not accepted.acceptance_ran or not accepted.acceptance:
+            return []
+        the_suite_s_folder = (suite.relative_directory(repo_root),)
+        if unstable.product_changed_since(repo_root, accepted.commit, the_suite_s_folder) is not False:
+            return []
+        tests = list(getattr(getattr(result, "report", None), "tests", None) or ())
+        now = ci.outcomes_of(tests)
+        said = {ci.key_of(test): str(getattr(test, "message", "") or "") for test in tests}
+        fallen: dict[str, str] = {}
+        for key, outcome in accepted.acceptance.items():
+            if outcome != "passed":
+                continue
+            for same in ci.the_same_test(now, key):
+                if now[same] not in ("passed", "skipped"):
+                    fallen.setdefault(same, said.get(same, ""))
+        if not fallen:
+            return []
+        added = new_files(repo_root)
+        shown = "; ".join(f"`{name}`" + (f" ({first})" if (first := _first_line(message)) else "")
+                          for name, message in list(fallen.items())[:12])
+        if len(fallen) > 12:
+            shown += f"; and {len(fallen) - 12} more"
+        from app.acceptance.client_limits import SPEND_A_LIMIT_ONCE
+
+        refused = any(re.search(r"\b429\b|too many requests", message, re.I) for message in fallen.values())
+        return [
+            f"{len(fallen)} test{'s' if len(fallen) != 1 else ''} of the earlier sprints that passed when the last "
+            f"sprint was accepted fail{'s' if len(fallen) == 1 else ''} now that this sprint's files run with them, "
+            f"and the product has not changed since: {shown}. Only this sprint's files were added - "
+            + (", ".join(f"`{name}`" for name in added) or "the new files")
+            + " - so they cause it: by the requests they spend on the one service the suite runs from one address, "
+            "the records they leave in its one store, or the names and values they reuse. Change this sprint's files "
+            "so that every earlier test passes again beside them; the earlier files are locked and stay as they are."
+            + (f" {SPEND_A_LIMIT_ONCE}" if refused else "")
+        ]
+    except Exception:  # noqa: BLE001 - the addition is judged as before
+        logger.debug("Could not check the earlier sprints' tests at the lock", exc_info=True)
+        return []
+
+
+def _first_line(message: str) -> str:
+    """The status a failed test got where it expected another, else the first line of its failure."""
+    from app.acceptance.first_failing_step import the_wrong_answer
+
+    if answer := the_wrong_answer(re.sub(r"\x1b\[[0-9;]*m", "", str(message or ""))):
+        return f"answered {answer}"
+    for line in str(message or "").splitlines():
+        line = re.sub(r"\x1b\[[0-9;]*m", "", line).strip()
+        if line:
+            return line[:160]
+    return ""
+
+
 def _named_in(finding: str, files: Sequence[str], titles: Sequence[str]) -> bool:
     return any(name in finding or Path(name).name in finding for name in files) or any(
         title in finding for title in titles if len(title) >= 6)
@@ -260,6 +392,10 @@ def note(sprint: int, of: int, group: Sequence[Any], earlier: Sequence[str]) -> 
     lines = [
         "--- This suite is written a sprint at a time ---",
         part,
+        # The earlier sprints' files run first (LF.2110): `name_the_addition_s_files` renames a file that does not.
+        f"Begin the name of each new test file with `{sprint_prefix(sprint)}`, after any fixed start the runner's file "
+        "pattern needs, so the runner reaches the earlier sprints' files before it; a file named otherwise is renamed "
+        "so before the review.",
     ]
     if earlier:
         named = ", ".join(f"`{name}`" for name in list(earlier)[:12]) + (
@@ -339,7 +475,7 @@ def review_note(group: Sequence[str], added: Sequence[str], earlier: Sequence[st
 __all__ = [
     "ADDING", "ASKED_AT_RELEASE", "BY_SPRINT", "EARLIER_SPRINTS_BUILT", "EXPECTED_NOW", "NEVER_WRITTEN",
     "RUN_AN_ADDITION_ONCE", "about_the_addition", "addition", "asked_at_release", "built_by_this_sprint",
-    "criteria_not_yet_due", "decide", "earlier_files", "is_an_earlier_sprint_s", "is_on", "new_files", "note",
-    "open_for", "put_back_what_the_addition_changed", "review_note", "still_to_write", "what_running_it_showed",
-    "writes_by_sprint",
+    "criteria_not_yet_due", "decide", "earlier_files", "earlier_tests_the_addition_broke", "is_an_earlier_sprint_s",
+    "is_on", "name_the_addition_s_files", "new_files", "note", "open_for", "put_back_what_the_addition_changed",
+    "review_note", "sprint_prefix", "still_to_write", "what_running_it_showed", "writes_by_sprint",
 ]

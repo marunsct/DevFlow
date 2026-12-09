@@ -208,6 +208,15 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             update["technical_specification"], state.get("specialist_advice"),
             getattr(state.get("document"), "text", "") or "",
         )
+        # Past the measured envelope, an item naming behaviour the brief does not name waits until after the brief's
+        # criteria (LF.2113): declined, so no sprint owes it and no test is written for it.
+        from app.agents import held_to_the_brief
+
+        if held_to_the_brief.held(state):
+            update["technical_specification"] = held_to_the_brief.with_advice_beyond_the_brief_held(
+                update["technical_specification"], state.get("specialist_advice"),
+                getattr(state.get("document"), "text", "") or "",
+            )
         # An item asking only for a change to a file the harness keeps is declined, the reason named (LF.1733): no
         # work order may change that file, so adopted it is owed work nobody can do. After the settling pass, so a
         # setting the item also names (`DATA_DIR`) is never taken out of the lines that carry the brief's own ask.
@@ -248,14 +257,11 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
         # Rendered from the decision the pipeline routes on, so the
         # document and the structured answer cannot disagree. See
         # `app.agents.specification_document`.
-        _record_document(
-            state,
-            "docs/technical_specification.md",
-            render_specification(
-                update["technical_specification"],
-                getattr(state.get("product_intake"), "product_name", ""),
-            ),
+        rendered = render_specification(
+            update["technical_specification"],
+            getattr(state.get("product_intake"), "product_name", ""),
         )
+        _record_document(state, "docs/technical_specification.md", rendered)
 
         missing = _incomplete_specification_sections(update.get("technical_specification"))
         repairs = state.get("specification_repair_count", 0)
@@ -343,7 +349,71 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
                 ]
             else:
                 update["specification_repair_count"] = 0
+        if update.get("stage") == "architecture_review":
+            _the_rendered_file_checked(state, update, rendered, missing)
     return update
+
+
+#: What the architect is told when the rendered specification has a section that says nothing or holds tool-call
+#: markup (LF.2114).
+RENDERED_REPAIR = (
+    "The specification as rendered to `docs/technical_specification.md`, which every later stage and the person "
+    "reviewing the run read, has these faults:\n{faults}\nReturn each of those sections written out in full, as plain "
+    "text with no tool-call markup in it (no `<function=...>`, `<parameter=...>` or `</tool_call>` tags). Unchanged "
+    "sections are automatically preserved."
+)
+
+
+def _the_rendered_file_checked(state: Any, update: dict[str, Any], rendered: str, missing: list[str]) -> None:
+    """The rendered specification held to having something in each required section and no leaked markup (LF.2114).
+
+    Measured on one medium run: the workspace's file held 349 words, 19 headings with nothing under them and a leaked
+    tool-call marker, and nobody noticed. Sent back to the architect once; found again after that, the run goes on
+    with the fault recorded in the decision log, since the structured answer, not the file, is what the stages route on.
+    A section the structured answer left empty (`missing`) has its own bounded repair and is not asked about twice.
+    """
+    from app.agents.specification_document import hollow_sections
+    from app.graph.workflow import _REQUIRED_SPECIFICATION_SECTIONS
+
+    required = tuple(f for f in ("product_scope", *_REQUIRED_SPECIFICATION_SECTIONS) if f not in set(missing or []))
+    faults = hollow_sections(rendered, required)
+    if not faults:
+        return
+    if not state.get("rendered_specification_sent_back"):
+        logger.warning("The rendered specification is hollow; sending it back once: %s", "; ".join(faults))
+        update["rendered_specification_sent_back"] = True
+        update["stage"] = "principal_architect"
+        update["revision_comments"] = [RENDERED_REPAIR.format(faults="\n".join(f"- {f}" for f in faults))]
+        return
+    from app.decisions import record_decision
+
+    logger.warning("The rendered specification is still hollow after one send-back; going on: %s", "; ".join(faults))
+    record_decision(
+        state, update, point="technical_specification",
+        question="The rendered specification still has empty sections or leaked markup: how does the run go on?",
+        options=["go on to the review, the fault recorded", "send it back again"],
+        decision="go on to the review, the fault recorded",
+        rationale=("Sent back once already; the stages read the structured specification, not the file. Still wrong: "
+                   + "; ".join(faults))[:1500],
+    )
+
+
+def the_approved_specification_written(state: Any, update: dict[str, Any]) -> None:
+    """`docs/technical_specification.md` written again from the specification as approved (LF.2114).
+
+    Measured on one medium run: the file was last written at 00:33 and the specification approved at 01:02 after seven
+    more review rounds, so the file every later reader saw was a stale draft. Never raises.
+    """
+    from app.graph.workflow import _record_document, render_specification
+
+    try:
+        specification = update.get("technical_specification") or state.get("technical_specification")
+        if specification is None:
+            return
+        _record_document(state, "docs/technical_specification.md", render_specification(
+            specification, getattr(state.get("product_intake"), "product_name", "")))
+    except Exception:  # noqa: BLE001 - the approval stands without its file
+        logger.warning("Could not write the approved specification", exc_info=True)
 
 
 def _the_files_the_harness_keeps(state: Any) -> tuple[str, ...]:
@@ -380,7 +450,19 @@ def _the_numbered_criteria(state: Any) -> list[Any]:
         return []
 
 
+#: The stages an approved specification goes on to.
+_APPROVED_ON_TO = frozenset({"user_review_specification", "scaffold"})
+
+
 def architecture_review_node(state: WorkflowGraphState, config: RunnableConfig, ctx: GraphContext) -> dict[str, Any]:
+    update = _architecture_review(state, config, ctx)
+    # Approved, by the reviewer or by the harness: the file is written again from what was approved (LF.2114).
+    if isinstance(update, dict) and update.get("stage") in _APPROVED_ON_TO:
+        the_approved_specification_written(state, update)
+    return update
+
+
+def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx: GraphContext) -> dict[str, Any]:
     from app.graph.workflow import (
         SPECIFICATION_REVIEW, _GATING_SEVERITIES, _a_brief_feature_the_specification_defers,
         _a_pass_over_its_own_findings, _a_success_measure_the_specification_drops,

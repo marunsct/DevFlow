@@ -71,6 +71,25 @@ def _failing(state: Any) -> list[dict[str, Any]]:
     return failing
 
 
+def _brief_of(state: Any) -> str:
+    return str(getattr(state.get("document"), "text", "") or "")
+
+
+def the_brief_on(state: Any, texts: list[str]) -> list[str]:
+    """Page lines saying, for each added behaviour `texts` ask for, whether the brief asks for it (LF.2113); [] when
+    they name none. Measured on a medium run: a gate's finding asked for a test of a rate limit, the person answered
+    "implement rate limiting as requested in the brief", and the brief had asked for none - the page never said so."""
+    from app.agents.held_to_the_brief import what_the_brief_says
+
+    said = what_the_brief_says(list(texts or []), _brief_of(state))
+    if not said:
+        return []
+    return ["## Does the brief ask for it?", "",
+            "What is open names behaviour a specialist's advice or a review may have added. What the brief itself "
+            "says of each:", "",
+            *(f"- {line}" for line in said), ""]
+
+
 def _page(state: Any, error: str, failing: list[dict[str, Any]]) -> str:
     lines = [
         "# The sprint could not be finished",
@@ -92,6 +111,7 @@ def _page(state: Any, error: str, failing: list[dict[str, Any]]) -> str:
                   "Deferring it would start the next sprint on work that fails:", ""]
         lines += [f"- {reason}" for reason in needed]
         lines.append("")
+    lines += the_brief_on(state, [str(e.get("text") or "") for e in failing] + [error])
     lines += [
         "## Your options",
         "",
@@ -116,7 +136,7 @@ def _design_findings(state: Any) -> list[str]:
     return [str(f) for f in (state.get("escalation") or {}).get("findings") or [] if str(f).strip()]
 
 
-def _design_page(error: str, findings: list[str], *, held: bool = False) -> str:
+def _design_page(error: str, findings: list[str], *, held: bool = False, brief_on: list[str] = ()) -> str:
     lines = [
         "# The specification review did not converge",
         "",
@@ -131,6 +151,7 @@ def _design_page(error: str, findings: list[str], *, held: bool = False) -> str:
         lines += ["## What the reviewer still asks for", ""]
         lines += [f"- {finding}" for finding in findings]
         lines.append("")
+    lines += list(brief_on)
     lines += [
         "## Your options",
         "",
@@ -189,6 +210,10 @@ def _build_from_the_latest_specification(
         *((f"Design review left open: {f}" if n not in settled else f"Design review finding settled by {settled[n]}: {f}")[:600]
           for n, f in enumerate(findings, start=1)),
     ]
+    # Built from the latest specification: the file every later reader sees is written again from it (LF.2114).
+    from app.graph.nodes.specification import the_approved_specification_written
+
+    the_approved_specification_written(state, update)
     return _handing_on(**update, stage=next_stage, escalation=None, known_issues=known)
 
 
@@ -222,7 +247,8 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             )
         if held or asks_a_person(state):
             _record_document(state, "docs/reviews/escalation.md",
-                             _design_page(error, _design_findings(state), held=held))
+                             _design_page(error, _design_findings(state), held=held,
+                                          brief_on=the_brief_on(state, _design_findings(state))))
             return _handing_on(**update, stage="user_review_escalation")
         return _build_from_the_latest_specification(
             state, update, error, decided_by="auto", next_stage=_after_the_specification(state),
@@ -291,14 +317,25 @@ def _the_suite_waits_for_a_person(state: Any, error: str) -> dict[str, Any]:
     from app.graph.workflow import _handing_on, _record_document
 
     update: dict[str, Any] = {}
+    findings = suite_gate.the_open_findings_text(state)
+    # Whether the brief asks for what the findings want tested, in the person's own words to answer from (LF.2113).
+    from app.agents.held_to_the_brief import what_the_brief_says
+
+    said = what_the_brief_says(findings, _brief_of(state))
+    rationale = error or suite_gate.why_it_waits(state, int(state.get("acceptance_round") or 1))
     record_decision(
         state, update, point="escalation",
         question="The acceptance suite still has findings of a gating severity open: how does the run go on?",
         options=[suite_gate.WAITS, "lock the suite with them recorded as open"],
         decision=suite_gate.WAITS,
-        rationale=error or suite_gate.why_it_waits(state, int(state.get("acceptance_round") or 1)),
+        rationale=rationale + (" Does the brief ask for it? " + "; ".join(said) if said else ""),
     )
-    _record_document(state, "docs/reviews/escalation.md", suite_gate.page(error, suite_gate.the_open_findings_text(state)))
+    page = suite_gate.page(error, findings)
+    brief_on = the_brief_on(state, findings)
+    if brief_on:
+        at = page.find("## Your options")
+        page = page[:at] + "\n".join(brief_on) + "\n" + page[at:] if at >= 0 else page + "\n" + "\n".join(brief_on)
+    _record_document(state, "docs/reviews/escalation.md", page)
     return _handing_on(**update, stage="user_review_escalation")
 
 

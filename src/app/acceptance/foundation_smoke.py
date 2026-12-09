@@ -5,7 +5,10 @@ Measured on a medium run: sign-up answered 500 for hours (its tables were never 
 made - each was judged by the suite's pass count, which could not move while the foundation stood broken.
 
 The smoke is compiled from the locked interface contract with no model, and run against the started product the way
-the contract's probes are (`round_trip_probe`): the product answers; when the contract has a sign-up and a sign-in that
+the contract's probes are (`round_trip_probe`): the product answers; when its pack's kind serves a page
+(`PAGE_BY_KIND`), the page answers with HTML (LF.2112: one medium run's service looked for its built page one folder too
+high, then returned the file's bytes through a JSON answer, and `/` answered 404 for 30 hours while no step of the smoke
+asked for it); when the contract has a sign-up and a sign-in that
 are due, a fresh account is made and signed in; one create of the main resource (the first due create line) with the
 contract's example bodies, and one read of it back - the record by its id, else the list. Only a clear fault fails a
 step: no answer, a server error, a route that is not there (404, 405), a fresh account that cannot sign in, a token
@@ -44,11 +47,17 @@ _NOT_THERE = (404, 405)
 #: The steps, in their order, and how a defect names each.
 STEPS = {
     "start": "the product answers a request",
+    "page": "the page answers with HTML",
     "sign_up": "a fresh account is made",
     "sign_in": "the fresh account signs in",
     "create": "one record of the main resource is made",
     "read": "the record made is read back",
 }
+
+
+#: Where the page is asked for, by the kind of product a pack builds: only a kind that serves a page has the step. A
+#: table, not a rule per stack.
+PAGE_BY_KIND = {"fullstack": "/", "browser_app": "/"}
 
 
 @dataclass
@@ -70,11 +79,13 @@ def _is_due(check: Any, due: Sequence[str] | None) -> bool:
     return due is None or not getattr(check, "criterion", "") or check.criterion in due
 
 
-def the_smoke(lines: list[Any], bodies: list[Any], due: Sequence[str] | None = None) -> tuple[dict[str, Any] | None, str]:
+def the_smoke(lines: list[Any], bodies: list[Any], due: Sequence[str] | None = None,
+              page: str = "") -> tuple[dict[str, Any] | None, str]:
     """(what the smoke asks, compiled from the contract; or None and why it asks nothing). Pure.
 
     `due` is the criteria the sprint answers for (None: all of them); a step whose line belongs to a later sprint is
-    not asked.
+    not asked. `page` is where the product serves its page ("" when it serves none): asked from the first sprint on,
+    whatever is due, since the first sprint is the whole thin path and every later page test opens it.
     """
     from app.acceptance import edge_probe
     from app.acceptance import interface_contract as ic
@@ -110,10 +121,11 @@ def the_smoke(lines: list[Any], bodies: list[Any], due: Sequence[str] | None = N
                 "parameter": one[2] if one else "id",
                 "read": read.path if read is not None else "", "before": one[0] if one else "",
                 "after": one[1] if one else "", "list": listed.path if listed is not None else ""}
-    if sign_in is None and made is None:
+    if sign_in is None and made is None and not page:
         return None, "nothing due beyond the start: no sign-up, sign-in or create line of this sprint's criteria"
     start = (made or {}).get("list") or "/"
-    return {"start": start, "sign_in": sign_in, "create": made, "token_keys": list(ic._TOKEN_KEYS)}, ""  # noqa: SLF001
+    return {"start": start, "page": page, "sign_in": sign_in, "create": made,
+            "token_keys": list(ic._TOKEN_KEYS)}, ""  # noqa: SLF001
 
 
 _PYTEST_MODULE = '''"""Written by the harness for one smoke of the product's foundation, then removed."""
@@ -131,6 +143,11 @@ NOT_THERE = (404, 405)
 
 
 def _call(base_url, method, path, body, extra=None):
+    status, raw, _ = _answered(base_url, method, path, body, extra)
+    return status, raw
+
+
+def _answered(base_url, method, path, body, extra=None):
     data, headers = None, dict(extra or {})
     if body is not None:
         data = json.dumps(body).encode()
@@ -138,11 +155,18 @@ def _call(base_url, method, path, body, extra=None):
     request = urllib.request.Request(base_url.rstrip("/") + path, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=30) as answer:
-            return answer.status, answer.read()
+            return answer.status, answer.read(), answer.headers.get("content-type") or ""
     except urllib.error.HTTPError as answer:
-        return answer.code, answer.read()
+        return answer.code, answer.read(), answer.headers.get("content-type") or ""
     except Exception:
-        return 0, b""
+        return 0, b"", ""
+
+
+def _html(raw, kind):
+    if "html" in (kind or "").lower():
+        return True
+    head = (raw or b"")[:400].decode("utf-8", "replace").lstrip().lower()
+    return head.startswith("<!doctype html") or head.startswith("<html")
 
 
 def _said(raw):
@@ -201,6 +225,15 @@ def _smoke(base_url):
     if status == 0:
         return failed("start", "GET", SMOKE["start"], 0, raw, "no answer")
     passed.append("start")
+    if SMOKE.get("page"):
+        status, raw, kind = _answered(base_url, "GET", SMOKE["page"], None)
+        if _broken(status):
+            return failed("page", "GET", SMOKE["page"], status, raw, "broken")
+        if _ok(status) and not _html(raw, kind):
+            return failed("page", "GET", SMOKE["page"], status, raw, "not a page")
+        if not _ok(status):
+            return unsettled("page", "GET", SMOKE["page"], status, raw, "the page was refused")
+        passed.append("page")
     extra, signed_up = {}, False
     plan = SMOKE["sign_in"]
     if plan:
@@ -291,8 +324,14 @@ async function call(request, method, path, body, headers) {
     options.data = Buffer.from(JSON.stringify(body));
   }
   const answer = await request.fetch(path, options).catch(() => null);
-  if (!answer) return { status: 0, text: '' };
-  return { status: answer.status(), text: await answer.text().catch(() => '') };
+  if (!answer) return { status: 0, text: '', kind: '' };
+  return { status: answer.status(), text: await answer.text().catch(() => ''),
+           kind: String((answer.headers() || {})['content-type'] || '') };
+}
+function html(got) {
+  if (got.kind.toLowerCase().includes('html')) return true;
+  const head = String(got.text || '').slice(0, 400).trimStart().toLowerCase();
+  return head.startsWith('<!doctype html') || head.startsWith('<html');
 }
 function said(text) { return String(text || '').slice(0, 400).replace(/\\s+/g, ' ').trim(); }
 function parsed(text) { try { return JSON.parse(text); } catch { return null; } }
@@ -325,6 +364,13 @@ async function smoke(request) {
   let got = await call(request, 'GET', SMOKE.start, null, {});
   if (got.status === 0) return failed('start', 'GET', SMOKE.start, got, 'no answer');
   passed.push('start');
+  if (SMOKE.page) {
+    got = await call(request, 'GET', SMOKE.page, null, {});
+    if (broken(got.status)) return failed('page', 'GET', SMOKE.page, got, 'broken');
+    if (ok(got.status) && !html(got)) return failed('page', 'GET', SMOKE.page, got, 'not a page');
+    if (!ok(got.status)) return unsettled('page', 'GET', SMOKE.page, got, 'the page was refused');
+    passed.push('page');
+  }
   let headers = {};
   let signedUp = false;
   const plan = SMOKE.sign_in;
@@ -428,11 +474,13 @@ def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any 
         from app.stacks import contract
 
         root = Path(repo_root)
-        plan, why = the_smoke(ic.the_locked_contract(root)[:ic.MOST_CHECKS], ic.bodies_for_the_probes(root), due)
+        found = contract.the_pack(root)
+        page = PAGE_BY_KIND.get(str(getattr(found[0], "kind", "") or ""), "") if found else ""
+        plan, why = the_smoke(ic.the_locked_contract(root)[:ic.MOST_CHECKS], ic.bodies_for_the_probes(root), due,
+                              page=page)
         if plan is None:
             logger.debug("No foundation smoke: %s", why)
             return None
-        found = contract.the_pack(root)
         name = found[0].probe_runner if found else ""
         probe = ic.PROBE_RUNNERS.get(name)
         if probe is None or name not in RUNNERS:
@@ -446,7 +494,8 @@ def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any 
             return None
         test = report.tests[0]
         if getattr(test, "outcome", "") == "passed":
-            steps = ["start", *(["sign_up"] if (plan["sign_in"] or {}).get("signup") else []),
+            steps = ["start", *(["page"] if plan.get("page") else []),
+                     *(["sign_up"] if (plan["sign_in"] or {}).get("signup") else []),
                      *(["sign_in"] if plan["sign_in"] else []), *(["create"] if plan["create"] else []),
                      *(["read"] if plan["create"] and (plan["create"]["read"] or plan["create"]["list"]) else [])]
             return Result(held=True, passed=steps)
@@ -508,6 +557,7 @@ def _what_came_back(result: Result) -> str:
     why = {
         "refused a fresh account": " to the account the smoke had just made",
         "refused the token the sign-in gave": " with the token the sign-in had just given",
+        "not a page": ", but not with HTML",
     }.get(result.why, "")
     return f"{answered}{why}{said}"
 
@@ -540,8 +590,9 @@ def a_defect(result: Result, owner: str) -> Any:
             + "; ".join(STEPS[step] for step in STEPS if step in (*result.passed, result.step))
             + f". The step that fails sends {_the_request(result)}."),
         expected_behavior=(
-            "The product answers; a fresh account is made and signs in; a record made through the contract's create "
-            "is read back - each with the status the contract gives. Until this holds, every test built on it fails "
+            "The product answers; the page it serves, when it serves one, answers with HTML; a fresh account is made "
+            "and signs in; a record made through the contract's create is read back - each with the status the "
+            "contract gives. Until this holds, every test built on it fails "
             "the same way, so this is fixed first and every other failure is measured again once it holds."),
         actual_behavior=(f"{_the_request(result)} {_what_came_back(result)}."
                          + (f"\n\nWhat the server printed while the smoke ran:\n{log}" if log else "")),
@@ -565,7 +616,7 @@ def still_raised(repo_root: str | Path, text: str, *, runner: Any = None) -> boo
 
 
 __all__ = [
-    "FOUNDATION_FAILS", "MARKER", "RECORD_FILE", "RECORD_KIND", "RUNNERS", "STEPS", "Result", "a_defect",
+    "FOUNDATION_FAILS", "MARKER", "PAGE_BY_KIND", "RECORD_FILE", "RECORD_KIND", "RUNNERS", "STEPS", "Result", "a_defect",
     "description", "is_a_smoke_defect", "last", "playwright_smoke", "pytest_smoke", "record", "run", "still_raised",
     "the_smoke",
 ]

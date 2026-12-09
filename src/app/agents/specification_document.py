@@ -22,6 +22,7 @@ this is a formatting step rather than a translation.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 #: Schema field -> heading, in the order a reader expects them.
@@ -86,4 +87,51 @@ def render_specification(specification: Any, product_name: str = "") -> str:
     return render_document("technical_specification", o=specification, product_name=product_name)
 
 
-__all__ = ["render_specification"]
+#: A model's tool-call markup in the tag form, which a server's parser can leave inside a field's text.
+_TAG_FORM = re.compile(r"</?function(?:=[\w.-]+)?>|</?parameter(?:=[\w-]+)?>|^\s*function=[\w.-]+>", re.M)
+#: What a rendered section's body may hold and still say nothing.
+_SAYS_NOTHING = re.compile(r"^[\s​‌‍﻿`*_\-]*$")
+
+
+def _sections_of(rendered: str) -> list[tuple[str, str]]:
+    """(heading, body) of each `## ` section of a rendered document, in order."""
+    found: list[tuple[str, str]] = []
+    heading, body = "", []
+    for line in str(rendered or "").splitlines():
+        if line.startswith("## "):
+            if heading:
+                found.append((heading, "\n".join(body)))
+            heading, body = line[3:].strip(), []
+        elif heading:
+            body.append(line)
+    if heading:
+        found.append((heading, "\n".join(body)))
+    return found
+
+
+def hollow_sections(rendered: str, required: tuple[str, ...] | list[str] = ()) -> list[str]:
+    """What is wrong with the rendered specification a person and every later stage read; [] when nothing. Pure.
+
+    A section of the `required` schema fields whose body says nothing (only the placeholder, blanks or markup), and
+    any section carrying a model's tool-call markup. Measured on one medium run: the workspace's file held 349 words,
+    19 headings with nothing under them and a leaked `</tool_call>` marker in its scope.
+    """
+    from app.agents.model_output import find_leaked_marker
+    from app.doc_templates.render import NOT_SPECIFIED
+
+    wanted = {title for field, title in _SECTIONS if field in set(required)}
+    problems: list[str] = []
+    for heading, body in _sections_of(rendered):
+        said = "\n".join(line for line in body.splitlines() if line.strip() != NOT_SPECIFIED)
+        if heading in wanted and _SAYS_NOTHING.match(_TAG_FORM.sub("", said) if said else ""):
+            problems.append(f"{heading}: empty")
+            continue
+        found = find_leaked_marker(body)
+        tag = _TAG_FORM.search(body)
+        marker = found or (tag.group(0).strip() if tag else "")
+        if marker:
+            problems.append(f"{heading}: holds a leaked tool-call marker `{marker}`")
+    return problems
+
+
+__all__ = ["hollow_sections", "render_specification"]

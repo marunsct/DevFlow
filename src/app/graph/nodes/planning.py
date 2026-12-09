@@ -437,6 +437,10 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
         adopted_advice=advice_to_place,
         unscheduled_advice=unscheduled_asked_about,
     )
+    # Sprint 1 of a plan of more than one sprint is the walking skeleton later sprints build on (LF.2112).
+    from app.graph import plan_gate
+
+    request["messages"][-1]["content"] += "\n\n" + plan_gate.SKELETON_RULE
     from app.agents.specification_rulings import with_the_rulings
 
     request = with_the_rulings(request, root_path)
@@ -620,6 +624,10 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
         update["sprint_plan"], advice_placed = with_the_advice_scheduled(update["sprint_plan"], unscheduled)
         if advice_placed:
             logger.warning("Sprint plan still places adopted advice in no sprint: %s", "; ".join(advice_placed))
+        # The walking skeleton carries no adopted advice: what sprint 1 placed is built in sprint 2 (LF.2112).
+        update["sprint_plan"], skeleton = plan_gate.with_the_skeleton_bare(update["sprint_plan"])
+        if skeleton:
+            logger.info("%s", "; ".join(skeleton))
         update["sprint_plan_unscheduled_advice"] = []
         # Once, as for the success measures: a sprint whose scope builds a
         # later sprint's criteria has its lead write work orders for them

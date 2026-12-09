@@ -611,6 +611,134 @@ def accepts_a_blank_required_value(
     return blamed
 
 
+# --- A finding or a ruling that asks for the rule's opposite (LF.2136) ------------------------------------------------
+#
+# Measured on one run: the specification refused a value of only whitespace, as the rule says; the design review
+# raised a major finding that this was "a refusal the brief never states ... a value of one space is neither missing
+# nor empty, so on the brief's own words it is accepted", the escalation's ruling call settled it for the brief's
+# "missing or empty" over the specification's refusal (two automatic decisions), and every later stage - the acceptance
+# author's locked tests, the unit tests, the reviews - built to that ruling. The release probe then found the product
+# accepting a blank required value against a suite that agreed with itself, and the run was not deliverable. The checks
+# above guard the specification's lines only; these read a review finding and a ruling.
+
+#: Words of a value of only whitespace, with or without a field: "a value of one space", "whitespace-only input".
+_A_BLANK_VALUE = re.compile(
+    r"(?:whitespace|white[- ]space|space|spaces|blank)[- ]only|" + _OF_ONLY
+    + r"|(?<!non-)(?<!non )(?<!not )\bblank\b|\b(?:empty|blank)\s+(?:once|after|when)\s+trimm\w*|['\"`] +['\"`]"
+    r"|\b(?:one|a single|single)\s+space(?:\s+character)?\b(?!\s+(?:between|after|before|apart))", re.I)
+#: What a finding quotes: the specification's or the brief's words, not what it asks for.
+_QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|`[^`\n]*`|(?<!\w)\'[^\'\n]*\'(?!\w)')
+#: A refusal asked to be taken out: "take the whitespace-only rule out", "remove the trim-and-reject validator",
+#: "any statement that refuses whitespace-only input must go".
+_A_REFUSAL_TAKEN_OUT = re.compile(
+    r"\b(?:remov\w*|drop\w*|delet\w*|eliminat\w*|withdraw\w*|take|taking|strip)\s+(?:(?:the|its|this|that|any|every|"
+    r"each)\s+)?(?:[\w'-]+\s+){0,3}?(?:rules?|refusals?|rejections?|checks?|validators?|validations?|[\w-]*reject\w*)\b"
+    r"|\b(?:refus|reject)\w*\b[^.;]{0,80}?\b(?:must|should|has to)\s+(?:go|be\s+(?:removed|dropped|deleted|taken out))\b",
+    re.I)
+#: The specification itself said to accept the value: a complaint about it, not a request for it.
+_THE_SPECIFICATION_ACCEPTS = re.compile(
+    r"\b(?:specification|spec|draft)\b[^.;]{0,40}?\b(?:accept|allow|permit|stor|keep|kept|sav|persist)\w*", re.I)
+
+
+def speaks_of_a_blank_value(text: str) -> bool:
+    """Whether `text` names a value of only whitespace, with or without a field. Pure."""
+    return bool(_A_BLANK_VALUE.search(str(text or "")))
+
+
+def refuses_a_blank_value(text: str) -> bool:
+    """Whether a statement of `text` refuses a value of only whitespace: "a value of only whitespace is refused with
+    422", "a name empty once trimmed is rejected". Pure."""
+    return any(speaks_of_a_blank_value(statement) and _refuses(statement) for statement in _statements(text))
+
+
+def asks_to_accept_a_blank_value(description: str, remediation: str = "") -> bool:
+    """Whether a review finding asks the specification to accept a value of only whitespace, against the harness's
+    rule: it asks a refusal of one taken out, or says one is accepted - in its remediation, or reasoning from the
+    brief's words - and its remediation nowhere asks for one to be refused. One quoting the specification's acceptance
+    to object to it, or about a value marked optional, asks nothing of the kind. Pure."""
+    asks = False
+    for part, text in (("description", description), ("remediation", remediation)):
+        for statement in _statements(_QUOTED.sub(" ", str(text or ""))):
+            if not speaks_of_a_blank_value(statement) or _SAYS_OPTIONAL.search(statement):
+                continue
+            if _A_REFUSAL_TAKEN_OUT.search(statement):
+                asks = True
+                continue
+            rest = _NEGATED_REFUSAL.sub(" ", statement)
+            accepts = bool(_NEGATED_REFUSAL.search(statement) or _ACCEPTS.search(rest)
+                           or any(code.startswith("2") for code in _codes(rest)))
+            if (accepts and not _refuses(statement) and not _THE_SPECIFICATION_ACCEPTS.search(statement)
+                    and (part == "remediation" or re.search(r"\bbrief\b", statement, re.I))):
+                asks = True
+            elif part == "remediation" and _refuses(statement):
+                return False  # it asks for the refusal: the rule's own direction
+    return asks
+
+
+#: What a finding calls a refusal of such a value: "the whitespace-only rule" names no field.
+_NAMES_OF_A_REFUSAL = frozenset("rule check validator validation refusal rejection".split())
+
+
+def blank_fields_named(text: str) -> list[str]:
+    """The fields `text` gives a value of only whitespace, in order. Pure."""
+    return [name for name in dict.fromkeys(
+        name for statement in _statements(text) for name in _blank_fields(statement))
+        if name and name not in _NAMES_OF_A_REFUSAL]
+
+
+#: What the decision says of a review finding asking for a value of only whitespace to be accepted.
+HELD_TO_THE_RULE = "refused - the harness's rule on required values holds"
+
+
+def _the_finding_s_text(finding: Any) -> tuple[str, str]:
+    return (str(getattr(finding, "description", "") or finding),
+            str(getattr(finding, "required_remediation", "") or ""))
+
+
+def review_held_to_the_harness_rule(state: Any, update: dict[str, Any], review: Any) -> Any:
+    """`review` (the architecture review) with each gating finding that asks the specification to accept a value of
+    only whitespace (`asks_to_accept_a_blank_value`) made a note that asks for no revision, each recorded as a
+    decision stating the harness's rule (LF.2136). A finding about fields the specification marks optional is kept.
+    Unchanged otherwise. Never raises."""
+    try:
+        findings = list(getattr(review, "findings", None) or [])
+        optional = optional_fields(line for lines in _sections(state.get("technical_specification")).values()
+                                   for line in lines)
+        asking = []
+        for finding in findings:
+            description, remediation = _the_finding_s_text(finding)
+            named = blank_fields_named(f"{description}\n{remediation}")
+            if (getattr(finding, "severity", "") not in ("minor", "informational")
+                    and asks_to_accept_a_blank_value(description, remediation)
+                    and not (named and all(name in optional for name in named))):
+                asking.append((finding, named))
+        if not asking:
+            return review
+        from app.agents.held_to_the_brief import as_notes
+        from app.decisions import record_decision
+
+        for finding, named in asking:
+            subject = " or ".join(name for name in named if name not in optional) or "required value"
+            record_decision(
+                state, update, point="technical_specification",
+                question=f"The architecture reviewer asks the specification to accept a {subject} of only whitespace: "
+                         "is it accepted?",
+                options=[HELD_TO_THE_RULE, "accepted as the finding asks"],
+                decision=HELD_TO_THE_RULE,
+                rationale=(f"The harness's rule: {HARNESS_RULE}. A value of only whitespace is empty once trimmed, "
+                           "so a brief that refuses a missing or empty value refuses it too, and the specification's "
+                           f"refusal of it stands. {rule_stated_for(subject if named else '')} The finding: "
+                           + " ".join(" ".join(_the_finding_s_text(finding)).split()))[:1500],
+                decided_by="auto",
+            )
+        logger.info("%s: %d review finding(s) asking to accept a value of only whitespace held to the harness's rule",
+                    SAID, len(asking))
+        return as_notes(review, [finding for finding, _ in asking], HELD_TO_THE_RULE)
+    except Exception:  # noqa: BLE001 - the review stands as written
+        logger.warning("The architecture review could not be held to the harness's rule", exc_info=True)
+        return review
+
+
 #: Fields of a decision record that state what was decided; its title, context and alternatives (the roads not
 #: taken: "Accept whitespace-only titles") are not.
 _DECIDED = ("decision", "rationale", "trade_offs", "consequences")
@@ -1015,5 +1143,6 @@ def _with_the_line_rewritten(value: Any, old: str, new: str) -> tuple[Any, int]:
     return value, 0
 
 
-__all__ = ["HARNESS_RULE", "Disagreement", "SAID", "accepts_a_blank_required_value", "disagreements",
-           "harness_rule_disagreements", "optional_fields", "rule_stated_for", "settle_request", "settled"]
+__all__ = ["HARNESS_RULE", "HELD_TO_THE_RULE", "Disagreement", "SAID", "accepts_a_blank_required_value",
+           "asks_to_accept_a_blank_value", "disagreements", "harness_rule_disagreements", "optional_fields",
+           "refuses_a_blank_value", "review_held_to_the_harness_rule", "rule_stated_for", "settle_request", "settled"]

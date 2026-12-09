@@ -248,13 +248,19 @@ def review_held_to_the_brief(state: Any, update: dict[str, Any], review: Any) ->
             return review
         findings_held_to_the_brief(state, update, [text(finding) for finding in asking],
                                    point="technical_specification", raised_by="the architecture reviewer")
-        notes = {id(finding) for finding in asking}
-        return review.model_copy(update={"findings": [
-            finding.model_copy(update={"severity": "minor", "description": f"({DECLINED}) {finding.description}"})
-            if id(finding) in notes else finding for finding in findings]})
+        return as_notes(review, asking, DECLINED)
     except Exception:  # noqa: BLE001 - the review stands as written
         logger.warning("The architecture review could not be held to the brief", exc_info=True)
         return review
+
+
+def as_notes(review: Any, asking: list[Any], said: str) -> Any:
+    """`review` with each finding of `asking` made a note that asks for no revision, `said` before its description:
+    how the harness declines a review finding it has decided (also `specification_consistency`, LF.2136)."""
+    notes = {id(finding) for finding in asking}
+    return review.model_copy(update={"findings": [
+        finding.model_copy(update={"severity": "minor", "description": f"({said}) {finding.description}"})
+        if id(finding) in notes else finding for finding in list(getattr(review, "findings", None) or [])]})
 
 
 #: The specification's sections that hold its own text, not a record of advice or a question left open.
@@ -305,6 +311,6 @@ def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[s
     return [(what, found[what]) for what, _, _ in ADDED_BEHAVIOURS if what in found]
 
 
-__all__ = ["ADDED_BEHAVIOURS", "AFTER_THE_BRIEF", "DECLINED", "asks_for_beyond_the_brief", "review_held_to_the_brief",
+__all__ = ["ADDED_BEHAVIOURS", "AFTER_THE_BRIEF", "DECLINED", "as_notes", "asks_for_beyond_the_brief", "review_held_to_the_brief",
            "findings_held_to_the_brief", "held", "in_the_specification_s_prose", "unasked", "what_the_brief_says",
            "with_advice_beyond_the_brief_held"]

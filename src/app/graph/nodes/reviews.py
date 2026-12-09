@@ -520,14 +520,16 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             logger.warning("The dispute kept `%s`, which its own code shows cannot pass; it is reopened", name)
             named.append(f"`{name}` cannot pass for any product that does what its criterion says: {finding} "
                          "Fix the test so that it checks what the criterion says.")
-    # A test that passed when the last sprint was accepted and is refused by a limit only since the suite grew is named
-    # even when the judge kept it (LF.1896): run alone below, one that passes goes to the repair as the suite's fault.
+    # A test that failed on a refusal for calling too often is named even when the judge kept it (LF.1896, LF.2109): by
+    # the test server's contract that is the contract's fault, not a judgement, so it takes no place under the cap.
     from app.graph import first_failure
 
-    for name, _ in first_failure.spent_by_the_suite(root):
-        if any(name == shown for shown, _, _ in failing) and not any(f"`{name}`" in item for item in named):
-            named.append(f"`{name}` passed when the last sprint was accepted and is refused by a limit on how often "
-                         "one client may call since the suite grew: the files before it spend the limit.")
+    refused_by_a_limit = [name for name, _ in first_failure.refused_by_a_limit(root)
+                          if any(name == shown for shown, _, _ in failing)]
+    for name in refused_by_a_limit:
+        if not any(f"`{name}`" in item for item in named):
+            named.append(f"`{name}` failed on a refusal for calling too often (429), answered or expected: by the test "
+                         "server's contract the files spend a limit, or the test expects what the contract rules out.")
     passed_alone: list[str] = []
     isolation_faults: list[str] = []
     product_faults: list[tuple[str, str]] = []
@@ -580,7 +582,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     # place under the cap, which guards against tests reclassified on a judgement alone (LF.1998). Each such test is
     # bounded by its own repair (`may_repair`). Measured on one run: three rulings on judgement alone spent the cap, and
     # a test expecting an empty page on a store every test writes to shipped deferred, though no product could pass it.
-    proven_tests = {name for name, _ in shown_by_the_code}
+    proven_tests = {*(name for name, _ in shown_by_the_code), *refused_by_a_limit}
     proven = [*(item for item in named if any(f"`{name}`" in item for name in proven_tests)), *isolation_faults]
     groups = acceptance_nodes.by_shared_cause([item for item in named if item not in proven], code)
     if contesting:

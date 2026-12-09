@@ -211,15 +211,6 @@ def test_tests_no_fix_in_this_sprint_can_make_pass_go_to_the_lead_before_a_fixer
     assert not BANNED.search(reason)
 
 
-def test_a_429_with_no_limit_in_the_specification_stays_the_fixer_s(tmp_path, monkeypatch):
-    root = _a_workspace(tmp_path, later=False)
-
-    update, seen, _ = _fixed(root, monkeypatch, LATER_AND_LIMITED, ACCESS_LINES_ONLY, dispute=True)
-
-    assert update.get("stage") != "acceptance_dispute"
-    assert "agent loop" in seen.events
-
-
 def test_once_the_lead_may_not_be_asked_the_fixer_is_told_which_tests_are_not_its_own(tmp_path, monkeypatch):
     root = _a_workspace(tmp_path)
 

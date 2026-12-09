@@ -8,7 +8,8 @@ the specification mandated the limit and the suite was locked. Nothing had check
 
 So before the lock the harness reads, with no model:
 
-1. the specification's limits on how often one client may call (`limits_in`): a count in a window - "10 per hour",
+1. the limits on how often one client may call (`limits_in`) that the specification, the sprint plan, the criteria or
+   the adopted advice write (`the_texts_a_limit_is_written_in`): a count in a window - "10 per hour",
    "5/min" - in a sentence that says it limits, with the operation it limits and whom it counts per (an address, or a
    user, an account or a key). Conservative: prose that only mentions a rate, a limit with no window, a lockout after
    failures, or an operation the suite's addresses cannot be matched to, is no limit here;
@@ -21,6 +22,9 @@ So before the lock the harness reads, with no model:
    `ENVIRONMENT_NAME`, which the acceptance start gives the product (every command the harness or a stage runs to
    test it gets it, and the pack's start for the suite passes it on to the product it starts). A specification with
    no such limit, or a suite within it, is left exactly as it was.
+
+Whatever the reconciliation finds, the acceptance start always gives `ENVIRONMENT_NAME` (`environment`), and the stages
+that write and judge the specification are told so from its first draft (`TEST_SERVER_CONTRACT`, LF.2109).
 """
 
 from __future__ import annotations
@@ -281,7 +285,7 @@ def _in_one_window(limit: Limit, per_test: list[int], once: int) -> int:
 def collisions(specification_text: str, files: dict[str, str]) -> list[Collision]:
     """Each limit of the specification the suite calls past within the limit's window; [] for none."""
     found: list[Collision] = []
-    for limit in limits_in(specification_text):
+    for limit in dict.fromkeys(limits_in(specification_text)):
         per_test, once, called = calls_in_the_suite(files, limit)
         if not per_test and not once:
             continue
@@ -303,15 +307,30 @@ _STATES_A_LIMIT = re.compile(
     r"\brate[- ]?limit\w*|\bthrottl\w*|\block(?:s|ed)?\s+out\b|\blockouts?\b|\btoo many (?:requests|attempts)\b"
     r"|\b429\b|\bper[- ](?:second|minute|hour|day)\s+(?:cap|limit|maximum)s?\b", re.IGNORECASE)
 
+#: No locked test expects a refusal for calling too often unless it calls as a client no other test is (LF.2109).
+ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN = (
+    "No acceptance test expects a client to be refused for calling too often unless it calls under a client identity "
+    "of its own that no other test uses (its own account or key)."
+)
+
 #: How a suite spends a limit on calling as little as it needs: the writers' rule, the dispute's reason and the
 #: repair's line say it in the same words (LF.1894-LF.1896).
 SPEND_A_LIMIT_ONCE = (
     "Sign up and sign in as few times as the suite needs - once, in the suite's shared setup (the file its tests take "
     "their helpers and fixtures from) - and share the account, its credentials or tokens with every test and every "
-    "file; never sign up or sign in again for each test, or in a hook that runs again after each failure. Put the one "
-    "test that calls until it is refused in the file that runs last, or give it a client address or an identity of "
-    "its own where the product counts by one, so no test after it is refused. Assert no count that depends on how "
-    "many requests the files before it made."
+    "file; never sign up or sign in again for each test, or in a hook that runs again after each failure. "
+    + ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN + " Assert no count that depends on how many requests the files before it made."
+)
+
+#: The test server's contract, stated to the stages that write and judge the specification from its first draft
+#: (LF.2109). Measured on two medium runs: a limit the brief never asked for was adopted from advice, a locked test
+#: required it, and the rest of the suite, run from one address against one service, called past it - the suite could
+#: not be green as a whole, and nothing told the builders the variable the acceptance start gives.
+TEST_SERVER_CONTRACT = (
+    "- The acceptance suite runs every file against one service, from one address. Any limit on how often one client "
+    f"may call reads its count from the environment variable `{ENVIRONMENT_NAME}` when it is set, as the acceptance "
+    f"start always does ({LEAST_COUNT_GIVEN} or more). "
+    + ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN
 )
 
 
@@ -426,15 +445,62 @@ def _suite_files(root: str | Path) -> dict[str, str]:
 
 
 def environment(workspace: str | Path) -> dict[str, str]:
-    """The environment the acceptance start gives the product: {} unless a limit was reconciled. Never raises."""
+    """The environment the acceptance start gives the product: always `ENVIRONMENT_NAME`, at `LEAST_COUNT_GIVEN` or the
+    count a reconciliation recorded, whichever is more (LF.2109). Never raises.
+
+    Measured on a medium run: the product grew limit variables of its own that nothing set, because the variable was
+    given only after the harness found the suite calling past a limit - and that reconciliation never fired.
+    """
+    given: dict[str, str] = {ENVIRONMENT_NAME: str(LEAST_COUNT_GIVEN)}
     try:
         path = Path(workspace) / RECORD_FILE
         if not path.is_file():
-            return {}
-        given = json.loads(path.read_text(encoding="utf-8")).get("environment") or {}
-        return {str(k): str(v) for k, v in given.items() if re.fullmatch(r"[A-Z_][A-Z0-9_]*", str(k))}
-    except Exception:  # noqa: BLE001 - a command without it is a command as before
-        return {}
+            return given
+        recorded = json.loads(path.read_text(encoding="utf-8")).get("environment") or {}
+        given.update({str(k): str(v) for k, v in recorded.items() if re.fullmatch(r"[A-Z_][A-Z0-9_]*", str(k))})
+        try:
+            given[ENVIRONMENT_NAME] = str(max(LEAST_COUNT_GIVEN, int(given[ENVIRONMENT_NAME])))
+        except ValueError:
+            given[ENVIRONMENT_NAME] = str(LEAST_COUNT_GIVEN)
+        return given
+    except Exception:  # noqa: BLE001 - the least count, as for a run with nothing recorded
+        return {ENVIRONMENT_NAME: str(LEAST_COUNT_GIVEN)}
+
+
+def the_texts_a_limit_is_written_in(state: Any, root: str | Path) -> str:
+    """The specification's sections a limit is written in, the sprint plan, the numbered criteria and the adopted
+    specialist advice, one after another (LF.2109). Never raises.
+
+    Measured on a medium run: "Rate limiting on register (5/15min) and login (20/15min) per IP" came from adopted
+    security advice into the sprint plan; the reconciliation read only the specification's sections and left no record.
+    """
+    parts: list[str] = []
+    specification = state.get("technical_specification")
+    for read in (
+        lambda: the_specification_s_text(specification, root),
+        lambda: _as_text(state.get("sprint_plan")),
+        lambda: "\n".join(criterion.text for criterion in _the_criteria(root)),
+        lambda: "\n".join(_the_adopted_advice(state.get("specialist_advice"), specification)),
+    ):
+        try:
+            parts.append(read())
+        except Exception:  # noqa: BLE001 - that source adds nothing
+            logger.debug("Could not read one source of a limit on calling", exc_info=True)
+    return "\n".join(part for part in parts if part and part.strip())
+
+
+def _the_criteria(root: str | Path) -> list[Any]:
+    from app.acceptance import suite
+
+    return list(suite.criteria(root))
+
+
+def _the_adopted_advice(advice: Any, specification: Any) -> list[str]:
+    if not advice:
+        return []
+    from app.agents.specialist_advice import ADVICE_ROLES, adopted
+
+    return [line for role in ADVICE_ROLES for line in adopted(advice, specification, role)]
 
 
 def reconcile_before_the_lock(state: Any, update: dict[str, Any]) -> str:
@@ -446,7 +512,7 @@ def reconcile_before_the_lock(state: Any, update: dict[str, Any]) -> str:
     """
     try:
         root = state["repository"].root_path
-        text = the_specification_s_text(state.get("technical_specification"), root)
+        text = the_texts_a_limit_is_written_in(state, root)
         if not text.strip() or not _SAYS_IT_LIMITS.search(text):
             return ""
         found = collisions(text, _suite_files(root))

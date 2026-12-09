@@ -1,6 +1,6 @@
 'use strict';
 // The start probe in a command's own container (`start_probe.py`): starts the project's `start.sh` the way the suite
-// does, polls the readiness path on 127.0.0.1:$PORT, then stops the service and prints one JSON object:
+// does, polls the readiness path on 127.0.0.1:$PORT and [::1]:$PORT, then stops the service and prints one JSON object:
 //   {"answered": <status>} | {"exited": <code>} | {"silent": true}, with "output": what the service printed.
 //
 //   node start_probe.cjs <readiness path> <seconds to wait> <most output> [<shell script to start with>]
@@ -35,14 +35,19 @@ child.on('exit', (code, signal) => {
 });
 
 const started = Date.now();
+// A service that listens on `localhost` may hold only the IPv6 loopback (Node resolves it to ::1 first): both loopback
+// addresses are asked, one after the other, so a service on either is answered.
+const hosts = ['127.0.0.1', '::1'];
+let turn = 0;
 function poll() {
   if (done) return;
   if (Date.now() - started > waitSeconds * 1000) { finish({ silent: true }); return; }
-  const request = http.get({ host: '127.0.0.1', port: Number(process.env.PORT), path: ready, timeout: 2000 }, (answer) => {
+  const host = hosts[turn++ % hosts.length];
+  const request = http.get({ host, port: Number(process.env.PORT), path: ready, timeout: 2000 }, (answer) => {
     answer.resume();
     finish({ answered: answer.statusCode });
   });
   request.on('timeout', () => request.destroy());
-  request.on('error', () => setTimeout(poll, 300));
+  request.on('error', () => setTimeout(poll, 150));
 }
 poll();

@@ -33,6 +33,9 @@ logger = logging.getLogger(__name__)
 #: Off in code like every switch; the compose file turns it on.
 ON_BY_DEFAULT = False
 
+#: The addresses the readiness URL is asked at: IPv4 loopback, then IPv6 loopback in brackets.
+LOOPBACK_HOSTS = ("127.0.0.1", "[::1]")
+
 #: How long the probe waits for the readiness URL to answer.
 WAIT_SECONDS = 12.0
 #: How much of the service's output goes with the defect.
@@ -82,15 +85,20 @@ def _probe_here(project: Path, env: dict, ready: str, command: str = "",
             if child.poll() is not None:
                 status = f"the service exited with code {child.returncode} before answering"
                 break
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{env['PORT']}{ready}", timeout=2) as answer:
-                    status = f"`GET {ready}` answered {answer.status}"
+            # Both loopback addresses: a service that listens on `localhost` may hold only the IPv6 one.
+            for host in LOOPBACK_HOSTS:
+                try:
+                    with urllib.request.urlopen(f"http://{host}:{env['PORT']}{ready}", timeout=2) as answer:
+                        status = f"`GET {ready}` answered {answer.status}"
+                        break
+                except urllib.error.HTTPError as answer:
+                    status = f"`GET {ready}` answered {answer.code}"
                     break
-            except urllib.error.HTTPError as answer:
-                status = f"`GET {ready}` answered {answer.code}"
+                except (urllib.error.URLError, OSError):
+                    continue
+            if status:
                 break
-            except (urllib.error.URLError, OSError):
-                time.sleep(0.3)
+            time.sleep(0.3)
         else:
             status = f"`GET {ready}` got no answer in {wait:.0f} seconds"
     finally:

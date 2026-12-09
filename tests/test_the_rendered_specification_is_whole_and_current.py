@@ -11,8 +11,6 @@ import re
 
 from workflow_nodes import a_design_finding, a_specification, an_architect, an_architect_state, an_architecture_review
 
-from app.graph.nodes.specification import RENDERED_REPAIR
-
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 LEAKED = "Notes over HTTP.\n</function>\n</tool_call><tool_call>\nfunction=TechnicalSpecificationOutput>"
 
@@ -80,4 +78,6 @@ def test_a_specification_sent_back_by_its_review_is_not_written_as_approved(tmp_
 
 
 def test_the_repair_request_holds_no_product_words():
+    from app.graph.nodes.specification import RENDERED_REPAIR
+
     assert not BANNED.search(RENDERED_REPAIR)

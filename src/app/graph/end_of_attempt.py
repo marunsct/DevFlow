@@ -52,6 +52,12 @@ def decide(root: str, defects: Any, *, replans: int, best_history: Any, budget: 
     if stalled_sprint.stalled(history):
         return Decision(STOP, f"the last {stalled_sprint.AFTER_FLAT_ATTEMPTS} attempts did not beat the best product",
                         history, put_back)
+    # The measurements stopped moving over many product states (`FLAT_MEASUREMENTS_END_THE_SPRINT`): stopped with
+    # the failing criteria named, not planned again.
+    from app.graph import flat_sprint
+
+    if flat_sprint.flat(root):
+        return Decision(STOP, flat_sprint.note(root, None, "end_of_attempt"), history, put_back)
     # Past the sprint's time budget (LR.42, `SPRINT_TIME_BUDGET`): stopped with the criteria still failing, not planned
     # again. Last, so it decides only an attempt nothing else would have stopped.
     if budget is not None and budget.past():

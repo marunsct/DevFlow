@@ -1889,6 +1889,15 @@ class WorkflowRunner:
                             fit=fit,
                             partial=dict(state.get("partial_delivery") or {}) if stage == "failed" else None,
                         )
+                    # A part of a brief built in parts records how it ended, for the next part's start and the
+                    # handover page's list of parts (`graph.chained_parts`); no plan, nothing is written.
+                    from app.graph import chained_parts
+
+                    chained_parts.settle(
+                        record.repo_root, record.run_id, delivered=stage == "complete" and not blocking,
+                        partial=dict(state.get("partial_delivery") or {}) if stage == "failed" else None,
+                        why=str(record.error or "; ".join(blocking)),
+                    )
                 self._persist(record)
                 if stage == "complete":
                     await self._deliver_to_the_seeded_repository(record)

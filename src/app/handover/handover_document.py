@@ -71,8 +71,9 @@ def _the_partial_delivery(state: dict[str, Any], criteria: list[dict[str, Any]])
 
 
 def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], deploy_files: list[str],
-             *, acceptance_dir: str = "", moved_documents: bool = False) -> str:
-    """The handover page from the run's recorded facts; pure, so every line is a fact passed in."""
+             *, acceptance_dir: str = "", moved_documents: bool = False, parts: dict[str, Any] | None = None) -> str:
+    """The handover page from the run's recorded facts; pure, so every line is a fact passed in. `parts` is the plan
+    of a brief built in parts (`graph.chained_parts`), whose every part is listed with how it ended."""
     from app import completion_verdict
 
     product = facts.get("product") or facts.get("project") or "the product"
@@ -92,6 +93,10 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
                   + (" Read the known limits before relying on it." if limits else ""), ""]
     lines += ["Written by the harness from what it recorded and measured; nothing here is a model's claim.", ""]
     lines += _the_partial_delivery(state, criteria)
+    if parts:
+        from app.graph.chained_parts import said as the_parts
+
+        lines += the_parts(parts)
 
     lines += ["## What was built", ""]
     where = f" in `{project}/`" if project else ""
@@ -167,9 +172,15 @@ def write_for(repo_root: str | Path, *, run_id: str = "", steps: list[str] | Non
         state = _the_state(root)
     except Exception:  # noqa: BLE001
         state = {}
+    try:
+        from app.graph import chained_parts
+
+        parts = chained_parts.read(root)
+    except Exception:  # noqa: BLE001 - the page without the parts, never an invented list
+        parts = None
     return document(facts, state, list(steps or []), _deploy_files(root, project),
                     acceptance_dir=f"{project}/{acceptance}" if project and acceptance else acceptance,
-                    moved_documents=moved_documents)
+                    moved_documents=moved_documents, parts=parts)
 
 
 __all__ = ["document", "write_for"]

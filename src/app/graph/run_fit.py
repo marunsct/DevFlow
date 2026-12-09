@@ -131,34 +131,42 @@ _A_TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
 _SENTENCE_END = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z0-9\"'`(\[])")
 
 
-def statements_of(brief: str) -> int:
-    """How many statements the brief makes: each list item or table row is one, and each sentence of its paragraphs.
-    Headings, blank lines and fenced code are not. Pure."""
-    count = 0
+def statements_in(brief: str) -> list[str]:
+    """The statements the brief makes, in order: each list item or table row, and each sentence of its paragraphs.
+    Headings, blank lines and fenced code are not statements. Pure."""
+    found: list[str] = []
     paragraph: list[str] = []
     fenced = False
 
-    def close() -> int:
+    def close() -> None:
         said = " ".join(paragraph).strip()
         paragraph.clear()
-        return len([part for part in _SENTENCE_END.split(said) if part.strip()]) if said else 0
+        if said:
+            found.extend(part.strip() for part in _SENTENCE_END.split(said) if part.strip())
 
     for line in (brief or "").splitlines():
         if _A_FENCE.match(line):
-            count += close()
+            close()
             fenced = not fenced
             continue
         if fenced:
             continue
         if not line.strip() or _A_HEADING.match(line):
-            count += close()
+            close()
             continue
         if _A_LIST_ITEM.match(line) or line.lstrip().startswith("|"):
-            count += close()
-            count += 0 if _A_TABLE_RULE.match(line) else 1
+            close()
+            if not _A_TABLE_RULE.match(line):
+                found.append(line.strip())
             continue
         paragraph.append(line.strip())
-    return count + close()
+    close()
+    return found
+
+
+def statements_of(brief: str) -> int:
+    """How many statements the brief makes (`statements_in`). Pure."""
+    return len(statements_in(brief))
 
 
 def enabled() -> bool:
@@ -483,7 +491,7 @@ __all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED"
            "RECORD_KIND", "RED", "SIGNS_FOR_RED", "SIZE_NOT_MEASURED", "STOPPED_SAID", "assess",
            "at_the_start", "band", "blocks", "budget_minutes", "confirmation", "enabled", "fit_of", "held_to_the_budget",
            "measures_of", "needs_confirmation", "of_the_run", "opening_line", "past_the_budget", "start_refused",
-           "statements_of", "stopped_by_the_budget", "the_budget_stopped_it", "with_the_plan"]
+           "statements_in", "statements_of", "stopped_by_the_budget", "the_budget_stopped_it", "with_the_plan"]
 
 
 declare_switch("FIT_CHECK_BLOCKS", "Run scope", signal=BLOCKED_SAID, record=RECORD_KIND)

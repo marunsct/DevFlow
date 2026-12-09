@@ -1,0 +1,408 @@
+"""A brief past the measured envelope built as two or three small products, each on the last (behind
+`MEDIUM_BRIEF_AS_CHAINED_PARTS`, off until measured; deep review of the failed medium run, 2026-12-09, item 7).
+
+Measured: the small route passes nearly every scored run, and a red brief (`run_fit`) none, after one to two days
+each. So, with the switch on, a red brief is cut at intake into two or three part briefs, each inside the green
+envelope, and each is built as an ordinary small run with its own suite and release. A later part starts from the
+previous part's delivered product (a run seeded from a run, `server.change_request_runs`), so the previous product's
+green tests are held as its regression baseline when its own suite is locked (`acceptance.regression_contract`).
+
+The cut is a model call, so it is checked mechanically and refused on any doubt (`refusal`): two or three parts, none
+empty, each but the last naming the interface it freezes for the next, each part's brief green by the fit check, and
+together the parts carry every statement of the brief (`run_fit.statements_in`). Refused, the brief runs as before,
+whole, with its notice and budget.
+
+The plan of the parts travels with the runs in `PLAN_FILE`: which run built which part and how it ended (`settle`), and
+what the next part's start request is (`next_part`). The handover page lists every part and whether it was delivered
+(`said`), so a chain that stops part way says which parts the person has and which they do not.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from app.observability.degraded import degraded
+from app.switches import declare_switch, is_on
+
+logger = logging.getLogger(__name__)
+
+#: `MEDIUM_BRIEF_AS_CHAINED_PARTS` is off in code like every switch; the compose file says whether it is deployed on.
+ON_BY_DEFAULT = False
+#: The fewest and the most parts a cut may make: one part is no cut, and past three the seams outnumber the parts.
+LEAST_PARTS = 2
+MOST_PARTS = 3
+#: Where the plan of the parts is kept in a part's workspace.
+PLAN_FILE = ".harness/chained-parts.json"
+#: The transcript record of a cut made or refused, and the words of a cut made (the switch's firing signal).
+RECORD_KIND = "chained_parts"
+CUT_SAID = "the brief past the measured envelope was cut into parts, each built as a small product on the last"
+
+#: How a part ended.
+DELIVERED = "delivered"
+PARTIAL = "partial delivery"
+NOT_DELIVERED = "not delivered"
+NOT_STARTED = "not started"
+NOT_FINISHED = "not finished"
+
+#: What the model is asked: the brief follows it.
+CUT_PROMPT = """\
+This brief is larger than what has been measured to build well in one run. Cut it into two or three smaller briefs,
+in the order they are built. Each later part is built on the finished product of the part before it, so the first part
+is the foundation the others need (for example: the service and its stored records; then the page a person uses over
+that service; then reports and packaging).
+
+Rules for the cut:
+- Copy every sentence and every list line of the brief, word for word, into exactly one part. Leave nothing out and add
+  no new behaviour.
+- Each part must be small on its own: at most about 20 numbered acceptance criteria and at most two sprints of work.
+- Each part except the last names, in "freezes", the interface it hands to the next part, exactly as the brief states
+  it: the routes with their methods, the request and reply shapes, the command or module names. The next part keeps
+  that interface unchanged.
+- Give each part a short title.
+
+Reply with one JSON object and nothing else:
+{"parts": [{"title": "...", "text": "the part's brief, in the brief's own words", "freezes": "..."}]}
+
+The brief:
+"""
+
+
+@dataclass(frozen=True)
+class Part:
+    """One part of a cut brief: its title, its brief in the brief's words, and the interface it freezes for the next."""
+
+    title: str
+    text: str
+    freezes: str = ""
+
+
+@dataclass(frozen=True)
+class Cut:
+    """The parts of a cut brief, in build order, or none and why the cut was refused."""
+
+    parts: tuple[Part, ...] = ()
+    why_not: str = ""
+
+
+def enabled() -> bool:
+    return is_on("MEDIUM_BRIEF_AS_CHAINED_PARTS", ON_BY_DEFAULT)
+
+
+def request_for(brief: str) -> str:
+    """What the model is sent to cut `brief`."""
+    return CUT_PROMPT + (brief or "").strip() + "\n"
+
+
+def brief_of(parts: tuple[Part, ...] | list[Part], index: int) -> str:
+    """The brief part `index` runs on: its own text and, after the first, the previous part's product it starts from
+    and the interface that product freezes."""
+    part = parts[index]
+    lines = [f"# {part.title}", "", part.text.strip(), ""]
+    if index > 0:
+        before = parts[index - 1]
+        lines += ["## Built on the previous part", "",
+                  f"This product starts from the delivered product of the previous part ({before.title}). Everything "
+                  "that product already does keeps working, and its own tests stay as they are and keep passing. Its "
+                  f"interface stays exactly as it is: {' '.join(before.freezes.split())}", ""]
+    return "\n".join(lines)
+
+
+_A_LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d+[.)]|\|)\s*")
+
+
+def _plain(text: str) -> str:
+    """Text compared for coverage: lower case, one space between words, no list marker or end punctuation."""
+    said = " ".join(_A_LIST_MARKER.sub("", text or "").split()).lower()
+    return said.rstrip(" .;:|")
+
+
+def uncovered(brief: str, parts: tuple[Part, ...] | list[Part]) -> list[str]:
+    """The brief's statements no part carries, in the brief's order. Pure."""
+    from app.graph.run_fit import statements_in
+
+    carried = " ".join(" ".join(part.text.split()).lower() for part in parts)
+    return [said for said in statements_in(brief) if _plain(said) and _plain(said) not in carried]
+
+
+def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callable[[str], dict[str, Any]] | None = None
+            ) -> str:
+    """Why this cut is not taken, or "" when it holds: two or three parts, none empty, each but the last naming the
+    interface it freezes, each part green by the fit check on what it adds (its own text), and every statement of the
+    brief in a part. `fit_of` is the fit check, the run's own (`run_fit.at_the_start`) unless given."""
+    from app.graph import run_fit
+
+    fit_of = fit_of or run_fit.at_the_start
+    if len(parts) < LEAST_PARTS:
+        return f"{len(parts)} part(s): the brief was not cut"
+    if len(parts) > MOST_PARTS:
+        return f"{len(parts)} parts, past the {MOST_PARTS} a cut may make"
+    for number, part in enumerate(parts, start=1):
+        if not part.title.strip() or not part.text.strip():
+            return f"part {number} is empty"
+        if number < len(parts) and not part.freezes.strip():
+            return f"part {number} names no interface for the part after it"
+    # Each part is measured on what it adds: the interface it is handed is built and held already.
+    for number, part in enumerate(parts, start=1):
+        fit = fit_of(f"# {part.title}\n\n{part.text}") or {}
+        if fit.get("verdict") != run_fit.GREEN:
+            why = "; ".join(fit.get("reasons") or []) or "not measured"
+            return f"part {number} is {fit.get('verdict') or 'not measured'} by the fit check ({why})"
+    missing = uncovered(brief, parts)
+    if missing:
+        return f"{len(missing)} statement(s) of the brief are in no part, the first: {missing[0][:120]}"
+    return ""
+
+
+def parts_in(reply: str) -> list[Part] | None:
+    """The parts a reply names, or None when it holds no JSON object with a list of parts. Pure."""
+    text = reply or ""
+    decoder = json.JSONDecoder()
+    for start in [m.start() for m in re.finditer(r"\{", text)]:
+        try:
+            found, _ = decoder.raw_decode(text, start)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and isinstance(found.get("parts"), list):
+            parts = []
+            for entry in found["parts"]:
+                if not isinstance(entry, dict):
+                    return None
+                parts.append(Part(title=str(entry.get("title") or "").strip(), text=str(entry.get("text") or ""),
+                                  freezes=str(entry.get("freezes") or "").strip()))
+            return parts
+    return None
+
+
+def cut(brief: str, ask: Callable[[str], str], *, fit_of: Callable[[str], dict[str, Any]] | None = None) -> Cut:
+    """The brief cut into parts by the model `ask` (a prompt in, its reply out), or no cut and why. Never raises: a
+    failed call, a reply that cannot be read or a cut that does not hold is no cut."""
+    try:
+        reply = ask(request_for(brief))
+    except Exception as error:  # noqa: BLE001 - no cut rather than no run
+        degraded("chained_parts.ask", error)
+        return Cut(why_not=f"the cut was not answered: {str(error)[:200]}")
+    parts = parts_in(str(reply or ""))
+    if parts is None:
+        return Cut(why_not="the reply named no parts")
+    try:
+        why = refusal(brief, parts, fit_of=fit_of)
+    except Exception as error:  # noqa: BLE001 - a cut that cannot be checked is not taken
+        degraded("chained_parts.refusal", error)
+        why = f"the cut could not be checked: {str(error)[:200]}"
+    return Cut(why_not=why) if why else Cut(parts=tuple(parts))
+
+
+def asking(model: Any) -> Callable[[str], str]:
+    """A prompt-in, reply-out call to `model`, recorded as this run's."""
+
+    def ask(prompt: str) -> str:
+        from langchain_core.messages import HumanMessage
+
+        from app.models.reply_text import reply_text
+        from app.observability.direct_calls import config_for_this_run
+
+        return reply_text(model.invoke([HumanMessage(content=prompt)], **config_for_this_run("product_manager")))
+
+    return ask
+
+
+# The plan of the parts, kept in each part's workspace.
+
+def plan_of(parts: tuple[Part, ...] | list[Part], *, run_id: str = "") -> dict[str, Any]:
+    """The plan of a cut: each part with its title, its run's brief, what it freezes, and its run (the first part's is
+    the run that cut it)."""
+    return {
+        "at": datetime.now(timezone.utc).isoformat(),
+        "parts": [{"title": part.title, "freezes": part.freezes, "brief": brief_of(parts, index),
+                   "run_id": run_id if index == 0 else "", "outcome": "", "why": ""}
+                  for index, part in enumerate(parts)],
+    }
+
+
+def write(root: str | Path, plan: dict[str, Any]) -> None:
+    """Keep the plan in the workspace. Never raises."""
+    try:
+        path = Path(root) / PLAN_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+    except OSError as error:
+        degraded("chained_parts.write", error)
+
+
+def read(root: str | Path) -> dict[str, Any] | None:
+    """The plan kept in the workspace, or None when there is none or it cannot be read."""
+    try:
+        found = json.loads((Path(root) / PLAN_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) and isinstance(found.get("parts"), list) and found["parts"] else None
+
+
+def part_of(plan: dict[str, Any] | None, run_id: str) -> int | None:
+    """The index of the part run `run_id` builds, or None."""
+    for index, part in enumerate((plan or {}).get("parts") or []):
+        if run_id and isinstance(part, dict) and part.get("run_id") == run_id:
+            return index
+    return None
+
+
+def at_intake(state: Any, model: Any, *, run_id: str, root: str | Path,
+              ask: Callable[[str], str] | None = None) -> dict[str, Any]:
+    """What intake changes for a chained brief, as a state update; {} when nothing changes.
+
+    With the switch off, nothing. A run that is a part of a plan already (its workspace holds the plan and names it)
+    runs on its part's brief. Otherwise a red brief is cut once: cut, the run builds the first part (its document, its
+    fit and the plan); refused, it runs whole as before, and why is kept so the cut is not asked again. Never raises.
+    """
+    try:
+        if not enabled() or state.get("chained_parts"):
+            return {}
+        document = state.get("document")
+        plan = read(root)
+        index = part_of(plan, run_id)
+        if plan is not None and index is not None:
+            return _on_the_part(state, document, plan, index)
+        from app.graph import run_fit
+
+        fit = run_fit.of_the_run(state)
+        if fit.get("verdict") != run_fit.RED or document is None:
+            return {}
+        done = cut(getattr(document, "text", "") or "", ask or asking(model))
+        if not done.parts:
+            _record(run_id, f"the brief was not cut, so it runs whole: {done.why_not}", parts=0)
+            return {"chained_parts": {"parts": [], "why_not": done.why_not}}
+        plan = plan_of(done.parts, run_id=run_id)
+        write(root, plan)
+        _record(run_id, f"{CUT_SAID}: {len(done.parts)} parts ("
+                + "; ".join(part.title for part in done.parts) + ")", parts=len(done.parts))
+        update = _on_the_part(state, document, plan, 0)
+        confirmed = fit.get("confirmed")
+        if confirmed and isinstance(update.get("fit"), dict):
+            update["fit"] = {**update["fit"], "confirmed": confirmed}
+        return update
+    except Exception as error:  # noqa: BLE001 - the brief runs whole rather than not at all
+        degraded("chained_parts.at_intake", error)
+        return {}
+
+
+def _on_the_part(state: Any, document: Any, plan: dict[str, Any], index: int) -> dict[str, Any]:
+    from app.graph import run_fit
+
+    brief = str(plan["parts"][index].get("brief") or "")
+    update: dict[str, Any] = {"chained_parts": {**plan, "this_part": index}}
+    if document is not None and brief and getattr(document, "text", "") != brief:
+        update["document"] = replace(document, text=brief)
+        update["fit"] = run_fit.at_the_start(brief)
+    return update
+
+
+def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str, Any] | None = None,
+           why: str = "") -> dict[str, Any] | None:
+    """Record how run `run_id`'s part ended in the plan in its workspace; the plan, or None when the run is no part of
+    one. Never raises."""
+    try:
+        plan = read(root)
+        index = part_of(plan, run_id)
+        if plan is None or index is None:
+            return None
+        outcome = DELIVERED if delivered else PARTIAL if partial else NOT_DELIVERED
+        plan["parts"][index] = {**plan["parts"][index], "outcome": outcome,
+                                "why": "" if delivered else " ".join(str(why or "").split())[:300]}
+        write(root, plan)
+        return plan
+    except Exception as error:  # noqa: BLE001 - the run's end stands without its part's record
+        degraded("chained_parts.settle", error)
+        return None
+
+
+def next_part(plan: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The start request of the next part, or None: the first part with no run, once every part before it was
+    delivered. Its brief, its name, the start body that seeds it from the previous part's run (so that product's
+    green tests are held as its baseline), and the plan to carry into its workspace (`started`). Pure."""
+    parts = list((plan or {}).get("parts") or [])
+    for index, part in enumerate(parts):
+        if part.get("run_id"):
+            if part.get("outcome") != DELIVERED:
+                return None
+            continue
+        if index == 0:
+            return None
+        return {
+            "part": index + 1,
+            "of": len(parts),
+            "brief": str(part.get("brief") or ""),
+            "name": f"{part.get('title') or 'Part'} (part {index + 1} of {len(parts)})"[:80],
+            "start": {"source": {"type": "run", "run_id": str(parts[index - 1]["run_id"])}},
+            "plan": plan,
+        }
+    return None
+
+
+def started(workspace: str | Path, plan: dict[str, Any], part: int, run_id: str) -> None:
+    """Carry the plan into the workspace of the run that builds part `part` (counted from 1), naming that run.
+    Called after the workspace is seeded: seeding leaves the previous run's `.harness` behind."""
+    parts = [dict(entry) for entry in plan.get("parts") or []]
+    parts[part - 1] = {**parts[part - 1], "run_id": run_id, "outcome": "", "why": ""}
+    write(workspace, {**plan, "parts": parts})
+
+
+def outcomes(plan: dict[str, Any] | None) -> list[dict[str, str]]:
+    """Each part with how it ended: delivered, a partial delivery, not delivered, not finished (its run has not
+    ended), or not started (and why). Pure."""
+    found: list[dict[str, str]] = []
+    stopped_at = 0
+    for number, part in enumerate((plan or {}).get("parts") or [], start=1):
+        title = str(part.get("title") or f"Part {number}")
+        if not part.get("run_id"):
+            why = (f"part {stopped_at} was not delivered, and each part is built on the one before it" if stopped_at
+                   else "")
+            found.append({"part": str(number), "title": title, "outcome": NOT_STARTED, "run_id": "", "why": why})
+            continue
+        outcome = str(part.get("outcome") or NOT_FINISHED)
+        if outcome != DELIVERED and not stopped_at:
+            stopped_at = number
+        found.append({"part": str(number), "title": title, "outcome": outcome, "run_id": str(part["run_id"]),
+                      "why": str(part.get("why") or "")})
+    return found
+
+
+def said(plan: dict[str, Any] | None) -> list[str]:
+    """The handover page's lines on a brief built in parts: how many parts were delivered, and each part with how it
+    ended; no lines without a plan."""
+    listed = outcomes(plan)
+    if not listed:
+        return []
+    delivered = sum(1 for entry in listed if entry["outcome"] == DELIVERED)
+    head = (f"The brief was larger than the measured envelope, so it was cut into {len(listed)} parts, each built as "
+            f"a small product on the one before it. {delivered} of {len(listed)} parts delivered.")
+    if delivered < len(listed):
+        head += " The brief as a whole is not delivered: the parts not delivered are not in this product."
+    lines = ["## The brief in parts", "", head, ""]
+    for entry in listed:
+        run = f" (run {entry['run_id']})" if entry["run_id"] else ""
+        why = f": {entry['why']}" if entry["why"] else ""
+        lines.append(f"- Part {entry['part']}, {entry['title']}{run}: {entry['outcome']}{why}")
+    return [*lines, ""]
+
+
+def _record(run_id: str, message: str, **fields: Any) -> None:
+    try:
+        from app.observability.transcript import record
+
+        record(run_id, "product_manager", RECORD_KIND, message=message, **fields)
+    except Exception as error:  # noqa: BLE001 - the decision stands without its record
+        degraded("record.chained_parts", error)
+
+
+__all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED", "NOT_FINISHED",
+           "NOT_STARTED", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part", "RECORD_KIND", "asking", "at_intake",
+           "brief_of", "cut", "enabled", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
+           "request_for", "said", "settle", "started", "uncovered", "write"]
+
+
+declare_switch("MEDIUM_BRIEF_AS_CHAINED_PARTS", "Run scope", signal=CUT_SAID, record=RECORD_KIND)

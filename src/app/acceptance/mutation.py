@@ -309,12 +309,52 @@ def apply(project: Path, site: dict) -> bytes:
     """
     path = project / site["file"]
     original = path.read_bytes()
+    before = _modified_at(path)
     lines = original.decode("utf-8").splitlines(keepends=True)
     line = lines[site["line"] - 1]
     column, length = site["column"], len(site["original"])
     lines[site["line"] - 1] = line[:column] + site["replacement"] + line[column + length:]
     path.write_bytes("".join(lines).encode("utf-8"))
+    _seen_as_new(path, before)
     return original
+
+
+#: Per source suffix: the compiled copies a language's runtime keeps of a file beside it, trusted while the file's time
+#: and size are unchanged. Python's bytecode keys on the time to the second and the size, so two changes of the same
+#: size written within one second share one cached copy.
+_COMPILED_COPIES: dict[str, Callable[[Path], list[Path]]] = {
+    ".py": lambda path: sorted((path.parent / "__pycache__").glob(f"{path.stem}.*.pyc")),
+}
+
+
+def _modified_at(path: Path) -> float:
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _seen_as_new(path: Path, before: float) -> None:
+    """A file just rewritten made to read as new to any cache: its time moved past both its last version's and now,
+    and the compiled copies its runtime keeps beside it removed. Never raises.
+
+    Measured on one release: a library's `False` made `True` was reported unnoticed by the locked suite, while the
+    same change made by hand failed 15 tests. A change of the same size as the one before it, written within the same
+    second, ran the earlier change's bytecode.
+    """
+    import os
+    import time
+
+    later = max(before, time.time()) + 2
+    try:
+        os.utime(path, (later, later))
+    except OSError:
+        pass
+    try:
+        for compiled in _COMPILED_COPIES.get(path.suffix, lambda _: [])(path):
+            compiled.unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 #: Where a probe in progress is written down, and the bytes it will put back.
@@ -347,24 +387,15 @@ def _journal_before_changing(root: Path, project: Path, site: dict) -> bytes:
 
 
 def _restore_and_close_the_journal(root: Path, path: Path, original: bytes) -> None:
-    import os
     import shutil
-    import time
 
-    try:
-        changed_at = path.stat().st_mtime
-    except OSError:
-        changed_at = 0.0
+    changed_at = _modified_at(path)
     path.write_bytes(original)
     # Put back with a time past both the change and now. A cache that trusts a file's size and time to the second -
     # Python's compiled bytecode is one - took a change of the same size, undone within the same second, for the
     # original: measured on one run, the product ran a change already undone and failed 14 of 17 tests whose code
     # was clean.
-    later = max(changed_at, time.time()) + 2
-    try:
-        os.utime(path, (later, later))
-    except OSError:
-        pass
+    _seen_as_new(path, changed_at)
     (root / JOURNAL).unlink(missing_ok=True)
     shutil.rmtree(root / BACKUP, ignore_errors=True)
 

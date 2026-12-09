@@ -235,6 +235,22 @@ def record_judged_unpassable(repo_root: str | Path, judged: dict[str, list[str]]
         pass
 
 
+def tests_ruled_wrong(repo_root: str | Path) -> dict[str, str]:
+    """Each locked test whose criterion is deferred because the test itself cannot pass whatever is built, by name, with
+    that criterion's id; {} when none. Never raises.
+
+    Such a test fails on any product, so a CI file that runs it is red on its first push: measured on two delivered
+    products. A deferral the harness made because the product could not be made to pass is not one of them.
+    """
+    try:
+        reasons = deferred(repo_root)
+        judged = _state(repo_root).get(JUDGED_UNPASSABLE) or {}
+        return {str(name): cid for cid, tests in judged.items()
+                if str(reasons.get(cid) or "").startswith(DEFERRED_BY_THE_HARNESS[1]) for name in tests or {}}
+    except Exception:  # noqa: BLE001 - nothing ruled wrong is known
+        return {}
+
+
 def undefer(repo_root: str | Path, ids: list[str]) -> None:
     """Take criteria off the deferred list: a later measurement proved them (`last_try_on_deferred`)."""
     state = _state(repo_root)

@@ -3699,11 +3699,13 @@ def _manifest_defects(files: list[Path], root: Path, stack: Any) -> list[str]:
     # order does not settle it: across the stored transcripts the manifest
     # comes first in 12 runs and second in 11, so a note at the write would be
     # premature about half the time. By the end of a sprint it is decidable.
-    if not any(path.name == "package.json" for path in files):
+    # Only for tests `npm` would run: measured on a milestone review of a Python product, this was raised against a
+    # project whose tests no `npm` runs.
+    if not any(path.name == "package.json" for path in files) and _npm_runs_the_project_s_tests(root):
         suites = sorted(
             str(path.relative_to(root))
             for path in files
-            if is_test(str(path.relative_to(root)))
+            if path.suffix in _CLIENT_LOGIC_SUFFIXES and is_test(str(path.relative_to(root)))
         )
         if suites:
             named = ", ".join(suites[:3])

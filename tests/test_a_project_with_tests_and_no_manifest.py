@@ -50,6 +50,20 @@ def test_a_project_with_a_manifest_is_left_to_the_other_checks(tmp_path):
     assert not [f for f in _findings(tmp_path) if "no `package.json` at all" in f]
 
 
+def test_a_project_whose_tests_are_not_javascript_is_not_asked_for_a_package_json(tmp_path):
+    """Measured on a milestone review of a Python product: "no package.json, so `npm test` fails" was raised against
+    a project whose tests no `npm` runs."""
+    project = tmp_path / "textcount"
+    (project / "textcount").mkdir(parents=True)
+    (project / "tests").mkdir()
+    (project / "textcount" / "count.py").write_text("def count(text):\n    return len(text.split())\n")
+    (project / "tests" / "test_count.py").write_text(
+        "from textcount.count import count\n\ndef test_count():\n    assert count('a b') == 2\n")
+    (project / "pyproject.toml").write_text('[project]\nname = "textcount"\nversion = "0.1.0"\n')
+
+    assert not [f for f in _findings(tmp_path) if "no `package.json` at all" in f]
+
+
 def test_a_project_with_no_tests_is_not_asked_for_a_manifest(tmp_path):
     """Nothing to run means nothing to reach; this is about unreachable suites."""
     project = tmp_path / "todo-app"

@@ -137,7 +137,20 @@ def pytest_selection(argv: Sequence[str], due: Sequence[str], files: Sequence[st
         argv += ["-k", " or ".join(dict.fromkeys(words))]
     return tuple(argv)
 
-UNIT_GUIDE = """Unit tests go in `tests/`, named `test_<module>.py`, as plain pytest functions
+
+def pytest_exclusion(argv: Sequence[str], names: Sequence[str]) -> tuple[str, ...] | None:
+    """The suite's command asking pytest for every test but the functions `names`; or None.
+
+    `-k` reads its expression as words matched against each test's name, so only names that are plain identifiers are
+    asked for, and a command that already chooses by `-k` is left as it is.
+    """
+    argv = list(argv)
+    left_out = [name for name in dict.fromkeys(names) if name.isidentifier()]
+    if "-k" in argv or not left_out or len(left_out) != len(set(names)):
+        return None
+    return (*argv, "-k", " and ".join(f"not {name}" for name in left_out))
+
+UNIT_GUIDE ="""Unit tests go in `tests/`, named `test_<module>.py`, as plain pytest functions
 that import the product's modules directly (`from {{package}}.<module> import ...`).
 Install a new dependency by adding it to `requirements.txt` (or
 `requirements-dev.txt` for test-only tools) and running

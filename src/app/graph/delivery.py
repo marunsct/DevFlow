@@ -249,7 +249,8 @@ def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[st
 #: credential is what stands in the way, and the record said a criterion was failing.
 _FIX_THE_CRITERIA = "fix the failing criteria first"
 _FIX_THE_HANDOFF = "fix the handoff first"
-_RELEASE_OPTIONS = ["release", _FIX_THE_CRITERIA, _FIX_THE_HANDOFF]
+_FIX_THE_FINDINGS = "fix the open review findings of a gating severity first"
+_RELEASE_OPTIONS = ["release", _FIX_THE_CRITERIA, _FIX_THE_HANDOFF, _FIX_THE_FINDINGS]
 
 
 #: Said of an escalated sprint whose tests the release's run of the locked suite passes in full.
@@ -389,6 +390,36 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                           else "") + "."
                        if shipped_failing_unit_tests else "the rest pass.")
                 )
+    # A review finding of a gating severity still open holds the release once, while its attempts allow, the finding the
+    # work order of the last sprint's pass (LF.2107, `GATING_FINDING_HOLDS_RELEASE`, off until measured). Never twice:
+    # the release after that pass goes on and names what is still open, as before.
+    from app.graph import open_findings_at_release
+
+    held_for = [] if failing or int(state.get("release_attempts") or 0) >= MAX_RELEASE_ATTEMPTS else (
+        open_findings_at_release.to_hold_for(state, root))
+    if held_for:
+        text = open_findings_at_release.HELD_SAID + ":\n" + "\n".join(f"- {line}" for line in held_for)
+        logger.warning("Release held back once for %d review finding(s) of a gating severity still open", len(held_for))
+        record_decision(
+            state, update, point="release",
+            question="Is the product ready to release?",
+            options=_RELEASE_OPTIONS,
+            decision=_FIX_THE_FINDINGS,
+            rationale=text,
+        )
+        return _handing_on(
+            **update,
+            stage="technical_lead",
+            release_attempts=int(state.get("release_attempts") or 0) + 1,
+            revision_comments=[*(state.get("revision_comments") or []), text],
+            milestone_plan=None,
+            specialist_outputs={},
+            remediation=None,
+            test_round=0,
+            defect_cursor=0,
+            milestone_revision_count=0,
+            **{open_findings_at_release.HELD_ONCE: True},
+        )
     if failing:
         attempts = int(state.get("release_attempts") or 0) + 1
         text = (
@@ -595,6 +626,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     packaged = release_outcome.describe()
     if release_outcome.a_gap:
         gaps.append(release_outcome.a_gap)
+    # The locked tests a dispute ruled wrong, left out of the CI file by name or still in it (LF.2108).
+    gaps.extend(release_outcome.ci_notes)
     # The product as a stranger meets it (launch plan L4): started from its README's own start line with only `PORT`
     # set, and its CI file's test command run as written; either failing is a gap that blocks. After the CI file is
     # written, and its data cleared once more: the start may write some.

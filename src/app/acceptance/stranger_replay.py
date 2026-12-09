@@ -11,7 +11,9 @@ Here, once the release files are written:
   harness's own README says it in a block of its own) runs with the lines before it in its block that set a variable
   or change folder, and nothing else: `PORT` is the one value given, as the harness gives every start (a port the
   README writes out is replaced by that one, so two runs never collide). No `DATA_DIR`, no other variable: a value the
-  README does not say how to set is not set. Its health route, else the first route the contract lists, else `/`,
+  README does not say how to set is not set. A place the README leaves to the reader (`DATA_DIR=<dir>`), or writes
+  as an absolute path the replaying user cannot write (`DATA_DIR=/var/lib/...`), gets a fresh temporary folder, as a
+  stranger would choose one (LF.2129, LF.2137). Its health route, else the first route the contract lists, else `/`,
   must answer. A service whose README names no start line fails.
 - **A fresh install (LF.2075).** The start runs in a fresh checkout of what ships - the files git tracks in the
   project, nothing any install or build put there - after the pack's own install commands (the README's install
@@ -98,6 +100,9 @@ _A_PORT_FLAG = re.compile(r"(--port[= ])(\d+)\b")
 _A_PLACEHOLDER_SETTING = re.compile(r"\b([A-Z][A-Z0-9_]*)=<[^<>\s/]{1,40}>")
 _A_PLACEHOLDER_PORT_FLAG = re.compile(r"(--port[= ])<[^<>\s/]{1,40}>")
 _A_PLACE_NAME = re.compile(r"(?:DIR|PATH|FILE|FOLDER|ROOT)$")
+#: A setting given one absolute path written out (`DATA_DIR=/var/lib/app`, quoted or not), up to where the shell word
+#: ends; a list of paths (`/a:/b`, a search path) and a value built from another variable are not one.
+_AN_ABSOLUTE_SETTING = re.compile(r"\b([A-Z][A-Z0-9_]*)=(['\"]?)(/[^\s'\"`$;&|<>():\\]*)\2(?=$|[\s;&|)])", re.M)
 _A_PARAMETER = re.compile(r"\{[^}/]*\}|:[A-Za-z_]\w*|<[^>/]*>")
 
 
@@ -151,7 +156,8 @@ def _with_its_set_up(lines: list[str], index: int) -> list[str]:
 
 
 def on_this_port(lines: Sequence[str], port: int) -> str:
-    """The start lines as one script, each port the README writes out given as `port`."""
+    """The start lines as one script, each port the README writes out given as `port`, each place the reader must choose
+    (a placeholder, or an absolute path they cannot write) given a temporary folder."""
     script = "\n".join(lines)
 
     def filled(found: re.Match[str]) -> str:
@@ -163,9 +169,32 @@ def on_this_port(lines: Sequence[str], port: int) -> str:
         return found.group(0)
 
     script = _A_PLACEHOLDER_SETTING.sub(filled, script)
+    script = _AN_ABSOLUTE_SETTING.sub(_a_place_the_reader_can_use, script)
     script = _A_PLACEHOLDER_PORT_FLAG.sub(lambda m: f"{m.group(1)}{port}", script)
     script = _A_PORT_GIVEN.sub(f"PORT={port}", script)
     return _A_PORT_FLAG.sub(lambda m: f"{m.group(1)}{port}", script)
+
+
+def _a_place_the_reader_can_use(found: re.Match[str]) -> str:
+    """A place setting with an absolute path, as a reader who cannot write there would give it (LF.2137).
+
+    Measured: a README started a service with `export DATA_DIR=/var/lib/<name>`; replayed as written by a user who is
+    not root, the service exited on "Permission denied" making that folder, and the product was refused. A stranger
+    without that system location picks a folder of their own, as for a place left to the reader (`<dir>`). Whether
+    the path can be written is decided where the start runs (the replay's own shell, here or in the command's
+    container): the path is kept when it exists (the product may only read it) or its nearest existing folder is
+    writable, else a fresh temporary folder is given (with the path's own file name in it for a file). A setting that
+    is not a place is left as written.
+    """
+    name, path = found.group(1), found.group(3)
+    if not _A_PLACE_NAME.search(name) or path == "/":
+        return found.group(0)
+    last = path.rstrip("/").rsplit("/", 1)[-1]
+    a_file = name.endswith("FILE") or (name.endswith("PATH") and "." in last.lstrip("."))
+    fresh = f'd="$(mktemp -d)" && printf "%s/%s" "$d" {shlex.quote(last)}' if a_file else "mktemp -d"
+    chosen = (f'p={shlex.quote(path)}; a="$p"; while [ ! -e "$a" ]; do a="$(dirname "$a")"; done; '
+              f'if [ "$a" = "$p" ] || [ -w "$a" ]; then printf "%s" "$p"; else {fresh}; fi')
+    return f'{name}="$({chosen})"'
 
 
 def the_route_to_ask(contract_lines: Sequence[Any]) -> tuple[str, bool]:

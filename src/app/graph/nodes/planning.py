@@ -427,6 +427,7 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
     gaps_already_asked_about = list(state.get("sprint_plan_gaps") or [])
     built_ahead_asked_about = list(state.get("sprint_plan_built_ahead") or [])
     unsized_asked_about = list(state.get("sprint_plan_unsized") or [])
+    skeleton_asked_about = list(state.get("sprint_plan_skeleton_missing") or [])
     # Every adopted advice item a sprint builds and a specialist checks, placed in a sprint or declined (SP.2).
     from app.agents.advice_review import adopted_to_build
 
@@ -460,6 +461,8 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
     from app.graph import plan_gate
 
     request["messages"][-1]["content"] += "\n\n" + plan_gate.SKELETON_RULE
+    # Sent back once because sprint 1 left part of the skeleton out (LF.2133): what it left out, named.
+    request["messages"][-1]["content"] += plan_gate.the_skeleton_s_missing_parts(skeleton_asked_about)
     from app.agents.specification_rulings import with_the_rulings
 
     request = with_the_rulings(request, root_path)
@@ -490,6 +493,7 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
         # The planner spent every way to answer: its plan is sized and given the advice here, never sent back to it.
         unsized_asked_about = unsized_asked_about or ["the harness wrote the plan"]
         unscheduled_asked_about = unscheduled_asked_about or ["the harness wrote the plan"]
+        skeleton_asked_about = skeleton_asked_about or ["the harness wrote the plan"]
     if not _hand_back(update, "sprint_plan"):
         earlier = state.get("sprint_plan") if gaps_already_asked_about else None
         if earlier is not None and how_much_a_plan_leaves_out(
@@ -647,6 +651,20 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
         update["sprint_plan"], skeleton = plan_gate.with_the_skeleton_bare(update["sprint_plan"])
         if skeleton:
             logger.info("%s", "; ".join(skeleton))
+        # Sprint 1 holds the whole skeleton the specification asks for - a served page, the first migration, the
+        # container file (LF.2133): a plan whose sprint 1 leaves one out is sent back once, naming it; never a loop.
+        bare = plan_gate.what_the_skeleton_misses(state, update["sprint_plan"])
+        if bare and not skeleton_asked_about:
+            logger.warning("Sprint plan's sprint 1 leaves part of the walking skeleton out; asking once more: %s", bare)
+            return _handing_on(
+                stage="scrum_master",
+                sprint_plan_skeleton_missing=bare,
+                sprint_plan=update["sprint_plan"],
+            )
+        if bare:
+            logger.warning("Sprint plan's sprint 1 still leaves part of the walking skeleton out after one re-plan; "
+                           "continuing: %s", bare)
+        update["sprint_plan_skeleton_missing"] = []
         update["sprint_plan_unscheduled_advice"] = []
         # Once, as for the success measures: a sprint whose scope builds a
         # later sprint's criteria has its lead write work orders for them

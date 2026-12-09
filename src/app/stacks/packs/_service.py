@@ -205,6 +205,15 @@ GITIGNORE = js.GITIGNORE
 #: full-stack start file did this already.
 DATA_FOLDER = 'export DATA_DIR="${DATA_DIR:-data}"\nmkdir -p "$DATA_DIR"\n'
 
+#: The interface every pack's start listens on when `HOST` is not given (`"${HOST:-127.0.0.1}"`), the brief's own.
+HOST_DEFAULT = 'export HOST="${HOST:-127.0.0.1}"\n'
+
+#: The settings a start file the team wrote is given these defaults for at release, when the product reads one and the
+#: start file gives it none (LF.2128, `release_docs.default_what_the_start_reads`): the lines the packs' start files
+#: have. `PORT` is not among them: every start the README and the brief describe gives it, and a default here could
+#: contradict the port the product's own code and README name.
+START_DEFAULTS = {"DATA_DIR": DATA_FOLDER, "HOST": HOST_DEFAULT}
+
 #: How a person (or anything that deploys it) starts the service: the pack's own start command, from the project.
 START_SCRIPT = '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\n' + DATA_FOLDER + "%s\n"
 

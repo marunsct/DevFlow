@@ -89,6 +89,10 @@ _NOTES = re.compile(
         r"An escalation left this open(?: \(DR-\d+\))?: every locked test passes at release: ",
         # Worth knowing about what ships beside the product, or who judged it.
         r"Code the product does not run:",
+        # The project's own start file given the packs' defaults at release, or named as not a shell script (LF.2128):
+        # the stranger replay, after it, measures whether the product starts.
+        re.escape("At release `start.sh` was given the defaults the packs' start files have:"),
+        re.escape("At release `start.sh` was not given a default, as it is not a shell script:"),
         r"The product serves through a development server:",
         r"AC-\d+ was deferred during the run; its own locked tests pass at release:",
         r"CR-\d+ was deferred during the run; its own locked tests pass at release:",

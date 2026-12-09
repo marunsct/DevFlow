@@ -217,10 +217,13 @@ def test_a_service_whose_readme_names_no_start_line_fails(tmp_path, started_here
 
 def test_the_release_names_a_failing_stranger_start_as_a_gap_that_blocks(tmp_path, monkeypatch, started_here):
     """Through the release node: a green locked suite, and a README start line that fails as written. No pack: the
-    release runs no unit tests and writes no CI file, so the start is all that is replayed."""
+    release runs no unit tests and writes no CI file, so the start is all that is replayed. Its start file checks
+    `DATA_DIR` itself, so the release gives it no default (LF.2128)."""
     monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "false")
     (tmp_path / ".project-directory").write_text("notes\n")
     _a_service(tmp_path, _HARNESS_README, with_a_pack=False)
+    (tmp_path / "notes" / "start.sh").write_text(
+        '#!/bin/sh\n[ -n "$DATA_DIR" ] || { echo "DATA_DIR is not set" >&2; exit 1; }\nexec python3 server.py\n')
     suite.save_criteria(tmp_path, number("# Brief\n## Features\n- Add a note\n"))
     spec = tmp_path / "notes" / "acceptance" / "test_notes.py"
     spec.parent.mkdir(parents=True)

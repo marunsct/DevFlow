@@ -644,6 +644,108 @@ def _what_the_product_reads(base: Path, names: list[str]) -> set[str] | None:
     return read if seen_any else None
 
 
+#: The release notes on what the start file was given (LF.2128); `completion_verdict` reads them as notes.
+START_DEFAULTS_ADDED = "At release `start.sh` was given the defaults the packs' start files have:"
+START_IS_NOT_A_SHELL_SCRIPT = "At release `start.sh` was not given a default, as it is not a shell script:"
+#: Where those notes are kept, so a release held back and run again still names them.
+_START_DEFAULTS_RECORD = ".harness/start-defaults.json"
+#: The shells `sh start.sh` stands in for: a start file whose first line names another program is not one of theirs.
+_SHELLS = {"sh", "bash", "dash", "ash", "ksh", "mksh", "zsh", "busybox"}
+#: Lines a start file begins with that come before its defaults: a comment, a shell option, a move to its own folder.
+_A_LEADING_LINE = re.compile(r"^\s*(?:#.*|set(?:\s+[-+][A-Za-z]+|\s+-o\s+\w+)+|cd\s+\S*\$\(\s*dirname\b[^&;]*)?\s*$")
+
+
+def _gives_a_default(text: str, name: str) -> bool:
+    """Whether the start script sets `name` itself or guards against its absence: `${NAME:-x}`, `${NAME:=x}`,
+    `NAME=x`, `export NAME=x`, `[ -z "$NAME" ]` (comment lines aside)."""
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    n = re.escape(name)
+    return bool(re.search(rf"\$\{{{n}:?[-=]|(?<![\w${{]){n}=(?!=)|-[zn]\s+[\"']?\$\{{?{n}\b", code))
+
+
+def _the_interpreter(first_line: str) -> str:
+    """The program a start file's first line names (`#!/usr/bin/env node` -> `node`), or "" with no such line."""
+    if not first_line.startswith("#!"):
+        return ""
+    words = first_line[2:].split()
+    if words and Path(words[0]).name == "env":
+        words = [word for word in words[1:] if not word.startswith("-") and "=" not in word]
+    return Path(words[0]).name if words else ""
+
+
+def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
+    """Give the project's own `start.sh` the packs' default for each setting the product reads and it gives none; the
+    notes for the release. Idempotent; never raises.
+
+    Measured on three releases that passed every hidden test: the stranger replay ran the README's `sh start.sh` with
+    only `PORT` set, and the product's start stopped on "DATA_DIR environment variable is not set" - not deliverable.
+    The brief names `DATA_DIR` and gives it no default. A pack's kept start file gives one (LF.2062); a start file the
+    team wrote for a proven setup, or with no pack, did not. Here it is given the same lines, after its first comments,
+    shell options and move to its own folder, so a variable given still wins. A start file that sets or checks the
+    name itself is left as it is; a pack's own start file is never touched; one that is not a shell script is only
+    named in a note.
+    """
+    notes: list[str] = []
+    try:
+        from app.stacks import contract
+        from app.stacks.custom_setup import PROVEN_SETUP
+        from app.stacks.packs._service import START_DEFAULTS
+
+        root = Path(repo_root)
+        found = contract.the_pack(root)
+        pack, record = found if found else (None, contract.read(root) or {})
+        if pack is not None and pack.name != PROVEN_SETUP and "start.sh" in (pack.files or {}):
+            return []
+        project = str((record or {}).get("project") or "") or _the_pinned_project(root)
+        base = root / project if project else root
+        start = base / "start.sh"
+        if not start.is_file() or start.stat().st_size > 100_000:
+            return []
+        raw = start.read_bytes()
+        if b"\0" in raw:
+            return []
+        text = raw.decode("utf-8", errors="replace")
+        wanted = [name for name in START_DEFAULTS if not _gives_a_default(text, name)]
+        read = _what_the_product_reads(base, wanted) if wanted else set()
+        missing = [name for name in wanted if read and name in read]
+        if not missing:
+            return []
+        lines = text.splitlines(keepends=True)
+        interpreter = _the_interpreter(lines[0].strip()) if lines else ""
+        names = ", ".join(f"`{name}`" for name in missing)
+        if interpreter and interpreter not in _SHELLS:
+            notes.append(f"{START_IS_NOT_A_SHELL_SCRIPT} it runs with `{interpreter}`, and the product reads {names}, "
+                         "which a start as the README describes may not give.")
+        else:
+            at = 1 if lines and lines[0].startswith("#!") else 0
+            while at < len(lines) and _A_LEADING_LINE.match(lines[at]):
+                at += 1
+            if lines and not lines[-1].endswith("\n") and at == len(lines):
+                lines[-1] += "\n"
+            added = "".join(START_DEFAULTS[name] for name in missing)
+            start.write_text("".join([*lines[:at], added, *lines[at:]]), encoding="utf-8")
+            shown = "; ".join(line for line in added.splitlines())
+            notes.append(f"{START_DEFAULTS_ADDED} `{shown}`. The product reads {names}, and its own `start.sh` gave "
+                         "none, so its README's start line, run as a stranger runs it, could stop without them.")
+        record_path = root / _START_DEFAULTS_RECORD
+        record_path.parent.mkdir(parents=True, exist_ok=True)
+        record_path.write_text(json.dumps(notes), encoding="utf-8")
+    except Exception as error:  # noqa: BLE001 - a start file left as it was is what the stranger replay then measures
+        from app.observability.degraded import degraded
+
+        degraded("release.start_defaults", error)
+    return notes
+
+
+def what_the_start_was_given(repo_root: str | Path) -> list[str]:
+    """The notes `default_what_the_start_reads` made in this run, on any release attempt; [] when none."""
+    try:
+        notes = json.loads((Path(repo_root) / _START_DEFAULTS_RECORD).read_text(encoding="utf-8"))
+        return [str(note) for note in notes] if isinstance(notes, list) else []
+    except (OSError, ValueError):
+        return []
+
+
 #: A comment that is the model reasoning to itself, not a note for the code's reader (the handoff score's own test).
 _THINKING_ALOUD = re.compile(r"^(?:wait[,.]|actually,|hmm\b|let me\b|let's assume\b|i think\b|on second thought)", re.I)
 #: Each language's whole-line comment, by file suffix: only these are ever removed.
@@ -730,9 +832,12 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
     start command and the suite's declared one, measured on a run that spent two
     rounds of the sprint on a one-line README; with none of them known, no README
     is begun and the lack stays. Appends, after the README's shape is put right (`repair_the_readme`, always on): a
-    README that lost its top, or holds empty sections, was handed over as it was (LF.2103).
+    README that lost its top, or holds empty sections, was handed over as it was (LF.2103). Before the README is read,
+    the project's own `start.sh` is given the defaults the packs' start files have (`default_what_the_start_reads`,
+    always on, LF.2128), so its Configuration table names them.
     """
     remove_thinking_aloud(repo_root)
+    default_what_the_start_reads(repo_root)
     repaired = repair_the_readme(repo_root)
     if not enabled():
         return repaired
@@ -880,8 +985,10 @@ def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str
         return []
 
 
-__all__ = ["FAULTY_TESTS_HEADING", "ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_HEADING", "complete_the_handoff", "enabled",
-           "name_the_scope_cuts", "repair_the_readme", "structure_problems", "what_the_handoff_lacks"]
+__all__ = ["FAULTY_TESTS_HEADING", "ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_HEADING", "START_DEFAULTS_ADDED",
+           "START_IS_NOT_A_SHELL_SCRIPT", "complete_the_handoff", "default_what_the_start_reads", "enabled",
+           "name_the_scope_cuts", "repair_the_readme", "structure_problems", "what_the_handoff_lacks",
+           "what_the_start_was_given"]
 
 
 declare_switch("RELEASE_DOCS_REQUIRED", "PREMIUM_DEEP_VERIFICATION")

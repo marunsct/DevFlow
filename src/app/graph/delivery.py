@@ -528,6 +528,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         for problem in state.get("work_order_problems") or []
     )
     gaps.extend(undocumented)
+    # The defaults the project's own start file was given at release, with the handoff (LF.2128): notes, never a hold.
+    gaps.extend(release_docs.what_the_start_was_given(root))
     if shipped_failing_unit_tests:
         gaps.append(release_with_failing_unit_tests.gap(shipped_failing_unit_tests))
     gaps.extend(release_audits.licence_gaps(root))

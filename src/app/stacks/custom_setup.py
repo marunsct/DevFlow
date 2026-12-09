@@ -462,6 +462,9 @@ class Declaration:
     build: tuple[str, ...] = ()
     #: The pack whose runner layer the setup was made on (SF.2); "" for a setup written by hand.
     layer: str = ""
+    #: Files declared under `kept_files` that are the product's own code: the setup's starting code, never kept
+    #: (`the_product_s_own_code`, LF.2139).
+    product_files: tuple[str, ...] = ()
 
 
 def _inside(path: Any) -> str | None:
@@ -716,6 +719,14 @@ def _declared(text: str, project_root: Path, fallback_kind: str, *, files_writte
         problems += _tests_the_runners_never_collect(project_root, paths, patterns, smoke)
     if problems:
         return None, f"`{DECLARATION_FILE}` cannot be used: " + "; ".join(problems) + "."
+    # The product's own code declared as kept is the setup's starting code, the sprints' to change (LF.2139).
+    product = the_product_s_own_code(
+        [name for name in kept if name],
+        {**paths, **patterns, "install": [list(argv) for argv in install if argv], "build": list(build or ()),
+         **{key: list(argv or ()) for key, argv in commands.items()}, "layer": _a_layer_named(data.get("layer")),
+         "kept_scripts": _scripts_the_commands_run(project_root, [commands["unit_test"] or (),
+                                                                  commands["acceptance_test"] or ()])},
+    )
     return Declaration(
         kind=kind,
         install=tuple(argv for argv in install if argv),
@@ -727,7 +738,8 @@ def _declared(text: str, project_root: Path, fallback_kind: str, *, files_writte
         acceptance_report=paths["acceptance_report"] or "",
         acceptance_dir=paths["acceptance_dir"] or "",
         acceptance_pattern=patterns["acceptance_pattern"],
-        kept_files=tuple(name for name in kept if name),
+        kept_files=tuple(name for name in kept if name and name not in product),
+        product_files=tuple(product),
         smoke_files=tuple(name for name in smoke if name),
         guide=str(data.get("guide") or "")[:MAX_GUIDE],
         acceptance_guide=str(data.get("acceptance_guide") or "")[:MAX_GUIDE],
@@ -804,6 +816,87 @@ def _code_of(text: str) -> list[str]:
 #: Folders the setup's own code is never looked for in: the language table's shared set, its build folders, and the
 #: folders a toolchain fills by convention (`app.stacks.languages`).
 _NOT_WALKED = NOT_THE_PRODUCT | BUILT_BY_NAME | {"vendor", "bin", "obj"}
+
+#: A configuration file named for what it configures: `gunicorn.conf.py`, `karma.conf.js`, `app.config.ts`.
+_A_CONFIGURATION_NAME = re.compile(r"\.(?:config|conf)\.[^./]+$", re.I)
+
+
+def _what_the_runners_run(setup: Any) -> str:
+    """Every word of the declared commands and of the manifest scripts the test commands run, as one text."""
+    def get(key: str) -> Any:
+        return setup.get(key) if isinstance(setup, dict) else getattr(setup, key, None)
+
+    words = [_command_words(get(key)) for key in ("install", "build", "unit_test", "acceptance_test")]
+    words += [str(text) for text in dict(get("kept_scripts") or {}).values()]
+    for command in (get("unit_test"), get("acceptance_test")):
+        argv = [str(part) for part in command or ()]
+        # `python -m package.runner` runs `package/runner.py`.
+        words += [argv[i + 1].replace(".", "/") + ".py" for i, part in enumerate(argv[:-1]) if part == "-m"]
+    return " ".join(words)
+
+
+def the_product_s_own_code(names: Any, setup: Any) -> list[str]:
+    """Of a proven setup's kept `names`, those that are the product's own source code, not its test setup (LF.2139).
+
+    Kept files are the runner configuration the two test commands depend on, and every later stage is refused a change
+    to them. Measured on a service no pack covers: its setup declared its entry and its one-route server stub kept
+    beside the runner configuration, and every builder and fixer of the sprint was refused the product's own entry as
+    "test configuration" - 17 acceptance tests answered 404 for an hour and a half and the run was cancelled.
+
+    A kept file is the product's own code when it holds behaviour (a code file - not a manifest, a shell start script,
+    a document), the harness's one answer for a path calls it the application (`app.analysis.file_kinds`: not a test,
+    not a runner's or a tool's configuration), it is not a configuration file by its name, it sits in neither declared
+    test directory (a test helper there is the runners'), its name does not say it is about tests, neither test
+    command nor the manifest scripts they run name it, and the pack the setup was layered on does not keep it.
+    """
+    from fnmatch import fnmatch
+
+    from app.analysis.file_kinds import BEHAVIOUR_SUFFIXES, classify_file
+
+    def get(key: str) -> Any:
+        return setup.get(key) if isinstance(setup, dict) else getattr(setup, key, None)
+
+    unit_dir, unit_pattern = str(get("unit_dir") or ""), str(get("unit_pattern") or "")
+    acceptance_dir = str(get("acceptance_dir") or "")
+    run = _what_the_runners_run(setup)
+    layered: tuple[str, ...] = ()
+    if get("layer"):
+        from app.stacks import pack_named
+
+        layer = pack_named(str(get("layer")))
+        layered = tuple(re.sub(r"\{[^}]*\}", "*", path) for path in (layer.kept_files if layer else ()))
+    found = []
+    for name in names or ():
+        path = str(name).replace("\\", "/").removeprefix("./")
+        file_name = path.rsplit("/", 1)[-1]
+        a_test_of_its_runner = (_within(path, unit_dir) and (unit_dir.strip("/") != BESIDE_THE_CODE
+                                                             or fnmatch(file_name, unit_pattern)))
+        if (PurePosixPath(path).suffix.lower() not in BEHAVIOUR_SUFFIXES or classify_file(path) != "application"
+                or _A_CONFIGURATION_NAME.search(file_name) or file_name.startswith(".")
+                or a_test_of_its_runner or _within(path, acceptance_dir) or "test" in file_name.lower()
+                or re.search(rf"(?<![\w/.-])(?:\./)?{re.escape(path)}(?![\w/-])", run)
+                or any(fnmatch(path, pattern) for pattern in layered)):
+            continue
+        found.append(path)
+    return found
+
+
+def the_runner_files(setup: dict[str, Any]) -> dict[str, str]:
+    """A proven setup's kept files, as recorded, without the product's own code (`the_product_s_own_code`)."""
+    kept = dict(setup.get("kept") or {})
+    for name in the_product_s_own_code(kept, setup):
+        kept.pop(name, None)
+    return kept
+
+
+def _proven_code_with_what_was_kept(setup: dict[str, Any]) -> dict[str, str]:
+    """The setup's proven code, with the product code a setup recorded as kept added as the setup's own (LF.2139)."""
+    proven = dict(setup.get("proven_code") or {})
+    kept = dict(setup.get("kept") or {})
+    for name in the_product_s_own_code(kept, setup):
+        if len(proven) < 2 and MIN_PROVEN_CODE_LINES <= len(_code_of(str(kept[name]))) <= PROVEN_CODE_LINES:
+            proven.setdefault(name, str(kept[name]))
+    return proven
 
 
 def _the_setup_s_own_code(project_root: Path, declared: Declaration) -> dict[str, str]:
@@ -907,7 +1000,7 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
                 name=PROVEN_SETUP,
                 title=f"Proven setup for {setup.get('stack_line') or 'this stack'} on the {base.title} runners",
                 frameworks=(),
-                files=dict(setup.get("kept") or {}),
+                files=the_runner_files(setup),
                 install=tuple(tuple(argv) for argv in setup.get("install") or []),
                 unit_test=tuple(setup["unit_test"]),
                 acceptance_test=tuple(setup["acceptance_test"]),
@@ -917,12 +1010,12 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
                 acceptance_dir=str(setup["acceptance_dir"]),
                 acceptance_pattern=str(setup["acceptance_pattern"]),
                 unit_pattern=str(setup["unit_pattern"]),
-                kept_files=tuple(dict(setup.get("kept") or {})),
+                kept_files=tuple(the_runner_files(setup)),
                 kept_scripts=dict(setup.get("kept_scripts") or {}),
                 smoke_files={},
                 stack={**dict(base.stack), **stack},
                 framework_files={},
-                proven_code=dict(setup.get("proven_code") or {}),
+                proven_code=_proven_code_with_what_was_kept(setup),
                 # The pack's guide is written for its own framework: measured, a Falcon product's builders were told
                 # to test routes through FastAPI's test client, and the setup's own guide was dropped. The setup's
                 # guide first, then the pack's with every sentence naming its framework left out.
@@ -941,7 +1034,8 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
             kind=kind,
             language=str(setup.get("language") or ""),
             frameworks=(),
-            files=dict(setup.get("kept") or {}),
+            # A contract or library entry written before LF.2139 may list the product's own code as kept: read without.
+            files=the_runner_files(setup),
             install=tuple(tuple(argv) for argv in setup.get("install") or []),
             unit_test=tuple(setup["unit_test"]),
             acceptance_test=tuple(setup["acceptance_test"]),
@@ -951,7 +1045,7 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
             acceptance_dir=str(setup["acceptance_dir"]),
             acceptance_pattern=str(setup["acceptance_pattern"]),
             unit_pattern=str(setup["unit_pattern"]),
-            kept_files=tuple(dict(setup.get("kept") or {})),
+            kept_files=tuple(the_runner_files(setup)),
             kept_scripts=dict(setup.get("kept_scripts") or {}),
             smoke_files={},
             guide=str(setup.get("guide") or ""),
@@ -959,7 +1053,7 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
             or f"An acceptance test meets the product the way its user does: {_MEETS.get(kind, '')}.",
             stack=stack,
             production_build=tuple(setup.get("build") or ()),
-            proven_code=dict(setup.get("proven_code") or {}),
+            proven_code=_proven_code_with_what_was_kept(setup),
         )
     except (KeyError, TypeError):
         logger.debug("Unreadable proven setup in the contract", exc_info=True)
@@ -1078,7 +1172,9 @@ def prove(
         "declaration": (project_root / DECLARATION_FILE).read_text(encoding="utf-8", errors="replace"),
         "files": {
             name: (project_root / name).read_text(encoding="utf-8", errors="replace")
-            for name in (*declared.kept_files, *declared.smoke_files, *_the_layer_s_framework_files(declared, project))
+            # The product code declared as kept goes with the entry as the setup's starting code, not kept (LF.2139).
+            for name in (*declared.kept_files, *declared.smoke_files, *declared.product_files,
+                         *_the_layer_s_framework_files(declared, project))
             if (project_root / name).is_file()
         },
     }

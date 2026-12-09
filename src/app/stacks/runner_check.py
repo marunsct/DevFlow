@@ -319,14 +319,15 @@ def _the_innermost_frame(output: str) -> tuple[str, int, int] | None:
 def _the_setup_s_files(repo_root: str | Path) -> tuple[str, list[str]]:
     """(project, project-relative files the proven setup provides): its kept files and the files its commands run."""
     from app.stacks import contract
-    from app.stacks.custom_setup import PROVEN_SETUP
+    from app.stacks.custom_setup import PROVEN_SETUP, the_runner_files
 
     record = contract.read(repo_root) or {}
     setup = record.get("setup")
     if record.get("pack") != PROVEN_SETUP or not isinstance(setup, dict):
         return "", []
     project = str(record.get("project") or "")
-    files = [str(name) for name in dict(setup.get("kept") or {})]
+    # The product's own code an older setup recorded as kept is not the setup's (LF.2139).
+    files = [str(name) for name in the_runner_files(setup)]
     files.extend(str(name) for name in dict(setup.get("released_runner") or {}))
     project_root = Path(repo_root) / project
     for command in (setup.get("unit_test") or [], setup.get("acceptance_test") or []):

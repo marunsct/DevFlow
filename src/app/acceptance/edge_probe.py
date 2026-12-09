@@ -20,6 +20,13 @@ leniency cannot make it red:
   a calendar date (LF.2000; measured: a service that turned a list and an object into text, and one that stored a
   31st of a 30-day month, were each delivered with that loss, and the probe had sent neither form).
 
+With awkward data asked of the suite (`AWKWARD_DATA_IN_THE_SUITE`) and a criterion that computes or parses, each
+field is also sent awkward data, held to the same invariants (LF.2132): a text holding a comma, a semicolon, a quote
+and a bar - read back as it was sent; a number sent as a decimal that is not round, as zero and as a negative number -
+never a 5xx, and a refusal stores nothing. A malformed record is the body that cannot be parsed, asked of every write
+already. The probe sends HTTP requests only: a command-line or library product's awkward data is the suite's own
+(`app.acceptance.awkward_data`).
+
 Whether any other form is refused or accepted is the product's own choice; it is never judged. When a test round finds the
 locked suite green, a finding is raised as one defect with each request and what the product said; the release asks
 again (`probes_at_release`). A probe that sends many requests a round, so a switch until measured.
@@ -49,10 +56,18 @@ MARKER = "EDGE CASE:"
 #: Requests compiled at most, so the probe stays a seconds-long step. Raised from 90 with the forms a field cannot
 #: hold (LF.2000), so they do not push a later write's forms or the id cases past the cap.
 MOST_CASES = 130
+#: Requests compiled at most when awkward data is sent too (LF.2132): room for its forms before the id cases.
+MOST_CASES_WITH_AWKWARD_DATA = 170
 
 #: A very long text, and one in several scripts: the forms a product truncates or fails to store.
 A_LONG_TEXT = "x" * 5000
 TEXT_IN_SEVERAL_SCRIPTS = "Zürich – 日本語 – Ελληνικά – ✓ 🚀"
+#: Awkward data (LF.2132): a text holding the separators a product that splits or parses text trips on, and a number
+#: that is not round.
+TEXT_WITH_SEPARATORS = 'Widget, large; "boxed" | 2'
+A_NON_ROUND_DECIMAL = 19.99
+#: The forms of a created record's text read back as they were sent.
+_KEPT_FORMS = ("long", "scripts", "separators")
 #: Ids no record has that a route must answer under 500: not a number, negative, past any integer column.
 IDS = ("not-a-number", "-1", "99999999999999999999")
 
@@ -64,9 +79,10 @@ def enabled() -> bool:
     return is_on("EDGE_PROBE", ON_BY_DEFAULT)
 
 
-def _forms(value: Any) -> list[tuple[str, str, Any, bool]]:
+def _forms(value: Any, awkward: bool = False) -> list[tuple[str, str, Any, bool]]:
     """(the form's name, how a defect says it, the value sent - `_MISSING` for no field -, whether the field cannot hold
-    it) for one field's example value. A value the field cannot hold is judged where the write refuses invalid input."""
+    it) for one field's example value. A value the field cannot hold is judged where the write refuses invalid input.
+    `awkward`: the awkward data's forms too, after the others (LF.2132)."""
     forms: list[tuple[str, str, Any, bool]] = [("missing", "missing", _MISSING, False), ("null", "null", None, False)]
     if isinstance(value, str):
         forms += [("empty", "empty", "", False), ("blank", "only spaces", "   ", False),
@@ -87,6 +103,12 @@ def _forms(value: Any) -> list[tuple[str, str, Any, bool]]:
         # into text, or reads a list's first item, takes as valid.
         forms += [("list", "a list holding its example value", [value], True),
                   ("object", "an object holding its example value", {"value": value}, True)]
+    if awkward and isinstance(value, str):
+        forms.append(("separators", f"holding a comma, a semicolon, a quote and a bar (`{TEXT_WITH_SEPARATORS}`)",
+                      TEXT_WITH_SEPARATORS, False))
+    elif awkward and isinstance(value, (int, float)) and not isinstance(value, bool):
+        forms += [("decimal", f"a decimal that is not round ({A_NON_ROUND_DECIMAL})", A_NON_ROUND_DECIMAL, False),
+                  ("zero", "zero", 0, False), ("negative", "a negative number (-1)", -1, False)]
     return forms
 
 
@@ -146,8 +168,9 @@ def _writes_that_refuse_invalid_input(lines: list[Any]) -> set[tuple[str, str]]:
 UNPARSABLE = "with a body that cannot be parsed"
 
 
-def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
-    """The requests the probe sends, compiled from the contract's HTTP lines and example bodies; [] when none apply."""
+def edge_cases(lines: list[Any], bodies: list[Any], *, awkward: bool = False) -> list[dict[str, Any]]:
+    """The requests the probe sends, compiled from the contract's HTTP lines and example bodies; [] when none apply.
+    `awkward`: each field is sent awkward data too (`awkward_data_is_asked`, LF.2132)."""
     from app.acceptance import interface_contract as ic
 
     lines = [ic._a_literal_id_as_a_parameter(c) for c in lines if getattr(c, "kind", "") == "http"]  # noqa: SLF001
@@ -200,11 +223,11 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
             for name in example:
                 fields.setdefault(name, example)
         for name, example in fields.items():
-            for form, said, value, cannot_hold in _forms(example[name]):
+            for form, said, value, cannot_hold in _forms(example[name], awkward):
                 sent = {k: v for k, v in example.items() if k != name}
                 if value is not _MISSING:
                     sent[name] = value
-                kept = {name: value} if a_create and got and form in ("long", "scripts") else {}
+                kept = {name: value} if a_create and got and form in _KEPT_FORMS else {}
                 cases.append(_a_case(len(cases) + 1, check, f"with `{name}` {said}", example=example, send=sent,
                                      has_body=True, list=listed, round_trip=kept, invalid=cannot_hold and refuses,
                                      **(back if kept else {}), **at))
@@ -220,7 +243,20 @@ def edge_cases(lines: list[Any], bodies: list[Any]) -> list[dict[str, Any]]:
         if ("DELETE", check.path) in routes and before.rstrip("/") in creates and examples:
             cases.append(_a_case(len(cases) + 1, check, "at an id already deleted", made_through=before.rstrip("/"),
                                  id_value="deleted", before=before, after=after, parameter=name, bodies=examples, **body))
-    return cases[:MOST_CASES]
+    return cases[:MOST_CASES_WITH_AWKWARD_DATA if awkward else MOST_CASES]
+
+
+def awkward_data_is_asked(repo_root: str | Path) -> bool:
+    """Whether the probe sends awkward data too: asked of the suite (`AWKWARD_DATA_IN_THE_SUITE`) and some criterion
+    computes or parses. Never raises."""
+    try:
+        from app.acceptance import awkward_data, suite
+
+        return awkward_data.enabled() and any(
+            awkward_data.computes_or_parses(" ".join((c.text, *getattr(c, "covers", ())))) for c in suite.criteria(repo_root))
+    except Exception:  # noqa: BLE001 - the probe's own forms, as before
+        logger.debug("Could not read whether awkward data is asked", exc_info=True)
+        return False
 
 
 _PYTEST_TAIL = '''
@@ -487,7 +523,7 @@ def edge_errors(repo_root: str | Path, *, runner: Any = None) -> list[tuple[dict
         root = Path(repo_root)
         bodies = ic.bodies_for_the_probes(root)
         lines = ic.the_locked_contract(root)[:ic.MOST_CHECKS]
-        cases = edge_cases(lines, bodies)
+        cases = edge_cases(lines, bodies, awkward=awkward_data_is_asked(root))
         found = contract.the_pack(root)
         name = found[0].probe_runner if found else ""
         probe = ic.PROBE_RUNNERS.get(name)
@@ -619,7 +655,8 @@ def edge_description(found: list[tuple[dict[str, Any], dict[str, Any]]]) -> str:
     return (
         f"{EDGE_CASES_FAILED} {each}{more}.{_A_HUGE_NUMBER if any(IDS[-1] in f"{c.get('shown')} {c.get('what')}" for c, _ in found) else ''}"
         " A request at the edge of what the contract describes - a body that cannot be parsed; a field missing, "
-        "null, empty, only spaces, of the wrong type, very long or in another script; an id that is not a number, "
+        "null, empty, only spaces, of the wrong type, very long, in another script or holding separators; a number "
+        "that is a decimal not round, zero or negative; an id that is not a number, "
         "negative, huge or already deleted - is answered with a status under 500, accepted or refused as the "
         "specification says, and a body that cannot be parsed is always refused with a 4xx; a value a field cannot "
         "hold - a list or an object where one value is due, a text that is no number where a number is due, a date "

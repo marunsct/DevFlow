@@ -178,3 +178,7 @@ Taken as the owner handing every open item to my judgement (decisions recorded h
 4. **Measure-first switches** (`CONTESTED_TESTS_CONFIRMED` and the other eight in `docs/measuring.md`) are measured after the launch count, as per-run on-arms, not during it.
 5. **Medium-brief runs and the chained-parts proxy run** wait until after launch (as the launch plan said); the failed medium run stays stopped.
 6. **Preview second trial** at the first gap after the count; **Docker.raw compaction** only under 150 GB free (376 GB free now); **reading-list scope, leftover-test-data verdict and the other older questions:** the recommendation in each report applies.
+
+## 2026-12-10 ~08:50 JST - break the freeze with one bundle (my judgement, delegated 12-10)
+
+Nine finished runs on 9711c68 gave three false alarms (notes-api twice, csvsum-cli once; every hidden test passed) and one run that lost two hidden tests to a specification ruling (wordstats-cli). A frozen harness that loses about a third of its runs to verdict faults cannot reach three clean runs per family before the 12-14 go/no-go. Decision: when both live runs (textkit-lib, wordstats-cli) finish, with no new starts meanwhile, ship LF.2142-2149 in one `ship-live` bundle, run `verify_packs` on the packs LF.2143 changed, and restart the clean-run count on the new version. Reversible: the owner may restore the freeze by saying so before the deploy.

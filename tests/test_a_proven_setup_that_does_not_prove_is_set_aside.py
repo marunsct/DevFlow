@@ -15,7 +15,7 @@ def _library(tmp_path, monkeypatch):
     library.mkdir()
     entry = library / "language-python-framework-fastapi.json"
     entry.write_text(json.dumps({"declaration": "{}", "files": {"app.py": "x = 1\n"}}))
-    monkeypatch.setattr(custom_setup, "_entry_for", lambda stack: entry)
+    monkeypatch.setattr(custom_setup, "_entry_for", lambda stack, kind="": entry)
     return library, entry
 
 

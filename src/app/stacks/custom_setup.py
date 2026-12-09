@@ -1224,22 +1224,46 @@ def canonical_key(stack: Any) -> str:
     return canonical_key_of(" ".join(parts))
 
 
-def _entry_for(stack: Any) -> Path | None:
-    """The library file for this stack: its exact wording, else the newest entry of the same language, framework and runner."""
+def _kind_of_entry(path: Path) -> str:
+    """The product kind a library entry was proven for (its declaration's `kind`), or "" when it cannot be read."""
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        declared = json.loads(record["declaration"]) if isinstance(record.get("declaration"), str) else {}
+        return str(declared.get("kind") or "").strip().lower().replace("-", "_")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
+def _of_this_kind(paths: Sequence[Path], kind: str) -> list[Path]:
+    """The entries proven for the same kind of product as `kind`; all of them when the kind is not known.
+
+    A setup carries the code its smoke tests need: a service entry replayed into a library put a stub web server, a
+    package named for another product and a start line that runs it into the library (measured: the library's start
+    line failed for a stranger and its mutation probe changed the stub, not the library).
+    """
+    wanted = str(kind or "").strip().lower().replace("-", "_")
+    return [path for path in paths if not wanted or _kind_of_entry(path) == wanted]
+
+
+def _entry_for(stack: Any, kind: str = "") -> Path | None:
+    """The library file for this stack: its exact wording, else the newest entry of the same language, framework and runner.
+
+    With `kind`, only an entry proven for that kind of product.
+    """
     directory = library_directory()
     exact = directory / f"{library_key(stack)}.json"
-    if exact.is_file():
+    if exact.is_file() and _of_this_kind([exact], kind):
         return exact
     wanted = canonical_key(stack)
     if not wanted or not directory.is_dir():
         return None
     entries = [(path, canonical_key_of(path.stem)) for path in directory.glob("*.json")]
-    matches = [path for path, key in entries if key == wanted]
+    matches = _of_this_kind([path for path, key in entries if key == wanted], kind)
     if not matches:
         # An old entry's file name was cut at 120 characters, often before its runner: language and framework alone
         # then decide, and the proof the caller runs rejects a wrong runner.
         language, framework, _runner = wanted.split("|")
-        matches = [path for path, key in entries if key == f"{language}|{framework}|none"]
+        matches = _of_this_kind([path for path, key in entries if key == f"{language}|{framework}|none"], kind)
     return max(matches, key=lambda path: path.stat().st_mtime, default=None)
 
 
@@ -1293,7 +1317,7 @@ def _command_words(command: Any) -> str:
     return ""
 
 
-def _chosen_by(model: Any, stack: Any) -> Path | None:
+def _chosen_by(model: Any, stack: Any, kind: str = "") -> Path | None:
     """The library entry a model picks as the closest to this stack, or None. Never raises, and asks at most once.
 
     The names a stack selector uses vary from run to run, and a table of aliases cannot keep up with them; reading
@@ -1301,7 +1325,8 @@ def _chosen_by(model: Any, stack: Any) -> Path | None:
     proof the caller runs on the replayed files, which no agent is asked to read.
     """
     try:
-        entries = sorted(library_directory().glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True)[:12]
+        entries = _of_this_kind(
+            sorted(library_directory().glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True), kind)[:12]
         if not entries or model is None:
             return None
         lines = []
@@ -1374,7 +1399,7 @@ def _the_layer_first(project_root: Path, declaration: str) -> list[str]:
     return sorted(p.relative_to(project_root).as_posix() for p in project_root.rglob("*") if p.is_file() and p not in before)
 
 
-def replay(project_root: Path, stack: Any, model: Any = None) -> list[str]:
+def replay(project_root: Path, stack: Any, model: Any = None, kind: str = "") -> list[str]:
     """Write a setup proven in an earlier run for this stack into `project_root`; the paths written, or [].
 
     A stack the selector worded differently from the run that proved the setup still finds it (same language,
@@ -1382,7 +1407,7 @@ def replay(project_root: Path, stack: Any, model: Any = None) -> list[str]:
     each run's wording differed. The caller proves the replayed files again before any agent is asked, so a
     wrong match is rejected there.
     """
-    entry = _entry_for(stack) or _chosen_by(model, stack)
+    entry = _entry_for(stack, kind) or _chosen_by(model, stack, kind)
     if entry is None:
         return []
     try:

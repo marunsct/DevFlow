@@ -42,7 +42,7 @@ def test_a_failed_replay_is_set_aside_after_a_restart(tmp_path, monkeypatch):
     library.mkdir()
     entry = library / "python-falcon.json"
     entry.write_text('{"files": {"pytest.ini": ""}, "declaration": "{}"}')
-    monkeypatch.setattr(custom_setup, "_entry_for", lambda stack: entry)
+    monkeypatch.setattr(custom_setup, "_entry_for", lambda stack, kind="": entry)
     project = tmp_path / "workspace" / "notes-api"
     project.mkdir(parents=True)
     assert custom_setup.replay(project, stack=None)

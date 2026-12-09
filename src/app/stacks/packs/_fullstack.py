@@ -584,11 +584,12 @@ CMD ["sh", "-c", "exec python -m uvicorn {{package}}.main:app --host \\"$HOST\\"
 
 SERVE_ACCEPTANCE = """// Kept by the harness: the acceptance suite's server. Builds the page into dist/,
 // then starts the service, which serves it beside /api/ on the port in PORT.
-// Playwright starts this for every run of the suite; never start it yourself.
+// Playwright starts this for every run of the suite; never start it yourself. A second copy the suite starts for
+// another suite file (SUITE_PAGE_BUILT) serves the page the first one built.
 import { spawn } from 'node:child_process';
 import { build } from 'vite';
 
-await build({ logLevel: 'warn' });
+if (!process.env.SUITE_PAGE_BUILT) await build({ logLevel: 'warn' });
 const service = spawn(%(argv)s[0], %(argv)s.slice(1), { stdio: 'inherit', env: process.env });
 service.on('exit', (code) => process.exit(code ?? 1));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => service.kill(signal));
@@ -709,8 +710,9 @@ def fullstack_pack(frontend: Frontend, service: Service) -> StackPack:
             "service_project": SERVICE_PROJECT if service.language != "python" else "",
         },
         "playwright.config.js": js.playwright_config(
-            start, "/api/health", screenshot="on", checks_the_page=True,
+            start, "/api/health", screenshot="on", checks_the_page=True, fresh_store_per_file=True,
         ),
+        js.SUITE_SERVER_PATH: js.SUITE_SERVER,
         "playwright.setup.mjs": js.page_check("/"),
         "scripts/serve-acceptance.mjs": SERVE_ACCEPTANCE % {"argv": service.start_argv},
         ".gitignore": js.GITIGNORE + "dist/\n" + (_python.GITIGNORE if service.language == "python" else ""),
@@ -750,7 +752,7 @@ def fullstack_pack(frontend: Frontend, service: Service) -> StackPack:
         test_helpers=service.test_helpers,
         kept_files=(
             "playwright.config.js", "playwright.setup.mjs", "vite.config.ts", "scripts/serve-acceptance.mjs",
-            "start.sh", *service.kept,
+            "start.sh", js.SUITE_SERVER_PATH, *service.kept,
         ),
         kept_scripts={"test": service.unit_script, "test:acceptance": "playwright test", "start": start},
         smoke_files={
@@ -763,7 +765,7 @@ def fullstack_pack(frontend: Frontend, service: Service) -> StackPack:
         entrypoints=tuple(e for e in (frontend.entry, service.entry) if e),
         known_errors=dict(service.known_errors),
         wired_by_imports=True,
-        acceptance_guide=ACCEPTANCE_GUIDE,
+        acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{js.FRESH_STORE_PER_FILE_GUIDE}",
         stack={
             "language": "Python and TypeScript" if service.language == "python" else "TypeScript and JavaScript",
             "framework": service.label,

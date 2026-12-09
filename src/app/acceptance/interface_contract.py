@@ -1404,6 +1404,8 @@ def playwright_config(suite_config: str) -> str:
         "  ...base,\n"
         f"  testDir: './{CHECK_DIR}',\n"
         "  testMatch: '*.spec.js',\n"
+        # The suite's own projects each run one of its files (a store per suite file): none runs the checks.
+        "  projects: undefined,\n"
         "  globalSetup: undefined,\n"
         f"  reporter: [['junit', {{ outputFile: '{REPORT_FILE}' }}]],\n"
         "};\n"

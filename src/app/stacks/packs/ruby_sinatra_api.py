@@ -231,6 +231,8 @@ PACK = service_pack(
     unit_pattern="*_spec.rb",
     entrypoint="app.rb",
     start='exec bundle exec rackup -p $PORT -o "${HOST:-127.0.0.1}"',
+    # Starts at once and runs twice side by side: each suite file meets a copy of its own (`js.SUITE_SERVER`).
+    fresh_store_per_file=True,
     server_timeout_ms=90_000,
     smoke_unit=("spec/scaffold_smoke_spec.rb", SMOKE_UNIT),
     guide=GUIDE,

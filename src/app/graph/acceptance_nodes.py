@@ -1245,11 +1245,16 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     # (`suite_repairs`): it was opened on a finding that held then, and the charge is what stops a check that comes and
     # goes from reopening the suite without end (`may_repair` reopens only for a test never sent once it is spent).
     vacuous = suite.vacuous_green(root, result)
+    # A test that calls again and again and expects a refusal for calling too often, under no identity of its own,
+    # cannot pass under the test server's contract (LF.2130): refused at the lock as one no product can pass.
+    from app.acceptance import client_limits
+
+    refused = client_limits.tests_expecting_a_refusal_for_calling_too_often(root)
     still_found: list[str] | None = None
     if result.ran:
         try:
             still_found = [
-                *cannot, *vacuous,
+                *cannot, *vacuous, *refused,
                 *suite.tests_left_behind_by_their_own_change(root, result),
                 *suite.tests_finding_a_per_record_control_on_the_whole_page(
                     root, result, getattr(state.get("document"), "text", "") or ""),
@@ -1263,7 +1268,7 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
                        len(settled), "; ".join(name[:80] for name in settled))
     unrepaired = suite.tests_left_unrepaired(root, result, written, still_found)
     check_findings.noted(root, rounds, "tests_that_cannot_pass", unrepaired)
-    cannot = [*cannot, *unrepaired]
+    cannot = [*cannot, *unrepaired, *_noted("tests_expecting_a_refusal_for_calling_too_often", refused)]
     problems.extend(cannot)
     # Against the specification's contract, before it is recorded at the lock (the rounds read the locked one).
     problems.extend(_noted("tests_that_want_json_from_a_204", suite.tests_that_want_json_from_a_204(

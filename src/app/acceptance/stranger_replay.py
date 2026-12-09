@@ -14,7 +14,10 @@ Here, once the release files are written:
   README does not say how to set is not set. A place the README leaves to the reader (`DATA_DIR=<dir>`), or writes
   as an absolute path the replaying user cannot write (`DATA_DIR=/var/lib/...`), gets a fresh temporary folder, as a
   stranger would choose one (LF.2129, LF.2137). Its health route, else the first route the contract lists, else `/`,
-  must answer. A service whose README names no start line fails.
+  must answer. A service whose README names no start line fails. Start lines that change folder (`cd X`) run from where
+  a stranger would run them: the README's own folder when `X` is there, else the nearest folder above it, up to the
+  root of what ships, where it is (a project README saying `cd <project> && ./start.sh` is read from the clone's root);
+  a `cd` that resolves from none of them fails as written (LF.2146).
 - **A fresh install (LF.2075).** The start runs in a fresh checkout of what ships - the files git tracks in the
   project, nothing any install or build put there - after the pack's own install commands (the README's install
   lines) ran in it, with the network an install has. Measured on a delivered Python service: the start was replayed
@@ -349,11 +352,75 @@ def _checked_out(root: Path, source: Path, target: Path) -> bool:
     return copied > 0
 
 
+#: Where a shell command ends and the next begins, in a line of the README's start block.
+_BETWEEN_COMMANDS = frozenset({"&&", ";", "||", "&", "|"})
+
+
+def _the_folders_it_changes_to(lines: Sequence[str]) -> list[str] | None:
+    """Each folder the start lines `cd` into, in order (a separate `cd X` line, or a `cd X && ...` leading a line);
+    None when one is not a plain relative folder (absolute, a variable, `~`, `-`): no start place changes where it
+    lands."""
+    folders: list[str] = []
+    for line in lines:
+        try:
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            words = list(lexer)
+        except ValueError:
+            return None
+        first = True
+        for index, word in enumerate(words):
+            if word in _BETWEEN_COMMANDS or set(word) <= set("&;|"):
+                first = True
+                continue
+            if first and word == "cd":
+                folder = words[index + 1] if index + 1 < len(words) else ""
+                if not folder or folder in _BETWEEN_COMMANDS or folder.startswith(("/", "~", "-")) or "$" in folder:
+                    return None
+                folders.append(folder)
+            first = False
+    return folders
+
+
+def _it_lands_in(start: Path, folders: Sequence[str]) -> Path | None:
+    """Where the `cd`s of the start lines take a shell that starts in `start`; None when one names no folder there."""
+    here = start
+    for folder in folders:
+        here = Path(os.path.normpath(here / folder))
+        if not here.is_dir():
+            return None
+    return here
+
+
+def _the_start_place(root: Path, readme_folder: Path, folders: Sequence[str]) -> Path:
+    """Where a stranger runs the README's start lines that change folder (LF.2146): the README's own folder when its
+    `cd`s resolve there, else the nearest folder above it, up to the root of what ships (the repository a stranger
+    clones), where they resolve; else the README's own folder, where the start then fails as written.
+
+    Measured on a delivered service: the project's README, in the project's folder, said
+    `cd <project> && ... ./start.sh` - right for a stranger who clones the repository and reads the README from its
+    root. Replayed from the README's own folder, `cd` found no such folder, and a product that passed every hidden
+    test was refused.
+    """
+    places = [readme_folder]
+    if readme_folder != root and root in readme_folder.parents:
+        here = readme_folder
+        while here != root:
+            here = here.parent
+            places.append(here)
+    for place in places:
+        if _it_lands_in(place, folders) is not None:
+            return place
+    return readme_folder
+
+
 def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None,
                      source: Path) -> tuple[Path | None, str]:
     """(a fresh checkout of what ships of `source`, installed by the pack's own install commands; a gap when an install
     exits non-zero on it). (None, "") when there is no install to run, or the sandbox or the network did not run one:
-    the start is then replayed in the workspace, as before."""
+    the start is then replayed in the workspace, as before. The checkout keeps the project's place under the root of
+    what ships (`<checkout>/<project>`), so a start line that changes into the project's folder from that root resolves
+    there as in a stranger's clone."""
     from app.acceptance import unmeasured
     from app.stacks.scaffold import _exit_code
 
@@ -361,7 +428,7 @@ def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any]
     if not install:
         return None, ""
     shutil.rmtree(root / FRESH_CHECKOUT, ignore_errors=True)
-    target = root / FRESH_CHECKOUT / (source.name if source != root else "product")
+    target = root / FRESH_CHECKOUT / (source.relative_to(root) if source != root else "product")
     if not _checked_out(root, source, target):
         return None, ""
     if runner is None:
@@ -417,18 +484,30 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
     port = start_probe._free_port()  # noqa: SLF001 - the probe's own
     script = on_this_port(lines, port)
     route, strict = the_route_to_ask(the_locked_contract(root))
-    # Where the README is read from: its own folder when it changes folder itself, else the project's.
+    # Where the README is read from: when it changes folder itself, the place its `cd`s resolve from (its own folder,
+    # else one above it up to the root of what ships, LF.2146); else the project's.
     source = root / project if project else root
-    where = readme.parent if any(line.startswith("cd ") for line in lines) else source
+    folders = _the_folders_it_changes_to(lines)
+    if folders is None:
+        where = readme.parent
+    elif folders:
+        where = _the_start_place(root, readme.parent, folders)
+    else:
+        where = source
     # On a fresh checkout of what ships, installed by its own install commands, where the start runs in the project's
-    # folder (LF.2075): what a stranger's install resolves today, not what the run installed hours before.
+    # folder (LF.2075): what a stranger's install resolves today, not what the run installed hours before. A start
+    # place above the project whose `cd`s land in it runs from the same place above the checkout's project folder.
+    lands = _it_lands_in(where, folders) if folders else None
+    above = bool(project) and where in source.parents and (where == root or root in where.parents) \
+        and lands is not None and (lands == source or source in lands.parents)
     fresh = None
-    if where == source or source in where.parents:
+    if where == source or source in where.parents or above:
         fresh, failed = _a_fresh_install(root, project, pack, record, runner, source)
         if failed:
             return failed
         if fresh is not None:
-            where = fresh / where.relative_to(source)
+            where = fresh / where.relative_to(source) if not above \
+                else root / FRESH_CHECKOUT / where.relative_to(root)
     wait = max(5.0, float(timeout_for("start", root)) - 5.0)
     if product_code_runs_in_its_own_container():
         status, output = start_probe._probe_in_its_container(  # noqa: SLF001 - the start probe's runner

@@ -471,6 +471,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     left_out = remove_untouched_templates_nothing_loads(root)
     if left_out:
         logger.info("Left out of the release the pack's untouched templates nothing loads: %s", ", ".join(left_out))
+    # Source files that hold no code and that nothing names, deleted with `DELETION_PASS_AT_RELEASE` on (Fable review
+    # S12); put back below if the suite, measured again, fails without them. Named in the notes either way.
+    from app.graph import deletion_pass
+
+    deleted = deletion_pass.remove(root)
     # The data the run's own tests wrote does not ship (HR2.PR.11): a declared data folder git ignores, every file in
     # it newer than the run's start (the project marker is written as the run begins).
     try:
@@ -613,7 +618,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.graph.workflow import _clear_the_throwaways
 
     _clear_the_throwaways(root)
-    gaps.extend(_measured_again_if_it_changed(root, left_out))
+    gaps.extend(_measured_again_if_it_changed(root, left_out, deleted))
     # The measure again starts the product, which may write its data again: cleared once more (HR2.PR.11).
     _clear_the_run_s_own_data(root)
     # Each cut named in the README a stranger reads too, with its criterion and why (LR.42), not only in the notes.
@@ -794,13 +799,18 @@ def _what_the_release_re_check_finds(state: Any, root: str) -> list[str]:
 
 
 def _code_the_product_does_not_run(root: str) -> list[str]:
-    """A second copy nothing serves, and unit tests of other code, as gaps. Never raises."""
+    """A second copy nothing serves, unit tests of other code, and source files that hold no code and that nothing
+    names (Fable review S12, `app.graph.deletion_pass`), as gaps. Never raises."""
+    found: list[str] = []
     try:
         from app.stacks.scaffold import code_the_product_does_not_run
 
-        return [f"Code the product does not run: {problem}"[:600] for problem in code_the_product_does_not_run(root)]
+        found = [f"Code the product does not run: {problem}"[:600] for problem in code_the_product_does_not_run(root)]
     except Exception:  # noqa: BLE001
-        return []
+        pass
+    from app.graph import deletion_pass
+
+    return [*found, *deletion_pass.report(root)]
 
 
 def _reviews_that_were_not_independent(run_id: str | None = None) -> list[str]:
@@ -838,7 +848,8 @@ _SERVER_SOURCES = _server_sources()
 CHANGED_AT_RELEASE = "The product changed at release, after the suite last measured it, and the suite run again"
 
 
-def _measured_again_if_it_changed(root: Any, left_out: list[str] | None = None) -> list[str]:
+def _measured_again_if_it_changed(root: Any, left_out: list[str] | None = None,
+                                  deleted: dict[str, str] | None = None) -> list[str]:
     """The suite run again when the release's own clean-ups changed the product after its last run; a gap if it fails.
 
     Harness review HR2.G.9: the command lines, throwaways, untouched templates and the run's own data are cleared
@@ -864,21 +875,27 @@ def _measured_again_if_it_changed(root: Any, left_out: list[str] | None = None) 
                   if getattr(t, "outcome", "") == "failed" and str(t.name) in passed_before]
         if not getattr(again, "ran", False):
             return [f"{CHANGED_AT_RELEASE} could not run: {str(getattr(again, 'problem', '') or 'no report')[:400]}"]
-        if failed and left_out:
+        put_back_deleted: list[str] = []
+        if failed and (left_out or deleted):
             # The release's own removal broke it: undo it and measure again. Measured on one run: an untouched
             # `__main__.py` was removed, and a product that passed 19 of 19 shipped failing every hidden test.
+            from app.graph import deletion_pass
             from app.stacks.scaffold import put_back_templates
 
-            put = put_back_templates(root, list(left_out))
+            put_back_deleted = deletion_pass.put_back(root, dict(deleted or {}))
+            put = [*put_back_templates(root, list(left_out or [])), *put_back_deleted]
             if put:
                 logger.warning("The release's removal broke %d test(s); put back %s and measuring again",
                                len(failed), ", ".join(put))
                 again = suite.run(root)
                 failed = [str(t.name) for t in getattr(getattr(again, "report", None), "tests", None) or []
                           if getattr(t, "outcome", "") == "failed" and str(t.name) in passed_before]
+        from app.graph import deletion_pass
+
+        restored = [deletion_pass.note(put_back_deleted, put_back=True)] if put_back_deleted else []
         if failed:
-            return [f"{CHANGED_AT_RELEASE} failed {len(failed)} test(s): " + ", ".join(failed[:5])]
-        return []
+            return [f"{CHANGED_AT_RELEASE} failed {len(failed)} test(s): " + ", ".join(failed[:5]), *restored]
+        return restored
     except Exception as error:  # noqa: BLE001 - the release is not stopped; what was not measured is said (LR.27)
         # Found in the launch review: a failure here returned no gap, so a product the clean-ups changed shipped as
         # measured although nothing measured it as it shipped.

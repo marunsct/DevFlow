@@ -155,3 +155,10 @@ Owner: "go ahead with items 1-3" (reports/research/2026-12-07-fixer-internal-rev
 1. `FIX_ORDER_CRITERIA_FIRST` is on by default (compose and its declaration); deployed at the next run boundary, with the item-2 tooling.
 2. The fixer is made measurable (per-visit KPI key, effects lines, firing signals for `SURRENDER_TO_REWRITE` and `KEPT_FIX_CANDIDATES`); tooling only, no fixer behaviour changes.
 3. `THIRD_ATTEMPT_NEEDS_SOMETHING_NEW` arm: the next four qwen4 small-family runs start two with `SWITCHES_ON="THIRD_ATTEMPT_NEEDS_SOMETHING_NEW"` and two without (per-run switch, no deploy); judged on fix minutes and false-alarm verdicts, not fix yield. The verdict change, the spec-contradiction step, the Node/page edge-probe runner and the vitest setup-proof fix stay open for the owner.
+
+## 2026-12-09 (owner, ~09:45 JST: "go with your recommendations, I will be hands off")
+Accepted, in force until the owner says otherwise:
+1. **Reclassification cap:** measure `CONTESTED_TESTS_CONFIRMED` as an on-arm (`SWITCHES_ON`, per run, no deploy) on tasks-api and textkit-lib; judged on locked tests left failing and fix minutes. Turn it on for good only if it loses no hidden score.
+2. **Preview:** second container-mode trial at the first gap between measured batches (one slot, worker to `docker-compose.sandbox.yml`, then back to `in-container`); report under `reports/audits/`.
+3. **Docker.raw (507 GB):** compact only if `/home` free space falls under 150 GB (needs Docker stopped, between runs).
+4. **Older open questions** (spec-contradiction step, edge-probe runner for Node/page stacks, `${DATA_DIR:-data}` start file, reading-list scope, leftover-test-data verdict): my recommendation in each report applies; launch date and beta scope stay the owner's.

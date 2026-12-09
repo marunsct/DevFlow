@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-10 08:36 JST (written by `loop.sh state`). Harness 7aefefbd committed; 9711c687 deployed (not the same).
-**Live, and stopped in the last day:** run-4648f851 running at defect_fix_1_0; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
-**Last scored:** run-700870e8 notes-api 9/9 (completed, handoff 1.0; scored 12-10 08:36 JST); run-a0fb6135 csvsum-cli 9/9 (completed, 122 active min, handoff 1.0; scored 12-10 08:06 JST); run-2a2b0ca7 shortlinks-api 8/8 (completed, 70 active min, handoff 1.0; scored 12-10 07:06 JST).
+**As of:** 12-10 08:51 JST (written by `loop.sh state`). Harness 15fb1e80 committed; 9711c687 deployed (not the same).
+**Live, and stopped in the last day:** run-6502d25a running at acceptance_author_0; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
+**Last scored:** run-4648f851 textkit-lib 8/8 (completed, handoff 1.0; scored 12-10 08:51 JST); run-700870e8 notes-api 9/9 (completed, 89 active min, handoff 1.0; scored 12-10 08:36 JST); run-a0fb6135 csvsum-cli 9/9 (completed, 122 active min, handoff 1.0; scored 12-10 08:06 JST).
 <!-- /state:generated -->
 
 ## Live now

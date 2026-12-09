@@ -534,6 +534,7 @@ class WorkflowGraphState(TypedDict, total=False):
     specification_signatures_checked: bool
     specification_limits_checked: bool
     specification_free_moves_checked: bool
+    specification_beyond_the_brief_checked: bool
     specification_command_order_checked: bool
     # The workflow's own design checks that sent back a specification the reviewer approved (`HARNESS_FINDINGS_RECHECKED`).
     approved_but_for_the_harness: list[str]
@@ -5993,11 +5994,13 @@ _THE_HARNESS_S_DESIGN_CHECKS = {
     "signature": lambda state, spec: _a_kept_signature_the_specification_calls_otherwise(state, spec),
     "limits": lambda state, spec: _a_limit_the_brief_never_sets(state, spec),
     "free_moves": lambda state, spec: _free_moves_held_to_an_order(state, spec),
+    "beyond_the_brief": lambda state, spec: _behaviour_the_brief_never_names(state, spec),
 }
 _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_deferrals_checked",
                           "specification_contract_lines_checked", "specification_kept_files_checked",
                           "specification_command_order_checked", "specification_signatures_checked",
-                          "specification_limits_checked", "specification_free_moves_checked")
+                          "specification_limits_checked", "specification_free_moves_checked",
+                          "specification_beyond_the_brief_checked")
 
 
 def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence[str]) -> list[Any]:
@@ -6256,6 +6259,52 @@ def _a_limit_the_brief_never_sets(state: Any, spec_text: str) -> Any:
         )
     except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
         degraded("spec_check.limit_the_brief_never_sets", error)
+        return None
+
+
+def _behaviour_the_brief_never_names(state: Any, spec_text: str) -> Any:
+    """A major finding for behaviour the specification's own text adds that the brief never names, on a run past the
+    measured envelope (LF.2131, `app.agents.held_to_the_brief`).
+
+    Advice that adds such behaviour is recorded as declined (LF.2113), but a limit the architect writes into the
+    specification's prose reached the sprint plan and a locked test all the same. Measured on a medium run (red): the
+    brief asked for no rate limit, the plan carried one, a locked test required it, and the suite could not be green
+    as a whole. Only the behaviours of `ADDED_BEHAVIOURS`; a green run is not read. Raised once per run like the other
+    checks here, and never on the revision that would exhaust `MAX_ARCHITECTURE_REVISIONS`. Never raises.
+    """
+    try:
+        if state.get("specification_beyond_the_brief_checked"):
+            return None
+        if state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit():
+            return None
+        from app.agents import held_to_the_brief
+
+        if not held_to_the_brief.held(state):
+            return None
+        found = held_to_the_brief.in_the_specification_s_prose(
+            state.get("technical_specification"), getattr(state.get("document"), "text", "") or "")
+        if not found:
+            return None
+        from app.agents.architecture_reviewer import ArchitectureReviewFinding
+
+        named = ", ".join(what for what, _ in found)
+        return ArchitectureReviewFinding(
+            severity="major",
+            description=(
+                f"The specification adds {named}, which the brief never names, in its own text - "
+                + "; ".join(f"\"{sentence}\"" for _, sentence in found[:4])
+                + ". This brief is past the measured envelope, so it is held to the brief: each such behaviour is one "
+                "more place for the product and its tests to fail, and none of it was asked for."
+            ),
+            evidence="Compared by the workflow: the brief names none of these.",
+            required_remediation=(
+                f"Take {named} out of every section that states it - the data shapes, the contracts, the error "
+                "catalogue, the criteria and the test cases - and decline any advice item that adds it, naming the "
+                "brief. What the brief itself asks for stays as the brief states it."
+            ),
+        )
+    except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
+        degraded("spec_check.behaviour_the_brief_never_names", error)
         return None
 
 

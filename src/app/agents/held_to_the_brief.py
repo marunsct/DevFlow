@@ -156,5 +156,155 @@ def with_advice_beyond_the_brief_held(specification: Any, advice: dict[str, list
         return specification
 
 
-__all__ = ["ADDED_BEHAVIOURS", "AFTER_THE_BRIEF", "held", "unasked", "what_the_brief_says",
+#: The decision recorded for a review finding that asks for a behaviour the brief does not name (LF.2131).
+DECLINED = "declined - the brief does not name it"
+
+#: Words just before a behaviour that ask for it to be added, tested or enforced: "No test verifies rate limiting",
+#: "has no rate limiting", "Add a rate limit". A finding that only mentions it ("its tests sign in again and are
+#: answered 429; sign in once") asks the suite to spend less, not for the limit.
+_ASKS_FOR_IT = re.compile(
+    r"\bno (?:acceptance |automated |\w+ )?(?:tests?|checks?)\b|\bnot (?:tested|verified|checked|enforced|covered"
+    r"|implemented|proved?n?)\b|\buntested\b|\bmissing\b|\black(?:s|ing)?\b|\bhas no\b|\bthere is no\b|\bwithout\b"
+    r"|\b(?:add|implement|introduce|enforce)\b"
+    r"|\bdoes(?: not|n't) (?:test|verify|check|prove|enforce|cover|exercise|implement|assert|apply|have)\b"
+    r"|\bnever (?:tests?|verif\w+|checks?|prov\w+|exercis\w+|enforc\w+|assert\w*)\b", re.I)
+#: How far before a behaviour the words asking for it are read, within its sentence.
+_ASKED_WITHIN = 80
+
+
+def asks_for_beyond_the_brief(finding: Any, brief: str) -> list[str]:
+    """The behaviours of the table a review finding asks to be added, tested or enforced that the brief does not name:
+    asked in the words just before it, in its sentence. [] for one that only mentions them, names none, or with no
+    brief to read. Pure."""
+    text = " ".join(str(finding or "").split())
+    if not str(brief or "").strip():
+        return []
+    asked: list[str] = []
+    for sentence in re.split(r"(?<=[.;!?])\s+", text):
+        for what, said, named in ADDED_BEHAVIOURS:
+            if what in asked or named.search(brief):
+                continue
+            if any(_ASKS_FOR_IT.search(sentence[max(0, m.start() - _ASKED_WITHIN):m.start()])
+                   for m in said.finditer(sentence)):
+                asked.append(what)
+    return [what for what, _, _ in ADDED_BEHAVIOURS if what in asked]
+
+
+def findings_held_to_the_brief(state: Any, update: dict[str, Any], findings: list[Any], *, point: str,
+                               raised_by: str) -> list[Any]:
+    """`findings` without those asking for a behaviour of the table the brief does not name, on a run past the
+    measured envelope (`held`); each left out is recorded as a decision, `DECLINED`, by the harness (LF.2131).
+
+    Measured on a medium run (red): the QA lead's finding that no test proved a 429 for a limit the brief never asked
+    for held the suite for a person, the answer locked a test of it, and the suite could not be green as a whole. A
+    green run, or a finding that names none of the table's behaviours, is left as it was. Never raises.
+    """
+    try:
+        if not findings or not held(state):
+            return list(findings or [])
+        brief = str(getattr(state.get("document"), "text", "") or "")
+        from app.decisions import record_decision
+
+        kept: list[Any] = []
+        for finding in findings:
+            beyond = asks_for_beyond_the_brief(finding, brief)
+            if not beyond:
+                kept.append(finding)
+                continue
+            what = ", ".join(beyond)
+            record_decision(
+                state, update, point=point,
+                question=f"{raised_by.capitalize()} asks for {what}, which the brief does not name: is it built and "
+                         "tested?",
+                options=[DECLINED, "built and tested as the finding asks"],
+                decision=DECLINED,
+                rationale=(f"The brief is past the measured envelope, so it is held to the brief (LF.2113), and the "
+                           f"brief does not name {what}. The finding: {' '.join(str(finding).split())}")[:1500],
+                decided_by="auto",
+            )
+            logger.info("A finding of %s asks for %s, which the brief does not name: declined", raised_by, what)
+        return kept
+    except Exception:  # noqa: BLE001 - every finding stands as written
+        logger.warning("Findings could not be held to the brief", exc_info=True)
+        return list(findings or [])
+
+
+def review_held_to_the_brief(state: Any, update: dict[str, Any], review: Any) -> Any:
+    """`review` (the architecture review) with each finding that asks for a behaviour of the table the brief does not
+    name made a note that asks for no revision, on a run past the measured envelope; each recorded as `DECLINED`
+    (LF.2131). Unchanged otherwise. Never raises."""
+    try:
+        findings = list(getattr(review, "findings", None) or [])
+        if not findings or not held(state):
+            return review
+
+        def text(finding: Any) -> str:
+            return " ".join(str(getattr(finding, name, "") or "")
+                            for name in ("description", "required_remediation")) or str(finding)
+
+        asking = [finding for finding in findings if getattr(finding, "severity", "") not in ("minor", "informational")
+                  and asks_for_beyond_the_brief(text(finding), str(getattr(state.get("document"), "text", "") or ""))]
+        if not asking:
+            return review
+        findings_held_to_the_brief(state, update, [text(finding) for finding in asking],
+                                   point="technical_specification", raised_by="the architecture reviewer")
+        notes = {id(finding) for finding in asking}
+        return review.model_copy(update={"findings": [
+            finding.model_copy(update={"severity": "minor", "description": f"({DECLINED}) {finding.description}"})
+            if id(finding) in notes else finding for finding in findings]})
+    except Exception:  # noqa: BLE001 - the review stands as written
+        logger.warning("The architecture review could not be held to the brief", exc_info=True)
+        return review
+
+
+#: The specification's sections that hold its own text, not a record of advice or a question left open.
+_NOT_ITS_OWN_TEXT = frozenset({"specialist_advice_decisions", "open_questions"})
+#: A sentence that keeps a behaviour out, defers it, or answers that it is not built.
+_KEPT_OUT = re.compile(
+    r"\b(?:no|not|without|never|none|out of scope|defer\w*|later release|exclud\w*|declin\w*|future)\b", re.I)
+_KEPT_OUT_AFTER = re.compile(
+    r"[\s,:()`'\"]*(?:(?:is|are|will be|stays?)\s+)?(?:not\b|deferred|out of scope|excluded|declined|left out)", re.I)
+
+
+def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[str, str]]:
+    """(behaviour, sentence) for each behaviour of the table the specification's own sections state and the brief
+    does not name, first sentence each; [] for none, or with no brief to read (LF.2131). A sentence that keeps the
+    behaviour out ("no rate limit", "soft delete is deferred") states nothing. Pure."""
+    if not str(brief or "").strip() or specification is None:
+        return []
+    if hasattr(specification, "model_dump"):
+        specification = specification.model_dump()
+    values = ([value for key, value in specification.items() if key not in _NOT_ITS_OWN_TEXT]
+              if isinstance(specification, dict) else [specification])
+    lines: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                walk(item)
+        elif value not in (None, ""):
+            lines.extend(str(value).splitlines())
+
+    walk(values)
+    found: dict[str, str] = {}
+    for line in lines:
+        for sentence in re.split(r"(?<=[.;!?])\s+", line.strip(" -*\t")):
+            sentence = " ".join(sentence.split())
+            for what, said, named in ADDED_BEHAVIOURS:
+                stated = said.search(sentence)
+                if stated is None or what in found or named.search(brief):
+                    continue
+                # Kept out when the words just around it say so: "no rate limit", "soft delete is deferred".
+                if (_KEPT_OUT.search(sentence[max(0, stated.start() - 40):stated.start()])
+                        or _KEPT_OUT_AFTER.match(sentence[stated.end():])):
+                    continue
+                found[what] = sentence[:240]
+    return [(what, found[what]) for what, _, _ in ADDED_BEHAVIOURS if what in found]
+
+
+__all__ = ["ADDED_BEHAVIOURS", "AFTER_THE_BRIEF", "DECLINED", "asks_for_beyond_the_brief", "review_held_to_the_brief",
+           "findings_held_to_the_brief", "held", "in_the_specification_s_prose", "unasked", "what_the_brief_says",
            "with_advice_beyond_the_brief_held"]

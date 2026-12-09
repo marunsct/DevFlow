@@ -1538,6 +1538,12 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
         if not review.approved and review.findings:
             findings = suite.findings_about_the_suite([str(item) for item in review.findings])
             findings = by_sprint.about_the_addition(root, findings)
+            # Past the measured envelope, a finding that asks for behaviour the brief never names is declined by the
+            # harness, a recorded decision, and never locked into a test (LF.2131).
+            from app.agents import held_to_the_brief
+
+            findings = held_to_the_brief.findings_held_to_the_brief(
+                state, update, findings, point="acceptance_tests", raised_by="the QA lead")
             # The QA lead is the largest sender of send-backs (240 of 295 items left open at the lock): recorded
             # beside the harness's own checks so its settle rate is measured too (HR2.Q.1).
             check_findings.noted(root, rounds, "qa_lead", findings)

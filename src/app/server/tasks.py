@@ -396,6 +396,20 @@ def _keep_sweeping(*, sleep: Callable[[float], None] | None = None, stop: Callab
             recover_orphaned_runs(dry_run=False, emit=_a_quiet_emit, grace_seconds=RECENTLY_TOUCHED_SECONDS)
         except Exception:  # noqa: BLE001 - a sweep must never take a worker down
             logger.warning("The recurring orphan sweep failed; looking again later", exc_info=True)
+            return
+        # The next part of a brief built in parts that waited for a run slot (`server.chained_part_runs`); nothing
+        # with `MEDIUM_BRIEF_AS_CHAINED_PARTS` off. Never raises.
+        try:
+            from app.graph import chained_parts
+
+            if chained_parts.enabled():
+                import asyncio
+
+                from app.server.chained_part_runs import start_the_parts_waiting
+
+                asyncio.run(start_the_parts_waiting(_get_runner()))
+        except Exception:  # noqa: BLE001 - a sweep must never take a worker down
+            logger.warning("Could not start the parts waiting for a run slot; looking again later", exc_info=True)
 
     while not stop():
         pause(_RECURRING_SWEEP_SECONDS)

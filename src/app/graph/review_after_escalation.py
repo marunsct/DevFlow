@@ -78,6 +78,8 @@ class Outcome:
     put_back: list[str] = field(default_factory=list)
     on_tests: list[Any] = field(default_factory=list)
     set_aside: list[tuple[Any, str]] = field(default_factory=list)
+    #: The code each finding quoted from its file as the review read it, by `id(finding)` (`quoted_code`).
+    quoted: dict[int, list[str]] = field(default_factory=dict)
 
     def known_issues(self) -> list[str]:
         return known_issues(self.findings, self.fixed_files) + known_issues(self.on_tests, [], on_tests=True)
@@ -335,6 +337,8 @@ def sorted_out(findings: list[Any], sources: Mapping[str, str]) -> Outcome:
             outcome.on_tests.append(finding)
         else:
             outcome.findings.append(finding)
+        if not against and (spans := quoted_code(finding, sources)):
+            outcome.quoted[id(finding)] = spans
     return outcome
 
 
@@ -402,6 +406,69 @@ def review_and_fix(state: Any, judge: Any, builder: Any) -> Outcome | None:
         return None
 
 
+#: Where the code each known issue quoted from its file, as the review read the file, is kept for the release.
+QUOTED_FILE = ".harness/review-findings-quoted.json"
+#: A span a finding quotes: the text between two backticks on one line.
+_A_QUOTED_SPAN = re.compile(r"`([^`\n]{4,200})`")
+#: A quoted span that is code, not a name or a word: a call, a bracket, an assignment, or two words (`import time`).
+_CODE = re.compile(r"[()\[\]{}=;]|\w\s+\w")
+
+
+def quoted_code(finding: Any, sources: Mapping[str, str]) -> list[str]:
+    """The code the finding quotes that its named file held as the review read it; [] when it quotes none."""
+    from app.analysis.file_kinds import names_a_file
+
+    held = sources.get(_the_file(finding), "")
+    if not held:
+        return []
+    problem = str(getattr(finding, "problem", "") or "")
+    return list(dict.fromkeys(span for span in _A_QUOTED_SPAN.findall(problem)
+                              if _CODE.search(span) and not names_a_file(span.strip()) and span in held))
+
+
+def _keep_what_each_quoted(root: str | Path, quoted: Mapping[str, tuple[str, list[str]]]) -> None:
+    """Add to `QUOTED_FILE` each known issue's file and the code it quoted. Never raises."""
+    import json
+
+    try:
+        path = Path(root) / QUOTED_FILE
+        kept = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        kept.update({line: {"file": file, "quoted": spans} for line, (file, spans) in quoted.items() if spans})
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
+    except Exception as error:  # noqa: BLE001 - without it the release lists the issue, as before
+        degraded("review_after_escalation.quoted", error)
+
+
+def still_in_the_product(root: str | Path, issues: list[str]) -> list[str]:
+    """`issues` less each known issue whose quoted code its file no longer holds: fixed after it was raised (LF.2105).
+
+    Measured on one release: the delivery notes said a `time.sleep(0.01)` was still in a request handler; the file
+    held none - a later pass had taken it out, and the note described a product that no longer existed. Only an issue
+    whose file still exists and held every quoted span when the review read it; the rest are kept as they were. Never
+    raises.
+    """
+    import json
+
+    try:
+        kept = json.loads((Path(root) / QUOTED_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return list(issues)
+    left = []
+    for issue in issues:
+        record = kept.get(issue) if isinstance(kept, dict) else None
+        try:
+            now = (Path(root) / str(record["file"])).read_text(encoding="utf-8", errors="replace") if record else None
+        except (OSError, KeyError, TypeError):
+            now = None
+        spans = [str(span) for span in (record or {}).get("quoted") or []] if now is not None else []
+        if spans and not any(span in now for span in spans):
+            logger.info("Not listed at release, its quoted code is gone from %s: %s", record["file"], issue[:200])
+            continue
+        left.append(issue)
+    return left
+
+
 def recorded(state: Any, update: dict[str, Any], outcome: Outcome | None) -> list[str]:
     """Record the review's decision on `update`; the known issues it leaves for the release. [] when none ran."""
     if outcome is None:
@@ -409,6 +476,14 @@ def recorded(state: Any, update: dict[str, Any], outcome: Outcome | None) -> lis
     from app.decisions import record_decision
 
     lines = outcome.known_issues()
+    if outcome.quoted:
+        try:
+            pairs = [*zip(known_issues(outcome.findings, outcome.fixed_files), outcome.findings),
+                     *zip(known_issues(outcome.on_tests, [], on_tests=True), outcome.on_tests)]
+            _keep_what_each_quoted(state["repository"].root_path, {
+                line: (_the_file(finding), outcome.quoted.get(id(finding), [])) for line, finding in pairs})
+        except Exception as error:  # noqa: BLE001
+            degraded("review_after_escalation.quoted", error)
     set_aside = [f"Set aside, `{against}` contradicts it: `{_the_file(finding) or 'no file named'}`: "
                  + " ".join(str(getattr(finding, "problem", "") or "").split())[:400]
                  for finding, against in outcome.set_aside]
@@ -425,5 +500,6 @@ def recorded(state: Any, update: dict[str, Any], outcome: Outcome | None) -> lis
 
 __all__ = ["DECISION_POINT", "DIFF_CHARACTERS", "FIX_STAGE", "MOST_FILES", "MOST_FINDINGS", "USES_CHARACTERS",
            "USES_HEADING", "Outcome", "contradicted", "files_to_fix", "fix_pass", "known_issues", "major_findings",
-           "on_the_tests", "recorded", "review_and_fix", "sorted_out", "the_diff", "the_review",
+           "on_the_tests", "quoted_code", "recorded", "review_and_fix", "sorted_out", "still_in_the_product",
+           "the_diff", "the_review",
            "uses_of_the_changed_files", "with_the_uses"]

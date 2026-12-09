@@ -406,6 +406,9 @@ def lock(repo_root: str | Path) -> dict[str, str]:
 NAMING_REPAIR = "(criterion ids added to test names)"
 #: How the deferrals the harness makes begin (`escalation`, `defer_what_is_beyond_repair`), as against a reason QA gave.
 DEFERRED_BY_THE_HARNESS = ("could not be made to pass", "its locked test cannot pass")
+#: How a deferral begins when the criterion's locked test was judged faulty - it fails whatever is built - and not the
+#: product (`defer_what_is_beyond_repair`); the README says so instead of "do not rely on it" (LF.2104).
+JUDGED_A_FAULTY_TEST = "its locked test cannot pass whatever is built"
 
 
 #: Where QA's "the product is at fault" claims are kept in the suite's state (`graph.product_at_fault._CLAIMS`).

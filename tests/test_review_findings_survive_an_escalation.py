@@ -384,3 +384,40 @@ def test_a_finding_that_claims_no_absence_the_files_contradict_stands(problem) -
     from app.graph.review_after_escalation import contradicted
 
     assert contradicted(_finding(problem), SOURCES) == ""
+
+
+# --- Delivery notes read against the product as it ships (LF.2105) ---------------------------------------------------
+# Measured on one release: the delivery notes said a `time.sleep(0.01)` was still in a request handler; the shipped
+# file held none, because a later pass had taken it out.
+
+QUOTING = {**MAJOR, "problem": "remove() ends in `return [];`, so it drops every note, not only the one asked for"}
+
+
+def test_a_finding_whose_quoted_code_a_later_pass_took_out_is_not_open_at_release(workspace) -> None:
+    from app.graph.review_after_escalation import still_in_the_product
+
+    update = _accepted(workspace.root, Judge([QUOTING]),
+                       Builder("export function remove(notes, id) { return notes.filter((n) => n.id !== id); }\n"))
+
+    (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
+    assert still_in_the_product(workspace.root, [issue, "An unrelated note."]) == ["An unrelated note."]
+
+
+def test_a_finding_whose_quoted_code_is_still_there_stays_open_at_release(workspace) -> None:
+    from app.graph.review_after_escalation import still_in_the_product
+
+    unchanged = (workspace.root / PRODUCT_FILE).read_text()
+    update = _accepted(workspace.root, Judge([QUOTING]), Builder(unchanged))
+
+    (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
+    assert still_in_the_product(workspace.root, [issue]) == [issue]
+
+
+def test_a_finding_about_code_that_was_never_there_stays_open_at_release(workspace) -> None:
+    from app.graph.review_after_escalation import still_in_the_product
+
+    missing = {**MAJOR, "problem": "remove() never calls `notes.filter((n) => n.id !== id)`, so it drops every note"}
+    update = _accepted(workspace.root, Judge([missing]), Builder("export function remove() { return null; }\n"))
+
+    (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
+    assert still_in_the_product(workspace.root, [issue]) == [issue]

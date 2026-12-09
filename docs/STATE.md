@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-09 15:07 JST (written by `loop.sh state`). Harness 9a93dbf6 committed; 2bb7283c deployed (not the same).
-**Live, and stopped in the last day:** run-08f1146f running at technical_lead
-**Last scored:** run-8936b3b3 notes-api-js 9/9 (completed, handoff 1.0; scored 12-09 15:07 JST); run-600c323c csvsum-cli 9/9 (completed, 72 active min, handoff 1.0; scored 12-09 13:40 JST); run-4f61a81f fullstack-bookmarks-py 8/8 (completed, 85 active min, handoff 1.0; scored 12-09 13:37 JST).
+**As of:** 12-09 16:30 JST (written by `loop.sh state`). Harness a179fc10 committed; 2bb7283c deployed (not the same).
+**Live, and stopped in the last day:** none.
+**Last scored:** run-08f1146f tasks-api 10/10 (completed, handoff 1.0; scored 12-09 16:30 JST); run-8936b3b3 notes-api-js 9/9 (completed, 69 active min, handoff 1.0; scored 12-09 15:07 JST); run-600c323c csvsum-cli 9/9 (completed, 72 active min, handoff 1.0; scored 12-09 13:40 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green 12-09 14:1x JST on 2beb006. DEPLOYED 2bb7283 13:53 JST (LF.2102-2129, S6 on). HELD, wave 3 (merged, both suites green; deploy when both live runs have finished): LF.2130-2134. Counting on d7b68f7 (wholly): bookmarks-py 3, csvsum-cli 4. Counted on 8e81f8a: hono 6 and 8, web-todo-react 1 and 2, wordstats 2 and 3, tasks-api 2, textkit 2 and 3, bookmarks 2, shortlinks 2, csvsum 3, notes-api 7. Live on 2bb7283 (13:54): notes-api-js (run-8936b3b3), tasks-api (run-08f1146f). Filed after wave 3: the suite-repair and dispute path at medium size, the catch-all page route, the list region (plan: Medium-copy experiment). |
+| Suites | both green 12-09 14:1x JST on 2beb006. DEPLOYED a179fc1 16:36 JST (LF.2102-2135, S6 on; wave 3 and LF.2135 live). Next: LF.2136 (design review reversing the blank-value rule; builder running, tasks-api 5). Live: notes-api-js 5, tasks-api 6 (started 16:38 JST on a179fc1). Counting on d7b68f7 (wholly): bookmarks-py 3, csvsum-cli 4. Counted on 8e81f8a: hono 6 and 8, web-todo-react 1 and 2, wordstats 2 and 3, tasks-api 2, textkit 2 and 3, bookmarks 2, shortlinks 2, csvsum 3, notes-api 7. Live on 2bb7283 (13:54): notes-api-js (run-8936b3b3), tasks-api (run-08f1146f). Filed after wave 3: the suite-repair and dispute path at medium size, the catch-all page route, the list region (plan: Medium-copy experiment). |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

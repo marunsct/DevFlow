@@ -294,6 +294,7 @@ def service_pack(
         unit_test=unit_test,
         acceptance_test=js.ACCEPTANCE_TEST,
         acceptance_selection=js.playwright_selection,
+        acceptance_exclusion=js.playwright_exclusion,
         unit_report=unit_report,
         acceptance_report="test-results/acceptance.xml",
         unit_dir=unit_dir,

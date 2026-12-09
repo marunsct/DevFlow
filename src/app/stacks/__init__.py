@@ -258,6 +258,9 @@ class StackPack:
     acceptance_selection: (
         Callable[[Sequence[str], Sequence[str], Sequence[str]], "tuple[str, ...] | None"] | None
     ) = None
+    #: (the suite's command, the names of tests to leave out) -> the command that runs every other test, or None when
+    #: the runner cannot be asked. The CI file leaves out a locked test a dispute ruled wrong (`app.stacks.release`).
+    acceptance_exclusion: Callable[[Sequence[str], Sequence[str]], "tuple[str, ...] | None"] | None = None
     #: (a suite file's text, the suite's other files' text[, {test name: failure} once locked]) -> (line, the test's
     #: title, the assertion, the number) where a page test asserts an exact number of every item of a list on the page,
     #: or of every record the page counts, while other tests make records; given failures, only where a failure shows

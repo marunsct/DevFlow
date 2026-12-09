@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import logging
 import shlex
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,15 +37,38 @@ logger = logging.getLogger(__name__)
 #: repository the product is delivered in.
 CI_WORKFLOW = ".github/workflows/{project}.yml"
 
+#: How the release's notes on the locked tests a dispute ruled wrong open (`ReleaseFiles.ci_notes`).
+LEFT_OUT_OF_CI = "The CI file leaves out the locked test(s) a dispute ruled wrong:"
+STILL_RUN_IN_CI = "The CI file still runs the locked test(s) a dispute ruled wrong:"
+
 
 def _run(command: str, indent: str = "      ") -> str:
     # JSON strings are YAML double-quoted scalars, so no command can break the file.
     return f"{indent}- run: {json.dumps(command)}"
 
 
-def ci_workflow(pack: StackPack, project: str, title: str, package: str | None = None) -> str:
-    """A CI pipeline that installs the product and runs its own two suites."""
+def the_acceptance_steps(pack: StackPack, command: list[str],
+                         ruled_wrong: Mapping[str, str]) -> tuple[list[str], list[str]]:
+    """(the CI lines that run the acceptance suite, the names of the tests they leave out).
+
+    A locked test a dispute ruled wrong (`suite.tests_ruled_wrong`, name -> its criterion) fails on any product, so the
+    CI file leaves it out by name, with a comment saying why, where the pack's runner can be asked to; else the suite
+    runs whole, as before.
+    """
+    names = sorted(ruled_wrong)
+    narrowed = pack.acceptance_exclusion(command, names) if names and pack.acceptance_exclusion else None
+    if narrowed is None:
+        return [_run(shlex.join(command))], []
+    comments = [f"      # Left out: the locked test {json.dumps(name)} ({ruled_wrong[name]}) cannot pass whatever is "
+                "built; a dispute ruled the test wrong, and its criterion ships deferred." for name in names]
+    return [*comments, _run(shlex.join(narrowed))], names
+
+
+def ci_workflow(pack: StackPack, project: str, title: str, package: str | None = None,
+                ruled_wrong: Mapping[str, str] | None = None) -> str:
+    """A CI pipeline that installs the product and runs its own two suites, leaving out a locked test ruled wrong."""
     commands = pack.commands(project, package)
+    acceptance, _ = the_acceptance_steps(pack, list(commands["acceptance_test"]), ruled_wrong or {})
     lines = [
         f"# {title}: the commands the harness ran, run on every push.",
         f"name: {json.dumps(f'{title or project} CI')}",
@@ -63,7 +87,7 @@ def ci_workflow(pack: StackPack, project: str, title: str, package: str | None =
         *[_run(shlex.join(argv)) for argv in commands["install"]],
         *[_run(command) for command in pack.ci_prepare],
         _run(shlex.join(commands["unit_test"])),
-        _run(shlex.join(commands["acceptance_test"])),
+        *acceptance,
     ]
     # The dependency audit runs here, where its advisory database can be
     # reached (plan PN.1, off until measured).
@@ -74,9 +98,10 @@ def ci_workflow(pack: StackPack, project: str, title: str, package: str | None =
     return "\n".join(lines) + "\n"
 
 
-def files_for(pack: StackPack, project: str, title: str, package: str | None = None) -> dict[str, str]:
+def files_for(pack: StackPack, project: str, title: str, package: str | None = None,
+              ruled_wrong: Mapping[str, str] | None = None) -> dict[str, str]:
     """Workspace-relative path -> content of everything a release of this pack adds."""
-    files = {CI_WORKFLOW.format(project=project): ci_workflow(pack, project, title, package)}
+    files = {CI_WORKFLOW.format(project=project): ci_workflow(pack, project, title, package, ruled_wrong)}
     for relative, content in pack.render_release_files(project, title, package).items():
         files[f"{project}/{relative}" if project else relative] = content
     return files
@@ -95,6 +120,25 @@ class ReleaseFiles:
     no_pack: bool = False
     #: The manifests set to the versions the tests ran with, one note each (`measured_versions`, LF.2074).
     pinned: list[str] = field(default_factory=list)
+    #: The locked tests a dispute ruled wrong, by name with their criterion: those the CI file written leaves out, and
+    #: those it still runs because the pack's runner cannot be asked to leave a test out.
+    ci_left_out: dict[str, str] = field(default_factory=dict)
+    ci_still_runs: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def ci_notes(self) -> list[str]:
+        """What the release says of the locked tests ruled wrong and the CI file, one line each kind; [] for none."""
+        def named(tests: dict[str, str]) -> str:
+            return ", ".join(f"`{name}` ({cid})" for name, cid in sorted(tests.items()))
+
+        notes = []
+        if self.ci_left_out:
+            notes.append(f"{LEFT_OUT_OF_CI} {named(self.ci_left_out)}; each cannot pass whatever is built, and its "
+                         "criterion ships deferred.")
+        if self.ci_still_runs:
+            notes.append(f"{STILL_RUN_IN_CI} {named(self.ci_still_runs)}; its runner cannot be asked to leave a test "
+                         "out, so the CI run fails on them until they are corrected or removed.")
+        return notes
 
     @property
     def a_gap(self) -> str:
@@ -135,7 +179,11 @@ def write(repo_root: str | Path) -> ReleaseFiles:
         project = str(record.get("project") or "")
         title = str(record.get("title") or project)
         root = Path(repo_root)
-        for relative, content in files_for(pack, project, title, record.get("package")).items():
+        from app.acceptance import suite
+
+        ruled_wrong = suite.tests_ruled_wrong(root)
+        workflow = CI_WORKFLOW.format(project=project)
+        for relative, content in files_for(pack, project, title, record.get("package"), ruled_wrong).items():
             target = root / relative
             if target.exists():
                 # Ours from an earlier release (after a change request, say)
@@ -146,6 +194,11 @@ def write(repo_root: str | Path) -> ReleaseFiles:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
             outcome.written.append(relative)
+            if relative == workflow and ruled_wrong:
+                command = list(pack.commands(project, record.get("package"))["acceptance_test"])
+                _, left_out = the_acceptance_steps(pack, command, ruled_wrong)
+                outcome.ci_left_out = {name: ruled_wrong[name] for name in left_out}
+                outcome.ci_still_runs = {} if left_out else dict(ruled_wrong)
         # What every install of the product takes - its README's, its container's, its CI file's - is what the tests
         # ran with, not whatever its registry publishes later (LF.2074).
         from app.stacks import measured_versions
@@ -166,4 +219,5 @@ def write(repo_root: str | Path) -> ReleaseFiles:
     return outcome
 
 
-__all__ = ["CI_WORKFLOW", "ReleaseFiles", "ci_workflow", "files_for", "write"]
+__all__ = ["CI_WORKFLOW", "LEFT_OUT_OF_CI", "STILL_RUN_IN_CI", "ReleaseFiles", "ci_workflow", "files_for",
+           "the_acceptance_steps", "write"]

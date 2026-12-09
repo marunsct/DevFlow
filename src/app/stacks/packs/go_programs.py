@@ -39,6 +39,14 @@ def go_selection(argv: Sequence[str], due: Sequence[str], files: Sequence[str]) 
         return None
     return (*argv, "-run", pattern)
 
+
+def go_exclusion(argv: Sequence[str], names: Sequence[str]) -> tuple[str, ...] | None:
+    """The suite's command asking `go test` (1.20 or later) to skip the test functions `names`, or None."""
+    functions = [name for name in dict.fromkeys(names) if name.isidentifier()]
+    if not functions or len(functions) != len(set(names)) or tuple(argv) != ACCEPTANCE_TEST:
+        return None
+    return (*argv, "-skip", f"^(?:{'|'.join(functions)})$")
+
 CLI_MAIN = """package main
 
 import "os"
@@ -280,6 +288,7 @@ def _pack(kind: str) -> StackPack:
         unit_test=UNIT_TEST,
         acceptance_test=ACCEPTANCE_TEST,
         acceptance_selection=go_selection,
+        acceptance_exclusion=go_exclusion,
         unit_report="test-results/unit.xml",
         acceptance_report="test-results/acceptance.xml",
         unit_dir=".",

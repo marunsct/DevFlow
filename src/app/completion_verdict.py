@@ -47,6 +47,10 @@ _NOTES = re.compile(
         r"The suite was locked with this still open:",
         r"The locked suite did not notice the product changed:",
         r"No test holds the product to a behaviour a deliberate change showed:",
+        # A locked test a dispute ruled wrong, left out of the CI file or still in it (LF.2108): about the test, not
+        # the product; its criterion is named as a cut.
+        r"The CI file leaves out the locked test\(s\) a dispute ruled wrong:",
+        r"The CI file still runs the locked test\(s\) a dispute ruled wrong:",
         # What was not checked: no reading against the product.
         r"\d+ line\(s\) of the interface contract were not checked at release",
         r"\d+ write line\(s\) of the interface contract were not asked with an unparsable body",

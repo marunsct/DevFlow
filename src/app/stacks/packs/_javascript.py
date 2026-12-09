@@ -67,6 +67,15 @@ def playwright_selection(argv: Sequence[str], due: Sequence[str], files: Sequenc
     # `/.../i`: Playwright reads a slashed pattern with its own flags, ignoring case as the harness reads ids.
     return (*argv, *(() if "--" in argv else ("--",)), "--grep", f"/{pattern}/i")
 
+
+def playwright_exclusion(argv: Sequence[str], names: Sequence[str]) -> tuple[str, ...] | None:
+    """The suite's command asking Playwright for every test but those titled `names`, or None."""
+    titles = [name for name in dict.fromkeys(names) if name.strip()]
+    if not titles or tuple(argv[:3]) != ACCEPTANCE_TEST or "--grep-invert" in argv:
+        return None
+    pattern = "|".join(re.sub(r"[\\^$.*+?()[\]{}|/]", lambda m: "\\" + m.group(0), title) for title in titles)
+    return (*argv, *(() if "--" in argv else ("--",)), "--grep-invert", f"/{pattern}/")
+
 #: The Node.js major version the harness's own image runs, so CI tests the
 #: product on the runtime it was built and tested on.
 NODE_MAJOR = "24"

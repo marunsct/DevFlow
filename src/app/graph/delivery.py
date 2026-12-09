@@ -591,6 +591,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     packaged = release_outcome.describe()
     if release_outcome.a_gap:
         gaps.append(release_outcome.a_gap)
+    # The locked tests a dispute ruled wrong, left out of the CI file by name or still in it (LF.2108).
+    gaps.extend(release_outcome.ci_notes)
     # The product as a stranger meets it (launch plan L4): started from its README's own start line with only `PORT`
     # set, and its CI file's test command run as written; either failing is a gap that blocks. After the CI file is
     # written, and its data cleared once more: the start may write some.

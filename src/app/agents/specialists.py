@@ -896,6 +896,14 @@ def _work_order_file_ownership_note(work_order: Any) -> str:
     )
 
 
+def _what_the_locked_suite_does_not_reach(repository_root: str, work_order: Any) -> str:
+    """The locked suite's tests and the rule to test only what they do not reach, for a work order that writes a
+    unit test file, with `UNIT_TESTS_BESIDE_THE_SUITE` on; "" otherwise."""
+    from app.agents.unit_tests_beside_the_suite import for_a_work_order
+
+    return for_a_work_order(repository_root, getattr(work_order, "files", None) or ())
+
+
 def build_specialist_task_request(
     task_description: str,
     acceptance_criteria: list[str],
@@ -949,6 +957,8 @@ def build_specialist_task_request(
         f"{order}"
         f"{specification_detail}"
         f"{_work_order_file_ownership_note(work_order)}"
+        # A work order writing a unit test file is shown the locked suite's tests (S11, `UNIT_TESTS_BESIDE_THE_SUITE`).
+        f"{_what_the_locked_suite_does_not_reach(repository_root, work_order)}"
         f"{_the_interface_design(interface_design)}"
         f"{_task_names_a_workflow_document(task_description, acceptance_criteria)}"
         f"{_a_file_another_specialist_is_also_given(task_description, acceptance_criteria, other_tasks)}"

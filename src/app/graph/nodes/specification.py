@@ -74,6 +74,10 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
     from app.acceptance import contract_calls
 
     request["messages"][-1]["content"] += contract_calls.rule_for(state)
+    # The specification's size follows the brief's measured size (Fable review S10, `SPECIFICATION_SIZED_TO_THE_BRIEF`).
+    from app.agents import spec_sized
+
+    request["messages"][-1]["content"] += spec_sized.rule_for(state)
     # Fast delivery: the architect writes the core and the other sections
     # are written from it at once. See `app.graph.specification_parts`.
     in_parts = _fast_delivery() and not (required_changes and previous_specification is not None)
@@ -132,7 +136,8 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             # The pack's design tokens, for the section calls that write the interface design (SK.2 with PQ.6).
             *([tokens.rstrip()] if tokens else []),
         # These calls write the sections that name the runner, the start and the files, and the interface design.
-        ]) + interface_states.rule_for(state) + contract_calls.rule_for(state) + _the_scaffold_s_layout(state)
+        ]) + interface_states.rule_for(state) + contract_calls.rule_for(state) + spec_sized.rule_for(state) \
+            + _the_scaffold_s_layout(state)
 
     update = None
     # Fast delivery revises in place: only the sections the review's
@@ -504,6 +509,10 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         revision=max(state.get("architecture_revision_count", 0), 1 if design_gate.holds(state) else 0),
         environment=_the_setup_for_the_review(state),
     )
+    # The size the architect was given, so a short section is not sent back as thin (Fable review S10).
+    from app.agents import spec_sized
+
+    request["messages"][-1]["content"] += spec_sized.review_note(state)
     update = _run_gated_agent(
         state,
         config,

@@ -439,6 +439,14 @@ def _names_of_its_own(path: str) -> str:
     return "" if row is None or isinstance(row.names_shared_across_test_files, Gap) else row.names_shared_across_test_files
 
 
+def _what_the_locked_suite_does_not_reach(root: Path, path: str) -> str:
+    """The locked suite's tests and the rule to test only what they do not reach, for a unit test file's draft, with
+    `UNIT_TESTS_BESIDE_THE_SUITE` on; "" otherwise."""
+    from app.agents.unit_tests_beside_the_suite import for_a_draft
+
+    return for_a_draft(root, path)
+
+
 #: What a unit test file's name adds to the name of the file it tests: `test_x.py`, `x_test.go`, `x.test.ts`,
 #: `x.spec.js`, `XTest.java`, `x_spec.rb`, `XTests.cs`.
 _TEST_AFFIXES = re.compile(r"^(?:test[-_])|(?:[-_.](?:test|spec)s?|Tests?)$")
@@ -527,6 +535,8 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
         _an_empty_store_of_its_own(path),
         # A test file is told how its top-level names stay its own where its folder shares them (LF.1742).
         _names_of_its_own(path),
+        # A unit test file is shown the locked suite's tests and asked only for what they do not reach (S11, off).
+        _what_the_locked_suite_does_not_reach(root, path),
         # A product file is told a group of values compared in a normal form is reported in that form (LF.1317).
         _a_group_in_its_normal_form(path),
         # A product file is told a byte order mark opening a text file it reads is not part of the text (LF.2083).

@@ -146,6 +146,10 @@ GROUP_NAMES: dict[str, str] = {
                  "small parts each on the last; the notice and the whole-run budget apply either way",
     "Acceptance criteria": "how the brief's lines become numbered criteria, when a criterion about the whole interface "
                            "is due, and what data the acceptance tests feed",
+    "Specification and test size": "how long the specification of a small brief is, and which unit tests are asked "
+                                   "for beside the locked suite (Fable review 2026-12-09, S10 and S11)",
+    "Release clean-up": "what the release removes that nothing runs, beyond the pack's untouched templates (Fable "
+                        "review 2026-12-09, S12)",
 }
 
 #: Why most grouped switches deployed on are on (a declaration's `on`).

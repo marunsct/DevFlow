@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-09 18:10 JST (written by `loop.sh state`). Harness 52772d38 committed; a179fc10 deployed (not the same).
-**Live, and stopped in the last day:** run-c7d58350 running at acceptance_review_1; run-ec52489d running at tools_models; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
-**Last scored:** run-08f1146f tasks-api 10/10 (completed, 154 active min, handoff 1.0; scored 12-09 16:30 JST); run-8936b3b3 notes-api-js 9/9 (completed, 69 active min, handoff 1.0; scored 12-09 15:07 JST); run-600c323c csvsum-cli 9/9 (completed, 72 active min, handoff 1.0; scored 12-09 13:40 JST).
+**As of:** 12-09 19:22 JST (written by `loop.sh state`). Harness f8b5ab91 committed; a179fc10 deployed (not the same).
+**Live, and stopped in the last day:** run-ec52489d running at technical_lead; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
+**Last scored:** run-c7d58350 tasks-api 10/10 (completed, handoff 1.0; scored 12-09 19:22 JST); run-08f1146f tasks-api 10/10 (completed, 154 active min, handoff 1.0; scored 12-09 16:30 JST); run-8936b3b3 notes-api-js 9/9 (completed, 69 active min, handoff 1.0; scored 12-09 15:07 JST).
 <!-- /state:generated -->
 
 ## Live now

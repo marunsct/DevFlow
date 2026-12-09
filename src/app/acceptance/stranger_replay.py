@@ -17,7 +17,9 @@ Here, once the release files are written:
   must answer. A service whose README names no start line fails. Start lines that change folder (`cd X`) run from where
   a stranger would run them: the README's own folder when `X` is there, else the nearest folder above it, up to the
   root of what ships, where it is (a project README saying `cd <project> && ./start.sh` is read from the clone's root);
-  a `cd` that resolves from none of them fails as written (LF.2146).
+  a `cd` that resolves from none of them fails as written (LF.2146). So do start lines naming a relative path not
+  found from there (`bash <project>/start.sh`): they run from the first of those folders where every path they name
+  that is found anywhere is found; a path found from none of them decides nothing (LF.2149).
 - **A fresh install (LF.2075).** The start runs in a fresh checkout of what ships - the files git tracks in the
   project, nothing any install or build put there - after the pack's own install commands (the README's install
   lines) ran in it, with the network an install has. Measured on a delivered Python service: the start was replayed
@@ -356,11 +358,19 @@ def _checked_out(root: Path, source: Path, target: Path) -> bool:
 _BETWEEN_COMMANDS = frozenset({"&&", ";", "||", "&", "|"})
 
 
-def _the_folders_it_changes_to(lines: Sequence[str]) -> list[str] | None:
-    """Each folder the start lines `cd` into, in order (a separate `cd X` line, or a `cd X && ...` leading a line);
-    None when one is not a plain relative folder (absolute, a variable, `~`, `-`): no start place changes where it
-    lands."""
-    folders: list[str] = []
+#: A word no folder can be named by: an option, a variable, a home folder, a pattern, a URL or `host:port`, a setting.
+_NOT_A_PATH = re.compile(r"^[-/~]|[$`=*?\[\]{}<>:]")
+#: A setting before a command's name (`PORT=8000 ./start.sh`).
+_AN_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _what_the_start_reads(lines: Sequence[str]) -> list[tuple[str, str]] | None:
+    """In order, each folder the start lines `cd` into (`("cd", X)`: a separate `cd X` line, or a `cd X && ...` leading
+    a command) and each relative path a command of theirs names (`("path", X)`: a word with a `/` in it, the command's
+    own name too, such as `./start.sh`, `<project>/start.sh` or `bash <project>/start.sh`; never a setting, an option,
+    a redirect's file, an absolute path or a word built from a variable). None when a `cd` is not to a plain relative
+    folder (absolute, a variable, `~`, `-`): no start place changes where it lands (LF.2146, LF.2149)."""
+    steps: list[tuple[str, str]] = []
     for line in lines:
         try:
             lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
@@ -368,50 +378,78 @@ def _the_folders_it_changes_to(lines: Sequence[str]) -> list[str] | None:
             words = list(lexer)
         except ValueError:
             return None
-        first = True
+        first, skip = True, False
         for index, word in enumerate(words):
             if word in _BETWEEN_COMMANDS or set(word) <= set("&;|"):
-                first = True
+                first, skip = True, False
+                continue
+            if skip:
+                skip = False
+                continue
+            if set(word) <= set("<>&") and set(word) & set("<>"):
+                skip = True  # a redirect: the word after it is a file the command writes or reads, not where it runs
+                continue
+            if first and _AN_ASSIGNMENT.match(word):
                 continue
             if first and word == "cd":
                 folder = words[index + 1] if index + 1 < len(words) else ""
                 if not folder or folder in _BETWEEN_COMMANDS or folder.startswith(("/", "~", "-")) or "$" in folder:
                     return None
-                folders.append(folder)
+                steps.append(("cd", folder))
+                first, skip = False, True
+                continue
+            if "/" in word and not _NOT_A_PATH.search(word) and word.strip("/."):
+                steps.append(("path", word))
             first = False
-    return folders
+    return steps
 
 
-def _it_lands_in(start: Path, folders: Sequence[str]) -> Path | None:
-    """Where the `cd`s of the start lines take a shell that starts in `start`; None when one names no folder there."""
+def _what_it_reaches(start: Path, steps: Sequence[tuple[str, str]]) -> tuple[Path, dict[int, Path]] | None:
+    """(where the `cd`s of the start lines take a shell that starts in `start`; each path they name that is there, by
+    its place among `steps`); None when a `cd` names no folder there."""
     here = start
-    for folder in folders:
-        here = Path(os.path.normpath(here / folder))
-        if not here.is_dir():
-            return None
-    return here
+    found: dict[int, Path] = {}
+    for index, (kind, word) in enumerate(steps):
+        named = Path(os.path.normpath(here / word))
+        if kind == "cd":
+            if not named.is_dir():
+                return None
+            here = named
+        elif named.exists():
+            found[index] = named
+    return here, found
 
 
-def _the_start_place(root: Path, readme_folder: Path, folders: Sequence[str]) -> Path:
-    """Where a stranger runs the README's start lines that change folder (LF.2146): the README's own folder when its
-    `cd`s resolve there, else the nearest folder above it, up to the root of what ships (the repository a stranger
-    clones), where they resolve; else the README's own folder, where the start then fails as written.
+def _the_start_place(root: Path, readme_folder: Path, steps: Sequence[tuple[str, str]],
+                     first: Path | None = None) -> Path:
+    """Where a stranger runs the README's start lines: of `first` (the project's folder for lines with no `cd`, else the
+    README's own folder), the README's own folder and each folder above it up to the root of what ships (the
+    repository a stranger clones), the first where every `cd` resolves and every path the lines name that is found
+    from any of them is found (LF.2146, LF.2149). When none has them all, the first where the `cd`s resolve; else
+    `first`, where the start then fails as written. A path found from none of them (a file the product writes, a wrong
+    name) decides nothing.
 
-    Measured on a delivered service: the project's README, in the project's folder, said
-    `cd <project> && ... ./start.sh` - right for a stranger who clones the repository and reads the README from its
-    root. Replayed from the README's own folder, `cd` found no such folder, and a product that passed every hidden
-    test was refused.
+    Measured on two runs of a delivered service, its README in the project's folder: one said
+    `cd <project> && ... ./start.sh`, the other `bash <project>/start.sh` - each right for a stranger who clones the
+    repository and reads the README from its root. Replayed from the README's own folder, `cd` found no such folder,
+    then `bash` no such file, and a product that passed every hidden test was refused.
     """
-    places = [readme_folder]
-    if readme_folder != root and root in readme_folder.parents:
-        here = readme_folder
-        while here != root:
-            here = here.parent
+    first = first or readme_folder
+    places = [first]
+    here = readme_folder
+    while True:
+        if here not in places:
             places.append(here)
-    for place in places:
-        if _it_lands_in(place, folders) is not None:
+        if here == root or root not in here.parents:
+            break
+        here = here.parent
+    reached = {place: _what_it_reaches(place, steps) for place in places}
+    resolved = [place for place in places if reached[place] is not None]
+    found_somewhere = {index for place in resolved for index in reached[place][1]}
+    for place in resolved:
+        if found_somewhere <= reached[place][1].keys():
             return place
-    return readme_folder
+    return resolved[0] if resolved else first
 
 
 def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None,
@@ -484,22 +522,28 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
     port = start_probe._free_port()  # noqa: SLF001 - the probe's own
     script = on_this_port(lines, port)
     route, strict = the_route_to_ask(the_locked_contract(root))
-    # Where the README is read from: when it changes folder itself, the place its `cd`s resolve from (its own folder,
-    # else one above it up to the root of what ships, LF.2146); else the project's.
+    # Where the README is read from: the project's folder for lines with no `cd`, else the README's own; else, where its
+    # `cd`s and the paths it names are not found there, the nearest folder above it, up to the root of what ships,
+    # where they are (LF.2146, LF.2149). A `cd` no place changes runs from the README's own folder.
     source = root / project if project else root
-    folders = _the_folders_it_changes_to(lines)
-    if folders is None:
+    steps = _what_the_start_reads(lines)
+    changes_folder = any(kind == "cd" for kind, _ in steps or [])
+    if steps is None:
         where = readme.parent
-    elif folders:
-        where = _the_start_place(root, readme.parent, folders)
     else:
-        where = source
+        where = _the_start_place(root, readme.parent, steps, readme.parent if changes_folder else source)
     # On a fresh checkout of what ships, installed by its own install commands, where the start runs in the project's
     # folder (LF.2075): what a stranger's install resolves today, not what the run installed hours before. A start
-    # place above the project whose `cd`s land in it runs from the same place above the checkout's project folder.
-    lands = _it_lands_in(where, folders) if folders else None
+    # place above the project from which the lines land in it (`cd <project>`), or name only what is in it
+    # (`bash <project>/start.sh`), runs from the same place above the checkout's project folder.
+    reached = _what_it_reaches(where, steps) if steps else None
+
+    def _in_the_project(path: Path) -> bool:
+        return path == source or source in path.parents
+
     above = bool(project) and where in source.parents and (where == root or root in where.parents) \
-        and lands is not None and (lands == source or source in lands.parents)
+        and reached is not None and all(_in_the_project(path) for path in reached[1].values()) \
+        and (_in_the_project(reached[0]) if changes_folder else bool(reached[1]))
     fresh = None
     if where == source or source in where.parents or above:
         fresh, failed = _a_fresh_install(root, project, pack, record, runner, source)

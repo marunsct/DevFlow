@@ -3386,7 +3386,7 @@ def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[st
             why = next((item for item in broken if criterion in tags_in(item)), "")
             # The test, not the suite: past the dispute's cap the suite may still be repaired for others (LF.1998).
             reasons[criterion] = (
-                f"its locked test cannot pass whatever is built, and {because}" + (f": {why[:300]}" if why else "")
+                f"{suite.JUDGED_A_FAULTY_TEST}, and {because}" + (f": {why[:300]}" if why else "")
             )
         suite.defer(_root(state), reasons)
         # Which tests each was judged on, as they stand: the lock keeps the deferral while they stay so.

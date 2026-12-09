@@ -46,7 +46,6 @@ MOST_NEIGHBOUR_CHARACTERS = 24_000
 #: The most of one neighbour.
 MOST_ONE_NEIGHBOUR_CHARACTERS = 8_000
 
-_FENCE = re.compile(r"```[^\n`]*\n(.*?)```", re.S)
 _A_PATH = re.compile(r"[\w./@-]+\.[A-Za-z0-9]{1,8}\b")
 
 
@@ -72,11 +71,65 @@ def the_content_in(reply: Any) -> str:
     text = reply_text(reply)
     if len(_FENCE_LINE.findall(text)) % 2:
         return ""
-    blocks = _FENCE.findall(text)
+    blocks = _the_outer_blocks(text)
     if blocks:
         return max(blocks, key=len).rstrip() + "\n"
     stripped = text.strip()
     return stripped + "\n" if stripped else ""
+
+
+#: A fence line: its run of backticks or tildes, then what follows on the line (a language, or nothing).
+_A_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*([^\n]*?)[ \t]*$")
+#: The languages that name a Markdown document: such a block holds fenced blocks of its own.
+_MARKDOWN = {"markdown", "md", "mdx", "gfm"}
+
+
+def _the_outer_blocks(text: str) -> list[str]:
+    """The reply's outermost fenced blocks, each as a model writes one around a file that has blocks of its own.
+
+    A Markdown file sent in a block holds blocks itself (```` ```sh ````, ```` ``` ````), with fences of the same
+    length. Read with the first closing fence as the end, its first inner block cut the file in two, and the longer
+    half was written: measured on four of five delivered products, the README began with a blank line and a section
+    from the middle (`## Exit codes`), its title and overview gone, a heading left empty where an inner block began.
+    So a block labelled Markdown runs to the reply's last fence; any other block nests a fence that names a language
+    until a bare fence closes it; a fence longer than three closes only at one as long (as Markdown itself reads it).
+    """
+    lines = text.splitlines(keepends=True)
+    blocks: list[str] = []
+    i = 0
+    while i < len(lines):
+        opened = _A_FENCE.match(lines[i].rstrip("\r\n"))
+        if not opened or "`" in opened.group(2):
+            i += 1
+            continue
+        end = _the_close(lines, i, opened.group(1), opened.group(2).strip().lower())
+        if end is None:
+            break
+        blocks.append("".join(lines[i + 1:end]))
+        i = end + 1
+    return blocks
+
+
+def _the_close(lines: list[str], start: int, fence: str, language: str) -> int | None:
+    """The line that closes the block opened at `start`, or None when nothing does."""
+    fences = []
+    for j in range(start + 1, len(lines)):
+        found = _A_FENCE.match(lines[j].rstrip("\r\n"))
+        if found and found.group(1)[0] == fence[0]:
+            fences.append((j, found.group(1), found.group(2).strip()))
+    bare = [j for j, run, rest in fences if not rest and len(run) >= len(fence)]
+    if not bare:
+        return None
+    if language.split()[0:1] and language.split()[0] in _MARKDOWN:
+        return bare[-1]
+    if len(fence) > 3:
+        return bare[0]
+    depth = 1
+    for j, run, rest in fences:
+        depth += 1 if rest else -1
+        if depth == 0:
+            return j
+    return bare[0]
 
 
 #: One line of a file plan: its indent, an optional list marker, then its first word.

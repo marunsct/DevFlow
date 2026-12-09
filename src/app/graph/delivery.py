@@ -520,6 +520,10 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # run that carried them read as plain "completed" (Initiative AE).
     # A finding a decision settled is not open, and is stated as settled.
     settled, left_open = _settled_and_open([str(issue) for issue in state.get("known_issues") or []])
+    # Read against the product as it ships: a finding whose quoted code a later pass took out is not open (LF.2105).
+    from app.graph.review_after_escalation import still_in_the_product
+
+    left_open = still_in_the_product(root, left_open)
     gaps.extend(settled)
     # Linked to the decision that accepted them (HR2.G.8), so the release says who accepted what.
     accepted_at = _accepted_at_an_escalation({**state, **update})

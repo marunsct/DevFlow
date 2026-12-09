@@ -37,7 +37,10 @@ GET /items and POST /items are the routes.
 def project(tmp_path):
     (tmp_path / ".project-directory").write_text("app")
     (tmp_path / "app" / "acceptance").mkdir(parents=True)
-    (tmp_path / "app" / "server.py").write_text("print('serving')\n")
+    # The settings the specification declares are ones the product reads: only those reach the README (LF.2104).
+    (tmp_path / "app" / "server.py").write_text(
+        "import os\nPORT = int(os.environ.get('PORT', '8000'))\nDATA = os.environ.get('DATA_DIR', 'data/')\n"
+        "print('serving')\n")
     (tmp_path / "app" / "acceptance" / "run.json").write_text(
         json.dumps({"command": THE_SUITE.split(), "report": "report.xml"}))
     (tmp_path / "docs").mkdir()

@@ -172,6 +172,152 @@ def _routes_not_named(documents: str, routes: list[tuple[str, str]]) -> list[str
     return missing
 
 
+_A_HEADING = re.compile(r"^(#{1,6})[ \t]+\S")
+_A_FENCE_OF_A_README = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+
+
+def _the_outline(text: str) -> list[tuple[int, str, int]]:
+    """Each non-blank line as (line index, kind, heading level): kind "heading", or "text" (a block's lines included)."""
+    outline: list[tuple[int, str, int]] = []
+    fence = ""
+    for index, line in enumerate(text.splitlines()):
+        opened = _A_FENCE_OF_A_README.match(line)
+        if fence:
+            if opened and opened.group(1)[0] == fence[0] and len(opened.group(1)) >= len(fence) \
+                    and not line.strip()[len(opened.group(1)):].strip():
+                fence = ""
+            outline.append((index, "text", 0))
+            continue
+        if opened:
+            fence = opened.group(1)
+            outline.append((index, "text", 0))
+        elif heading := _A_HEADING.match(line):
+            outline.append((index, "heading", len(heading.group(1))))
+        elif line.strip():
+            outline.append((index, "text", 0))
+    return outline
+
+
+def _what_is_malformed(text: str) -> tuple[bool, set[int], set[int]]:
+    """(no title at the top, the empty sections' heading lines, the lines that introduce nothing).
+
+    A section is empty when the next non-blank line is a heading of its own level or above, or the file ends. A line
+    ending in a colon introduces nothing when a heading or the end of the file follows it.
+    """
+    outline = _the_outline(text)
+    lines = text.splitlines()
+    untitled = not outline or not (outline[0][1] == "heading" and outline[0][2] == 1)
+    empty, dangling = set(), set()
+    for position, (index, kind, level) in enumerate(outline):
+        after = outline[position + 1] if position + 1 < len(outline) else None
+        ends_here = after is None or (after[1] == "heading")
+        if kind == "heading" and level >= 2 and (after is None or (after[1] == "heading" and after[2] <= level)):
+            empty.add(index)
+        elif kind == "text" and ends_here and lines[index].rstrip().endswith(":") \
+                and not _A_FENCE_OF_A_README.match(lines[index]):
+            dangling.add(index)
+    return untitled, empty, dangling
+
+
+def structure_problems(text: str) -> list[str]:
+    """What is wrong with a Markdown README's shape, in words; [] when it is sound. Reads only the text.
+
+    Measured on four of five delivered products: the README began mid-document (no title, no overview), sections were
+    empty headings, and a line such as "Install test dependencies:" ran straight into the next heading - and the
+    handoff was scored whole, because no check read the shape.
+    """
+    untitled, empty, dangling = _what_is_malformed(text)
+    lines = text.splitlines()
+    problems = []
+    if untitled:
+        problems.append("it does not open with a `# ` title")
+    if empty:
+        problems.append("these sections are empty: " + ", ".join(f"`{lines[i].strip()}`" for i in sorted(empty)[:6]))
+    if dangling:
+        problems.append("these lines introduce something that is not there: "
+                        + ", ".join(f"`{lines[i].strip()[:80]}`" for i in sorted(dangling)[:6]))
+    return problems
+
+
+#: The longest overview the README is given when its top is rebuilt.
+MOST_OVERVIEW_CHARACTERS = 600
+
+
+def _the_overview(root: Path) -> str:
+    """The first paragraph of the specification's Product Scope, at most `MOST_OVERVIEW_CHARACTERS` cut at a sentence;
+    "" when there is none. The reviewed specification says what the product is in the product's own terms; the brief is
+    the customer's request, written in the first person."""
+    try:
+        text = (root / "docs" / "technical_specification.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    section = re.search(r"^## Product Scope\s*$(.*?)(?=^#{1,2} |\Z)", text, re.MULTILINE | re.DOTALL)
+    paragraph = next((p for p in re.split(r"\n\s*\n", section.group(1) if section else "") if p.strip()), "")
+    said = " ".join(paragraph.split())
+    if len(said) <= MOST_OVERVIEW_CHARACTERS:
+        return said
+    cut = said[:MOST_OVERVIEW_CHARACTERS]
+    end = max(cut.rfind(". "), cut.rfind("; "))
+    return cut[:end + 1] if end > 0 else ""
+
+
+def _the_title(root: Path, record: dict, project: str) -> str:
+    """The product's name as the harness holds it: the setup's record, else the intake's own title, else the project."""
+    if record.get("title"):
+        return str(record["title"])
+    try:
+        first = (root / "docs" / "product_intake.md").read_text(encoding="utf-8", errors="replace").splitlines()[0]
+        named = re.match(r"^#\s+[^—\-:]*[—\-:]\s*(.+)$", first)
+        if named:
+            return named.group(1).strip()
+    except (OSError, IndexError):
+        pass
+    return project or root.name
+
+
+def repair_the_readme(repo_root: str | Path) -> list[str]:
+    """Put a Markdown README's shape right; the files written. A quality fix, always on; never raises.
+
+    A README without its top gets a `# ` title and an overview from what the harness holds (`_the_title`,
+    `_the_overview`); empty sections and lines that introduce nothing are removed. Nothing else is touched.
+    """
+    try:
+        from app.stacks import contract
+
+        root = Path(repo_root)
+        found = contract.the_pack(root)
+        record = (found[1] if found else contract.read(root)) or {}
+        project = str(record.get("project") or "") or _the_pinned_project(root)
+        readme = _the_readme(root, project)
+        if readme is None or readme.suffix.lower() != ".md":
+            return []
+        before = readme.read_text(encoding="utf-8", errors="replace")
+        text = before
+        for _ in range(8):
+            untitled, empty, dangling = _what_is_malformed(text)
+            if not (empty or dangling):
+                break
+            lines = text.splitlines()
+            # Each line taken out takes the blank line after it, so no gap of two is left where it was.
+            out = empty | dangling | {i + 1 for i in empty | dangling if i + 1 < len(lines) and not lines[i + 1].strip()}
+            text = "\n".join(line for i, line in enumerate(lines) if i not in out) + "\n"
+        if _what_is_malformed(text)[0]:
+            outline = _the_outline(text)
+            opens_with_prose = bool(outline) and outline[0][1] == "text" and not re.match(
+                r"^\s*(?:[-*+|>]|\d+[.)]|`{3}|~{3})", text.splitlines()[outline[0][0]])
+            overview = "" if opens_with_prose else _the_overview(root)
+            text = f"# {_the_title(root, record, project)}\n\n" + (f"{overview}\n\n" if overview else "") \
+                + text.lstrip("\n")
+        if text.strip() == before.strip():
+            return []
+        readme.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+        logger.info("Put the README's shape right: %s", "; ".join(structure_problems(before)))
+        return [readme.relative_to(root).as_posix()]
+    except Exception:  # noqa: BLE001 - the release goes on with the README as it was
+        logger.warning("Could not put the README's shape right", exc_info=True)
+        return []
+
+
 def what_the_handoff_lacks(repo_root: str | Path) -> list[str]:
     """What the release is missing of the product's documentation; [] when off or complete. Never raises."""
     if not enabled():
@@ -207,6 +353,10 @@ def what_the_handoff_lacks(repo_root: str | Path) -> list[str]:
             shown = [w for w in ways if pack is not None or w != "start.sh" or (root / project / w).is_file()]
             lacks.append(f"`{readme.relative_to(root).as_posix()}` says nowhere how to run the product: name the "
                          "commands that install, start and test it" + (f" (here: {', '.join(shown[:4])})" if shown else "") + ".")
+        shaped = structure_problems(text) if readme.suffix.lower() == ".md" else []
+        if shaped:
+            lacks.append(f"`{readme.relative_to(root).as_posix()}` is not whole: " + "; ".join(shaped)
+                         + ". Give it a title and an overview at the top, and fill or remove each empty section.")
         routes = list(dict.fromkeys((c.method, c.path) for c in the_locked_contract(root) if c.kind == "http"))
         missing = _routes_not_named(_the_product_s_documents(root, project), routes)
         if missing:
@@ -291,7 +441,49 @@ def _the_specified_commands(root: Path | None) -> list[str]:
     return found
 
 
-def _the_using_section(text: str, locked: list, root: Path | None = None) -> str:
+#: What an example says it gives when it is a failure: `  # -> exit 2`.
+_AN_EXIT_THAT_FAILS = re.compile(r"#\s*->\s*exit\s+[1-9]", re.I)
+#: A word of a command that names a file: a path ending in an extension (`export.csv`, `data/in.json`).
+_A_FILE_ARGUMENT = re.compile(r"[\w./-]*\w\.[A-Za-z][A-Za-z0-9]{0,7}")
+
+
+def _names_a_file_not_shipped(example: str, places: list[Path]) -> bool:
+    """Whether a command example names, as an argument, a file none of `places` holds.
+
+    Measured on one release: its "Using it" block ran the tool on eight files the contract's own tests make for
+    themselves (`python -m <tool> export.csv`); none ships, so not one example ran as written.
+    """
+    try:
+        words = shlex.split(example.split("  # ->")[0])
+    except ValueError:
+        return False
+    for before, word in zip(words, words[1:]):
+        if before == "-m" or word.startswith("-") or "://" in word or "=" in word \
+                or not _A_FILE_ARGUMENT.fullmatch(word):
+            continue
+        if not any((place / word).exists() for place in places):
+            return True
+    return False
+
+
+def _tidied(example: str) -> str:
+    """An example as code, or "" when it is not: a call cut out of a sentence keeps half a pair of backticks.
+
+    Measured on one library release: the contract wrote several calls on one line (`call \`f("a")\` -> \`"a"\`; call
+    ...`), and the README's examples ran on into the sentence after the first. What a call gives ends where its
+    backtick does; a call with a stray backtick is left out.
+    """
+    call, _, gives = example.partition("  # -> ")
+    if "`" in call:
+        return ""
+    if quoted := re.match(r"`([^`]+)`", gives):
+        gives = quoted.group(1)
+    elif "`" in gives:
+        gives = gives.split("`", 1)[0].rstrip(" ;,")
+    return f"{call}  # -> {gives}" if gives else call
+
+
+def _the_using_section(text: str, locked: list, root: Path | None = None, base: Path | None = None) -> str:
     """For a product used by command or call (a command-line tool, a library): its contract's own commands, as
     examples; "" otherwise.
 
@@ -300,9 +492,18 @@ def _the_using_section(text: str, locked: list, root: Path | None = None) -> str
     are not locked as commands, so its README said nothing of how to call it (measured on one release): those come
     from the specification's own Interface Contract.
     """
+    places = [p for p in dict.fromkeys([base, root]) if p is not None]
+
+    def shipped(command: str, succeeds: bool) -> bool:
+        # A run said to succeed on a file the product does not ship is not true as written; one said to fail on a
+        # missing file is the point of it.
+        return not (places and succeeds and _names_a_file_not_shipped(command, places))
+
     calls = [_a_call_as_an_example(c) for c in locked if c.kind == "call"]
-    commands = ([c.command for c in locked if c.kind == "command" and c.command] + calls
-                or _the_specified_commands(root))
+    commands = ([c.command for c in locked if c.kind == "command" and c.command and shipped(c.command, not c.exit_code)]
+                + calls
+                or [c for c in _the_specified_commands(root) if shipped(c, not _AN_EXIT_THAT_FAILS.search(c))])
+    commands = [c for c in (_tidied(c) for c in commands) if c]
     commands = [c for c in dict.fromkeys(commands) if c.split("  # ->")[0] not in text][:MOST_COMMANDS_SHOWN]
     if not commands:
         return ""
@@ -405,6 +606,44 @@ def _what_the_start_script_reads(base: Path) -> list[tuple[str, str, str]]:
                               for name, default in _A_SHELL_DEFAULT.findall(text)))
 
 
+#: Files that say what a product is, not what it reads.
+_PROSE = {".md", ".rst", ".txt", ".adoc", ".lock", ".map", ".svg", ".csv"}
+
+
+def _what_the_product_reads(base: Path, names: list[str]) -> set[str] | None:
+    """Those of `names` the product's own files read as a setting; None when it has no file to read (then no name is
+    left out). Read as a setting: on a line that names the environment (`process.env`, `os.environ`, `getenv`, `ENV`),
+    quoted as a key (`"PORT"`), or expanded by a shell (`$PORT`, `${PORT:-8000}`). Its tests and documents do not count.
+    """
+    from app.analysis.file_kinds import is_test
+
+    wanted = {name for name in names if name}
+    if not wanted:
+        return set()
+    patterns = {name: re.compile(rf"(?<!\w){re.escape(name)}(?!\w)") for name in wanted}
+    read: set[str] = set()
+    seen_any = False
+    try:
+        for path in sorted(base.rglob("*")):
+            relative = path.relative_to(base)
+            if not path.is_file() or set(relative.parts) & _NOT_SOURCE or any(p.startswith(".") for p in relative.parts) \
+                    or path.suffix.lower() in _PROSE or relative.parts[0] in ("acceptance", "tests", "test", "docs") \
+                    or is_test(relative.as_posix()) or path.name.endswith("-lock.json") or path.stat().st_size > 400_000:
+                continue
+            seen_any = True
+            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                for name in wanted - read:
+                    found = patterns[name].search(line)
+                    if found and (re.search(r"env", line, re.I) or re.search(
+                            rf"[\"']{re.escape(name)}[\"']|\$\{{?{re.escape(name)}\b", line)):
+                        read.add(name)
+                if read == wanted:
+                    return read
+    except OSError:
+        return None
+    return read if seen_any else None
+
+
 #: A comment that is the model reasoning to itself, not a note for the code's reader (the handoff score's own test).
 _THINKING_ALOUD = re.compile(r"^(?:wait[,.]|actually,|hmm\b|let me\b|let's assume\b|i think\b|on second thought)", re.I)
 #: Each language's whole-line comment, by file suffix: only these are ever removed.
@@ -490,11 +729,13 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
     the switch (comments that think aloud are removed first, always); never raises. With no pack the facts are the project's own
     start command and the suite's declared one, measured on a run that spent two
     rounds of the sprint on a one-line README; with none of them known, no README
-    is begun and the lack stays. Only ever appends.
+    is begun and the lack stays. Appends, after the README's shape is put right (`repair_the_readme`, always on): a
+    README that lost its top, or holds empty sections, was handed over as it was (LF.2103).
     """
     remove_thinking_aloud(repo_root)
+    repaired = repair_the_readme(repo_root)
     if not enabled():
-        return []
+        return repaired
     try:
         from app.acceptance.interface_contract import the_locked_contract
         from app.stacks import contract
@@ -506,7 +747,7 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
         if pack is None:
             install, start, test = _what_a_project_with_no_pack_declares(root)
             if not (install or start or test) and _the_readme(root, project) is None:
-                return []
+                return repaired
         readme = _the_readme(root, project) or (root / project / "README.md" if project else root / "README.md")
         text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else (
             f"# {(record or {}).get('title') or project or root.name}\n")
@@ -534,15 +775,19 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
         # A variable the specification gives no default takes the one the start script gives it (LF.2062): measured on
         # one release, the README said `DATA_DIR` had none, and that the service refuses to start without it.
         given = {name: default for name, default, _ in started}
+        specified = _the_configuration(root)
+        # Only a name the product's code or start script reads (LF.2104): measured on four releases, a specification's
+        # sentences about what it does not read gave rows named `TOML`, `CFG` and `URL`.
+        read = _what_the_product_reads(root / project if project else root, [name for name, _, _ in specified])
         declared = [(name, default or given.get(name, ""), meaning)
-                    for name, default, meaning in _the_configuration(root)] or started
+                    for name, default, meaning in specified if read is None or name in read or name in given] or started
         variables = [v for v in declared if v[0] not in text]
         if variables:
             # What the product reads, from the specification's own Configuration (HR2.PR.2): 3 of 63 READMEs named
             # `PORT` or `DATA_DIR`, though every specification listed them.
             added += ("\n## Configuration\n\n| Variable | Default | What it sets |\n| --- | --- | --- |\n"
                       + "\n".join(f"| `{name}` | {default or ''} | {meaning} |" for name, default, meaning in variables) + "\n")
-        added += _the_using_section(text + added, the_locked_contract(root), root)
+        added += _the_using_section(text + added, the_locked_contract(root), root, root / project if project else root)
         locked = [c for c in the_locked_contract(root) if c.kind == "http"]
         # Named in the README itself: the specification under `docs/` naming the routes once kept the table out of
         # the README a stranger reads (HR2.PR.2: 3 of 63 READMEs named a route).
@@ -553,18 +798,36 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
             added += ("\n## What it serves\n\n| Method | Path | Answers |\n| --- | --- | --- |\n"
                       + "\n".join(dict.fromkeys(rows)) + "\n")
         if not added:
-            return []
+            return repaired
         readme.parent.mkdir(parents=True, exist_ok=True)
         readme.write_text(text.rstrip("\n") + "\n" + added, encoding="utf-8")
-        return [readme.relative_to(root).as_posix()]
+        return list(dict.fromkeys([*repaired, readme.relative_to(root).as_posix()]))
     except Exception:  # noqa: BLE001 - what is left is asked for, as before
         logger.warning("Could not complete the product's README", exc_info=True)
-        return []
+        return repaired
 
 
 #: The README section that names what the release does not deliver.
 SCOPE_CUTS_HEADING = "## Scope cuts"
-_A_SECTION = re.compile(rf"^{re.escape(SCOPE_CUTS_HEADING)}\n.*?(?=^## |\Z)", re.M | re.S)
+#: The README section that names the criteria built whose locked test was judged faulty.
+FAULTY_TESTS_HEADING = "## Faulty tests"
+_A_SECTION = re.compile(rf"^(?:{re.escape(SCOPE_CUTS_HEADING)}|{re.escape(FAULTY_TESTS_HEADING)})\n.*?(?=^## |\Z)",
+                        re.M | re.S)
+
+
+def _a_faulty_test_line(root: Path, cid: str, why: str, said: str) -> str:
+    """One criterion built whose locked test was judged faulty: the test's name, its other tests that pass, and why."""
+    from app.acceptance import suite
+
+    tests = (((suite.last_result(root) or {}).get("criteria") or {}).get(cid) or {}).get("tests") or []
+    failing = [str(t.get("name") or "") for t in tests if t.get("outcome") != "passed" and t.get("name")]
+    passing = sum(1 for t in tests if t.get("outcome") == "passed")
+    reason = " ".join(str(why)[len(suite.JUDGED_A_FAULTY_TEST):].split()).lstrip(",: ")
+    return (f"- **{cid}**" + (f" ({said})" if said else "") + ": built; "
+            + (f"the faulty test is {', '.join(f'`{name}`' for name in failing[:3])}" if failing
+               else "its faulty test fails")
+            + (f", and its other {passing} locked test(s) pass" if passing else "")
+            + (f". Why it is faulty: {reason[:400]}" if reason else "."))
 
 
 def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str]:
@@ -590,14 +853,23 @@ def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str
         text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else (
             f"# {record.get('title') or project or root.name}\n")
         kept = _A_SECTION.sub("", text).rstrip("\n") + "\n"
-        if cuts:
-            said = {criterion.id: criterion.text for criterion in suite.criteria(root)}
-            lines = [f"- **{cid}**" + (f" ({' '.join(said[cid].split())[:300]})" if said.get(cid) else "")
-                     + f": {' '.join(str(why).split())[:400] or 'no reason recorded'}"
-                     for cid, why in sorted(cuts.items(), key=lambda item: (re.sub(r"\d+", "", item[0]),
-                                                                            int(re.sub(r"\D", "", item[0]) or 0)))]
+        said = {c.id: " ".join(c.text.split())[:300] for c in suite.criteria(root)} if cuts else {}
+        ordered = sorted(cuts.items(), key=lambda item: (re.sub(r"\d+", "", item[0]),
+                                                        int(re.sub(r"\D", "", item[0]) or 0)))
+        # A criterion deferred because its locked test fails whatever is built is built (LF.2104): measured on two
+        # releases, the README told the customer not to rely on a feature that works.
+        faulty = [(cid, why) for cid, why in ordered if str(why).startswith(suite.JUDGED_A_FAULTY_TEST)]
+        lines = [f"- **{cid}**" + (f" ({said[cid]})" if said.get(cid) else "")
+                 + f": {' '.join(str(why).split())[:400] or 'no reason recorded'}"
+                 for cid, why in ordered if (cid, why) not in faulty]
+        if lines:
             kept += ("\n" + SCOPE_CUTS_HEADING + "\n\nThis release does not deliver these acceptance criteria of the "
                      "brief; nothing proves them, so do not rely on them:\n\n" + "\n".join(lines) + "\n")
+        if faulty:
+            kept += ("\n" + FAULTY_TESTS_HEADING + "\n\nThese acceptance criteria are built, but a locked test of "
+                     "each is faulty: it cannot pass for any product that does what the criterion says. Locked tests "
+                     "are not changed by the harness, so the suite reports it failing:\n\n"
+                     + "\n".join(_a_faulty_test_line(root, cid, why, said.get(cid, "")) for cid, why in faulty) + "\n")
         if kept == text:
             return []
         readme.parent.mkdir(parents=True, exist_ok=True)
@@ -608,8 +880,8 @@ def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str
         return []
 
 
-__all__ = ["ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_HEADING", "complete_the_handoff", "enabled",
-           "name_the_scope_cuts", "what_the_handoff_lacks"]
+__all__ = ["FAULTY_TESTS_HEADING", "ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_HEADING", "complete_the_handoff", "enabled",
+           "name_the_scope_cuts", "repair_the_readme", "structure_problems", "what_the_handoff_lacks"]
 
 
 declare_switch("RELEASE_DOCS_REQUIRED", "PREMIUM_DEEP_VERIFICATION")

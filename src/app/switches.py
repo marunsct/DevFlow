@@ -144,6 +144,8 @@ GROUP_NAMES: dict[str, str] = {
     "Fix and reading speed": "where the time of a fix round and a reading stage goes",
     "Run scope": "whether a brief past the measured envelope is stopped before any work (launch plan L3); the notice "
                  "and the whole-run budget apply either way",
+    "Acceptance criteria": "how the brief's lines become numbered criteria, when a criterion about the whole interface "
+                           "is due, and what data the acceptance tests feed",
 }
 
 #: Why most grouped switches deployed on are on (a declaration's `on`).

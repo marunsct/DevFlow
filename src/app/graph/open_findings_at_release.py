@@ -32,7 +32,7 @@ from app.switches import declare_switch, is_on
 logger = logging.getLogger(__name__)
 
 #: LF.2107, off until measured: a finding of a gating severity still open holds the release once (`to_hold_for`).
-ON_BY_DEFAULT = True
+ON_BY_DEFAULT = False
 #: The state key that says the release was held once for such findings: never again in the run.
 HELD_ONCE = "gating_findings_held_the_release"
 #: How the work order of that one pass opens, in the release's revision comments the lead's planning reads.
@@ -172,4 +172,7 @@ __all__ = ["ACCEPTED_PAST", "DESTROYS_STORED_DATA", "HELD_ONCE", "HELD_SAID", "L
            "SAYS_STORED_DATA_IS_LOST", "at_release", "enabled", "to_hold_for"]
 
 
-declare_switch("GATING_FINDING_HOLDS_RELEASE", "Review gates", signal=HELD_SAID)
+#: Why it is deployed on although its code default is off (the declaration's `on`).
+ON_BY_OWNER_DECISION = ("owner 12-09: the review ranked it adopt-now, so it is on; off at once if a run it fires in "
+                        "loses a hidden test or the extra sprint pass costs more than the finding is worth")
+declare_switch("GATING_FINDING_HOLDS_RELEASE", "Review gates", on=ON_BY_OWNER_DECISION, signal=HELD_SAID)

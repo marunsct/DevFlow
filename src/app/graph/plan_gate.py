@@ -13,7 +13,9 @@ told what sprint 1 holds (`SKELETON_RULE`), and adopted advice it places there i
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 from typing import Any
 
 #: How long the plan gate waits for the owner before the run goes on by itself, when the run sets no time of its own.
@@ -111,6 +113,123 @@ def with_the_skeleton_bare(plan: Any) -> tuple[Any, list[str]]:
     return plan.model_copy(update={"sprints": sprints}), [
         f"Sprint 1 is the walking skeleton later sprints build on: its adopted advice {', '.join(moving)} is built "
         "in sprint 2."]
+
+
+#: What a skeleton sprint builds when the specification has it, how the specification names it, and how sprint 1's own
+#: words name it (LF.2133). A sprint 1 that names it in any of these words keeps it; only a clear absence is sent back.
+_SKELETON_PARTS = (
+    ("the first migration of the store",
+     re.compile(r"\bmigrations?\b", re.I),
+     re.compile(r"\bmigrat\w*|\bschema\b|\btables?\b|\bdatabase (?:setup|set up|initiali[sz]\w*)", re.I)),
+    ("the container file",
+     re.compile(r"\bdockerfile\b|\bdocker[- ]?compose\b|\bcompose\.ya?ml\b|\bcontainer (?:file|image)s?\b"
+                r"|\bdocker image\b", re.I),
+     re.compile(r"\bdocker\w*|\bcompose\b|\bcontaineri?\w*", re.I)),
+)
+
+
+#: Sprint 1's own words naming a page it serves.
+_SERVES_A_PAGE = (r"\bpages?\b|\bui\b|\bfront[- ]?end\b|\bhtml\b|\bscreens?\b|\bspa\b|\bindex\.html\b|\bbrowser\b"
+                  r"|\bweb app\b|\bserved at `?/`?(?![\w/])")
+
+
+#: The product kinds whose page a service serves beside its interface, so a sprint can build the one without the other.
+#: A browser app is its page: every one of its sprints builds it.
+_A_PAGE_BESIDE_A_SERVICE = frozenset({"fullstack"})
+
+
+def _the_page_kinds() -> frozenset[str]:
+    from app.acceptance.foundation_smoke import PAGE_BY_KIND
+
+    return frozenset(PAGE_BY_KIND) & _A_PAGE_BESIDE_A_SERVICE
+
+
+def _the_product_kind(state: Any) -> str:
+    """The product's kind: the scaffolded pack's, else the chosen stack's; "" when neither is known."""
+    try:
+        from app.stacks import contract
+
+        found = contract.the_pack(state["repository"].root_path)
+        if found is not None and getattr(found[0], "kind", ""):
+            return str(found[0].kind)
+    except Exception:  # noqa: BLE001 - the stack's word instead
+        pass
+    stack = getattr(state.get("stack_selection"), "technology_stack", None)
+    return str(getattr(stack, "product_kind", "") or "")
+
+
+def _the_specification_s_own_text(specification: Any) -> str:
+    if specification is None:
+        return ""
+    if hasattr(specification, "model_dump"):
+        specification = specification.model_dump()
+    if not isinstance(specification, dict):
+        return str(specification)
+    skipped = {"specialist_advice_decisions", "open_questions"}
+
+    def flat(value: Any) -> str:
+        if isinstance(value, dict):
+            return "\n".join(flat(item) for item in value.values())
+        if isinstance(value, (list, tuple)):
+            return "\n".join(flat(item) for item in value)
+        return str(value or "")
+
+    return "\n".join(flat(value) for key, value in specification.items() if key not in skipped)
+
+
+def what_the_skeleton_misses(state: Any, plan: Any) -> list[str]:
+    """What sprint 1 of a plan of more than one sprint leaves out of the walking skeleton the specification asks for:
+    a served page when the product has a page, the store's first migration when the specification names migrations,
+    the container file when it names one; [] for a plan of one sprint, or a sprint 1 that names each (LF.2133).
+
+    Measured on a medium run: the plan left the page, the migrations and the container to the last sprint; the page was
+    never served in 30 hours, and every page test failed from sprint 1 to the end. Read from sprint 1's own words and
+    its criteria's texts, so only a clear absence is named. Never raises.
+    """
+    try:
+        sprints = list(getattr(plan, "sprints", None) or [])
+        if len(sprints) < 2:
+            return []
+        first = sprints[0]
+        texts = {str(c.id): str(c.text) for c in _the_criteria(state)}
+        words = "\n".join([
+            str(getattr(first, "goal", "") or ""), str(getattr(first, "user_value", "") or ""),
+            *(str(line) for name in ("in_scope", "acceptance_criteria", "test_strategy")
+              for line in getattr(first, name, None) or []),
+            *(texts.get(str(ident), "") for ident in getattr(first, "criteria", None) or []),
+        ])
+        missing: list[str] = []
+        if _the_product_kind(state) in _the_page_kinds() and not re.search(_SERVES_A_PAGE, words, re.I):
+            missing.append("the product's page served at its address")
+        specification = _the_specification_s_own_text(state.get("technical_specification"))
+        for what, named, built in _SKELETON_PARTS:
+            if named.search(specification) and not built.search(words):
+                missing.append(what)
+        return missing
+    except Exception:  # noqa: BLE001 - the plan goes on as planned
+        logging.getLogger(__name__).debug("Could not read what the skeleton sprint misses", exc_info=True)
+        return []
+
+
+def _the_criteria(state: Any) -> list[Any]:
+    try:
+        from app.acceptance import suite
+
+        return list(suite.criteria(state["repository"].root_path))
+    except Exception:  # noqa: BLE001 - sprint 1's own words alone
+        return []
+
+
+def the_skeleton_s_missing_parts(missing: list[str]) -> str:
+    """What the scrum master's request adds when its plan's sprint 1 left part of the walking skeleton out (LF.2133)."""
+    if not missing:
+        return ""
+    return (
+        "\n\nTHE WALKING SKELETON IS NOT WHOLE\n"
+        "Your last plan's sprint 1 leaves out what the specification asks the thinnest whole path to hold: "
+        + "; ".join(missing) + ". Plan the sprints again with each of these in sprint 1's `in_scope`, built and "
+        "passing there, and keep every other part of the plan as it was.\n"
+    )
 
 
 def after_the_plan(update: dict[str, Any], gate_on: bool, answered_the_owner: bool) -> dict[str, Any]:

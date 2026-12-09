@@ -334,6 +334,121 @@ TEST_SERVER_CONTRACT = (
 )
 
 
+#: A loop in a test's code: `for (...)`, `while (...)`, `Array.from({ length: 25 }, ...)`, `for _ in range(25)`.
+_A_LOOP = re.compile(
+    r"\bfor\s*(?:await\s*)?\(|\bwhile\s*\(|\bArray\.from\s*\(\s*\{\s*length\b|\[\s*\.\.\.\s*Array\s*\(\s*\d"
+    r"|\bnew\s+Array\s*\(\s*\d|^\s*for\s+\w+(?:\s*,\s*\w+)*\s+in\s+|\bfor\s+_\w*\s+in\s+range\s*\(|^\s*while\b",
+    re.M)
+#: A line that asserts: `expect(...)`, a matcher, `assert ...`, `self.assertEqual(...)`.
+_ASSERTS = re.compile(r"\bexpect\s*\(|\.to(?:Be|Equal|StrictEqual|Contain|Match|Have)\w*\s*\(|^\s*assert\b"
+                      r"|\bassert[A-Z]\w*\s*\(|\bassert_\w+\s*\(")
+#: What a refusal for calling too often reads as in an assertion (a caller header such as `x-rate-limit-remaining` is
+#: not one).
+_A_REFUSAL_FOR_CALLING_TOO_OFTEN = re.compile(
+    r"(?<![\w.])429(?![\w.])|\bTOO_MANY_REQUESTS\b|\btoo[ _-]many[ _-](?:requests|attempts|calls|tries)\b"
+    r"|(?<![\w-])rate[ -]limit(?:ed|ing)?(?![\w-])", re.I)
+#: An assertion that the answer is not a refusal: `.not.toBe(429)`, `!== 429`, `429 not in`, `!= 429`.
+_NOT_A_REFUSAL = re.compile(r"\.not\.|!==?|\bnot\s+in\b|\bassertNotEqual\b|\bassert\s+not\b|\.toBeLessThan\s*\(", re.I)
+#: A list of statuses an answer may be one of: `[200, 429]`, `(201, 429)` - a test that allows the refusal, not one
+#: that expects it.
+_A_LIST_OF_STATUSES = re.compile(r"[\[(]\s*[^\[\]()]*\b[1-5]\d\d\b[^\[\]()]*,[^\[\]()]*\b[1-5]\d\d\b[^\[\]()]*[\])]")
+#: A client identity a test calls under that no other test shares: a header or key naming the caller.
+_AN_IDENTITY_OF_ITS_OWN = re.compile(
+    r"x[-_]forwarded[-_]for|x[-_]real[-_]ip|x[-_]client[-_](?:id|ip|key)|true[-_]client[-_]ip|cf[-_]connecting[-_]ip"
+    r"|x[-_]api[-_]key|\bapi[-_]?key\b|remote[-_]?addr|x[-_]user[-_]id|\bclient[-_]?id\b", re.I)
+#: A fresh account the test makes for itself: a call that signs up or makes a user, with a value made unique.
+_MAKES_AN_ACCOUNT = re.compile(
+    r"sign[-_]?up|register|\b(?:create|make|new|fresh|unique)[_A-Z]?\w*(?:user|account)\w*\s*\(", re.I)
+_A_UNIQUE_VALUE = re.compile(
+    r"\bDate\.now\s*\(|\brandomUUID\b|\buuid\w*\s*\(|\bMath\.random\b|\bnanoid\b|\bsecrets\.token\w*|\btime\.time\w*\s*\("
+    r"|\bperf_counter\b|\bfaker\b|\brandom\.\w+\s*\(|\bcrypto\.random\w*", re.I)
+_A_COMMENT_LINE = re.compile(r"^\s*(?://|#|\*|/\*)")
+
+
+def _expects_a_refusal_for_calling_too_often(body: str) -> bool:
+    """Whether a test's code asserts that a call was refused for calling too often (429, "too many requests")."""
+    for line in body.splitlines():
+        if _A_COMMENT_LINE.match(line) or not _ASSERTS.search(line):
+            continue
+        if not _A_REFUSAL_FOR_CALLING_TOO_OFTEN.search(line):
+            continue
+        if _NOT_A_REFUSAL.search(line) or _A_LIST_OF_STATUSES.search(line):
+            continue
+        return True
+    return False
+
+
+def _under_an_identity_of_its_own(body: str) -> bool:
+    """Whether a test calls under a client identity no other test shares: its own key or caller header, or an account
+    it makes for itself with a value made unique."""
+    return bool(_AN_IDENTITY_OF_ITS_OWN.search(body)
+                or (_MAKES_AN_ACCOUNT.search(body) and _A_UNIQUE_VALUE.search(body)))
+
+
+def _tests_in(path: Path, text: str) -> list[tuple[str, str]]:
+    """(name, code) of each test in a suite file: a spec's title, or a Python test function's name."""
+    from app.acceptance import suite
+
+    if path.suffix.lower() == ".py":
+        return [(match.group(1), match.group(0)) for match in suite._A_PYTHON_TEST_BODY.finditer(text)]
+    starts = list(suite._A_TEST_STARTS.finditer(text))
+    return [(match.group(2).strip(), text[match.start():starts[index + 1].start() if index + 1 < len(starts)
+                                           else len(text)]) for index, match in enumerate(starts)]
+
+
+def tests_expecting_a_refusal_for_calling_too_often(repo_root: str | Path) -> list[str]:
+    """One finding per suite file holding a test that calls again and again and then expects a refusal for calling
+    too often (429, "too many requests", a rate limit), under no client identity of its own; [] for none (LF.2130).
+
+    By the test server's contract (`TEST_SERVER_CONTRACT`) every file runs against one service from one address, and
+    the acceptance start gives the product `ENVIRONMENT_NAME` at `LEAST_COUNT_GIVEN` or more: a product that keeps the
+    contract never refuses such a test, so it cannot pass, and a product that refuses it refuses the rest of the suite.
+    Measured on a medium run: a test that signed in 21 times and expected 429 was locked after a gate finding asked for
+    it, and the suite could not be green as a whole for the rest of the run.
+
+    Conservative: only a test whose own code both loops and asserts the refusal, in a JavaScript, TypeScript or Python
+    file; a test that sets a caller header or key of its own, or makes an account of its own with a unique value, is
+    left alone. Never raises.
+    """
+    try:
+        from app.acceptance import suite
+
+        root = Path(repo_root)
+        base = suite.directory(repo_root)
+        findings: list[str] = []
+        for path in suite.suite_files(repo_root):
+            if path.suffix.lower() not in _readers():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            named = [name for name, body in _tests_in(path, text)
+                     if _A_LOOP.search(body) and _expects_a_refusal_for_calling_too_often(body)
+                     and not _under_an_identity_of_its_own(body)]
+            if not named:
+                continue
+            try:
+                shown = path.relative_to(root).as_posix()
+            except ValueError:
+                shown = path.relative_to(base).as_posix() if base else path.name
+            tests = ", ".join(f"`{name}`" for name in named[:6])
+            findings.append(
+                f"`{shown}`: {tests} call{'s' if len(named) == 1 else ''} the product again and again and then "
+                f"expect{'s' if len(named) == 1 else ''} it to refuse a call for calling too often (429, too many "
+                "requests), under no client identity of its own. The test server's contract: every file of the suite "
+                "runs against one service from one address, and the acceptance start gives the product "
+                f"`{ENVIRONMENT_NAME}` ({LEAST_COUNT_GIVEN} or more), so a product that keeps the contract never "
+                "refuses such a call and no product can pass the test, while a product that does refuse it refuses "
+                f"the rest of the suite. {ONLY_UNDER_AN_IDENTITY_OF_ITS_OWN} Leave the expectation of a refusal out, "
+                "or make every call of the test under a client identity of its own (its own key or caller header)."
+            )
+        return findings[:6]
+    except Exception:  # noqa: BLE001 - a check that cannot read the suite finds nothing
+        logger.debug("Could not read the suite for tests expecting a refusal for calling too often", exc_info=True)
+        return []
+
+
 def _as_text(value: Any) -> str:
     if hasattr(value, "model_dump"):
         value = value.model_dump()

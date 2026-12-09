@@ -100,6 +100,9 @@ _NOTES = re.compile(
         # What the stack facts hold against what ships (HK.1): the suite that passed at release ran on it.
         r"A dependency its registry marks withdrawn ships:",
         r"A resolved package needs a newer toolchain than the one here:",
+        # A database the brief names with no driver in the dependency files (LF.2134): the release's start check
+        # measures whether the product starts and talks to its store; this tells the reader why it may not.
+        r"A database the brief names has no driver in the project's dependency files:",
         # Advisories and support dates (HK.6, `app.stacks.advisories`): a package for development only does not ship;
         # a support window and a check that could not be made are for the reader. A shipped advisory blocks.
         r"A development-only dependency has a known advisory; it does not ship:",

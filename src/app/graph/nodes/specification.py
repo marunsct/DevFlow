@@ -473,6 +473,7 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         _a_pass_over_its_own_findings, _a_success_measure_the_specification_drops,
         _approved_once_the_harness_s_findings_are_settled, _as_text,
         _a_kept_signature_the_specification_calls_otherwise, _a_limit_the_brief_never_sets,
+        _behaviour_the_brief_never_names,
         _free_moves_held_to_an_order,
         _behaviour_the_specification_gives_kept_files, _contract_lines_nothing_can_read,
         _decided_after_one_revision, _findings_that_block, _format_finding, _hand_back, _missing_upstream,
@@ -527,6 +528,12 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         return update
 
     review: ArchitectureReviewOutput = update["architecture_review"]
+    # Past the measured envelope, a reviewer's finding asking for behaviour the brief never names is declined, as a
+    # note that asks for no revision (LF.2131).
+    from app.agents import held_to_the_brief
+
+    review = held_to_the_brief.review_held_to_the_brief(state, update, review)
+    update["architecture_review"] = review
     reviewer_approved = review.status == "approved"
     fired: list[str] = []
 
@@ -589,6 +596,16 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         update["specification_limits_checked"] = True
         fired.append("limits")
 
+    # Behaviour the specification's own text adds that a brief past the envelope never names (LF.2131).
+    beyond_finding = _behaviour_the_brief_never_names(state, spec_text)
+    if beyond_finding is not None:
+        review = review.model_copy(
+            update={"findings": [*review.findings, beyond_finding], "status": "changes_required"}
+        )
+        update["architecture_review"] = review
+        update["specification_beyond_the_brief_checked"] = True
+        fired.append("beyond_the_brief")
+
     # Values the brief lets a thing move between freely, gone through in a fixed order (LF.2063).
     free_moves_finding = _free_moves_held_to_an_order(state, spec_text)
     if free_moves_finding is not None:
@@ -602,7 +619,7 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
     raised_by_checks = {
         "coverage": coverage_finding, "deferrals": deferral_finding, "contract": unread_finding,
         "order": order_finding, "kept": kept_finding, "signature": signature_finding, "limits": limits_finding,
-        "free_moves": free_moves_finding,
+        "free_moves": free_moves_finding, "beyond_the_brief": beyond_finding,
     }
     if design_gate.applies():
         # Thorough delivery: each of the workflow's own checks is asked again on every review, so one it raised is open

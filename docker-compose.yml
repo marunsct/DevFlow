@@ -98,6 +98,9 @@ x-app-env: &app-env
   ADVICE_SIZED_TO_THE_BRIEF: ${ADVICE_SIZED_TO_THE_BRIEF:-off}
   # Launch plan L3: a brief past the measured envelope stops before any work (off: it runs with its notice and budget).
   FIT_CHECK_BLOCKS: ${FIT_CHECK_BLOCKS:-off}
+  # Review 2026-12-09 item 7: a red brief cut at intake into two or three small parts, each built on the last (off
+  # until measured).
+  MEDIUM_BRIEF_AS_CHAINED_PARTS: ${MEDIUM_BRIEF_AS_CHAINED_PARTS:-off}
   # LF.1524: fast delivery holds the build on a design finding only when it says the product cannot work.
   FAST_DESIGN_GATE_ON_PRODUCT_BREAKING: ${FAST_DESIGN_GATE_ON_PRODUCT_BREAKING:-on}
   # LF.1395: in thorough delivery a red test round takes the harness's own round (off until measured).

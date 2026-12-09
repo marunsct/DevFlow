@@ -142,8 +142,8 @@ GROUP_NAMES: dict[str, str] = {
     "Specialist advice": "the specialists' advice sized to the brief",
     "Code graph answers": "the code graph's answers where the model already looks",
     "Fix and reading speed": "where the time of a fix round and a reading stage goes",
-    "Run scope": "whether a brief past the measured envelope is stopped before any work (launch plan L3); the notice "
-                 "and the whole-run budget apply either way",
+    "Run scope": "whether a brief past the measured envelope is stopped before any work (launch plan L3), or built as "
+                 "small parts each on the last; the notice and the whole-run budget apply either way",
 }
 
 #: Why most grouped switches deployed on are on (a declaration's `on`).

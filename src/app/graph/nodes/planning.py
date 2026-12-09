@@ -23,6 +23,25 @@ logger = logging.getLogger("app.graph.workflow")
 
 
 def product_manager_node(state: WorkflowGraphState, config: RunnableConfig, ctx: GraphContext) -> dict[str, Any]:
+    # A brief past the measured envelope built as small parts, each on the last: only with
+    # `MEDIUM_BRIEF_AS_CHAINED_PARTS` on, a red brief is cut here and the run builds its first part (its brief, its fit
+    # and the plan of the parts ride the update); otherwise nothing changes.
+    from app.graph import chained_parts
+    from app.graph.workflow import APP_RUN_ID_KEY
+
+    repository = state.get("repository")
+    chained = chained_parts.at_intake(
+        state, getattr(ctx, "planning_model", None),
+        run_id=str((config.get("configurable") or {}).get(APP_RUN_ID_KEY) or ""),
+        root=getattr(repository, "root_path", "") or "",
+    ) if repository is not None else {}
+    if not chained:
+        return _product_manager(state, config, ctx)
+    update = _product_manager({**state, **chained}, config, ctx)  # type: ignore[arg-type]
+    return {**chained, **update} if isinstance(update, dict) else update
+
+
+def _product_manager(state: WorkflowGraphState, config: RunnableConfig, ctx: GraphContext) -> dict[str, Any]:
     from app.graph.workflow import (
         PRODUCT_INTAKE_REVIEW, _hand_back, _record_document, _review_enabled, _run_gated_agent,
         build_intake_request, create_product_manager_agent, render_document,

@@ -587,6 +587,9 @@ class WorkflowGraphState(TypedDict, total=False):
     fit: dict[str, Any]
     run_budget_stop: dict[str, Any]
     partial_delivery: dict[str, Any]
+    # The plan of a brief past the envelope built as small parts, each on the last, and which part this run builds;
+    # or, for a cut refused, why (`app.graph.chained_parts`, behind `MEDIUM_BRIEF_AS_CHAINED_PARTS`).
+    chained_parts: dict[str, Any]
     # The work orders and defects of each plan a milestone review sent back in
     # the current attempt at a sprint - replaced by the revision, and kept so
     # the sprint's summary describes all of it. See `_record_sprint_summary`.

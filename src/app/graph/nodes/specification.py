@@ -533,6 +533,10 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
     from app.agents import held_to_the_brief
 
     review = held_to_the_brief.review_held_to_the_brief(state, update, review)
+    # And one asking the specification to accept a value of only whitespace is held to the harness's rule (LF.2136).
+    from app.graph.specification_consistency import review_held_to_the_harness_rule
+
+    review = review_held_to_the_harness_rule(state, update, review)
     update["architecture_review"] = review
     reviewer_approved = review.status == "approved"
     fired: list[str] = []

@@ -108,6 +108,22 @@ def review_section(brief: str) -> str:
         + DEFINED_VALUE_REVIEW_RULE
         + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
+        + harness_rule_review_rule()
+    )
+
+
+def harness_rule_review_rule() -> str:
+    """The harness's rule on required values, told to the design review as no addition (LF.2136).
+
+    Measured on one run: the review read "a missing or empty value is refused" plainly, raised the specification's
+    refusal of a value of only whitespace as a rule the brief never states, and the run built a product accepting
+    one; the release's probe refused it, and the hidden edge was lost."""
+    from app.graph.specification_consistency import HARNESS_RULE
+
+    return (
+        f"The harness's own rule is no addition either: {HARNESS_RULE}. A value of only whitespace is empty once "
+        "trimmed, so a specification refusing it as the brief refuses an empty one follows the brief: never raise that "
+        "refusal as a finding, and never ask for such a value to be accepted.\n"
     )
 
 
@@ -116,7 +132,7 @@ def qa_rule() -> str:
     return QA_RULE + DEFINED_VALUE_QA_RULE if enabled() else ""
 
 
-__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "ON_BY_DEFAULT", "QA_RULE", "enabled",
+__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "harness_rule_review_rule", "ON_BY_DEFAULT", "QA_RULE", "enabled",
            "explanation", "qa_rule", "review_section"]
 
 

@@ -56,7 +56,8 @@ def the_acceptance_steps(pack: StackPack, command: list[str],
     runs whole, as before.
     """
     names = sorted(ruled_wrong)
-    narrowed = pack.acceptance_exclusion(command, names) if names and pack.acceptance_exclusion else None
+    exclude = getattr(pack, "acceptance_exclusion", None)
+    narrowed = exclude(command, names) if names and exclude else None
     if narrowed is None:
         return [_run(shlex.join(command))], []
     comments = [f"      # Left out: the locked test {json.dumps(name)} ({ruled_wrong[name]}) cannot pass whatever is "

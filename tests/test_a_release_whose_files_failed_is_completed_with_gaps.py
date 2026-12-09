@@ -36,7 +36,7 @@ def run_release(tmp_path, monkeypatch):
 def _a_pack(monkeypatch, files):
     pack = SimpleNamespace(title="Some pack")
     monkeypatch.setattr(contract, "the_pack", lambda root: (pack, {"project": "app", "title": "App"}))
-    monkeypatch.setattr(release, "files_for", lambda pack, project, title, package=None: files)
+    monkeypatch.setattr(release, "files_for", lambda pack, project, title, package=None, ruled_wrong=None: files)
 
 
 def test_a_failed_release_file_is_a_completion_gap(run_release, monkeypatch):

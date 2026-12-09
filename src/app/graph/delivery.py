@@ -537,6 +537,10 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.stacks import stack_facts
 
     gaps.extend(stack_facts.release_gaps(root))
+    # A database the brief names and the stack chose, with no driver in any dependency file (LF.2134): a note.
+    from app.stacks import database_driver
+
+    gaps.extend(database_driver.release_gaps(state, root))
     # A known advisory on what ships, a runtime past its support (HK.6, `app.stacks.advisories`).
     from app.stacks import advisories
 

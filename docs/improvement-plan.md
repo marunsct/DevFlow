@@ -214,3 +214,19 @@ Checked: none of these has a module in src. Each is a candidate only if a measur
 - In-browser runtimes (WebContainers) for the preview: JS and WASM only; the harness builds seven languages.
 - Cross-run memory without approval: dropped once for prompt injection; lessons need approval.
 - Any change to the owner's models or settings by the agent.
+
+## Fable reviews 2026-12-09 (owner: implement all; remove a row when merged, deployed and measured)
+Sources: `reports/reviews/2026-12-09-fable-product-and-route-review.md` (S1-S12) and `reports/reviews/2026-12-09-fable-medium-run-review.md` (M1-M10). Adopt-now items are always on; measure items sit behind a switch (off in code) and are measured by `docs/measuring.md`.
+
+| Item | What | Wave / LF | State |
+|---|---|---|---|
+| S1 | judged-wrong locked test repaired when a second reading agrees; twin swept | cap switch on-arm running (`CONTESTED_TESTS_CONFIRMED`); twin sweep LF.2111 | wave 1 |
+| S2, S3, S7 | README check and repair, no false README statements, delivery notes rebuilt | LF.2103-2105 | wave 1 |
+| S4, S5, S6 | CI deselects a faulty test, fresh mutant file time, gating finding holds release once | LF.2106-2108 | wave 1 |
+| M1, M3 | test-server contract before tests; earlier sprints' tests as a ratchet at the lock | LF.2109-2110 | wave 1 |
+| M2, M4, M6 | skeleton sprint that may not defer; brief-only advice; spec rewritten at approval | LF.2112-2114 | wave 1 |
+| S8, M5, S9 | fewer overlapping criteria; cross-cutting criteria by sprint; awkward data (switches) | LF.2115-2117 | wave 1 |
+| M7 | medium brief as chained small products (switch `MEDIUM_BRIEF_AS_CHAINED_PARTS`) | LF.2118-2120 | wave 1 |
+| S10, S11, S12 | spec sized to the brief; unit tests only where the suite cannot reach; deletion pass | after wave 1 merges (touch the same files) | wave 2 |
+| M8, M9, M10 | fresh store per suite file (packs); stop a flat sprint by measurements; measure `REREAD_AFTER_A_SUMMARY`, `REQUEST_BUDGET_FOR_EVERY_STAGE` on a replay | after wave 1 | wave 2 |
+| - | the cheapest no-model experiment of the medium review (copy of the failed workspace, three one-line repairs, 73 tests) | on a copy only; the failed run is never resumed | wave 2 |

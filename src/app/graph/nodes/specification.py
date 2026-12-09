@@ -512,7 +512,8 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
     # The size the architect was given, so a short section is not sent back as thin (Fable review S10).
     from app.agents import spec_sized
 
-    request["messages"][-1]["content"] += spec_sized.review_note(state)
+    if (size_note := spec_sized.review_note(state)) and request.get("messages"):
+        request["messages"][-1]["content"] += size_note
     update = _run_gated_agent(
         state,
         config,

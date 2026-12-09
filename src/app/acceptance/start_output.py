@@ -251,7 +251,10 @@ def how_it_is_used_fails(repo_root: str | Path) -> str:
         where = suite.location(repo_root)
         if found is None or where is None or not found[0].how_it_is_used:
             return ""
-        package = str(found[1].get("package") or "")
+        # The package the project holds when it is not the recorded one: a setup's builders chose its folder (LF.2094).
+        from app.stacks import package_on_disk
+
+        package = package_on_disk(repo_root, where[0], str(found[1].get("package") or ""))
         argv = [part.replace("{{package}}", package) for part in found[0].how_it_is_used]
         outcome = _execute(repo_root, argv, where[0], {}) or {}
         try:

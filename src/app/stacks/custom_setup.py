@@ -978,6 +978,19 @@ def _without_the_framework(text: str, frameworks: tuple[str, ...]) -> str:
     return "\n".join(lines).strip()
 
 
+def _how_its_kind_is_used(kind: str, language: str) -> tuple[str, ...]:
+    """How a pack of this kind and language uses a product with nothing to start (`StackPack.how_it_is_used`); ().
+
+    A proven setup had none, so a green locked suite was the last word on a library: measured on one run, the suite
+    put the workspace root on `sys.path` and passed 25 of 25 while `import textkit` from the project folder found
+    nothing, and the release probe was the first to say so.
+    """
+    from app.stacks.packs import ALL_PACKS
+
+    return next((tuple(pack.how_it_is_used) for pack in ALL_PACKS
+                 if pack.kind == kind and pack.language == language and pack.how_it_is_used), ())
+
+
 def pack_from(record: dict[str, Any]) -> StackPack | None:
     """The pack a proven setup's contract describes, or None if it is not one."""
     setup = record.get("setup")
@@ -1054,6 +1067,7 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
             stack=stack,
             production_build=tuple(setup.get("build") or ()),
             proven_code=_proven_code_with_what_was_kept(setup),
+            how_it_is_used=_how_its_kind_is_used(kind, str(setup.get("language") or "")),
         )
     except (KeyError, TypeError):
         logger.debug("Unreadable proven setup in the contract", exc_info=True)
@@ -1222,7 +1236,11 @@ def prove(
     if pack is None:
         result.problem = "The proven setup could not be recorded."
         return result
-    contract.write(root, pack, project, title or project, extra={"setup": setup})
+    # The package the brief names, as a pack's scaffold records it: the one its user imports, whatever the folder is.
+    from app.stacks import the_python_package
+
+    package = the_python_package(project, brief) if setup["language"] == "python" else None
+    contract.write(root, pack, project, title or project, package, extra={"setup": setup})
     result.level = "recorded"
     try:
         from app.tools.version_control import commit_all

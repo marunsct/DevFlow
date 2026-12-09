@@ -605,6 +605,32 @@ def the_python_package(project: str, brief: str) -> str:
     return stated_module(brief) or python_package_name(project)
 
 
+#: Languages whose importable package is a folder found from the folder its user runs in, so a package that is the
+#: project folder itself imports from nowhere. The others name their package in a manifest at the project's top, where
+#: the project folder taking the package's name is how it is meant to be (a Node library's `package.json` name).
+_PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT = frozenset({"python"})
+
+#: What a project folder named like the package it holds is called instead.
+_APART_FROM_ITS_PACKAGE = "{project}-project"
+
+
+def a_project_folder_apart_from_its_package(project: str, stack: Any, brief: str) -> str:
+    """`project`, or another name for it when the package the brief names would have the project folder's own name.
+
+    Measured on one library run: the product was named "textkit — Text Toolkit Library", its folder became `textkit`,
+    the brief asked for `import textkit`, and the specification decided that "the project directory `textkit/` doubles
+    as the package". The locked suite put the workspace root on `sys.path` and passed 25 of 25; from the project folder,
+    where every runner, probe and user starts, `import textkit` found nothing, and the hidden test failed. A project
+    folder that is not the package's name leaves one place for the package: a folder inside the project.
+    """
+    module = stated_module(brief)
+    if not project or not module or project.lower() != module.lower():
+        return project
+    if not (_languages(stack) & _PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT):
+        return project
+    return _APART_FROM_ITS_PACKAGE.format(project=project)
+
+
 #: How a stack's language field names each language a pack can be in.
 _LANGUAGE_NAMES = {
     "typescript": re.compile(r"typescript|(?<![a-z])ts(?![a-z])"),

@@ -332,6 +332,15 @@ def stack_selector_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
     # guard ended the run at stage three. The same shape had already cost
     # earlier runs their technical lead and their architecture reviewer,
     # in the one stage that had not been converted.
+    # The project folder was named at intake, before the stack; a package of its own name is a folder inside it
+    # (`app.tools.repository.keep_the_project_apart_from_its_package`), decided before any plan names a path.
+    from app.tools.repository import keep_the_project_apart_from_its_package
+
+    keep_the_project_apart_from_its_package(
+        state["repository"].root_path,
+        getattr(update.get("stack_selection"), "technology_stack", None),
+        getattr(document, "text", "") or "",
+    )
     update.update(_the_stack_pack_for(state, update))
     _record_document(
         state,

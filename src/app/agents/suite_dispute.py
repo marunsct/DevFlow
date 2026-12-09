@@ -36,6 +36,89 @@ from app.switches import BUILT, declare_switch
 #: The failing tests shown, and the characters of each one's failure.
 MOST_TESTS = 6
 FAILURE_CHARS = 2500
+#: With `DISPUTE_SEES_EVERY_CAUSE` on, the most failing tests shown when more causes than `MOST_TESTS` fail; each
+#: failure is then cut so that all of them take no more characters than `MOST_TESTS` whole ones did.
+MOST_CAUSES = 12
+#: The words of the request's heading when the window was chosen by cause.
+CHOSEN_BY_CAUSE = "one test for each different way they fail"
+#: Added to it when the window was widened past `MOST_TESTS`: the switch's firing signal.
+EVERY_CAUSE_SEEN = "each failure is cut shorter so that more ways of failing are in view"
+
+
+class _SeesEveryCause:
+    """`DISPUTE_SEES_EVERY_CAUSE` as the switch registry reads one: off in code and in compose until measured."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("When a failed attempt's locked tests fail in more different ways than the six a dispute shows, the "
+                   "QA lead is shown one test for each way, up to twelve, each failure cut shorter so that the "
+                   "characters shown stay the same. Off until measured.")
+
+    def enabled(self) -> bool:
+        from app.switches import is_on
+
+        return is_on("DISPUTE_SEES_EVERY_CAUSE", self.ON_BY_DEFAULT)
+
+
+every_cause_switch = _SeesEveryCause()
+
+
+def _causes_of(failing: Sequence[tuple[str, str, str]]) -> list[str]:
+    """One key per failing test: the step and answer it stops at when several tests stop there (a shared helper of the
+    suite), else the test itself. Read the way the round reads one cause behind many tests (`first_failing_step`)."""
+    from app.acceptance import first_failing_step
+
+    read = first_failing_step.read([(criterion, {"name": name, "message": message})
+                                    for name, criterion, message in failing])
+    return [f"{failure.frame} {failure.answer}" if failure.frame else f"test {name}"
+            for (name, _, _), failure in zip(failing, read)]
+
+
+def the_failures_to_show(
+    failing: Sequence[tuple[str, str, str]], named_by_the_harness: Sequence[str] = (),
+) -> list[tuple[str, str, str]]:
+    """The failing tests the QA lead is shown: all of them when they fit; else one for each different way they fail,
+    taken criterion by criterion, before a second of any, and those the harness already names itself last.
+
+    Measured on a medium run's copy: 37 locked tests failed, and the first six in the criteria's order - the only six a
+    dispute shows - were six tests answered 429 at one line of the suite's sign-in helper, which the harness names by
+    itself (`first_failure.refused_by_a_limit`). The suite's own faults behind the rest - two sign-in helpers giving one
+    user, a cookie header read as a list and compared case by case, 404 expected where the product rightly answers 401
+    first, a helper signing in with no password - were never in the window, so no dispute could rule on them and the
+    fixers never reached the product's real fault behind them. With `DISPUTE_SEES_EVERY_CAUSE` on, the window widens to
+    one test for each different way they fail, up to `MOST_CAUSES`.
+    """
+    failing = list(failing)
+    already = set(named_by_the_harness)
+    entries = list(zip(failing, _causes_of(failing)))
+    fresh = [(item, cause) for item, cause in entries if item[0] not in already]
+    most = MOST_TESTS
+    if every_cause_switch.enabled():
+        most = max(MOST_TESTS, min(MOST_CAUSES, len({cause for _, cause in fresh})))
+    if len(failing) <= most:
+        return failing
+    shown: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    while len(shown) < most:
+        # One new way of failing for each criterion in turn, so no one criterion's tests fill the window.
+        taken: set[str] = set()
+        for item, cause in fresh:
+            if len(shown) >= most:
+                break
+            if cause in seen or item[1] in taken or item in shown:
+                continue
+            shown.append(item)
+            seen.add(cause)
+            taken.add(item[1])
+        if not taken:
+            break
+    # Then the rest in their order: the same ways of failing again, and last what the harness names by itself.
+    for item, _ in [*fresh, *(entry for entry in entries if entry[0][0] in already)]:
+        if len(shown) >= most:
+            break
+        if item not in shown:
+            shown.append(item)
+    return shown
 
 
 class SuiteDispute(BaseModel):
@@ -194,6 +277,7 @@ ONE_SHARED_SERVICE = (
 def build_dispute_request(
     failing: Sequence[tuple[str, str, str]], test_code: str, brief: str, measured: Sequence[str] = (),
     *, shared_service: bool = False, found_in_the_code: Sequence[str] = (), suggested_by_the_code: Sequence[str] = (),
+    named_by_the_harness: Sequence[str] = (),
 ) -> dict[str, list[dict[str, str]]]:
     """The QA lead's input: (test name, criterion, failure) for each, the suite's code, the brief, and what was measured.
 
@@ -202,15 +286,25 @@ def build_dispute_request(
     what the test runner's own matching rules out. Measured on one run: a dispute called a test sound whose expected
     absence its own locator could never give. `suggested_by_the_code`: `suite.what_the_code_suggests_of`, what may
     explain a failure and is weighed, never taken as proof. Measured on one run: fixers worked forty minutes on a product
-    while the test looked inside an item by a text its own action had taken off it.
+    while the test looked inside an item by a text its own action had taken off it. `named_by_the_harness`: tests the
+    harness sends to the repair by itself, shown only when room is left (`the_failures_to_show`).
     """
+    chosen = the_failures_to_show(failing, named_by_the_harness)
+    # The same characters in all, however many are shown.
+    chars = min(FAILURE_CHARS, FAILURE_CHARS * MOST_TESTS // max(1, len(chosen)))
     shown = "\n\n".join(
-        f"### {name}\nCriterion: {criterion}\nHow it failed:\n{message[:FAILURE_CHARS]}"
-        for name, criterion, message in list(failing)[:MOST_TESTS]
+        f"### {name}\nCriterion: {criterion}\nHow it failed:\n{message[:chars]}"
+        for name, criterion, message in chosen
     )
+    total = len(list(failing))
+    widened = len(chosen) > MOST_TESTS
     content = (
         "The workspace is rooted at '/'; all paths you use are relative to it.\n\n"
-        f"--- The locked tests that failed through every round of the attempt ---\n{shown}\n\n"
+        f"--- The locked tests that failed through every round of the attempt ---\n"
+        + (f"{len(chosen)} of {total} failing tests are shown: {CHOSEN_BY_CAUSE} first, and last those the harness "
+           "already sends to QA by itself" + (f"; {EVERY_CAUSE_SEEN}" if widened else "") + ".\n\n"
+           if total > len(chosen) or widened else "")
+        + f"{shown}\n\n"
         + (
             "--- What the harness measured about these failures ---\n" + "\n".join(measured) + "\n"
             "A fair assertion that never ran proves nothing: rule on whether these tests can pass as the suite stands, "
@@ -530,6 +624,7 @@ __all__ = [
     "create_suite_dispute_agent",
     "judged_by_the_code",
     "tests_it_names",
+    "the_failures_to_show",
 ]
 
 
@@ -540,3 +635,6 @@ declare_switch("STRUCTURED_DISPUTE_VERDICT", BUILT, reader="structured_verdict_s
 #: in 40 calls, and one on a lookup by text of only spaces (a false acceptance followed), were refused without it.
 #: Measured so far: hidden 1.00 on (2 runs), 0.94 off (4); watch its minutes.
 declare_switch("DISPUTE_QUOTES_THE_CRITERION", BUILT, reader="criterion_quoted_switch")
+#: One test for each way a failed attempt's locked tests fail, past the six a dispute shows (LF.2142). Off until
+#: measured: one medium run's copy is the only measurement, and it fitted in six once chosen by cause.
+declare_switch("DISPUTE_SEES_EVERY_CAUSE", "Suite disputes", reader="every_cause_switch", signal=EVERY_CAUSE_SEEN)

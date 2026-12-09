@@ -123,6 +123,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `UNIT_TESTS_BESIDE_THE_SUITE` | Specification and test size | off | 0 | 0 | 0 | not measured: 2 on, 2 off on tasks-api, textkit: unit-test lines against code lines, rewrite rounds; hidden score and fix rounds per defect must hold (LF.2123) |
 | `DELETION_PASS_AT_RELEASE` | Release clean-up | off | 0 | 0 | 0 | not measured: files shipped holding no code that nothing names (the note counts them in both arms); handoff and hidden must hold; watch for a put-back note (LF.2124) |
 | `CONTESTED_TESTS_CONFIRMED` | Suite disputes | off | 2 | 0 | 53 | measured: hidden 1.00 on / 0.96 off; minutes 123.35 / 89.90 |
+| `DISPUTE_SEES_EVERY_CAUSE` | Suite disputes | off | 0 | 0 | 0 | not measured: multi-sprint and medium runs only (a dispute with more than six failing tests in more than six ways); count the suite faults reopened per dispute and the disputes' shown/called-wrong counts in `dispute-outcomes.jsonl`; hidden score and false acceptances must hold (LF.2142) |
 | `UNIT_TEST_QUARANTINE` | Unit test signal | on | 91 | no signal | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `CHANGE_REQUEST_RUNS` | bundle PREMIUM_CHANGE_REQUESTS | on | 496 | no signal | 1 | not measured: needs 0 more on and 1 more off |

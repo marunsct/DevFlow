@@ -13,7 +13,14 @@ Evidence the harness already has, each enough on its own:
   criteria being deferred (the same wrong answer, or the same message a shared helper throws). A later test that
   fails because its own work is not built yet is answered "not found", which is not counted;
 - the sprint plan: a later sprint names this one as a dependency, and this sprint passes fewer than half of its own
-  criteria's tests - what the later sprint builds on is mostly not there.
+  criteria's tests - what the later sprint builds on is mostly not there;
+- a route a failing criterion owns that later work calls, whatever the pass share (LF.2112): the contract's sign-up or
+  sign-in when a later sprint has criteria, or any route of it a later sprint's locked test file names. Measured on a
+  medium run: sprint 1 passed 13 of its 22 tests (59%, over the half above), so sign-up itself was deferred, and three
+  sprints of tests that sign up followed;
+- the harness's foundation smoke failed at its last asking (`app.acceptance.foundation_smoke`): the product does not
+  answer, serve its page, make an account or keep a record, which every later test needs. On that run the page
+  answered 404 from sprint 1 to the end.
 
 A deferral nothing later needs keeps the escalation's old answer.
 """
@@ -75,12 +82,16 @@ def _names_this_sprint(dependency: str, number: int, later: int) -> bool:
 def later_work_needs(
     sprints: list[Any], index: int, saved: dict[str, Any], deferring: list[str], due: list[str],
     *, already_deferred: list[str] = (), did_not_start: str = "", passed_unbuilt: set[str] = frozenset(),
+    routes_called_later: dict[str, list[str]] | None = None, smoke_failed: str = "",
 ) -> list[str]:
     """Why later sprints need the criteria `deferring` of sprint `index` (0-based); [] when nothing later does.
 
     `saved` is the last acceptance result (`suite.last_result`), `due` the criteria due now, `did_not_start` the
     reason the product did not start for the suite ("" when it started), `passed_unbuilt` the tests that passed before
     anything was built, which prove nothing of the sprint and are not counted as its passes (LF.1446).
+    `routes_called_later` maps a deferring criterion to the routes it owns that later work calls
+    (`routes_later_work_calls`), `smoke_failed` says where the foundation smoke last failed ("" when it held or was
+    not asked): either holds the deferral whatever the pass share (LF.2112).
     """
     later_sprints = list(sprints)[index + 1:]
     if not deferring or not later_sprints:
@@ -88,6 +99,12 @@ def later_work_needs(
     reasons: list[str] = []
     if did_not_start:
         reasons.append(f"the product does not start for the acceptance suite ({did_not_start.splitlines()[0][:200]})")
+    if smoke_failed:
+        reasons.append(f"the harness's foundation smoke fails: {smoke_failed[:300]}")
+    for criterion in deferring:
+        routes = list((routes_called_later or {}).get(criterion) or [])
+        if routes:
+            reasons.append(f"{criterion} fails and owns {', '.join(routes[:4])}, which later sprints' work calls")
 
     entries = {**(saved.get("criteria") or {}), **(saved.get("change_requests") or {})}
     steps = {step for test in _tests_of(entries, deferring) if test.get("outcome") == "failed"
@@ -121,22 +138,110 @@ def later_work_needs(
     return reasons
 
 
+#: A path literal in a test file, ended where a path cannot go on: `/api/login` is not `/api/login-history`.
+_PATH_ENDS = r"(?![\w/-])"
+
+
+def routes_later_work_calls(
+    lines: list[Any], sprints: list[Any], index: int, deferring: list[str], due: list[str],
+    later_test_files: dict[str, str] | None = None,
+) -> dict[str, list[str]]:
+    """Each deferring criterion of sprint `index` mapped to the routes it owns that later work calls. Pure.
+
+    `lines` are the locked contract's checks (`interface_contract.the_locked_contract`); `later_test_files` the text
+    of each locked test file whose tests name only later sprints' criteria. A route is called later when it is the
+    contract's sign-up or sign-in (the first POST reading so, as the probes sign in) and a later sprint has criteria of
+    its own - each of those signs in, whether or not its tests are written yet - or when a later test file names the
+    route's path as written. A path with a parameter, or `/` alone, is not looked for in the files: too many routes
+    share it.
+    """
+    from app.acceptance import interface_contract as ic
+
+    later_ids = [item for sprint in list(sprints)[index + 1:] for item in (getattr(sprint, "criteria", None) or [])
+                 if item not in deferring and item not in due]
+    http = [c for c in lines or [] if getattr(c, "kind", "") == "http"]
+    posts = [c for c in http if c.method == "POST"]
+    accounts = {path for path in (
+        next((c.path for c in posts if ic._SIGNS_IN.search(c.path)), ""),  # noqa: SLF001 - the probes' own reading
+        next((c.path for c in posts if ic._SIGNS_UP.search(c.path)), ""),  # noqa: SLF001
+    ) if path}
+    texts = list((later_test_files or {}).values())
+    found: dict[str, list[str]] = {}
+    for check in http:
+        if check.criterion not in deferring:
+            continue
+        route = f"{check.method} {check.path}"
+        named = (len(check.path.rstrip("/")) > 1 and not ic._A_TEMPLATE.search(check.path)  # noqa: SLF001
+                 and any(re.search(re.escape(check.path.rstrip("/")) + _PATH_ENDS, text) for text in texts))
+        if (later_ids and check.method == "POST" and check.path in accounts) or named:
+            routes = found.setdefault(check.criterion, [])
+            if route not in routes:
+                routes.append(route)
+    return found
+
+
+def _later_test_files(root: Any, later_ids: set[str], not_later: set[str]) -> dict[str, str]:
+    """The text of each locked test file whose tests name later criteria and none of `not_later`."""
+    from pathlib import Path
+
+    from app.acceptance import suite
+    from app.acceptance.junit import tags_in
+
+    named: dict[str, set[str]] = {}
+    for file, name in suite.declared_tests(root):
+        named.setdefault(file, set()).update(tags_in(name))
+    texts: dict[str, str] = {}
+    for file, ids in named.items():
+        if ids & later_ids and not ids & not_later:
+            try:
+                texts[file] = (Path(root) / file).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    return texts
+
+
+def _where_the_smoke_failed(root: Any) -> str:
+    """Where the foundation smoke failed at its last asking, in words; "" when it held, was unsettled or not asked."""
+    from app.acceptance import foundation_smoke
+
+    last = foundation_smoke.last(root)
+    if last.get("held") is not False:
+        return ""
+    step = str(last.get("step") or "")
+    request = f"{last.get('method') or ''} {last.get('path') or ''}".strip()
+    answered = f"answered {last['status']}" if last.get("status") else "got no answer"
+    return f"where {foundation_smoke.STEPS.get(step, step)}: `{request}` {answered}"
+
+
 def what_later_work_needs(state: Any, failing: list[dict[str, Any]]) -> list[str]:
     """`later_work_needs` for the stuck sprint on `state`, deferring its failing criteria; [] on any doubt."""
     try:
+        from app.acceptance import interface_contract as ic
         from app.acceptance import passed_unbuilt, suite
         from app.graph.acceptance_nodes import criteria_due
 
         root = state["repository"].root_path
         sprints = list(getattr(state.get("sprint_plan"), "sprints", None) or [])
+        index = int(state.get("current_sprint_index") or 0)
         deferring = [str(e.get("id")) for e in failing if str(e.get("id", "")).startswith("AC-")]
+        due = list(criteria_due(state) or [])
         saved = suite.last_result(root) or {}
         problem = str(saved.get("problem") or "")
+        later_ids = {item for sprint in sprints[index + 1:] for item in (getattr(sprint, "criteria", None) or [])}
+        try:
+            called = routes_later_work_calls(
+                ic.the_locked_contract(root), sprints, index, deferring, due,
+                _later_test_files(root, later_ids - set(due) - set(deferring), set(due) | set(deferring)))
+            smoke_failed = _where_the_smoke_failed(root)
+        except Exception:  # noqa: BLE001 - the other evidence still decides
+            logger.debug("Could not read which routes later work calls", exc_info=True)
+            called, smoke_failed = {}, ""
         return later_work_needs(
-            sprints, int(state.get("current_sprint_index") or 0), saved, deferring, list(criteria_due(state) or []),
+            sprints, index, saved, deferring, due,
             already_deferred=list(suite.deferred(root)),
             did_not_start=problem if problem.startswith(suite.PRODUCT_DID_NOT_START) else "",
             passed_unbuilt=passed_unbuilt.names(root),
+            routes_called_later=called, smoke_failed=smoke_failed,
         )
     except Exception:  # noqa: BLE001 - the escalation's own answer stands
         logger.debug("Could not tell whether later sprints need the deferred criteria", exc_info=True)
@@ -266,4 +371,5 @@ def _the_server_s_stated_errors(log: str) -> list[str]:
 
 
 __all__ = ["LEAST_SHARED", "MEASURED_HEADING", "NOT_BUILT_YET", "READING_NOT_MEASURED", "failure_step",
-           "later_work_needs", "replan_guidance", "the_last_measurement", "what_later_work_needs"]
+           "later_work_needs", "replan_guidance", "routes_later_work_calls", "the_last_measurement",
+           "what_later_work_needs"]

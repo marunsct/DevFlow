@@ -545,6 +545,8 @@ class WorkflowGraphState(TypedDict, total=False):
     suite_gate: dict[str, Any]
     specification_repair_count: int
     layout_repair_count: int
+    # Whether the rendered specification was sent back once for an empty section or leaked markup (LF.2114).
+    rendered_specification_sent_back: bool
     # Per-stage count of attempts that ended without a structured response.
     structured_retries: dict[str, int]
     # Per-stage note from the attempt that just died, read once by the

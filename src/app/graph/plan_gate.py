@@ -5,6 +5,10 @@ live). With it on, the scrum master's plan goes to `user_review_sprint_plan` ins
 lead. The owner answers with a go, or with a direction: the scrum master then plans again with the owner's words in
 its request. Nobody answering is an answer too: after the gate's time the run goes on by itself, and its decision
 record says so (`app.server.approval_timeouts`).
+
+Before the gate, whether or not it is on, the plan's first sprint is kept a walking skeleton (LF.2112): the planner is
+told what sprint 1 holds (`SKELETON_RULE`), and adopted advice it places there is moved to sprint 2
+(`with_the_skeleton_bare`).
 """
 
 from __future__ import annotations
@@ -60,6 +64,53 @@ def the_owners_direction(changes: list[str], previous_plan: str) -> str:
         "did not ask to change, and keep every acceptance criterion in exactly one sprint."
         f"{earlier}"
     )
+
+
+#: What the sprint planner is told of sprint 1 (LF.2112), beside the criteria it plans against.
+SKELETON_RULE = (
+    "In a plan of more than one sprint, sprint 1 is the thinnest whole path through every layer of the product, and "
+    "nothing more: the product starts; it serves its page when it has one; an account is made and signs in when it "
+    "has accounts; one record is made and read back; the store's first migration and the container file are written "
+    "when the specification names them. Sprint 1 builds none of the specialists' adopted advice: each advice id goes "
+    "in the `advice` of a later sprint. What later sprints build on is never left failing past sprint 1, so keep "
+    "sprint 1 small enough to make every one of its criteria pass.\n\n"
+)
+
+
+def with_the_skeleton_bare(plan: Any) -> tuple[Any, list[str]]:
+    """`plan` with the adopted advice its first sprint holds moved to the second, and a note of what moved.
+
+    Measured on a medium run: sprint 1 (sign-up and sign-in) carried 15 adopted specialist items - a rate limit, token
+    rotation, a key file - beside its six criteria, ran 307 active minutes against a budget of 234, and ended with
+    sign-up deferred; the rate limit it carried later made the suite unable to pass as a whole. The first sprint of a
+    plan of more than one sprint is the walking skeleton later sprints build on, so its advice is built in the next
+    sprint, which owes it from then on. A scope line naming a moved id and no criterion moves with it; one that names a
+    criterion too stays, without the id, since the criterion is sprint 1's. A plan of one sprint is unchanged.
+    """
+    import re
+
+    from app.agents.advice_review import ITEM_ID, placed_in
+    from app.acceptance.junit import tags_in
+
+    sprints = list(getattr(plan, "sprints", None) or [])
+    if len(sprints) < 2:
+        return plan, []
+    first, second = sprints[0], sprints[1]
+    moving = placed_in(first)
+    if not moving:
+        return plan, []
+    scope = [str(line) for line in getattr(first, "in_scope", None) or []]
+    moved_lines = [line for line in scope if ITEM_ID.search(line) and not tags_in(line)]
+    kept_lines = [" ".join(re.sub(r"[(\[]?\s*" + ITEM_ID.pattern + r"\s*[)\],;]?", " ", line).split())
+                  if ITEM_ID.search(line) else line for line in scope if line not in moved_lines]
+    sprints[0] = first.model_copy(update={"advice": [], "in_scope": kept_lines})
+    held = list(getattr(second, "advice", None) or [])
+    sprints[1] = second.model_copy(update={
+        "advice": held + [ident for ident in moving if ident not in held],
+        "in_scope": list(getattr(second, "in_scope", None) or []) + moved_lines})
+    return plan.model_copy(update={"sprints": sprints}), [
+        f"Sprint 1 is the walking skeleton later sprints build on: its adopted advice {', '.join(moving)} is built "
+        "in sprint 2."]
 
 
 def after_the_plan(update: dict[str, Any], gate_on: bool, answered_the_owner: bool) -> dict[str, Any]:

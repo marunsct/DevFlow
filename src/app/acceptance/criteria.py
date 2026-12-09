@@ -386,8 +386,9 @@ def render(criteria: list[Criterion], deferred: dict[str, str] | None = None) ->
     ]
     for criterion in criteria:
         line = f"- **{criterion.id}** {criterion.text}"
-        if criterion.covers:
-            line += " (" + CARRIES + ": " + "; ".join(f'"{feature}"' for feature in criterion.covers) + ")"
+        covers = getattr(criterion, "covers", ())
+        if covers:
+            line += " (" + CARRIES + ": " + "; ".join(f'"{feature}"' for feature in covers) + ")"
         if criterion.id in deferred:
             line += f" - *deferred: {deferred[criterion.id]}*"
         lines.append(line)
@@ -395,7 +396,7 @@ def render(criteria: list[Criterion], deferred: dict[str, str] | None = None) ->
 
 
 def as_records(criteria: list[Criterion]) -> list[dict[str, Any]]:
-    return [{"id": c.id, "text": c.text, "source": c.source, **({"covers": list(c.covers)} if c.covers else {})}
+    return [{"id": c.id, "text": c.text, "source": c.source, **({"covers": list(c.covers)} if getattr(c, "covers", ()) else {})}
             for c in criteria]
 
 

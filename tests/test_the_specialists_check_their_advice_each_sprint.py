@@ -188,6 +188,11 @@ class TestWhatTheyFindIsCarriedForward:
         from app.graph import acceptance_nodes
         from test_graph_routing import _milestone, _milestone_review, _security_review, _specialist
 
+        from app.graph import plan_gate
+
+        # The advice is carried by sprint 1 here on purpose: the skeleton rule (LF.2112) would move it to sprint 2,
+        # and this test is about what a sprint's close carries to the next sprint's lead.
+        monkeypatch.setattr(plan_gate, "with_the_skeleton_bare", lambda plan: (plan, []))
         Consulting._consulting(monkeypatch, agents, ["ui_ux"], reviewing=True)
         Consulting._script_the_stack(agents)
         monkeypatch.setattr(

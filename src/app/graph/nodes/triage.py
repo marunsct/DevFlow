@@ -676,6 +676,13 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
         ):
             logger.warning("test_round_%d: %s", test_round, unchanged_fix_round.SAID)
             return _replan_or_escalate(state, base_update, cycle, unchanged_fix_round.SAID)
+        # The product keeps changing and the count does not (`FLAT_MEASUREMENTS_END_THE_SPRINT`): no further fix
+        # round; the sprint's end decides, which stops a flat sprint rather than planning it again.
+        from app.graph import flat_sprint
+
+        if flat_sprint.flat(state["repository"].root_path):
+            logger.warning("test_round_%d: %s", test_round, flat_sprint.SAID)
+            return _replan_or_escalate(state, base_update, cycle, flat_sprint.SAID)
         # Far past the sprint's time budget, the round starts no fix round: the attempt ends (`sprint_time_budget`).
         from app.graph import sprint_time_budget
 

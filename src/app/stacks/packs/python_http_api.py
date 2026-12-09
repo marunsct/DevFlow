@@ -32,7 +32,9 @@ CONFTEST = '''"""Starts the service for the acceptance suite. The harness owns t
 
 The service runs as its own process, the way a user's client meets it, with
 `PORT` and `DATA_DIR` set: a service that stores anything keeps it under
-`DATA_DIR`, which starts empty for every run of this suite.
+`DATA_DIR`. Every test file gets a service of its own with an empty `DATA_DIR`,
+so records, counts and limits one file leaves never reach another; the tests of
+one file share theirs, and `service.restart()` keeps it.
 """
 
 import os
@@ -113,15 +115,19 @@ class Service:
 
 
 @pytest.fixture(scope="session")
-def service(tmp_path_factory):
+def _service_log():
     LOG.unlink(missing_ok=True)
+
+
+@pytest.fixture(scope="module")
+def service(tmp_path_factory, _service_log):
     running = Service(tmp_path_factory.mktemp("service-data"))
     running.start()
     yield running
     running.stop()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def base_url(service) -> str:
     return service.url
 '''
@@ -160,9 +166,11 @@ functions. The suite's `conftest.py` starts the real service as its own process:
 take the `base_url` fixture and call it with `httpx` (`httpx.post(f"{base_url}/items",
 json={...})`), checking status codes and JSON bodies exactly as a client would.
 To prove data survives a restart, take the `service` fixture and call
-`service.restart()` between the write and the read. The service keeps its data
-for the whole session, so a test must not assume it starts empty: create what it
-reads, and look for its own records rather than counting all of them. A record's
+`service.restart()` between the write and the read. Each test file starts its own
+service on an empty store, and the tests of one file share it, so a test must not
+assume it starts empty: create what it reads, and look for its own records rather
+than counting all of them. A fixture of a test file that takes `base_url` or
+`service` is scoped to the file or to one test, never to the session. A record's
 id is the one the service's answer gives it, never one the test counts for itself.
 """ + _python.NAMING + _python.SHARED_HELPERS
 

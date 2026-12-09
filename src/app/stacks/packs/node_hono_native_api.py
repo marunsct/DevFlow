@@ -179,6 +179,8 @@ PACK = service_pack(
     unit_dir="test",
     unit_pattern="*.test.ts",
     start="exec node src/main.ts",
+    # Starts at once and runs twice side by side: each suite file meets a copy of its own (`js.SUITE_SERVER`).
+    fresh_store_per_file=True,
     server_timeout_ms=60_000,
     smoke_unit=("test/scaffold-smoke.test.ts", SMOKE_UNIT),
     guide=f"{GUIDE}\n{FACTORY_GUIDE}",

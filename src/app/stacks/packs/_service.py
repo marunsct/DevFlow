@@ -266,6 +266,7 @@ def service_pack(
     golden_example: Mapping[str, str] | None = None,
     release_families: tuple[ReleaseFamily, ...] = (),
     older_line_names: tuple[tuple[str, str], ...] = (),
+    fresh_store_per_file: bool = False,
 ) -> StackPack:
     """A pack for an HTTP service in its own language, accepted through Playwright's `request` fixture."""
     # The brief names the service by its `start.sh`, and the suite runs that script when the project has one
@@ -273,6 +274,9 @@ def service_pack(
     # application and never listening: the web server timed out and no test ran. The pack writes it, from its own
     # start command, and keeps it - as the Python packs do.
     script = {"start.sh": START_SCRIPT % start} if "\n" not in start.strip() else {}
+    # Each suite file meets a copy of the service of its own (`js.SUITE_SERVER`), where a copy starts quickly and two
+    # can run at once: not where the start builds the service first, which a second copy would do beside the first.
+    per_file = {js.SUITE_SERVER_PATH: js.SUITE_SERVER} if fresh_store_per_file else {}
     return StackPack(
         name=name,
         title=title,
@@ -287,7 +291,9 @@ def service_pack(
             **files,
             **script,
             "acceptance/service.cjs": SERVICE_HELPER,
-            "playwright.config.js": js.playwright_config(js.the_brief_s_start_or(start), "/health", server_timeout_ms=server_timeout_ms),
+            "playwright.config.js": js.playwright_config(js.the_brief_s_start_or(start), "/health", server_timeout_ms=server_timeout_ms,
+                                                         fresh_store_per_file=fresh_store_per_file),
+            **per_file,
             ".gitignore": GITIGNORE + gitignore,
         },
         install=(*install, *js.INSTALL),
@@ -305,7 +311,7 @@ def service_pack(
         # one Ruby run: the drafting pass rewrote it with a second Playwright (`playwright` 1.40 beside
         # `@playwright/test` 1.64), the runner collected no test ("did not expect test() to be called here") and the
         # suite went back to its writer.
-        kept_files=("playwright.config.js", "acceptance/service.cjs", *script,
+        kept_files=("playwright.config.js", "acceptance/service.cjs", *script, *per_file,
                     *(() if "package.json" in files else ("package.json",)), *kept_files),
         kept_scripts={"test:acceptance": "playwright test", **(kept_scripts or {})},
         entrypoint=entrypoint,
@@ -317,7 +323,8 @@ def service_pack(
         smoke_files={smoke_unit[0]: smoke_unit[1], "acceptance/scaffold-smoke.spec.js": SMOKE_ACCEPTANCE},
         guide=f"{guide}\n{DATA_GUIDE}",
         data_store=DATA_GUIDE,
-        acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{RESTART_GUIDE}",
+        acceptance_guide=(f"{ACCEPTANCE_GUIDE}\n{js.FRESH_STORE_PER_FILE_GUIDE}\n{RESTART_GUIDE}" if fresh_store_per_file
+                          else f"{ACCEPTANCE_GUIDE}\n{RESTART_GUIDE}"),
         data_dir_env="DATA_DIR",
         stack=stack,
         evidence_dir="test-results/evidence",

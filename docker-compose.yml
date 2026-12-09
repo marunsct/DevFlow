@@ -108,6 +108,9 @@ x-app-env: &app-env
   # Review 2026-12-09 item 7: a red brief cut at intake into two or three small parts, each built on the last (off
   # until measured).
   MEDIUM_BRIEF_AS_CHAINED_PARTS: ${MEDIUM_BRIEF_AS_CHAINED_PARTS:-off}
+  # Review 2026-12-09 item 9: a fix loop whose measurements stopped moving over many product states ends (off until
+  # measured).
+  FLAT_MEASUREMENTS_END_THE_SPRINT: ${FLAT_MEASUREMENTS_END_THE_SPRINT:-off}
   # LF.1524: fast delivery holds the build on a design finding only when it says the product cannot work.
   FAST_DESIGN_GATE_ON_PRODUCT_BREAKING: ${FAST_DESIGN_GATE_ON_PRODUCT_BREAKING:-on}
   # LF.2107: a review finding of a gating severity still open holds the release once (off until measured).

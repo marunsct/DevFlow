@@ -378,6 +378,8 @@ PACK = service_pack(
     unit_pattern="*Test.php",
     entrypoint="src/Service.php",
     start='exec php -S "${HOST:-127.0.0.1}:$PORT" -t public public/index.php',
+    # Starts at once and runs twice side by side: each suite file meets a copy of its own (`js.SUITE_SERVER`).
+    fresh_store_per_file=True,
     server_timeout_ms=60_000,
     smoke_unit=("tests/ScaffoldSmokeTest.php", SMOKE_UNIT),
     guide=GUIDE,

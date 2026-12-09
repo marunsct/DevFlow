@@ -121,8 +121,9 @@ PACK = StackPack(
             '"@playwright/test": "%s",\n    "axe-core": "%s"' % (js.PLAYWRIGHT, js.AXE_CORE),
         ),
         "playwright.config.js": js.playwright_config(
-            "node src/index.js", "/api/health", screenshot="on", checks_the_page=True
+            "node src/index.js", "/api/health", screenshot="on", checks_the_page=True, fresh_store_per_file=True,
         ),
+        js.SUITE_SERVER_PATH: js.SUITE_SERVER,
         "playwright.setup.mjs": js.page_check("/"),
         "src/app.js": APP,
         "src/index.js": api.INDEX,
@@ -146,14 +147,14 @@ PACK = StackPack(
     unit_pattern="*.test.js",
     # And the request helper unit tests call the service through (LF.1693): the guide gave no way to reach the
     # service at all, and 5 of 11 runs' unit tests failed on plumbing of their own.
-    kept_files=("playwright.config.js", "playwright.setup.mjs", api.HTTP_HELPER_PATH),
+    kept_files=("playwright.config.js", "playwright.setup.mjs", api.HTTP_HELPER_PATH, js.SUITE_SERVER_PATH),
     kept_scripts=api.PACK.kept_scripts,
     smoke_files={
         "tests/scaffold-smoke.test.js": SMOKE_UNIT,
         "acceptance/scaffold-smoke.spec.js": SMOKE_ACCEPTANCE,
     },
     guide=GUIDE,
-    acceptance_guide=ACCEPTANCE_GUIDE,
+    acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{js.FRESH_STORE_PER_FILE_GUIDE}",
     known_errors=api.EXPRESS_KNOWN_ERRORS,
     stack={
         "language": "JavaScript",

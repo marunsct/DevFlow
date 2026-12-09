@@ -237,7 +237,9 @@ PACK = StackPack(
     frameworks=("express", "node", "node.js", "http"),
     files={
         "package.json": PACKAGE_JSON,
-        "playwright.config.js": js.playwright_config(js.the_brief_s_start_or("node src/index.js"), "/health"),
+        "playwright.config.js": js.playwright_config(js.the_brief_s_start_or("node src/index.js"), "/health",
+                                                  fresh_store_per_file=True),
+        js.SUITE_SERVER_PATH: js.SUITE_SERVER,
         "src/app.js": APP,
         "src/index.js": INDEX,
         "start.sh": START,
@@ -258,14 +260,14 @@ PACK = StackPack(
     unit_pattern="*.test.js",
     # The start script is the harness's (the suite runs it when the project has one) and so is the restart helper QA tests
     # persistence with (see `_service`), and the request helper unit tests call the service through (LF.1693).
-    kept_files=("playwright.config.js", "start.sh", "acceptance/service.cjs", HTTP_HELPER_PATH),
+    kept_files=("playwright.config.js", "start.sh", "acceptance/service.cjs", HTTP_HELPER_PATH, js.SUITE_SERVER_PATH),
     kept_scripts={"start": SERVE_COMMAND, "test": js.UNIT_SCRIPT, "test:acceptance": "playwright test"},
     smoke_files={
         "tests/scaffold-smoke.test.js": SMOKE_UNIT,
         "acceptance/scaffold-smoke.spec.js": SMOKE_ACCEPTANCE,
     },
     guide=f"{GUIDE}\n{FACTORY_GUIDE}",
-    acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{RESTART_GUIDE}",
+    acceptance_guide=f"{ACCEPTANCE_GUIDE}\n{js.FRESH_STORE_PER_FILE_GUIDE}\n{RESTART_GUIDE}",
     data_dir_env="DATA_DIR",
     known_errors=EXPRESS_KNOWN_ERRORS,
     stack={

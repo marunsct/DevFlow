@@ -631,6 +631,265 @@ def the_brief_s_start_or(command: str) -> str:
     """
     return f"if [ -f start.sh ]; then exec sh start.sh; else {command}; fi"
 
+#: Where the suite's server lives in a pack that gives each suite file a store of its own (`playwright_config`).
+SUITE_SERVER_PATH = "scripts/suite-server.mjs"
+#: The request header that names the suite file a request comes from.
+SUITE_FILE_HEADER = "x-suite-file"
+
+#: The kept suite server (review 2026-12-09 item 8). Measured on one medium run: every acceptance file ran against one
+#: server and one store, so what one file left - its records, its sign-ins counted against a limit - changed what the
+#: next file saw; the files that sorted later failed whole while the product was unchanged. Playwright has no start per
+#: file, so each file is a project of its own that names its file on every request (`PER_FILE_PROJECTS`), and this
+#: server, which Playwright starts in the product's place, passes each connection's bytes to the copy of the product
+#: for that file. A copy for the next file is started while the current one serves, so no file waits for a start; a
+#: product whose second copy cannot start (or stops by itself) shares one copy for the rest of the run, and says so.
+SUITE_SERVER = r"""// Kept by the harness: the acceptance suite's server. Playwright starts it for every run of the suite; never start
+// it yourself. It starts the product with the suite's own command and gives each suite file a copy of the product of
+// its own, on an empty data folder: the configuration names the file on every request its tests make (the
+// `x-suite-file` header), and the first request naming a new file goes to a fresh copy, started beforehand. A request
+// naming no file goes to the copy in use. The bytes of every request and answer pass through untouched.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+
+const COMMAND = process.env.SUITE_SERVER_COMMAND;
+const readyPath = process.env.SUITE_SERVER_READY || '/';
+const PORT = Number(process.env.PORT);
+const dataRoot = process.env.DATA_DIR || 'data';
+const WAIT_MS = Number(process.env.SUITE_SERVER_WAIT_MS || 60000);
+const NAMED = /^x-suite-file:[ \t]*(.*?)[ \t]*$/im;
+
+if (!COMMAND || !PORT) {
+  console.error('suite-server: SUITE_SERVER_COMMAND and PORT are both needed');
+  process.exit(2);
+}
+
+let made = 0;
+let current = null;
+let standby = Promise.resolve(null);
+let perFile = true;
+let claimed = null;
+const seen = new Set();
+const copies = new Set();
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function answers(port) {
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}${readyPath}`, { signal: AbortSignal.timeout(2000) });
+    await answer.arrayBuffer().catch(() => {});
+    return answer.status >= 200 && answer.status < 404;
+  } catch {
+    return false;
+  }
+}
+
+// Every process under `pid`, by each process's parent in /proc (Linux); elsewhere none, and only the copy itself is
+// stopped.
+function descendants(pid) {
+  const children = new Map();
+  let entries = [];
+  try {
+    entries = fs.readdirSync('/proc');
+  } catch {
+    return [];
+  }
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue;
+    try {
+      const stat = fs.readFileSync(`/proc/${entry}/stat`, 'utf8');
+      const parent = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
+      children.set(parent, [...(children.get(parent) || []), Number(entry)]);
+    } catch {
+      // gone already
+    }
+  }
+  const found = [];
+  const walk = (parent) => {
+    for (const child of children.get(parent) || []) {
+      found.push(child);
+      walk(child);
+    }
+  };
+  walk(pid);
+  return found;
+}
+
+function stop(copy) {
+  if (!copy || copy.exited) return;
+  copy.stopping = true;
+  const pids = [...descendants(copy.child.pid), copy.child.pid];
+  for (const pid of pids) {
+    try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ }
+  }
+  setTimeout(() => {
+    for (const pid of pids) {
+      try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    }
+  }, 5000).unref();
+}
+
+function oneCopyFromHere(why) {
+  if (!perFile) return;
+  perFile = false;
+  console.error(`suite-server: every suite file shares one copy of the product from here: ${why}`);
+  standby.then(stop);
+}
+
+async function start() {
+  const number = made++;
+  const port = await freePort();
+  const dataDir = number === 0 ? dataRoot : `${dataRoot}-file-${number}`;
+  const child = spawn('sh', ['-c', COMMAND], {
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ...(number ? { SUITE_PAGE_BUILT: '1' } : {}) },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  const copy = { number, port, child, dataDir, exited: false, stopping: false };
+  copies.add(copy);
+  child.once('exit', (code, signal) => {
+    copy.exited = true;
+    copies.delete(copy);
+    if (copy.stopping) return;
+    if (copy === current) {
+      // The copy in use stopped by itself: the suite's server ends with it, as the product alone did.
+      for (const other of copies) stop(other);
+      process.exit(code ?? 1);
+    }
+    oneCopyFromHere(`a fresh copy stopped by itself (code ${code}, signal ${signal})`);
+  });
+  const limit = number === 0 ? Infinity : WAIT_MS;
+  copy.ready = (async () => {
+    const deadline = Date.now() + limit;
+    while (!copy.exited && Date.now() < deadline) {
+      if (await answers(port)) return true;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    return false;
+  })();
+  return copy;
+}
+
+async function choose(file) {
+  await current.ready;
+  if (!file || !perFile || file === claimed || seen.has(file)) return current;
+  seen.add(file);
+  if (claimed === null) {
+    // The first file takes the copy the suite started with.
+    claimed = file;
+    return current;
+  }
+  const next = await standby;
+  if (!next || !(await next.ready)) {
+    stop(next);
+    oneCopyFromHere('a fresh copy of the product did not answer');
+    return current;
+  }
+  const done = current;
+  current = next;
+  claimed = file;
+  stop(done);
+  standby = start();
+  return current;
+}
+
+let queue = Promise.resolve();
+function route(file) {
+  const chosen = queue.then(() => choose(file));
+  queue = chosen.catch(() => {});
+  return chosen;
+}
+
+const server = net.createServer((client) => {
+  let buffered = Buffer.alloc(0);
+  client.on('error', () => {});
+  const onData = (chunk) => {
+    buffered = Buffer.concat([buffered, chunk]);
+    const end = buffered.indexOf('\r\n\r\n');
+    if (end < 0 && buffered.length < 65536) return;
+    client.pause();
+    client.off('data', onData);
+    const named = NAMED.exec(buffered.subarray(0, end < 0 ? buffered.length : end).toString('latin1'));
+    route(named ? named[1] : '').then((copy) => {
+      const upstream = net.connect(copy.port, '127.0.0.1');
+      upstream.on('error', () => client.destroy());
+      upstream.on('close', () => client.destroy());
+      client.on('close', () => upstream.destroy());
+      upstream.on('connect', () => {
+        upstream.write(buffered);
+        client.pipe(upstream);
+        upstream.pipe(client);
+        client.resume();
+      });
+    }, () => client.destroy());
+  };
+  client.on('data', onData);
+});
+
+function stopEverything() {
+  for (const copy of copies) stop(copy);
+}
+process.once('exit', () => {
+  for (const copy of copies) {
+    try { process.kill(copy.child.pid, 'SIGKILL'); } catch { /* already gone */ }
+  }
+});
+for (const signalName of ['SIGINT', 'SIGTERM']) {
+  process.once(signalName, () => { stopEverything(); process.exit(0); });
+}
+
+current = await start();
+standby = current.ready.then((ok) => (ok ? start() : null));
+server.listen(PORT, '127.0.0.1');
+"""
+
+#: The configuration's part that makes each suite file a project of its own, naming its file on every request (with
+#: `SUITE_SERVER`). A project's name is left empty, so no report or listing changes: Playwright gives each its own id.
+PER_FILE_PROJECTS = r"""
+// Each suite file is a project of its own that names its file on every request its tests make, so the suite's server
+// (scripts/suite-server.mjs) gives each file a copy of the product with an empty data folder of its own.
+function suiteFiles(folder, prefix = '') {
+  let found = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(folder, { withFileTypes: true });
+  } catch {
+    return found;
+  }
+  for (const entry of entries) {
+    if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+    if (entry.isDirectory()) found = found.concat(suiteFiles(path.join(folder, entry.name), `${prefix}${entry.name}/`));
+    else if (entry.name.endsWith('.spec.js')) found.push(`${prefix}${entry.name}`);
+  }
+  return found.sort();
+}
+const literally = (part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const exactly = (file) => new RegExp('(^|[\\\\/])acceptance[\\\\/]' + file.split('/').map(literally).join('[\\\\/]') + '$');
+const perFile = suiteFiles('acceptance').map((file) => ({
+  testMatch: exactly(file),
+  use: { extraHTTPHeaders: { 'x-suite-file': file } },
+}));
+"""
+
+#: What the suite's writer is told where each suite file gets a copy of the product of its own.
+FRESH_STORE_PER_FILE_GUIDE = (
+    "Each suite file meets a copy of the product of its own, started with an empty `DATA_DIR`: what one file creates, "
+    "counts or uses up never reaches another file. The tests of one file share that copy and run one after another, "
+    "so a test still creates what it reads and looks for its own records. A request reaches the file's own copy "
+    "through the `request` and `page` fixtures, or a context made with `playwright.request.newContext()` or "
+    "`browser.newContext()`; a plain `fetch` does not. Add a header to one request (`headers: { ... }`), never with "
+    "`test.use({ extraHTTPHeaders })`, which replaces the one that names the file."
+)
+
+
 def playwright_config(
     server_command: str,
     ready_path: str = "/",
@@ -638,6 +897,7 @@ def playwright_config(
     *,
     checks_the_page: bool = False,
     server_timeout_ms: int = 30_000,
+    fresh_store_per_file: bool = False,
 ) -> str:
     """A Playwright configuration that starts the product with `server_command`.
 
@@ -654,8 +914,14 @@ def playwright_config(
     shell chain: one run's stages copied `rm -rf ... && node ...` out of this
     file and tried to run it themselves, fourteen times. A product with a page keeps a
     screenshot of every test (`screenshot="on"`) as evidence for its reviews.
+
+    `fresh_store_per_file` (a pack whose product starts quickly and can run twice at once): the kept suite server
+    (`SUITE_SERVER`) starts in the product's place, and each suite file meets a copy of the product of its own on an
+    empty data folder. Off, the configuration is as it was.
     """
-    return """import { defineConfig } from '@playwright/test';
+    # A shell's own `${HOST:-127.0.0.1}` is literal text in this template string; `${port}` stays JavaScript's.
+    command = re.sub(r"\$\{(?=[A-Z_][A-Z0-9_]*[:}-])", r"\\${", server_command)
+    config = """import { defineConfig } from '@playwright/test';
 
 // The harness runs this suite; keep it as it is. Acceptance tests reach the
 // product through the server below - never from disk, and never on another port.
@@ -701,12 +967,25 @@ export default defineConfig({
   },
 });
 """ % {
-        # A shell's own `${HOST:-127.0.0.1}` is literal text in this template string; `${port}` stays JavaScript's.
-        "command": re.sub(r"\$\{(?=[A-Z_][A-Z0-9_]*[:}-])", r"\\${", server_command),
+        "command": command,
         "ready": ready_path, "screenshot": screenshot,
         "server_timeout": f"{server_timeout_ms:_}",
         "global_setup": "\n  globalSetup: './playwright.setup.mjs'," if checks_the_page else "",
     }
+    if not fresh_store_per_file:
+        return config
+    for old, new in (
+        ("\n  use: {", "\n  ...(perFile.length ? { projects: perFile } : {}),\n  use: {"),
+        ("from '@playwright/test';\n", "from '@playwright/test';\nimport fs from 'node:fs';\nimport path from 'node:path';\n"),
+        ("\nexport default defineConfig({", PER_FILE_PROJECTS + "\nexport default defineConfig({"),
+        (f"command: `{command}`,", f"command: 'node {SUITE_SERVER_PATH}',"),
+        ("    // A fresh, empty data directory for every run of the suite.\n    env: { PORT: String(port), ",
+         "    // A fresh, empty data directory for every run of the suite; each suite file gets one of its own beside it.\n"
+         f"    env: {{ SUITE_SERVER_COMMAND: `{command}`, SUITE_SERVER_READY: '{ready_path}', PORT: String(port), "),
+    ):
+        assert config.count(old) == 1, old
+        config = config.replace(old, new)
+    return config
 
 
 UNIT_GUIDE = """Unit tests go in `tests/`, one file per module, named `<module>.test.js`, using

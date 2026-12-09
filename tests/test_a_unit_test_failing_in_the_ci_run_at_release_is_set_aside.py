@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import uuid
 from pathlib import Path
 
 import pytest
@@ -289,6 +290,52 @@ def test_a_test_counted_beside_a_green_suite_by_its_sandbox_path_moves_its_file_
     assert quarantine.set_aside(tmp_path)[key]["file"] == _MAIN_TEST
     assert (tmp_path / quarantine.FOLDER / _MAIN_TEST).is_file()
     assert not (tmp_path / _MAIN_TEST).exists()
+
+
+def _a_workspace_named_after_its_run(tmp_path: Path) -> Path:
+    """A workspace folder whose name carries a per-run value, as each run's own workspace does."""
+    root = tmp_path / f"workspace-run-{uuid.uuid4()}"
+    root.mkdir()
+    return root
+
+
+def test_a_failing_test_its_report_names_by_the_workspace_s_own_path_is_marked_skipped_and_the_ci_run_passes(
+        tmp_path, quarantine_on):
+    """Measured on a service run: the unit report named each file by the workspace's absolute path, whose per-run
+    part the recorded key had replaced; no rule found the file, and the CI file shipped with its unit step red."""
+    root = _a_workspace_named_after_its_run(tmp_path)
+    _a_node_web_project(root)
+    node = _NodeTest(root, f"{root}/{_MAIN_TEST}")
+
+    gaps = _the_ci_run_s(stranger_replay.what_a_stranger_finds(root, runner=node))
+
+    assert gaps == []
+    assert node.ran == 2
+    assert (root / _MAIN_TEST).read_text() == _JS_BEFORE.replace(f"it('{_FAILING}'", f"it.skip('{_FAILING}'")
+    notes = quarantine.release_note(root)
+    assert len(notes) == 1 and _FAILING in notes[0] and _MAIN_TEST in notes[0]
+    assert not completion_verdict.is_blocking(notes[0])
+
+
+def test_a_test_counted_by_the_workspace_s_own_path_moves_its_file_once_set_aside(tmp_path, quarantine_on):
+    root = _a_workspace_named_after_its_run(tmp_path)
+    _a_node_web_project(root)
+    key = f"{ci.stable(f'{root}/{_MAIN_TEST}')}{W}{_FAILING}"
+
+    assert _set_aside_in_two_product_states(root, {key: "failed"}, "bookmarks") == []
+    assert quarantine.set_aside(root)[key]["file"] == _MAIN_TEST
+    assert (root / quarantine.FOLDER / _MAIN_TEST).is_file()
+
+
+def test_a_path_of_another_workspace_named_after_its_run_names_no_file(tmp_path, quarantine_on):
+    root = _a_workspace_named_after_its_run(tmp_path)
+    _a_node_web_project(root)
+    node = _NodeTest(root, f"{tmp_path}/other-run-{uuid.uuid4()}/{_MAIN_TEST}")
+
+    gaps = _the_ci_run_s(stranger_replay.what_a_stranger_finds(root, runner=node))
+
+    assert len(gaps) == 1 and completion_verdict.is_blocking(gaps[0])
+    assert (root / _MAIN_TEST).read_text() == _JS_BEFORE
 
 
 # --- a page with a service: Vitest names the file as the suite and the class -------------------------------------

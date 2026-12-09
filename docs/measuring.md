@@ -118,6 +118,9 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `CROSS_CUTTING_CRITERIA_BY_SPRINT` | Acceptance criteria | off | 0 | 0 | 0 | not measured: multi-sprint runs only; deferrals for work not yet built should be 0 (LF.2116) |
 | `AWKWARD_DATA_IN_THE_SUITE` | Acceptance criteria | off | 0 | 0 | 0 | not measured: 2 on, 2 off on computing/parsing families (csvsum, wordstats, textkit): quality/edge score, disputes, rounds (LF.2117) |
 | `MEDIUM_BRIEF_AS_CHAINED_PARTS` | Run scope | off | 0 | 0 | 0 | not measured: first a hand cut of the medium brief (part A small run, part B seeded on A), then red briefs with the switch on; LF.2119 start of the next part is not wired |
+| `SPECIFICATION_SIZED_TO_THE_BRIEF` | Specification and test size | off | 0 | 0 | 0 | not measured: 2 on, 2 off on textkit, csvsum, tasks-api: spec words (expect a third to a half fewer), review rounds, minutes to lock; hidden and quality must hold (LF.2122) |
+| `UNIT_TESTS_BESIDE_THE_SUITE` | Specification and test size | off | 0 | 0 | 0 | not measured: 2 on, 2 off on tasks-api, textkit: unit-test lines against code lines, rewrite rounds; hidden score and fix rounds per defect must hold (LF.2123) |
+| `DELETION_PASS_AT_RELEASE` | Release clean-up | off | 0 | 0 | 0 | not measured: files shipped holding no code that nothing names (the note counts them in both arms); handoff and hidden must hold; watch for a put-back note (LF.2124) |
 | `CONTESTED_TESTS_CONFIRMED` | Suite disputes | off | 2 | 0 | 53 | measured: hidden 1.00 on / 0.96 off; minutes 123.35 / 89.90 |
 | `UNIT_TEST_QUARANTINE` | Unit test signal | on | 91 | no signal | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |

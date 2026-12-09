@@ -17,6 +17,7 @@ the review is now told such a step is an addition. The locked suite is checked f
 
 from __future__ import annotations
 
+from app.agents.normal_form import THE_FORM_THE_BRIEF_S_RULE_NAMES
 from app.switches import BUILT, declare_switch, is_on
 
 #: `BRIEF_OVER_SPEC_ADDITIONS` set to on or off overrides this; off until measured.
@@ -65,6 +66,17 @@ FREE_MOVES_REVIEW_RULE = (
     "one choice per value that says the value it sets, from every value.\n"
 )
 
+# LF.2147. Measured on one run: the brief said values are compared in lower case; the specification showed them
+# lower-cased, the review rated that a major finding because the brief "fixes the comparison, not the printing", and a
+# ruling then had each value shown in its first spelling - a requirement the brief never states - losing the hidden tests
+# of that output (`app.agents.normal_form`).
+THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE = (
+    THE_FORM_THE_BRIEF_S_RULE_NAMES
+    + "A specification that shows values in that form follows the brief's own words: it is no addition, and never a "
+    "major finding because another reading is possible. One that shows them as they were read adds a rule the brief "
+    "never states.\n"
+)
+
 DEFINED_VALUE_QA_RULE = (
     "- Where the brief defines how a value is counted, computed or formatted, a test's expected value is worked out "
     "from the brief's words for that test's own input, never copied from an example or a formula of the "
@@ -106,6 +118,7 @@ def review_section(brief: str) -> str:
         "brief's control alone must do what the brief says.\n"
         + FREE_MOVES_REVIEW_RULE
         + DEFINED_VALUE_REVIEW_RULE
+        + THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE
         + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
         + harness_rule_review_rule()
@@ -132,7 +145,7 @@ def qa_rule() -> str:
     return QA_RULE + DEFINED_VALUE_QA_RULE if enabled() else ""
 
 
-__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "harness_rule_review_rule", "ON_BY_DEFAULT", "QA_RULE", "enabled",
+__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE", "harness_rule_review_rule", "ON_BY_DEFAULT", "QA_RULE", "enabled",
            "explanation", "qa_rule", "review_section"]
 
 

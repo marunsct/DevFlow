@@ -163,6 +163,41 @@ def _held_to_the_harness_s_rule(state: Any, update: dict[str, Any], ruling: Ruli
             "why": why, "from_the_harness": True}
 
 
+def _the_form_the_brief_names() -> str:
+    from app.agents.normal_form import THE_FORM_THE_BRIEF_S_RULE_NAMES
+
+    return THE_FORM_THE_BRIEF_S_RULE_NAMES
+
+
+#: Told to the call (LF.2147): such a rule decides it, so "the one that allows more" is not reached.
+_THE_FORM_THE_BRIEF_NAMES_DECIDES = (
+    _the_form_the_brief_names()
+    + "So a statement showing values in the form the brief's rule names stands over one showing them as they were "
+    "read; that is the brief deciding, not a choice left open.\n"
+)
+
+#: The question of the decision the harness records instead of a ruling keeping values in a form the brief never names.
+A_FORM_THE_BRIEF_NEVER_NAMES_QUESTION = (
+    "A ruling would show values as they were read where the brief's rule names their form: which statement stands?")
+
+
+def _held_to_the_form_the_brief_names(state: Any, update: dict[str, Any], ruling: Ruling, stands: str,
+                                      gives_way: str, form: str) -> dict[str, Any]:
+    """The decision recorded instead of a ruling that keeps values as read over the form the brief's rule names
+    (LF.2147): the statement in that form stands, recorded as the harness's ruling. What is kept in the rulings file."""
+    from app.decisions import record_decision
+
+    why = (f"The brief's rule puts values in one form ({form}) and nowhere says a value is shown as it was read: the "
+           "brief's words decide it, so values are shown in the form its rule names, and keeping the form they were "
+           "read in is a requirement the brief never states.")
+    record = record_decision(
+        state, update, point="technical_specification", question=A_FORM_THE_BRIEF_NEVER_NAMES_QUESTION,
+        options=[gives_way, stands], decision=gives_way, rationale=why, decided_by="auto",
+    )
+    return {"decision": record["id"], "finding": ruling.finding, "stands": gives_way, "gives_way": stands,
+            "why": why, "from_the_harness": True}
+
+
 def the_request(findings: list[str], specification: str, brief: str, setup: Sequence[str] = ()) -> str:
     """What the one call is asked."""
     numbered = "\n".join(f"{n}. {finding[:_MOST_FINDING_CHARS]}" for n, finding in _askable(findings).items())
@@ -185,6 +220,8 @@ def the_request(findings: list[str], specification: str, brief: str, setup: Sequ
         "findings, each a short single statement, and say "
         "which stands: the one the brief's own words support, and where the brief does not decide it, the one that "
         "allows more.\n"
+        # LF.2147: measured on one run, a ruling had values shown as first read over the brief's "compared in lower case".
+        + _THE_FORM_THE_BRIEF_NAMES_DECIDES +
         # Measured: the one open major finding at an escalation was a statement departing from the brief's stated
         # output, it was not a contradiction inside the specification, so nothing settled it, and the hidden test of
         # that output was lost.
@@ -414,6 +451,7 @@ def settle(state: Any, update: dict[str, Any], model: Any, findings: list[str]) 
     if not enabled() or model is None or not findings:
         return []
     try:
+        from app.agents.normal_form import a_form_the_brief_never_names
         from app.decisions import record_decision
 
         if not _askable(findings):
@@ -450,6 +488,11 @@ def settle(state: Any, update: dict[str, Any], model: Any, findings: list[str]) 
             if cannot:
                 rejected.append(f"finding {ruling.finding}: {cannot} - stands: {stands[:200]!r}; gives way: {gives_way[:200]!r}")
                 _could_not_apply(cannot, gives_way)
+                continue
+            # A ruling keeping values as read over the form the brief's own rule names: the brief decides (LF.2147).
+            form = a_form_the_brief_never_names(stands, gives_way, brief)
+            if form and not why_it_cannot_apply(gives_way, stands, criteria):
+                kept.append(_held_to_the_form_the_brief_names(state, update, ruling, stands, gives_way, form))
                 continue
             record = record_decision(
                 state, update, point="technical_specification",
@@ -617,7 +660,7 @@ def with_the_rulings(request: dict[str, Any], root: str | Path | None) -> dict[s
 
 
 __all__ = [
-    "HARNESS_RULE_QUESTION", "MOST_RULINGS", "against_the_harness_s_rule", "ON_BY_DEFAULT", "RULINGS_FILE", "Ruling", "Rulings", "enabled", "explanation", "forget", "settle",
+    "A_FORM_THE_BRIEF_NEVER_NAMES_QUESTION", "HARNESS_RULE_QUESTION", "MOST_RULINGS", "against_the_harness_s_rule", "ON_BY_DEFAULT", "RULINGS_FILE", "Ruling", "Rulings", "enabled", "explanation", "forget", "settle",
     "the_request", "the_rulings_section", "verified", "with_the_rulings",
 ]
 

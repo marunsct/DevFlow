@@ -227,6 +227,6 @@ Sources: `reports/reviews/2026-12-09-fable-product-and-route-review.md` (S1-S12)
 | M2, M4, M6 | skeleton sprint that may not defer; brief-only advice; spec rewritten at approval | LF.2112-2114 | wave 1 merged 12-09, deploy held |
 | S8, M5, S9 | fewer overlapping criteria; cross-cutting criteria by sprint; awkward data (switches) | LF.2115-2117 | wave 1 merged 12-09, deploy held |
 | M7 | medium brief as chained small products (switch `MEDIUM_BRIEF_AS_CHAINED_PARTS`) | LF.2118-2120 | wave 1 merged 12-09, deploy held |
-| S10, S11, S12 | spec sized to the brief; unit tests only where the suite cannot reach; deletion pass | LF.2122-2124, builder running (12-09 11:25 JST) | wave 2 |
-| M8, M9, M10 | fresh store per suite file (packs); stop a flat sprint by measurements; measure `REREAD_AFTER_A_SUMMARY`, `REQUEST_BUDGET_FOR_EVERY_STAGE` on a replay | M8 LF.2125, M9 LF.2126 (builder running); M10 plan with the chained-part wiring LF.2127 (builder running) | wave 2 |
+| S10, S11, S12 | spec sized to the brief; unit tests only where the suite cannot reach; deletion pass | LF.2122-2124 | merged 12-09, deploy held |
+| M8, M9, M10 | fresh store per suite file LF.2125, flat sprint stop LF.2126 (switch), chained-part start LF.2127, M10 plan report | merged 12-09, deploy held |
 | - | the cheapest no-model experiment of the medium review (copy of the failed workspace, three one-line repairs, 73 tests) | on a copy only; the failed run is never resumed | wave 2 |

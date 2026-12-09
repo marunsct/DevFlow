@@ -1313,6 +1313,12 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
                                                 suite.whitespace_tested_with_spaces_only(root))]
     partial = [*partial, *_noted("words_broken_only_at_spaces",
                                                 suite.words_broken_only_at_spaces(root))]
+    # A criterion that computes or parses, tested only with the brief's own examples (AWKWARD_DATA_IN_THE_SUITE).
+    from app.acceptance import awkward_data
+
+    partial = [*partial, *_noted("tests_fed_only_the_brief_s_data",
+                                 awkward_data.tests_fed_only_the_brief_s_data(
+                                     root, getattr(state.get("document"), "text", "") or ""))]
     problems.extend(partial)
     problems.extend(_noted("views_never_acted_within",
                                          suite.views_never_acted_within(root, whole_brief)))

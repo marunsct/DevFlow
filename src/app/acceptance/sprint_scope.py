@@ -36,6 +36,7 @@ from typing import Sequence
 
 from app.acceptance import junit
 from app.stacks import contract
+from app.switches import declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -190,18 +191,126 @@ def waiting_tests(repo_root: str | Path | None) -> dict[str, list[str]]:
         return {}
     try:
         names = _names_only_later_criteria_quote(repo_root, later)
+        spanning, later_words = _cross_cutting_and_later_words(repo_root, later)
         waiting: dict[str, set[str]] = {}
         for _, title, body in _declared_with_bodies(repo_root):
-            needs = set(junit.tags_in(title)) & later
+            tags = set(junit.tags_in(title))
+            needs = tags & later
             for name, ids in names.items():
                 if re.search(r"([\'\"`])" + re.escape(name) + r"\1", body):
                     needs |= ids
+            if tags & spanning:
+                needs |= _later_work_a_path_reaches(body, later_words)
             if needs:
                 waiting.setdefault(title, set()).update(needs)
     except Exception:  # noqa: BLE001 - unreadable means due
         logger.debug("Could not read which tests wait on a later sprint", exc_info=True)
         return {}
     return {title: _ordered(list(ids)) for title, ids in waiting.items()}
+
+
+# --- CROSS_CUTTING_CRITERIA_BY_SPRINT (review 2026-12-09, medium item 5) -----------------------------------------------
+#
+# A criterion about every endpoint, every route or the interface as a whole ("All endpoints have proper error
+# handling") was planned into one sprint and due there in full. Measured on a medium brief: it was planned into sprint
+# 1, its sprint 1 tests also called the routes sprint 2 builds, they failed, and it was deferred with sprint 1 for work
+# no sprint had built yet. With the switch on, such a criterion is due in each sprint only for what that sprint has
+# built: a test of it that calls a path only later criteria name waits on them, and a criterion every test of which
+# waits is not yet due.
+
+#: Words too common in a path or a criterion to say whose work a path reaches.
+_PATH_FILLER = frozenset(
+    "api the and for with all any every each its are can has have not from into your their http https www".split())
+#: A path a test calls, quoted: '/api/v1/tasks', `/notes/${id}`.
+_A_PATH = re.compile(r"""(['"`])(/[^'"`\s]*)\1""")
+
+
+def _stem(word: str) -> str:
+    """A word as one form for comparing: "tasks" and "task" alike."""
+    word = word.lower()
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def _said(text: str) -> set[str]:
+    return {_stem(word) for word in re.findall(r"[A-Za-z]{3,}", text or "")} - _PATH_FILLER
+
+
+def _cross_cutting_and_later_words(repo_root: str | Path, later: set[str]) -> tuple[set[str], dict[str, set[str]]]:
+    """(the due criteria about the whole interface, each word only later criteria say with the ids saying it);
+    (set(), {}) with the switch off."""
+    if not cross_cutting_switch.enabled():
+        return set(), {}
+    from app.acceptance import suite
+    from app.acceptance.criteria import is_cross_cutting
+
+    known = suite.criteria(repo_root)
+    spanning = {c.id for c in known if c.id not in later and is_cross_cutting(c.text)}
+    if not spanning:
+        return set(), {}
+    due_words = set().union(*(_said(c.text) for c in known if c.id not in later))
+    words: dict[str, set[str]] = {}
+    for criterion in known:
+        if criterion.id in later:
+            for word in _said(criterion.text) - due_words:
+                words.setdefault(word, set()).add(criterion.id)
+    return spanning, words
+
+
+def _later_work_a_path_reaches(body: str, later_words: dict[str, set[str]]) -> set[str]:
+    """The later criteria whose words name a part of a path the test calls."""
+    reached: set[str] = set()
+    for match in _A_PATH.finditer(body or ""):
+        for part in re.findall(r"[A-Za-z]{3,}", match.group(2)):
+            reached |= later_words.get(_stem(part), set())
+    return reached
+
+
+#: Said to the builders of each due criterion about the whole interface one of whose tests waits on a later sprint;
+#: the switch's firing signal.
+DUE_FOR_WHAT_IS_BUILT = "about the whole interface, so due in this sprint only for what this sprint builds"
+
+
+def due_now_for_what_is_built(repo_root: str | Path | None) -> list[str]:
+    """The due criteria about the whole interface one of whose tests waits on a later sprint; [] with the switch off."""
+    if not repo_root or not cross_cutting_switch.enabled():
+        return []
+    try:
+        later = set(not_yet_due(repo_root))
+        spanning = _cross_cutting_and_later_words(repo_root, later)[0] if later else set()
+        if not spanning:
+            return []
+        return _ordered([item for title in waiting_tests(repo_root) for item in junit.tags_in(title) if item in spanning])
+    except Exception:  # noqa: BLE001 - nothing is said
+        logger.debug("Could not read the criteria due a sprint at a time", exc_info=True)
+        return []
+
+
+def due_a_sprint_at_a_time(repo_root: str | Path | None, criterion_id: str, text: str) -> bool:
+    """Whether a due criterion is about the whole interface, so that, when every test of it waits on a later sprint,
+    it is not yet due rather than judged on those tests. False with the switch off, as before."""
+    if not repo_root or not cross_cutting_switch.enabled():
+        return False
+    from app.acceptance.criteria import is_cross_cutting
+
+    return is_cross_cutting(text) and criterion_id not in set(not_yet_due(repo_root))
+
+
+class _CrossCuttingCriteriaBySprint:
+    """`CROSS_CUTTING_CRITERIA_BY_SPRINT` as the switch registry reads one: off in code until measured."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("A criterion about every endpoint, route or the whole interface is due in each sprint only for what "
+                   "that sprint has built. Measure: criteria deferred for work not yet built.")
+
+    @staticmethod
+    def enabled() -> bool:
+        from app.switches import is_on
+
+        return is_on("CROSS_CUTTING_CRITERIA_BY_SPRINT", _CrossCuttingCriteriaBySprint.ON_BY_DEFAULT)
+
+
+cross_cutting_switch = _CrossCuttingCriteriaBySprint()
 
 
 def waits_on(name: str, waiting: dict[str, list[str]]) -> list[str]:
@@ -264,6 +373,12 @@ def brief(repo_root: str | Path | None, deferred: Sequence[str] = ()) -> str:
     files = list(later_sprints_files(repo_root))
     if files:
         lines.append(f"Every test in {_listed(files)} is a later sprint's.")
+    spanning = due_now_for_what_is_built(repo_root)
+    if spanning:
+        lines.append(
+            f"{_listed(spanning)} {'is' if len(spanning) == 1 else 'are'} {DUE_FOR_WHAT_IS_BUILT}: a test of "
+            f"{'it' if len(spanning) == 1 else 'them'} that calls what a later sprint builds waits for that sprint."
+        )
     leaves_out = [" ".join(str(item).split()) for item in deferred or () if str(item).strip()]
     if leaves_out:
         lines.append("This sprint's plan leaves out:")
@@ -362,6 +477,10 @@ def note_on_failures(repo_root: str | Path | None, since: float) -> str:
 __all__ = [
     "SCOPE_FILE",
     "brief",
+    "cross_cutting_switch",
+    "DUE_FOR_WHAT_IS_BUILT",
+    "due_a_sprint_at_a_time",
+    "due_now_for_what_is_built",
     "later_sprints_files",
     "not_yet_due",
     "waiting_tests",
@@ -372,3 +491,7 @@ __all__ = [
     "record_everything_due",
     "sprints",
 ]
+
+
+declare_switch("CROSS_CUTTING_CRITERIA_BY_SPRINT", "Acceptance criteria", reader="cross_cutting_switch",
+               signal=DUE_FOR_WHAT_IS_BUILT)

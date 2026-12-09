@@ -2077,11 +2077,17 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
 
     def judge(item_id: str, text: str) -> CriterionResult:
         tests = by_tag.get(item_id, [])
+        # A criterion about the whole interface whose every test needs a later sprint's work is not due yet
+        # (`CROSS_CUTTING_CRITERIA_BY_SPRINT`): it is due a sprint at a time, for what each sprint has built.
+        not_built_yet = False
         if waiting:
-            tests = [t for t in tests if not sprint_scope.waits_on(t.name, waiting)] or tests
+            can_pass_now = [t for t in tests if not sprint_scope.waits_on(t.name, waiting)]
+            not_built_yet = bool(tests) and not can_pass_now and sprint_scope.due_a_sprint_at_a_time(
+                repo_root, item_id, text)
+            tests = can_pass_now or tests
         if item_id in excused:
             status = "deferred"
-        elif item_id in later:
+        elif item_id in later or not_built_yet:
             status = NOT_YET_DUE
         elif not tests:
             status = "untested"

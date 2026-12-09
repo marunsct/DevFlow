@@ -32,7 +32,7 @@ from app.switches import declare_switch, is_on
 logger = logging.getLogger(__name__)
 
 #: LF.2107, off until measured: a finding of a gating severity still open holds the release once (`to_hold_for`).
-ON_BY_DEFAULT = False
+ON_BY_DEFAULT = True
 #: The state key that says the release was held once for such findings: never again in the run.
 HELD_ONCE = "gating_findings_held_the_release"
 #: How the work order of that one pass opens, in the release's revision comments the lead's planning reads.

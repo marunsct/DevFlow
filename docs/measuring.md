@@ -113,7 +113,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `PROFILE_FROM_DIAGNOSIS` | Model profile | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `MILESTONE_EVIDENCE_GATE` | Review gates | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
 | `SETUP_SCOPE_GUARD` | Setup scope | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `GATING_FINDING_HOLDS_RELEASE` | Review gates | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off (LF.2107; cost: one extra sprint pass) |
+| `GATING_FINDING_HOLDS_RELEASE` | Review gates | on | 0 | 0 | 0 | on by owner decision 12-09 (the review ranked it adopt-now); measure the cost: one extra sprint pass, and whether the finding is fixed (LF.2107) |
 | `FEWER_OVERLAPPING_CRITERIA` | Acceptance criteria | off | 0 | 0 | 0 | not measured: 2 on, 2 off per small family (textkit, notes-api, tasks-api, web-todo): hidden score, minutes, criteria and locked-test counts, send-backs (LF.2115) |
 | `CROSS_CUTTING_CRITERIA_BY_SPRINT` | Acceptance criteria | off | 0 | 0 | 0 | not measured: multi-sprint runs only; deferrals for work not yet built should be 0 (LF.2116) |
 | `AWKWARD_DATA_IN_THE_SUITE` | Acceptance criteria | off | 0 | 0 | 0 | not measured: 2 on, 2 off on computing/parsing families (csvsum, wordstats, textkit): quality/edge score, disputes, rounds (LF.2117) |

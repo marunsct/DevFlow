@@ -1997,6 +1997,90 @@ def _a_file_only_the_tests_make(argv: list[str], root: Path | None, project: str
     return ""
 
 
+#: Words saying an input is not text, in a line or a file's name: `binary`, `not_text`, `garbage`, a `.bin` file.
+_SAYS_IT_IS_NOT_TEXT = re.compile(
+    r"(?<![A-Za-z])(?:binary|bin|bytes|garbage|undecodable|non[-_ ]?text|not[-_ ]?text|(?:non|invalid)[-_ ]?utf[-_]?8)"
+    r"(?![A-Za-z])", re.I)
+
+
+def _holds_what_the_line_says(path: Path, line: str) -> bool:
+    """Whether a file's bytes are checkably what the line assumes: the line or the file's name says the input is not
+    text, and the file holds a NUL byte or bytes no strict UTF-8 reading takes. False when nothing can be checked."""
+    if not _SAYS_IT_IS_NOT_TEXT.search(f"{line} {path.name}"):
+        return False
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    if b"\0" in data:
+        return True
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return False
+
+
+def _inputs_nobody_vouches_for(checks: list[Check], root: Path | None, project: str) -> dict[str, frozenset[str]]:
+    """Line -> the words of its command naming a file already in the product's tree before any line runs that the
+    harness neither wrote nor locked, and whose content is not checkably what the line says (`_holds_what_the_line_says`);
+    {} without a workspace. Never raises.
+
+    Such a file is the product's builders' own: measured on one release, a contract line `<program>
+    tests/fixtures/not_csv.bin -> exit 1` read a "binary" fixture the builder could write only as text - the characters
+    `\\x00\\x01` on lines, which are valid CSV - and the product rightly read it and exited 0; the locked suite, writing
+    real bytes of its own, passed. A file of the locked suite (as locked), one a contract line itself wrote while the
+    probe ran, the program and its own code (any language's source suffix, a manifest, an executable) are not inputs
+    nobody vouches for.
+    """
+    import hashlib
+    import os
+    import shlex
+
+    from app.stacks import languages
+
+    if root is None:
+        return {}
+    try:
+        from app.acceptance import suite
+
+        locked = dict(suite._state(root).get("lock") or {})  # noqa: SLF001 - the locked suite's own checksums
+    except Exception:  # noqa: BLE001 - no lock read: no file is taken as the harness's
+        locked = {}
+    code_suffixes = frozenset(suffix for row in languages.LANGUAGES for suffix in row.suffixes)
+    folder = root / project if project else root
+    found: dict[str, frozenset[str]] = {}
+    for check in checks:
+        command, decided, _ = _with_sample_values(check.command)
+        if command is None or not decided:
+            continue
+        try:
+            words = shlex.split(command)[1:]
+        except ValueError:
+            continue
+        named: set[str] = set()
+        for word in words:
+            value = word.split("=", 1)[1] if word.startswith("-") and "=" in word else word
+            if not value or value.startswith(("-", "/")) or "://" in value or value in (SAMPLE_FILE, MISSING_FILE):
+                continue
+            try:
+                path = folder / value
+                if not path.is_file() or path.suffix.lower() in code_suffixes or languages.is_manifest(value) \
+                        or os.access(path, os.X_OK):
+                    continue
+                relative = path.resolve().relative_to(root.resolve()).as_posix()
+                if relative in locked and hashlib.sha256(path.read_bytes()).hexdigest() == locked[relative]:
+                    continue
+                if _holds_what_the_line_says(path, check.line):
+                    continue
+            except (OSError, ValueError):
+                continue
+            named.add(word)
+        if named:
+            found[check.line] = frozenset(named)
+    return found
+
+
 def _answered_that_the_file_is_missing(code: int, name: str, codes: Any, outcome: dict[str, Any]) -> bool:
     """Whether the product refused a file it was not given: it exited with a code the brief sets for a failure, or its
     output names the file. Any other answer to a missing file is the product's own fault and stays a failure."""
@@ -2020,6 +2104,8 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
 
     run_as, names = program
     codes = exit_codes_the_brief_sets(brief)
+    # Read before any line runs, so a file one line writes for the next is the probe's own, not the builders'.
+    unvouched = _inputs_nobody_vouches_for(checks, root, project)
     for check in checks:
         # The release gives a command no standard input, so a line that depends on it - a lone `-`, `--stdin`, a pipe
         # or a redirect into it - says nothing of the product when run: unchecked, never failed. Measured on one
@@ -2071,6 +2157,13 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
                                  f"it exited {code})")
+            elif decided and refuses and code == 0 and unvouched.get(check.line):
+                # A refusal holds only if the input is what the line says it is; a file the product's builders wrote,
+                # which the harness neither wrote nor locked, cannot show that, so the success proves nothing (LF.2148).
+                named = ", ".join(f"`{word}`" for word in sorted(unvouched[check.line]))
+                unchecked.append(f"{check.line} (it reads {named}, a file the product's builders wrote and the harness "
+                                 f"neither wrote nor locked, so nothing shows it holds the input the line refuses; "
+                                 f"the product read it and exited 0)")
             elif decided:
                 failed.append(f"{charged}{check.line} - it exited {code}"
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))

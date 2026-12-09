@@ -359,6 +359,12 @@ class StackPack:
     #: when the pack has none. The start probe adds them when the readiness route is not served (a router mounted
     #: under its own path once served `/health/health`).
     list_routes: tuple[str, ...] = ()
+    #: Paths the pack's framework serves by itself, by its default, for the service's documentation and its schema;
+    #: () when it serves none. Where the product serves a page and its own documents or suite name one of them, the
+    #: foundation smoke asks it and fails when the page answers it (LF.2143): measured on one medium run, a page served
+    #: for every address ahead of the routes took the framework's documentation and schema, and the documented tests
+    #: of them were answered with the page.
+    generated_docs: tuple[str, ...] = ()
     #: How the product's own program is run from its project folder, `{{package}}` and `{{project}}` filled as the
     #: scaffold's files are - the way the pack's acceptance tests run it; empty for a pack that ships no program. A
     #: contract command line naming the program by its package or project name (`wordstats <file>`) is run through it

@@ -10,7 +10,9 @@ The probes are the round's own (`interface_contract`'s server-error, emptied-fie
 `wrong_shape_body_probe`, `concurrent_write_probe`, `edge_probe`, `round_trip_probe`, `page_probe`,
 `encoding_mark_probe`), each on its own switch as at a round (the round-trip, kept-when-empty and byte-order-mark
 probes have none); a probe that cannot run says nothing, except the byte-order-mark probe: a product that reads text
-files it could not ask is named in a note (LF.2085).
+files it could not ask is named in a note (LF.2085). The foundation smoke's documentation step is asked too, alone
+(LF.2143): a page that answers the documentation or schema paths the product's documents name is a gap whether or not
+the locked suite asked them.
 """
 from __future__ import annotations
 
@@ -121,6 +123,14 @@ def what_the_probes_still_find(repo_root: str | Path, *, runner: Any = None) -> 
             gaps.append(unasked)
     except Exception:  # noqa: BLE001
         logger.debug("Could not ask the byte-order-mark probe again at release", exc_info=True)
+    try:
+        from app.acceptance import foundation_smoke
+
+        taken = foundation_smoke.run(repo_root, runner=runner, docs_only=True)
+        if taken is not None and taken.held is False and taken.step == "docs":
+            gaps.append(STILL_FINDS + foundation_smoke.description(taken))
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not ask the documentation paths again at release", exc_info=True)
     if gaps:
         logger.warning("At release %d harness probe(s) still find a defect", len(gaps))
     return gaps

@@ -172,7 +172,7 @@ class _Finder:
         parts = [where, *reversed([p.strip() for p in where.split(ci.WHERE.strip()) if p.strip()])]
         for part in dict.fromkeys(parts):
             for base in (self.root / self.project, self.root):
-                candidate = (base / _from_the_workspace(part)).resolve()
+                candidate = (base / _from_the_workspace(part, self.root)).resolve()
                 if candidate.is_file() and candidate.is_relative_to(self.root.resolve()):
                     return candidate
         # A class, not a file: the runner's report names no file (LF.1954).
@@ -184,18 +184,34 @@ class _Finder:
         return (self.root / named).resolve() if named else None
 
 
-def _from_the_workspace(where: str) -> str:
+def _from_the_workspace(where: str, root: Path | None = None) -> str:
     """`where` from the workspace's root when a report names it by the sandbox's mount (`/workspace/<project>/...`,
     as Node's JUnit reporter writes a test's file), else as given. Measured on a web run: the release looked for the
     sandbox's path inside the worker, found no file, and set nothing aside. A path that leaves the mount is kept as
-    given, so it still names no file of the workspace."""
+    given, so it still names no file of the workspace.
+
+    A report written where the workspace is its own folder names each file by the workspace's absolute path, and the
+    key it is recorded under has that path's per-run values replaced (`ci.stable`: a workspace named after its run
+    becomes `workspace-run-~`), so no such path is on disk. Measured on a service run: two failing unit tests beside a
+    green locked suite were set aside by no rule, neither in the run nor at release, and the CI file shipped red. A
+    path that is the workspace's own, once both are made stable the same way, is taken from the workspace's root."""
     from app.agents.workspace_paths import THE_SANDBOX_S_MOUNT
 
     path = PurePosixPath(where)
-    mount = PurePosixPath(THE_SANDBOX_S_MOUNT)
-    if not path.is_relative_to(mount) or path == mount or ".." in path.parts:
+    if ".." in path.parts:
         return where
-    return path.relative_to(mount).as_posix()
+    mount = PurePosixPath(THE_SANDBOX_S_MOUNT)
+    if path.is_relative_to(mount) and path != mount:
+        return path.relative_to(mount).as_posix()
+    if root is not None and path.is_absolute():
+        from app import ci
+
+        named = PurePosixPath(ci.stable(where))
+        for base in dict.fromkeys((Path(root).resolve().as_posix(), Path(root).as_posix())):
+            stable_base = PurePosixPath(ci.stable(base))
+            if len(named.parts) == len(path.parts) and named.is_relative_to(stable_base) and named != stable_base:
+                return PurePosixPath(*path.parts[len(stable_base.parts):]).as_posix()
+    return where
 
 
 def _the_file(root: Path, project: str, key: str) -> Path | None:

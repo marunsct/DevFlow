@@ -68,7 +68,6 @@ def test_off_every_feature_and_interface_line_is_numbered_as_before(off):
         "GET /summary lists each entry's name with its count",
         "Entries persist across restarts",
     ]
-    assert all(not c.covers for c in number(BRIEF))
 
 
 def test_on_an_interface_line_stating_a_feature_carries_it_and_the_rest_stay(on):

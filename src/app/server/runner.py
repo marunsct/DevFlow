@@ -1901,6 +1901,11 @@ class WorkflowRunner:
                 self._persist(record)
                 if stage == "complete":
                     await self._deliver_to_the_seeded_repository(record)
+                    # A delivered part of a brief built in parts starts the next part's run, once, seeded from this
+                    # one (`server.chained_part_runs`); no plan, or the switch off, nothing. Never raises.
+                    from app.server.chained_part_runs import start_the_next_part
+
+                    await start_the_next_part(self, record)
                 await asyncio.to_thread(self._archive_artifacts, record)
                 await asyncio.to_thread(self._prune_scratch)
                 # The lookups each model was offered and called, kept with it: run evidence that can overrule the

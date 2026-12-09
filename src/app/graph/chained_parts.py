@@ -13,7 +13,8 @@ together the parts carry every statement of the brief (`run_fit.statements_in`).
 whole, with its notice and budget.
 
 The plan of the parts travels with the runs in `PLAN_FILE`: which run built which part and how it ended (`settle`), and
-what the next part's start request is (`next_part`). The handover page lists every part and whether it was delivered
+what the next part's start request is (`next_part`), which the runner sends, once, when a part is delivered
+(`server.chained_part_runs`); each part's run is named after its part (`name_of`). The handover page lists every part and whether it was delivered
 (`said`), so a chain that stops part way says which parts the person has and which they do not.
 """
 from __future__ import annotations
@@ -278,6 +279,7 @@ def at_intake(state: Any, model: Any, *, run_id: str, root: str | Path,
             return {"chained_parts": {"parts": [], "why_not": done.why_not}}
         plan = plan_of(done.parts, run_id=run_id)
         write(root, plan)
+        _name_the_run(run_id, plan, 0)
         _record(run_id, f"{CUT_SAID}: {len(done.parts)} parts ("
                 + "; ".join(part.title for part in done.parts) + ")", parts=len(done.parts))
         update = _on_the_part(state, document, plan, 0)
@@ -320,6 +322,33 @@ def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str,
         return None
 
 
+#: The most characters of a run's name (the run store keeps 80).
+NAME_CHARS = 80
+
+
+def name_of(plan: dict[str, Any] | None, index: int) -> str:
+    """The run name of part `index` (from 0): its title and "(part n of m)", the title shortened so the part number
+    is always kept. Pure."""
+    parts = list((plan or {}).get("parts") or [])
+    part = parts[index] if 0 <= index < len(parts) and isinstance(parts[index], dict) else {}
+    which = f" (part {index + 1} of {len(parts)})"
+    title = " ".join(str(part.get("title") or "Part").split())
+    return title[:max(NAME_CHARS - len(which), 1)] + which
+
+
+def _name_the_run(run_id: str, plan: dict[str, Any], index: int) -> None:
+    """Name the run that builds part `index` after its part, so its record says which part it is; a name its person
+    gave is kept. Never raises."""
+    try:
+        from app.server.run_store import RunStore
+
+        store = RunStore.shared()
+        if run_id and not store.run_names([run_id]).get(run_id):
+            store.set_run_name(run_id, name_of(plan, index))
+    except Exception as error:  # noqa: BLE001 - the part is built without its name
+        degraded("chained_parts.name", error)
+
+
 def next_part(plan: dict[str, Any] | None) -> dict[str, Any] | None:
     """The start request of the next part, or None: the first part with no run, once every part before it was
     delivered. Its brief, its name, the start body that seeds it from the previous part's run (so that product's
@@ -336,7 +365,7 @@ def next_part(plan: dict[str, Any] | None) -> dict[str, Any] | None:
             "part": index + 1,
             "of": len(parts),
             "brief": str(part.get("brief") or ""),
-            "name": f"{part.get('title') or 'Part'} (part {index + 1} of {len(parts)})"[:80],
+            "name": name_of(plan, index),
             "start": {"source": {"type": "run", "run_id": str(parts[index - 1]["run_id"])}},
             "plan": plan,
         }
@@ -401,7 +430,7 @@ def _record(run_id: str, message: str, **fields: Any) -> None:
 
 __all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED", "NOT_FINISHED",
            "NOT_STARTED", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part", "RECORD_KIND", "asking", "at_intake",
-           "brief_of", "cut", "enabled", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
+           "brief_of", "cut", "enabled", "name_of", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
            "request_for", "said", "settle", "started", "uncovered", "write"]
 
 

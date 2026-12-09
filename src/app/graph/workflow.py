@@ -702,6 +702,8 @@ class WorkflowGraphState(TypedDict, total=False):
     #: How many causes those reclassifications were - one broken helper is one - which the cap counts.
     suite_reclassified_causes: int
     release_attempts: int
+    # The release was held once for review findings of a gating severity still open (`open_findings_at_release`).
+    gating_findings_held_the_release: bool
     # The last rung: a stuck sprint's decision. See `app.graph.escalation`.
     escalation: dict[str, Any] | None
     escalation_count: int

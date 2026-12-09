@@ -27,8 +27,17 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from app.agents.data_loss_findings import GATING, says_stored_data_is_destroyed
+from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
+
+#: LF.2107, off until measured: a finding of a gating severity still open holds the release once (`to_hold_for`).
+ON_BY_DEFAULT = False
+#: The state key that says the release was held once for such findings: never again in the run.
+HELD_ONCE = "gating_findings_held_the_release"
+#: How the work order of that one pass opens, in the release's revision comments the lead's planning reads.
+HELD_SAID = ("The release is held once for a review finding of a gating severity still open; correct what it names "
+             "in the product, and keep every acceptance test passing")
 
 #: How each kind of line opens; `app.completion_verdict` reads them.
 DESTROYS_STORED_DATA = "A review finding that the product destroys stored data is still open at release"
@@ -136,4 +145,31 @@ def at_release(state: Mapping[str, Any], root: str | Path) -> list[str]:
         return []
 
 
-__all__ = ["ACCEPTED_PAST", "DESTROYS_STORED_DATA", "LEFT_BELOW_ITS_SEVERITY", "SAYS_STORED_DATA_IS_LOST", "at_release"]
+def enabled() -> bool:
+    """Whether a finding of a gating severity still open holds the release once (`GATING_FINDING_HOLDS_RELEASE`)."""
+    return is_on("GATING_FINDING_HOLDS_RELEASE", ON_BY_DEFAULT)
+
+
+#: The release lines that hold it: a finding the sprint was accepted past at its gating severity, or one ever gating
+#: that says the product destroys stored data. One a review filter moved below its severity on a green suite does not:
+#: such a finding was more often wrong than right (`app.completion_verdict`).
+_HOLDS = (ACCEPTED_PAST, DESTROYS_STORED_DATA)
+
+
+def to_hold_for(state: Mapping[str, Any], root: str | Path) -> list[str]:
+    """The release lines of the gating findings still open that hold the release; [] when the switch is off, the
+    release was held for them once already in this run, or there are none. Never raises.
+
+    Measured on a delivered product: a milestone review's major finding a check could have confirmed (a method the
+    declared language version does not have) shipped as a note, and the run was never sent back for it.
+    """
+    if not enabled() or state.get(HELD_ONCE):
+        return []
+    return [line for line in at_release(state, root) if line.startswith(_HOLDS)]
+
+
+__all__ = ["ACCEPTED_PAST", "DESTROYS_STORED_DATA", "HELD_ONCE", "HELD_SAID", "LEFT_BELOW_ITS_SEVERITY", "ON_BY_DEFAULT",
+           "SAYS_STORED_DATA_IS_LOST", "at_release", "enabled", "to_hold_for"]
+
+
+declare_switch("GATING_FINDING_HOLDS_RELEASE", "Review gates", signal=HELD_SAID)

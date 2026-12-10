@@ -82,3 +82,18 @@ def test_the_report_tells_a_switch_reached_from_one_never_asked():
     line = switch_firing.no_signal_line([on, asked])
 
     assert "reached while on 1 (BATCH_ACCEPTANCE_AUTHOR)" in line and "never asked 1 (OBSERVATION_FOLDING)" in line
+
+
+def test_the_register_names_the_switches_past_their_review_day():
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "switch_register", Path(__file__).resolve().parents[1] / "scripts" / "loop" / "switch_register.py")
+    register = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(register)
+
+    block = "\n".join(register.render({}, [], today="2099-12-31"))
+
+    assert "Past their review day (2099-12-31):" in block and "`FIT_CHECK_BLOCKS`" in block
+    assert "No switch is past its review day" in "\n".join(register.render({}, [], today="2000-01-01"))

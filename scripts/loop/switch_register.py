@@ -85,9 +85,27 @@ def rows(switches: dict[str, tuple[str, bool]], runs: list[dict]) -> list[str]:
     return lines
 
 
-def render(switches: dict[str, tuple[str, bool]], runs: list[dict]) -> list[str]:
+def due_line(today: str) -> str:
+    """The operated switches past their review day (`review_by` in each declaration), earliest first: each is judged
+    now - built in, kept off, or removed with its tests (Fable review 2026-12-10, B9)."""
+    try:
+        sys.path.insert(0, str(ROOT / "src"))
+        from app.switches import past_its_review
+
+        due = past_its_review(today)
+    except Exception:  # noqa: BLE001 - nothing said when the declarations cannot be read here
+        return ""
+    return (f"Past their review day ({today}): " + ", ".join(f"`{name}` ({day})" for name, day in due) + "."
+            if due else f"No switch is past its review day ({today}).")
+
+
+def render(switches: dict[str, tuple[str, bool]], runs: list[dict], today: str = "") -> list[str]:
+    import time
+
+    due = due_line(today or time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600)))
     return [START, f"Written by `loop.sh measuring` from {len(runs)} scored runs in the ledger. On and off counts are "
             "over every run, across commits: a verdict here says where to look, not that a pair on one commit was run.",
+            *([due] if due else []),
             "", "| Switch | Group | Default | Runs on | Fired | Runs off | Verdict |", "| --- | --- | --- | --- | --- | --- | --- |",
             *rows(switches, runs), END]
 
@@ -131,7 +149,7 @@ def _the_switches() -> dict[str, tuple[str, bool]]:
 def main(argv: list[str]) -> int:
     block = render(_the_switches(), _runs(ROOT / "data" / "kpi" / "ledger.csv", ROOT / "data" / "bench"))
     rewrite(ROOT / "docs" / "measuring.md", block)
-    print(f"{len(block) - 6} switch rows written to docs/measuring.md")
+    print(f"{sum(1 for line in block if line.startswith('| `'))} switch rows written to docs/measuring.md")
     return 0
 
 

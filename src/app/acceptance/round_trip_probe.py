@@ -60,7 +60,11 @@ _NOT_FREE_TEXT = frozenset({
     "date", "time", "at", "on", "timestamp", "color", "colour", "status", "state", "type", "kind", "role", "lang",
     "language", "locale", "code", "currency", "country", "zip", "postal", "path", "file", "image", "avatar", "icon",
     "version", "priority", "format", "mime", "username", "login",
+    # A quantity written as text ("12.50") is a number the product reads, not words a person writes (LF.2181).
+    "amount", "price", "cost", "total", "quantity", "qty", "count", "balance", "sum", "number",
 })
+#: A string that is only a number: a field holding one is a quantity sent as text, whatever it is called.
+_READS_AS_A_NUMBER = re.compile(r"^\s*[-+]?(?:\d[\d,_ ]*)?\.?\d+(?:[eE][-+]?\d+)?\s*$")
 _WORDS = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 
 #: Refusals of a long value never judged: a sign-in asked first, a whole request too large, too many requests.
@@ -81,6 +85,7 @@ def free_text_fields(body: Any) -> list[str]:
     if not isinstance(body, dict):
         return []
     return [name for name, value in body.items() if isinstance(value, str)
+            and not _READS_AS_A_NUMBER.match(value)
             and not any(word.lower() in _NOT_FREE_TEXT for word in _WORDS.findall(str(name)))][:MOST_FIELDS]
 
 

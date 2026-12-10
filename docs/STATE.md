@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-11 04:33 JST (written by `loop.sh state`). Harness 6da83cd7 committed; 6da83cd7 deployed.
-**Live, and stopped in the last day:** run-d87257d7 running at product_manager; run-4e857745 running at product_manager
-**Last scored:** run-e9fc9bb6 textkit-lib 8/8 (completed, 39 active min, handoff 1.0; scored 12-11 03:36 JST); run-db419ef9 tasks-api 10/10 (completed, 152 active min, handoff 1.0; scored 12-11 03:07 JST); run-bc503954 notes-api-js 9/9 (completed, 77 active min, handoff 1.0; scored 12-11 02:51 JST).
+**As of:** 12-11 07:07 JST (written by `loop.sh state`). Harness 79f1e008 committed; 6da83cd7 deployed (not the same).
+**Live, and stopped in the last day:** run-d87257d7 running at technical_lead
+**Last scored:** run-4e857745 expenses-api 10/10 (completed, handoff 1.0; scored 12-11 07:07 JST); run-e9fc9bb6 textkit-lib 8/8 (completed, 39 active min, handoff 1.0; scored 12-11 03:36 JST); run-db419ef9 tasks-api 10/10 (completed, 152 active min, handoff 1.0; scored 12-11 03:07 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 6da83cd7 committed; 6da83cd7 deployed; the fix log's latest row LF.2180. |
-| Runs | 2 live: run-d87257d7 running at product_manager; run-4e857745 running at product_manager. |
+| Harness | 79f1e008 committed; 6da83cd7 deployed (not the same); the fix log's latest row LF.2180. |
+| Runs | 1 live: run-d87257d7 running at technical_lead. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 27bab948 (clean tree, 2026-12-10 23:09 JST); `suite-production` green on 5499f898 (clean tree, 2026-12-11 00:09 JST). |
+| Suites | `suite` green on 79f1e008 (clean tree, 2026-12-11 04:57 JST); `suite-production` green on 5499f898 (clean tree, 2026-12-11 00:09 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):

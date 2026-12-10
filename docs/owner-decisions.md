@@ -182,3 +182,8 @@ Taken as the owner handing every open item to my judgement (decisions recorded h
 ## 2026-12-10 ~08:50 JST - break the freeze with one bundle (my judgement, delegated 12-10)
 
 Nine finished runs on 9711c68 gave three false alarms (notes-api twice, csvsum-cli once; every hidden test passed) and one run that lost two hidden tests to a specification ruling (wordstats-cli). A frozen harness that loses about a third of its runs to verdict faults cannot reach three clean runs per family before the 12-14 go/no-go. Decision: when both live runs (textkit-lib, wordstats-cli) finish, with no new starts meanwhile, ship LF.2142-2149 in one `ship-live` bundle, run `verify_packs` on the packs LF.2143 changed, and restart the clean-run count on the new version. Reversible: the owner may restore the freeze by saying so before the deploy.
+
+## 2026-12-10 ~22:30 JST - Fable deep review taken (my judgement, delegated 12-10)
+- textkit-lib 2 (run-bd277390) shipped a foreign `tasks_api/` service and `start.sh` with all hidden tests passing: not counted; textkit-lib gets a third run (count 15 of 24).
+- Held-out batch of 8 (expenses-api x2, reading-list x2, web-todo, notes-api-hono, two fresh prose briefs; pass 7 of 8) is the go/no-go for 12-15, run after the count on the deployed harness.
+- Items B1-B10 of `reports/reviews/2026-12-10-fable-deep-review.md` are built now (bug fixes without a switch), held, and deployed together at the count's end; measure-first items stay off until after launch.

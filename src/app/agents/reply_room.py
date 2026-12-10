@@ -92,4 +92,4 @@ def note(stage: str, role: str, reserved: int, current: int) -> None:
 __all__ = ["NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled", "note", "reservation"]
 
 
-declare_switch("REPLY_ROOM_SIZED_PER_ROLE", "Efficiency", signal=SAID, record=RECORD_KIND)
+declare_switch("REPLY_ROOM_SIZED_PER_ROLE", "Efficiency", signal=SAID, record=RECORD_KIND, review_by="2027-01-15")

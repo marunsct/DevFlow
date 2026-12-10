@@ -258,4 +258,4 @@ __all__ = ["MOST_NAMED", "NOTED", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabl
            "holds_no_code", "note", "put_back", "remove", "report"]
 
 
-declare_switch("DELETION_PASS_AT_RELEASE", "Release clean-up", signal=SAID, record=RECORD_KIND)
+declare_switch("DELETION_PASS_AT_RELEASE", "Release clean-up", signal=SAID, record=RECORD_KIND, review_by="2027-01-15")

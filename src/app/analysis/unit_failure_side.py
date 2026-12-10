@@ -266,4 +266,5 @@ declare_switch(
         "5-run active minutes (docs/measuring.md M-PA.15)"
     ),
     signal="The failure is raised in the product's code",
+    review_by="2027-01-15",
 )

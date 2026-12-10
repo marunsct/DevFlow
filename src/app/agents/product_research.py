@@ -471,4 +471,4 @@ __all__ = ["CONSENT", "HEADING", "MARK", "MOST_SEARCHES", "RECORD_FILE", "RULE",
            "searched", "settled", "summarised", "type_words", "with_the_note"]
 
 
-declare_switch("PRODUCT_RESEARCH", "Internet lookups", reader="research_switch", signal=HEADING)
+declare_switch("PRODUCT_RESEARCH", "Internet lookups", reader="research_switch", signal=HEADING, review_by="2027-01-15")

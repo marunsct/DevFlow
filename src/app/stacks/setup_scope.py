@@ -22,4 +22,4 @@ def enabled() -> bool:
 __all__ = ["ON_BY_DEFAULT", "enabled", "explanation"]
 
 
-declare_switch("SETUP_SCOPE_GUARD", "Setup scope", on=BUILT_SWITCHES_GO_ON)
+declare_switch("SETUP_SCOPE_GUARD", "Setup scope", on=BUILT_SWITCHES_GO_ON, review_by="2027-01-15")

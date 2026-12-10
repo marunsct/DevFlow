@@ -128,4 +128,5 @@ __all__ = ["CLOSED", "ON_BY_DEFAULT", "RECORD", "SAID", "closed", "closed_nothin
            "written"]
 
 
-declare_switch("FIX_STAGES_THAT_CLOSE_NOTHING", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID)
+declare_switch("FIX_STAGES_THAT_CLOSE_NOTHING", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID,
+               review_by="2027-01-15")

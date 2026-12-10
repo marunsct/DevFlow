@@ -440,4 +440,5 @@ declare_switch(
     "API_CARDS_FOR_NEWER_RELEASES", "Internet lookups",
     reader="cards_switch",
     signal="Libraries whose installed release line is newer than this model's training data",
+    review_by="2027-01-15",
 )

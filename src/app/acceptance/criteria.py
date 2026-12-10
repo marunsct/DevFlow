@@ -413,4 +413,5 @@ def from_records(records: Any) -> list[Criterion]:
     return out
 
 
-declare_switch("FEWER_OVERLAPPING_CRITERIA", "Acceptance criteria", reader="overlap_switch", signal=CARRIES)
+declare_switch("FEWER_OVERLAPPING_CRITERIA", "Acceptance criteria", reader="overlap_switch", signal=CARRIES,
+               review_by="2027-01-15")

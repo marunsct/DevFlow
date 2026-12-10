@@ -24,6 +24,8 @@ import io
 import logging
 import os
 import re
+import sys
+import threading
 import tokenize
 from dataclasses import dataclass
 from pathlib import Path
@@ -177,9 +179,14 @@ class Declaration:
     #: The kind of transcript record the harness writes of this switch acting with no model reading it, its signal in
     #: the record's `message`; "" for none.
     record: str = ""
+    #: The day (YYYY-MM-DD) an operated switch is next judged by: kept built in, kept off, or removed with its tests
+    #: (Fable review 2026-12-10, B9: 106 of 127 switches had no verdict and nothing said when one was due); "" for a
+    #: built-in fix.
+    review_by: str = ""
 
 
-def declare_switch(name: str, place: str, *, reader: str = "", on: str = "", signal: str = "", record: str = "") -> str:
+def declare_switch(name: str, place: str, *, reader: str = "", on: str = "", signal: str = "", record: str = "",
+                   review_by: str = "") -> str:
     """Declare switch `name` in the module that reads it, as one top-level statement, and return its name.
 
     The registries are built from these statements without importing any module (`declarations`): `BUILT_IN`, `BUNDLES`,
@@ -187,6 +194,8 @@ def declare_switch(name: str, place: str, *, reader: str = "", on: str = "", sig
     the admin page read) and `observability.switch_firing.SIGNALS`. So a new switch is one statement in its own
     module, and the line the compose file deploys it with. Before, each switch was a line in three registry files, the
     files parallel builders collided in.
+
+    `review_by` is the day an operated switch is next judged by (`past_its_review`); a built-in fix has none.
 
     `reader` is the attribute of the module with `enabled()` and `ON_BY_DEFAULT`, "" for the module itself. Each
     argument is a string literal, a name this module assigns a string literal at its top level, or one of the
@@ -201,7 +210,8 @@ _PACKAGE = Path(__file__).resolve().parent
 _MARKER = "declare_switch("
 #: A declaration: a top-level statement, alone or assigned to a name.
 _STATEMENT = re.compile(r"^(?:[A-Za-z_]\w*\s*=\s*)?(declare_switch)\(", re.M)
-_FIELDS = ("reader", "on", "signal", "record")
+_FIELDS = ("reader", "on", "signal", "record", "review_by")
+_A_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
@@ -283,6 +293,8 @@ def declarations(package: Path = _PACKAGE) -> dict[str, Declaration]:
                 problems.append(f"{where}: {name}'s place {place!r} is not {BUILT!r}, a bundle or a group")
             elif fields.get("on") and place not in GROUP_NAMES:
                 problems.append(f"{where}: {name} is deployed on by a reason, but only a grouped switch has one")
+            elif fields.get("review_by") and not _A_DAY.fullmatch(fields["review_by"]):
+                problems.append(f"{where}: {name}'s review_by {fields['review_by']!r} is not a day (YYYY-MM-DD)")
             else:
                 found[name] = Declaration(name, place, f"{module}:{reader}" if reader else module, **fields)
     if problems:
@@ -348,12 +360,59 @@ def _built_in(name: str) -> bool:
     return True if environment is None else environment
 
 
-def is_on(name: str, default: bool) -> bool:
-    """Whether switch `name` is on.
+def past_its_review(today: str) -> list[tuple[str, str]]:
+    """(switch, its review day) for each operated switch whose review day is `today` (YYYY-MM-DD) or earlier, the
+    earliest first: due to be judged - kept built in, kept off, or removed with its tests."""
+    return sorted(((name, d.review_by) for name, d in DECLARED.items() if d.place != BUILT and d.review_by
+                   and d.review_by <= today), key=lambda pair: (pair[1], pair[0]))
 
-    The run's own setting first (HR2.E.1), then its own admin setting or variable (a test's hook, or a setting stored before the bundles); then a built-in
-    fix is on, and a bundled feature follows its bundle's setting or variable; else `default`.
+
+#: The transcript record an operated switch leaves, once a run, the first time a run's code asks it and it is on: it
+#: reached the place where it acts (Fable review 2026-12-10, B9: 99 of 138 switches on in 15 runs left no firing
+#: record, so "never reached" and "reached" could not be told apart). Not proof that it changed anything: a switch's
+#: own `signal` says that.
+REACHED_RECORD = "switch_reached"
+#: What the record's message says after the switch's name.
+REACHED_SAID = "was asked and is on"
+_REACHED: set[tuple[str, str]] = set()
+_REACHING = threading.local()
+
+
+def _reached(name: str) -> None:
+    """Record, once a run and process, that operated switch `name` was asked inside a run and is on. Never raises."""
+    if getattr(_REACHING, "busy", False):
+        return
+    _REACHING.busy = True
+    try:
+        # Only inside a process that runs runs: a module importing here could import this one back mid-import.
+        pin = sys.modules.get("app.models.model_pin")
+        run = pin.current_run_id() if pin is not None else ""
+        if not run or (run, name) in _REACHED:
+            return
+        _REACHED.add((run, name))
+        from app.observability.transcript import record
+
+        record(run, "", REACHED_RECORD, message=f"{name} {REACHED_SAID}", switch=name)
+    except Exception:  # noqa: BLE001 - a record never changes what a switch says
+        pass
+    finally:
+        _REACHING.busy = False
+
+
+def is_on(name: str, default: bool) -> bool:
+    """Whether switch `name` is on; an operated switch asked inside a run and on says so once (`REACHED_RECORD`).
+
+    The run's own setting first (HR2.E.1), then its own admin setting or variable (a test's hook, or a setting stored
+    before the bundles); then a built-in fix is on, and a bundled feature follows its bundle's setting or variable;
+    else `default`.
     """
+    on = _decided(name, default)
+    if on and name not in BUILT_IN:
+        _reached(name)
+    return on
+
+
+def _decided(name: str, default: bool) -> bool:
     if name in BUILT_IN:
         return _built_in(name)
     run = for_the_run(name)
@@ -380,6 +439,6 @@ def is_on(name: str, default: bool) -> bool:
 
 
 __all__ = ["BUILT", "BUILT_IN", "BUILT_SWITCHES_GO_ON", "BUNDLES", "BUNDLE_NAMES", "DECLARED", "Declaration",
-           "EXPERIMENTS", "EXPERIMENTS_ON", "GROUPS", "GROUP_NAMES", "WEB_TOOLS_ON_FOR_EVERY_RUN", "bundle_of",
-           "declarations", "declare_switch", "for_the_run", "from_the_environment", "group_of", "is_on", "operated",
-           "stored"]
+           "EXPERIMENTS", "EXPERIMENTS_ON", "GROUPS", "GROUP_NAMES", "REACHED_RECORD", "REACHED_SAID",
+           "WEB_TOOLS_ON_FOR_EVERY_RUN", "bundle_of", "declarations", "declare_switch", "for_the_run",
+           "from_the_environment", "group_of", "is_on", "operated", "past_its_review", "stored"]

@@ -373,4 +373,5 @@ __all__ = ["BASE_MINUTES", "Budget", "FIX_ROUND_FACTOR", "ON_BY_DEFAULT", "RECOR
            "resumed_minutes", "run_active_minutes", "sprint_size", "still_failing", "stops_the_fix_round"]
 
 
-declare_switch("SPRINT_TIME_BUDGET", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND)
+declare_switch("SPRINT_TIME_BUDGET", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND,
+               review_by="2027-01-15")

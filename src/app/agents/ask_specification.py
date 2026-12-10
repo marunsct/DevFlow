@@ -188,4 +188,4 @@ __all__ = ["ANSWERS_FILE", "MOST_PER_FIX", "MOST_PER_RUN", "MOST_PER_WORK_ORDER"
            "enabled", "retrieved"]
 
 
-declare_switch("ASK_SPECIFICATION", "PREMIUM_DEEP_VERIFICATION")
+declare_switch("ASK_SPECIFICATION", "PREMIUM_DEEP_VERIFICATION", review_by="2027-01-15")

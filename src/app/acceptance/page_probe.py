@@ -549,4 +549,5 @@ declare_switch(
         "M15)"
     ),
     signal=PAGE_CHECK_FAILED,
+    review_by="2027-01-15",
 )

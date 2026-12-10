@@ -174,5 +174,6 @@ def with_it(request: dict[str, Any], state: Any, leave_out: str = "") -> dict[st
 __all__ = ["HEADING", "MOST_CHARACTERS", "ON_BY_DEFAULT", "block", "enabled", "state_at_dispatch", "with_it"]
 
 
-declare_switch("WHERE_THINGS_STAND", "PREMIUM_PROJECT_INTELLIGENCE", signal="Where things stand")
-declare_switch("STATE_AT_DISPATCH", "PREMIUM_PROJECT_INTELLIGENCE", reader="state_at_dispatch")
+declare_switch("WHERE_THINGS_STAND", "PREMIUM_PROJECT_INTELLIGENCE", signal="Where things stand",
+               review_by="2027-01-15")
+declare_switch("STATE_AT_DISPATCH", "PREMIUM_PROJECT_INTELLIGENCE", reader="state_at_dispatch", review_by="2027-01-15")

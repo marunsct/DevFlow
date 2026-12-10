@@ -178,4 +178,4 @@ __all__ = ["AUTHOR_RULE", "ON_BY_DEFAULT", "SAID", "author_rule", "computes_or_p
            "tests_fed_only_the_brief_s_data"]
 
 
-declare_switch("AWKWARD_DATA_IN_THE_SUITE", "Acceptance criteria", signal=SAID)
+declare_switch("AWKWARD_DATA_IN_THE_SUITE", "Acceptance criteria", signal=SAID, review_by="2027-01-15")

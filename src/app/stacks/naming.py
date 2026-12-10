@@ -67,4 +67,4 @@ def standard_for(stack: Any) -> str:
 __all__ = ["CONVENTIONS", "ONE_NAME", "enabled", "standard_for"]
 
 
-declare_switch("NAMING_STANDARD", "PREMIUM_PROJECT_INTELLIGENCE")
+declare_switch("NAMING_STANDARD", "PREMIUM_PROJECT_INTELLIGENCE", review_by="2027-01-15")

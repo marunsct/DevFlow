@@ -290,4 +290,5 @@ __all__ = [
 ]
 
 
-declare_switch("READS_SIZED_TO_THE_ROOM", "Context and cost", reader="reads_sized_switch", signal=SAID)
+declare_switch("READS_SIZED_TO_THE_ROOM", "Context and cost", reader="reads_sized_switch", signal=SAID,
+               review_by="2027-01-15")

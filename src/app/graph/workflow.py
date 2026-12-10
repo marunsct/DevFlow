@@ -11369,4 +11369,5 @@ __all__ = [
 ]
 
 
-declare_switch("HARNESS_FINDINGS_RECHECKED", "Efficiency", reader="harness_findings_rechecked", on=BUILT_SWITCHES_GO_ON)
+declare_switch("HARNESS_FINDINGS_RECHECKED", "Efficiency", reader="harness_findings_rechecked", on=BUILT_SWITCHES_GO_ON,
+               review_by="2027-01-15")

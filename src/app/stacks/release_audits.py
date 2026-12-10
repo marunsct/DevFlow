@@ -355,4 +355,4 @@ __all__ = ["data_folders", "remove_the_run_s_own_data", "AUDIT_COMMANDS", "LISTI
            "licence_gaps", "licences", "secrets_found"]
 
 
-declare_switch("RELEASE_AUDITS", "PREMIUM_DEEP_VERIFICATION")
+declare_switch("RELEASE_AUDITS", "PREMIUM_DEEP_VERIFICATION", review_by="2027-01-15")

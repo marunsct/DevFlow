@@ -111,4 +111,4 @@ def seed_from_run(workspace: Path, finished: Path, run_id: str) -> dict[str, str
 __all__ = ["LEFT_BEHIND", "ON_BY_DEFAULT", "enabled", "seed_from_run"]
 
 
-declare_switch("CHANGE_REQUEST_RUNS", "PREMIUM_CHANGE_REQUESTS")
+declare_switch("CHANGE_REQUEST_RUNS", "PREMIUM_CHANGE_REQUESTS", review_by="2027-01-15")

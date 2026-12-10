@@ -49,4 +49,4 @@ def applies(result: Any) -> bool:
 __all__ = ["ON_BY_DEFAULT", "SAID", "applies", "counts", "enabled"]
 
 
-declare_switch("NEAR_GREEN_REPAIR_TO_ROUND", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID)
+declare_switch("NEAR_GREEN_REPAIR_TO_ROUND", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, review_by="2027-01-15")

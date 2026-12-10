@@ -205,4 +205,5 @@ declare_switch(
     reader="by_measured_tier_switch",
     signal=NONE_OFFERED,
     record="tool_list_chosen",
+    review_by="2027-01-15",
 )

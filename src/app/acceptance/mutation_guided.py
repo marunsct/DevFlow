@@ -482,4 +482,4 @@ __all__ = [
 ]
 
 
-declare_switch("MUTATION_GUIDED_TESTS", "PREMIUM_DEEP_VERIFICATION")
+declare_switch("MUTATION_GUIDED_TESTS", "PREMIUM_DEEP_VERIFICATION", review_by="2027-01-15")

@@ -345,4 +345,5 @@ declare_switch(
     "WEB_TOOLS_OFFERED", "Internet lookups",
     reader="web_tools_offered_switch",
     on=WEB_TOOLS_ON_FOR_EVERY_RUN,
+    review_by="2027-01-15",
 )

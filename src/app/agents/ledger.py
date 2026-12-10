@@ -237,4 +237,4 @@ def earlier_attempts(defect: Any, defects: Iterable[Any] = ()) -> str:
     return "\n" + ATTEMPTS_HEADING + "\n".join(lines) + "\n"
 
 
-declare_switch("DECISION_LEDGER", "PREMIUM_PROJECT_INTELLIGENCE")
+declare_switch("DECISION_LEDGER", "PREMIUM_PROJECT_INTELLIGENCE", review_by="2027-01-15")

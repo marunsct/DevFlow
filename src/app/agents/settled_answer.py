@@ -3697,5 +3697,7 @@ def a_harness_scratch_delete(call: dict) -> Any:
 
 
 declare_switch("FIX_STAGE_CALL_CAP", BUILT, reader="fix_stage_call_cap")
-declare_switch("SALVAGED_REPLIES_TURN_THINKING_OFF", "PREMIUM_MODEL_TUNING", reader="salvaged_replies_switch")
-declare_switch("SALVAGED_PLANNING_THINKING_OFF", "PREMIUM_MODEL_TUNING", reader="salvaged_planning_switch")
+declare_switch("SALVAGED_REPLIES_TURN_THINKING_OFF", "PREMIUM_MODEL_TUNING", reader="salvaged_replies_switch",
+               review_by="2027-01-15")
+declare_switch("SALVAGED_PLANNING_THINKING_OFF", "PREMIUM_MODEL_TUNING", reader="salvaged_planning_switch",
+               review_by="2027-01-15")

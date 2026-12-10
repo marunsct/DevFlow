@@ -24,4 +24,4 @@ def enabled() -> bool:
 __all__ = ["ON_BY_DEFAULT", "enabled"]
 
 
-declare_switch("STEERING_AT_THE_TAIL", "PREMIUM_MODEL_TUNING")
+declare_switch("STEERING_AT_THE_TAIL", "PREMIUM_MODEL_TUNING", review_by="2027-01-15")

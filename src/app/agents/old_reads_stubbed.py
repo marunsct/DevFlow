@@ -235,4 +235,4 @@ __all__ = ["NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "TAKEN_OUT", "applies
            "fix_stage_trigger", "note", "rows_of", "stubbed", "trigger_here"]
 
 
-declare_switch("FIX_STAGES_STUB_OLD_READS", "Efficiency", signal=SAID)
+declare_switch("FIX_STAGES_STUB_OLD_READS", "Efficiency", signal=SAID, review_by="2027-01-15")

@@ -72,4 +72,4 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 __all__ = ["CANDIDATES", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "effects_lines", "enabled", "width"]
 
 
-declare_switch("FIRST_TRY_CANDIDATES", "Fix and reading speed", signal=SAID, record=RECORD_KIND)
+declare_switch("FIRST_TRY_CANDIDATES", "Fix and reading speed", signal=SAID, record=RECORD_KIND, review_by="2027-01-15")

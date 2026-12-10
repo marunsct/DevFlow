@@ -126,4 +126,4 @@ __all__ = ["FEWEST_WORDS", "ON_BY_DEFAULT", "SAID", "WORDS_PER_ITEM", "applies",
            "size_of", "words_for"]
 
 
-declare_switch("SPECIFICATION_SIZED_TO_THE_BRIEF", "Specification and test size", signal=SAID)
+declare_switch("SPECIFICATION_SIZED_TO_THE_BRIEF", "Specification and test size", signal=SAID, review_by="2027-01-15")

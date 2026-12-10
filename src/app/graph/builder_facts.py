@@ -188,4 +188,4 @@ def compiler_lines(repo_root: str | Path, paths: Sequence[str], runner: Runner |
 __all__ = ["ON_BY_DEFAULT", "compiler_lines", "enabled", "section"]
 
 
-declare_switch("BUILDER_FACTS", "PREMIUM_PROJECT_INTELLIGENCE")
+declare_switch("BUILDER_FACTS", "PREMIUM_PROJECT_INTELLIGENCE", review_by="2027-01-15")

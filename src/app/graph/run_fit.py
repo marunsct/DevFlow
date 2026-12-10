@@ -550,4 +550,4 @@ __all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED"
            "statements_in", "statements_of", "stopped_by_the_budget", "the_budget_stopped_it", "with_the_plan"]
 
 
-declare_switch("FIT_CHECK_BLOCKS", "Run scope", signal=BLOCKED_SAID, record=RECORD_KIND)
+declare_switch("FIT_CHECK_BLOCKS", "Run scope", signal=BLOCKED_SAID, record=RECORD_KIND, review_by="2027-01-15")

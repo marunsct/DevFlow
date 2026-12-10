@@ -110,4 +110,4 @@ __all__ = ["FOLDED", "FOLD_STEP", "MOST_KEPT_CHARACTERS", "ON_BY_DEFAULT", "OPEN
            "boundary", "enabled", "fold", "folded_result"]
 
 
-declare_switch("OBSERVATION_FOLDING", "Context and cost", on=BUILT_SWITCHES_GO_ON)
+declare_switch("OBSERVATION_FOLDING", "Context and cost", on=BUILT_SWITCHES_GO_ON, review_by="2027-01-15")

@@ -696,4 +696,5 @@ declare_switch(
         "M15)"
     ),
     signal="Requests at the edges of the interface contract are not handled",
+    review_by="2027-01-15",
 )

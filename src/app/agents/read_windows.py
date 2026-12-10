@@ -313,4 +313,5 @@ declare_switch(
         "(docs/measuring.md M-LF.1570)"
     ),
     signal=SAID,
+    review_by="2027-01-15",
 )

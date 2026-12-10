@@ -119,4 +119,5 @@ declare_switch(
     "OPENING_ROOM_FOR_REVIEWS", "Context and cost",
     reader="for_reviews_switch",
     signal="so the files it holds were cut to its budget",
+    review_by="2027-01-15",
 )

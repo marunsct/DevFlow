@@ -136,4 +136,5 @@ __all__ = ["AFTER_FLAT_STATES", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled
            "states_without_gain", "why"]
 
 
-declare_switch("FLAT_MEASUREMENTS_END_THE_SPRINT", "Efficiency", signal=SAID, record=RECORD_KIND)
+declare_switch("FLAT_MEASUREMENTS_END_THE_SPRINT", "Efficiency", signal=SAID, record=RECORD_KIND,
+               review_by="2027-01-15")

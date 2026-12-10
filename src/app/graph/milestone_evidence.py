@@ -48,4 +48,4 @@ def shown_and_not(state: Any, findings: list[Any]) -> tuple[list[Any], list[Any]
 __all__ = ["ON_BY_DEFAULT", "enabled", "explanation", "shown_and_not"]
 
 
-declare_switch("MILESTONE_EVIDENCE_GATE", "Review gates", on=BUILT_SWITCHES_GO_ON)
+declare_switch("MILESTONE_EVIDENCE_GATE", "Review gates", on=BUILT_SWITCHES_GO_ON, review_by="2027-01-15")

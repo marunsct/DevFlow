@@ -140,4 +140,5 @@ declare_switch(
     reader="web_tools_after_two_failed_fixes_switch",
     on=WEB_TOOLS_ON_FOR_EVERY_RUN,
     signal="Two fixes of this defect have failed, so `search_the_web` and `read_web_page`",
+    review_by="2027-01-15",
 )

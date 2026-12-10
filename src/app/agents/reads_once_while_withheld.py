@@ -218,4 +218,4 @@ __all__ = ["MOST_READS", "MOST_READS_OF_ONE_FILE", "NAME", "NOT_GIVEN_AGAIN", "O
 
 
 declare_switch("REREAD_AFTER_A_SUMMARY", "Efficiency", reader="reread_switch", on=BUILT_SWITCHES_GO_ON, signal=SAID,
-               record=RECORD_KIND)
+               record=RECORD_KIND, review_by="2027-01-15")

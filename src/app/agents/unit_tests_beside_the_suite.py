@@ -119,4 +119,4 @@ __all__ = ["MOST_NAMES", "ON_BY_DEFAULT", "RULE", "SAID", "enabled", "for_a_draf
            "the_locked_tests"]
 
 
-declare_switch("UNIT_TESTS_BESIDE_THE_SUITE", "Specification and test size", signal=SAID)
+declare_switch("UNIT_TESTS_BESIDE_THE_SUITE", "Specification and test size", signal=SAID, review_by="2027-01-15")

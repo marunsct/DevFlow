@@ -486,10 +486,12 @@ declare_switch(
     reader="fixes_switch",
     signal="A fix request carried its files' neighbours from the code graph",
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )
 declare_switch(
     "PROJECT_GRAPH_BUILDERS", "PREMIUM_PROJECT_INTELLIGENCE",
     reader="builders_switch",
     signal="A work order's request carried its files' neighbours from the code graph",
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )

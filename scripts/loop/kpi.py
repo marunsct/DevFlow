@@ -46,13 +46,14 @@ def main(run: str) -> int:
         except ValueError:
             continue
     from app.observability.run_kpis import per_accepted_criterion
-    from app.observability.switch_firing import fired
+    from app.observability.switch_firing import fired, reached
 
     numbers = with_the_pauses(kpis(records), paused_seconds_of(run))
     numbers = with_model_errors_by_kind(numbers, records)
     numbers = with_salvage_outcomes(numbers, records)
     print(json.dumps({"run": run, **per_accepted_criterion(numbers, accepted_criteria(run)), **owner_rating(run),
-                      "switches_fired": " ".join(fired(records, decision_log_of(run))) or "none"}))
+                      "switches_fired": " ".join(fired(records, decision_log_of(run))) or "none",
+                      "switches_reached": " ".join(reached(records)) or "none"}))
     return 0
 
 

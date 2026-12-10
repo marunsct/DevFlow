@@ -637,4 +637,5 @@ declare_switch("STRUCTURED_DISPUTE_VERDICT", BUILT, reader="structured_verdict_s
 declare_switch("DISPUTE_QUOTES_THE_CRITERION", BUILT, reader="criterion_quoted_switch")
 #: One test for each way a failed attempt's locked tests fail, past the six a dispute shows (LF.2142). Off until
 #: measured: one medium run's copy is the only measurement, and it fitted in six once chosen by cause.
-declare_switch("DISPUTE_SEES_EVERY_CAUSE", "Suite disputes", reader="every_cause_switch", signal=EVERY_CAUSE_SEEN)
+declare_switch("DISPUTE_SEES_EVERY_CAUSE", "Suite disputes", reader="every_cause_switch", signal=EVERY_CAUSE_SEEN,
+               review_by="2027-01-15")

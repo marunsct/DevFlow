@@ -100,4 +100,5 @@ __all__ = ["NAME", "NOTICE", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "applies", 
            "switch"]
 
 
-declare_switch("READS_PER_FILE_IN_READ_ONLY_STAGES", "Efficiency", reader="switch", signal=SAID, record=RECORD_KIND)
+declare_switch("READS_PER_FILE_IN_READ_ONLY_STAGES", "Efficiency", reader="switch", signal=SAID, record=RECORD_KIND,
+               review_by="2027-01-15")

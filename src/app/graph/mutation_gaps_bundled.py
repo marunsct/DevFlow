@@ -142,4 +142,5 @@ __all__ = ["Bundled", "ON_BY_DEFAULT", "SAYS", "bundled_with", "enabled", "not_b
 declare_switch(
     "MUTATION_GAPS_BUNDLED", "Efficiency",
     signal="The other changes no test notices in the same file, to settle in this same fix",
+    review_by="2027-01-15",
 )

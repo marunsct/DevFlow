@@ -162,4 +162,4 @@ __all__ = ["ASKED", "BEYOND", "ON_BY_DEFAULT", "SAID", "architect_rule", "enable
            "sized", "with_items_beyond_the_brief_declined"]
 
 
-declare_switch("ADVICE_SIZED_TO_THE_BRIEF", "Specialist advice", signal=SAID)
+declare_switch("ADVICE_SIZED_TO_THE_BRIEF", "Specialist advice", signal=SAID, review_by="2027-01-15")

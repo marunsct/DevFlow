@@ -76,4 +76,4 @@ __all__ = ["LATER_RATIO", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabl
            "trigger_tokens"]
 
 
-declare_switch("SUMMARISE_LATER_WITH_HEADROOM", "Efficiency", signal=SAID, record=RECORD_KIND)
+declare_switch("SUMMARISE_LATER_WITH_HEADROOM", "Efficiency", signal=SAID, record=RECORD_KIND, review_by="2027-01-15")

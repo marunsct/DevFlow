@@ -609,4 +609,5 @@ __all__ = ["CONDENSED_HEADING", "Evidence", "LOCAL_HEADING", "NOTES_FILE", "ON_B
            "researched", "stable_words", "tracker_first"]
 
 
-declare_switch("STUCK_LOOKUP_CONDENSED", "Internet lookups", reader="condensed_switch", signal=CONDENSED_HEADING)
+declare_switch("STUCK_LOOKUP_CONDENSED", "Internet lookups", reader="condensed_switch", signal=CONDENSED_HEADING,
+               review_by="2027-01-15")

@@ -177,4 +177,5 @@ declare_switch(
         "5-run active minutes (docs/measuring.md M15)"
     ),
     signal="the files this request names and the files they import",
+    review_by="2027-01-15",
 )

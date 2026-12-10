@@ -1,0 +1,2 @@
+{"kind": "cli", "runner": "pytest", "program": "hours", "language": "javascript", "tests": 9,
+ "held_out_since": "2026-12-11", "customer_brief": true, "reference_pending": true}

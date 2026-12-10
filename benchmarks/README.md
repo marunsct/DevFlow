@@ -32,6 +32,7 @@ measured. See `docs/architecture-decisions.md ADR-0005`.
 | `csvsum-cli` | command-line program, file in, text or JSON out | Python (customer brief, held out since 2026-12-02) | 9 + 6 quality | pytest (as a process) |
 | `fullstack-reading-list` | page + its own service | JavaScript, Node (customer brief, held out since 2026-12-02) | 10 + 5 quality | Playwright (page only) |
 | `pantry-api` | HTTP service, a closed set of places, filters and a summary per place | Python (customer brief, held out since 2026-12-11) | 10 + 6 quality | pytest + httpx |
+| `hours-cli` | command-line program, a custom line format in, text or JSON out | JavaScript, Node (customer brief, held out since 2026-12-11) | 9 + 6 quality | pytest (as a `node` process) |
 
 The last two hold the `browser-react` and `node-http-api` stack packs to the
 same hidden tests as their siblings: the briefs differ only in the stack they
@@ -102,11 +103,14 @@ builds them, to be scored like any product; `tests/test_the_customer_briefs_test
 runs the Python families' references and mutants (the browser family's needs Playwright, so it is scored by hand).
 A benchmark whose reference is still to be written says so with `reference_pending` in its `bench.json`.
 
-`pantry-api` (2026-12-11) is a fresh customer brief for the release go/no-go, in a domain no family above shares (food
-kept in three places, a merge rule, two filtered views, a summary per place). Its tests were proven on throwaway
-references kept out of the repository (`NOTES.md`): a right one and one taking every open choice the other way score
-full marks, an empty product none, and seven wrong ones each lose the test aimed at them. Its `reference/` and
-`mutants.json` are still owed (`reference_pending`), so it is not in the reference-and-mutants test yet.
+`pantry-api` and `hours-cli` (2026-12-11) are two fresh customer briefs for the release go/no-go, in domains no family
+above shares: a Python service for food kept in three places (a merge rule, two filtered views, a summary per place),
+and a Node.js command totalling hours per client from a plain text log (`--client`, `--month`, `--json`, a wrong line
+named by its number). `hours-cli` is the first held-out program outside Python; its tests run what `npm link` would
+install (`package.json`'s `bin`) with `node`. Their tests were proven on throwaway references kept out of the
+repository (each `NOTES.md`): a right one and one taking the open choices the other way score full marks, an empty
+product none, and every wrong one loses the tests aimed at it. Their `reference/` and `mutants.json` are still owed
+(`reference_pending`), so they are not in the reference-and-mutants test yet.
 
 ## How a benchmark is laid out
 

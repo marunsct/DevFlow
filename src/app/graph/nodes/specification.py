@@ -206,6 +206,14 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             lambda: _a_model_to_revise_with(ctx.judgement_model), parts_context(), only_the_harness_rule=True,
         )
     if not _hand_back(update, "technical_specification"):
+        # Every contract line one the readers can check, while the specification can still change (Fable deep review
+        # 2026-12-10, B8): a line no reader can check is asked for once more as fields, then moved out of the contract.
+        from app.acceptance import contract_calls, contract_lines
+
+        update["technical_specification"] = contract_lines.with_the_contract_readable(
+            update["technical_specification"], lambda: _a_model_to_revise_with(ctx.judgement_model),
+            library=contract_calls.is_a_library(state),
+        )
         # An item beyond the brief adopted with no line of the brief quoted is declined (ADVICE_SIZED_TO_THE_BRIEF).
         from app.agents.advice_sized import with_items_beyond_the_brief_declined
 

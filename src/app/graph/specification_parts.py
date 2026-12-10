@@ -110,7 +110,10 @@ def part_request(specification: Any, names: tuple[str, ...], context: str) -> st
         # The architect's own rule for limits: the part writers write `domain_model` and the sections that cite it.
         _one_source_for_limits(),
         "Reply with one JSON object and nothing else. Its keys are exactly: " + ", ".join(names)
-        + ". Each value is a list of strings, one entry per item, each entry complete on its own.",
+        + ". Each value is a list of strings, one entry per item, each entry complete on its own"
+        # The contract's entries are fields the harness writes each line from (`app.acceptance.contract_lines`).
+        + ("; `interface_contract`'s entries are objects of fields, as its description gives them."
+           if "interface_contract" in names else "."),
     ) if part)
 
 

@@ -140,8 +140,11 @@ def a_specification(**fields: Any) -> Any:
 
     every = {name: ["written"] for name, field in TechnicalSpecificationOutput.model_fields.items()
              if field.annotation == list[str]}
+    # A contract line every reader can check: one that follows no form is asked for again when the specification is
+    # written (`app.acceptance.contract_lines`).
     return TechnicalSpecificationOutput(**{**every, "product_scope": "Notes over HTTP.",
-                                           "file_plan": ["notes-api/src/app.ts: routes"], **fields})
+                                           "file_plan": ["notes-api/src/app.ts: routes"],
+                                           "interface_contract": ["AC-1 GET /notes -> 200"], **fields})
 
 
 def an_architect(

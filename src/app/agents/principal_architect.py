@@ -15,11 +15,13 @@ import re
 import logging
 import os
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+
+from app.acceptance.contract_lines import ContractEntry, rendered
 
 from app.agents.brief_over_spec import WHAT_THE_BRIEF_STATES
 from app.agents.scope_discipline import SCOPE_DISCIPLINE
@@ -197,16 +199,22 @@ class TechnicalSpecificationOutput(BaseModel):
     # the harness can check without a model. Recorded when the acceptance
     # suite is locked and checked at release (`app.acceptance.interface_contract`). The library's call form is not
     # described here, where every product reads it: a library's requests add it (`contract_calls.rule_for`, OR.21).
-    interface_contract: list[str] = Field(
+    # Each entry as fields the harness writes the line from (Fable deep review 2026-12-10, B8: every run shipped lines
+    # no reader could check); a line written as text is kept as written (`app.acceptance.contract_lines`).
+    interface_contract: Annotated[
+        list[str], BeforeValidator(rendered, json_schema_input_type=list[str | ContractEntry])
+    ] = Field(
         default_factory=list,
         description=(
-            "The product's interface as exact checkable lines, each starting with the criterion "
-            "it serves, in one of three forms: `AC-3 GET /api/orders -> 200` (a route, the method, "
-            "and the status it answers a bare request with), `AC-1 page /login textbox \"Email\"` "
-            "(a control's ARIA role and accessible name on a page a visitor opens directly), and "
-            "`AC-5 command ledger add 12.50 -> exit 0` (a command and its exit code). Use the same "
-            "paths and names as the routes, pages and commands above; the acceptance tests and the "
-            "release check use exactly these. A library's request names the form its lines take instead."
+            "The product's interface as checkable entries, one object of fields each, from which the harness "
+            "writes the line: a route `{\"criterion\": \"AC-3\", \"method\": \"GET\", \"path\": \"/api/orders\", "
+            "\"statuses\": [200]}` (the status it answers a bare request with; `condition` says what any other "
+            "request is, as `for an id no order has`), a control on a page a visitor opens directly "
+            "`{\"criterion\": \"AC-1\", \"page\": \"/login\", \"role\": \"textbox\", \"name\": \"Email\"}` (its ARIA "
+            "role and accessible name), or a command `{\"criterion\": \"AC-5\", \"command\": \"ledger add 12.50\", "
+            "\"exit\": 0}` (`stdout` for text it prints). One route or one control an entry. Use the same paths "
+            "and names as the routes, pages and commands above; the acceptance tests and the release check use "
+            "exactly these. A library's request names the form its lines take instead, written as text."
         ),
     )
     specialist_advice_decisions: list[str] = Field(

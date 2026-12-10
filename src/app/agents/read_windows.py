@@ -35,6 +35,12 @@ ON_BY_DEFAULT = False
 
 #: The share of the room left that one widened read may take.
 SHARE_OF_THE_ROOM = 0.5
+#: A widened read gives at most this many times the lines asked, and at most `MOST_CHARACTERS` of numbered text in
+#: all (Fable review 2026-12-10, B2): measured over 15 runs, 150 reads were widened from 8,870 lines asked to 40,056
+#: given (about 3.1M characters more than asked), a 25-line read of the specification came back as 77,828 characters,
+#: and the widening hardly cut the reads that followed (0.89 later reads of the file against 1.06 unwidened).
+MOST_TIMES_ASKED = 3
+MOST_CHARACTERS = 12_000
 #: What the stage's held windows are kept under in `stage_memory`: the lines each read's text gave, by path.
 HELD_RECORD = "read windows held"
 #: The windows this widened, by tool call id: (path, first line, last line), 1-based and inclusive.
@@ -49,9 +55,9 @@ class _ReadWindowsSizedToTheRoom:
 
     ON_BY_DEFAULT = ON_BY_DEFAULT
     #: What the admin page says this switch does.
-    explanation = ("A read of a narrow range of a longer file is given more lines from the same start, up to the read "
-                   "tool's 400-line default, while the request has room for them (at most half the room left) and "
-                   "never into lines the conversation still holds. Measured on a medium run: one code review made 62 "
+    explanation = ("A read of a narrow range of a longer file is given more lines from the same start, up to three "
+                   "times the lines asked and 12,000 characters, while the request has room for them (at most half the "
+                   "room left) and never into lines the conversation still holds. Measured on a medium run: one code review made 62 "
                    "reads, almost all 50-60-line windows, at about 40k tokens of conversation a call.")
 
     @staticmethod
@@ -124,8 +130,9 @@ def widened_limit(offset: int, limit: int, lines: list[str], room: int | None,
     """The `limit` a read of `lines[offset:offset + limit]` is widened to, or None to read it as asked.
 
     Widened only when `limit` is below the default window and the file holds more lines past `offset + limit`; up to
-    the default window, the file's end, the first line past the asked window that `held` (1-based, inclusive) already
-    holds, and `SHARE_OF_THE_ROOM` of `room` (characters) for the whole numbered window.
+    the default window, `MOST_TIMES_ASKED` times the lines asked, the file's end, the first line past the asked window
+    that `held` (1-based, inclusive) already holds, and the smaller of `MOST_CHARACTERS` and `SHARE_OF_THE_ROOM` of
+    `room` (characters) for the whole numbered window.
     """
     from app.agents.workspace_paths import DEFAULT_READ_LINES
 
@@ -133,11 +140,11 @@ def widened_limit(offset: int, limit: int, lines: list[str], room: int | None,
     if room is None or offset < 0 or limit <= 0 or limit >= DEFAULT_READ_LINES or offset + limit >= total:
         return None
     asked_last = offset + limit  # 1-based number of the last line asked for
-    last = min(offset + DEFAULT_READ_LINES, total)
+    last = min(offset + DEFAULT_READ_LINES, offset + MOST_TIMES_ASKED * limit, total)
     for first_held, last_held in held:
         if last_held > asked_last and first_held <= last:
             last = min(last, max(asked_last, first_held - 1))
-    budget = int(max(room, 0) * SHARE_OF_THE_ROOM)
+    budget = min(int(max(room, 0) * SHARE_OF_THE_ROOM), MOST_CHARACTERS)
     gutter = len(str(last)) + 3  # the line number, two spaces and the newline
     used = sum(len(line) + gutter for line in lines[offset:asked_last])
     end = asked_last
@@ -277,6 +284,8 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 __all__ = [
     "HELD_RECORD",
+    "MOST_CHARACTERS",
+    "MOST_TIMES_ASKED",
     "NAME",
     "ON_BY_DEFAULT",
     "SAID",

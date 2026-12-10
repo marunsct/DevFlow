@@ -6533,12 +6533,16 @@ _SAYS_IT_FAILS = re.compile(r"\b(fails?|failing|failed|does not pass|cannot pass
 
 
 def open_problems_still_true(repo_root: str | Path, problems: list[str]) -> list[str]:
-    """The lock's open problems less those the latest measurement contradicts.
+    """The lock's open problems less those the latest measurement contradicts, and less the review's praise.
 
     A note that a named test fails is no longer true once that test passes: shipping it reads as a broken
     product when the suite ran green. A note naming any test still failing, or about a test's strength
-    rather than its outcome, is kept.
+    rather than its outcome, is kept. A review remark that asks for no change ("This is a strong test", "No issue
+    here") is no open problem (LF.2155, `app.delivery_notes.is_a_finding`).
     """
+    from app.delivery_notes import is_a_finding
+
+    problems = [problem for problem in problems if is_a_finding(str(problem))]
     outcomes: dict[str, str] = {}
     for criterion in (last_result(repo_root).get("criteria") or {}).values():
         for test in (criterion or {}).get("tests") or []:

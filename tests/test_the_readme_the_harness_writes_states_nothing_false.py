@@ -65,7 +65,7 @@ def test_using_it_runs_a_command_said_to_succeed_only_on_files_the_product_ships
     using = text.split("## Using it", 1)[1].split("\n## ", 1)[0]
     assert "python -m tool samples/shipped.csv" in using and "python -m tool --help" in using
     assert "export.csv" not in using
-    assert "python -m tool missing.csv  # -> exit 1" in using, "a run said to fail on a missing file is true as written"
+    assert "missing.csv" not in using, "a refusal is no example of use (LF.2154)"
     assert "`" not in using.replace("```", ""), "no example runs on into the sentence after it"
 
 
@@ -78,35 +78,29 @@ def _locked(root, criteria, results):
         for cid, tests in results.items()}}))
 
 
-def test_a_criterion_whose_locked_test_is_faulty_is_named_built_not_cut(tmp_path):
+def test_a_criterion_whose_locked_test_is_faulty_is_not_named_as_a_cut(tmp_path):
+    """A criterion built is no cut; the faulty test is the delivery notes' to name, not the README's (LF.2154)."""
     (tmp_path / "README.md").write_text("# Notes\n\nA notes service.\n")
     _locked(tmp_path, [("AC-4", "Each word of a text starts with a capital."), ("AC-7", "Notes can be exported.")],
             {"AC-4": [("test_ac4_examples", "passed"), ("test_ac4_tabs", "failed"), ("test_ac4_empty", "passed")],
              "AC-7": [("test_ac7_export", "failed")]})
-    faulty = ("its locked test cannot pass whatever is built, and the dispute judged it wrong: `test_ac4_tabs` "
-              "expects a newline to come back as a tab")
+    faulty = (suite.JUDGED_A_FAULTY_TEST + ", and the dispute judged it wrong: `test_ac4_tabs` expects a newline to "
+              "come back as a tab")
 
     release_docs.name_the_scope_cuts(tmp_path, {"AC-4": faulty, "AC-7": "could not be made to pass"})
 
     text = (tmp_path / "README.md").read_text()
-    cuts = text.split("## Scope cuts", 1)[1].split("\n## ", 1)[0]
-    faults = text.split("## Faulty tests", 1)[1].split("\n## ", 1)[0]
-    assert "AC-7" in cuts and "do not rely" in cuts and "AC-4" not in cuts
-    assert "**AC-4** (Each word of a text starts with a capital.): built" in faults
-    assert "`test_ac4_tabs`" in faults and "other 2 locked test(s) pass" in faults
-    assert "newline to come back as a tab" in faults and "do not rely" not in faults
+    cuts = text.split("## Scope cuts", 1)[1]
+    assert "AC-7" in cuts and "do not rely" in cuts and "AC-4" not in text
+    assert "## Faulty tests" not in text and "test_ac4_tabs" not in text
     for word in BANNED:
-        assert not re.search(rf"\b{re.escape(word)}\b", cuts + faults, re.IGNORECASE), word
+        assert not re.search(rf"\b{re.escape(word)}\b", cuts, re.IGNORECASE), word
 
 
-def test_the_faulty_tests_section_is_rewritten_not_added_again_and_goes_when_nothing_is_deferred(tmp_path):
-    (tmp_path / "README.md").write_text("# Notes\n\nA notes service.\n")
+def test_a_faulty_tests_section_an_earlier_release_wrote_is_removed(tmp_path):
+    (tmp_path / "README.md").write_text("# Notes\n\nA notes service.\n\n## Faulty tests\n\n- **AC-4**: built.\n")
     _locked(tmp_path, [("AC-4", "Each word of a text starts with a capital.")], {"AC-4": [("test_ac4_tabs", "failed")]})
-    faulty = {"AC-4": "its locked test cannot pass whatever is built, and it may not be repaired again in this run"}
-
-    release_docs.name_the_scope_cuts(tmp_path, faulty)
-    release_docs.name_the_scope_cuts(tmp_path, faulty)
-    assert (tmp_path / "README.md").read_text().count("## Faulty tests") == 1
 
     release_docs.name_the_scope_cuts(tmp_path, {})
+
     assert (tmp_path / "README.md").read_text() == "# Notes\n\nA notes service.\n"

@@ -71,8 +71,8 @@ def test_the_readme_names_every_variable_the_specification_declares(project) -> 
         release_docs.complete_the_handoff(project)
     text = (project / "app" / "README.md").read_text()
     assert "## Configuration" in text
-    assert "| `PORT` | 8000 | Port the service listens on. |" in text
-    assert "| `DATA_DIR` | data/ | Where the records are kept. |" in text
+    assert "| `PORT` | 8000 | Port the service listens on |" in text
+    assert "| `DATA_DIR` | data/ | Where the records are kept |" in text
     assert not BANNED.search(text)
 
 
@@ -92,7 +92,7 @@ def test_the_routes_are_in_the_readme_though_the_specification_names_them(projec
     with mock.patch.dict(os.environ, ON):
         release_docs.complete_the_handoff(project)
     text = (project / "app" / "README.md").read_text()
-    assert "## What it serves" in text and "| GET | `/items` | 200 |" in text and "| POST | `/items` | 201 |" in text
+    assert "## What it serves" in text and "| GET | `/items` | answers 200 |" in text and "| POST | `/items` | answers 201 |" in text
 
 
 def test_without_a_configuration_section_the_start_script_s_variables_are_listed(project) -> None:
@@ -119,7 +119,8 @@ def test_a_command_line_tool_s_readme_says_how_it_is_used_and_needs_no_second_te
     with mock.patch.dict(os.environ, ON):
         release_docs.complete_the_handoff(tmp_path)
     text = (tmp_path / "cli" / "README.md").read_text()
-    assert "## Using it" in text and "python -m wordstats <file>" in text and "python -m wordstats missing.txt" in text
+    # A refusal is no example of use (LF.2154).
+    assert "## Using it" in text and "python -m wordstats <file>" in text and "missing.txt" not in text
     assert "another terminal" not in text
     assert not BANNED.search(text)
 

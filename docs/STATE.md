@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-10 21:53 JST (written by `loop.sh state`). Harness 05d2b9a7 committed; 15fb1e80 deployed (not the same).
-**Live, and stopped in the last day:** run-318c70a3 running at specialist_backend_0
-**Last scored:** run-ca0074a0 fullstack-bookmarks-py 8/8 (completed, handoff 1.0; scored 12-10 21:53 JST); run-f9c9a801 notes-api-js 9/9 (completed, 77 active min, handoff 1.0; scored 12-10 20:37 JST); run-bd5103fe tasks-api 10/10 (completed, 101 active min, handoff 1.0; scored 12-10 20:22 JST).
+**As of:** 12-10 22:22 JST (written by `loop.sh state`). Harness 13529cb2 committed; 15fb1e80 deployed (not the same).
+**Live, and stopped in the last day:** run-9f22e783 running at principal_architect
+**Last scored:** run-318c70a3 fullstack-bookmarks-py 8/8 (completed, handoff 1.0; scored 12-10 22:22 JST); run-ca0074a0 fullstack-bookmarks-py 8/8 (completed, 74 active min, handoff 1.0; scored 12-10 21:53 JST); run-f9c9a801 notes-api-js 9/9 (completed, 77 active min, handoff 1.0; scored 12-10 20:37 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green 12-10 on 229f917. DEPLOYED 15fb1e8 08:56 JST (LF.2102-2149, both suites green). Count restarts on 15fb1e8 (FRONTIER=false): counted: notes-api 1, csvsum-cli 1, wordstats-cli 1, shortlinks-api 1, textkit-lib 1, tasks-api 1 (delivered_with_cuts), bookmarks-py 1, notes-api-js 1, bookmarks-py 2 (cuts), notes-api 2, csvsum-cli 2, wordstats-cli 2, shortlinks-api 2, textkit-lib 2, tasks-api 2, notes-api-js 2 (16 listed, 15 of 24 counted: textkit-lib 2 shipped foreign files, not counted; three with cuts; Fable review done, reports/reviews/2026-12-10-fable-deep-review.md, plan in improvement-plan.md); live bookmarks-py run-318c70a3 (20:38 JST), notes-api run-9f22e783 (21:53 JST). Owner: report when the count (3 per family) is done; 12-10 19:40: Fable deep review once every family has 2 runs. |
+| Suites | both green 12-10 on 229f917. DEPLOYED 15fb1e8 08:56 JST (LF.2102-2149, both suites green). Count restarts on 15fb1e8 (FRONTIER=false): counted: notes-api 1, csvsum-cli 1, wordstats-cli 1, shortlinks-api 1, textkit-lib 1, tasks-api 1 (delivered_with_cuts), bookmarks-py 1, notes-api-js 1, bookmarks-py 2 (cuts), bookmarks-py 3, notes-api 2, csvsum-cli 2, wordstats-cli 2, shortlinks-api 2, textkit-lib 2, tasks-api 2, notes-api-js 2 (17 listed, 16 of 24 counted: textkit-lib 2 shipped foreign files, not counted; three with cuts; Fable review done, reports/reviews/2026-12-10-fable-deep-review.md, plan in improvement-plan.md); live notes-api 3 run-9f22e783 (21:53 JST), textkit-lib 3 run-e05a6b4c (22:22 JST). Owner: report when the count (3 per family) is done; 12-10 19:40: Fable deep review once every family has 2 runs. |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

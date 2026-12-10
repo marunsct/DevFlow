@@ -363,6 +363,61 @@ def for_a_fixer(root: str | Path | None) -> str:
             + (f"{asked}\n" if asked else ""))
 
 
+#: How the line saying the project's environment is set up begins.
+ENVIRONMENT_LINE = "The project's environment is set up:"
+
+
+def environment_line(root: str | Path | None) -> str:
+    """One line saying the scaffold set the project's environment up and proved it, with the commands its own tests
+    ran with; "" for a project the harness did not set up and prove. Never raises.
+
+    Measured over 15 runs (Fable review 2026-12-10, B3): the suite author ran 77 commands finding out what was
+    installed (`pytest --version` 15, `ls -a` 16, `pip list` 4, `--collect-only` 8) and made the virtual environment
+    again 7 times, on a project the scaffold had set up and proven; none of its 26 first requests said so.
+    """
+    try:
+        from app.stacks import contract
+
+        found = contract.the_pack(root)
+        if found is None or not contract.scaffolded(found[1]):
+            return ""
+        pack, record = found
+        project = str(record.get("project") or "")
+        commands = [" ".join(record.get(name) or getattr(pack, name, ()) or ())
+                    for name in ("unit_test", "acceptance_test")]
+        commands = [f"`{command}`" for command in dict.fromkeys(c for c in commands if c.strip())]
+    except Exception:  # noqa: BLE001 - nothing said
+        return ""
+    where = f" in `{project}/`" if project else ""
+    ran = f", and its own tests ran and passed with {' and '.join(commands)}{where}" if commands else ""
+    return (f"{ENVIRONMENT_LINE} the scaffold installed its dependencies and its test runner{ran}. Run those commands "
+            "as they are: nothing needs installing, checking or making first.")
+
+
+def for_a_writer(root: str | Path | None) -> str:
+    """For a builder, the unit-test writer and the suite's author: the environment line and the fixer's toolchain
+    lines (`for_a_fixer`); "" when there is neither. Never raises."""
+    try:
+        said = environment_line(root)
+        lines = for_a_fixer(root)
+    except Exception:  # noqa: BLE001 - nothing said
+        return ""
+    block = "\n".join(part.strip() for part in (said, lines) if part.strip())
+    return f"\n\n{block}\n" if block else ""
+
+
+def with_the_writer_s_lines(request: dict[str, Any], root: str | Path | None) -> dict[str, Any]:
+    """`request` with `for_a_writer`'s lines appended to its last message. Never raises."""
+    try:
+        said = for_a_writer(root)
+        last = (request.get("messages") or [None])[-1]
+        if said and isinstance(last, dict) and isinstance(last.get("content"), str):
+            last["content"] += said
+    except Exception:  # noqa: BLE001 - the request as it was
+        logger.debug("Could not add the toolchain lines to a request", exc_info=True)
+    return request
+
+
 def release_gaps(root: str | Path | None) -> list[str]:
     """What the release ships against the facts: a withdrawn dependency, a toolchain mismatch left. [] when off."""
     if not enabled():
@@ -378,10 +433,10 @@ def release_gaps(root: str | Path | None) -> list[str]:
     return gaps
 
 
-__all__ = ["MISFIT_GAP", "SHEET", "SWITCH", "TOOLCHAINS_HEADING", "TOOLCHAIN_LINE", "VERSIONS_LINE", "WITHDRAWN_GAP",
-           "amend", "enabled", "fact", "is_the_harness_s_own",
-           "for_a_fixer", "library_lines", "read", "release_gaps", "toolchain_line", "toolchains", "toolchains_section",
-           "write"]
+__all__ = ["ENVIRONMENT_LINE", "MISFIT_GAP", "SHEET", "SWITCH", "TOOLCHAINS_HEADING", "TOOLCHAIN_LINE", "VERSIONS_LINE",
+           "WITHDRAWN_GAP", "amend", "enabled", "environment_line", "fact", "for_a_fixer", "for_a_writer",
+           "is_the_harness_s_own", "library_lines", "read", "release_gaps", "toolchain_line", "toolchains",
+           "toolchains_section", "with_the_writer_s_lines", "write"]
 
 
 #: The stack facts and the toolchain-fit check after an install (HK.1, HK.2): a release this toolchain cannot run cost

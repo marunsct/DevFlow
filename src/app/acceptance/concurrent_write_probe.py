@@ -528,4 +528,5 @@ declare_switch(
     "CONCURRENT_WRITE_PROBE", "Contract probes",
     on=BUILT_SWITCHES_GO_ON,
     signal="Writes made at the same moment are not each kept",
+    review_by="2027-01-15",
 )

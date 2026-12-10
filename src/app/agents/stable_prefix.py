@@ -91,4 +91,5 @@ __all__ = ["ADDED_NOTE", "ON_BY_DEFAULT", "SMALL_DOCUMENT_CHARACTERS", "SMALL_PR
            "held_instructions"]
 
 
-declare_switch("STABLE_STAGE_PREFIX", "Context and cost", reader="stable_stage_prefix_switch", on=BUILT_SWITCHES_GO_ON)
+declare_switch("STABLE_STAGE_PREFIX", "Context and cost", reader="stable_stage_prefix_switch", on=BUILT_SWITCHES_GO_ON,
+               review_by="2027-01-15")

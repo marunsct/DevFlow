@@ -147,4 +147,5 @@ declare_switch(
         "minutes (docs/measuring.md M15)"
     ),
     signal="so no file listing or search is offered",
+    review_by="2027-01-15",
 )

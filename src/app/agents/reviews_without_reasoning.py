@@ -39,4 +39,4 @@ def the_review_model(model: Any) -> Any:
 __all__ = ["ON_BY_DEFAULT", "enabled", "the_review_model"]
 
 
-declare_switch("REVIEWS_WITHOUT_REASONING", "Efficiency", on=BUILT_SWITCHES_GO_ON)
+declare_switch("REVIEWS_WITHOUT_REASONING", "Efficiency", on=BUILT_SWITCHES_GO_ON, review_by="2027-01-15")

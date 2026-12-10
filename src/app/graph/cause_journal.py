@@ -360,4 +360,5 @@ declare_switch(
         "test or takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)"
     ),
     signal=DIAGNOSIS,
+    review_by="2027-01-15",
 )

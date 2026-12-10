@@ -202,4 +202,4 @@ __all__: list[Any] = [
 ]
 
 
-declare_switch("EQUIVALENT_MUTANTS_REMEMBERED", "Efficiency", on=BUILT_SWITCHES_GO_ON)
+declare_switch("EQUIVALENT_MUTANTS_REMEMBERED", "Efficiency", on=BUILT_SWITCHES_GO_ON, review_by="2027-01-15")

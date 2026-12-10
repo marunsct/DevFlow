@@ -430,4 +430,4 @@ __all__ = [
 ]
 
 
-declare_switch("CONTESTED_TESTS_CONFIRMED", "Suite disputes", signal=SAYS)
+declare_switch("CONTESTED_TESTS_CONFIRMED", "Suite disputes", signal=SAYS, review_by="2027-01-15")

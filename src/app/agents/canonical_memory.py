@@ -32,4 +32,4 @@ def when(clock: str) -> str:
 __all__ = ["ON_BY_DEFAULT", "enabled", "when"]
 
 
-declare_switch("CANONICAL_MEMORY", "PREMIUM_PROJECT_INTELLIGENCE")
+declare_switch("CANONICAL_MEMORY", "PREMIUM_PROJECT_INTELLIGENCE", review_by="2027-01-15")

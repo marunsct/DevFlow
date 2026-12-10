@@ -164,4 +164,5 @@ declare_switch(
     on=BUILT_SWITCHES_GO_ON,
     signal=SAID,
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )

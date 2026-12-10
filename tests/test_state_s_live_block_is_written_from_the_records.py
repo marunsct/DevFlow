@@ -73,3 +73,58 @@ def test_deployed_is_the_running_worker_s_commit_not_the_newest_image_s(monkeypa
     monkeypatch.setattr(subprocess, "run", run)
     assert blocks._deployed() == "b" * 40
     assert asked[0][:3] == ["docker", "inspect", "langchain-worker-1"]
+
+
+def _facts(**more) -> dict:
+    return {"rc": {"tag": "rc-rc7", "sha": "1234567890ab", "time": "2026-12-05 12:56 JST", "fixes": "LF.900"},
+            "head": "aaaaaaaa11", "deployed": "bbbbbbbb22", "latest_fix": "LF.950", "model": "some-model",
+            "endpoint": "host:4001", "served": "Some-Model.gguf", "live": [("run-live-one", "running", "drafting")],
+            "switches": {"built_in": 50, "optional": 90, "groups": 20, "on": 40, "past_review": ["OLD_SWITCH"]},
+            "most_runs": "2",
+            "suites": {"suite": {"sha": "cccccccc33", "green": False, "tree": "clean", "at": "12-10 08:46 JST"}},
+            **more}
+
+
+def test_the_live_table_is_written_from_the_records_and_names_what_is_stale() -> None:
+    """On 12-10 the hand-kept table named a model, a deployed commit and a release candidate days old (Fable deep
+    review 2026-12-10, B9): every row of it is now written from what the records say."""
+    blocks = _module()
+
+    table = "\n".join(blocks.live_table(_facts()))
+
+    for fact in ("rc-rc7", "12345678", "some-model", "Some-Model.gguf",
+                 "aaaaaaaa committed; bbbbbbbb deployed (not the same)", "LF.950", "run-live-one running at drafting",
+                 "90 optional switches", "`OLD_SWITCH`", "At most 2 runs", "`suite` RED on cccccccc"):
+        assert fact in table, fact
+
+
+def test_a_fact_the_records_do_not_hold_is_said_to_be_unknown() -> None:
+    blocks = _module()
+
+    table = "\n".join(blocks.live_table({}))
+
+    assert "No release candidate cut" in table and "None live" in table and "No suite marks" in table
+    assert table.count("Unknown") == 3
+
+
+def test_the_written_table_keeps_the_state_file_s_limits(tmp_path) -> None:
+    """STATE.md holds at most 150 lines and 16,000 characters, no line over 1,000 (LR.64): a table written from long
+    records must not break them."""
+    blocks = _module()
+    state = tmp_path / "STATE.md"
+    state.write_text((Path(__file__).resolve().parents[1] / "docs" / "STATE.md").read_text())
+    many = _facts(live=[(f"run-{n:08d}", "running", "x" * 200) for n in range(40)],
+                  switches={"built_in": 1, "optional": 1, "groups": 1, "on": 1,
+                            "past_review": [f"SWITCH_NUMBER_{n}" for n in range(200)]})
+
+    assert blocks.rewrite(state, blocks.live_table(many))
+
+    lines = state.read_text().splitlines()
+    assert len(lines) <= 150 and len("\n".join(lines)) <= 16_000 and max(len(line) for line in lines) <= 1_000
+
+
+def test_the_repository_s_state_has_the_live_table_under_live_now() -> None:
+    text = (Path(__file__).resolve().parents[1] / "docs" / "STATE.md").read_text()
+    blocks = _module()
+    assert text.index("## Live now") < text.index(blocks.LIVE_START) < text.index(blocks.LIVE_END) < text.index(
+        "## Off until measured")

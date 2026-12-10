@@ -11,15 +11,23 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 <!-- /state:generated -->
 
 ## Live now
+<!-- live:generated -->
 | | |
 |---|---|
-| Phase | LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide). `rc-rc9` (967cdd0, LF.2083-2086) tagged 12-05 12:56 JST. `rc-rc8`: expenses-api and textkit-lib delivered; web-todo carried across the deploy (mixed). |
-| Models | olla `host.docker.internal:4001/olla/openai/v1`, model `qwen3.6-35b-a3b` again (owner 11-27 afternoon; two llama.cpp servers, 2 slots each, 186k context per slot since 12-04 10:55 JST, 4 requests at once). Runs pinned to it, build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request). Not yet measured by the new diagnosis; inkling was (12:16 JST). |
-| Harness | 967cdd0 deployed 12-05 12:54 JST (LF.2083-2086: byte-order-mark rule to the drafter and a probe that finds its command, a condition on another subject is not the field's rule). |
-| Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
-| Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
-| Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green 12-10 on 229f917. DEPLOYED 15fb1e8 08:56 JST (LF.2102-2149, both suites green). Count restarts on 15fb1e8 (FRONTIER=false): counted: notes-api 1, csvsum-cli 1, wordstats-cli 1, shortlinks-api 1, textkit-lib 1, tasks-api 1 (delivered_with_cuts), bookmarks-py 1, notes-api-js 1, bookmarks-py 2 (cuts), bookmarks-py 3, notes-api 2, csvsum-cli 2, wordstats-cli 2, shortlinks-api 2, textkit-lib 2, tasks-api 2, notes-api-js 2 (17 listed, 16 of 24 counted: textkit-lib 2 shipped foreign files, not counted; three with cuts; Fable review done, reports/reviews/2026-12-10-fable-deep-review.md, plan in improvement-plan.md); live notes-api 3 run-9f22e783 (21:53 JST), textkit-lib 3 run-e05a6b4c (22:22 JST). Owner: report when the count (3 per family) is done; 12-10 19:40: Fable deep review once every family has 2 runs. |
+| Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
+| Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
+| Harness | 26fc6452 committed; 15fb1e80 deployed (not the same); the fix log's latest row LF.2149. |
+| Runs | 2 live: run-9f22e783 running at acceptance_author_0; run-e05a6b4c running at acceptance_author_0. |
+| Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
+| Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
+| Suites | `suite` green on abc231b2 (dirty tree, 2026-12-10 08:46 JST); `suite-production` green on 7bc812bc (clean tree, 2026-12-10 08:49 JST). |
+<!-- /live:generated -->
+
+Kept by hand (the table above is written by `loop.sh state`):
+- Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
+- Count, restarted on 15fb1e8 (FRONTIER=false): counted: notes-api 1, csvsum-cli 1, wordstats-cli 1, shortlinks-api 1, textkit-lib 1, tasks-api 1 (delivered_with_cuts), bookmarks-py 1, notes-api-js 1, bookmarks-py 2 (cuts), notes-api 2, csvsum-cli 2, wordstats-cli 2, shortlinks-api 2, textkit-lib 2, tasks-api 2, notes-api-js 2 (16 listed, 15 of 24 counted: textkit-lib 2 shipped foreign files, not counted; three with cuts; Fable review done, reports/reviews/2026-12-10-fable-deep-review.md, plan in improvement-plan.md); live bookmarks-py run-318c70a3 (20:38 JST), notes-api run-9f22e783 (21:53 JST). Owner: report when the count (3 per family) is done; 12-10 19:40: Fable deep review once every family has 2 runs.
+- Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
+- Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; audit cron every 15 minutes.
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

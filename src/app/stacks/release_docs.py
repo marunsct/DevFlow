@@ -1064,4 +1064,4 @@ __all__ = ["FAULTY_TESTS_HEADING", "ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_
            "what_the_start_was_given"]
 
 
-declare_switch("RELEASE_DOCS_REQUIRED", "PREMIUM_DEEP_VERIFICATION")
+declare_switch("RELEASE_DOCS_REQUIRED", "PREMIUM_DEEP_VERIFICATION", review_by="2027-01-15")

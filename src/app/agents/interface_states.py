@@ -186,4 +186,5 @@ declare_switch(
     "INTERFACE_STATES_AS_CRITERIA", "Interface design",
     reader="interface_states_switch",
     signal="name what a person sees in three states",
+    review_by="2027-01-15",
 )

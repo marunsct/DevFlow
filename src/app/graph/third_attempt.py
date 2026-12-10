@@ -214,4 +214,5 @@ __all__ = ["AFTER", "FILE", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "ena
            "left_open", "sent", "to_the_tool_using_fixer", "what_is_new"]
 
 
-declare_switch("THIRD_ATTEMPT_NEEDS_SOMETHING_NEW", "Recurring causes", signal=SAID, record=RECORD_KIND)
+declare_switch("THIRD_ATTEMPT_NEEDS_SOMETHING_NEW", "Recurring causes", signal=SAID, record=RECORD_KIND,
+               review_by="2027-01-15")

@@ -35,7 +35,7 @@ from app.agents.technical_lead import SpecialistRole
 from app.tools.docs import docs_tools
 from app.tools.web_search import web_tools
 from app.tools.mcp_tools import tools_for as mcp_tools_for
-from app.analysis.package_exports import exports_tools
+from app.analysis.package_exports import exports_tools_in_the_tool_list
 from app.tools.package_registry import lookup_tools
 from app.tools.page_view import page_view_tools
 from app.tools.runtimes import runtime_tools
@@ -1583,7 +1583,7 @@ def create_specialist_agent(
         from app.agents import lean_fixer
 
         offered = [build_terminal_command_tool(resolved_repo_root, role_name=f"{role}_specialist"),
-                   build_journal_read_tool(resolved_repo_root), *exports_tools(resolved_repo_root),
+                   build_journal_read_tool(resolved_repo_root), *exports_tools_in_the_tool_list(resolved_repo_root),
                    *(web_tools_for_this_fix or [])]
         return create_role_agent(
             name=f"specialist_{role}", stage=_STAGE, system_prompt=lean_fixer.system_prompt(role),
@@ -1607,8 +1607,9 @@ def create_specialist_agent(
         build_journal_read_tool(resolved_repo_root),
         # Versions move faster than any model's training: see `app.tools.package_registry`.
         *lookup_tools(resolved_repo_root),
-        # What an installed package really exports, before a name is imported from it (WM.1, PACKAGE_EXPORTS_NAMED).
-        *exports_tools(resolved_repo_root),
+        # What an installed package really exports, before a name is imported from it (WM.1, PACKAGE_EXPORTS_NAMED):
+        # only where the stack's guidance names the tool (Fable review 2026-12-10, D1).
+        *exports_tools_in_the_tool_list(resolved_repo_root),
         # A framework's or package's current documentation, the web for what is
         # newer than the model, and the MCP servers: see `app.tools.docs`,
         # `app.tools.web_search` and `app.tools.mcp_tools`.

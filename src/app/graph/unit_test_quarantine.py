@@ -640,4 +640,5 @@ declare_switch(
         "a run it fires in loses a hidden test or takes 1.5x its family's 5-run active minutes (docs/measuring.md "
         "M15)"
     ),
+    review_by="2027-01-15",
 )

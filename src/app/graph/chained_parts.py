@@ -434,4 +434,5 @@ __all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "LEAST_PARTS", "MOST_PA
            "request_for", "said", "settle", "started", "uncovered", "write"]
 
 
-declare_switch("MEDIUM_BRIEF_AS_CHAINED_PARTS", "Run scope", signal=CUT_SAID, record=RECORD_KIND)
+declare_switch("MEDIUM_BRIEF_AS_CHAINED_PARTS", "Run scope", signal=CUT_SAID, record=RECORD_KIND,
+               review_by="2027-01-15")

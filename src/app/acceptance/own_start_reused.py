@@ -100,4 +100,5 @@ declare_switch(
     "OWN_START_REUSED_ON_UNCHANGED_CODE", "Efficiency",
     signal="The product's own start was not run again: its code is unchanged",
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )

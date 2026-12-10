@@ -316,4 +316,5 @@ declare_switch(
     "DOCUMENTATION_EXCERPTS_BOUNDED", "Context and cost",
     reader="bounded_excerpts_switch",
     signal=BOUNDED_SAID,
+    review_by="2027-01-15",
 )

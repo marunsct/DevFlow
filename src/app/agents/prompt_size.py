@@ -199,15 +199,18 @@ declare_switch(
     reader="qa_prompt_trimmed_switch",
     signal="Stack guidance kept to its parts about tests for",
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )
 declare_switch(
     "REVIEWER_SHAPED_PLUGIN_CONTENT", "Context and cost",
     reader="reviewer_shaped_switch",
     signal="Stack guidance kept to its review lines for",
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )
 declare_switch(
     "LEAD_REPLAN_REQUEST_SMALLER", "Context and cost",
     reader="lead_replan_smaller_switch",
     signal="Held whole: the files this sprint's last attempt planned and changed",
+    review_by="2027-01-15",
 )

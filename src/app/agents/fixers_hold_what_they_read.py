@@ -59,4 +59,4 @@ def note(stage: str, held: list[str]) -> None:
 __all__ = ["FIXING_STAGES", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", "enabled", "explanation", "is_a_fixer", "note"]
 
 
-declare_switch("FIXERS_HOLD_WHAT_THEY_READ", "Efficiency", signal=SAID, record=RECORD_KIND)
+declare_switch("FIXERS_HOLD_WHAT_THEY_READ", "Efficiency", signal=SAID, record=RECORD_KIND, review_by="2027-01-15")

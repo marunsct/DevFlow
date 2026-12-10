@@ -218,6 +218,14 @@ def _a_test_that_ran_here(repo_root: str | Path, acceptance_dir: str) -> str:
     )
 
 
+def _the_toolchain_here(repo_root: str | Path) -> str:
+    """The environment line and the toolchain lines a writer is given (`stack_facts.for_a_writer`), as a section."""
+    from app.stacks import stack_facts
+
+    said = stack_facts.for_a_writer(repo_root).strip()
+    return f"{said}\n\n" if said else ""
+
+
 def _the_interface_contract(lines: Sequence[str]) -> str:
     """The architect's interface contract as a section of the brief, or "" when there is none."""
     kept = [" ".join(str(line).split()) for line in lines or () if str(line).strip()]
@@ -385,6 +393,8 @@ def build_author_request(
         f"{feedback_text}"
         f"--- How to write them ---\n{_how_to_write_them(repo_root, project, acceptance_dir, stack)}\n\n"
         f"{_a_test_that_ran_here(repo_root, acceptance_dir)}"
+        # The environment the scaffold set up and the toolchain here, as fixers are told them (Fable review, B6).
+        + _the_toolchain_here(repo_root)
         + (f"--- The brief, as the customer wrote it ---\n{brief.strip()[:BRIEF_CHARS]}\n\n" if brief.strip() else "")
         + _the_names_the_brief_gives(brief)
         + _the_interface_contract(interface_contract)

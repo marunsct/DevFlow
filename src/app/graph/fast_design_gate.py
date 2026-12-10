@@ -441,4 +441,5 @@ declare_switch(
         "5-run active minutes (docs/measuring.md M-LF.1524)"
     ),
     signal=SAID,
+    review_by="2027-01-15",
 )

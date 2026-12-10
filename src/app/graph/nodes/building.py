@@ -850,6 +850,10 @@ def specialist_dispatch_node(state: WorkflowGraphState, config: RunnableConfig, 
         )
         # The facts the work is built and judged under (plan CM.1).
         request = with_the_facts(request, state["repository"].root_path, built=False)
+        # The environment the scaffold set up and the toolchain here, as fixers are told them (Fable review, B6).
+        from app.stacks import stack_facts
+
+        request = stack_facts.with_the_writer_s_lines(request, state["repository"].root_path)
         # What the design review approved the specification on (LF.1512).
         from app.agents.design_review_conditions import with_the_conditions
 

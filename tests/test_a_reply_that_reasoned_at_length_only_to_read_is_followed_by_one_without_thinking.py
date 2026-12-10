@@ -121,7 +121,7 @@ def test_each_time_thinking_goes_off_for_it_the_run_s_transcript_says_so_as_the_
     _sent(*_reply(20_000, "read_file"))
 
     records = [json.loads(line) for line in (tmp_path / "transcripts" / "run-r.jsonl").read_text().splitlines()]
-    noted = [r for r in records if r["kind"] != "model_request" and r["kind"] != "model_response"]
+    noted = [r for r in records if r["kind"] not in ("model_request", "model_response", "switch_reached")]
     assert [(r["stage"], r["reasoning_tokens"]) for r in noted] == [("specialist_testing_3", 20_000)]
     assert switch_firing.fired(noted) == ["LONG_REASONING_BEFORE_A_READ"]
 

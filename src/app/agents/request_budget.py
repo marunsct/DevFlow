@@ -243,4 +243,5 @@ declare_switch(
     reader="for_every_stage_switch",
     signal=SAID_FOR_EVERY_STAGE,
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )

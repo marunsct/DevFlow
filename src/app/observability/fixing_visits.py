@@ -4,7 +4,9 @@ A fixing stage is named for its test round and its defect's place (`defect_fix_<
 from one again in each sprint and after each re-plan, so one name is several visits. Measured over a window of runs
 (fixer review 2026-12-07): 72 of 371 fixing names held more than 17 calls, up to 76, and every per-stage count (calls,
 writes, cap hits) mixed visits. `visits` gives one row per visit: its sprint, its attempt, its model calls, whether it
-wrote a file and at which call it first did, the commands it ran, the rewrite's calls in it, and how its defect ended.
+wrote a file and at which call it first did, the commands it ran, the rewrite's calls in it, the seconds its model
+calls took, the source of the defect it was shown (`test round`, `mutation`, `acceptance suite`...) and how its defect
+ended.
 
 How a visit is told from the next one of the same name, from records the run already writes:
 
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 import statistics
 from collections import Counter
 from typing import Any, Iterable
@@ -57,6 +60,13 @@ def _int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def _at(record: dict[str, Any]) -> float | None:
+    try:
+        return datetime.fromisoformat(str(record.get("at"))).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
 def _did_not_write(raw: Any) -> bool:
     if isinstance(raw, dict):
         return bool(raw.get("error"))
@@ -72,6 +82,7 @@ def visits(records: Iterable[Any]) -> list[dict[str, Any]]:
     seen: Counter = Counter()
     out: list[dict[str, Any]] = []
     writes: dict[Any, tuple[dict[str, Any], int]] = {}
+    asked: dict[str, list[float | None]] = {}
 
     def wrote(visit: dict[str, Any], at_call: int) -> None:
         if not visit["wrote"]:
@@ -107,11 +118,18 @@ def visits(records: Iterable[Any]) -> list[dict[str, Any]]:
             visit = {"stage": stage, "sprint": sprint, "attempt": attempt, "visit": seen[stage], "calls": 0,
                      "output_tokens": 0, "wrote": False, "first_write_call": None, "commands": 0,
                      "rewrite_calls": 0, "rewrite_unchanged": 0, "rewrite_wrote": False, "candidates_answered": False,
-                     "unmeasured_checks": 0, "outcome": ""}
+                     "unmeasured_checks": 0, "seconds": 0.0, "source": "", "outcome": ""}
             open_[stage] = visit
             out.append(visit)
-        if kind == "model_response":
+        if kind == "model_request":
+            asked.setdefault(stage, []).append(_at(r))
+        elif kind == "model_error" and asked.get(stage):
+            asked[stage].pop(0)
+        elif kind == "model_response":
             visit["calls"] += 1
+            began, ended = (asked[stage].pop(0) if asked.get(stage) else None), _at(r)
+            if began is not None and ended is not None:
+                visit["seconds"] = round(visit["seconds"] + max(ended - began, 0.0), 1)
             visit["output_tokens"] += int(((r.get("usage") or {}).get("output_tokens")) or 0)
         elif kind == "tool_call":
             tool = str(r.get("tool") or "")
@@ -126,6 +144,7 @@ def visits(records: Iterable[Any]) -> list[dict[str, Any]]:
         elif kind == "defect":
             event = str(r.get("event") or "")
             detail = str(r.get("detail") or "")
+            visit["source"] = visit["source"] or str(r.get("source") or "")
             if event == "rewrite reply":
                 visit["rewrite_calls"] += 1
                 if detail.startswith("unchanged:"):

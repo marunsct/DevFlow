@@ -331,4 +331,5 @@ __all__ = [
 declare_switch(
     "SPECIALIST_DOMAIN_REVIEW", "Review gates",
     signal="Your own domain: defects in this sprint's changed files",
+    review_by="2027-01-15",
 )

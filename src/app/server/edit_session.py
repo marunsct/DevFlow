@@ -1022,4 +1022,5 @@ __all__ = [
 ]
 
 
-declare_switch("CO_DEVELOPMENT", "Co-development", reader="co_development_switch", signal=NOTE_OPENING)
+declare_switch("CO_DEVELOPMENT", "Co-development", reader="co_development_switch", signal=NOTE_OPENING,
+               review_by="2027-01-15")

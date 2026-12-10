@@ -684,6 +684,16 @@ class Check:
     raises: str = ""
 
 
+def _unquoted(command: str) -> str:
+    """A command as its program and arguments, without the code quoting a line wrote it in (`` `python -m x` ``).
+
+    Measured on one command-line run (Fable review 2026-12-10, B8): 16 lines holding their command in backticks were
+    left unchecked at release - "'`python' is not permitted for role 'testing_specialist'": the opening backtick was
+    read as part of the program's name.
+    """
+    return command.strip().strip("`").strip()
+
+
 def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
     """The checks the lines declare, and the lines that follow no form."""
     checks: list[Check] = []
@@ -744,12 +754,13 @@ def parse(lines: list[str] | tuple[str, ...]) -> tuple[list[Check], list[str]]:
             role = _ELEMENT_ROLES.get(match[3], match[3])
             checks.append(Check(match[1], "page", line, path=match[2], role=role, name=match[4]))
         elif match := _COMMAND.match(line):
-            checks.append(Check(match[1], "command", line, command=match[2], exit_code=int(match[3])))
+            checks.append(Check(match[1], "command", line, command=_unquoted(match[2]), exit_code=int(match[3])))
         elif match := _COMMAND_WITH_OUTPUT.match(line):
-            checks.append(Check(match[1], "command", line, command=match[2], exit_code=int(match[6]),
+            checks.append(Check(match[1], "command", line, command=_unquoted(match[2]), exit_code=int(match[6]),
                                 stdout=match[4] or "", note=(match[5] or "").strip()))
         elif match := _COMMAND_EXIT_THEN_OUTPUT.match(line):
-            checks.append(Check(match[1], "command", line, command=match[2], exit_code=int(match[3]), stdout=match[5]))
+            checks.append(Check(match[1], "command", line, command=_unquoted(match[2]), exit_code=int(match[3]),
+                                stdout=match[5]))
         elif several := _several_controls(line):
             checks.extend(several)
         elif (lenient := _lenient_page(line)) is not None:

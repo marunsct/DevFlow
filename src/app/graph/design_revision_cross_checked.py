@@ -705,4 +705,5 @@ __all__ = [
 ]
 
 
-declare_switch("DESIGN_REVISION_CROSS_CHECKED", "Review gates", on=BUILT_SWITCHES_GO_ON, signal=SAID)
+declare_switch("DESIGN_REVISION_CROSS_CHECKED", "Review gates", on=BUILT_SWITCHES_GO_ON, signal=SAID,
+               review_by="2027-01-15")

@@ -368,6 +368,33 @@ def _where_the_code_goes(root: Path) -> str:
     )
 
 
+#: The decision log, as the workflow keeps it.
+DECISION_LOG = "docs/decision_log.md"
+#: A decision log this short is quoted whole in the listing before anything is built; a longer one is listed only.
+MOST_QUOTED_LINES = 80
+MOST_QUOTED_CHARACTERS = 6_000
+#: Said before the quoted log.
+QUOTED_LOG = "docs/decision_log.md as it stands, quoted whole - there is no need to read it"
+
+
+def _the_decision_log_quoted(root: Path, names: list[str]) -> str:
+    """The decision log, quoted whole, for a listing made before any code is written; "" when it is not there or long.
+
+    Measured over 15 runs (Fable review 2026-12-10, B6): `docs/decision_log.md`, 27-34 lines, was read 83 times by the
+    stages before the specification and its review (every tools-and-models stage, the stack selector, the architect,
+    the advisers), and 75 replies did nothing else; the listing named it and its size, never what it said.
+    """
+    if DECISION_LOG not in names:
+        return ""
+    try:
+        text = (root / DECISION_LOG).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+    if not text or len(text.splitlines()) > MOST_QUOTED_LINES or len(text) > MOST_QUOTED_CHARACTERS:
+        return ""
+    return f"\n\n{QUOTED_LOG}:\n<<<\n{text}\n>>>"
+
+
 def render_workspace_digest(
     repo_root: str | Path, max_files: int = MAX_FILES, *, refresh: bool = False
 ) -> str:
@@ -442,6 +469,7 @@ def render_workspace_digest(
             "workflow's own documents. Anything a specification names is "
             "planned, not present, so do not read for it or record its absence "
             "as a defect; the stages after this one write it."
+            + _the_decision_log_quoted(root, names)
         )
     if _nothing_here_is_evidence(names):
         return (

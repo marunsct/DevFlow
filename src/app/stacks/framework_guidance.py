@@ -204,4 +204,5 @@ __all__ = ["FOR_ROLE", "HEADING_WORDS", "MOST_NOTE_CHARACTERS", "SECURITY", "SWI
            "release_of"]
 
 
-declare_switch("FRAMEWORK_GUIDANCE_FOR_ADVISERS", "Internet lookups", reader="guidance_switch", signal=HEADING_WORDS)
+declare_switch("FRAMEWORK_GUIDANCE_FOR_ADVISERS", "Internet lookups", reader="guidance_switch", signal=HEADING_WORDS,
+               review_by="2027-01-15")

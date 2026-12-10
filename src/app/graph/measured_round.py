@@ -100,4 +100,4 @@ __all__ = ["ON_BY_DEFAULT", "RECORD_KIND", "SAID", "SPLIT_HEADING", "enabled", "
            "the_harness_s_own", "the_split"]
 
 
-declare_switch("MEASURED_ROUND_WHEN_RED", "Efficiency", signal=SAID, record=RECORD_KIND)
+declare_switch("MEASURED_ROUND_WHEN_RED", "Efficiency", signal=SAID, record=RECORD_KIND, review_by="2027-01-15")

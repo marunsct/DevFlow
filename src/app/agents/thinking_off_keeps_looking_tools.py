@@ -109,4 +109,4 @@ __all__ = ["LOOKING_TOOLS", "NAME", "NOTICE", "ON_BY_DEFAULT", "RECORD_KIND", "S
 
 
 declare_switch("THINKING_OFF_KEEPS_LOOKING_TOOLS", "Efficiency", reader="switch", on=BUILT_SWITCHES_GO_ON, signal=SAID,
-               record=RECORD_KIND)
+               record=RECORD_KIND, review_by="2027-01-15")

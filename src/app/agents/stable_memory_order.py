@@ -35,4 +35,5 @@ declare_switch(
     "STABLE_MEMORY_ORDER", "Efficiency",
     on=BUILT_SWITCHES_GO_ON,
     signal="The documents that hold for every fix come first, the code after them",
+    review_by="2027-01-15",
 )

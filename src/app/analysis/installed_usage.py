@@ -603,4 +603,5 @@ declare_switch(
     "USAGE_NOTES_FROM_THE_INSTALLED_PACKAGE", "Internet lookups",
     reader="usage_notes_switch",
     signal=HEADING,
+    review_by="2027-01-15",
 )

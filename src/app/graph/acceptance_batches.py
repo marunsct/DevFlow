@@ -93,4 +93,4 @@ def note(index: int, total: int, group: Sequence[Any], files: Sequence[str]) -> 
 __all__ = ["CRITERIA_A_BATCH", "ON_BY_DEFAULT", "enabled", "groups", "note", "plan"]
 
 
-declare_switch("BATCH_ACCEPTANCE_AUTHOR", "Context and cost")
+declare_switch("BATCH_ACCEPTANCE_AUTHOR", "Context and cost", review_by="2027-01-15")

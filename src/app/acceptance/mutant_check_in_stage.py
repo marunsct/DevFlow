@@ -78,4 +78,5 @@ declare_switch(
     "MUTANT_CHECK_IN_THE_FIX_STAGE", "Efficiency",
     on=BUILT_SWITCHES_GO_ON,
     signal="The harness made the deliberate change described above",
+    review_by="2027-01-15",
 )

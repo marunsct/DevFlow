@@ -1,10 +1,11 @@
-"""A narrow range read is widened toward the read tool's 400-line default while the request has room (LF.1570).
+"""A narrow range read is widened, up to three times the lines asked and 12,000 characters, while the request has room
+(LF.1570; bounded by the Fable review 2026-12-10, B2).
 
 Measured on a medium run: one sprint's code review, on its second visit, made 62 reads, 55 of them distinct, almost all
 50-60-line windows such as `read_file(routes.py, offset 50, limit 60)`, at about 40k tokens of conversation a call -
 some 3M input tokens for one review. The file is the 939-line `routes.py` that review read, captured from its workspace.
-Behind `READ_WINDOWS_SIZED_TO_THE_ROOM`: the window keeps its start and is widened up to the default, the file's end and
-half the room left, never into lines the conversation still holds; one line ahead of the text says so.
+Behind `READ_WINDOWS_SIZED_TO_THE_ROOM`: the window keeps its start and is widened up to the default, three times the
+lines asked, 12,000 characters, the file's end and half the room left, never into lines the conversation still holds; one line ahead of the text says so.
 """
 from __future__ import annotations
 
@@ -81,17 +82,32 @@ def stage(tmp_path, monkeypatch):
     stage_memory.forget_everything()
 
 
-def test_a_sixty_line_window_with_room_is_widened_to_the_default_from_its_start(stage):
+def test_a_sixty_line_window_with_room_is_widened_to_three_times_the_lines_asked_from_its_start(stage):
     middleware, backend = stage
     _a_reply_reported(middleware, 40_000)  # 180,000 characters left
 
     given = _read(middleware, backend, offset=50, limit=60).content
 
-    assert _numbered(given) == list(range(51, 451))
-    assert LINES[449] in given
+    assert _numbered(given) == list(range(51, 231))
+    assert LINES[229] in given
     first = given.splitlines()[0]
-    assert "widened" in first and "51-450" in first and "939" in first and "51-110" in first
+    assert "widened" in first and "51-230" in first and "939" in first and "51-110" in first
     assert not BANNED.search(first)
+
+
+def test_a_window_of_long_lines_is_widened_to_no_more_than_twelve_thousand_characters(stage, tmp_path):
+    """Measured over 15 runs (Fable review 2026-12-10): a 25-line read of a specification of long lines came back as
+    77,828 characters; 150 widened reads gave 40,056 lines for 8,870 asked."""
+    middleware, backend = stage
+    long_lines = "\n".join(f"- entry {n}: " + "a statement of the specification " * 6 for n in range(1, 801))
+    (tmp_path / PATH.lstrip("/")).write_text(long_lines, encoding="utf-8")
+    _a_reply_reported(middleware, 40_000)
+
+    given = _read(middleware, backend, offset=100, limit=25).content
+
+    numbers = _numbered(given)
+    assert numbers[0] == 101 and 125 < numbers[-1] < 175
+    assert len(given.split("\n", 1)[1]) <= 12_000
 
 
 def test_a_window_near_the_end_is_widened_only_to_the_file_s_end(stage):
@@ -133,7 +149,7 @@ def test_a_window_is_not_widened_into_lines_the_conversation_still_holds(stage):
 
 
 def test_the_lines_a_widened_window_gave_are_held_for_the_next_reads(stage):
-    """The model's arguments named 51-110; the conversation holds 51-450, so a read of 301-360 adds nothing to it."""
+    """The model's arguments named 51-110; the conversation holds 51-230, so a read of 121-160 adds nothing to it."""
     middleware, backend = stage
     _a_reply_reported(middleware, 40_000)
     widened = _read(middleware, backend, call_id="r1", offset=50, limit=60)
@@ -145,9 +161,9 @@ def test_the_lines_a_widened_window_gave_are_held_for_the_next_reads(stage):
     ]
     _a_reply_reported(middleware, 45_000, conversation)
 
-    given = _read(middleware, backend, call_id="r2", offset=300, limit=60).content
+    given = _read(middleware, backend, call_id="r2", offset=120, limit=40).content
 
-    assert _numbered(given) == list(range(301, 361))
+    assert _numbered(given) == list(range(121, 161))
     assert "widened" not in given
 
 

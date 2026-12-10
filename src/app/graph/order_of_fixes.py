@@ -169,4 +169,5 @@ __all__ = ["LATEST_FIRST_SAID", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "SAID", 
            "latest_round_first", "moved_ahead", "note_the_order", "ordered", "raised_by_the_latest_round"]
 
 
-declare_switch("FIX_ORDER_CRITERIA_FIRST", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND)
+declare_switch("FIX_ORDER_CRITERIA_FIRST", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND,
+               review_by="2027-01-15")

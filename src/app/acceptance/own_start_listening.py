@@ -93,4 +93,5 @@ declare_switch(
     "OWN_START_ENDS_WHEN_IT_LISTENS", "Efficiency",
     signal="The product's own start was ended once it had listened on its port",
     record=RECORD_KIND,
+    review_by="2027-01-15",
 )

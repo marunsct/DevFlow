@@ -248,4 +248,5 @@ declare_switch(
     "DOMAIN_CRAFT_CHECKLISTS", "Builder craft",
     reader="craft_switch",
     signal="Craft checklist for your files",
+    review_by="2027-01-15",
 )

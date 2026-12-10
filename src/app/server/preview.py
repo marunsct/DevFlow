@@ -744,4 +744,4 @@ __all__ = [
 ]
 
 
-declare_switch("PRODUCT_PREVIEW", "Product preview", reader="preview_switch")
+declare_switch("PRODUCT_PREVIEW", "Product preview", reader="preview_switch", review_by="2027-01-15")

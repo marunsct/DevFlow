@@ -109,4 +109,4 @@ def from_records(records: list[dict]) -> float | None:
 __all__ = ["CHECKLIST", "ON_BY_DEFAULT", "RUBRIC_FILE", "Rubric", "enabled", "from_records", "score"]
 
 
-declare_switch("SCREENSHOT_RUBRIC", "PREMIUM_DEEP_VERIFICATION")
+declare_switch("SCREENSHOT_RUBRIC", "PREMIUM_DEEP_VERIFICATION", review_by="2027-01-15")

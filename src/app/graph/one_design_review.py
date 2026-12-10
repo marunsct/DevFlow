@@ -93,4 +93,4 @@ def contradictions(specification: Any) -> list[str]:
 __all__ = ["MOST_CONTRADICTIONS", "NOT_STATEMENTS", "ON_BY_DEFAULT", "SAID", "applies", "contradictions", "enabled"]
 
 
-declare_switch("ONE_DESIGN_REVIEW", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID)
+declare_switch("ONE_DESIGN_REVIEW", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, review_by="2027-01-15")

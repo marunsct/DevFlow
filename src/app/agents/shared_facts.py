@@ -360,4 +360,5 @@ def with_the_facts(request: dict[str, Any], root: str | Path | None, *, built: b
     return request
 
 
-declare_switch("SHARED_FACTS", "PREMIUM_PROJECT_INTELLIGENCE", signal="The facts this work is built and judged under")
+declare_switch("SHARED_FACTS", "PREMIUM_PROJECT_INTELLIGENCE", signal="The facts this work is built and judged under",
+               review_by="2027-01-15")

@@ -26,4 +26,5 @@ declare_switch(
     "REASONING_KEPT_AFTER_AN_ANSWER", "Context and cost",
     reader="reasoning_kept_switch",
     on=BUILT_SWITCHES_GO_ON,
+    review_by="2027-01-15",
 )

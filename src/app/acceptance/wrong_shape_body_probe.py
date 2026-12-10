@@ -155,4 +155,5 @@ __all__ = ["ON_BY_DEFAULT", "RUNNERS", "SAID", "SHAPES", "described", "enabled",
            "pytest_wrong_shape_checks", "wrong_shape_errors"]
 
 
-declare_switch("WRONG_SHAPE_BODY_PROBE", "Contract probes", on=BUILT_SWITCHES_GO_ON, signal=SAID)
+declare_switch("WRONG_SHAPE_BODY_PROBE", "Contract probes", on=BUILT_SWITCHES_GO_ON, signal=SAID,
+               review_by="2027-01-15")

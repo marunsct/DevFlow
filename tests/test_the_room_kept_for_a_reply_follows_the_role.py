@@ -98,8 +98,9 @@ def test_the_stage_is_noted_once_with_the_reservation_used_as_the_switch_having_
     for tokens in (10, 20, 30):
         middleware._should_summarize(MESSAGES, tokens)
     records = [json.loads(line) for line in (tmp_path / "transcripts" / "run-r.jsonl").read_text().splitlines()]
+    noted = [r for r in records if r["kind"] == "reply_room"]
 
-    assert [(r["kind"], r["stage"], r["reserved_tokens"]) for r in records] == [("reply_room", "specialist_testing_5", 9_000)]
+    assert [(r["kind"], r["stage"], r["reserved_tokens"]) for r in noted] == [("reply_room", "specialist_testing_5", 9_000)]
     assert switch_firing.fired(records) == ["REPLY_ROOM_SIZED_PER_ROLE"]
 
 

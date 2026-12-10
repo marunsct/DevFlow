@@ -138,4 +138,4 @@ __all__ = ["ON_BY_DEFAULT", "PREFIX", "ceiling_for", "deep_if_new", "enabled", "
            "served_as", "served_now", "set_ceiling"]
 
 
-declare_switch("MODEL_GUIDANCE", "PREMIUM_MODEL_TUNING")
+declare_switch("MODEL_GUIDANCE", "PREMIUM_MODEL_TUNING", review_by="2027-01-15")

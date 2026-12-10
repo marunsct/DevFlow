@@ -250,4 +250,5 @@ declare_switch(
         "1.5x its family's 5-run active minutes (docs/measuring.md M15)"
     ),
     signal="were drafted before it and are shown below as they are now",
+    review_by="2027-01-15",
 )

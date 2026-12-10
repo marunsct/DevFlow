@@ -494,4 +494,4 @@ __all__ = [
 
 
 declare_switch("CROSS_CUTTING_CRITERIA_BY_SPRINT", "Acceptance criteria", reader="cross_cutting_switch",
-               signal=DUE_FOR_WHAT_IS_BUILT)
+               signal=DUE_FOR_WHAT_IS_BUILT, review_by="2027-01-15")

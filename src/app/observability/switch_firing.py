@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Iterable
 
-from app.switches import DECLARED
+from app.switches import DECLARED, REACHED_RECORD
 
 #: Switch -> text only that switch puts in a model request, a tool's answer or a harness record: the `signal` of its
 #: declaration in its own module (`app.switches.declare_switch`).
@@ -103,6 +103,13 @@ def chance_lines(records: Iterable[Any], decisions: str) -> list[str]:
     return lines
 
 
+def reached(records: Iterable[Any]) -> list[str]:
+    """The operated switches the run's code asked while they were on (`app.switches.REACHED_RECORD`), sorted: each
+    reached the place where it acts, whether or not it then changed anything."""
+    return sorted({str(r.get("switch") or "") for r in records
+                   if isinstance(r, dict) and r.get("kind") == REACHED_RECORD} - {""})
+
+
 def without_a_signal(records: Iterable[Any]) -> list[str]:
     """The switches on throughout the run that have no firing signal here at all, sorted: whether they acted cannot be
     told from the run's records, so the switch gate can say nothing of them (90 of 125 when measured)."""
@@ -110,13 +117,19 @@ def without_a_signal(records: Iterable[Any]) -> list[str]:
 
 
 def no_signal_line(records: Iterable[Any]) -> str:
-    """The report line naming the switches on throughout with no firing signal; "" when there are none."""
+    """The report line naming the switches on throughout with no firing signal of their own - those the run's code
+    reached while on, and those it never asked; "" when there are none."""
+    records = list(records)
     names = without_a_signal(records)
     if not names:
         return ""
+    asked = set(reached(records))
+    were = [name for name in names if name in asked]
+    never = [name for name in names if name not in asked]
     return (f"  {len(names):>4}  switches on throughout with no firing signal, so whether they acted cannot be told: "
-            + " ".join(names))
+            f"reached while on {len(were)}" + (f" ({' '.join(were)})" if were else "") + f"; never asked {len(never)}"
+            + (f" ({' '.join(never)})" if never else ""))
 
 
 __all__ = ["CHANCES", "Chance", "HARNESS_RECORDS", "SIGNALS", "chance_lines", "fired", "no_signal_line",
-           "on_throughout", "silent", "without_a_signal"]
+           "on_throughout", "reached", "silent", "without_a_signal"]

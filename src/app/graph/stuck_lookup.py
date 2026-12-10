@@ -544,9 +544,10 @@ __all__ = ["LOOKED_UP", "LOOKUP_EVENT", "MUTATION_FINDING", "NOTHING_FOUND", "NO
            "section"]
 
 
-declare_switch("WEB_LOOKUP_WHEN_STUCK", "Internet lookups", on=WEB_TOOLS_ON_FOR_EVERY_RUN)
+declare_switch("WEB_LOOKUP_WHEN_STUCK", "Internet lookups", on=WEB_TOOLS_ON_FOR_EVERY_RUN, review_by="2027-01-15")
 declare_switch(
     "LOOKUP_AT_FIRST_SIGHT", "Internet lookups",
     reader="first_sight_switch",
     signal="Looked up when first seen: this error comes from the installed package",
+    review_by="2027-01-15",
 )

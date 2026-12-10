@@ -199,7 +199,8 @@ class _IntakeAsksFirst:
 intake_asks_first_switch = _IntakeAsksFirst()
 
 
-declare_switch("ASSUMPTIONS_GATE", "PREMIUM_DEEP_VERIFICATION", signal="Open questions, answered")
+declare_switch("ASSUMPTIONS_GATE", "PREMIUM_DEEP_VERIFICATION", signal="Open questions, answered",
+               review_by="2027-01-15")
 declare_switch(
     "INTAKE_ASKS_FIRST", "Review gates",
     reader="intake_asks_first_switch",
@@ -209,4 +210,5 @@ declare_switch(
         "takes 1.5x its family's 5-run active minutes (docs/measuring.md M15)"
     ),
     signal="only those whose answer would change what the product does",
+    review_by="2027-01-15",
 )

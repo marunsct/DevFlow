@@ -175,4 +175,5 @@ __all__ = ["ACCEPTED_PAST", "DESTROYS_STORED_DATA", "HELD_ONCE", "HELD_SAID", "L
 #: Why it is deployed on although its code default is off (the declaration's `on`).
 ON_BY_OWNER_DECISION = ("owner 12-09: the review ranked it adopt-now, so it is on; off at once if a run it fires in "
                         "loses a hidden test or the extra sprint pass costs more than the finding is worth")
-declare_switch("GATING_FINDING_HOLDS_RELEASE", "Review gates", on=ON_BY_OWNER_DECISION, signal=HELD_SAID)
+declare_switch("GATING_FINDING_HOLDS_RELEASE", "Review gates", on=ON_BY_OWNER_DECISION, signal=HELD_SAID,
+               review_by="2027-01-15")

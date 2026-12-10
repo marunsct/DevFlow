@@ -484,4 +484,5 @@ __all__ = ["BRANCH_PREFIX", "DOWNLOADS", "DeliveryError", "HOSTS", "ON_BY_DEFAUL
            "open_pull_request", "push", "remember"]
 
 
-declare_switch("PULL_REQUEST_DELIVERY", "Existing projects", signal=SAYS, record="repository_delivery")
+declare_switch("PULL_REQUEST_DELIVERY", "Existing projects", signal=SAYS, record="repository_delivery",
+               review_by="2027-01-15")

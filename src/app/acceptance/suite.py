@@ -2247,6 +2247,81 @@ _A_MATCHER_MET_NOTHING = re.compile(r"Matcher error:[\s\S]{0,200}?Received(?: ha
 _THE_PRODUCT_ANSWERED_NOT_JSON = re.compile(r"Unexpected token [^\n]{0,8}, \"[^\n]{0,40}\"\.{3} is not valid JSON")
 
 
+def raised_in_a_product_file(repo_root: str | Path, message: str) -> str:
+    """The project file a failure's error was raised in, when it is the product's and not a test's; "".
+
+    The raising frame is a script runtime's first frame or Python's last, libraries passed over
+    (`first_failing_step.where_it_threw`'s reading); it is found in the project by the longest tail of its path, so an
+    absolute path in a container finds the same file. A test file, a test helper or a file in the suite's own folder is
+    not the product's. Measured on one run: a `NameError` raised at line 141 of the service's own module, in the output
+    a test quoted, was sent to the suite's writer seven times as "an error in the test's own code".
+    """
+    from app.acceptance import first_failing_step as steps
+
+    where = location(repo_root)
+    if where is None:
+        return ""
+    project, acceptance_dir = where
+    base = Path(repo_root) / project
+    said = steps._plain(message)  # noqa: SLF001 - the same reading of a failure as its frame readers
+    scripts = [m.group(1) for m in steps._A_SCRIPT_FRAME.finditer(said) if not steps._A_LIBRARY.search(m.group(1))]
+    pythons = [m.group(1) or m.group(3) for m in steps._A_PYTHON_FRAME.finditer(said)]
+    pythons = [path for path in pythons if not steps._A_LIBRARY.search(path)]
+    raised = scripts[0] if scripts else (pythons[-1] if pythons else "")
+    return _the_product_s_file(base, acceptance_dir, raised) if raised else ""
+
+
+def _the_product_s_file(base: Path, acceptance_dir: str, named: str) -> str:
+    """The project file `named` is, by the longest tail of its path found under `base`, when it is the product's code
+    and not a test, a test helper or a file in the suite's own folder; ""."""
+    from app.analysis.file_kinds import classify_file
+
+    parts = [part for part in str(named).replace("\\", "/").split("/") if part and part != "."]
+    for start in range(len(parts)):
+        relative = "/".join(parts[start:])
+        try:
+            found = (base / relative).is_file()
+        except OSError:
+            found = False
+        if not found:
+            continue
+        first = relative.split("/", 1)[0]
+        if first == acceptance_dir.strip("/").split("/", 1)[0] or classify_file(relative) != "application":
+            return ""
+        return relative
+    return ""
+
+
+#: A path a line names: a word with a file suffix, perhaps with a folder and a line number after it.
+_A_PATH_NAMED = re.compile(r"[\w.\-/]*[\w\-]\.[A-Za-z]{1,5}\b")
+
+
+def product_files_named(repo_root: str | Path, text: str) -> list[str]:
+    """The product's own files `text` names - project files of code, not tests, helpers or the suite's own - in order."""
+    where = location(repo_root)
+    if where is None:
+        return []
+    project, acceptance_dir = where
+    base = Path(repo_root) / project
+    found: list[str] = []
+    for named in _A_PATH_NAMED.findall(str(text or "")):
+        relative = _the_product_s_file(base, acceptance_dir, named.strip("./") if named.startswith("./") else named)
+        if relative and relative not in found:
+            found.append(relative)
+    return found
+
+
+def _the_service_logged_it(logged: list[str], said: str, patterns: list[re.Pattern[str]]) -> bool:
+    """Whether the error line a test-bug pattern found is one the service itself logged: the product raised it."""
+    if not logged:
+        return False
+    for line in said.splitlines():
+        text = re.sub(r"^\s*E\s+", "", line).strip()
+        if len(text) >= 12 and any(p.search(text) for p in patterns) and any(text in error for error in logged):
+            return True
+    return False
+
+
 def tests_that_broke_themselves(repo_root: str | Path, result: AcceptanceResult) -> list[str]:
     """Failures caused by the tests' own code, by the pack's own patterns.
 
@@ -2262,6 +2337,10 @@ def tests_that_broke_themselves(repo_root: str | Path, result: AcceptanceResult)
     patterns = [re.compile(pattern, re.I | re.M) for pattern in found[0].test_bugs]
     sources = _the_tests_sources(repo_root)
     files = _the_tests_files(repo_root)
+    where = location(repo_root)
+    logged = the_errors_a_service_logged(repo_root, where[0]) if where else []
+    server_log = str(getattr(result, "server_log", "") or "")
+    logged += [line.strip() for line in server_log.splitlines() if _AN_EXCEPTION_LINE.match(line.strip())]
     broken = []
     for test in result.report.tests:
         if test.outcome != "failed":
@@ -2304,6 +2383,9 @@ def tests_that_broke_themselves(repo_root: str | Path, result: AcceptanceResult)
         if _a_null_from_the_product(files.get(name), name, said):
             continue
         if any(pattern.search(said) for pattern in patterns):
+            # Raised in the product's own code, or the very error the service logged: the product's, not the test's.
+            if raised_in_a_product_file(repo_root, message) or _the_service_logged_it(logged, said, patterns):
+                continue
             first = next((line.strip() for line in said.splitlines() if line.strip()), "")
             # The line the pattern found is the reason; the first line may be only where. Measured on one run: a
             # setup error read "failed on setup with "file .../test_items.py, line 8", its reason - `fixture
@@ -6959,6 +7041,14 @@ def tests_that_make_what_other_tests_make(repo_root: str | Path, result: Accepta
     if result is None or not getattr(result, "ran", False):
         return []
     try:
+        # A command or a library has no service: its harness-kept setup runs each test in a directory of its own.
+        # Measured on two command-line families: this finding was raised about 19 times on suites whose setup runs
+        # each test "in the test's own empty directory" (Fable review 2026-12-10, B5).
+        from app.acceptance import start_output
+
+        found = contract.the_pack(repo_root)
+        if found is not None and start_output.has_nothing_to_start(found):
+            return []
         failing = {t.name: t.message or "" for t in result.report.tests if t.outcome == "failed"}
         if not any(_ALREADY_HELD.search(message) or _REFUSED_AS_NOT_MATCHING.search(message)
                    or _EXPECTED_NONE_GOT_SOME.search(message) for message in failing.values()):

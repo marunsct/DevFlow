@@ -656,6 +656,51 @@ def acceptance_author(state: Any, config: RunnableConfig, ctx: Context) -> dict[
     return _writing_the_suite(state, config, ctx, root, criteria)
 
 
+#: How a product fault the suite's writers named, changing nothing, reaches the fixers.
+WRITERS_NAMED_A_PRODUCT_FAULT = "The suite's writers, sent to repair locked tests, changed none and named the product's code"
+
+
+def _a_product_fault_the_writers_named(state: Any, root: str, blockers: list) -> dict[str, Any] | None:
+    """A repair visit that changed nothing and named a product file in its blockers: the suite kept as locked, the
+    finding withdrawn, and a product defect for the fixers; None otherwise.
+
+    Fable review 2026-12-10, B5. Measured on one run: a locked test's failure was read as "an error in the test's own
+    code" while the `NameError` was in the service's own module; every repair visit wrote nothing and answered with
+    that diagnosis in its blockers, nothing read it, and the suite was sent back seven times (40 minutes) before a
+    dispute ruled the test out and two criteria were cut.
+    """
+    from app.agents.specialists import ReportedDefect, raised_by
+    from app.graph.engineering import _owner_of
+
+    if not state.get("acceptance_return_to") or not suite.is_being_repaired(root):
+        return None
+    named = [(str(line), suite.product_files_named(root, str(line))) for line in blockers or ()]
+    named = [(line, files) for line, files in named if files]
+    if not named:
+        return None
+    files = list(dict.fromkeys(file for _, files in named for file in files))
+    said = " ".join(" ".join(line.split()) for line, _ in named)[:1500]
+    kept = _kept_as_locked_before(state, Path(root), f"{WRITERS_NAMED_A_PRODUCT_FAULT}: {said}")
+    if kept is None:
+        return None
+    logger.warning("The suite's writers changed nothing and named the product's code (%s): a product defect, the "
+                   "suite kept as locked", ", ".join(files))
+    defect = ReportedDefect(
+        description=f"{WRITERS_NAMED_A_PRODUCT_FAULT} ({', '.join(files)}) as the cause of a locked test's failure.",
+        severity="major",
+        reproduction_steps="Run the locked acceptance suite in the project directory; read the failing test's output "
+                           "and the service's log.",
+        expected_behavior="The product's own code runs without the error the writers name, and the locked test passes.",
+        actual_behavior=said,
+        affected_files=files,
+        owner=_owner_of(state, ""),
+    )
+    # Withdrawn: the finding was the suite's to answer, and its writers answered that the fault is the product's.
+    kept["acceptance_open_problems"] = []
+    kept["review_defects"] = [*(state.get("review_defects") or []), *raised_by("acceptance suite", [defect])]
+    return kept
+
+
 def _writing_the_suite(state: Any, config: RunnableConfig, ctx: Context, root: str, criteria: list) -> dict[str, Any]:
     """The rest of `acceptance_author`, once the criteria are numbered."""
     from app.agents.specialists import create_specialist_agent
@@ -712,6 +757,10 @@ def _writing_the_suite(state: Any, config: RunnableConfig, ctx: Context, root: s
     sprint_note = (by_sprint.note(int(adding.get("sprint") or 1), int(adding.get("of") or 1), criteria,
                                   by_sprint.earlier_files(root))
                    if adding is not None else "")
+    # The suite as the writers find it, to tell afterwards whether this visit changed anything (Fable review B5).
+    from app.acceptance import check_findings
+
+    before_the_visit = check_findings.the_suite_s_digest(root)
     # Only a first writing, in the whole, is split: a repair is small and made against a built product.
     batches = acceptance_batches.plan(criteria) if round_ == 0 and not feedback else [criteria]
     note_of = None
@@ -752,6 +801,10 @@ def _writing_the_suite(state: Any, config: RunnableConfig, ctx: Context, root: s
     from app.graph import product_at_fault
 
     blockers = product_at_fault.take_claims(root, blockers)
+    wrote = check_findings.the_suite_s_digest(root) != before_the_visit
+    check_findings.visited(root, wrote=wrote)
+    if not wrote and (to_the_fixers := _a_product_fault_the_writers_named(state, root, blockers)) is not None:
+        return to_the_fixers
     reasons = acceptance_requests.not_automatable(blockers)
     # A criterion the suite has a test for is automatable: that test is how.
     # Deferring it takes it out of the release gate. One run's QA, repairing a
@@ -1268,6 +1321,16 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
                        len(settled), "; ".join(name[:80] for name in settled))
     unrepaired = suite.tests_left_unrepaired(root, result, written, still_found)
     check_findings.noted(root, rounds, "tests_that_cannot_pass", unrepaired)
+    # A repair visit that changed nothing has answered every finding it was sent: the same findings are not sent to the
+    # writers again. The suite as locked stands and the run goes on, where a dispute rules on a test that fails
+    # (Fable review 2026-12-10, B5: 9 of 34 send-backs repeated only what the visit before was sent, none wrote).
+    if unrepaired and check_findings.the_last_visit_wrote_nothing(root):
+        kept = _kept_as_locked_before(state, Path(root), "the writers changed none of the tests sent for repair, and "
+                                      "the findings stand unchanged: " + "; ".join(map(str, unrepaired))[:1200])
+        if kept is not None:
+            logger.warning("A repair visit changed nothing: %d unchanged finding(s) not sent again; the suite as "
+                           "locked stands", len(unrepaired))
+            return kept
     cannot = [*cannot, *unrepaired, *_noted("tests_expecting_a_refusal_for_calling_too_often", refused)]
     problems.extend(cannot)
     # Against the specification's contract, before it is recorded at the lock (the rounds read the locked one).

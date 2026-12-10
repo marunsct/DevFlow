@@ -110,6 +110,27 @@ def is_cross_cutting(text: str) -> bool:
     return bool(_CROSS_CUTTING.search(str(text or "")))
 
 
+#: How the harness starts every service, as the brief's interface line states it: the project's `start.sh`, with the
+#: port in `PORT` (and the data folder in `DATA_DIR`). Upper case: the variables, not the words "port" or "data".
+_THE_HARNESS_S_START = re.compile(r"\bstart\.sh\b|\bPORT\b")
+#: What the harness's start does not prove: data kept between two starts is the suite's to prove (its restart helper).
+_BETWEEN_TWO_STARTS = re.compile(r"\brestart|\bsurviv|\bpersist|\bacross\b.{0,20}\bstarts?\b|\bkept between\b", re.I)
+
+
+def is_about_how_it_starts(text: str) -> bool:
+    """Whether a criterion states how the product is started - its start script, the port it is given - and nothing
+    the start itself cannot show, such as data kept across a restart.
+
+    Every benchmark brief has the interface line "The project directory has a `start.sh` that starts the service on
+    127.0.0.1 at the port in the `PORT` environment variable, keeping its data under the directory in `DATA_DIR`", and
+    it becomes a criterion. The harness starts every service that way itself (`start_output.what_proves_the_start`);
+    measured on three runs, a locked test of it could not pass or no test was allowed to run the file, and the criterion
+    shipped as a cut on products that passed every hidden test.
+    """
+    said = str(text or "")
+    return bool(_THE_HARNESS_S_START.search(said)) and not _BETWEEN_TWO_STARTS.search(said)
+
+
 def _plain(text: str) -> str:
     text = _ANNOTATION.sub("", text)
     text = re.sub(r"\*\*|__|`", "", text)

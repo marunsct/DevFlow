@@ -174,7 +174,11 @@ def withheld(root: str | Path, review_round: int, raised: Sequence[tuple[str, An
         last = last if isinstance(last, dict) else {}
         digest = _the_suite_s_digest(root)
         repaired = bool(last) and (not digest or last.get("suite") != digest)
-        before = set(last.get("raised") or []) if repaired else set(last.get("withheld") or [])
+        # A writers' visit between the two that changed nothing saw every finding and answered none: one sent again
+        # unchanged is not sent a third time (Fable review 2026-12-10, B5: 9 of 34 send-backs repeated only findings
+        # sent the visit before, and all 9 visits wrote nothing).
+        answered_none = last.get("visit_wrote") is False
+        before = set(last.get("raised") or []) if repaired or answered_none else set(last.get("withheld") or [])
         keys = [(check, str(text), _key(root, check, str(text))) for check, text in raised]
         held = [(check, text, key) for check, text, key in keys if key in before and check not in RAN_THE_CODE]
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -202,6 +206,37 @@ def withheld(root: str | Path, review_round: int, raised: Sequence[tuple[str, An
     except Exception:  # noqa: BLE001 - a finding that cannot be compared is sent back as before
         logger.debug("Could not compare the findings with the last review's", exc_info=True)
         return []
+
+
+def the_suite_s_digest(root: str | Path) -> str:
+    """A digest of the suite's files as they are now: what a writers' visit changed, compared before and after."""
+    return _the_suite_s_digest(root)
+
+
+def visited(root: str | Path, *, wrote: bool) -> None:
+    """Record, for the next review, whether the writers' visit since the last one changed any suite file. Never raises."""
+    if not root:
+        return
+    try:
+        path = Path(root) / LAST_REVIEW_FILE
+        try:
+            last = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            last = {}
+        last = last if isinstance(last, dict) else {}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({**last, "visit_wrote": bool(wrote)}), encoding="utf-8")
+    except Exception:  # noqa: BLE001 - the next review compares as before
+        logger.debug("Could not record the writers' visit", exc_info=True)
+
+
+def the_last_visit_wrote_nothing(root: str | Path) -> bool:
+    """Whether the writers' visit since the last review changed no suite file. Never raises."""
+    try:
+        last = json.loads((Path(root) / LAST_REVIEW_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(last, dict) and last.get("visit_wrote") is False
 
 
 def forgotten(root: str | Path) -> None:
@@ -235,4 +270,5 @@ def read(root: str | Path) -> list[dict[str, Any]]:
 
 
 __all__ = ["RAN_THE_CODE", "FILE", "LAST_REVIEW_FILE", "SUSPECTED_FALSE", "filtered", "for_the_qa_lead", "forgotten", "noted", "read",
+           "the_last_visit_wrote_nothing", "the_suite_s_digest", "visited",
            "withheld"]

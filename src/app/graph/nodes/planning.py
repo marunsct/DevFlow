@@ -420,17 +420,15 @@ def _record_the_advice_the_plan_declines(state: Any, update: dict[str, Any], adv
 
 def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: GraphContext) -> dict[str, Any]:
     from app.graph.workflow import (
-        StageGaveNoAnswer, _as_text, _hand_back, _handing_on, _missing_upstream, _record_document,
-        _run_gated_agent, _the_harness_s_sprint_plan, _the_plan_assigns_nothing,
-        _what_the_sprints_must_deliver, _without_the_mvp_features, build_sprint_planning_request,
-        capabilities_the_plan_never_names, create_scrum_master_agent, how_much_a_plan_leaves_out,
-        render_document, unaccounted_success_measures, with_setup_folded_into_the_sprint_that_needs_it,
+        _as_text, _hand_back, _handing_on, _missing_upstream, _record_document, _the_plan_assigns_nothing,
+        _what_the_sprints_must_deliver, _without_the_mvp_features, capabilities_the_plan_never_names,
+        how_much_a_plan_leaves_out, render_document, unaccounted_success_measures,
+        with_setup_folded_into_the_sprint_that_needs_it,
     )
 
     missing = _missing_upstream(state, "technical_specification")
     if missing is not None:
         return missing
-    agent = create_scrum_master_agent(model=ctx.planning_model, checkpointer=ctx.checkpointer, repo_root=ctx.repo_root, allow_subdirectories=ctx.allow_subdirectories)
     spec_text = _as_text(state.get("technical_specification"))
     measures = _what_the_sprints_must_deliver(state.get("product_intake"))
     gaps_already_asked_about = list(state.get("sprint_plan_gaps") or [])
@@ -445,64 +443,37 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
         declined=dict(state.get("advice_declined") or {}),
     )
     unscheduled_asked_about = list(state.get("sprint_plan_unscheduled_advice") or [])
-    from app.acceptance import by_sprint
     from app.acceptance import suite as acceptance_suite
-    from app.acceptance.requests import criteria_text as numbered_criteria
 
     root_path = state["repository"].root_path
-    request = build_sprint_planning_request(
-        spec_text,
-        root_path,
-        success_measures=measures,
-        gaps=gaps_already_asked_about,
-        acceptance_criteria=(
-            numbered_criteria(acceptance_suite.criteria(root_path), acceptance_suite.deferred(root_path))
-            # Written a sprint at a time, the suite is planned before any test is written (LF.1266).
-            if acceptance_suite.is_locked(root_path) or by_sprint.is_on(root_path)
-            else ""
-        ),
-        built_ahead=built_ahead_asked_about,
-        unsized=unsized_asked_about,
-        adopted_advice=advice_to_place,
-        unscheduled_advice=unscheduled_asked_about,
-    )
-    # Sprint 1 of a plan of more than one sprint is the walking skeleton later sprints build on (LF.2112).
+    from app import delivery
+    from app.agents.scrum_master import ONE_SPRINT_ALLOWED, only_one_sprint_is_allowed
     from app.graph import plan_gate
 
-    request["messages"][-1]["content"] += "\n\n" + plan_gate.SKELETON_RULE
-    # Sent back once because sprint 1 left part of the skeleton out (LF.2133): what it left out, named.
-    request["messages"][-1]["content"] += plan_gate.the_skeleton_s_missing_parts(skeleton_asked_about)
-    from app.agents.specification_rulings import with_the_rulings
-
-    request = with_the_rulings(request, root_path)
-    # What the design review approved the specification on, and the risks it accepted (LF.1512).
-    from app.agents.design_review_conditions import with_the_conditions
-
-    request = with_the_conditions(request, state, risks=True)
-    # Sent back at the plan gate: the owner's words, with the plan they read, in this request (plan WS.3).
-    from app.graph import plan_gate
-
+    criteria_count = len(acceptance_suite.criteria(root_path))
     owners_changes = plan_gate.owners_changes_to_the_plan(state)
-    if owners_changes:
-        request["messages"][-1]["content"] += plan_gate.the_owners_direction(
-            owners_changes, _as_text(state.get("sprint_plan"))
-        )
-    try:
-        update = _run_gated_agent(
-            state,
-            config,
-            stage_name="scrum_master",
-            agent=agent,
-            initial_request=request,
-            output_key="sprint_plan",
-            next_stage="technical_lead",
-        )
-    except StageGaveNoAnswer as gave_none:
-        update = _the_harness_s_sprint_plan(state, measures, root_path, str(gave_none))
-        # The planner spent every way to answer: its plan is sized and given the advice here, never sent back to it.
+    # Where the delivery allows one sprint, the plan's content is fixed: no model call, no coverage send-back.
+    # The owner's changes to a plan sent back at the plan gate still go to the planner (plan WS.3).
+    one_sprint_allowed = only_one_sprint_is_allowed(criteria_count, fast=delivery.fast())
+    written_by_the_harness = one_sprint_allowed and not owners_changes
+    if written_by_the_harness:
+        update = _the_harness_s_one_sprint_plan(state, measures, root_path, advice_to_place)
+        # Nothing to send back to a planner that was not asked.
         unsized_asked_about = unsized_asked_about or ["the harness wrote the plan"]
         unscheduled_asked_about = unscheduled_asked_about or ["the harness wrote the plan"]
         skeleton_asked_about = skeleton_asked_about or ["the harness wrote the plan"]
+        built_ahead_asked_about = built_ahead_asked_about or ["the harness wrote the plan"]
+    else:
+        update = _the_planner_s_plan(
+            state, config, ctx, spec_text, measures, root_path, advice_to_place, owners_changes,
+            gaps=gaps_already_asked_about, built_ahead=built_ahead_asked_about, unsized=unsized_asked_about,
+            unscheduled=unscheduled_asked_about, skeleton=skeleton_asked_about,
+        )
+        if update.pop("_the_harness_wrote_it", False):
+            # The planner spent every way to answer: its plan is sized and given the advice here, never sent back.
+            unsized_asked_about = unsized_asked_about or ["the harness wrote the plan"]
+            unscheduled_asked_about = unscheduled_asked_about or ["the harness wrote the plan"]
+            skeleton_asked_about = skeleton_asked_about or ["the harness wrote the plan"]
     if not _hand_back(update, "sprint_plan"):
         earlier = state.get("sprint_plan") if gaps_already_asked_about else None
         if earlier is not None and how_much_a_plan_leaves_out(
@@ -528,8 +499,6 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
                 len(folded), "; ".join(goal[:80] for goal in folded),
             )
         from app.agents.scrum_master import with_capped_sprint_count
-        criteria_count = len(acceptance_suite.criteria(root_path))
-        from app import delivery
 
         update["sprint_plan"], capped_folded = with_capped_sprint_count(
             update["sprint_plan"], criteria_count, fast=delivery.fast()
@@ -548,6 +517,10 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
             {"measure": n, "missing": unnamed.get(n, [])}
             for n in sorted(set(unassigned) | set(unnamed))
         ]
+        if one_sprint_allowed:
+            # The one sprint the delivery allows holds every criterion: a measure's word it does not name is no
+            # reason to plan again (12 of 16 send-backs in one batch were for one word of such a plan).
+            missing = []
         if missing and not gaps_already_asked_about:
             # Once. A plan that omits a success measure is caught at the
             # milestone review otherwise, a full build cycle later and at
@@ -709,7 +682,7 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
                 for number, sprint in enumerate(planned, 1)
             ),
             rationale=(
-                "Planned by the scrum master"
+                (f"The sprint plan is {ONE_SPRINT_ALLOWED}" if written_by_the_harness else "Planned by the scrum master")
                 + (f"; still unassigned after one re-plan: {missing}" if missing else
                    "; every success measure is assigned a sprint")
                 + (f"; sprints split by the harness to at most {most_criteria_a_sprint(criteria_count, fast=delivery.fast())} "
@@ -731,4 +704,94 @@ def scrum_master_node(state: WorkflowGraphState, config: RunnableConfig, ctx: Gr
             from app.graph.acceptance_nodes import before_the_lead
 
             update["stage"] = before_the_lead(state)
+    return update
+
+
+def _the_harness_s_one_sprint_plan(
+    state: Any, measures: list[str], root_path: str, advice_to_place: list[str],
+) -> dict[str, Any]:
+    """The update that goes on with the one sprint the delivery allows, written by the harness: no model call."""
+    from app.acceptance import suite as acceptance_suite
+    from app.agents.scrum_master import ONE_SPRINT_ALLOWED, a_plan_the_harness_writes
+
+    specification = state.get("technical_specification")
+    deferred = acceptance_suite.deferred(root_path)
+    plan = a_plan_the_harness_writes(
+        [c for c in acceptance_suite.criteria(root_path) if c.id not in deferred], measures,
+        list(getattr(specification, "file_plan", None) or []),
+        str(getattr(state.get("product_intake"), "product_name", "") or ""),
+        advice=[line.split(":", 1)[0].strip() for line in advice_to_place],
+        because_one_sprint_is_allowed=True,
+    )
+    logger.info("The delivery allows one sprint; the sprint plan is %s", ONE_SPRINT_ALLOWED)
+    return {
+        "sprint_plan": plan,
+        "stage": "technical_lead",
+        "pending_approval": None,
+        "pending_inner_thread_id": None,
+        "pending_decision": None,
+    }
+
+
+def _the_planner_s_plan(
+    state: Any, config: RunnableConfig, ctx: GraphContext, spec_text: str, measures: list[str], root_path: str,
+    advice_to_place: list[str], owners_changes: list[str], *, gaps: list[Any], built_ahead: list[str],
+    unsized: list[str], unscheduled: list[str], skeleton: list[str],
+) -> dict[str, Any]:
+    """The scrum master's answer to the planning request, or the harness's plan when it gave none."""
+    from app.acceptance import by_sprint
+    from app.acceptance import suite as acceptance_suite
+    from app.acceptance.requests import criteria_text as numbered_criteria
+    from app.graph import plan_gate
+    from app.graph.workflow import (
+        StageGaveNoAnswer, _as_text, _run_gated_agent, _the_harness_s_sprint_plan, build_sprint_planning_request,
+        create_scrum_master_agent,
+    )
+
+    agent = create_scrum_master_agent(model=ctx.planning_model, checkpointer=ctx.checkpointer, repo_root=ctx.repo_root, allow_subdirectories=ctx.allow_subdirectories)
+    request = build_sprint_planning_request(
+        spec_text,
+        root_path,
+        success_measures=measures,
+        gaps=gaps,
+        acceptance_criteria=(
+            numbered_criteria(acceptance_suite.criteria(root_path), acceptance_suite.deferred(root_path))
+            # Written a sprint at a time, the suite is planned before any test is written (LF.1266).
+            if acceptance_suite.is_locked(root_path) or by_sprint.is_on(root_path)
+            else ""
+        ),
+        built_ahead=built_ahead,
+        unsized=unsized,
+        adopted_advice=advice_to_place,
+        unscheduled_advice=unscheduled,
+    )
+    # Sprint 1 of a plan of more than one sprint is the walking skeleton later sprints build on (LF.2112).
+    request["messages"][-1]["content"] += "\n\n" + plan_gate.SKELETON_RULE
+    # Sent back once because sprint 1 left part of the skeleton out (LF.2133): what it left out, named.
+    request["messages"][-1]["content"] += plan_gate.the_skeleton_s_missing_parts(skeleton)
+    from app.agents.specification_rulings import with_the_rulings
+
+    request = with_the_rulings(request, root_path)
+    # What the design review approved the specification on, and the risks it accepted (LF.1512).
+    from app.agents.design_review_conditions import with_the_conditions
+
+    request = with_the_conditions(request, state, risks=True)
+    # Sent back at the plan gate: the owner's words, with the plan they read, in this request (plan WS.3).
+    if owners_changes:
+        request["messages"][-1]["content"] += plan_gate.the_owners_direction(
+            owners_changes, _as_text(state.get("sprint_plan"))
+        )
+    try:
+        update = _run_gated_agent(
+            state,
+            config,
+            stage_name="scrum_master",
+            agent=agent,
+            initial_request=request,
+            output_key="sprint_plan",
+            next_stage="technical_lead",
+        )
+    except StageGaveNoAnswer as gave_none:
+        update = _the_harness_s_sprint_plan(state, measures, root_path, str(gave_none))
+        update["_the_harness_wrote_it"] = True
     return update

@@ -643,9 +643,25 @@ def with_sprints_sized_by_work(
 #: Why a plan is the harness's, as its decision and its gap say.
 THE_HARNESS_S_PLAN = "one sprint for every criterion, written by the harness"
 
+#: Why a plan is the harness's when the delivery allows one sprint: nothing in it is the planner's to choose.
+ONE_SPRINT_ALLOWED = "one sprint for every criterion, written by the harness because the delivery allows one sprint"
+
+
+def only_one_sprint_is_allowed(criteria_count: int, *, fast: bool = False) -> bool:
+    """Whether the delivery allows a single sprint for these criteria, so the harness writes the plan itself.
+
+    Measured over 15 runs of small briefs: 13 plans were one sprint, the cap forced it, and each still cost
+    two or three planning calls - most of them sent back once by the success-measure coverage check for one
+    word ("matches", "exist") of a plan whose one sprint held every criterion anyway. The plan's content is
+    fixed by the cap: every criterion, every success measure and every adopted advice item in sprint 1.
+    No criteria means nothing to write the plan from, so the planner is asked.
+    """
+    return criteria_count > 0 and max_sprints_for_criteria_count(criteria_count, fast=fast) <= 1
+
 
 def a_plan_the_harness_writes(
     criteria: list[Any], measures: list[str], file_plan: list[str], product: str = "",
+    *, advice: list[str] | None = None, because_one_sprint_is_allowed: bool = False,
 ) -> SprintPlanOutput:
     """One sprint that delivers every criterion and success measure: the plan when the planner gave none.
 
@@ -656,6 +672,9 @@ def a_plan_the_harness_writes(
     and every input to it is the harness's own: the locked criteria, the
     intake's success measures, the specification's file plan. It says it is
     the harness's, and the release lists it as a gap.
+
+    Written the same way, with every adopted advice item (`advice`, their ids), when the delivery allows one
+    sprint (`because_one_sprint_is_allowed`, see `only_one_sprint_is_allowed`); that plan is not a gap.
     """
     name = product.strip() or "the product"
     ids = [str(getattr(c, "id", "")) for c in criteria if getattr(c, "id", "")]
@@ -665,12 +684,16 @@ def a_plan_the_harness_writes(
         in_scope=[str(entry) for entry in file_plan] + [str(measure) for measure in measures],
         acceptance_criteria=[f"{getattr(c, 'id', '')}: {getattr(c, 'text', '')}" for c in criteria],
         criteria=ids,
+        advice=[str(ident) for ident in (advice or []) if str(ident).strip()],
         test_strategy=["Run the locked acceptance suite, which proves every criterion, and the unit tests."],
         rollback_notes="One sprint: a revert returns the project to its scaffold.",
     )
     return SprintPlanOutput(
         sprints=[sprint],
-        open_questions=[f"The sprint plan is {THE_HARNESS_S_PLAN}: the planner gave no answer."],
+        open_questions=(
+            [] if because_one_sprint_is_allowed
+            else [f"The sprint plan is {THE_HARNESS_S_PLAN}: the planner gave no answer."]
+        ),
         success_measure_coverage=[f"{index}: Sprint 1" for index in range(1, len(measures) + 1)],
     )
 

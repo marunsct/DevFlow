@@ -70,6 +70,18 @@ def _with_its_python(project: Path, argv: tuple[str, ...]) -> list[str]:
     return list(argv)
 
 
+def has_nothing_to_start(found: tuple[Any, dict[str, Any]]) -> bool:
+    """Whether the recorded product is a library or a command: by its pack's kind or by the run's own kind.
+
+    The run's own kind is recorded beside a proven setup (`custom_setup.prove`). Measured on one library run: the
+    setup replayed from a service run declared a service and left a `start.sh`, and every green suite run started
+    it to the time limit (9 starts, 3 minutes) where its sibling on the library pack started nothing.
+    """
+    pack, record = found
+    kinds = {str(getattr(pack, "kind", "") or ""), str((record or {}).get("product_kind") or "")}
+    return bool(kinds & _NOTHING_TO_START)
+
+
 def command_for(repo_root: str | Path) -> tuple[list[str], str] | None:
     """(the project's start command, the project directory from the workspace), or None when it says of none. Never raises."""
     try:
@@ -77,7 +89,7 @@ def command_for(repo_root: str | Path) -> tuple[list[str], str] | None:
         from app.stacks import contract
 
         found = contract.the_pack(repo_root)
-        if found and found[0].kind in _NOTHING_TO_START:
+        if found and has_nothing_to_start(found):
             return None
         where = suite.location(repo_root)
         project_name = where[0] if where else ""
@@ -241,6 +253,35 @@ def what_it_wrote(repo_root: str | Path) -> str:
             pass
 
 
+def what_proves_the_start(repo_root: str | Path) -> str:
+    """How the harness itself proved the product starts its own way, at the last locked suite run; "" when it did not.
+
+    Every green run of the locked suite started the product with its own start command, a free `PORT` and a fresh
+    data folder, reached it there, and then started it again as a stranger from the delivered copy
+    (`suite._the_product_s_own_start`, which fails the run when that start stops). So a green run with no problem, on a
+    product that is started at all, proves its start script and port. Never raises.
+    """
+    try:
+        from app.acceptance import suite
+        from app.stacks import contract
+
+        found = contract.the_pack(repo_root)
+        if found is None or has_nothing_to_start(found) or not suite.is_locked(repo_root):
+            return ""
+        command = command_for(repo_root)
+        last = suite.last_result(repo_root) or {}
+        if command is None or not last.get("ran") or last.get("problem"):
+            return ""
+        if int(last.get("passed") or 0) < 1 or int(last.get("failed") or 0) > 0:
+            return ""
+        return (f"every locked test ran against the product started with `{' '.join(command[0])}`, a free `PORT` and "
+                f"a fresh `{_data_variable(repo_root)}`, and {int(last['passed'])} passed; its own start from the "
+                "delivered copy did not stop")
+    except Exception:  # noqa: BLE001 - unproven, as before
+        logger.debug("Could not read whether the harness's start proved the product", exc_info=True)
+        return ""
+
+
 def how_it_is_used_fails(repo_root: str | Path) -> str:
     """What the pack's way of using a product with nothing to start said, when it failed; "" otherwise. Never raises."""
     try:
@@ -320,4 +361,5 @@ def add_to(repo_root: str | Path, result: Any) -> None:
         logger.debug("Could not add what the start wrote", exc_info=True)
 
 
-__all__ = ["START_MARK", "STILL_RUNNING", "add_to", "command_for", "how_it_is_used_fails", "in_text", "the_suite_could_not_reach_it", "what_it_wrote"]
+__all__ = ["START_MARK", "STILL_RUNNING", "add_to", "command_for", "has_nothing_to_start", "how_it_is_used_fails", "in_text",
+           "the_suite_could_not_reach_it", "what_it_wrote", "what_proves_the_start"]

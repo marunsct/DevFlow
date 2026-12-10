@@ -312,13 +312,15 @@ def _the_readme(root: Path, project: str) -> Path | None:
     return None
 
 
-def _is_started(root: Path, pack: Any) -> bool:
-    """Whether the product is one that is started (a service or a page), not a tool or a library one runs or imports."""
+def _is_started(root: Path, pack: Any, record: dict[str, Any] | None = None) -> bool:
+    """Whether the product is one that is started (a service or a page), not a tool or a library one runs or imports.
+
+    By the pack's kind or the run's own (`start_output.has_nothing_to_start`)."""
     from app.acceptance import start_output
     from app.acceptance.interface_contract import the_locked_contract
 
     if pack is not None:
-        return str(getattr(pack, "kind", "")) not in start_output._NOTHING_TO_START  # noqa: SLF001 - its own list
+        return not start_output.has_nothing_to_start((pack, record or {}))
     return start_output.command_for(root) is not None or any(c.kind == "http" for c in the_locked_contract(root))
 
 
@@ -722,7 +724,7 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
         logger.debug("Could not begin the stranger replay", exc_info=True)
         return gaps
     try:
-        if _is_started(root, pack):
+        if _is_started(root, pack, record):
             started = _the_start(root, project, pack, record, runner)
             if started:
                 gaps.append(started)

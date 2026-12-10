@@ -1240,7 +1240,11 @@ def prove(
     from app.stacks import the_python_package
 
     package = the_python_package(project, brief) if setup["language"] == "python" else None
-    contract.write(root, pack, project, title or project, package, extra={"setup": setup})
+    # The run's own kind beside the setup's: a setup replayed from a run of another kind declares that run's kind, and
+    # a library or command whose setup declared a service was started as one at every green suite run.
+    run_kind = product_kind(stack, brief)
+    contract.write(root, pack, project, title or project, package,
+                   extra={"setup": setup, **({"product_kind": run_kind} if run_kind else {})})
     result.level = "recorded"
     try:
         from app.tools.version_control import commit_all

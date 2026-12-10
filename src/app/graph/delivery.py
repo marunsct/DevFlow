@@ -259,6 +259,40 @@ _AN_UNFINISHED_SPRINT = re.compile(
     r"^Sprint '.*' was (?:re-planned \d+ times?|planned once) and still could not be accepted", re.S)
 
 
+def what_the_deferred_criteria_ship_as(root: str | Path) -> list[str]:
+    """The release's line for each criterion deferred during the run, read against the release's measurement.
+
+    A criterion that only says the others hold says nothing. One whose own locked tests pass at release is proven after
+    all, and one about how the product starts (`criteria.is_about_how_it_starts`) is proven where the harness's own
+    start proved it (`start_output.what_proves_the_start`): notes. The rest ship deferred, unproven by the suite: cuts.
+    """
+    from app.acceptance import criteria as _criteria
+    from app.acceptance import start_output
+    from app.acceptance.interface_contract import _its_criterion_passed
+
+    deferred = suite.deferred(root)
+    texts = {c.id: c.text for c in suite.criteria(root)}
+    lines: list[str] = []
+    for cid in sorted(deferred):
+        # A criterion that only says the others hold is no cut: nothing could have proven it on its own.
+        if _criteria.is_an_aggregate(texts.get(cid, "")):
+            continue
+        # Deferred during the run, but its own locked tests ran and passed at release: proven after all. Measured: 29
+        # runs shipped "deferred, unproven" criteria on a green locked suite, and 28 of them passed every hidden test.
+        if _its_criterion_passed(root, cid):
+            lines.append(f"{cid} was deferred during the run; its own locked tests pass at release: {deferred[cid][:300]}")
+            continue
+        # How the product is started - its start script, its port - is what the harness's own start proves at every
+        # green suite run: no cut where that start proved it (Fable review 2026-12-10, B4).
+        started = start_output.what_proves_the_start(root) if _criteria.is_about_how_it_starts(texts.get(cid, "")) else ""
+        if started:
+            lines.append(f"{cid} is proven by the harness's own start: {started}. Deferred during the run: "
+                         f"{deferred[cid][:300]}")
+            continue
+        lines.append(f"{cid} ships deferred, unproven by the suite: {deferred[cid]}")
+    return lines
+
+
 def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     """Every criterion that is not deferred must pass before the run completes."""
     from app.decisions import record_decision
@@ -504,21 +538,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps: list[str] = []
     if not suite.is_locked(root):
         gaps.append("No acceptance suite was locked; the milestone reviews were the only gate.")
-    from app.acceptance.interface_contract import _its_criterion_passed
-
-    from app.acceptance import criteria as _criteria
-
-    texts = {c.id: c.text for c in suite.criteria(root)}
-    for cid in sorted(deferred):
-        # A criterion that only says the others hold is no cut: nothing could have proven it on its own.
-        if _criteria.is_an_aggregate(texts.get(cid, "")):
-            continue
-        # Deferred during the run, but its own locked tests ran and passed at release: proven after all. Measured: 29
-        # runs shipped "deferred, unproven" criteria on a green locked suite, and 28 of them passed every hidden test.
-        if _its_criterion_passed(root, cid):
-            gaps.append(f"{cid} was deferred during the run; its own locked tests pass at release: {deferred[cid][:300]}")
-            continue
-        gaps.append(f"{cid} ships deferred, unproven by the suite: {deferred[cid]}")
+    gaps.extend(what_the_deferred_criteria_ship_as(root))
     reclassified = sorted(set(state.get("suite_reclassified_tests") or []))
     if reclassified:
         gaps.append(

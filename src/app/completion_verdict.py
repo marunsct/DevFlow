@@ -115,6 +115,8 @@ _NOTES = re.compile(
         r"The product serves through a development server:",
         r"AC-\d+ was deferred during the run; its own locked tests pass at release:",
         r"CR-\d+ was deferred during the run; its own locked tests pass at release:",
+        # How the product starts, proven by the harness's own start at a green suite run (Fable review B4): no cut.
+        r"(?:AC|CR)-\d+ is proven by the harness's own start:",
         r"Ships \d+ dependenc(y|ies) under a strong-copyleft licence",
         # What the stack facts hold against what ships (HK.1): the suite that passed at release ran on it.
         r"A dependency its registry marks withdrawn ships:",

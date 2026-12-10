@@ -495,3 +495,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | RC10 csvsum-cli 1 (qwen4, run-616d4d3b; wholly on 15fb1e8, FRONTIER=false) | 9/9 | none lost (6/6) | delivered | 12-10 10:4x JST | mutation 1.0 over 12. Counts on 15fb1e8. Not established whether LF.2148 fired. |
 | RC10 wordstats-cli 1 (qwen4, run-53290293; wholly on 15fb1e8, FRONTIER=false) | 8/8 | none lost (6/6) | delivered | 12-10 11:3x JST | mutation thin (2 conclusive of 3). Counts on 15fb1e8; the lower-case `--top` tests held. Not established whether LF.2147 fired. |
 | RC10 shortlinks-api 1 (qwen4, run-59229a6e; wholly on 15fb1e8, FRONTIER=false) | 8/8 | none lost (4/4) | delivered | 12-10 12:3x JST | mutation 0.667 over 6 (1.0 with unit tests); ~1 h wall. Counts on 15fb1e8. |
+| RC10 textkit-lib 1 (qwen4, run-d7b97c1f; wholly on 15fb1e8, FRONTIER=false) | 8/8 | none lost (7/7) | delivered | 12-10 13:2x JST | mutation 0.889 over 9; ~45 min wall. Counts on 15fb1e8. |

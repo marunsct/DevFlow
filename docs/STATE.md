@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-10 12:37 JST (written by `loop.sh state`). Harness 2cd850c4 committed; 15fb1e80 deployed (not the same).
-**Live, and stopped in the last day:** run-8af827d4 running at acceptance_author_3; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
-**Last scored:** run-59229a6e shortlinks-api 8/8 (completed, handoff 1.0; scored 12-10 12:37 JST); run-53290293 wordstats-cli 8/8 (completed, 59 active min, handoff 1.0; scored 12-10 11:36 JST); run-616d4d3b csvsum-cli 9/9 (completed, 103 active min, handoff 1.0; scored 12-10 10:52 JST).
+**As of:** 12-10 13:21 JST (written by `loop.sh state`). Harness 6343176b committed; 15fb1e80 deployed (not the same).
+**Live, and stopped in the last day:** run-8af827d4 running at technical_lead; run-bfca16fa failed at principal_architect; run-c4e8691b failed at principal_architect
+**Last scored:** run-d7b97c1f textkit-lib 8/8 (completed, handoff 1.0; scored 12-10 13:21 JST); run-59229a6e shortlinks-api 8/8 (completed, 59 active min, handoff 1.0; scored 12-10 12:37 JST); run-53290293 wordstats-cli 8/8 (completed, 59 active min, handoff 1.0; scored 12-10 11:36 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -19,7 +19,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | Runs | Measure batch done 12-02 02:44 (`reports/audits/2026-11-30-measure-batch.md`): 26 of 28 passed all hidden tests; verdicts 24 right, 3 partly, 1 wrong. Re-runs on c44e388 done 12-02 05:20: notes-api 9/9, textkit-lib 8/8, notes-api-java 9/9 (7/8 edges). Owner's medium run-9e390449 ended failed 12-01 15:28 in sprint 3 (`reports/product-reviews/2026-12-01-medium-run.md`); not resumed - the owner decides. run-970c2cb6 (inkling) stays paused. Check `free -g` before heavy work. |
 | Switches | 56 fixes built in (always on). 82 optional switches in 19 groups (`docs/measuring.md`), each declared in its module (LF.1772); `WEB_LOOKUP_WHEN_STUCK` and the web tools are on in compose (the model made no web call in the batch; the review says keep only harness-run lookups). Measure arms use `SWITCHES_OFF` per run. |
 | Operations | Nightly backups (`loop.sh backup --check`). At most 2 runs, parallel execution mode (`.env` `MAX_CONCURRENT_RUNS=2`). Audit cron every 15 minutes (recreated 11-27 18:32 JST). |
-| Suites | both green 12-10 on 229f917. DEPLOYED 15fb1e8 08:56 JST (LF.2102-2149, both suites green; owner-decisions 12-10 ~08:50: freeze broken by one bundle because 3 of 9 runs on 9711c68 were false alarms and 1 lost hidden tests). Count restarts on 15fb1e8 (FRONTIER=false): counted: notes-api 1, csvsum-cli 1, wordstats-cli 1, shortlinks-api 1 (all clean, delivered); live tasks-api (run-8af827d4, 10:53 JST), textkit-lib (run-d7b97c1f, 12:37 JST). Final counts on 9711c68: tasks-api 8, bookmarks-py 4, textkit-lib 7 and 8, notes-api-js 5, shortlinks-api 3 and 4. verify_packs run after the deploy (LF.2143 changed the full-stack packs). |
+| Suites | both green 12-10 on 229f917. DEPLOYED 15fb1e8 08:56 JST (LF.2102-2149, both suites green; owner-decisions 12-10 ~08:50: freeze broken by one bundle because 3 of 9 runs on 9711c68 were false alarms and 1 lost hidden tests). Count restarts on 15fb1e8 (FRONTIER=false): counted: notes-api 1, csvsum-cli 1, wordstats-cli 1, shortlinks-api 1, textkit-lib 1 (all clean, delivered); live tasks-api (run-8af827d4, 10:53 JST), fullstack-bookmarks-py (run-ec357203, 13:22 JST). Final counts on 9711c68: tasks-api 8, bookmarks-py 4, textkit-lib 7 and 8, notes-api-js 5, shortlinks-api 3 and 4. verify_packs run after the deploy (LF.2143 changed the full-stack packs). |
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

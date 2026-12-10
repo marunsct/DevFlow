@@ -31,6 +31,7 @@ measured. See `docs/architecture-decisions.md ADR-0005`.
 | `expenses-api` | HTTP service, CRUD and totals per category | Python (customer brief, held out since 2026-12-02) | 10 + 6 quality | pytest + httpx |
 | `csvsum-cli` | command-line program, file in, text or JSON out | Python (customer brief, held out since 2026-12-02) | 9 + 6 quality | pytest (as a process) |
 | `fullstack-reading-list` | page + its own service | JavaScript, Node (customer brief, held out since 2026-12-02) | 10 + 5 quality | Playwright (page only) |
+| `pantry-api` | HTTP service, a closed set of places, filters and a summary per place | Python (customer brief, held out since 2026-12-11) | 10 + 6 quality | pytest + httpx |
 
 The last two hold the `browser-react` and `node-http-api` stack packs to the
 same hidden tests as their siblings: the briefs differ only in the stack they
@@ -100,6 +101,12 @@ could pass a wrong product; the mutants prove these do not. `python scripts/benc
 builds them, to be scored like any product; `tests/test_the_customer_briefs_tests_pass_a_right_product_and_fail_wrong_ones.py`
 runs the Python families' references and mutants (the browser family's needs Playwright, so it is scored by hand).
 A benchmark whose reference is still to be written says so with `reference_pending` in its `bench.json`.
+
+`pantry-api` (2026-12-11) is a fresh customer brief for the release go/no-go, in a domain no family above shares (food
+kept in three places, a merge rule, two filtered views, a summary per place). Its tests were proven on throwaway
+references kept out of the repository (`NOTES.md`): a right one and one taking every open choice the other way score
+full marks, an empty product none, and seven wrong ones each lose the test aimed at them. Its `reference/` and
+`mutants.json` are still owed (`reference_pending`), so it is not in the reference-and-mutants test yet.
 
 ## How a benchmark is laid out
 

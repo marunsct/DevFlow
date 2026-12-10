@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from app.delivery_notes import collapsed, sections
 from app.observability.degraded import degraded
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,8 @@ def mark(
                     "reason": str(reason or ""),
                     "stage": str(stage or ""),
                     "completion_gaps": [str(gap) for gap in gaps or []],
-                    "notes": [str(note) for note in notes or []],
+                    "notes": collapsed([str(note) for note in notes or []]),
+                    "sections": sections([str(note) for note in notes or []], [str(gap) for gap in gaps or []]),
                     **({"fit": dict(fit)} if fit else {}),
                     **({"partial": dict(partial)} if partial else {}),
                     "at": datetime.now(timezone.utc).isoformat(),
@@ -91,7 +93,8 @@ def clear(root: Any, *, status: str = "completed", notes: list[str] | None = Non
                     {
                         "deliverable": True,
                         "status": str(status),
-                        "notes": [str(note) for note in notes or []],
+                        "notes": collapsed([str(note) for note in notes or []]),
+                        "sections": sections([str(note) for note in notes or []]),
                         **({"fit": dict(fit or {})} if past else {}),
                         "at": datetime.now(timezone.utc).isoformat(),
                     },

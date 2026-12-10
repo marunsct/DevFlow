@@ -1349,14 +1349,15 @@ def _kind_of_entry(path: Path) -> str:
 
 
 def _of_this_kind(paths: Sequence[Path], kind: str) -> list[Path]:
-    """The entries proven for the same kind of product as `kind`; all of them when the kind is not known.
+    """The entries proven for the same kind of product as `kind`; none when the kind is not known.
 
     A setup carries the code its smoke tests need: a service entry replayed into a library put a stub web server, a
     package named for another product and a start line that runs it into the library (measured: the library's start
-    line failed for a stranger and its mutation probe changed the stub, not the library).
+    line failed for a stranger and its mutation probe changed the stub, not the library). An unknown kind matched every
+    entry, so a run whose kind was misread found the service entry again (LF.2150): nothing is replayed without one.
     """
     wanted = str(kind or "").strip().lower().replace("-", "_")
-    return [path for path in paths if not wanted or _kind_of_entry(path) == wanted]
+    return [path for path in paths if wanted and _kind_of_entry(path) == wanted]
 
 
 def _entry_for(stack: Any, kind: str = "") -> Path | None:

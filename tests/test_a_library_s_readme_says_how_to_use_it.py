@@ -70,7 +70,8 @@ def test_the_readme_the_harness_completes_shows_the_contract_s_calls(library):
     text = _readme(library).read_text()
     assert "## Using it" in text
     assert "import textkit; textkit.slugify('Hello, World!')  # -> 'hello-world'" in text
-    assert "import textkit; textkit.truncate('hello', 2)  # -> raises ValueError" in text
+    # Only what succeeds is an example of use (LF.2154).
+    assert "textkit.truncate('hello', 2)" not in text
     assert "```sh\nimport textkit" not in text
     assert lacks == []
 

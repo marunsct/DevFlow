@@ -104,7 +104,7 @@ def test_what_the_harness_knows_is_written_into_the_readme_and_nothing_is_left_t
         assert release_docs.what_the_handoff_lacks(product) == []
         assert release_docs.complete_the_handoff(product) == [], "nothing is added twice"
     text = (product / "app" / "README.md").read_text()
-    assert "pip install -e ." in text and "sh start.sh" in text and "| DELETE | `/items/{id}` | 204 |" in text
+    assert "pip install -e ." in text and "sh start.sh" in text and "| DELETE | `/items/{id}` | answers 204 |" in text
     assert not BANNED.search(text)
 
 

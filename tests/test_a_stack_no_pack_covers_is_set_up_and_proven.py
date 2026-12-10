@@ -381,13 +381,13 @@ def test_a_proven_setup_is_kept_and_replayed_whole_on_the_same_stack(tmp_path):
     assert prove(first, "notes", STACK, run=_runner(first)).ok
 
     later = tmp_path / "later" / "notes"
-    written = custom_setup.replay(later, STACK)
+    written = custom_setup.replay(later, STACK, kind="fullstack")
 
     assert DECLARATION_FILE in written and "tests/smoke.test.ts" in written and "vitest.config.ts" in written
     assert json.loads((later / DECLARATION_FILE).read_text())["unit_test"] == ["npm", "test"]
     assert prove(tmp_path / "later", "notes", STACK, run=_runner(tmp_path / "later")).ok
     other = SimpleNamespace(**{**STACK.__dict__, "framework": "Remix"})
-    assert custom_setup.replay(tmp_path / "other", other) == []
+    assert custom_setup.replay(tmp_path / "other", other, kind="fullstack") == []
 
 
 def test_a_replayed_setup_that_proves_asks_no_agent(stage, tmp_path):

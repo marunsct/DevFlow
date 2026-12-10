@@ -46,7 +46,7 @@ def test_a_differently_worded_stack_finds_the_entry_an_earlier_run_proved(_libra
     project = tmp_path / "project"
     project.mkdir()
 
-    written = custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"))
+    written = custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"), kind="http_api")
 
     assert "package.json" in written and (project / "package.json").read_text() == "earlier"
 
@@ -56,8 +56,8 @@ def test_another_runner_or_framework_is_not_a_match(_library, tmp_path):
     project = tmp_path / "project"
     project.mkdir()
 
-    assert custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest")) == []
-    assert custom_setup.replay(project, _stack("TypeScript", "Express", "Jest")) == []
+    assert custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"), kind="http_api") == []
+    assert custom_setup.replay(project, _stack("TypeScript", "Express", "Jest"), kind="http_api") == []
 
 
 def test_the_exact_wording_still_wins_and_the_newest_of_equals_is_used(_library, tmp_path):
@@ -70,7 +70,7 @@ def test_the_exact_wording_still_wins_and_the_newest_of_equals_is_used(_library,
     project = tmp_path / "project"
     project.mkdir()
 
-    custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"))
+    custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"), kind="http_api")
 
     assert (project / "package.json").read_text() == "new"
 
@@ -80,7 +80,7 @@ def test_an_old_entry_whose_name_lost_its_runner_still_matches_on_language_and_f
     project = tmp_path / "project"
     project.mkdir()
 
-    written = custom_setup.replay(project, _stack("Python 3", "Python standard library http.server", "unittest"))
+    written = custom_setup.replay(project, _stack("Python 3", "Python standard library http.server", "unittest"), kind="http_api")
 
     assert "package.json" in written
 
@@ -105,7 +105,7 @@ def test_a_stack_no_rule_matches_is_given_to_the_model_to_pick_from_and_the_pick
     project.mkdir()
     model = _Picks("2")
 
-    written = custom_setup.replay(project, _stack("TypeScript", "Nuxt (Vue)", "Vitest"), model)
+    written = custom_setup.replay(project, _stack("TypeScript", "Nuxt (Vue)", "Vitest"), model, "http_api")
 
     assert "package.json" in written and len(model.asked) == 1
     assert "Nuxt" in model.asked[0] and "sveltekit" in model.asked[0] and "hono" in model.asked[0]
@@ -117,7 +117,7 @@ def test_the_model_is_not_asked_when_a_rule_already_matches(_library, tmp_path):
     project.mkdir()
     model = _Picks("1")
 
-    custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"), model)
+    custom_setup.replay(project, _stack("TypeScript", "Hono", "Vitest"), model, "http_api")
 
     assert model.asked == []
 
@@ -127,13 +127,13 @@ def test_a_model_that_says_none_or_fails_replays_nothing(_library, tmp_path):
     project = tmp_path / "project"
     project.mkdir()
 
-    assert custom_setup.replay(project, _stack("Go", "Gin", "go test"), _Picks("0")) == []
+    assert custom_setup.replay(project, _stack("Go", "Gin", "go test"), _Picks("0"), "http_api") == []
 
     class _Broken:
         def invoke(self, messages, **kwargs):
             raise RuntimeError("the server is down")
 
-    assert custom_setup.replay(project, _stack("Go", "Gin", "go test"), _Broken()) == []
+    assert custom_setup.replay(project, _stack("Go", "Gin", "go test"), _Broken(), "http_api") == []
 
 
 def test_a_model_pick_is_asked_when_an_entry_declares_its_unit_command_as_a_list_of_commands(tmp_path):
@@ -141,9 +141,9 @@ def test_a_model_pick_is_asked_when_an_entry_declares_its_unit_command_as_a_list
     and no entry was ever offered to the model: a stack whose runner differed from every entry's set itself up from nothing."""
     directory = tmp_path / "library"
     (directory / "language-typescript-framework-hono-testing-jest.json").write_text(json.dumps({
-        "declaration": json.dumps({"unit_test": [["npm", "test"]]}), "files": {"package.json": "{}"}}))
+        "declaration": json.dumps({"kind": "http_api", "unit_test": [["npm", "test"]]}), "files": {"package.json": "{}"}}))
     (directory / "language-typescript-framework-hono-testing-vitest.json").write_text(json.dumps({
-        "declaration": json.dumps({"unit_test": ["npx", "vitest", "run"]}), "files": {"package.json": "{}"}}))
+        "declaration": json.dumps({"kind": "http_api", "unit_test": ["npx", "vitest", "run"]}), "files": {"package.json": "{}"}}))
     asked = []
 
     class _Model:
@@ -152,7 +152,7 @@ def test_a_model_pick_is_asked_when_an_entry_declares_its_unit_command_as_a_list
             return SimpleNamespace(content="1")
 
     stack = _stack("TypeScript", "Hono", "node:test for unit tests, Playwright for acceptance tests")
-    chosen = custom_setup._chosen_by(_Model(), stack)
+    chosen = custom_setup._chosen_by(_Model(), stack, "http_api")
 
     assert asked and "npm test" in asked[0] and "npx vitest run" in asked[0]
     assert chosen is not None and chosen.name.startswith("language-typescript-framework-hono")

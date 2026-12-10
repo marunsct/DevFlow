@@ -441,8 +441,9 @@ def _the_specified_commands(root: Path | None) -> list[str]:
     return found
 
 
-#: What an example says it gives when it is a failure: `  # -> exit 2`.
+#: What an example says it gives when it is a failure: `  # -> exit 2`, `  # -> raises ValueError`.
 _AN_EXIT_THAT_FAILS = re.compile(r"#\s*->\s*exit\s+[1-9]", re.I)
+_A_RAISE = re.compile(r"#\s*->\s*(?:raises?|throws?)\b", re.I)
 #: A word of a command that names a file: a path ending in an extension (`export.csv`, `data/in.json`).
 _A_FILE_ARGUMENT = re.compile(r"[\w./-]*\w\.[A-Za-z][A-Za-z0-9]{0,7}")
 
@@ -499,10 +500,14 @@ def _the_using_section(text: str, locked: list, root: Path | None = None, base: 
         # missing file is the point of it.
         return not (places and succeeds and _names_a_file_not_shipped(command, places))
 
-    calls = [_a_call_as_an_example(c) for c in locked if c.kind == "call"]
-    commands = ([c.command for c in locked if c.kind == "command" and c.command and shipped(c.command, not c.exit_code)]
+    # Only what succeeds is an example of use (LF.2154): measured on two command-line releases, the section listed
+    # only refusals (a missing file, a bad option), as every success named a file the product does not ship.
+    calls = [_a_call_as_an_example(c) for c in locked if c.kind == "call" and not c.raises]
+    commands = ([c.command for c in locked if c.kind == "command" and c.command and not c.exit_code
+                 and shipped(c.command, True)]
                 + calls
-                or [c for c in _the_specified_commands(root) if shipped(c, not _AN_EXIT_THAT_FAILS.search(c))])
+                or [c for c in _the_specified_commands(root)
+                    if not _AN_EXIT_THAT_FAILS.search(c) and not _A_RAISE.search(c) and shipped(c, True)])
     commands = [c for c in (_tidied(c) for c in commands) if c]
     commands = [c for c in dict.fromkeys(commands) if c.split("  # ->")[0] not in text][:MOST_COMMANDS_SHOWN]
     if not commands:
@@ -542,10 +547,15 @@ _A_NAMED_VARIABLE = re.compile(
 _ANY_NAMED_SETTING = re.compile(r"(?<![\w`])`?([A-Z][A-Z0-9]*_[A-Z0-9_]+|[A-Z]{3,}[A-Z0-9]*)`?(?![\w])")
 _CALLED_A_SETTING = re.compile(r"\b(?:environment(?:\s+variable)?|env(?:\s+var(?:iable)?)?|variable|setting)\b", re.I)
 _ITS_DEFAULT = re.compile(r"\bDefault(?:s to)?:?\s*(.+?)(?:\.\s|\.?$)", re.IGNORECASE)
+#: The words a setting's line opens with that say what kind of setting it is, not what it sets.
+_ITS_KIND_WORDS = re.compile(
+    r"^(?:(?:an?\s+)?(?:environment\s+variable|env\s+var(?:iable)?|required|optional|no\s+default|string|integer|"
+    r"number|boolean)\s*[,;.]?\s*)+", re.IGNORECASE)
 
 
 def _the_configuration(root: Path) -> list[tuple[str, str, str]]:
-    """(name, default, what it sets) for each variable the specification's Configuration section lists."""
+    """(name, default, what it sets) for each variable the specification's Configuration section lists, uncut: the
+    table's cells are made whole or left out where they are written (`_a_clean_row`, LF.2154)."""
     try:
         text = (root / "docs" / "technical_specification.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -560,19 +570,22 @@ def _the_configuration(root: Path) -> list[tuple[str, str, str]]:
                 token = _ANY_NAMED_SETTING.search(line)
                 if token and token.group(1) not in {name for name, _, _ in found}:
                     rest = line.lstrip(" -*").replace(token.group(0), "", 1).strip(" :-\u2013\u2014")
+                    # Its leading kind words are no meaning: "environment variable, required, no default. Must be
+                    # set to ..." gave the meaning ", required, no" (LF.2154).
+                    rest = _ITS_KIND_WORDS.sub("", rest)
                     default = _ITS_DEFAULT.search(rest)
                     meaning = rest[:default.start()] if default else rest
                     meaning = re.sub(r"\(?\s*(?:environment\s+variable|env\s+var(?:iable)?)\s*\)?\s*[:.-]?", "", meaning, flags=re.I)
                     found.append((token.group(1),
-                                  (default.group(1).strip(" '\"`") if default else "")[:60].replace("|", "/"),
-                                  " ".join(meaning.split()).rstrip(" .:").replace("|", "/")[:160]))
+                                  (default.group(1).strip(" '\"`") if default else "").replace("|", "/"),
+                                  " ".join(meaning.split()).rstrip(" .:").replace("|", "/")))
                 continue
             if named := _A_NAMED_VARIABLE.match(line):
                 rest = named.group(2)
                 default = _ITS_DEFAULT.search(rest)
                 meaning = rest[:default.start()] if default else rest
-                found.append((named.group(1), (default.group(1).strip(" '\"`") if default else "")[:60].replace("|", "/"),
-                              " ".join(meaning.split()).rstrip(" .").replace("|", "/")[:160]))
+                found.append((named.group(1), (default.group(1).strip(" '\"`") if default else "").replace("|", "/"),
+                              " ".join(meaning.split()).rstrip(" .").replace("|", "/")))
                 continue
             if words := _A_VARIABLE_IN_WORDS.match(line):
                 rest = words.group(3)
@@ -580,15 +593,15 @@ def _the_configuration(root: Path) -> list[tuple[str, str, str]]:
                 meaning = rest[:default.start()] if default else rest
                 default = default or _ITS_DEFAULT.search(words.group(2) or "")
                 meaning = re.split(r"\s+Used by:", meaning)[0]
-                found.append((words.group(1), (default.group(1).strip(" '\"`") if default else "")[:60].replace("|", "/"),
-                              " ".join(meaning.split()).rstrip(" .").replace("|", "/")[:160]))
+                found.append((words.group(1), (default.group(1).strip(" '\"`") if default else "").replace("|", "/"),
+                              " ".join(meaning.split()).rstrip(" .").replace("|", "/")))
             continue
         fields = {}
         for part in match.group(2).split(";"):
             key, _, value = part.partition(":")
             fields[key.strip().lower()] = " ".join(value.split()).replace("|", "/")
-        default = re.sub(r"\s*\(.*?\)", "", fields.get("default", ""))[:60]
-        found.append((match.group(1), default, fields.get("description", "")[:160]))
+        default = re.sub(r"\s*\(.*?\)", "", fields.get("default", ""))
+        found.append((match.group(1), default, fields.get("description", "")))
     return list(dict.fromkeys(found))
 
 
@@ -819,6 +832,80 @@ def remove_thinking_aloud(repo_root: str | Path) -> list[str]:
     return changed
 
 
+#: A README's own section on its settings: a second one is never added.
+_A_CONFIGURATION_HEADING = re.compile(r"^#{1,6}[ \t]+(?:configuration|configuring|environment(?: variables)?|settings)\b",
+                                      re.I | re.M)
+#: The longest cell the README's tables are given; a longer one is cut at a sentence's end, never inside a word.
+MOST_CELL_CHARACTERS = 120
+#: A default is a value, not a sentence: one longer than this many words is no default the table can show.
+MOST_DEFAULT_WORDS = 4
+#: A meaning shorter than this many words says nothing a reader can use ("required, no").
+FEWEST_MEANING_WORDS = 3
+
+
+def _a_clean_cell(text: str, most: int = MOST_CELL_CHARACTERS) -> str:
+    """A table cell as a reader can read it, or "" when it cannot be made whole (LF.2154).
+
+    Measured on five of fifteen releases: cells were cut at a fixed count mid-word ("uvicorn exi"), began with the
+    ", " or ". " a removed word left, or spoke of the run's own machinery ("per the harness script"). The text is
+    trimmed of the punctuation a removed word leaves, a longer one is cut at its last sentence's end within `most`,
+    and one that still cannot be whole - no sentence's end to cut at, a backtick or bracket left open, the run's own
+    machinery named - is given up.
+    """
+    said = " ".join(str(text or "").replace("|", "/").split()).strip(" ,.;:-\u2013\u2014")
+    if not said or re.search(r"\bharness", said, re.I):
+        return ""
+    if len(said) > most:
+        cut = said[:most]
+        end = cut.rfind(". ")
+        said = cut[:end] if end > 0 else ""
+    if said.count("`") % 2 or said.count("(") != said.count(")") or said.count("[") != said.count("]"):
+        return ""
+    return said
+
+
+def _a_clean_row(name: str, default: str, meaning: str) -> tuple[str, str, str] | None:
+    """A Configuration row whose every cell is whole, or None when its meaning is not (the row is left out)."""
+    value = _a_clean_cell(default, 60)
+    if len(value.split()) > MOST_DEFAULT_WORDS:
+        value = ""
+    said = _a_clean_cell(meaning)
+    if said == "read by `start.sh`" or len(said.split()) >= FEWEST_MEANING_WORDS:
+        return name, value, said
+    return None
+
+
+#: A status a route answers when it serves what it is for: the table lists these, never a probe of a refusal.
+_SERVES = range(200, 400)
+
+
+def _the_route_rows(locked: list, root: Path) -> list[str]:
+    """One row per route the product serves, with what it does in its criterion's own words (LF.2154).
+
+    Measured on two releases: the table listed every contract line - method, path and status alone, a route once per
+    status, and the probes' own paths (`/notes/999999`, `/unknown`) as routes. A line whose status is a refusal is a
+    probe, not a route; a route is named once; what it does is its criterion's text, whole, or its status when that
+    cannot be read whole.
+    """
+    from app.acceptance import suite
+
+    try:
+        said = {c.id: c.text for c in suite.criteria(root)}
+    except Exception:  # noqa: BLE001 - the status stands in
+        said = {}
+    rows: dict[tuple[str, str], str] = {}
+    for check in locked:
+        if check.status and check.status not in _SERVES:
+            continue
+        key = (check.method, _shape(check.path))
+        if key in rows:
+            continue
+        meaning = _a_clean_cell(said.get(check.criterion, ""))
+        rows[key] = (f"| {check.method} | `{check.path}` | "
+                     + (meaning or (f"answers {check.status}" if check.status else "")) + " |")
+    return list(rows.values())
+
+
 def complete_the_handoff(repo_root: str | Path) -> list[str]:
     """Write what the harness itself knows into the README - how to run the product, the routes it serves; the files written.
 
@@ -865,7 +952,9 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
                 commands = [*install, *start, *test]
             else:
                 commands = [shlex.join(argv) for argv in getattr(pack, "install", ()) or ()]
-                commands += ["sh start.sh"] if (base / "start.sh").is_file() else _the_pack_s_start(pack, base)
+                # A library has nothing to start: a start file in one is no way to use it (LF.2154).
+                commands += [] if getattr(pack, "kind", "") == "library" else (
+                    ["sh start.sh"] if (base / "start.sh").is_file() else _the_pack_s_start(pack, base))
                 commands += [shlex.join(getattr(pack, name, ()) or ()) for name in ("unit_test", "acceptance_test")]
             # A command the README already has is not added again, on a later attempt included.
             commands = [c for c in dict.fromkeys(commands) if c.strip() and c not in shown]
@@ -886,22 +975,23 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
         read = _what_the_product_reads(root / project if project else root, [name for name, _, _ in specified])
         declared = [(name, default or given.get(name, ""), meaning)
                     for name, default, meaning in specified if read is None or name in read or name in given] or started
-        variables = [v for v in declared if v[0] not in text]
-        if variables:
+        variables = [row for row in (_a_clean_row(*v) for v in declared if v[0] not in text) if row]
+        if variables and not _A_CONFIGURATION_HEADING.search(text):
             # What the product reads, from the specification's own Configuration (HR2.PR.2): 3 of 63 READMEs named
-            # `PORT` or `DATA_DIR`, though every specification listed them.
+            # `PORT` or `DATA_DIR`, though every specification listed them. A README with a section of its own on its
+            # settings is not given a second (LF.2154).
             added += ("\n## Configuration\n\n| Variable | Default | What it sets |\n| --- | --- | --- |\n"
-                      + "\n".join(f"| `{name}` | {default or ''} | {meaning} |" for name, default, meaning in variables) + "\n")
+                      + "\n".join(f"| `{name}` | {default} | {meaning} |" for name, default, meaning in variables) + "\n")
         added += _the_using_section(text + added, the_locked_contract(root), root, root / project if project else root)
         locked = [c for c in the_locked_contract(root) if c.kind == "http"]
         # Named in the README itself: the specification under `docs/` naming the routes once kept the table out of
         # the README a stranger reads (HR2.PR.2: 3 of 63 READMEs named a route).
         missing = set(_routes_not_named(text + "\n" + added, list(
             dict.fromkeys((c.method, c.path) for c in locked))))
-        rows = [f"| {c.method} | `{c.path}` | {c.status or ''} |" for c in locked if f"{c.method} {c.path}" in missing]
+        rows = _the_route_rows([c for c in locked if f"{c.method} {c.path}" in missing], root)
         if rows:
-            added += ("\n## What it serves\n\n| Method | Path | Answers |\n| --- | --- | --- |\n"
-                      + "\n".join(dict.fromkeys(rows)) + "\n")
+            added += ("\n## What it serves\n\n| Method | Path | What it does |\n| --- | --- | --- |\n"
+                      + "\n".join(rows) + "\n")
         if not added:
             return repaired
         readme.parent.mkdir(parents=True, exist_ok=True)
@@ -914,33 +1004,24 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
 
 #: The README section that names what the release does not deliver.
 SCOPE_CUTS_HEADING = "## Scope cuts"
-#: The README section that names the criteria built whose locked test was judged faulty.
+#: The README section an earlier release wrote on the criteria built whose locked test was judged faulty: removed on a
+#: later release, never written (LF.2154).
 FAULTY_TESTS_HEADING = "## Faulty tests"
 _A_SECTION = re.compile(rf"^(?:{re.escape(SCOPE_CUTS_HEADING)}|{re.escape(FAULTY_TESTS_HEADING)})\n.*?(?=^## |\Z)",
                         re.M | re.S)
 
 
-def _a_faulty_test_line(root: Path, cid: str, why: str, said: str) -> str:
-    """One criterion built whose locked test was judged faulty: the test's name, its other tests that pass, and why."""
-    from app.acceptance import suite
-
-    tests = (((suite.last_result(root) or {}).get("criteria") or {}).get(cid) or {}).get("tests") or []
-    failing = [str(t.get("name") or "") for t in tests if t.get("outcome") != "passed" and t.get("name")]
-    passing = sum(1 for t in tests if t.get("outcome") == "passed")
-    reason = " ".join(str(why)[len(suite.JUDGED_A_FAULTY_TEST):].split()).lstrip(",: ")
-    return (f"- **{cid}**" + (f" ({said})" if said else "") + ": built; "
-            + (f"the faulty test is {', '.join(f'`{name}`' for name in failing[:3])}" if failing
-               else "its faulty test fails")
-            + (f", and its other {passing} locked test(s) pass" if passing else "")
-            + (f". Why it is faulty: {reason[:400]}" if reason else "."))
-
-
 def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str]:
-    """Name in the README each criterion the release ships unproven, with its text and why (LR.42); the files written.
+    """Name in the README each criterion the release ships unproven, one plain line each (LR.42); the files written.
 
     The release notes and the evidence page named them; the README a stranger reads did not, so a product shipped
     without a criterion read as the whole brief delivered. Rewrites its own section on a later release, and removes it
     when nothing is cut. A quality fix, always on; never raises.
+
+    One line per criterion, its text whole and no more (LF.2154): measured on two releases, the section carried the
+    run's own dispute text cut mid-word, the same deferral sentence fourteen times, and a "Faulty tests" section about
+    locked tests. Why a criterion was cut, and a criterion built whose locked test was judged faulty, are the delivery
+    notes' to say; a criterion built is no cut, so the README says nothing of it.
     """
     try:
         from app.acceptance import suite
@@ -958,23 +1039,15 @@ def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str
         text = readme.read_text(encoding="utf-8", errors="replace") if readme.is_file() else (
             f"# {record.get('title') or project or root.name}\n")
         kept = _A_SECTION.sub("", text).rstrip("\n") + "\n"
-        said = {c.id: " ".join(c.text.split())[:300] for c in suite.criteria(root)} if cuts else {}
+        said = {c.id: " ".join(c.text.split()) for c in suite.criteria(root)} if cuts else {}
         ordered = sorted(cuts.items(), key=lambda item: (re.sub(r"\d+", "", item[0]),
                                                         int(re.sub(r"\D", "", item[0]) or 0)))
-        # A criterion deferred because its locked test fails whatever is built is built (LF.2104): measured on two
-        # releases, the README told the customer not to rely on a feature that works.
-        faulty = [(cid, why) for cid, why in ordered if str(why).startswith(suite.JUDGED_A_FAULTY_TEST)]
-        lines = [f"- **{cid}**" + (f" ({said[cid]})" if said.get(cid) else "")
-                 + f": {' '.join(str(why).split())[:400] or 'no reason recorded'}"
-                 for cid, why in ordered if (cid, why) not in faulty]
+        # A criterion deferred because its locked test fails whatever is built is built (LF.2104).
+        lines = [f"- **{cid}**" + (f": {said[cid]}" if said.get(cid) else "")
+                 for cid, why in ordered if not str(why).startswith(suite.JUDGED_A_FAULTY_TEST)]
         if lines:
             kept += ("\n" + SCOPE_CUTS_HEADING + "\n\nThis release does not deliver these acceptance criteria of the "
-                     "brief; nothing proves them, so do not rely on them:\n\n" + "\n".join(lines) + "\n")
-        if faulty:
-            kept += ("\n" + FAULTY_TESTS_HEADING + "\n\nThese acceptance criteria are built, but a locked test of "
-                     "each is faulty: it cannot pass for any product that does what the criterion says. Locked tests "
-                     "are not changed by the harness, so the suite reports it failing:\n\n"
-                     + "\n".join(_a_faulty_test_line(root, cid, why, said.get(cid, "")) for cid, why in faulty) + "\n")
+                     "brief; nothing proves them, so do not rely on them:\n\n" + "\n".join(dict.fromkeys(lines)) + "\n")
         if kept == text:
             return []
         readme.parent.mkdir(parents=True, exist_ok=True)

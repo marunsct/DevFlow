@@ -71,7 +71,9 @@ def test_the_readme_names_each_cut_with_its_criterion_and_why_and_drops_the_sect
     assert written == ["README.md"]
     text = (tmp_path / "README.md").read_text()
     assert "## Scope cuts" in text and "## Usage" in text and "Run it with `make run`." in text
-    assert "- **AC-3** (Notes can be exported as CSV.): deferred" in text
+    # One plain line per criterion, its text whole; why it was cut is the delivery notes' to say (LF.2154).
+    assert "- **AC-3**: Notes can be exported as CSV." in text
+    assert "could not be made to pass" not in text and "deferred" not in text.split("## Scope cuts", 1)[1]
     assert text.index("**AC-3**") < text.index("**AC-10**")
     for word in BANNED:
         assert not re.search(rf"\b{re.escape(word)}\b", text.split("## Scope cuts", 1)[1], re.IGNORECASE), word
@@ -98,5 +100,5 @@ def test_the_release_names_the_cuts_in_the_readme(tmp_path, monkeypatch):
                                      allow_subdirectories=True))
 
     cuts = (tmp_path / "README.md").read_text().split("## Scope cuts", 1)[1]
-    assert "**AC-3** (Notes can be exported as CSV.): needs a person to judge the file" in cuts
+    assert "- **AC-3**: Notes can be exported as CSV." in cuts and "needs a person" not in cuts
     assert "AC-10" not in cuts

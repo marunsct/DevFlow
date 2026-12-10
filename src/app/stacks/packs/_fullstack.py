@@ -440,18 +440,33 @@ UNIT_TESTS = """// Kept by the harness: `npm test` runs the page's unit tests an
 // started keeps the process alive - an open database thread, a timer. Each one
 // is ended once its report is complete and has stopped changing, and its
 // result is read from the report.
+//
+// "No tests yet" is a pass only while no test file of that runner exists: a
+// runner that collects none of the test files on disk fails, and says which.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 mkdirSync('test-results', { recursive: true });
 const parts = [
-  // [report, command, arguments, the exit code that means "no tests yet"]
+  // [report, command, arguments, the exit code that means "no tests yet", its test files, where it collects them]
   ['test-results/unit-page.xml', 'node_modules/.bin/vitest',
     ['run', '--passWithNoTests', '--reporter=default', '--reporter=junit',
-     '--outputFile.junit=test-results/unit-page.xml'], 0],
+     '--outputFile.junit=test-results/unit-page.xml'], 0,
+    /\\.test\\.[cm]?[jt]sx?$/, 'tests/client/ (the `include` of vite.config.ts)'],
   ['test-results/unit-service.xml', %(python)s,
-    ['-m', 'pytest', 'tests', '-q', '--junitxml=test-results/unit-service.xml'], 5],
+    ['-m', 'pytest', 'tests', '-q', '--junitxml=test-results/unit-service.xml'], 5,
+    /^test_.*\\.py$|_test\\.py$/, 'tests/'],
 ];
+
+const testFiles = (folder, pattern) => {
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return entry.name === 'node_modules' || entry.name.startsWith('.') ? [] : testFiles(path, pattern);
+    return pattern.test(entry.name) ? [path] : [];
+  });
+};
 // How long a complete report must stay unchanged before its runner is ended.
 const SETTLED_MS = 3000;
 
@@ -495,7 +510,7 @@ const runOne = (command, args, report) => new Promise((resolve) => {
 
 let failed = false;
 const suites = [];
-for (const [report, command, args, none] of parts) {
+for (const [report, command, args, none, pattern, collects] of parts) {
   rmSync(report, { force: true });
   const run = await runOne(command, args, report);
   if (!existsSync(report)) { failed = true; continue; }
@@ -504,6 +519,12 @@ for (const [report, command, args, none] of parts) {
     if (failedIn(text)) failed = true;
   } else if (run.status !== 0 && run.status !== none) {
     failed = true;
+  }
+  const files = testFiles('tests', pattern);
+  if (!/<testcase\\b/.test(text) && files.length) {
+    failed = true;
+    console.error(`${command} collected no test, but these test files exist: ${files.join(', ')}. `
+      + `It collects tests in ${collects}: move them there.`);
   }
   suites.push(...(text.match(/<testsuite[\\s>][\\s\\S]*?<\\/testsuite>/g) || []));
 }

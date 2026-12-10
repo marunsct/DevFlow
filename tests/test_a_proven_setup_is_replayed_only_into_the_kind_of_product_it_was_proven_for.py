@@ -53,9 +53,11 @@ def test_the_entry_of_the_same_kind_is_used_when_an_older_other_kind_exists(_lib
     assert (project / "start.sh").read_text() == "library"
 
 
-def test_a_run_whose_kind_is_not_known_replays_as_before(_library, tmp_path):
+def test_a_run_whose_kind_is_not_known_replays_nothing(_library, tmp_path):
+    """Measured: a run whose kind was misread found a service's entry; an unknown kind is no licence to replay one."""
     _keep(_library, "language-python-framework-none-testing-pytest", "http_api", "service")
     project = tmp_path / "project"
     project.mkdir()
 
-    assert "start.sh" in custom_setup.replay(project, _stack())
+    assert custom_setup.replay(project, _stack()) == []
+    assert not (project / "start.sh").exists()

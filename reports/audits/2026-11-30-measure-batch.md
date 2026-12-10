@@ -513,3 +513,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | RC10 csvsum-cli 3 (qwen4, run-c9884043; wholly on 15fb1e8, FRONTIER=false) | 9/9 | none lost | delivered | 12-11 00:3x JST | 10 delivery notes; ~52 min wall. Counts on 15fb1e8; csvsum-cli complete (3 of 3). |
 | RC10 wordstats-cli 3 (qwen4, run-838fe043; wholly on 15fb1e8, FRONTIER=false) | 8/8 | none lost | delivered | 12-11 00:3x JST | 15 delivery notes; ~52 min wall. Counts on 15fb1e8; wordstats-cli complete (3 of 3). |
 | RC10 shortlinks-api 3 (qwen4, run-c5fece7d; wholly on 15fb1e8, FRONTIER=false) | 8/8 | none lost | delivered | 12-11 01:3x JST | ~58 min wall. Counts on 15fb1e8; shortlinks-api complete (3 of 3). |
+| RC10 notes-api-js 3 (qwen4, run-bc503954; wholly on 15fb1e8, FRONTIER=false) | 9/9 | none lost | delivered | 12-11 03:0x JST | ~1 h 28 min wall; sprint 1 took three attempts. Counts on 15fb1e8; notes-api-js complete (3 of 3). |

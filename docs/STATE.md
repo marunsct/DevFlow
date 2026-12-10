@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-11 02:51 JST (written by `loop.sh state`). Harness 4ab010b3 committed; 15fb1e80 deployed (not the same).
-**Live, and stopped in the last day:** run-db419ef9 running at milestone_review
-**Last scored:** run-bc503954 notes-api-js 9/9 (completed, handoff 1.0; scored 12-11 02:51 JST); run-c5fece7d shortlinks-api 8/8 (completed, handoff 1.0; scored 12-11 01:21 JST); run-838fe043 wordstats-cli 8/8 (completed, handoff 1.0; scored 12-11 00:24 JST).
+**As of:** 12-11 03:07 JST (written by `loop.sh state`). Harness 57e78c21 committed; 15fb1e80 deployed (not the same).
+**Live, and stopped in the last day:** run-e9fc9bb6 running at acceptance_author_0
+**Last scored:** run-db419ef9 tasks-api 10/10 (completed, handoff 1.0; scored 12-11 03:07 JST); run-bc503954 notes-api-js 9/9 (completed, handoff 1.0; scored 12-11 02:51 JST); run-c5fece7d shortlinks-api 8/8 (completed, handoff 1.0; scored 12-11 01:21 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 4ab010b3 committed; 15fb1e80 deployed (not the same); the fix log's latest row LF.2180. |
-| Runs | 1 live: run-db419ef9 running at milestone_review. |
+| Harness | 57e78c21 committed; 15fb1e80 deployed (not the same); the fix log's latest row LF.2180. |
+| Runs | 1 live: run-e9fc9bb6 running at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 27bab948 (clean tree, 2026-12-10 23:09 JST); `suite-production` green on 5499f898 (clean tree, 2026-12-11 00:09 JST). |
@@ -25,7 +25,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
-- Count, restarted on 15fb1e8 (FRONTIER=false): 22 of 24 clean runs counted: notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 2, tasks-api 2 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Live: tasks-api 3 (run-db419ef9, 00:22 JST) and textkit-lib 3 (run-e9fc9bb6, 02:52 JST); textkit-lib 3 scored clean (8/8; run 2 still not counted). Still needed: tasks-api 3 and the textkit-lib run, both live. Every family has 2 runs; Fable deep review done (`reports/reviews/2026-12-10-fable-deep-review.md`). Fixes B1-B10 (LF.2150-2180) are merged and held for deploy at the count's end; then the held-out batch of 8 is the go/no-go for 12-15 (`docs/owner-decisions.md` 12-10 22:30).
+- Count, restarted on 15fb1e8 (FRONTIER=false): 23 of 24 clean runs counted: notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 2, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Live: textkit-lib 3 (run-e9fc9bb6, 02:52 JST), the last counted run; textkit-lib 3 scored clean (8/8; run 2 still not counted). Still needed: the textkit-lib run, live. Every family has 2 runs; Fable deep review done (`reports/reviews/2026-12-10-fable-deep-review.md`). Fixes B1-B10 (LF.2150-2180) are merged and held for deploy at the count's end; then the held-out batch of 8 is the go/no-go for 12-15 (`docs/owner-decisions.md` 12-10 22:30).
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; audit cron every 15 minutes.
 

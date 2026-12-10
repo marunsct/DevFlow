@@ -81,6 +81,13 @@ def test_a_window_with_no_room_beyond_the_usual_trigger_is_not_changed(monkeypat
     assert summarise_later.trigger_tokens(usual=1_000, input_ceiling=1_000) == 1_000
 
 
+def _notes(path) -> list[dict]:
+    """The run's records other than the one a switch leaves when it is first asked while on (`switches.REACHED_RECORD`)."""
+    if not path.exists():
+        return []
+    return [r for r in map(json.loads, path.read_text().splitlines()) if r["kind"] != "switch_reached"]
+
+
 def test_the_stage_is_noted_once_when_a_request_passes_the_usual_trigger_and_is_kept_whole(stage, monkeypatch, tmp_path):
     monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-x")
     monkeypatch.setattr("app.observability.transcript._stage_from_config", lambda fallback: "specialist_testing_5")
@@ -89,7 +96,7 @@ def test_the_stage_is_noted_once_when_a_request_passes_the_usual_trigger_and_is_
 
     for tokens in (USUAL + 1, USUAL + 2_000, 59_000):
         assert middleware._should_summarize(messages, tokens) is False
-    records = [json.loads(line) for line in (tmp_path / "transcripts" / "run-x.jsonl").read_text().splitlines()]
+    records = _notes(tmp_path / "transcripts" / "run-x.jsonl")
 
     assert [(r["kind"], r["stage"]) for r in records] == [("summarised_later", "specialist_testing_5")]
 
@@ -101,7 +108,7 @@ def test_no_note_is_made_below_the_usual_trigger_or_with_the_switch_off(stage, m
     stage("on")._should_summarize(messages, USUAL - 1)
     stage("off")._should_summarize(messages, USUAL + 1_000)
 
-    assert not (tmp_path / "transcripts" / "run-y.jsonl").exists()
+    assert _notes(tmp_path / "transcripts" / "run-y.jsonl") == []
 
 
 def test_the_note_is_read_as_the_switch_having_acted(stage, monkeypatch, tmp_path):
@@ -109,6 +116,6 @@ def test_the_note_is_read_as_the_switch_having_acted(stage, monkeypatch, tmp_pat
 
     monkeypatch.setattr("app.models.model_pin.current_run_id", lambda: "run-z")
     stage("on")._should_summarize([HumanMessage(content="hello")], USUAL + 1)
-    line = (tmp_path / "transcripts" / "run-z.jsonl").read_text().splitlines()[0]
+    records = _notes(tmp_path / "transcripts" / "run-z.jsonl")
 
-    assert switch_firing.fired([json.loads(line)]) == ["SUMMARISE_LATER_WITH_HEADROOM"]
+    assert switch_firing.fired(records[:1]) == ["SUMMARISE_LATER_WITH_HEADROOM"]

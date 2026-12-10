@@ -126,8 +126,8 @@ def no_signal_line(records: Iterable[Any]) -> str:
     asked = set(reached(records))
     were = [name for name in names if name in asked]
     never = [name for name in names if name not in asked]
-    return (f"  {len(names):>4}  switches on throughout with no signal of acting of their own: reached while on "
-            f"{len(were)}" + (f" ({' '.join(were)})" if were else "") + f"; never asked {len(never)}"
+    return (f"  {len(names):>4}  switches on throughout with no firing signal, so whether they acted cannot be told: "
+            f"reached while on {len(were)}" + (f" ({' '.join(were)})" if were else "") + f"; never asked {len(never)}"
             + (f" ({' '.join(never)})" if never else ""))
 
 

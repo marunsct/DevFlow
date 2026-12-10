@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-10 22:55 JST (written by `loop.sh state`). Harness 6a24b651 committed; 15fb1e80 deployed (not the same).
-**Live, and stopped in the last day:** run-9f22e783 running at scrum_master; run-e05a6b4c running at defect_fix_2_2
-**Last scored:** run-318c70a3 fullstack-bookmarks-py 8/8 (completed, 95 active min, handoff 1.0; scored 12-10 22:22 JST); run-ca0074a0 fullstack-bookmarks-py 8/8 (completed, 74 active min, handoff 1.0; scored 12-10 21:53 JST); run-f9c9a801 notes-api-js 9/9 (completed, 77 active min, handoff 1.0; scored 12-10 20:37 JST).
+**As of:** 12-10 23:22 JST (written by `loop.sh state`). Harness 27bab948 committed; 15fb1e80 deployed (not the same).
+**Live, and stopped in the last day:** run-838fe043 running at product_manager; run-c9884043 running at product_manager
+**Last scored:** run-9f22e783 notes-api 9/9 (completed, handoff 1.0; scored 12-10 23:22 JST); run-318c70a3 fullstack-bookmarks-py 8/8 (completed, 95 active min, handoff 1.0; scored 12-10 22:22 JST); run-ca0074a0 fullstack-bookmarks-py 8/8 (completed, 74 active min, handoff 1.0; scored 12-10 21:53 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,16 +16,16 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 6a24b651 committed; 15fb1e80 deployed (not the same); the fix log's latest row LF.2180. |
-| Runs | 2 live: run-9f22e783 running at scrum_master; run-e05a6b4c running at defect_fix_2_2. |
+| Harness | 27bab948 committed; 15fb1e80 deployed (not the same); the fix log's latest row LF.2180. |
+| Runs | 2 live: run-838fe043 running at product_manager; run-c9884043 running at product_manager. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on abc231b2 (dirty tree, 2026-12-10 08:46 JST); `suite-production` green on 7bc812bc (clean tree, 2026-12-10 08:49 JST). |
+| Suites | `suite` green on 27bab948 (clean tree, 2026-12-10 23:09 JST); `suite-production` green on 7bc812bc (clean tree, 2026-12-10 08:49 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
-- Count, restarted on 15fb1e8 (FRONTIER=false): 16 of 24 clean runs counted: notes-api 2, csvsum-cli 2, wordstats-cli 2 (one with cuts), shortlinks-api 2, textkit-lib 1, tasks-api 2 (one with cuts), notes-api-js 2, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Live: notes-api 3 (run-9f22e783, 21:53 JST), textkit-lib 2nd count run (run-e05a6b4c, 22:22 JST). Every family has 2 runs; Fable deep review done (`reports/reviews/2026-12-10-fable-deep-review.md`). Fixes B1-B10 (LF.2150-2180) are merged and held for deploy at the count's end; then the held-out batch of 8 is the go/no-go for 12-15 (`docs/owner-decisions.md` 12-10 22:30).
+- Count, restarted on 15fb1e8 (FRONTIER=false): 17 of 24 clean runs counted: notes-api 3, csvsum-cli 2, wordstats-cli 2 (one with cuts), shortlinks-api 2, textkit-lib 1, tasks-api 2 (one with cuts), notes-api-js 2, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Live: csvsum-cli 3 (run-c9884043) and wordstats-cli 3 (run-838fe043), both 23:22 JST; textkit-lib 3 (run-e05a6b4c) delivered, being scored. Every family has 2 runs; Fable deep review done (`reports/reviews/2026-12-10-fable-deep-review.md`). Fixes B1-B10 (LF.2150-2180) are merged and held for deploy at the count's end; then the held-out batch of 8 is the go/no-go for 12-15 (`docs/owner-decisions.md` 12-10 22:30).
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; audit cron every 15 minutes.
 

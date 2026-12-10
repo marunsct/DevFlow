@@ -714,8 +714,9 @@ _SAYS_BROWSER = re.compile(
     r"responsive|mobile and desktop|html)\b",
     re.I,
 )
+#: `REST` in capitals only: "lower-cases the rest" in a library's brief read as a service (LF.2150).
 _SAYS_API = re.compile(
-    r"\b(?:rest(?:ful)?\b|api\b|endpoints?\b|http service|web service|json over http|"
+    r"\b(?:(?-i:REST)\b|restful\b|api\b|endpoints?\b|http service|web service|json over http|"
     r"micro-?service|backend service)",
     re.I,
 )
@@ -730,6 +731,24 @@ _SAYS_LIBRARY = re.compile(
 )
 
 
+#: A kind field that opens with a kind and goes on to explain it: `library (code other programs import: ...)`.
+_A_STATED_KIND = re.compile(r"^\W*(browser[ _-]?app|http[ _-]?api|full[ _-]?stack|cli|library)\b", re.I)
+
+
+def _the_kind_stated(value: Any) -> str:
+    """The kind a stack's `product_kind` field names, by its opening words; "" when it names none.
+
+    Measured on one library run: the selector wrote "library (code other programs import: ...; no CLI, no HTTP
+    service ...)", the whole field was compared with the kinds and matched none, the brief's words were read instead
+    and called it a service, and a service's proven setup was replayed into the library (LF.2150).
+    """
+    found = _A_STATED_KIND.match(str(value or "").strip())
+    if not found:
+        return ""
+    kind = re.sub(r"[ _-]", "", found.group(1).lower())
+    return {"browserapp": "browser_app", "httpapi": "http_api", "fullstack": "fullstack"}.get(kind, kind)
+
+
 def product_kind(stack: Any, text: str = "") -> str:
     """Which kind of product this is: one of `KINDS`, or "" when nothing says.
 
@@ -738,8 +757,8 @@ def product_kind(stack: Any, text: str = "") -> str:
     page, both a full-stack product - and the brief's words decide only when the
     stack named neither.
     """
-    stated = str(getattr(stack, "product_kind", "") or "").strip().lower().replace("-", "_")
-    if stated in KINDS:
+    stated = _the_kind_stated(getattr(stack, "product_kind", ""))
+    if stated:
         return stated
     frameworks = _framework_text(stack)
     if _FULLSTACK_FRAMEWORKS.search(frameworks):

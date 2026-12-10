@@ -283,6 +283,12 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.acceptance import sprint_scope
 
     sprint_scope.record_everything_due(root)
+    # Another product's scaffold the setup brought, taken out before anything measures the product as it ships (LF.2151).
+    from app.stacks import product_kind, stray_scaffold
+
+    brief = getattr(state.get("document"), "text", "") or ""
+    stray_notes = stray_scaffold.take_out(
+        root, product_kind(getattr(state.get("stack_selection"), "technology_stack", None), brief), brief)
     update: dict[str, Any] = {}
     failing: list[Any] = []
     summary = "There is no acceptance suite; the milestone reviews were the gate."
@@ -528,6 +534,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         for problem in state.get("work_order_problems") or []
     )
     gaps.extend(undocumented)
+    gaps.extend(stray_notes)
     # The defaults the project's own start file was given at release, with the handoff (LF.2128): notes, never a hold.
     gaps.extend(release_docs.what_the_start_was_given(root))
     if shipped_failing_unit_tests:

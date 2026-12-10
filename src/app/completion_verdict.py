@@ -89,6 +89,8 @@ _NOTES = re.compile(
         r"An escalation left this open(?: \(DR-\d+\))?: every locked test passes at release: ",
         # Worth knowing about what ships beside the product, or who judged it.
         r"Code the product does not run:",
+        # Another product's scaffold taken out before the suite measured the product as it ships (LF.2151).
+        r"Taken out at release, another product's scaffold the product does not use:",
         # The project's own start file given the packs' defaults at release, or named as not a shell script (LF.2128):
         # the stranger replay, after it, measures whether the product starts.
         re.escape("At release `start.sh` was given the defaults the packs' start files have:"),

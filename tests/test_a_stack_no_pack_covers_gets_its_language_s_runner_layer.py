@@ -147,7 +147,7 @@ def test_a_layered_entry_replays_with_its_layer_and_the_stage_s_framework_files(
     empty = tmp_path / "second" / "notes-api"
     empty.mkdir(parents=True)
 
-    written = replay(empty, _falcon())
+    written = replay(empty, _falcon(), kind="http_api")
 
     assert (empty / "pytest.ini").is_file() and (empty / "acceptance" / "conftest.py").is_file(), "the layer first"
     assert (empty / "requirements.txt").read_text().startswith("# requirements.txt, as the setup stage wrote it")

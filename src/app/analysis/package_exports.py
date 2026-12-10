@@ -558,6 +558,32 @@ def exports_tools(repo_root: str | Path) -> list:
     return [module_exports]
 
 
+#: The tool's name, as a stack's guidance names it where that guidance tells the writers to use it.
+TOOL_NAME = "module_exports"
+
+
+def _the_stack_s_guidance_names_it(repo_root: str | Path) -> bool:
+    """Whether the guidance of the pack the project was set up with names the tool. Never raises."""
+    try:
+        from app.stacks import contract
+
+        found = contract.the_pack(Path(repo_root))
+    except Exception:  # noqa: BLE001 - not offered
+        return False
+    return found is not None and TOOL_NAME in str(getattr(found[0], "guide", "") or "")
+
+
+def exports_tools_in_the_tool_list(repo_root: str | Path) -> list:
+    """`exports_tools`, for a stage's default list of tools: only where the stack's own guidance names the tool.
+
+    Measured over 15 runs (Fable review 2026-12-10, D1): offered in 919 requests and called in none. Its schema is
+    carried by every request it is offered in, so it is offered only where a stack's guidance tells the writers to
+    check an installed package's exports with it; the harness's own answers that quote a package's exports (an import
+    of a name the package lacks) read the packages directly and are unchanged.
+    """
+    return exports_tools(repo_root) if _the_stack_s_guidance_names_it(repo_root) else []
+
+
 # --- a path the package does not export ---------------------------------------------
 
 def package_paths(project: Path, specifier: str) -> list[str] | None:

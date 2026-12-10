@@ -4,7 +4,7 @@ Measured over the writers' requests of 26 runs: seven tools in every writer's li
 `research` or the web pair, `look_up_package`, `look_at_page`, `module_exports`, `changed_since_sprint` - made 9 calls
 in 4,260 requests, about 6,200 characters of tool schema. With `TOOL_LISTS_BY_ROLE_KIND` on, a builder gets the
 readers, the file tools less `move_artifact`, the command tool and `read_command_output`; a writer of tests adds
-`run_validation`; `module_exports` stays where the run offers it, since a stack's guidance names it.
+`run_validation`; `module_exports` stays where the run offers it: where a stack's guidance names it.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from tests.a_role_agent import Scripted, Stopped
 
 BUILDER = [
     "ls", "read_file", "glob", "grep", "write_artifact", "edit_artifact", "delete_artifact",
-    "run_terminal_command", "read_command_output", "module_exports",
+    "run_terminal_command", "read_command_output",
 ]
 
 

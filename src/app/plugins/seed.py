@@ -29,7 +29,7 @@ SEED_INSTRUCTIONS: dict[str, str] = {
     "python": (
         "You are working in a Python environment.\n"
         "- Dependency Management: Use `pip` inside the project's virtual environment. Declare each dependency from the release it is built on as that release or newer (`name>=1.4.2`); an exact `==` pin only where the brief names that version.\n"
-        "- Environments: Do not install globally. Always use the project's virtual environment (`.venv`, made with `python3 -m venv .venv`).\n"
+        "- Environments: Do not install globally. Always use the project's virtual environment, `.venv`. A project the harness set up already has it: the scaffold made it and installed the dependencies and the test runner into it, so use `.venv/bin/python` as it is and do not make it again. Only a project with no `.venv` makes one, with `python3 -m venv .venv`.\n"
         "- Static checks: add a linter or formatter only when the brief names one.\n"
         "- Execution: Run code locally via standard entrypoints (e.g., `python -m pytest` for testing).\n"
         "- Text files a person gives the product: open them with `encoding=\"utf-8-sig\"` (and `newline=\"\"` for "

@@ -582,16 +582,16 @@ def build_validation_tool(repo_root: str) -> BaseTool:
     def run_validation(
         command: list[str], working_directory: str | None = None
     ) -> dict[str, object]:
-        """Run one allowlisted validation command, e.g. ["npm", "test"].
+        """Run one test or check command from the allow-list, as an argv list.
 
-        Examples that work in this image: `["npm", "test"]`,
-        `["node", "--test"]`, `["npx", "vitest", "run"]`. A Python project
-        needs `["pip", "install", "pytest"]` with category "install" first -
-        `pytest` is allowed but is not installed.
+        Use the suite command your request names, as written there. A project
+        the harness set up already has its environment and its test runner
+        installed - its own test ran with that command when it was set up - so
+        run it as it is, without installing or making anything first.
 
-        Runs in this run's project directory by default, so `["npm", "test"]`
-        finds the project's own manifest. Pass `working_directory` (relative to
-        the workspace root) only to run somewhere else.
+        Runs in this run's project directory by default, where the project's
+        own manifest is. Pass `working_directory` (relative to the workspace
+        root) only to run somewhere else.
 
         Returns `{"error": "..."}` instead of raising when the command is not
         on the allowlist, so the specialist can pick an approved command

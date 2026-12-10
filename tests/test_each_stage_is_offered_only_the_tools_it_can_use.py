@@ -18,11 +18,12 @@ from tests.a_role_agent import Scripted, Stopped
 
 BANNED = {"task", "tasks", "to-do", "todo", "button", "click", "checkbox"}
 
-#: What every writing specialist is offered with the switch on, before any sprint is accepted.
+#: What every writing specialist is offered with the switch on, before any sprint is accepted (`module_exports` only
+#: where the stack's guidance names it: none here).
 SPECIALIST = [
     "ls", "read_file", "glob", "grep",
     "write_artifact", "edit_artifact", "delete_artifact", "move_artifact",
-    "run_terminal_command", "read_command_output", "look_up_package", "module_exports", "read_docs",
+    "run_terminal_command", "read_command_output", "look_up_package", "read_docs",
 ]
 
 

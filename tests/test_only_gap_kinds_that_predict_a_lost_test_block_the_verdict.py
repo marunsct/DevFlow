@@ -34,7 +34,8 @@ BLOCKING = [
 @pytest.mark.parametrize("gap", NOTES)
 def test_a_gap_kind_that_lost_no_more_often_than_any_run_is_a_note(gap) -> None:
     assert not completion_verdict.is_blocking(gap)
-    assert completion_verdict.verdict([gap]) == completion_verdict.DELIVERED
+    # Unit tests short of a full run ship "with cuts", never blocked (LF.2153).
+    assert completion_verdict.verdict([gap]) in (completion_verdict.DELIVERED, completion_verdict.DELIVERED_WITH_CUTS)
 
 
 @pytest.mark.parametrize("gap", BLOCKING)

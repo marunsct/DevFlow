@@ -141,7 +141,8 @@ def test_a_gating_finding_the_sprint_was_accepted_past_is_named_as_a_note(tmp_pa
     lines = open_findings_at_release.at_release(state, tmp_path)
 
     assert len(lines) == 1 and "[major]" in lines[0] and "two places" in lines[0]
-    assert completion_verdict.verdict(lines) == completion_verdict.DELIVERED
+    # Not blocking, but a known defect, never plain "delivered" (LF.2153).
+    assert completion_verdict.verdict(lines) == completion_verdict.DELIVERED_WITH_KNOWN_DEFECTS
 
 
 def test_adopted_advice_still_open_is_left_to_its_own_release_line(tmp_path):

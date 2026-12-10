@@ -390,8 +390,24 @@ def unit_failure_messages_in_the_pack_s_report(root: str | Path) -> dict[str, st
 UNIT_TESTS_DID_NOT_RUN = "the project's unit tests did not compile or start (their runner failed and wrote no report)"
 #: The one name a unit run ended at the sandbox's time limit, its report unwritten, is recorded under (LF.1642).
 UNIT_TESTS_DID_NOT_FINISH = "the project's unit tests did not finish (their run was ended at its time limit)"
-#: Both names a unit run that reported no test of its own is recorded under.
-UNIT_RUNS_WITHOUT_A_REPORT = (UNIT_TESTS_DID_NOT_RUN, UNIT_TESTS_DID_NOT_FINISH)
+#: The one name a unit run that collected no test while unit test files exist is recorded under (LF.2152).
+UNIT_TESTS_NOT_COLLECTED = "the project's unit tests did not run (the unit command collected none of its test files)"
+#: The names a unit run that reported no test of its own is recorded under.
+UNIT_RUNS_WITHOUT_A_REPORT = (UNIT_TESTS_DID_NOT_RUN, UNIT_TESTS_DID_NOT_FINISH, UNIT_TESTS_NOT_COLLECTED)
+
+
+def _none_collected(root: str | Path, report: Path, unit: dict[str, str], said: str) -> dict[str, str]:
+    """`unit`, or `UNIT_TESTS_NOT_COLLECTED` failed when the run collected no test while unit tests were ordered.
+
+    Measured on one release (LF.2152): the unit command exited as a pass with a report holding no test while test files
+    sat where its runner does not look; the release read "none failing", and the product shipped as delivered with
+    "ships no unit tests" a note. The test round already refused such a run (LF.1263); the release now does too.
+    """
+    if unit:
+        return unit
+    from app.stacks.unit_test_home import none_collected
+
+    return {UNIT_TESTS_NOT_COLLECTED: "failed"} if none_collected(root, [report], said) else unit
 
 
 def unit_outcomes_of_a_run(unit: dict[str, str] | None, found: bool, failed_with_a_code: bool,
@@ -457,10 +473,11 @@ def _run_unit(root: str | Path, runner: Runner | None) -> tuple[dict[str, str], 
     # An install made now changes what the tests run against, so the kept run no longer stands.
     installed_now = contract.install_if_the_manifests_changed(root, runner)
     kept = None if installed_now else the_unit_run_kept(root, command)
+    report = Path(root) / project / pack.unit_report
     if kept is not None and isinstance(kept.get("unit"), dict):
         logger.info("The product is as the unit tests last measured it; that run stands")
-        return {str(name): str(outcome) for name, outcome in kept["unit"].items()}, bool(kept.get("found"))
-    report = Path(root) / project / pack.unit_report
+        unit = {str(name): str(outcome) for name, outcome in kept["unit"].items()}
+        return _none_collected(root, report, unit, str(kept.get("output") or "")), bool(kept.get("found"))
     from app.acceptance import unmeasured
 
     def measure() -> tuple[dict[str, Any], Any]:
@@ -495,6 +512,12 @@ def _run_unit(root: str | Path, runner: Runner | None) -> tuple[dict[str, str], 
     if not passed:
         # Read as the test round's own run reads, so the record says the same whichever ran it.
         said = (said.rstrip() + "\n" + what_the_failing_unit_tests_say(parsed.tests)).strip()
+    collected = _none_collected(root, report, unit, said)
+    if collected != unit:
+        from app.stacks.unit_test_home import none_collected
+
+        passed, unit = False, collected
+        said = (said.rstrip() + "\n" + none_collected(root, [report], said)).strip()
     keep_the_unit_run(root, command, passed, said, unit, parsed.found)
     return unit, parsed.found
 

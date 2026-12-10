@@ -13,7 +13,10 @@ scored full marks or almost nothing, and the verdict said nothing. A gap is one 
 
 - **A cut:** a criterion shipped deferred, unproven by the suite: stated to the reader as a scope cut (LR.21).
 - **A known defect:** a major finding of the code review run after a sprint was accepted at an escalation, still open
-  after its one fix pass (PQ.4): the product is delivered with known defects, not plain delivered.
+  after its one fix pass (PQ.4), or a review finding raised at a gating severity still open at release (LF.2153): the
+  product is delivered with known defects, not plain delivered.
+- **A unit shortfall:** the product's own unit tests set aside, marked skipped, failing, not compiling or none collected
+  at release (LF.2153): a note, read as "delivered with cuts", never plain delivered.
 
 Only the kinds listed here are notes or cuts; **a gap of any other kind blocks**, a new one included, because a false "not
 deliverable" costs a reader a look and a false "deliverable" costs them a product that does not work. The split
@@ -34,7 +37,21 @@ REVIEW_FINDING_GIVEN_A_FIX = "A code review's major finding had one fix pass aft
 #: files (LF.1645): about the suite's strength, not the product; the suite measured at release says whether it works.
 REVIEW_FINDING_ON_TESTS = "A code review's major finding after the escalation is about the product's own tests:"
 _AT_AN_ESCALATION = r"(?:An escalation left this open(?: \(DR-\d+\))?: )?"
-_KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING))
+#: A review finding raised at a gating severity and still open at release, filtered below it or accepted past (LF.2153):
+#: measured on one release, the milestone review's major finding that the page's unit tests never ran was raised twice,
+#: filtered to minor, and the run read "delivered".
+_GATING_FINDING_OPEN = (r"A review finding filtered below its severity is still open at release",
+                        r"A review finding of a gating severity is still open at release")
+_KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN))
+#: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
+#: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run
+#: whose unit tests did not all run and pass is not plainly delivered: it reads "delivered with cuts".
+_UNIT_SHORTFALL = re.compile("|".join((
+    r"\d+ unit test\(s\) were set aside, not raised as defects:",
+    r"\d+ unit test file\(s\) did not compile and were set aside at release",
+    r"\d+ of the project's own unit tests still fail and ship failing",
+    r"The product ships no unit tests: its unit test command ran none",
+)))
 
 #: Severity a milestone review gives a defect it says must not ship.
 _BLOCKING_FINDING = re.compile(r"\[blocking\]", re.IGNORECASE)
@@ -168,15 +185,21 @@ def is_a_known_defect(gap: str) -> bool:
     return _KNOWN_DEFECT.match(str(gap).lstrip()) is not None
 
 
+def is_a_unit_shortfall(gap: str) -> bool:
+    """Whether this gap says the product's own unit tests did not all run and pass at release (LF.2153)."""
+    return _UNIT_SHORTFALL.match(str(gap).lstrip()) is not None
+
+
 def verdict(gaps: list[str] | None) -> str:
     """What a finished run's gaps say about its product: not deliverable, delivered with known defects, delivered with
-    cuts, or delivered."""
+    cuts, or delivered. A gating review finding still open is a known defect, and unit tests short of a full run are a
+    cut: neither ships as plain "delivered" (LF.2153)."""
     texts = [str(gap) for gap in gaps or []]
     if any(is_blocking(gap) for gap in texts):
         return NOT_DELIVERABLE
     if any(is_a_known_defect(gap) for gap in texts):
         return DELIVERED_WITH_KNOWN_DEFECTS
-    return DELIVERED_WITH_CUTS if any(is_a_cut(gap) for gap in texts) else DELIVERED
+    return DELIVERED_WITH_CUTS if any(is_a_cut(gap) or is_a_unit_shortfall(gap) for gap in texts) else DELIVERED
 
 
 def is_blocking(gap: str) -> bool:
@@ -197,5 +220,6 @@ def split(gaps: list[str] | None) -> tuple[list[str], list[str]]:
 
 
 __all__ = ["DELIVERED", "DELIVERED_WITH_CUTS", "DELIVERED_WITH_KNOWN_DEFECTS", "NOT_DELIVERABLE", "OPEN_REVIEW_FINDING",
-           "REVIEW_FINDING_GIVEN_A_FIX", "REVIEW_FINDING_ON_TESTS", "SETTLED_DESIGN_FINDING", "is_a_cut", "is_a_known_defect", "is_blocking", "split",
+           "REVIEW_FINDING_GIVEN_A_FIX", "REVIEW_FINDING_ON_TESTS", "SETTLED_DESIGN_FINDING", "is_a_cut", "is_a_known_defect",
+           "is_a_unit_shortfall", "is_blocking", "split",
            "verdict"]

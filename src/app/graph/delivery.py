@@ -169,7 +169,7 @@ def evidence(state: Any, sprint_number: int, goal: str, heading: str = "") -> st
         lines.append("")
     if known_defects:
         # A code review's major finding still open after an escalation's one fix pass (PQ.4): delivered with it, named.
-        lines += ["## Known defects", "", "Major findings of the code review after an escalation, still open:", ""]
+        lines += ["## Known defects", "", "Review findings of a gating severity still open at release:", ""]
         lines += [f"- {defect}" for defect in known_defects]
         lines.append("")
     if cuts:
@@ -693,7 +693,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             + (f", except those deferred: {', '.join(sorted(deferred))}" if deferred else "")
             + ".\n" + (f"{packaged}\n" if packaged else "") + summary
             + ("\nShips with gaps that mean it may not work:\n" + "\n".join(f"- {gap}" for gap in may_not_work) if may_not_work else "")
-            + ("\nShips with known defects, a code review's major findings still open:\n"
+            + ("\nShips with known defects, review findings of a gating severity still open:\n"
                + "\n".join(f"- {gap}" for gap in known_defects) if known_defects else "")
             + ("\nShips with scope cuts, criteria with no proof:\n" + "\n".join(f"- {gap}" for gap in cut) if cut else "")
             + ("\nShips with notes for the reader:\n" + "\n".join(f"- {note}" for note in to_know) if to_know else "")

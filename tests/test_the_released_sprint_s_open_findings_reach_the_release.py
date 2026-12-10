@@ -32,7 +32,8 @@ def test_a_major_the_last_sprint_was_accepted_past_is_named_at_its_release(tmp_p
     assert len(lines) == 1
     assert lines[0].startswith(open_findings_at_release.ACCEPTED_PAST) and "[major]" in lines[0]
     assert "only spaces" in lines[0]
-    assert completion_verdict.verdict(lines) == completion_verdict.DELIVERED
+    # A gating finding still open is a known defect, never plain "delivered" (LF.2153).
+    assert completion_verdict.verdict(lines) == completion_verdict.DELIVERED_WITH_KNOWN_DEFECTS
 
 
 def test_an_earlier_sprint_s_open_finding_is_not_named_for_the_sprint_released(tmp_path):

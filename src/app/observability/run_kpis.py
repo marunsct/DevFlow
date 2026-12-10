@@ -279,6 +279,7 @@ def kpis(records: list[dict]) -> dict:
     orphan = max(sum(g for g in gaps if g > ORPHAN_GAP_SECONDS) - discarded, 0.0)
     effective_input = tokens["input"] - tokens["cached"]
     from app.observability.fixing_visits import summary as fix_visit_summary, visits as fix_visits
+    from app.observability.pass_minutes import summary as pass_summary
     from app.observability.provenance import summary as provenance_summary
 
     visits_of_fixing = fix_visits(records)
@@ -353,6 +354,9 @@ def kpis(records: list[dict]) -> dict:
         # Each fixing stage per visit (LF.2090): its name repeats across sprints and re-plans, so the block per stage
         # below mixes visits. A list, so the ledger's columns are only the two counts.
         **fix_visit_summary(visits_of_fixing),
+        # Model minutes as first pass and second pass, reasoning minutes, and the fixing visits' minutes by the
+        # source of their defect and by its outcome (Fable deep review 2026-12-10, B9).
+        **pass_summary(records),
         "fix_visits": visits_of_fixing,
         # One block per stage (a `defect_fix_2_3` is its own), the busiest first.
         "stages": [

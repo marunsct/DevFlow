@@ -161,6 +161,17 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `WHERE_THINGS_STAND` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | 362 | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
 <!-- /switches:generated -->
 
+## Held-out families for the release go/no-go
+
+The go/no-go reads briefs the harness was never tuned on: `shortlinks-api`, `notes-api-stale-knowledge`, the three
+customer briefs of 12-02 (`expenses-api`, `csvsum-cli`, `fullstack-reading-list`) and, since 2026-12-11, two fresh
+customer briefs in domains no other family shares: `pantry-api` (Python service: food kept in three places, a merge
+rule, a filter per place, a shopping list, a summary per place; 10 hidden + 6 quality) and `hours-cli` (Node.js
+command: hours per client from a plain text log, `--client`, `--month`, `--json`, a wrong line named by its number;
+9 + 6). Measure runs only (`MEASURE=1 loop.sh bench <name>`); scored by `loop.sh score` like any family. A lost test on
+one of these is filed for a Fix batch, never fixed against the brief itself. Their tests were proven on throwaway
+references (each folder's `NOTES.md`); `reference/` and `mutants.json` are still owed (`reference_pending`).
+
 ## Measurement schedule
 
 Arms run on the two ports in turn; each row's off arm is a run with only that row's switch (or group) off.

@@ -11207,7 +11207,9 @@ def resume_failed_run(
         stopped = state_snapshot.values.get("run_budget_stop") or {}
         from app.graph import run_fit
 
-        budget_stop = bool(target) and run_fit.the_budget_stopped_it(state_snapshot.values) and bool(
+        # And a stop for its person's confirmation (a plan that made the brief red): the resume is that confirmation.
+        budget_stop = bool(target) and (run_fit.the_budget_stopped_it(state_snapshot.values)
+                                        or run_fit.stopped_for_confirmation(state_snapshot.values)) and bool(
             stopped.get("next_stage"))
         if budget_stop:
             target = _owning_node(str(stopped["next_stage"]))

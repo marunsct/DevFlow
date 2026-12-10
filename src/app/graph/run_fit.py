@@ -388,7 +388,10 @@ def past_the_budget(state: Any, *, run_id: str | None = None, now: datetime | No
     run's minutes cannot be measured, or while they are inside the budget. Never raises.
     """
     try:
-        if state.get("run_budget_stop"):
+        stopped = state.get("run_budget_stop")
+        # A person's resume past a stop for the budget is their choice to go on; past a stop for their confirmation,
+        # the budget still holds.
+        if stopped and not (isinstance(stopped, dict) and stopped.get("kind") == CONFIRMATION_KIND):
             return None
         fit = of_the_run(state)
         if not fit:
@@ -429,6 +432,45 @@ def stopped_by_the_budget(node: str) -> bool:
     return node not in NOT_STOPPED_BY_THE_BUDGET and not node.startswith("user_review_")
 
 
+#: How the error of a run stopped for its person's confirmation begins: its plan made the brief red, and the start
+#: never asked (Fable review 2026-12-10, B10).
+CONFIRMATION_STOP_SAID = "Stopped for its person's confirmation"
+#: The `kind` of a `run_budget_stop` that is this stop, not the budget's.
+CONFIRMATION_KIND = "confirmation"
+
+
+def unconfirmed_after_the_plan(state: Any) -> dict[str, Any] | None:
+    """The fit of a run whose sprint plan makes its brief red when its start did not ask for its person's confirmation
+    (the brief was green or amber at the start), or None. A run confirmed at its start, one red at its start (the start
+    API asked), one with no fit, and one already stopped (for its budget or this) - a resume is its person's choice to
+    go on - are never stopped here. Never raises.
+
+    Found in the Fable review 2026-12-10 (B10): the start API asks for a confirmation only of a brief red as written;
+    a brief that is amber at the start and planned in four sprints is red by the same table, and was warned about in
+    its notice and then built - a run larger than anything measured, accepted with no person's yes.
+    """
+    try:
+        if state.get("run_budget_stop"):
+            return None
+        start = dict(state.get("fit") or {})
+        if not start or start.get("verdict") == RED or start.get("confirmed"):
+            return None
+        now = of_the_run(state)
+        return now if now.get("verdict") == RED else None
+    except Exception as error:  # noqa: BLE001 - the run goes on as before
+        degraded("run_fit.unconfirmed_after_the_plan", error)
+        return None
+
+
+def stopped_for_confirmation(state: Any) -> bool:
+    """Whether the run stands stopped for its person's confirmation (`unconfirmed_after_the_plan`), not yet resumed."""
+    if not hasattr(state, "get"):
+        return False
+    stop = state.get("run_budget_stop")
+    return (isinstance(stop, dict) and stop.get("kind") == CONFIRMATION_KIND and not stop.get("resumed")
+            and str(state.get("error") or "").startswith(CONFIRMATION_STOP_SAID))
+
+
 def held_to_the_budget(node: str, state: Any, update: Any) -> Any:
     """What `node` hands on, or the run's budget stop when that would start new work past the whole-run budget.
 
@@ -441,6 +483,19 @@ def held_to_the_budget(node: str, state: Any, update: Any) -> Any:
     if not isinstance(update, dict) or update.get("stage") not in NEW_WORK_STAGES or not stopped_by_the_budget(node):
         return update
     seen = {**dict(state or {}), **update}
+    # A plan that made the brief red, which nobody confirmed, waits for its person before any building (B10).
+    red = unconfirmed_after_the_plan(seen)
+    if red is not None:
+        why = "; ".join(red.get("reasons") or []) or "past the measured envelope"
+        said = (f"{CONFIRMATION_STOP_SAID}: its sprint plan makes the brief larger than the measured envelope (red), "
+                f"and its start was never confirmed. Why: {why}. Resume the run to go on - it would be tried for at "
+                f"most {red.get('budget_minutes') or budget_minutes(RED)} active minutes and may end in a partial "
+                "delivery.")
+        logger.warning("%s hands on to %s, but %s", node, update["stage"], said)
+        _record(seen, said, red)
+        return {**update, "stage": "failed", "error": said,
+                "run_budget_stop": {"why": said, "kind": CONFIRMATION_KIND, "next_stage": update["stage"],
+                                    "stopped_by": node}}
     stop = past_the_budget(seen)
     if stop is None:
         return update
@@ -491,6 +546,7 @@ __all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED"
            "RECORD_KIND", "RED", "SIGNS_FOR_RED", "SIZE_NOT_MEASURED", "STOPPED_SAID", "assess",
            "at_the_start", "band", "blocks", "budget_minutes", "confirmation", "enabled", "fit_of", "held_to_the_budget",
            "measures_of", "needs_confirmation", "of_the_run", "opening_line", "past_the_budget", "start_refused",
+           "stopped_for_confirmation", "unconfirmed_after_the_plan", "CONFIRMATION_KIND", "CONFIRMATION_STOP_SAID",
            "statements_in", "statements_of", "stopped_by_the_budget", "the_budget_stopped_it", "with_the_plan"]
 
 

@@ -27,6 +27,7 @@ import os
 import re
 import socket
 import subprocess
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -77,9 +78,12 @@ class Service:
         if not (PRODUCT / "start.sh").is_file():
             pytest.fail("the product has no start.sh to start the service with")
         env = {**os.environ, "PORT": str(self.port), "HOST": "127.0.0.1", "DATA_DIR": str(self.data_dir)}
+        # The product's output goes to a file, never a pipe nobody reads: a service that logs a line or a traceback per
+        # request filled the pipe and stopped answering after a few requests, which measured the rig, not the product.
+        self.output = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
             ["sh", "start.sh"], cwd=PRODUCT, env=env,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+            stdout=self.output, stderr=subprocess.STDOUT, start_new_session=True,
         )
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -91,7 +95,8 @@ class Service:
             if self.process.poll() is not None:
                 break
             time.sleep(0.3)
-        output = self.process.stdout.read().decode(errors="replace") if self.process.poll() is not None else ""
+        self.output.seek(0)
+        output = self.output.read().decode(errors="replace") if self.process.poll() is not None else ""
         self.stop()
         pytest.fail(f"The service did not start with start.sh: {output[-1500:]}")
 

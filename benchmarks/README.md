@@ -169,3 +169,5 @@ needed no harness fix. Any harness fix resets the current stage's count.
 2. `notes-api`, `wordstats-cli`, `textkit-lib`: one clean run each.
 3. `fullstack-bookmarks`: two consecutive clean runs.
 4. `tests/brief_medium.md`, audited by hand as before, then `tests/brief_high.md`.
+
+**Rig hazard (12-11):** most families' `hidden/conftest.py` and `quality/conftest.py` start the service with `stdout=subprocess.PIPE` and never read it; a product that logs heavily fills the pipe and stops answering after about eighteen requests, and the score then reads the rig, not the product (seen on `pantry-api`, fixed there, LF.2184). A service rig must write the output to a file.

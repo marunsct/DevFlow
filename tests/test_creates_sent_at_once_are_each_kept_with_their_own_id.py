@@ -49,8 +49,8 @@ def test_the_playwright_spec_sends_the_creates_at_once_and_reads_the_list_route(
     assert case == {"path": "/notes", "list": "/notes", "parameter": "noteId", "bodies": [{"title": "milk"}], "at_once": 16}
     assert "contract 1: AC-1 POST /notes -> 201 sent 16 at once" in spec
     assert f"const WRITES_AT_ONCE = {json.dumps(cw.MARKER)};" in spec
-    # A body object is sent as the object it is; only raw text needs bytes.
-    assert "data: body, headers" in spec
+    # A body object is sent as the object it is (its naming field made its own); only raw text needs bytes.
+    assert "data: varied(number), headers" in spec
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="no node to read the spec")

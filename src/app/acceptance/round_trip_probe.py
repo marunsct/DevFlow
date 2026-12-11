@@ -80,12 +80,31 @@ FIRST_DELETE_REFUSED = "the first delete of the record made was not answered wit
 _CASE_NUMBER = re.compile(r"\bround trip (\d+):")
 
 
-def free_text_fields(body: Any) -> list[str]:
-    """The fields of `body` holding text a person writes - not an id, a secret, an address, a date or a fixed value."""
+#: A string that is a date or a time of day (2026-03-14, 2026-03-14T09:30:00Z, 09:30): not words a person writes.
+_READS_AS_A_DATE = re.compile(r"^\s*\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[-+]\d{2}:?\d{2})?)?\s*$"
+                              r"|^\s*\d{1,2}:\d{2}(?::\d{2})?\s*$")
+
+
+def _one_of_a_set_the_brief_names(value: str, texts: Any) -> bool:
+    """True when `value` stands among alternatives in the brief ("fridge, freezer or pantry"): a fixed set, not free text."""
+    if not texts or not value.strip():
+        return False
+    said = re.escape(value.strip())
+    text = " ".join(str(t) for t in (texts if isinstance(texts, (list, tuple, set)) else [texts]))
+    return bool(re.search(rf"(?<![\w-]){said}(?![\w-])\s*(?:,|/|\bor\b)\s*\w|\w\s*(?:,|/|\bor\b)\s*{said}(?![\w-])",
+                          text, re.I))
+
+
+def free_text_fields(body: Any, brief_texts: Any = None) -> list[str]:
+    """The fields of `body` holding text a person writes - not an id, a secret, an address, a date, a number or a fixed value.
+
+    A fixed value is one the field's name says is one, or - with `brief_texts` - one the brief lists among alternatives.
+    """
     if not isinstance(body, dict):
         return []
     return [name for name, value in body.items() if isinstance(value, str)
-            and not _READS_AS_A_NUMBER.match(value)
+            and not _READS_AS_A_NUMBER.match(value) and not _READS_AS_A_DATE.match(value)
+            and not _one_of_a_set_the_brief_names(value, brief_texts)
             and not any(word.lower() in _NOT_FREE_TEXT for word in _WORDS.findall(str(name)))][:MOST_FIELDS]
 
 
@@ -156,7 +175,7 @@ def round_trip_cases(lines: list[Any], bodies: list[Any], brief_texts: Any = Non
     for made_at, check in creates.items():
         read = on_one.get(("GET", made_at))
         listed = lists.get(made_at, "")
-        given = [{"body": b, "fields": fields} for b in examples if (fields := free_text_fields(b))]
+        given = [{"body": b, "fields": fields} for b in examples if (fields := free_text_fields(b, brief_texts))]
         held = ic.fields_held_to_a_ceiling(brief_texts, sorted({f for g in given for f in g["fields"]}))
         if not read and not listed:
             left.append((check.line, "no read of one record nor list on its path to read a long value back"))

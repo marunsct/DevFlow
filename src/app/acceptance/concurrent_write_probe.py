@@ -160,8 +160,13 @@ _JS_TEST = """test(%s, async ({ request }) => {
   }
   test.skip(body === undefined, %s);
   const before = c.list ? await listing(request, c.list, c.parameter, headers) : null;
-  const answers = await Promise.all(Array.from({ length: c.at_once }, () =>
-    request.fetch(c.path, { method: 'POST', data: body, headers, failOnStatusCode: false }).catch(() => null)));
+  const naming = ['name', 'title', 'label', 'text', 'description', 'note', 'subject', 'summary'];
+  const varied = (number) => {
+    const key = body && typeof body === 'object' ? naming.find((k) => typeof body[k] === 'string' && body[k]) : undefined;
+    return key === undefined ? body : { ...body, [key]: body[key] + ' ' + number };
+  };
+  const answers = await Promise.all(Array.from({ length: c.at_once }, (_, number) =>
+    request.fetch(c.path, { method: 'POST', data: varied(number), headers, failOnStatusCode: false }).catch(() => null)));
   const statuses = answers.map((a) => (a ? a.status() : 0));
   const ids = [];
   for (const a of answers) {
@@ -259,6 +264,19 @@ def _kept(before, after, ids, made, at_once):
     return min(made, max(0, after["length"] - before["length"]))
 
 
+_NAMING = ("name", "title", "label", "text", "description", "note", "subject", "summary")
+
+
+def _varied(body, number):
+    """The body with its naming field made its own, so a store that merges or refuses a repeat is not mistaken for a lost write."""
+    if not isinstance(body, dict):
+        return body
+    for key in _NAMING:
+        if isinstance(body.get(key), str) and body[key]:
+            return {**body, key: body[key] + " " + str(number)}
+    return body
+
+
 @pytest.mark.parametrize("case", AT_ONCE_CASES, ids=[case["id"] for case in AT_ONCE_CASES])
 def test_writes_at_once(case, base_url):
     extra = _signed_in(base_url)
@@ -275,13 +293,13 @@ def test_writes_at_once(case, base_url):
     before = _listing(base_url, case, extra) if case["list"] else None
     gate = threading.Barrier(case["at_once"])
 
-    def one(_):
+    def one(number):
         try:
             gate.wait(timeout=30)
         except threading.BrokenBarrierError:
             pass
         try:
-            return _call(base_url, "POST", case["path"], body, extra)
+            return _call(base_url, "POST", case["path"], _varied(body, number), extra)
         except Exception:
             return 0, b""
 

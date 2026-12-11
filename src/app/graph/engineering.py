@@ -1383,6 +1383,13 @@ def after_a_fix(
         else:
             logger.error("Could not revert %s, which broke %d test(s): left uncommitted", stage_name, len(broken))
         return broken
+    no_test_reached = ci.reached_no_test_and_said_no_cause(before, after)
+    if no_test_reached:
+        # Judged on what did run (`ci.regressions` leaves the suite out), and not kept as the baseline: the next fix
+        # would be measured against a suite of no tests, and nothing it broke there would be seen.
+        logger.warning("Kept %s with its acceptance suite unjudged: %s", stage_name, no_test_reached)
+        ci.commit(root, f"Fix, not measured: {description[:50]}")
+        return []
     # Committed first, and the measurement saved with the commit it measured. Found in a code review: the snapshot
     # was saved with the commit before the fix's own, so the next fix's `before_a_fix` read "the workspace moved
     # since it was measured" and ran the unit tests and the acceptance suite again on the product just measured.

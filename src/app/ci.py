@@ -644,11 +644,29 @@ def load(root: str | Path, which: str = "latest") -> Snapshot | None:
     return Snapshot(**known)
 
 
+def reached_no_test_and_said_no_cause(before: Snapshot | None, after: Snapshot) -> str:
+    """Why `after` judges nothing of the acceptance suite: it ran, reported no test and stated no cause; "" otherwise.
+
+    Only where tests passed before: a suite that ran and reached none of them, with no build or start error found,
+    measured the harness's surroundings, not the product. Measured on a web run: a port another process held ended
+    every run of the suite in half a second with no test, and each fix of the sprint was reverted as having broken
+    every test that passed before it.
+    """
+    if before is None or not before.acceptance_ran or after.acceptance or not after.acceptance_ran:
+        return ""
+    if str(getattr(after, "problem", "") or "").strip():
+        return ""
+    if not any(outcome == "passed" for outcome in before.acceptance.values()):
+        return ""
+    return "the acceptance suite ran and reported no test, and said no reason why"
+
+
 def regressions(before: Snapshot | None, after: Snapshot) -> list[str]:
     """Tests that passed before and do not pass now, as "unit: name" / "acceptance: name".
 
     A suite that did not run at all now, having run before, counts every test
-    it had passing - a broken build breaks all of them.
+    it had passing - a broken build breaks all of them. One that ran and reported no test, with no cause stated, breaks
+    none (`reached_no_test_and_said_no_cause`).
     """
     if before is None or getattr(after, "unmeasured", ""):
         # A measurement not taken says nothing broke or passed (A1).
@@ -660,6 +678,8 @@ def regressions(before: Snapshot | None, after: Snapshot) -> list[str]:
     ):
         ran_before = before.unit_ran if kind == "unit" else before.acceptance_ran
         if not ran_before:
+            continue
+        if kind == "acceptance" and reached_no_test_and_said_no_cause(before, after):
             continue
         for name, outcome in was.items():
             if outcome != "passed":

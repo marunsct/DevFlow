@@ -8,8 +8,9 @@ defect, and cost 17 model calls.
 
 A runner's outcome carries `UNMEASURED` (the reason) where its source knows the cause: the sandbox's refusal to start a
 command for want of memory. Where the source cannot carry a type - a build or an install whose network could not
-resolve a registry, read from what it printed - a small recogniser stands in, and only for a run that reached no test:
-a test that ran and failed on its own network call is the product's.
+resolve a registry, or a run whose address another process held (`ADDRESS_TAKEN`), read from what it printed - a small
+recogniser stands in, and only for a run that reached no test: a test that ran and failed on its own network call is
+the product's.
 
 An unmeasured measurement raises no defect, reverts nothing, charges no round and replaces no baseline; it is tried once
 more after a short wait, and when still unmeasured it is recorded (log, transcript) for the operator.
@@ -49,6 +50,17 @@ _NAME_RESOLUTION = re.compile(
     r"Could not resolve host\b[^\n]*|Temporary failure in name resolution[^\n]*|\bEAI_AGAIN\b[^\n]*"
 )
 
+#: An address the run needs that something else already holds: a browser runner's wording ("http://localhost:3000 is
+#: already used"), Node's, the C library's and a container engine's. Measured on a web run: a server a timed-out probe
+#: left running held the product's port, and every later run of the suite ended in half a second with no test - read as
+#: every test that passed before now broken, so each fix of the sprint was reverted for tests that never ran. A run
+#: that reached a test and failed on it is the product's (`suite._NEVER_STARTED` reads that case).
+ADDRESS_TAKEN = re.compile(
+    r"[^\n]*(?:(?:https?://|\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0)?:)\S* is already (?:used|in use)\b|\bEADDRINUSE\b|"
+    r"\baddress already in use\b|\bport (?:\d+ )?is already (?:allocated|in use|used|taken)\b)[^\n]*",
+    re.I,
+)
+
 T = TypeVar("T")
 
 
@@ -70,6 +82,9 @@ def why(outcome: Any, *, reached_tests: bool = False) -> str:
     # build then "could not resolve" the registry - read as unmeasured, five measurements judged nothing.
     if resolved and str(outcome.get("network") or "") != "none":
         return "the network could not resolve a host the build needs: " + resolved.group(0).strip()[:200]
+    taken = ADDRESS_TAKEN.search(said)
+    if taken:
+        return "an address the run needs was already held by another process, so no test ran: " + taken.group(0).strip()[:200]
     return ""
 
 

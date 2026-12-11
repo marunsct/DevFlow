@@ -2835,6 +2835,8 @@ def _a_file_the_runner_does_not_collect(repo_root: str | Path, shown: Any) -> st
 
 #: What a runner prints when the product it should test never came up: the
 #: server it starts exited, or the build that server serves failed.
+#: A run that reached no test because another process held its address is not this: it measured nothing
+#: (`unmeasured.ADDRESS_TAKEN`, read first in `run`).
 _NEVER_STARTED = re.compile(
     r"(?:webServer was not able to start|Process from config\.webServer|Timed out waiting \d+ms from config\.webServer|Build failed in|"
     r"\berror during build\b|Address already in use|EADDRINUSE|"

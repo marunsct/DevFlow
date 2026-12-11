@@ -1212,6 +1212,20 @@ def _the_acceptance_start_s_environment(workspace: str, category: str) -> Dict[s
         return {}
 
 
+def _marked_as_the_workspace_s(workspace: str, category: str) -> Dict[str, str]:
+    """The mark a test or probe command's processes carry, so one it left running is stopped after it (`stray_services`).
+
+    Measured on a web run: a browser runner starts its web server in a process group of its own, so the sandbox's kill
+    of the command's group at the probe's time limit left the server holding the product's port, and every later run
+    of the suite ended at once with no test - each fix of the sprint was reverted for tests that never ran.
+    """
+    if category not in ("test", "probe"):
+        return {}
+    from app.acceptance.stray_services import mark
+
+    return mark(workspace)
+
+
 def _remove_the_fresh_data_directories(fresh: Dict[str, str]) -> None:
     """Delete the data directories `_a_fresh_data_directory` made for a command that has ended. Never raises.
 
@@ -5684,7 +5698,7 @@ class SandboxExecutor:
             result = _run_and_watch_the_tree(
                 [executable, *argv[1:]],
                 cwd=run_in or workspace,
-                env=_child_environment(workspace, {**_the_acceptance_start_s_environment(workspace, category), **fresh_data, **(extra_env or {})}),
+                env=_child_environment(workspace, {**_the_acceptance_start_s_environment(workspace, category), **_marked_as_the_workspace_s(workspace, category), **fresh_data, **(extra_env or {})}),
                 timeout=timeout,
                 data_bytes=_process_memory(workspace, argv),
                 ends_at_its_summary=_runs_tests(argv),
@@ -5803,9 +5817,16 @@ class SandboxExecutor:
         try:
             with _the_lock_for(repo_root):
                 waited = time.monotonic() - asked
-                outcome = cls._execute_serialised(
-                    command, repo_root, role_name, category, extra_env, working_directory, started
-                )
+                try:
+                    outcome = cls._execute_serialised(
+                        command, repo_root, role_name, category, extra_env, working_directory, started
+                    )
+                finally:
+                    # A service a command or a test started and never stopped is stopped now (see `stray_services`),
+                    # while the workspace's next command waits: one it starts is never taken for this one's orphan.
+                    from app.acceptance.stray_services import stop_strays
+
+                    stop_strays(repo_root)
         finally:
             _FOR_THE_HARNESS.reset(token)
             if for_the_harness:
@@ -5813,10 +5834,6 @@ class SandboxExecutor:
                 from app.observability import harness_steps
 
                 harness_steps.command(command, category, time.monotonic() - asked, outcome, waited=waited)
-        # A service a test started with the restart helper and never stopped is stopped now (see `stray_services`).
-        from app.acceptance.stray_services import stop_strays
-
-        stop_strays(repo_root)
         # What the command wrote, so a conversation that read a file before a
         # formatter, a generator or an install rewrote it is not told it still
         # holds it (Initiative AO.9). Only for a command that ran.

@@ -116,6 +116,29 @@ def each_file(repo_root: str | Path, record: dict[str, Any], run: Runner, *, nam
         _put_back(report, kept)
 
 
+def _worth_remembering(outcome: dict[str, Any], report: Path | None, left: dict[Path, bytes]) -> bool:
+    """Whether a file's run says something of the product to judge it again by: it ended by itself and reached a test.
+
+    Measured on a web run: one file's run met its time limit, the server it started lived on holding the product's
+    port, and the next run ended at once with no test; both were kept for the product and replayed to each defect
+    asked of it, though neither had measured it.
+    """
+    output = " ".join(str(outcome.get(key) or "") for key in ("stdout", "stderr", "error"))
+    if str(outcome.get("returncode", "")) == "124" or "timed out" in output.lower():
+        return False
+    from app.acceptance import junit, unmeasured
+
+    if report is not None:
+        try:
+            reached = bool(left) and bool(junit.read(report).tests)
+        except Exception:  # noqa: BLE001 - a report that cannot be read reached nothing known
+            reached = False
+        if not reached:
+            return False
+    # Read as if it reached none: a file run once more costs a minute, a run that measured nothing replayed costs a fix.
+    return not unmeasured.why(outcome)
+
+
 def _the_report_as_it_is(report: Path | None) -> dict[Path, bytes]:
     """Every file of the suite's report as it is now: the file, or each report in its folder."""
     if report is None:
@@ -178,8 +201,9 @@ def _each(repo_root: str | Path, project: str, directory: str, pattern: str, arg
 
                 junit.clear(report)
             outcome = run(_the_command_for(argv, relative, directory, pattern), "probe", project) or {}
-            if key:
-                _RUNS[key] = (outcome, _the_report_as_it_is(report))
+            left = _the_report_as_it_is(report)
+            if key and _worth_remembering(outcome, report, left):
+                _RUNS[key] = (outcome, left)
                 while len(_RUNS) > MOST_REMEMBERED_RUNS:
                     _RUNS.popitem(last=False)
         output = (str(outcome.get("stdout") or "") + str(outcome.get("stderr") or "") + str(outcome.get("error") or ""))

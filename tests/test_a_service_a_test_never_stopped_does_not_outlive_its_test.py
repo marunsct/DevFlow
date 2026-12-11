@@ -60,6 +60,7 @@ def test_only_orphans_the_helper_started_in_this_workspace_are_stopped(tmp_path,
     _process(proc, 104, 1, {"PATH": "/usr/bin"})                               # not the helper's: kept
     killed = []
     monkeypatch.setattr(os, "kill", lambda pid, sig: killed.append(pid))
+    monkeypatch.setattr(os, "killpg", lambda group, sig: None)
 
     assert stray_services.stop_strays(workspace, proc) == 1
     assert killed == [101]
@@ -77,6 +78,7 @@ def test_every_sandbox_command_looks_for_strays(tmp_path, monkeypatch):
     monkeypatch.setattr(stray_services.stop_strays, "__defaults__", (proc,))
     killed = []
     monkeypatch.setattr(os, "kill", lambda pid, sig: killed.append(pid))
+    monkeypatch.setattr(os, "killpg", lambda group, sig: None)
     monkeypatch.setattr(SandboxExecutor, "_run", classmethod(lambda cls, *args, **kwargs: {"returncode": "0"}))
 
     SandboxExecutor.execute(["ls"], str(workspace), "backend_specialist")

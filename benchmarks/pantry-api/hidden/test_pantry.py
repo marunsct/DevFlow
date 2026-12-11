@@ -7,7 +7,7 @@ from before the test, since the three places are shared by every test.
 
 import httpx
 
-from conftest import id_of, name_of, names_in, ok, place_of, quantity_of, refused, thing
+from conftest import name_of, names_in, ok, place_of, quantity_of, refused, thing
 
 
 def test_adds_an_item_with_its_name_quantity_place_and_best_before_date(api, pantry):
@@ -39,7 +39,7 @@ def test_changes_the_quantity_of_an_item(api, pantry):
 
 def test_deletes_an_item(api, pantry):
     made = pantry.add(api, name=thing(), quantity=1, location="freezer")
-    assert ok(api.delete(pantry.item(made)))
+    assert ok(pantry.delete(api, made))
     assert pantry.record(api, made) is None
 
 
@@ -75,7 +75,7 @@ def test_the_summary_counts_what_each_place_keeps_and_what_has_run_out(api, pant
     assert after["pantry"]["kept"] - before["pantry"]["kept"] == 1
     assert after["pantry"]["out"] - before["pantry"]["out"] == 0
     assert after["freezer"] == before["freezer"]
-    assert ok(pantry.set_quantity(api, milk, 0)) and ok(api.delete(pantry.item(butter)))
+    assert ok(pantry.set_quantity(api, milk, 0)) and ok(pantry.delete(api, butter))
     now = pantry.summary(api)
     assert now["fridge"]["kept"] - before["fridge"]["kept"] == 1
     assert now["fridge"]["out"] - before["fridge"]["out"] == 1
@@ -97,10 +97,9 @@ def test_refuses_an_item_that_makes_no_sense_and_saves_nothing(api, pantry):
 
 def test_says_so_when_the_item_does_not_exist(api, pantry):
     made = pantry.add(api, name=thing(), quantity=1, location="pantry")
-    assert ok(api.delete(pantry.item(made)))
-    assert refused(api.delete(pantry.item(made)))
-    assert refused(api.patch(pantry.item(made), json={"quantity": 2}))
-    assert refused(api.put(pantry.item(made), json={"name": name_of(made), "quantity": 2, "location": "pantry"}))
+    assert ok(pantry.delete(api, made))
+    assert refused(pantry.delete(api, made))
+    assert all(refused(answer) for answer in pantry.changes(api, made, 2))
 
 
 def test_items_survive_a_restart(service, api, pantry):
@@ -108,6 +107,6 @@ def test_items_survive_a_restart(service, api, pantry):
     made = pantry.add(api, name=name, quantity=7, location="freezer")
     service.restart()
     with httpx.Client(base_url=service.url, timeout=10, follow_redirects=True) as fresh:
-        record = next((r for r in pantry.listed(fresh) if id_of(r) == id_of(made)), None)
+        record = pantry.record(fresh, made)
         assert record is not None and name_of(record) == name
         assert quantity_of(record) == 7 and place_of(record) == "freezer"

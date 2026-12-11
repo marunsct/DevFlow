@@ -20,7 +20,10 @@ collection is the first usual spelling (`/items`, `/api/items`, `/stock`, ...) t
 else a path of the product's OpenAPI document; one place and the shopping list are the first query or path that lists
 a probe item and leaves out its counterpart; the summary is the first usual path whose answer counts, for a place, the
 things kept there and those run out of, in any usual shape (`{place: {...}}`, a list of rows naming the place, two maps
-side by side; counts or lists). The summary is read as a change from before each test, since every test shares the
+side by side; counts or lists). An item is addressed by its id when the product's records carry one, else by its name and
+place, the brief's own rule: the way to change or delete it is the first usual form (name and place in the JSON body
+on the collection, then in the query, then `{collection}/{name}?location=`, then `{collection}/{place}/{name}`) that
+changes or deletes a probe item and leaves its namesake in another place alone. The summary is read as a change from before each test, since every test shares the
 three places. Success is any 2xx; a refusal or "does not exist" is any 4xx.
 
 **Proven (2026-12-11), not committed:** a throwaway standard-library reference (`/items`, `?location=`,

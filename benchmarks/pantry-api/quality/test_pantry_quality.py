@@ -46,8 +46,7 @@ def test_the_same_thing_added_at_once_from_many_places_is_one_item_with_every_un
 
 def test_a_change_to_a_negative_quantity_is_refused_and_changes_nothing(api, pantry):
     made = pantry.add(api, name=thing(), quantity=4, location="freezer")
-    assert refused(api.patch(pantry.item(made), json={"quantity": -2}))
-    assert refused(api.put(pantry.item(made), json={"name": name_of(made), "quantity": -2, "location": "freezer"}))
+    assert all(refused(answer) for answer in pantry.changes(api, made, -2))
     assert quantity_of(pantry.record(api, made)) == 4
 
 

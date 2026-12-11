@@ -40,7 +40,8 @@ def test_a_release_whose_unit_report_reads_no_test_names_it_among_its_gaps(tmp_p
     monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
     monkeypatch.setattr(delivery, "_unit_tests_failing", lambda root: [])
 
-    released = delivery.release({"repository": SimpleNamespace(root_path=str(root))}, {"configurable": {}}, None)
+    released = delivery.release({"repository": SimpleNamespace(root_path=str(root)), "stranger_replay_held_the_release": True},
+                                {"configurable": {}}, None)
 
     assert released["stage"] == "complete"
     assert any("ships no unit tests" in gap for gap in released["completion_gaps"])

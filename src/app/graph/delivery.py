@@ -250,7 +250,8 @@ def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[st
 _FIX_THE_CRITERIA = "fix the failing criteria first"
 _FIX_THE_HANDOFF = "fix the handoff first"
 _FIX_THE_FINDINGS = "fix the open review findings of a gating severity first"
-_RELEASE_OPTIONS = ["release", _FIX_THE_CRITERIA, _FIX_THE_HANDOFF, _FIX_THE_FINDINGS]
+_FIX_THE_REPLAY = "make the README and the product agree where a stranger's replay fails first"
+_RELEASE_OPTIONS = ["release", _FIX_THE_CRITERIA, _FIX_THE_HANDOFF, _FIX_THE_FINDINGS, _FIX_THE_REPLAY]
 
 
 #: Said of an escalated sprint whose tests the release's run of the locked suite passes in full.
@@ -671,7 +672,38 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # written, and its data cleared once more: the start may write some.
     from app.acceptance import stranger_replay
 
-    gaps.extend(stranger_replay.what_a_stranger_finds(root))
+    replayed = stranger_replay.what_a_stranger_finds(root)
+    gaps.extend(replayed)
+    # What the replay found the product's own files can repair: the release is held once for it, the failing command
+    # and what it printed the last sprint's work (LF.2194); the release after that pass replays again and names what
+    # still fails. Never twice, and never past the release's attempts.
+    from app.graph import replay_at_release
+
+    replay_held_for = replay_at_release.gaps_to_hold_for(
+        state, replayed, attempts_left=int(state.get("release_attempts") or 0) < MAX_RELEASE_ATTEMPTS)
+    if replay_held_for:
+        text = replay_at_release.the_work(replay_held_for)
+        logger.warning("Release held back once for %d stranger replay gap(s)", len(replay_held_for))
+        record_decision(
+            state, update, point="release",
+            question="Is the product ready to release?",
+            options=_RELEASE_OPTIONS,
+            decision=_FIX_THE_REPLAY,
+            rationale=text,
+        )
+        return _handing_on(
+            **update,
+            stage="technical_lead",
+            release_attempts=int(state.get("release_attempts") or 0) + 1,
+            revision_comments=[*(state.get("revision_comments") or []), text],
+            milestone_plan=None,
+            specialist_outputs={},
+            remediation=None,
+            test_round=0,
+            defect_cursor=0,
+            milestone_revision_count=0,
+            **{replay_at_release.HELD_ONCE: True},
+        )
     # The unit tests its CI run set aside, named as every set-aside is (LF.1954).
     gaps = unit_gaps_after_the_replay(root, gaps, set_aside_noted, shipped_failing_unit_tests)
     # What the brief itself writes out, tried on the product (launch plan L7): read from the brief alone, never the

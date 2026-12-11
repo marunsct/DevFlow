@@ -24,7 +24,7 @@ def run_release(tmp_path, monkeypatch):
 
     def run():
         update = delivery.release(
-            {"repository": SimpleNamespace(root_path=str(tmp_path))},
+            {"repository": SimpleNamespace(root_path=str(tmp_path)), "stranger_replay_held_the_release": True},
             {"configurable": {}},
             SimpleNamespace(judgement_model=None, checkpointer=None, repo_root=str(tmp_path), allow_subdirectories=True),
         )

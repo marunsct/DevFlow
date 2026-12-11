@@ -75,6 +75,7 @@ def test_the_release_names_a_change_its_suite_did_not_notice(tmp_path, monkeypat
     monkeypatch.setattr(suite, "run", the_suite)
     monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
 
-    released = delivery.release({"repository": SimpleNamespace(root_path=str(tmp_path))}, {"configurable": {}}, None)
+    released = delivery.release({"repository": SimpleNamespace(root_path=str(tmp_path)), "stranger_replay_held_the_release": True},
+                                {"configurable": {}}, None)
 
     assert any("line 2" in gap and "rules.js" in gap for gap in released["completion_gaps"])

@@ -187,3 +187,7 @@ Nine finished runs on 9711c68 gave three false alarms (notes-api twice, csvsum-c
 - textkit-lib 2 (run-bd277390) shipped a foreign `tasks_api/` service and `start.sh` with all hidden tests passing: not counted; textkit-lib gets a third run (count 15 of 24).
 - Held-out batch of 8 (expenses-api x2, reading-list x2, web-todo, notes-api-hono, two fresh prose briefs; pass 7 of 8) is the go/no-go for 12-15, run after the count on the deployed harness.
 - Items B1-B10 of `reports/reviews/2026-12-10-fable-deep-review.md` are built now (bug fixes without a switch), held, and deployed together at the count's end; measure-first items stay off until after launch.
+
+## 2026-12-11 ~23:45 JST - LF.2187 merged always on (my judgement, delegated 12-10)
+
+The run-wide cap on rulings by the lead's judgement alone no longer defers a never-repaired wrong test: it is sent for repair once (the repair must keep every check, is re-reviewed and locked, and the release lists it). Five measured runs lost a criterion or hours to the cap while the product was right. No switch (switch policy: a quality fix is on). Watch after deploy: hidden-test false acceptances in runs with more than two reclassified causes; if one appears, put the old cap back behind a switch.

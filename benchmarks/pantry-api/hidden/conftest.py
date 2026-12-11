@@ -6,8 +6,12 @@ in the project directory with `PORT`, `HOST` and `DATA_DIR` set. It is ready whe
 What the brief leaves open is discovered, never assumed, each part the first time a test needs it:
 - the collection of items: the first of the usual spellings (`/items`, `/api/items`, `/stock`, ...) that takes a new
   item and lists it afterwards, else a path of the product's own OpenAPI document naming items, stock or the pantry;
-- one item: the collection's path and the item's id, the REST convention;
-- a change of quantity: PATCH with the quantity alone, else PUT with the whole item;
+- one item: the collection's path and the item's id, the REST convention, when the product's records carry an id;
+  else the item is its name and place, as the brief tells items apart ("the same name in two places is two items"),
+  and the way to change or delete one is the first of the usual forms (on the collection with the name and place in
+  the JSON body, else in the query; `{collection}/{name}?location=`; `{collection}/{place}/{name}`) that changes or
+  deletes a probe item and leaves its namesake in another place alone;
+- a change of quantity, for an item with an id: PATCH with the quantity alone, else PUT with the whole item;
 - what is in one place: a query parameter (`?location=freezer`, `?place=`, ...) or a path naming the place, whichever
   lists an item kept there and leaves out one kept elsewhere;
 - the shopping list: a query parameter (`?out_of_stock=true`, `?quantity=0`, ...) or a path (`/shopping-list`, ...),
@@ -31,6 +35,7 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -57,6 +62,7 @@ _SUMMARY_WORDS = ("summar", "stat", "overview", "report", "total", "location", "
 BEST_BEFORE_KEYS = ("best_before", "bestBefore", "best_before_date", "bestBeforeDate", "best-before", "bestbefore",
                     "expiry", "expiry_date", "expiryDate", "expires", "expires_on", "expiration", "expiration_date",
                     "expirationDate", "use_by", "date")
+BY_NAME_SHAPES = ("body", "query", "query alone", "name", "place/name")  # see Pantry._by_name
 _NAME_KEYS = ("name", "item", "itemname", "title", "product")
 _PLACE_KEYS = ("location", "place", "where", "storage", "name", "key", "label")
 
@@ -161,6 +167,12 @@ def id_of(record: dict):
     if "id" in record:
         return record["id"]
     return next((v for k, v in record.items() if k.lower().endswith("id") and isinstance(v, (int, str))), None)
+
+
+def identity_of(record: dict) -> tuple:
+    """What tells an item apart: its id when the product gives one, else its name and place (the brief's own rule)."""
+    key = id_of(record)
+    return ("id", key) if key is not None else ("name", name_of(record), place_of(record))
 
 
 def name_of(record: dict):
@@ -317,10 +329,10 @@ class Pantry:
 
     def __init__(self, client: httpx.Client) -> None:
         self._client = client
-        self._found: dict[str, str] = {}
+        self._found: dict[str, object] = {}
         self._failed: dict[str, str] = {}
 
-    def _once(self, part: str, find) -> str:
+    def _once(self, part: str, find):
         if part in self._failed:
             pytest.fail(self._failed[part])
         if part not in self._found:
@@ -453,8 +465,89 @@ class Pantry:
     # What every test does, through the routes found.
 
     def item(self, record) -> str:
+        """The path of an item with an id."""
         key = id_of(record) if isinstance(record, dict) else record
         return f"{self.collection}/{key}"
+
+    # An item with no id is its name and place: the forms below are the usual ways a product takes them.
+
+    def _by_name(self, client: httpx.Client, method: str, shape: str, record: dict, quantity=None) -> httpx.Response:
+        name, place = name_of(record), place_of(record)
+        key, query = {"name": name, "location": place}, {"name": name, _place_field[0]: place}
+        change = {} if quantity is None else {"quantity": quantity}
+        if shape == "body":
+            return client.request(method, self.collection, json={**key, **change})
+        if shape == "query":
+            return client.request(method, self.collection, params=query, json=change or None)
+        if shape == "query alone":
+            return client.request(method, self.collection, params={**query, **change})
+        if shape == "name":
+            return client.request(method, f"{self.collection}/{quote(name, safe='')}", params={_place_field[0]: place},
+                                  json={**key, **change} if change else None)
+        return client.request(method, f"{self.collection}/{quote(place, safe='')}/{quote(name, safe='')}",
+                              json=change or None)
+
+    def _namesakes(self, client: httpx.Client, name: str, quantity: int) -> dict[str, dict]:
+        """A probe item of one name in the fridge and in the pantry, each added again when a try took it away."""
+        there = {place_of(r): r for r in self.named(client, name)}
+        for place in ("fridge", "pantry"):
+            if place not in there:
+                there[place] = self.add(client, name=name, quantity=quantity, location=place)
+        return there
+
+    def _find_the_change_by_name(self, client: httpx.Client) -> tuple[str, str]:
+        name, tried = thing(), []
+        for shape in BY_NAME_SHAPES:
+            for method in ("PUT", "PATCH"):
+                before = self._namesakes(client, name, 5)
+                wanted = 10 + len(tried)
+                tried.append(f"{method} {shape}")
+                try:
+                    answer = self._by_name(client, method, shape, before["fridge"], wanted)
+                except httpx.HTTPError:
+                    continue
+                after = self.named(client, name)
+                there = {place_of(r): quantity_of(r) for r in after}
+                if ok(answer) and len(after) == 2 and there == {"fridge": wanted,
+                                                                  "pantry": quantity_of(before["pantry"])}:
+                    try:  # the probe leaves nothing behind for a summary read after it
+                        for record in after:
+                            self.delete(client, record)
+                    except pytest.fail.Exception:
+                        pass
+                    return method, shape
+        pytest.fail(f"no way to change an item with no id found: none of {tried} changed one alone")
+
+    def _find_the_delete_by_name(self, client: httpx.Client) -> tuple[str, str]:
+        name = thing()
+        shapes = [s for s in BY_NAME_SHAPES if s != "query alone"]
+        for shape in shapes:
+            probe = self._namesakes(client, name, 1)["fridge"]
+            try:
+                answer = self._by_name(client, "DELETE", shape, probe)
+            except httpx.HTTPError:
+                continue
+            left = self.named(client, name)
+            if ok(answer) and [place_of(r) for r in left] == ["pantry"]:
+                self._by_name(client, "DELETE", shape, left[0])
+                return "DELETE", shape
+        pytest.fail(f"no way to delete an item with no id found: none of {shapes} deleted one alone")
+
+    def delete(self, client: httpx.Client, record: dict) -> httpx.Response:
+        """Deletes an item: by its id, else by its name and place, the way found for them."""
+        if id_of(record) is not None:
+            return client.delete(self.item(record))
+        method, shape = self._once("delete", self._find_the_delete_by_name)
+        return self._by_name(client, method, shape, record)
+
+    def changes(self, client: httpx.Client, record: dict, quantity) -> list[httpx.Response]:
+        """Every answer to a change of this item's quantity a "does not exist" or a refusal is read from: PATCH and PUT
+        on an item with an id, else the way found to change one by its name and place."""
+        if id_of(record) is None:
+            return [self.set_quantity(client, record, quantity)]
+        return [client.patch(self.item(record), json={"quantity": quantity}),
+                client.put(self.item(record), json={"name": name_of(record), "quantity": quantity,
+                                                    "location": place_of(record)})]
 
     def listed(self, client: httpx.Client) -> list[dict]:
         answer = client.get(self.collection)
@@ -481,7 +574,10 @@ class Pantry:
 
     def set_quantity(self, client: httpx.Client, record: dict, quantity) -> httpx.Response:
         """A change of quantity: PATCH with the quantity alone (on the item, else on its `quantity` sub-path), else PUT
-        with the whole item."""
+        with the whole item; for an item with no id, the way found to change one by its name and place."""
+        if id_of(record) is None:
+            method, shape = self._once("change", self._find_the_change_by_name)
+            return self._by_name(client, method, shape, record, quantity)
         patched = client.patch(self.item(record), json={"quantity": quantity})
         if ok(patched):
             return patched
@@ -493,7 +589,9 @@ class Pantry:
         return client.put(self.item(record), json={**whole, "quantity": quantity})
 
     def record(self, client: httpx.Client, made: dict) -> dict | None:
-        return next((r for r in self.listed(client) if id_of(r) == id_of(made)), None)
+        """The listed item `made` is, by its id, else by its name and place: never the first item with no id."""
+        wanted = identity_of(made)
+        return next((r for r in self.listed(client) if identity_of(r) == wanted), None)
 
 
 @pytest.fixture(scope="session")

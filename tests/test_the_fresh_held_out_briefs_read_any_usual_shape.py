@@ -12,6 +12,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +64,80 @@ def test_a_pantry_list_names_its_items_however_it_is_grouped(tmp_path, monkeypat
 
     assert pantry.names_in(["milk", "eggs"]) == {"milk", "eggs"}
     assert pantry.names_in({"fridge": [{"id": 1, "name": "milk"}], "pantry": ["rice"]}) == {"milk", "rice"}
+
+
+class _KitchenWithoutIds:
+    """A right pantry product that tells items apart as the brief does, by name and place, and gives them no id: the
+    collection takes a new item (POST), a change of quantity (PUT, name and place in the body) and a delete (DELETE,
+    name and place in the query); anything else is no route."""
+
+    def __init__(self) -> None:
+        self.stock: dict[tuple[str, str], int] = {}
+
+    def milk(self) -> dict[str, int]:
+        return {place: quantity for (name, place), quantity in self.stock.items() if name == "milk"}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/items":
+            return httpx.Response(404, json={"error": "no such route"})
+        if request.method == "GET":
+            return httpx.Response(200, json=[{"name": n, "quantity": q, "location": p}
+                                             for (n, p), q in self.stock.items()])
+        if request.method == "DELETE":
+            key = (request.url.params.get("name"), request.url.params.get("location"))
+            if None in key:
+                return httpx.Response(400, json={"error": "name and location are required"})
+            return httpx.Response(200, json={}) if self.stock.pop(key, None) is not None else httpx.Response(404, json={})
+        sent = json.loads(request.content or b"{}")
+        key = (sent.get("name"), sent.get("location"))
+        if request.method == "POST":
+            self.stock[key] = self.stock.get(key, 0) + sent["quantity"]
+            return httpx.Response(201, json={"name": key[0], "quantity": self.stock[key], "location": key[1]})
+        if request.method == "PUT":
+            if key not in self.stock:
+                return httpx.Response(404, json={"error": "item not found"})
+            self.stock[key] = sent["quantity"]
+            return httpx.Response(200, json={"name": key[0], "quantity": sent["quantity"], "location": key[1]})
+        return httpx.Response(405, json={})
+
+
+def _pantry_without_ids(tmp_path, monkeypatch):
+    rig = _conftest("pantry-api", tmp_path, monkeypatch)
+    kitchen = _KitchenWithoutIds()
+    client = rig._Client(transport=httpx.MockTransport(kitchen), base_url="http://kitchen")
+    pantry = rig.Pantry(client)
+    milk = pantry.add(client, name="milk", quantity=2, location="fridge")
+    pantry.add(client, name="milk", quantity=5, location="pantry")
+    return rig, kitchen, client, pantry, milk
+
+
+def test_a_pantry_item_with_no_id_is_found_by_its_name_and_place(tmp_path, monkeypatch):
+    """A product with no ids had every item read as the first one listed (the rig compared ids, both missing)."""
+    rig, _, client, pantry, _ = _pantry_without_ids(tmp_path, monkeypatch)
+
+    found = pantry.record(client, {"name": "milk", "quantity": 5, "location": "pantry"})
+
+    assert rig.place_of(found) == "pantry" and rig.quantity_of(found) == 5
+
+
+def test_a_pantry_item_with_no_id_is_changed_by_its_name_and_place(tmp_path, monkeypatch):
+    """A product addressing items by name and place was sent `/items/None` and scored low though right."""
+    rig, kitchen, client, pantry, milk = _pantry_without_ids(tmp_path, monkeypatch)
+
+    answer = pantry.set_quantity(client, milk, 1)
+
+    assert rig.ok(answer)
+    assert kitchen.milk() == {"fridge": 1, "pantry": 5}
+
+
+def test_a_pantry_item_with_no_id_is_deleted_by_its_name_and_place_and_then_does_not_exist(tmp_path, monkeypatch):
+    rig, kitchen, client, pantry, milk = _pantry_without_ids(tmp_path, monkeypatch)
+
+    deleted = pantry.delete(client, milk)
+
+    assert rig.ok(deleted) and kitchen.milk() == {"pantry": 5}
+    assert rig.refused(pantry.delete(client, milk))
+    assert all(rig.refused(answer) for answer in pantry.changes(client, milk, 3))
 
 
 @pytest.mark.parametrize("report", [

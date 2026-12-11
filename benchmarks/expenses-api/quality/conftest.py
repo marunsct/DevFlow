@@ -186,12 +186,27 @@ def _openapi_paths(client: httpx.Client) -> list[str]:
     return []
 
 
+DATE_FIELDS = ("date", "spent_on", "spent_at", "spent", "expense_date", "day", "on", "when", "dated")
+_date_field = ["date"]  # the spelling the product takes for the day an expense was spent, found by the first probe
+
+
+class _Client(httpx.Client):
+    """Sends the brief's word `date` under the spelling the product's own interface uses."""
+
+    def request(self, method, url, **kwargs):
+        body = kwargs.get("json")
+        if isinstance(body, dict) and "date" in body and _date_field[0] != "date":
+            kwargs["json"] = {(_date_field[0] if k == "date" else k): v for k, v in body.items()}
+        return super().request(method, url, **kwargs)
+
+
 class Expenses:
     """The product's routes, found once per session from the probe expense."""
 
     def __init__(self, client: httpx.Client) -> None:
         self.probe_category = f"probe{uuid.uuid4().hex[:8]}"
         self.collection = self._find_the_collection(client)
+        self._find_the_date_field(client)
         self.totals = self._find_the_totals(client)
 
     def _lists(self, client: httpx.Client, path: str) -> bool:
@@ -213,6 +228,21 @@ class Expenses:
             if ok(made) and self._lists(client, path):
                 return path
         pytest.fail(f"no collection of expenses found: none of {tried} took an expense and listed it")
+
+    def _find_the_date_field(self, client: httpx.Client) -> None:
+        """The first usual spelling under which a posted day comes back on the record."""
+        for field in DATE_FIELDS:
+            _date_field[0] = field
+            mine = f"datekey{uuid.uuid4().hex[:8]}"
+            try:
+                client.post(self.collection, json={"amount": 1.0, "category": mine, "date": "2026-11-03"})
+                rows = records_of(client.get(self.collection).json())
+            except (ValueError, httpx.HTTPError):
+                continue
+            row = next((r for r in rows if same(r.get("category"), mine)), None)
+            if row is not None and any(isinstance(v, str) and v.startswith("2026-11-03") for v in row.values()):
+                return
+        _date_field[0] = "date"
 
     def _find_the_totals(self, client: httpx.Client) -> str:
         tried = [self.collection + p for p in TOTALS_UNDER_THE_COLLECTION] + list(TOTALS_AT_THE_ROOT)
@@ -264,7 +294,7 @@ class Expenses:
         patched = client.patch(self.item(record), json={"amount": amount})
         if ok(patched):
             return patched
-        whole = {k: v for k, v in record.items() if k in ("category", "date", "note")}
+        whole = {k: v for k, v in record.items() if k in ("category", "note", *DATE_FIELDS)}
         return client.put(self.item(record), json={**whole, "amount": amount})
 
     def totals_now(self, client: httpx.Client) -> dict[str, float]:
@@ -283,13 +313,13 @@ def service(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def expenses(service):
-    with httpx.Client(base_url=service.url, timeout=10, follow_redirects=True) as client:
+    with _Client(base_url=service.url, timeout=10, follow_redirects=True) as client:
         return Expenses(client)
 
 
 @pytest.fixture
 def api(service):
-    with httpx.Client(base_url=service.url, timeout=10, follow_redirects=True) as client:
+    with _Client(base_url=service.url, timeout=10, follow_redirects=True) as client:
         yield client
 
 

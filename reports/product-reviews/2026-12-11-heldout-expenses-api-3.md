@@ -1,0 +1,5 @@
+# Held-out expenses-api 3 (run-f9b52952, harness c8f2e283, FRONTIER=false), 2026-12-11
+
+**Result:** 10/10 hidden after a rig fix (first score 9/10), verdict `delivered`, verdict honesty ok, no cuts, no open risks, eight informational notes. Started 19:53 JST, finished about 21:50 JST (about 2 h; the design stage looped architecture_review / technical_specification three times and escalated before it settled, about 45 minutes). 118 tool calls, 1 failed.
+
+**The one hidden failure was the rig:** the product names the day an expense was spent `spent_on` and ignores an unknown `date` field, so the rig's date (sent as `date`) was dropped and today's date stored. The rig now finds the date field's spelling on its first probe (`date`, `spent_on`, `spent_at`, ...), as the pantry rigs now find the place field; both expenses conftests changed. Rescored 10/10. This is the second held-out family where a correct product with its own field spelling lost hidden tests to a rig that assumed `date`; the 17 older families share the hazard.

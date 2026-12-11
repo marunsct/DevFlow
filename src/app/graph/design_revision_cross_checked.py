@@ -319,16 +319,31 @@ _A_HEADING_LINE = re.compile(r"^(?:#{1,6}\s*(.+?)\s*:?|(.{1,80}?):)$")
 _A_LIST_ITEM = re.compile(r"^(?:[-*•]|\d{1,2}[.)])\s+")
 
 
+#: Most words of a heading written as a bare line ("DEFERRED, NOT IN THIS RELEASE"): longer is a sentence.
+_MOST_WORDS_OF_A_BARE_HEADING = 8
+
+
+def _a_bare_heading_of_a_list(line: str, next_lines: list[str]) -> bool:
+    """A short line with no closing punctuation, no colon and no '#', right above a list item: the list's title."""
+    if _A_LIST_ITEM.match(line) or not next_lines or not _A_LIST_ITEM.match(next_lines[0]):
+        return False
+    return len(line.split()) <= _MOST_WORDS_OF_A_BARE_HEADING and not line.rstrip().endswith((".", ";", "!", "?", ","))
+
+
 def _under_their_heading(text: str) -> list[str]:
     """A text's lines as statements, less the items of a list headed as leaving things out: under "## Deferred scope",
     "- Note body length limits" says nothing the product does (LF.1680). Not a denial either: such an item is often a
     longer thing that only names the subject ("- Export/import of task data"), measured to pair falsely."""
     found: list[str] = []
     left_out = False
-    for line in statements(text):
+    lines = statements(text)
+    for at, line in enumerate(lines):
         title = _A_HEADING_LINE.match(line)
         if title:
             left_out = _LEFT_OUT.match((title.group(1) or title.group(2) or "").strip()) is not None
+            found.append(line)
+        elif _a_bare_heading_of_a_list(line, lines[at + 1:at + 2]):
+            left_out = _LEFT_OUT.match(line) is not None
             found.append(line)
         elif _A_LIST_ITEM.match(line):
             if not left_out:

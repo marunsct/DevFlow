@@ -51,3 +51,32 @@ def test_a_long_sentence_naming_deferral_above_a_list_is_not_a_heading():
     text = "Everything the brief asks for is covered and nothing is deferred in this release at all\n- an output file"
 
     assert any("an output file" in line for line in cross.claims(text))
+
+
+DEFERRED_SECTION = """The service starts from PORT and DATA_DIR alone.
+
+WHAT IS EXPLICITLY DEFERRED (not built, not stubbed, not pretended)
+- The kitchen tablet page: a separate client.
+- Rate limiting, request body size caps, pagination, search. The brief states none of them."""
+
+
+def test_a_long_bare_heading_that_defers_still_heads_its_list():
+    assert not any("Rate limiting" in line for line in cross.claims(DEFERRED_SECTION))
+
+
+def test_a_rate_limit_listed_as_deferred_is_not_a_behaviour_the_specification_adds():
+    from app.agents.held_to_the_brief import in_the_specification_s_prose
+
+    added = in_the_specification_s_prose({"product_scope": DEFERRED_SECTION}, "A small stock service with seven routes.")
+
+    assert [what for what, _ in added] == []
+
+
+def test_a_rate_limit_listed_among_what_is_built_is_still_added():
+    from app.agents.held_to_the_brief import in_the_specification_s_prose
+
+    text = "COVERED BY THIS RELEASE\n- Rate limiting of every route.\n"
+
+    added = in_the_specification_s_prose({"product_scope": text}, "A small stock service with seven routes.")
+
+    assert added

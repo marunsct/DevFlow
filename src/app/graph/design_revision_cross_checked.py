@@ -320,7 +320,7 @@ _A_LIST_ITEM = re.compile(r"^(?:[-*•]|\d{1,2}[.)])\s+")
 
 
 #: Most words of a heading written as a bare line ("DEFERRED, NOT IN THIS RELEASE"): longer is a sentence.
-_MOST_WORDS_OF_A_BARE_HEADING = 8
+_MOST_WORDS_OF_A_BARE_HEADING = 12
 
 
 def _a_bare_heading_of_a_list(line: str, next_lines: list[str]) -> bool:

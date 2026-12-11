@@ -292,7 +292,10 @@ def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[s
             for item in value:
                 walk(item)
         elif value not in (None, ""):
-            lines.extend(str(value).splitlines())
+            # The items of a list headed as leaving things out ("WHAT IS EXPLICITLY DEFERRED") state nothing built.
+            from app.graph.design_revision_cross_checked import _under_their_heading
+
+            lines.extend(_under_their_heading(str(value)))
 
     walk(values)
     found: dict[str, str] = {}

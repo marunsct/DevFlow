@@ -1542,6 +1542,66 @@ def absences_a_longer_text_also_meets(text: str) -> list[tuple[int, str, str]]:
     return list(dict.fromkeys(found))
 
 
+#: A text matcher right after an `expect(...)`, and where its argument starts.
+_A_TEXT_MATCHER = re.compile(r"""\s*\.\s*(?:toContainText|toHaveText)\s*\(\s*""")
+#: The end of a locator that picks one of what it matches.
+_PICKS_ONE = re.compile(r"""\.\s*(?:first|last)\s*\(\s*\)$|\.\s*nth\s*\(\s*-?\d+\s*\)$""")
+#: A call of a plain function: `item(page, 'x')`.
+_A_PLAIN_CALL = re.compile(r"""^(?:await\s+)?[A-Za-z_$][\w$]*\s*\(""")
+_AN_ARRAY_ENTRY = re.compile(r"""\s*(""" + _A_PLAIN_STRING + r""")\s*(,)?""")
+
+
+def _strings_in_an_array(code: str, opened: int) -> int:
+    """How many plain strings the array literal whose `[` is at `opened` holds; -1 when it holds anything else."""
+    count, at = 0, opened + 1
+    while True:
+        closing = re.compile(r"\s*\]").match(code, at)
+        if closing:
+            return count
+        entry = _AN_ARRAY_ENTRY.match(code, at)
+        if entry is None:
+            return -1
+        count, at = count + 1, entry.end()
+        if entry.group(2) is None and not re.compile(r"\s*\]").match(code, at):
+            return -1
+
+
+def _a_locator_of_one(expression: str) -> bool:
+    """Whether `expression` ends by picking one match, or is one call of a plain function (a suite's own helper)."""
+    if _PICKS_ONE.search(expression):
+        return True
+    call = _A_PLAIN_CALL.match(expression)
+    return bool(call) and _the_closing_paren(expression, call.end()) == len(expression) - 1
+
+
+def lists_of_texts_on_one_element(text: str) -> list[tuple[int, str]]:
+    """(line, locator) where a test asserts a list of texts, in array form, on a locator that finds one element.
+
+    The array form of `toContainText`/`toHaveText` compares one entry with each element the locator matches, in
+    order, so on one element it never passes, however right the page is. Read only where it is certain: two or more
+    plain strings, on a locator that ends in `.first()`, `.last()` or `.nth(n)` or is one call of a helper, and the
+    same file asserting a single text on that same locator - which the runner refuses on a locator matching several.
+    Measured on one run: three locked tests asserted two texts in array form on the one item found by its title; the
+    item showed both, and fixers worked a right product for over three hours.
+    """
+    code = code_only(text)
+    lists: list[tuple[int, str]] = []
+    singles: set[str] = set()
+    for found in _AN_EXPECT.finditer(code):
+        closed = _the_closing_paren(code, found.end())
+        if closed < 0:
+            continue
+        matcher = _A_TEXT_MATCHER.match(code, closed + 1)
+        if matcher is None:
+            continue
+        expression = " ".join(code[found.end():closed].split())
+        if not code.startswith("[", matcher.end()):
+            singles.add(expression)
+        elif _a_locator_of_one(expression) and _strings_in_an_array(code, matcher.end()) >= 2:
+            lists.append((code.count("\n", 0, found.start()) + 1, expression))
+    return [(line, expression) for line, expression in lists if expression in singles]
+
+
 #: An action on the page through a locator, after which what an item shows may change (`clic[k]`: the method's name
 #: kept out of the source's product words).
 _AN_ACTION = re.compile(

@@ -3731,6 +3731,29 @@ def locators_that_contradict_their_assertions(repo_root: str | Path) -> list[str
     return problems[:6]
 
 
+def lists_of_texts_on_one_element(repo_root: str | Path) -> list[str]:
+    """Where a test asserts a list of texts, in array form, on a locator that finds one element. See the pack's
+    `lists_on_one_element`: the array form compares one entry with each element found, so it never passes."""
+    found = contract.the_pack(repo_root)
+    if found is None or found[0].lists_on_one_element is None:
+        return []
+    root = Path(repo_root)
+    problems = []
+    for path in suite_files(repo_root):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for line, locator in found[0].lists_on_one_element(text)[:3]:
+            problems.append(
+                f"`{path.relative_to(root).as_posix()}` line {line} asserts a list of texts, in array form, on "
+                f"`{locator}`, which finds one element (the same file asserts a single text on it). The array form "
+                "compares one entry with each element the locator finds, in order, so it can never pass, however "
+                "right the page is. Assert each text on that element on its own."
+            )
+    return problems[:6]
+
+
 #: What a regular expression literal reads as other than itself.
 _REGEX_SPECIAL = re.compile(r"[.*+?^${}()|\[\]\\/]")
 
@@ -7161,6 +7184,7 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
         *_by(checks, "tests_that_expect_what_they_never_gave", tests_that_expect_what_they_never_gave(repo_root)),
         *_by(checks, "tests_that_assert_an_unstated_order", tests_that_assert_an_unstated_order(repo_root)),
         *_by(checks, "locators_that_contradict_their_assertions", locators_that_contradict_their_assertions(repo_root)),
+        *_by(checks, "lists_of_texts_on_one_element", lists_of_texts_on_one_element(repo_root)),
         *_by(checks, "absences_a_longer_text_also_meets", absences_a_longer_text_also_meets(repo_root)),
         *_by(checks, "picks_of_their_own_records_that_miss_one", picks_of_their_own_records_that_miss_one(repo_root)),
         *_by(checks, "filters_that_also_match_another_of_their_own_records",
@@ -7303,7 +7327,7 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
 _SETTLE_A_DISPUTE = (absences_a_longer_text_also_meets, picks_of_their_own_records_that_miss_one,
                      counts_of_every_record_on_a_shared_page, filters_that_also_match_another_of_their_own_records,
                      tests_that_expect_the_ids_they_counted, tests_that_wait_for_an_empty_store,
-                     tests_that_hold_a_summary_of_a_shared_store_exactly)
+                     tests_that_hold_a_summary_of_a_shared_store_exactly, lists_of_texts_on_one_element)
 
 
 #: The characters of the suite's code a dispute is shown.
@@ -7377,15 +7401,40 @@ def what_the_failure_shows_of(failing: Sequence[tuple[str, str, str]],
     Measured on one run: a locked test called its account helper with three arguments to a helper that takes two, failed
     with a TypeError in the test's own file through every round and re-plan of two sprints, and the dispute, with the
     cap spent, left it as it was while the fixers rewrote a product that was never asked.
+
+    And a list of texts asserted on a locator that itself says it finds one element, whose one element holds every
+    text (`array_on_one_element`): measured on one run, three such tests sent fixers at a right product for over three
+    hours and the sprint was planned again. The same failure on a locator that may find a list is the judge's to weigh
+    (`what_the_failure_suggests_of`).
     """
+    from app.acceptance import array_on_one_element
+
     found: list[tuple[str, str]] = []
     for name, _criterion, failure in failing:
         text = str(failure or "")
+        wrong = array_on_one_element.read(text)
+        if wrong is not None and wrong.narrowed_to_one:
+            found.append((name, f"its own assertion cannot pass: {wrong.evidence()}"))
+            continue
         call = _A_CALL_ITS_CALLEE_CANNOT_TAKE.search(text)
         if _A_NAME_THE_SUITE_NEVER_DEFINES.search(text) or (call and _the_suite_defines(repo_root, call.group("callee"))):
             line = next((ln.strip() for ln in text.splitlines()
                          if re.match(r"E\s+(?:TypeError|NameError|UnboundLocalError)", ln)), "")
             found.append((name, f"the test's own code fails before it asks the product anything ({line[:160]})."))
+    return found
+
+
+def what_the_failure_suggests_of(failing: Sequence[tuple[str, str, str]]) -> list[tuple[str, str]]:
+    """(test name, advice) for each failing test, (name, criterion, failure), whose failure is a list of texts asserted
+    on one element, on a locator that may find a list: the judge weighs it, nothing is reopened for it alone."""
+    from app.acceptance import array_on_one_element
+
+    found: list[tuple[str, str]] = []
+    for name, _criterion, failure in failing:
+        wrong = array_on_one_element.read(str(failure or ""))
+        if wrong is not None and not wrong.narrowed_to_one:
+            found.append((name, f"`{name}`: {wrong.evidence()} Unless its locator is meant to find one element for "
+                                "each expected entry, the test is wrong, not the product."))
     return found
 
 

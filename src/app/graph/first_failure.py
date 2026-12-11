@@ -236,17 +236,25 @@ def held_for_the_lead(root: str | Path | None, runs: Sequence[dict[str, Any]] | 
                       specification: str = "") -> list[tuple[str, str]]:
     """(test, why) for each failing test of these runs - its criterion's tests run on their own - that no fix in this
     sprint can make pass: one that received 404 or 405 at a route only a later sprint's criteria name, or 429 under a
-    limit the specification sets. [] when none, or when nothing ran on its own."""
+    limit the specification sets, or one whose failure shows a list of texts asserted on one element
+    (`array_on_one_element`: the test is written wrong, never the product). [] when none, or when nothing ran on its
+    own."""
     if not root or not runs:
         return []
     held: list[tuple[str, str]] = []
     try:
+        from app.acceptance import array_on_one_element
         from app.acceptance.sprint_scope import _declared_with_bodies
 
         bodies = {title: body for _, title, body in _declared_with_bodies(root)}
         limited = bool(_A_LIMIT.search(str(specification or "")))
         for test in _failing(runs):
             name = str(test.get("name") or "")
+            # Measured on one run: three such tests sent fixers at a right product for over three hours.
+            wrong = array_on_one_element.read(str(test.get("message") or ""))
+            if wrong is not None:
+                held.append((name, f"its own assertion cannot pass: {wrong.evidence()}"))
+                continue
             status = received(str(test.get("message") or ""))
             if status in _NOT_SERVED:
                 body = bodies.get(name) or next((b for t, b in bodies.items() if t and t in name), "")

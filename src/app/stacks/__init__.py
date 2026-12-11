@@ -234,6 +234,9 @@ class StackPack:
     #: A suite file's text -> (line, locator, text) where a test finds something
     #: by a text and asserts that it does not show that text.
     contradicting_locators: Callable[[str], Sequence[tuple[int, str, str]]] | None = None
+    #: A suite file's text -> (line, locator) where a test asserts a list of texts, in array form, on a locator that
+    #: finds one element: it compares one entry with each element found, so it can never pass.
+    lists_on_one_element: Callable[[str], Sequence[tuple[int, str]]] | None = None
     #: A suite file's text -> (line, text, longer text) where a test expects a locator found by a text that is not
     #: matched exactly to be absent while it expects one found by a longer text holding it, in any case, present.
     absences_a_longer_text_meets: Callable[[str], Sequence[tuple[int, str, str]]] | None = None

@@ -488,6 +488,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     code = acceptance_suite.the_code_for_a_dispute(root, in_view)
     # What may explain a failing test's failure without ruling the test out: weighed by the judge, never reopened alone.
     suggested_by_the_code = acceptance_suite.what_the_code_suggests_of(root, [name for name, _, _ in failing])
+    suggested_by_the_code += acceptance_suite.what_the_failure_suggests_of(failing)
     agent = create_suite_dispute_agent(
         model=ctx.judgement_model, checkpointer=ctx.checkpointer,
         repo_root=ctx.repo_root, allow_subdirectories=ctx.allow_subdirectories,

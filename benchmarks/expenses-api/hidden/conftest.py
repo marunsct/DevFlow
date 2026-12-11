@@ -21,6 +21,7 @@ import os
 import socket
 import subprocess
 import time
+import re
 import uuid
 from pathlib import Path
 
@@ -242,7 +243,37 @@ class Expenses:
             row = next((r for r in rows if same(r.get("category"), mine)), None)
             if row is not None and any(isinstance(v, str) and v.startswith("2026-11-03") for v in row.values()):
                 return
+        for field in self._the_record_s_own_date_keys(client):
+            _date_field[0] = field
+            mine = f"datekey{uuid.uuid4().hex[:8]}"
+            try:
+                client.post(self.collection, json={"amount": 1.0, "category": mine, "date": "2026-11-03"})
+                rows = records_of(client.get(self.collection).json())
+            except (ValueError, httpx.HTTPError):
+                continue
+            row = next((r for r in rows if same(r.get("category"), mine)), None)
+            if row is not None and str(row.get(field) or "").startswith("2026-11-03"):
+                return
         _date_field[0] = "date"
+
+    def _the_record_s_own_date_keys(self, client: httpx.Client) -> list[str]:
+        """Keys of a stored record that hold a day and are named like one: the product's own spelling, for a product
+        that names the day in a way no usual list has (it took the sent `date` for nothing and stored today's)."""
+        _date_field[0] = "date"
+        mine = f"datekey{uuid.uuid4().hex[:8]}"
+        try:
+            client.post(self.collection, json={"amount": 1.0, "category": mine})
+            rows = records_of(client.get(self.collection).json())
+        except (ValueError, httpx.HTTPError):
+            return []
+        row = next((r for r in rows if same(r.get("category"), mine)), None)
+        if row is None:
+            return []
+        named_like_a_day = re.compile(r"(?i)(date|day|spent|when|(^|_)on$)")
+        not_a_day_spent = re.compile(r"(?i)(creat|updat|record|add|insert|modif|stamp|_at$)")
+        return [k for k, v in row.items()
+                if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", v)
+                and named_like_a_day.search(k) and not not_a_day_spent.search(k)]
 
     def _find_the_totals(self, client: httpx.Client) -> str:
         tried = [self.collection + p for p in TOTALS_UNDER_THE_COLLECTION] + list(TOTALS_AT_THE_ROOT)

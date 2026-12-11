@@ -189,3 +189,39 @@ def test_an_hours_product_with_no_program_fails_its_tests(tmp_path, monkeypatch)
 
     with pytest.raises(pytest.fail.Exception):
         hours.entry()
+
+
+class _ExpensesNamingTheDayItsOwnWay:
+    """A product that names the day `date_spent`, takes a sent `date` for nothing and stores today's."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/expenses":
+            return httpx.Response(404, json={})
+        if request.method == "POST":
+            sent = json.loads(request.content or b"{}")
+            row = {"amount": sent.get("amount"), "category": sent.get("category"),
+                   "date_spent": sent.get("date_spent", "2026-12-11"), "created_at": "2026-12-11T00:00:00Z"}
+            self.rows.append(row)
+            return httpx.Response(201, json=row)
+        return httpx.Response(200, json=self.rows)
+
+
+def test_an_expenses_product_naming_the_day_its_own_way_is_sent_the_day_under_that_name(tmp_path, monkeypatch):
+    """The rig sent the day as `date`, the product stored today's, and a correct product lost two tests."""
+    module = importlib.util.spec_from_file_location(
+        "fresh_expenses_api", BENCHMARKS / "expenses-api" / "hidden" / "conftest.py")
+    monkeypatch.setenv("PRODUCT_DIR", str(tmp_path))
+    rig = importlib.util.module_from_spec(module)
+    module.loader.exec_module(rig)
+    client = rig._Client(transport=httpx.MockTransport(_ExpensesNamingTheDayItsOwnWay()), base_url="http://expenses")
+    expenses = object.__new__(rig.Expenses)
+    expenses.collection = "/expenses"
+
+    expenses._find_the_date_field(client)
+    client.post("/expenses", json={"amount": 2.5, "category": "bread", "date": "2026-11-03"})
+    stored = client.get("/expenses").json()[-1]
+
+    assert rig._date_field[0] == "date_spent" and stored["date_spent"] == "2026-11-03"

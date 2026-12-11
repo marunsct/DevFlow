@@ -5480,8 +5480,9 @@ def _actions_required_in(text: str, required: dict[str, str]) -> dict[str, str]:
         if under_an_exclusion or _NOT_A_REQUIREMENT.search(lowered):
             continue
         if not in_requirements:
-            if "acceptance" not in lowered and "criteria" not in lowered:
-                if not _LOOKS_LIKE_A_CRITERION.search(lowered):
+            prose = _NOT_PROSE.sub(" ", lowered)
+            if not _SAYS_IT_IS_A_CRITERION.search(prose):
+                if not _LOOKS_LIKE_A_CRITERION.search(prose):
                     continue
         for match in _ACTION_LIST.finditer(lowered):
             if _A_NEGATED_LIST.search(lowered[: match.start()]):
@@ -5650,19 +5651,45 @@ def _actions_the_brief_requires(brief: str) -> dict[str, str]:
 #: then finished `not_deliverable` on with every test green. A false positive, a descope, a requested change, a
 #: disposition, "beyond the brief", or this check's own words quoted back is a reply to a finding, never the
 #: product's requirement - the loop `_DOCUMENTS_THAT_STATE_REQUIREMENTS` closes for reviews, here through the plan.
+#:
+#: The same reply reworded (LF.2188). Measured on one run of a read-only one-file summary command, finished
+#: `not_deliverable` with every hidden test green: its revision milestone opened "Revision milestone responding to the
+#: review's two MUST FIX items claiming the project's documents require that a user can edit/rename files. No product
+#: code change ...". A milestone answering a review's finding, or this check's words paraphrased ("the project's
+#: documents require that a user can"), is about the complaint, not the product.
 _NOT_A_REQUIREMENT = re.compile(
     r"replacement criteri|out of (?:this |the )?(?:release|scope)|not in (?:the )?(?:current )?scope|"
     r"enters? (?:the )?scope|none of these (?:is|are) in|not (?:in|part of) (?:the |this )?(?:current )?"
     r"(?:release|mvp|acceptance criteria)"
     r"|false positive|\bdescop|requested changes?\b|\bdisposition|beyond the (?:approved |operator's )?brief"
-    r"|own documents require|brief requires that a user can"
+    r"|documents? requires? that a user can|brief requires that a user can"
+    r"|\bmust fix\b|\b(?:respond\w*|in response|repl\w*) to (?:the |a |this |its |that )?(?:[\w-]+ )?review"
+)
+
+#: The word that makes a line outside a criteria section read as one: "acceptance" or "criteria" in its prose - not
+#: in a code span or a file path, and not "acceptance" naming the test suite, its tests or its fixture (LF.2188).
+#: Measured on one run of a read-only one-file summary command: a file plan's line "- `.../acceptance/conftest.py` -
+#: SETUP-OWNED, listed so no product step tries to create or edit them. They provide ... the acceptance-suite
+#: fixture" and a plan's "docs/product_intake.md contains no occurrence of edit, rename or mutate ... the locked
+#: acceptance suite (AC-1..AC-9 ...)" were both read as criteria through the suite's name, and `edit` and `rename`
+#: became requirements of a command that edits nothing. A line about the suite is about tests, not the product.
+_NOT_PROSE = re.compile(r"`[^`]*`|\S*/\S*\.\w+")
+_SAYS_IT_IS_A_CRITERION = re.compile(
+    r"\bacceptance\b(?![\s-]*(?:suites?|tests?|fixtures?|folders?|directory)\b)|criteria"
 )
 
 #: What makes a list of actions say they are absent: "contains no create/edit/rename criterion", "the absence of any
 #: add/edit/delete surface", "works without add/edit". Read just before the list, so a requirement on the same line
 #: ("users can add, edit and delete notes; the suite has no sort/filter criterion") still counts (LF.2138).
+#:
+#: Also a list whose doer is "no" one: "listed so no product step tries to create or edit them", "no user may edit or
+#: delete another's notes" (LF.2188). Measured on one run: that first line, a file plan's note on the harness's own
+#: setup files under a sprint heading ending "every acceptance criterion", made `edit` a requirement of a read-only
+#: command. "no" then a short subject (no punctuation in it) then the verb that takes the list.
 _A_NEGATED_LIST = re.compile(
     r"\b(?:no|not|never|without|lacks?|lack of|absence of)\s+(?:(?:a|an|any|the)\s+)?[`'\"(]*$"
+    r"|\bno\s+(?:[\w'-]+\s+){1,3}(?:tries|try|attempts?|needs?|may|can|could|should|must|will|shall)\s+(?:to\s+)?"
+    r"[`'\"(]*$"
 )
 
 #: A short label line that is not a heading and ends in a colon: "**Acceptance:**", "Out of scope:".

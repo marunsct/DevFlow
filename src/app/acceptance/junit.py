@@ -106,6 +106,9 @@ class Report:
 
     tests: list[TestResult] = field(default_factory=list)
     found: bool = False  # whether a parseable report existed at all
+    #: How many tests the report says it holds, in the runner's own count (Node's `<!-- tests N -->`, the `tests`
+    #: attribute of the whole); None when it says none. More than `tests` is a report read in part (LF.2186).
+    counted: int | None = None
 
     @property
     def passed(self) -> int:
@@ -147,13 +150,33 @@ def _text_of(element: ET.Element) -> str:
     return text[:head].rstrip() + "\n...\n" + text[-tail:].lstrip()
 
 
+#: Node's reporter says its total in a comment after the last test: `<!-- tests 20 -->`.
+_NODE_S_TOTAL = re.compile(r"<!--\s*tests\s+(\d+)\s*-->")
+
+
+def _counted(root: ET.Element, text: str) -> int | None:
+    """The total the runner wrote into the report: Node's closing comment, the whole's `tests`, or its suites'."""
+    if found := _NODE_S_TOTAL.findall(text):
+        return int(found[-1])
+    try:
+        if root.get("tests") is not None:
+            return int(root.get("tests") or 0)
+        suites = [suite for suite in root if suite.tag.lower() == "testsuite"] if root.tag.lower() == "testsuites" \
+            else [root] if root.tag.lower() == "testsuite" else []
+        if suites and all(suite.get("tests") is not None for suite in suites):
+            return sum(int(suite.get("tests") or 0) for suite in suites)
+    except ValueError:
+        return None
+    return None
+
+
 def parse(text: str) -> Report:
     """Parse a JUnit XML document. A malformed document is an empty report."""
     try:
         root = ET.fromstring(text)
     except ET.ParseError:
         return Report()
-    report = Report(found=True)
+    report = Report(found=True, counted=_counted(root, text))
     parent_of = {child: parent for parent in root.iter() for child in parent}
 
     def suites_around(case: ET.Element) -> str:
@@ -204,10 +227,13 @@ def read(path: str | Path) -> Report:
     path = Path(path)
     if path.is_dir():
         merged = Report()
+        counts: list[int | None] = []
         for part in sorted(path.glob("*.xml")):
             found = read(part)
             merged.found = merged.found or found.found
             merged.tests.extend(found.tests)
+            counts.append(found.counted)
+        merged.counted = sum(counts) if counts and None not in counts else None  # type: ignore[arg-type]
         return merged
     try:
         text = path.read_text(encoding="utf-8", errors="replace")

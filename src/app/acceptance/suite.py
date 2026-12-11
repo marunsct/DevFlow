@@ -2638,15 +2638,30 @@ def tests_the_runner_never_ran(repo_root: str | Path, result: AcceptanceResult) 
     from app.acceptance import sprint_scope
 
     later = set(sprint_scope.not_yet_due(repo_root))
+    lost: list[tuple[str, str]] = []
     for shown, name in declared_tests(repo_root):
         tags = junit.tags_in(name)
         if not tags or "${" in name:
             continue
         if later and all(tag in later for tag in tags):
             continue
-        # A title read from the text stops at an escaped quote - `a task\'s`
-        # reads as `a task\` - so what precedes the escape is what is matched.
-        if any(name.split("\\", 1)[0] in ran for ran in reported):
+        if _in_the_report(name, reported):
+            continue
+        lost.append((shown, name))
+    if not lost:
+        return []
+    # The report, not the writers, lost them (LF.2186): measured on Node 24, a run whose child processes force-exited
+    # reported the first 20 of a file's 33 right top-level tests, and five rounds sent the other 13 back to the writers.
+    cut_short = _what_the_report_lost(repo_root, result.report, lost)
+    if cut_short:
+        logger.warning(
+            "The runner's report was read incompletely - it holds %d test(s) and %s - so %d declared test(s) are not "
+            "taken for tests the runner never collects; the writers are not told to change them: %s",
+            len(result.report.tests),
+            f"counts {result.report.counted}" if result.report.counted is not None else "ends before the file does",
+            len(cut_short), "; ".join(f"{shown}: {name}" for shown, name in cut_short[:6]))
+    for shown, name in lost:
+        if (shown, name) in cut_short:
             continue
         missing.append(
             f"`{name}` in {shown} is written but the runner never ran it: it is not in the "
@@ -2656,6 +2671,56 @@ def tests_the_runner_never_ran(repo_root: str | Path, result: AcceptanceResult) 
                   "collected. Make it a test of its own.")
         )
     return missing
+
+
+def _in_the_report(name: str, reported: Sequence[str]) -> bool:
+    """Whether a title read from the suite's text is one the report holds.
+
+    A title read from the text stops at an escaped quote - `a task\\'s` reads as `a task\\` - so what precedes the
+    escape is what is matched.
+    """
+    return any(name.split("\\", 1)[0] in ran for ran in reported)
+
+
+#: Source files whose brackets `syntax_balance.outside_every_bracket` reads.
+_BRACKETED_SUITE_FILES = frozenset({".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"})
+
+
+def _what_the_report_lost(
+    repo_root: str | Path, report: junit.Report, lost: list[tuple[str, str]],
+) -> list[tuple[str, str]]:
+    """Of the declared tests missing from `report`, those its runner ran or would have run: the report lost them.
+
+    Every one, when the report counts more tests than it holds - it was read in part. Otherwise, in each file the
+    report holds tests of, those declared after the last of them and outside every bracket: a test written at the top
+    level of a file the runner loaded is collected, so missing only from the file's end it was cut from the report.
+    A test inside another's body, or after a block left unclosed, is inside a bracket and stays the writers'. Never
+    raises.
+    """
+    try:
+        if report.counted is not None and report.counted > len(report.tests):
+            return list(lost)
+        from app.analysis.syntax_balance import outside_every_bracket
+
+        reported = [test.name for test in report.tests]
+        root = Path(repo_root)
+        cut: list[tuple[str, str]] = []
+        for shown in dict.fromkeys(shown for shown, _ in lost):
+            path = root / shown
+            if path.suffix.lower() not in _BRACKETED_SUITE_FILES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            declared = [(match.start(), match.group(2)) for match in _TITLED.finditer(text)]
+            held = [at for at, name in declared if _in_the_report(name, reported)]
+            if not held:
+                continue  # none of the file's tests ran: the file, not the report (`_a_file_the_runner_does_not_collect`)
+            after = [(at, name) for at, name in declared if at > max(held) and (shown, name) in lost]
+            top = outside_every_bracket(text, [at for at, _ in after])
+            cut += [(shown, name) for at, name in after if at in top]
+        return cut
+    except Exception:  # noqa: BLE001 - the writers' finding stands
+        logger.debug("Could not tell whether the runner's report was cut short", exc_info=True)
+        return []
 
 
 def rename_files_the_runner_skips(repo_root: str | Path) -> list[str]:

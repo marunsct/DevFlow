@@ -557,4 +557,101 @@ def structural_problem(relative_path: str, content: str) -> str | None:
     )
 
 
-__all__ = ["Imbalance", "json_with_its_commas_put_right", "structural_problem"]
+#: What may come before a `/` that starts a regular expression literal rather than a division: an operator or an
+#: opening, or one of these words.
+_BEFORE_A_REGEX = frozenset("(,=:[!&|?{};+-*%<>~^")
+_WORDS_BEFORE_A_REGEX = frozenset({"return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw",
+                                   "case", "do", "else", "yield", "await"})
+
+
+def outside_every_bracket(text: str, offsets: "list[int] | tuple[int, ...] | set[int]") -> set[int]:
+    """Of `offsets` into C-family source `text`, those in its code outside every bracket: a top-level statement.
+
+    One scan that tells a regular expression literal from a division by what precedes the `/` - `_scan` reads
+    `/^\\s*\\{/` as an opening brace one way and needs both ways to agree - and reads a template literal's `${...}`
+    as code. An offset inside a string, a comment or a literal is not outside. Nothing is, when the scan does not
+    find the whole text balanced: what it read is then not the structure a parser reads.
+    """
+    wanted = set(offsets)
+    found: set[int] = set()
+    stack: list[str] = []  # "(", "[", "{" or "${" - a template literal's expression
+    index, length = 0, len(text)
+    previous = ""  # the last significant character of code, or the last word
+
+    def to_the_quote(at: int, quote: str) -> int:
+        at += 1
+        while at < length and text[at] != quote:
+            at += 2 if text[at] == "\\" else 1
+        return at + 1
+
+    def through_a_template(at: int) -> tuple[int, bool]:
+        """(where scanning resumes, whether it stopped at a `${`) from inside a template literal."""
+        while at < length:
+            if text[at] == "\\":
+                at += 2
+            elif text[at] == "`":
+                return at + 1, False
+            elif text.startswith("${", at):
+                return at + 2, True
+            else:
+                at += 1
+        return at, False
+
+    while index < length:
+        char = text[index]
+        if index in wanted and not stack:
+            found.add(index)
+        if char.isspace():
+            index += 1
+        elif text.startswith("//", index):
+            newline = text.find("\n", index)
+            index = length if newline < 0 else newline
+        elif text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            index = length if end < 0 else end + 2
+        elif char == "/" and (not previous or previous in _BEFORE_A_REGEX or previous in _WORDS_BEFORE_A_REGEX):
+            at, in_class = index + 1, False
+            while at < length and text[at] != "\n" and (in_class or text[at] != "/"):
+                if text[at] == "\\":
+                    at += 1
+                elif text[at] == "[":
+                    in_class = True
+                elif text[at] == "]":
+                    in_class = False
+                at += 1
+            if at >= length or text[at] != "/":
+                return set()  # not a literal this scan can read: trust nothing
+            index = at + 1
+            while index < length and (text[index].isalnum() or text[index] == "_"):
+                index += 1
+            previous = ")"
+        elif char in "\"'":
+            index, previous = to_the_quote(index, char), ")"
+        elif char == "`" or (char == "}" and stack and stack[-1] == "${"):
+            if char == "}":
+                stack.pop()
+            index, opened = through_a_template(index + 1)
+            if opened:
+                stack.append("${")
+                previous = "{"
+            else:
+                previous = ")"
+        elif char in _OPEN:
+            stack.append(char)
+            index, previous = index + 1, char
+        elif char in _CLOSE:
+            if not stack or stack[-1] != _CLOSE[char]:
+                return set()
+            stack.pop()
+            index, previous = index + 1, char
+        elif char.isalnum() or char in "_$":
+            start = index
+            while index < length and (text[index].isalnum() or text[index] in "_$"):
+                index += 1
+            previous = text[start:index]
+        else:
+            index, previous = index + 1, char
+    return found if not stack else set()
+
+
+__all__ = ["Imbalance", "json_with_its_commas_put_right", "outside_every_bracket", "structural_problem"]

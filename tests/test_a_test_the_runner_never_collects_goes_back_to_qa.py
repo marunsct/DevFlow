@@ -119,10 +119,11 @@ def test_a_test_of_a_later_sprint_s_criterion_is_not_reported_as_never_run(tmp_p
 
 
 def test_a_due_test_missing_from_the_report_is_still_named(tmp_path, monkeypatch) -> None:
+    """Missing between two that ran: a test lost only from a file's end is the report's (LF.2186)."""
     _suite(tmp_path, CLOSED)
     monkeypatch.setattr(sprint_scope, "not_yet_due", lambda root: [])
 
     (missing,) = suite.tests_the_runner_never_ran(tmp_path, _ran(*NESTED_RUN[:1], junit.TestResult(
-        name="[AC-2] deletes a note")))
+        name="[AC-3] edits a note")))
 
-    assert "[AC-3] edits a note" in missing and "never ran it" in missing
+    assert "[AC-2] deletes a note" in missing and "never ran it" in missing

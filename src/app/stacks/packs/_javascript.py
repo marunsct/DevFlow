@@ -33,9 +33,16 @@ TEST_TIMEOUT = "--test-timeout=5000"
 UNTIL_ITS_TESTS_END = "--test-force-exit"
 #: Both, as each pack's `node --test` unit script names them.
 TEST_LIMITS = f"{TEST_TIMEOUT} {UNTIL_ITS_TESTS_END}"
+#: The test files run in the runner's own process, not one child process each (LF.2186). With `--test-force-exit`,
+#: each child exits as soon as its last test ends, before all of its results have reached the runner: measured on Node
+#: 24, a command-line program's acceptance file of 33 tests was reported as 20 to 33 of them, run to run, the report
+#: whole and its own totals agreeing - so the 13 it lost read "never ran" and the suite went back to its writers for
+#: five rounds over tests that were right. In one process nothing is lost (15 of 15 runs whole) and an open server
+#: still ends the run.
+IN_THE_RUNNER_S_PROCESS = "--test-isolation=none"
 #: An acceptance test meets the product as its user does - a program started as its own process - and keeps the
-#: 20 seconds; it ends with its tests too.
-ACCEPTANCE_TEST_LIMITS = f"--test-timeout=20000 {UNTIL_ITS_TESTS_END}"
+#: 20 seconds; it ends with its tests too, every result reported.
+ACCEPTANCE_TEST_LIMITS = f"--test-timeout=20000 {UNTIL_ITS_TESTS_END} {IN_THE_RUNNER_S_PROCESS}"
 
 UNIT_SCRIPT = (
     f"mkdir -p test-results && node --test {TEST_LIMITS} --test-reporter=spec --test-reporter-destination=stdout "

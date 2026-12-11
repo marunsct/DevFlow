@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | f993effe committed; c8f2e283 deployed (not the same); the fix log's latest row LF.2185. |
-| Runs | 3 live: run-f9b52952 running at defect_fix_1_1; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | f993effe committed; c8f2e283 deployed (not the same); the fix log's latest row LF.2186 (not deployed). |
+| Runs | 2 live: run-f9b52952 running at milestone_review; run-3bffa951 running at architecture_review. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 49cc0f2f (clean tree, 2026-12-11 17:22 JST); `suite-production` green on 49cc0f2f (clean tree, 2026-12-11 17:25 JST). |

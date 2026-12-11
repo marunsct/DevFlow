@@ -1,0 +1,651 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="[AC-1] npm link in the package directory exposes an hours command runnable from any directory" time="0.166614" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:125:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-1] --help and -h print the usage line and exit 0 without reading a file" time="0.019603" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="--help should print the usage line first, got: &quot;Usage: hours [options]\n&quot;">
+		<failure type="testCodeFailure" message="--help should print the usage line first, got: &quot;Usage: hours [options]\n&quot;">
+[Error [ERR_TEST_FAILURE]: --help should print the usage line first, got: "Usage: hours [options]\n"] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: --help should print the usage line first, got: "Usage: hours [options]\n"
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:141:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-1] a missing file argument, extra file arguments and unknown flags are usage errors" time="0.019689" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="no file at all: expected exit 1, got 0&#10;&#10;0 !== 1&#10;">
+		<failure type="testCodeFailure" message="no file at all: expected exit 1, got 0&#10;&#10;0 !== 1">
+[Error [ERR_TEST_FAILURE]: no file at all: expected exit 1, got 0
+
+0 !== 1
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: no file at all: expected exit 1, got 0
+  
+  0 !== 1
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:164:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-1] a --client or --month flag with an empty or whitespace-only value is a usage error" time="0.020705" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="[&quot;--client&quot;,&quot;&quot;]: expected exit 1, got 0&#10;&#10;0 !== 1&#10;">
+		<failure type="testCodeFailure" message="[&quot;--client&quot;,&quot;&quot;]: expected exit 1, got 0&#10;&#10;0 !== 1">
+[Error [ERR_TEST_FAILURE]: ["--client",""]: expected exit 1, got 0
+
+0 !== 1
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: ["--client",""]: expected exit 1, got 0
+  
+  0 !== 1
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:184:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-1] hours with no arguments is a usage error and reports nothing" time="0.019069" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="expected exit 1 with no arguments, got 0&#10;&#10;0 !== 1&#10;">
+		<failure type="testCodeFailure" message="expected exit 1 with no arguments, got 0&#10;&#10;0 !== 1">
+[Error [ERR_TEST_FAILURE]: expected exit 1 with no arguments, got 0
+
+0 !== 1
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: expected exit 1 with no arguments, got 0
+  
+  0 !== 1
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:195:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-2] the brief's example file yields the acme and birchwood hours and the total" time="0.018540" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:209:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme        2.50\nbirchwood   1.50\ntotal       4.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-2] --json prints the same numbers for the brief's example file" time="0.017596" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- '{&quot;clients&quot;:[{&quot;client&quot;:&quot;acme&quot;,&quot;hours&quot;:2.5},{&quot;client&quot;:&quot;birchwood&quot;,&quot;hours&quot;:1.5}],&quot;total&quot;:4}\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- '{&quot;clients&quot;:[{&quot;client&quot;:&quot;acme&quot;,&quot;hours&quot;:2.5},{&quot;client&quot;:&quot;birchwood&quot;,&quot;hours&quot;:1.5}],&quot;total&quot;:4}\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- '{"clients":[{"client":"acme","hours":2.5},{"client":"birchwood","hours":1.5}],"total":4}\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - '{"clients":[{"client":"acme","hours":2.5},{"client":"birchwood","hours":1.5}],"total":4}\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:220:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '{"clients":[{"client":"acme","hours":2.5},{"client":"birchwood","hours":1.5}],"total":4}\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-3] empty lines and lines starting with # are skipped and appear in no count and in no error" time="0.020543" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    2.00\ntotal   2.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    2.00\ntotal   2.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme    2.00\ntotal   2.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme    2.00\ntotal   2.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:239:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme    2.00\ntotal   2.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-3] a file with only empty and #-lines is a zero report and exits 0" time="0.019526" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'total   0.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'total   0.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'total   0.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'total   0.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:249:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'total   0.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-3] an empty file is a zero report and exits 0" time="0.020987" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'total   0.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'total   0.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'total   0.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'total   0.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:256:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'total   0.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] --client counts only that client" time="0.017709" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    1.00\ntotal   1.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    1.00\ntotal   1.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme    1.00\ntotal   1.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme    1.00\ntotal   1.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:269:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme    1.00\ntotal   1.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] --client matches the client exactly, not loosely" time="0.024989" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    1.00\ntotal   1.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    1.00\ntotal   1.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme    1.00\ntotal   1.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme    1.00\ntotal   1.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:282:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme    1.00\ntotal   1.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] --client matching no entry is a zero report, not an error" time="0.023681" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'no hours for --client no-such-client-ac4\ntotal   0.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'no hours for --client no-such-client-ac4\ntotal   0.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'no hours for --client no-such-client-ac4\ntotal   0.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'no hours for --client no-such-client-ac4\ntotal   0.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:293:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'no hours for --client no-such-client-ac4\ntotal   0.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] --month counts only that month, by the date's YYYY-MM part" time="0.022233" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme        1.00\nbirchwood   1.00\ntotal       2.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme        1.00\nbirchwood   1.00\ntotal       2.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme        1.00\nbirchwood   1.00\ntotal       2.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme        1.00\nbirchwood   1.00\ntotal       2.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:306:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme        1.00\nbirchwood   1.00\ntotal       2.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] --month matching no entry is a zero report, not an error" time="0.019694" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'no hours for --month 2027-05\ntotal   0.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'no hours for --month 2027-05\ntotal   0.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'no hours for --month 2027-05\ntotal   0.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'no hours for --month 2027-05\ntotal   0.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:320:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'no hours for --month 2027-05\ntotal   0.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] both flags together count only the entries matching both" time="0.018418" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    1.00\ntotal   1.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme    1.00\ntotal   1.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme    1.00\ntotal   1.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme    1.00\ntotal   1.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:335:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme    1.00\ntotal   1.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] both flags matching nothing name both flags in the report" time="0.022822" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'no hours for --client acme --month 2027-05\ntotal   0.00\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'no hours for --client acme --month 2027-05\ntotal   0.00\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'no hours for --client acme --month 2027-05\ntotal   0.00\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'no hours for --client acme --month 2027-05\ntotal   0.00\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:346:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'no hours for --client acme --month 2027-05\ntotal   0.00\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] --client with --json reports the filtered entries only" time="0.023076" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- '{&quot;clients&quot;:[{&quot;client&quot;:&quot;acme&quot;,&quot;hours&quot;:2.5}],&quot;total&quot;:2.5}\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- '{&quot;clients&quot;:[{&quot;client&quot;:&quot;acme&quot;,&quot;hours&quot;:2.5}],&quot;total&quot;:2.5}\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- '{"clients":[{"client":"acme","hours":2.5}],"total":2.5}\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - '{"clients":[{"client":"acme","hours":2.5}],"total":2.5}\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:355:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '{"clients":[{"client":"acme","hours":2.5}],"total":2.5}\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-4] a filter matching nothing prints an empty JSON report with no header" time="0.023100" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- '{&quot;clients&quot;:[],&quot;total&quot;:0}\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- '{&quot;clients&quot;:[],&quot;total&quot;:0}\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- '{"clients":[],"total":0}\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - '{"clients":[],"total":0}\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:365:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '{"clients":[],"total":0}\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<testcase name="[AC-5] a default run prints the padded text report and no JSON" time="0.022323" classname="test" file="/app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js" failure="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme                 3.00\n' +&#10;-   'a-long-client-name   0.75\n' +&#10;-   'total                3.75\n'&#10;">
+		<failure type="testCodeFailure" message="Expected values to be strictly equal:&#10;+ actual - expected&#10;&#10;+ ''&#10;- 'acme                 3.00\n' +&#10;-   'a-long-client-name   0.75\n' +&#10;-   'total                3.75\n'">
+[Error [ERR_TEST_FAILURE]: Expected values to be strictly equal:
++ actual - expected
+
++ ''
+- 'acme                 3.00\n' +
+-   'a-long-client-name   0.75\n' +
+-   'total                3.75\n'
+] {
+  code: 'ERR_TEST_FAILURE',
+  failureType: 'testCodeFailure',
+  cause: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + ''
+  - 'acme                 3.00\n' +
+  -   'a-long-client-name   0.75\n' +
+  -   'total                3.75\n'
+  
+      at TestContext.&lt;anonymous> (file:///app/data/workspaces/default/workspace-run-deadbeef-0000-0000-0000-000000000000/hours/acceptance/hours.test.js:391:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: 'acme                 3.00\na-long-client-name   0.75\ntotal                3.75\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+}
+		</failure>
+	</testcase>
+	<!-- tests 20 -->
+	<!-- suites 0 -->
+	<!-- pass 0 -->
+	<!-- fail 20 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 961.098672 -->
+</testsuites>

@@ -78,8 +78,8 @@ def _plan(*criteria_per_sprint: list[str]) -> Any:
 @pytest.mark.parametrize("spec, collected, named", [
     (ALL_THREE, (), "zero tests"),
     ("test('smoke', async () => {});\n", ("smoke",), "criterion"),
-    # A declared test the runner never collected.
-    (ALL_THREE, ("[AC-1] adds", "[AC-2] deletes"), "[AC-3] persists"),
+    # A declared test the runner never collected (between two it ran: one lost only from a file's end is the report's).
+    (ALL_THREE, ("[AC-1] adds", "[AC-3] persists"), "[AC-2] deletes"),
 ])
 def test_a_run_that_proved_nothing_is_named_in_words_that_name_no_product(tmp_path, spec, collected, named) -> None:
     """The messages reach the QA stage and the release record verbatim."""

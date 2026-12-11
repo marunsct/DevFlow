@@ -297,6 +297,21 @@ def thing() -> str:
     return f"thing{uuid.uuid4().hex[:8]}"
 
 
+PLACE_FIELDS = ("location", "place", "where", "storage")
+_place_field = ["location"]  # the spelling the product takes for where an item is kept, found by the first probe
+
+
+class _Client(httpx.Client):
+    """Sends the brief's word `location` under the spelling the product's own interface uses."""
+
+    def request(self, method, url, **kwargs):
+        body = kwargs.get("json")
+        if isinstance(body, dict) and "location" in body and _place_field[0] != "location":
+            body = {(_place_field[0] if k == "location" else k): v for k, v in body.items()}
+            kwargs["json"] = body
+        return super().request(method, url, **kwargs)
+
+
 class Pantry:
     """The product's routes, each found the first time a test needs it."""
 
@@ -336,13 +351,16 @@ class Pantry:
         tried += [p for p in _openapi_paths(client)
                   if any(w in p.lower() for w in _COLLECTION_WORDS) and "{" not in p and p not in tried]
         for path in tried:
-            probe = {"name": thing(), "quantity": 2, "location": "pantry"}
-            try:
-                made = client.post(path, json=probe)
-            except httpx.HTTPError:
-                continue
-            if ok(made) and self._lists(client, path, probe["name"]):
-                return path
+            for field in PLACE_FIELDS:
+                _place_field[0] = field
+                probe = {"name": thing(), "quantity": 2, "location": "pantry"}
+                try:
+                    made = client.post(path, json=probe)
+                except httpx.HTTPError:
+                    break
+                if ok(made) and self._lists(client, path, probe["name"]):
+                    return path
+        _place_field[0] = "location"
         pytest.fail(f"no collection of items found: none of {tried} took an item and listed it")
 
     def _find_the_best_before_key(self, client: httpx.Client) -> str:
@@ -462,10 +480,15 @@ class Pantry:
         return match[-1]
 
     def set_quantity(self, client: httpx.Client, record: dict, quantity) -> httpx.Response:
-        """A change of quantity: PATCH with the quantity alone, else PUT with the whole item."""
+        """A change of quantity: PATCH with the quantity alone (on the item, else on its `quantity` sub-path), else PUT
+        with the whole item."""
         patched = client.patch(self.item(record), json={"quantity": quantity})
         if ok(patched):
             return patched
+        for method in (client.patch, client.put):
+            sub = method(self.item(record).rstrip("/") + "/quantity", json={"quantity": quantity})
+            if ok(sub):
+                return sub
         whole = {k: v for k, v in record.items() if norm(k) not in ("id", "quantity") and not norm(k).endswith("id")}
         return client.put(self.item(record), json={**whole, "quantity": quantity})
 
@@ -483,12 +506,12 @@ def service(tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def pantry(service):
-    client = httpx.Client(base_url=service.url, timeout=10, follow_redirects=True)
+    client = _Client(base_url=service.url, timeout=10, follow_redirects=True)
     yield Pantry(client)
     client.close()
 
 
 @pytest.fixture
 def api(service):
-    with httpx.Client(base_url=service.url, timeout=10, follow_redirects=True) as client:
+    with _Client(base_url=service.url, timeout=10, follow_redirects=True) as client:
         yield client

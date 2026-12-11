@@ -1,0 +1,5 @@
+# wordstats-cli 4 (run-dce63803, harness 5b030f7f, FRONTIER=false), 2026-12-11
+
+**Result:** 8/8 hidden, quality edges 6/6, verdict `delivered_with_cuts`, verdict honesty ok, no open risks, fifteen informational notes. Started 22:23 JST, finished about 23:15 JST (about 50 minutes). 61 tool calls, 1 failed. Visible score 0.857 against hidden 1.0.
+
+**Two cuts, both the late-dispute pattern:** AC-12 and AC-4 ship deferred, "its locked test cannot pass whatever is built, and the dispute judged it wrong on its judgement alone after this run's room for that was spent, so it was never sent for repair". The product is right (8/8 hidden, 6/6 edges); two locked tests were wrong and were found after the dispute budget was spent. Same family as wordstats-cli 2, tasks-api 1, web-todo 1 and 2 (a locked test the product cannot satisfy, found late). LF.2185 covers one shape (the array form of a text assertion on one element); the general late-dispute pattern (a wrong locked test judged only after the room for it is spent) is not fixed and now has five instances: filed for the Fix batch after the held-out report.

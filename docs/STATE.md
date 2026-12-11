@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-11 22:22 JST (written by `loop.sh state`). Harness c7ec3a6c committed; 5b030f7f deployed (not the same).
-**Live, and stopped in the last day:** run-383f8bfb running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed
-**Last scored:** run-3bffa951 shortlinks-api 8/8 (completed, handoff 1.0; scored 12-11 22:22 JST); run-f9b52952 expenses-api 10/10 (completed, 106 active min, handoff 0.875; scored 12-11 21:53 JST); run-1029bd7c hours-cli 0/9 (failed, 38 active min, handoff 0.333; scored 12-11 21:23 JST).
+**As of:** 12-11 23:06 JST (written by `loop.sh state`). Harness 66f50509 committed; 5b030f7f deployed (not the same).
+**Live, and stopped in the last day:** run-dce63803 running at advice_review_ui_ux; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**Last scored:** run-383f8bfb hours-cli 9/9 (completed, handoff 1.0; scored 12-11 23:06 JST); run-3bffa951 shortlinks-api 8/8 (completed, mixed, 51 active min, handoff 1.0; scored 12-11 22:22 JST); run-f9b52952 expenses-api 10/10 (completed, 106 active min, handoff 0.875; scored 12-11 21:53 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | c7ec3a6c committed; 5b030f7f deployed (not the same); the fix log's latest row LF.2186. |
-| Runs | 3 live: run-383f8bfb running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | 66f50509 committed; 5b030f7f deployed (not the same); the fix log's latest row LF.2186. |
+| Runs | 3 live: run-dce63803 running at advice_review_ui_ux; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 8839c0d3 (clean tree, 2026-12-11 21:47 JST); `suite-production` green on 8839c0d3 (clean tree, 2026-12-11 21:50 JST). |
@@ -25,7 +25,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
-- Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted (COUNT COMPLETE 12-11 03:51 JST): notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Held-out so far (strict gate unreachable): delivered 11 of 15 runs: reading-list 1 and 2, hours-cli 1 and 2, expenses-api 2, pantry-api 2 and 3, web-todo 3, notes-api-hono 1 and 2; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186). textkit-lib 3 clean (8/8); run 2 not counted.
+- Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted (COUNT COMPLETE 12-11 03:51 JST): notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Held-out so far (strict gate unreachable): delivered 12 of 16 runs: reading-list 1 and 2, hours-cli 1, 2 and 4, expenses-api 2, pantry-api 2 and 3, web-todo 3, notes-api-hono 1 and 2; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186; hours-cli 4 delivered 9/9 on it). textkit-lib 3 clean (8/8); run 2 not counted.
 - DEPLOYED 5b030f7f 12-11 21:56 JST (LF.2186: Node force-exit cut the acceptance report; verify_packs 38 of 38; shortlinks-api mixed). Before: c8f2e283 12-11 18:12 JST (LF.2185: a list of texts asserted on one element is the test's fault).
 - DEPLOYED 1eaaa83b 12-11 10:15 JST (LF.2181-2184: probe false alarms and the pantry rig; web-todo paused and resumed, mixed versions). Before: 6da83cd 12-11 ~03:55 JST (B1-B10, LF.2150-2180; both suites green; verify_packs 38 of 38 alone; the first two overlapped runs failed some npm packs, a concurrency artefact). Held-out batch started 04:32 JST (go/no-go for 12-15, `docs/owner-decisions.md` 12-10 22:30). Fable deep review: `reports/reviews/2026-12-10-fable-deep-review.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).

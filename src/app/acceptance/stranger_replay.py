@@ -111,10 +111,29 @@ _AN_ABSOLUTE_SETTING = re.compile(r"\b([A-Z][A-Z0-9_]*)=(['\"]?)(/[^\s'\"`$;&|<>
 _A_PARAMETER = re.compile(r"\{[^}/]*\}|:[A-Za-z_]\w*|<[^>/]*>")
 
 
+def _without_its_comment(line: str) -> str:
+    """The line without a trailing shell comment (`node server.js   # serves on http://localhost:3000`).
+
+    A comment starts at a `#` that follows whitespace and sits outside any quotes. Left on, the comment's words are
+    read as part of the command: a URL in it made a valid start line "not a command" and the README "named no line
+    that starts the product".
+    """
+    quote = ""
+    for at, char in enumerate(line):
+        if quote:
+            if char == quote:
+                quote = ""
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and at > 0 and line[at - 1].isspace():
+            return line[:at].rstrip()
+    return line
+
+
 def _the_lines(block: str) -> list[str]:
     lines = []
     for raw in block.splitlines():
-        line = _A_PROMPT.sub("", raw).strip()
+        line = _without_its_comment(_A_PROMPT.sub("", raw).strip())
         if line and not line.startswith("#") and not line.startswith("//"):
             lines.append(line)
     return lines

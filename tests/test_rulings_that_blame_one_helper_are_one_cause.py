@@ -46,7 +46,9 @@ def test_the_cap_counts_causes_so_a_shared_fixture_takes_one_place(tmp_path):
 
     from app.graph.acceptance_nodes import reclassification_room, within_the_cap_by_cause
 
-    state = {"repository": SimpleNamespace(root_path=str(tmp_path)), "suite_reclassified_tests": []}
+    # Each sent for repair once already: a test never sent is not held to the cap (LF.2187).
+    state = {"repository": SimpleNamespace(root_path=str(tmp_path)), "suite_reclassified_tests": [],
+             "suite_repaired_tests": ["a1", "a2", "a3", "a4", "b", "c"]}
     groups = [["a1", "a2", "a3", "a4"], ["b"], ["c"]]
     kept, past, causes = within_the_cap_by_cause(state, groups)
     # The floor is two causes: the shared fixture's four rulings and one more; the third cause waits.

@@ -203,7 +203,8 @@ def test_the_suite_s_writer_and_reviewer_are_told_to_check_a_summary_at_their_ow
 
 
 # The dispute (LF.1998): a ruling the harness's own check proves is no judgement, takes no place under the cap, and goes
-# to the repair; a ruling on judgement alone past the cap is deferred saying it was never repaired.
+# to the repair; a ruling on judgement alone past the cap, on a test already repaired once (LF.2187), is deferred saying
+# why.
 #: As the dispute is shown them: a pytest test by its own name.
 FAILING = [("test_ac1_total_after_create", "AC-1: totals are right", "assert 199.5 == 50.0"),
            ("test_ac2_judged", "AC-2: a judged criterion", "assert 1 == 2")]
@@ -230,7 +231,7 @@ def _dispute(monkeypatch, tmp_path):
         "app.graph.acceptance_nodes.tests_that_fail_alone": lambda root, named: (list(named), []),
         "app.graph.acceptance_nodes.tests_whose_service_stayed_up": lambda root, named: (list(named), []),
         "app.graph.acceptance_nodes.reopen_the_suite_for": reopen,
-    }, current_sprint_index=0, suite_reclassified_causes=3)
+    }, current_sprint_index=0, suite_reclassified_causes=3, suite_repaired_tests=["test_ac2_judged"])
     seen.outcome = json.loads((root / OUTCOMES_FILE).read_text().splitlines()[-1])
     return seen
 
@@ -243,10 +244,10 @@ def test_with_the_cap_spent_a_summary_test_the_check_proves_goes_to_the_repair(m
     assert seen.outcome["past_the_cap"] == ["test_ac2_judged"]
 
 
-def test_a_judged_test_past_the_cap_is_deferred_saying_it_was_never_repaired(monkeypatch, tmp_path):
+def test_a_judged_test_past_the_cap_is_deferred_saying_it_had_its_repair(monkeypatch, tmp_path):
     _dispute(monkeypatch, tmp_path)
 
     reason = suite.deferred(tmp_path)["AC-2"]
     assert reason.startswith(suite.DEFERRED_BY_THE_HARNESS[1])
-    assert "never sent for repair" in reason and "may not be repaired again" not in reason
+    assert "again after its repair" in reason and "may not be repaired again" not in reason
     assert "AC-1" not in suite.deferred(tmp_path)

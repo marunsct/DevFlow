@@ -3127,16 +3127,33 @@ def within_the_cap_by_cause(state: Any, groups: list[list[str]]) -> tuple[list[s
 
     As `within_the_cap`, but each group of `by_shared_cause` takes one place: a helper that broke six tests is one
     repair, not six.
+
+    Room is per distinct test, as `may_repair` is (LF.2187): a group none of whose tests was ever sent for repair in
+    this run is kept though the room is spent, still taking its place, so the cap holds back only a ruling on a test
+    already repaired once. Measured on five runs: two causes spent the room, a wrong test found at a later dispute
+    shipped as a cut on a right product each time (and once, unjudged, cost about three hours of fixes). Past the cap
+    such a test was deferred and left out of the proof anyway, so the cap kept nothing checked; its repair keeps every
+    check its test makes (`suite.repairs_that_dropped_checks`), is reviewed and locked again, and the release names it.
     """
     room = reclassification_room(state)
+    sent = set(state.get("suite_repaired_tests") or [])
     kept, past, causes = [], [], 0
     for group in groups:
-        if causes < room:
+        if causes < room or _never_sent_for_repair(state, group, sent):
             kept.extend(group)
             causes += 1
         else:
             past.extend(group)
     return kept, past, causes
+
+
+def _never_sent_for_repair(state: Any, group: list[str], sent: set[str]) -> bool:
+    """Whether no test a group's rulings name has been sent for repair in this run. Never raises; on doubt, False."""
+    try:
+        named = {name for ruling in group for name in _which_tests(state, ruling)}
+        return bool(named) and not (named & sent)
+    except Exception:  # noqa: BLE001 - held to the cap, as before
+        return False
 
 
 def by_shared_cause(rulings: list[str], suite_text: str) -> list[list[str]]:
@@ -3455,9 +3472,10 @@ def beyond_repair(state: Any, broken: list[str]) -> list[str]:
 
 #: Why a test beyond repair is deferred, unless its caller knows better.
 NOT_REPAIRED_AGAIN = "it may not be repaired again in this run"
-#: Why a test the dispute judged wrong past its cap is deferred: never sent for repair, the cap on judgement is spent.
-PAST_THE_JUDGEMENT_CAP = ("the dispute judged it wrong on its judgement alone after this run's room for that was "
-                          "spent, so it was never sent for repair")
+#: Why a test the dispute judged wrong past its cap is deferred: it had its repair, and the cap on judgement is spent
+#: (a test never sent for repair is not held to the cap, LF.2187).
+PAST_THE_JUDGEMENT_CAP = ("the dispute judged it wrong on its judgement alone again after its repair, and this run's "
+                          "room for more such rulings was spent, so it was not sent for repair again")
 
 
 def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[str], *,

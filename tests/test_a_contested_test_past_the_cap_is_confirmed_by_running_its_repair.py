@@ -180,7 +180,9 @@ def _dispute(tmp_path, monkeypatch, repairs, *, causes_so_far, run=None, switch=
             "app.graph.contested_tests._the_product": lambda root: (tmp_path, set()),
         })
     _, asked = a_dispute(tmp_path, failing, lines, suite_text=LOCKED, reopened={"stage": "acceptance_author"},
-                         state={"suite_reclassified_causes": causes_so_far}, patches=patches)
+                         # Each repaired once already: a test never sent for repair is not held to the cap (LF.2187).
+                         state={"suite_reclassified_causes": causes_so_far,
+                                "suite_repaired_tests": [name for name, _, _ in failing]}, patches=patches)
     return lines, asked, deferred
 
 

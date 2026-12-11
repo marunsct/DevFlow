@@ -576,9 +576,9 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             "Disputed test(s) %s saw their service stop by itself; they stay locked",
             ", ".join(service_stopped),
         )
-    # And the cap: this run may reclassify this many locked tests, period.
-    # Past it the tests stay as they are and the run carries them to its
-    # release rather than rewriting what it is checked against.
+    # And the cap: this run may reclassify this many causes on judgement alone; a test never sent for repair is not
+    # held to it (LF.2187). Past it the tests stay as they are and the run carries them to its release rather than
+    # rewriting what it is checked against again.
     # One cause, one place under the cap: rulings that blame one helper of the suite are grouped.
     from app.graph import contested_tests
 

@@ -37,7 +37,8 @@ FAILING = [
 
 
 def _dispute(monkeypatch, tmp_path, *, reopens: bool):
-    """The dispute on `FAILING` with the cap spent: the lead rules only `JUDGED` wrong, on its judgement."""
+    """The dispute on `FAILING` with the cap spent: the lead rules only `JUDGED` wrong, on its judgement, again after its
+    repair (a test never sent for repair is not held to the cap, LF.2187)."""
     from workflow_node_stubs import run_node
 
     contract.write(tmp_path, pack_named("fullstack-node"), "entries", "Entries")
@@ -59,7 +60,7 @@ def _dispute(monkeypatch, tmp_path, *, reopens: bool):
         "app.graph.acceptance_nodes.defer_what_is_beyond_repair":
             lambda state, beyond, why, **_: seen.deferred.append((list(beyond), list(why))),
         "app.graph.acceptance_nodes.reopen_the_suite_for": reopen,
-    }, current_sprint_index=0, suite_reclassified_causes=3)
+    }, current_sprint_index=0, suite_reclassified_causes=3, suite_repaired_tests=[JUDGED])
     seen.outcome = json.loads((tmp_path / OUTCOMES_FILE).read_text().splitlines()[-1])
     return seen
 

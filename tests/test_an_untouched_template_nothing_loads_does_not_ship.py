@@ -55,7 +55,8 @@ def test_the_release_does_it_on_the_way_out(workspace, monkeypatch) -> None:
     monkeypatch.setattr(delivery, "_unit_tests_failing", lambda root: [])
     monkeypatch.setattr("app.stacks.scaffold.sandbox_runner", lambda root: lambda argv, category, where: {"returncode": "0"})
 
-    released = delivery.release({"repository": SimpleNamespace(root_path=str(workspace))}, {"configurable": {}}, None)
+    released = delivery.release({"repository": SimpleNamespace(root_path=str(workspace)), "stranger_replay_held_the_release": True},
+                                {"configurable": {}}, None)
 
     assert released["stage"] == "complete"
     assert not (workspace / "app" / "src" / "main.js").exists()

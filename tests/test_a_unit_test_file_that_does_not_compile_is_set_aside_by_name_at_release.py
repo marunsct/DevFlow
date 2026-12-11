@@ -72,7 +72,7 @@ def _a_rust_service(tmp_path, monkeypatch, compiler_says, *, still_broken=False)
 def _release(tmp_path):
     return delivery.release({"repository": SimpleNamespace(root_path=str(tmp_path)),
                              "product_intake": SimpleNamespace(product_name="Notes"),
-                             "unit_failures_accepted_at_an_escalation": [ci.UNIT_TESTS_DID_NOT_RUN]},
+                             "unit_failures_accepted_at_an_escalation": [ci.UNIT_TESTS_DID_NOT_RUN], "stranger_replay_held_the_release": True},
                             {"configurable": {"thread_id": "t"}}, None)
 
 

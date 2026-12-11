@@ -298,7 +298,8 @@ class TestTheRelease:
         from app.graph import delivery
 
         monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
-        return delivery.release(_state(root, sprint_plan=_plan(), current_sprint_index=2), CONFIG, None)
+        return delivery.release(_state(root, sprint_plan=_plan(), current_sprint_index=2,
+                                       stranger_replay_held_the_release=True), CONFIG, None)
 
     def test_the_release_has_qa_write_the_tests_of_a_criterion_no_locked_test_names(self, two_sprints_locked, monkeypatch):
         update = self._release(two_sprints_locked.root, monkeypatch)

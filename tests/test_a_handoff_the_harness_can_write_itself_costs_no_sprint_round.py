@@ -47,7 +47,7 @@ def _release(root, attempts, monkeypatch):
     monkeypatch.setattr(delivery, "_unit_tests_failing", lambda root: [])
     with mock.patch.dict(os.environ, ON):
         return delivery.release(
-            {"repository": SimpleNamespace(root_path=str(root)), "release_attempts": attempts},
+            {"repository": SimpleNamespace(root_path=str(root)), "release_attempts": attempts, "stranger_replay_held_the_release": True},
             {"configurable": {}},
             SimpleNamespace(judgement_model=None, checkpointer=None, repo_root=str(root), allow_subdirectories=True),
         )

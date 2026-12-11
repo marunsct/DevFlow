@@ -183,7 +183,8 @@ def test_a_contract_line_the_release_cannot_check_is_one_of_its_gaps(tmp_path, m
     ic.record_at_lock(tmp_path, ["AC-2 GET /api/notes/{id} -> 200"])
     monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
 
-    released = delivery.release({"repository": SimpleNamespace(root_path=str(tmp_path))}, {"configurable": {}}, None)
+    released = delivery.release({"repository": SimpleNamespace(root_path=str(tmp_path)), "stranger_replay_held_the_release": True},
+                                {"configurable": {}}, None)
 
     assert ("1 line(s) of the interface contract were not checked at release: AC-2 GET /api/notes/{id} -> 200 "
             "(a route with a parameter in it)") in released["completion_gaps"]

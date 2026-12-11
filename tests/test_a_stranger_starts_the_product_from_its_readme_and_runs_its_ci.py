@@ -235,7 +235,9 @@ def test_the_release_names_a_failing_stranger_start_as_a_gap_that_blocks(tmp_pat
     monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
 
     update = delivery.release({"repository": SimpleNamespace(root_path=str(tmp_path)),
-                               "product_intake": SimpleNamespace(product_name="Notes")},
+                               "product_intake": SimpleNamespace(product_name="Notes"),
+                               # Its one repair pass spent (LF.2194): what still fails is a gap.
+                               "stranger_replay_held_the_release": True},
                               {"configurable": {"thread_id": "t"}}, None)
     gaps = [str(gap) for gap in update.get("completion_gaps") or []]
 

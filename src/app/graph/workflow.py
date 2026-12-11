@@ -712,6 +712,8 @@ class WorkflowGraphState(TypedDict, total=False):
     release_attempts: int
     # The release was held once for review findings of a gating severity still open (`open_findings_at_release`).
     gating_findings_held_the_release: bool
+    # The release was held once for a stranger replay that failed (`replay_at_release`, LF.2194).
+    stranger_replay_held_the_release: bool
     # The last rung: a stuck sprint's decision. See `app.graph.escalation`.
     escalation: dict[str, Any] | None
     escalation_count: int

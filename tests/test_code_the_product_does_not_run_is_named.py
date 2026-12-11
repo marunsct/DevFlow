@@ -89,7 +89,7 @@ def test_the_release_names_it_as_a_gap(tmp_path, monkeypatch) -> None:
     # The project's unit tests and build in the sandbox: nothing runs, so nothing is held back for them.
     monkeypatch.setattr(SandboxExecutor, "_run", classmethod(lambda cls, *args, **kwargs: {"error": "not run here"}))
 
-    update = delivery.release({"repository": SimpleNamespace(root_path=str(root))}, {"configurable": {}},
+    update = delivery.release({"repository": SimpleNamespace(root_path=str(root)), "stranger_replay_held_the_release": True}, {"configurable": {}},
                               SimpleNamespace(judgement_model=None, checkpointer=None, repo_root=str(root),
                                               allow_subdirectories=True))
 

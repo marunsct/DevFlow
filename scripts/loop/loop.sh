@@ -44,6 +44,9 @@
 #                                            a brownfield bench's bench.json "base" seeds the workspace (SEED=<dir> for start)
 #   scripts/loop/loop.sh score [run] [name]  score a run's product against the benchmark's hidden tests
 #                                            (scripts/bench/score.py); the result lands in data/bench/<run>.json
+#   scripts/loop/loop.sh scorecard [--write] the weekly scorecard from data/bench and the KPI ledger: per week, per family,
+#                                            per harness version and each blocking check's precision; --write keeps it
+#                                            in reports/scorecard/<date>.md (scorecard.py, on the host, no model)
 #   scripts/loop/loop.sh checks [labels] [--write]  how often each cross-file check fires over the stored
 #                                            workspaces, and its precision against labels (check_precision.py)
 #   scripts/loop/loop.sh defects [run-id]    each round's defect queue: the check that raised each
@@ -263,7 +266,11 @@ score)
   fi
   # The model the run ran on, from its record (non-secret settings only), so a score names its model.
   model_last=$("${DB[@]}" "select coalesce(model_last,'') from runs where run_id='$run'" 2>/dev/null | head -1)
-  docker compose exec -T worker python /tmp/bench-src/score.py "$ws/$project" "/tmp/bench-src/$name" "/tmp/bench-$run.json" "$status" "$gaps" "$own" "$model_last"
+  # When the run started and the harness commit it started on (its transcript's provenance), so the weekly
+  # scorecard needs no file dates: a rescore moves a record's file time, never these.
+  started_at=$("${DB[@]}" "select created_at from runs where run_id='$run'" 2>/dev/null | head -1)
+  docker compose exec -T worker python /tmp/bench-src/score.py "$ws/$project" "/tmp/bench-src/$name" "/tmp/bench-$run.json" "$status" "$gaps" "$own" "$model_last" \
+    "$started_at" "/app/data/transcripts/$run.jsonl"
   mkdir -p data/bench
   docker cp "$WORKER_C:/tmp/bench-$run.json" "data/bench/$run.json" >/dev/null && echo "result: data/bench/$run.json"
   # What each of this run's gap kinds has meant before (HR2.G.3).
@@ -482,6 +489,7 @@ suite-checks) shift; docker exec -i "$WORKER_C" python3 - /app/data/workspaces/d
 state) shift; "$PY" "$HERE/state_blocks.py" ;;
 measuring) shift; "$PY" "$HERE/switch_register.py" ;;
 gap-precision) shift; "$PY" "$HERE/gap_precision.py" data/bench ;;
+scorecard) shift; "$PY" "$HERE/scorecard.py" "$@" ;;
 blind-spots) shift; "$PY" "$HERE/blind_spots.py" "$@" ;;
 disputes) shift; docker exec -i "$WORKER_C" python3 - /app/data/workspaces/default < "$HERE/disputes.py" | "$PY" "$HERE/disputes.py" --join "$ROOT/data/kpi/ledger.csv" ;;
 stack-misses) shift; docker cp "$HERE/stack_misses.py" "$WORKER_C:/tmp/stack_misses.py" >/dev/null && docker exec -w /app "$WORKER_C" python3 /tmp/stack_misses.py ;;

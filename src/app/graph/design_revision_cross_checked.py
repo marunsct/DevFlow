@@ -250,6 +250,9 @@ _AN_ACT_RIGHT_AFTER = re.compile(
     r"done|seen|thrown)(?=\s*(?:$|[.,;]|\bor\b|\band\b))")
 #: After "no X": a bound on X, not X - "No request body size limit" says nothing against a request body (LF.1680).
 _A_BOUND_ON_IT = re.compile(r"(?i)^\s+(?:size|length|limits?|maximum|cap|quota)\b")
+#: After "no X": whether X is in effect at one moment - "no client filter active", "no X in effect" - which a product
+#: that has no X could not say (LF.2196).
+_IN_EFFECT_OR_NOT = re.compile(r"(?i)^\s+(?:is\s+|are\s+)?(?:active|in\s+effect|in\s+force)\b")
 #: After the subject: a condition the denial holds under - "do not persist across test suites unless explicitly tested".
 _UNLESS = re.compile(r"(?i)\b(?:unless|except\s+(?:when|if|for))\b")
 #: What a log or its output leaves out is an act on what the product writes, not a part it lacks: "Logs exclude DATA_DIR
@@ -278,10 +281,14 @@ if when whenever unless where while once after before until upon during on for w
 responds respond answers answer gives sends send then else otherwise ensure ensures assert asserts verify verifies
 expect expects check checks test tests even only except condition conditions
 """.split())
+#: After "rejected"/"declined": how or why an input is refused - "equal times are rejected as not-after-start", "Empty
+#: titles are rejected with 400" - a check the product makes on what it is given, not a design left out (LF.2196).
+_HOW_AN_INPUT_IS_REFUSED = r"(?!\s+(?:as|with|by|at|on|when|if|unless|because)\b)"
 #: Words opening a clause that lists what the product leaves out.
 _LEFT_OUT = re.compile(
     r"(?i)^\W*(?:[\w-]+\s+){0,3}?(?:deferred|defers?|out\s+of\s+scope|not\s+in\s+scope|excluded|excludes?|"
-    r"explicitly\s+excluded|non-goals?|not\s+included|left\s+out|declined|rejected)\b")
+    r"explicitly\s+excluded|non-goals?|not\s+included|left\s+out|(?:declined|rejected)" + _HOW_AN_INPUT_IS_REFUSED
+    + r")\b")
 #: Words anywhere in a clause that keep it from stating its subject as part of the product: a denial, a deferral, an
 #: option, a hypothesis.
 _NOT_A_STATEMENT_OF_IT = re.compile(
@@ -377,7 +384,21 @@ def _a_denial_of_the_product(clause: str, start: int, end: int) -> bool:
         return False
     if _a_quoted_message(clause, start):  # a message the product shows: "Active: 'No active tasks'" (LF.1680)
         return False
+    # Inside text quoted as code: a message or a command the product shows, "`tool: cannot read file '<path>'`"
+    # (LF.2196).
+    if clause[:start].count("`") % 2:
+        return False
+    if _A_VALUE_MEANS.search(clause[:start]):  # what a value stands for: "null means no client filter" (LF.2196)
+        return False
     return not any(word.lower() in _A_CASE for word in before)
+
+
+#: Before a denying word: what an empty or absent value stands for - "`client` null means no client filter", "an
+#: empty list denotes no limit" - a definition of the value, not a part the product lacks (LF.2196). "A stateless
+#: design means no session store" names no value and stays a denial.
+_A_VALUE_MEANS = re.compile(
+    r"(?i)\b(?:null|nil|none|undefined|unset|empty|blank|absent|missing|omitted|omitting|false)\b[^.;]{0,60}?"
+    r"(?:\b(?:means?|meaning|denotes?|signif(?:y|ies)|stands\s+for)|=|→|->)\s*$")
 
 
 _CLOSING_QUOTE = {"'": "'", '"': '"', "‘": "’", "“": "”"}
@@ -472,7 +493,8 @@ def _denial_end(clause: str, subject: str) -> int:
         rest = clause[found.end():]
         if (_a_denial_of_the_product(clause, found.start(), found.end()) and not _AN_ACT_ON_IT.match(rest)
                 and not _AN_ACT_RIGHT_AFTER.match(rest) and not _A_BOUND_ON_IT.match(rest)
-                and not _UNLESS.search(rest) and not _a_contrast(clause, found.start())
+                and not _IN_EFFECT_OR_NOT.match(rest) and not _UNLESS.search(rest)
+                and not _a_contrast(clause, found.start())
                 and not _a_condition_without(clause, found.start(), rest)
                 and not _a_thing_without(clause, found.start(), rest)):
             return found.end()

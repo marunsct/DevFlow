@@ -6,9 +6,11 @@ things: "preventing external network access" against "no external network access
 quoted message ("Active: 'No active tasks'"), "Without --json, counts are formatted ..." (a condition), "No database
 access performed" (the outcome of a case), "Logs exclude DATA_DIR paths" (an act on what is logged), "No request body
 size limit" (a bound, not the body), "GET /: ... No request body" (one route), a list item under "## Deferred scope", a
-type's own denial ("NoteResponse: No extra fields"). The stored pairs, cut to the clauses that matter, are the corpus
-`tests/captured/contradiction_check_stored_findings.json`; a statement the stored point had cut before its subject is
-left out. The contradictions that matter are still caught.
+type's own denial ("NoteResponse: No extra fields"). LF.2196 added a command-line tool's eight: what an empty value
+means ("`client` null means no client filter"), an error message quoted as code ("`cannot read file '<path>'`") and
+an input refused ("equal times are rejected as not-after-start"). The stored pairs, cut to the clauses that matter, are
+the corpus `tests/captured/contradiction_check_stored_findings.json`; a statement the stored point had cut before its
+subject is left out. The contradictions that matter are still caught.
 """
 from __future__ import annotations
 
@@ -60,6 +62,13 @@ REAL = [
     ("graceful shutdown",
      ("reliability_and_observability", '{"concern": "shutdown", "notes": "No graceful shutdown: exits at once"}'),
      ("deployment", "Graceful shutdown on SIGTERM drains requests in flight.")),
+    # What a design means, not what an empty value means, still denies; a design turned down is still left out.
+    ("session store",
+     ("product_scope", "A stateless design means no session store."),
+     ("deployment", "Session store: Redis holds each signed-in user's session.")),
+    ("oauth login",
+     ("decisions", "OAuth login was rejected in favour of API keys."),
+     ("api_and_event_contracts", "OAuth login: users sign in through the identity provider's consent page.")),
 ]
 
 

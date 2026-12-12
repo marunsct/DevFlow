@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-12 12:46 JST (written by `loop.sh state`). Harness 94c0b719 committed; 7222ab0e deployed (not the same).
-**Live, and stopped in the last day:** run-8fea9969 running at consult_backend; run-9122756c running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed
-**Last scored:** run-b38285fa wordstats-cli 8/8 (completed, mixed, 40 active min, handoff 1.0; scored 12-12 12:37 JST); run-72b8aff4 fullstack-reading-list 10/10 (completed, mixed, 127 active min, handoff 1.0; scored 12-12 12:09 JST); run-82bb5633 textkit-lib 8/8 (completed, 32 active min, handoff 1.0; scored 12-12 11:51 JST).
+**As of:** 12-12 15:22 JST (written by `loop.sh state`). Harness 004557db committed; 7222ab0e deployed (not the same).
+**Live, and stopped in the last day:** run-9122756c running at milestone_review; run-cf74a8df running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**Last scored:** run-8fea9969 notes-api-js 9/9 (completed, 135 active min, handoff 1.0; scored 12-12 15:06 JST); run-b38285fa wordstats-cli 8/8 (completed, mixed, 40 active min, handoff 1.0; scored 12-12 12:37 JST); run-72b8aff4 fullstack-reading-list 10/10 (completed, mixed, 127 active min, handoff 1.0; scored 12-12 12:09 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 94c0b719 committed; 7222ab0e deployed (not the same); the fix log's latest row LF.2199. |
-| Runs | 4 live: run-8fea9969 running at consult_backend; run-9122756c running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | 004557db committed; 7222ab0e deployed (not the same); the fix log's latest row LF.2199. |
+| Runs | 4 live: run-9122756c running at milestone_review; run-cf74a8df running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 94c0b719 (clean tree, 2026-12-12 12:44 JST); `suite-production` green on 94c0b719 (clean tree, 2026-12-12 12:46 JST). |

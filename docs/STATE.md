@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-12 15:57 JST (written by `loop.sh state`). Harness 454c1ad9 committed; 7222ab0e deployed (not the same).
-**Live, and stopped in the last day:** run-2be41a4c running at consult_security_reliability; run-cf74a8df running at technical_lead; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**As of:** 12-12 16:06 JST (written by `loop.sh state`). Harness c48e27e0 committed; c48e27e0 deployed.
+**Live, and stopped in the last day:** run-cf74a8df running at defect_remediation; run-2be41a4c running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed
 **Last scored:** run-9122756c tasks-api 10/10 (completed, mixed, 189 active min, handoff 1.0; scored 12-12 15:37 JST); run-8fea9969 notes-api-js 9/9 (completed, 135 active min, handoff 1.0; scored 12-12 15:06 JST); run-b38285fa wordstats-cli 8/8 (completed, mixed, 40 active min, handoff 1.0; scored 12-12 12:37 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 454c1ad9 committed; 7222ab0e deployed (not the same); the fix log's latest row LF.2199. |
-| Runs | 4 live: run-2be41a4c running at consult_security_reliability; run-cf74a8df running at technical_lead; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | c48e27e0 committed; c48e27e0 deployed; the fix log's latest row LF.2199. |
+| Runs | 4 live: run-cf74a8df running at defect_remediation; run-2be41a4c running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 94c0b719 (clean tree, 2026-12-12 12:44 JST); `suite-production` green on 94c0b719 (clean tree, 2026-12-12 12:46 JST). |
@@ -26,7 +26,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
 - Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted: notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). Held-out so far (strict gate unreachable): delivered 17 of 23 runs: reading-list 1 and 2, hours-cli 1, 2, 4 and 5, reading-list 3 (with known defects), expenses-api 2 and 4, pantry-api 2, 3 and 4, web-todo 3, notes-api-hono 1, 2 and 3; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late), web-todo 4 (false alarm, LF.2189), web-todo 5 (10/10 but README `npm start` with no start script; LF.2194), web-todo 6 (10/10; replay false alarm on a fixed-port server, LF.2197 in progress). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186; hours-cli 4 delivered).
-- BUILT, NOT DEPLOYED: LF.2199 (94c0b719, both suites green): a bare FILE/PATH in a contract command line is run with the sample file (wordstats-cli 5 shipped not deliverable on ten false 'exited 2' gaps). Deploy at the next run boundary.
+- DEPLOYED c48e27e0 12-12 16:03 JST (LF.2199: a bare FILE/PATH in a contract command line is run with the sample file; wordstats-cli 5 shipped not deliverable on ten false 'exited 2' gaps). Runs live at the deploy (hours-cli 6, pantry-api 6) are mixed; verify the fix at their first release.
 - DEPLOYED 7222ab0e 12-12 12:18 JST (LF.2198, switch CONTRACT_EXAMPLE_JUDGED on: a contract example no locked test asserts and the brief contradicts is judged once against the brief and becomes a note).
 - LF.2185-2197 deployed 12-11/12-12 (fix-log). LF.2193-2195: pantry-api and expenses-api rigs find the product's own item addressing and day key (live from the repo); a failed release replay holds the release once for one repair round.
 - DEPLOYED 1eaaa83b 12-11 10:15 JST (LF.2181-2184: probe false alarms and the pantry rig; web-todo paused and resumed, mixed versions). Fable deep review: `reports/reviews/2026-12-10-fable-deep-review.md`.

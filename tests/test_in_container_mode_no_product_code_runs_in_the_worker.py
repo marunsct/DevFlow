@@ -106,7 +106,7 @@ def test_the_routes_a_product_serves_are_listed_in_its_own_container(tmp_path, m
 
 
 def test_the_stranger_replay_starts_the_readme_s_own_line_in_its_own_container(tmp_path, monkeypatch, processes):
-    from app.acceptance import stranger_replay
+    from app.acceptance import start_probe, stranger_replay
 
     root = _a_service(tmp_path)
     (root / "notes" / "README.md").write_text("# Notes\n\nStart it:\n\n```sh\nnpm run serve\n```\n")
@@ -116,7 +116,8 @@ def test_the_stranger_replay_starts_the_readme_s_own_line_in_its_own_container(t
 
     assert spy.outside_a_container() == []
     assert len(spy.containers()) == 1
-    assert spy.containers()[0][-1] == "npm run serve"
+    # The README's line, and the address the service prints asked too (LF.2197).
+    assert spy.containers()[0][-2:] == ["npm run serve", start_probe.PRINTED]
     assert len(gaps) == 1 and "`npm run serve`" in gaps[0] and "DATA_DIR is not set" in gaps[0]
     assert not (tmp_path / ".harness" / "start_probe.cjs").exists()
 

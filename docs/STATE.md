@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-12 10:09 JST (written by `loop.sh state`). Harness 68bd6d3e committed; cd222787 deployed (not the same).
-**Live, and stopped in the last day:** run-44805fb7 running at stack_selector; run-72b8aff4 running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**As of:** 12-12 10:27 JST (written by `loop.sh state`). Harness 5948f1d2 committed; 5948f1d2 deployed.
+**Live, and stopped in the last day:** run-44805fb7 running at architecture_review; run-72b8aff4 running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed
 **Last scored:** run-59191da1 web-todo 10/10 (completed, mixed, 94 active min, handoff 1.0; scored 12-12 10:06 JST); run-328cc681 notes-api-hono 9/9 (completed, 48 active min, handoff 1.0; scored 12-12 09:59 JST); run-712aedea hours-cli 9/9 (completed, mixed, 65 active min, handoff 1.0; scored 12-12 09:06 JST).
 <!-- /state:generated -->
 
@@ -16,18 +16,18 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 68bd6d3e committed; cd222787 deployed (not the same); the fix log's latest row LF.2196. |
-| Runs | 4 live: run-44805fb7 running at stack_selector; run-72b8aff4 running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | 5948f1d2 committed; 5948f1d2 deployed; the fix log's latest row LF.2197. |
+| Runs | 4 live: run-44805fb7 running at architecture_review; run-72b8aff4 running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on e0b66ef5 (clean tree, 2026-12-12 09:39 JST); `suite-production` green on e0b66ef5 (clean tree, 2026-12-12 09:42 JST). |
+| Suites | `suite` green on 5948f1d2 (clean tree, 2026-12-12 10:14 JST); `suite-production` green on 5948f1d2 (clean tree, 2026-12-12 10:16 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
 - Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted (COUNT COMPLETE 12-11 03:51 JST): notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). textkit-lib 2 is not counted (it shipped another product's files, LF.2150/2151). Held-out so far (strict gate unreachable): delivered 16 of 22 runs: reading-list 1 and 2, hours-cli 1, 2, 4 and 5, expenses-api 2 and 4, pantry-api 2, 3 and 4, web-todo 3, notes-api-hono 1, 2 and 3; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late), web-todo 4 (false alarm, LF.2189), web-todo 5 (10/10 but README `npm start` with no start script; LF.2194), web-todo 6 (10/10; replay false alarm on a fixed-port server, LF.2197 in progress). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186; hours-cli 4 delivered).
-- DEPLOYED cd222787 12-12 09:58 JST (LF.2196: a value's meaning, a message quoted as code and a refused input deny nothing of the product, so no false design 'opposite things' points; web-todo 6 mixed). Before: 895eef62 08:20 (LF.2193-2194), d1c8ec59 06:54 (LF.2190-2192).
-- LF.2193-2194 (895eef62): pantry-api rigs address an item by name and place when it has no id; a failed release replay holds the release once for one repair round (fired on web-todo 6). LF.2195: expenses-api rigs find the product's own day key (live from the repo).
+- DEPLOYED 5948f1d2 12-12 10:27 JST (LF.2197: the stranger replay also asks the address a service itself printed, so a server on a fixed port that ignores PORT is no false alarm; reading-list 3 and shortlinks-api in early design, mixed). Before: cd222787 09:58 (LF.2196), 895eef62 08:20 (LF.2193-2194).
+- LF.2193 pantry-api rigs address an item by name and place when it has no id; LF.2194 a failed release replay holds the release once for one repair round (fired on web-todo 6); LF.2195 expenses-api rigs find the product's own day key (rigs live from the repo).
 - DEPLOYED 1eaaa83b 12-11 10:15 JST (LF.2181-2184: probe false alarms and the pantry rig; web-todo paused and resumed, mixed versions). Before: 6da83cd 12-11 ~03:55 JST (B1-B10, LF.2150-2180). Fable deep review: `reports/reviews/2026-12-10-fable-deep-review.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; audit cron every 15 minutes.

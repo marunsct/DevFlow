@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-12 10:27 JST (written by `loop.sh state`). Harness 5948f1d2 committed; 5948f1d2 deployed.
-**Live, and stopped in the last day:** run-44805fb7 running at architecture_review; run-72b8aff4 running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed
-**Last scored:** run-59191da1 web-todo 10/10 (completed, mixed, 94 active min, handoff 1.0; scored 12-12 10:06 JST); run-328cc681 notes-api-hono 9/9 (completed, 48 active min, handoff 1.0; scored 12-12 09:59 JST); run-712aedea hours-cli 9/9 (completed, mixed, 65 active min, handoff 1.0; scored 12-12 09:06 JST).
+**As of:** 12-12 11:08 JST (written by `loop.sh state`). Harness 6df92ac5 committed; 5948f1d2 deployed (not the same).
+**Live, and stopped in the last day:** run-82bb5633 running at tools_models; run-72b8aff4 running at acceptance_dispute; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**Last scored:** run-44805fb7 shortlinks-api 8/8 (completed, mixed, 54 active min, handoff 1.0; scored 12-12 11:07 JST); run-59191da1 web-todo 10/10 (completed, mixed, 94 active min, handoff 1.0; scored 12-12 10:06 JST); run-328cc681 notes-api-hono 9/9 (completed, 48 active min, handoff 1.0; scored 12-12 09:59 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 5948f1d2 committed; 5948f1d2 deployed; the fix log's latest row LF.2197. |
-| Runs | 4 live: run-44805fb7 running at architecture_review; run-72b8aff4 running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | 6df92ac5 committed; 5948f1d2 deployed (not the same); the fix log's latest row LF.2197. |
+| Runs | 4 live: run-82bb5633 running at tools_models; run-72b8aff4 running at acceptance_dispute; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 93 optional switches in 23 groups, 49 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 5948f1d2 (clean tree, 2026-12-12 10:14 JST); `suite-production` green on 5948f1d2 (clean tree, 2026-12-12 10:16 JST). |

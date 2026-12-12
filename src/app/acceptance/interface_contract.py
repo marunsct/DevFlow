@@ -2105,6 +2105,19 @@ def _answered_that_the_file_is_missing(code: int, name: str, codes: Any, outcome
         return name in said
 
 
+def _runs_the_locked_suite(command: str, root: Path | None) -> bool:
+    """Whether `command` is the locked suite's own command, word for word; False when it cannot be told."""
+    if root is None:
+        return False
+    try:
+        from app.acceptance import suite
+
+        found = suite._command(root)  # noqa: SLF001 - the suite's own command
+        return bool(found) and command.split() == [str(word) for word in found[0]]
+    except Exception:  # noqa: BLE001 - a rule that cannot tell runs the line as it was
+        return False
+
+
 def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str],
                       program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset()), *,
                       brief: str | None = None, root: Path | None = None) -> None:
@@ -2129,6 +2142,14 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         # takes no standard input.
         if _reads_standard_input(check.command):
             unchecked.append(f"{check.line} (it reads standard input, which the release gives a command none of)")
+            continue
+        # A line that runs the locked suite itself says nothing of the product the release has not already measured:
+        # the suite is run at release and every test it fails is named there, and a test judged wrong and set aside as a
+        # cut fails it by design. Measured on one release: the contract line `npm run test:acceptance -> exit 0` exited 1
+        # on that one test, the product passed every hidden test, and it shipped as not deliverable (LF.2200).
+        if check.exit_code == 0 and _runs_the_locked_suite(check.command, root):
+            unchecked.append(f"{check.line} (it runs the locked suite itself; the release runs that suite and names each "
+                             f"test it fails, and a test set aside as a cut fails it by design)")
             continue
         # A command that names a placeholder (`<file>`, a bare `N`) cannot be run as written: measured on one release,
         # `python -m wordstats --top N <file>` ran with those words, the product rightly exited 2, and the line was

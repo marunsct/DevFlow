@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-12 12:18 JST (written by `loop.sh state`). Harness 7222ab0e committed; 7222ab0e deployed.
-**Live, and stopped in the last day:** run-9122756c running at consult_backend; run-b38285fa running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed
-**Last scored:** run-72b8aff4 fullstack-reading-list 10/10 (completed, mixed, 127 active min, handoff 1.0; scored 12-12 12:09 JST); run-82bb5633 textkit-lib 8/8 (completed, 32 active min, handoff 1.0; scored 12-12 11:51 JST); run-44805fb7 shortlinks-api 8/8 (completed, mixed, 54 active min, handoff 1.0; scored 12-12 11:07 JST).
+**As of:** 12-12 12:46 JST (written by `loop.sh state`). Harness 94c0b719 committed; 7222ab0e deployed (not the same).
+**Live, and stopped in the last day:** run-8fea9969 running at consult_backend; run-9122756c running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**Last scored:** run-b38285fa wordstats-cli 8/8 (completed, mixed, 40 active min, handoff 1.0; scored 12-12 12:37 JST); run-72b8aff4 fullstack-reading-list 10/10 (completed, mixed, 127 active min, handoff 1.0; scored 12-12 12:09 JST); run-82bb5633 textkit-lib 8/8 (completed, 32 active min, handoff 1.0; scored 12-12 11:51 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,19 +16,20 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 7222ab0e committed; 7222ab0e deployed; the fix log's latest row LF.2198. |
-| Runs | 4 live: run-9122756c running at consult_backend; run-b38285fa running at architecture_review; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | 94c0b719 committed; 7222ab0e deployed (not the same); the fix log's latest row LF.2199. |
+| Runs | 4 live: run-8fea9969 running at consult_backend; run-9122756c running at principal_architect; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 7222ab0e (clean tree, 2026-12-12 12:05 JST); `suite-production` green on 7222ab0e (clean tree, 2026-12-12 12:08 JST). |
+| Suites | `suite` green on 94c0b719 (clean tree, 2026-12-12 12:44 JST); `suite-production` green on 94c0b719 (clean tree, 2026-12-12 12:46 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
 - Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted: notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). Held-out so far (strict gate unreachable): delivered 17 of 23 runs: reading-list 1 and 2, hours-cli 1, 2, 4 and 5, reading-list 3 (with known defects), expenses-api 2 and 4, pantry-api 2, 3 and 4, web-todo 3, notes-api-hono 1, 2 and 3; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late), web-todo 4 (false alarm, LF.2189), web-todo 5 (10/10 but README `npm start` with no start script; LF.2194), web-todo 6 (10/10; replay false alarm on a fixed-port server, LF.2197 in progress). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186; hours-cli 4 delivered).
-- DEPLOYED 7222ab0e 12-12 12:18 JST (LF.2198, switch CONTRACT_EXAMPLE_JUDGED on: a contract example no locked test asserts and the brief contradicts is judged once against the brief and becomes a note, not a blocker; tasks-api and wordstats-cli mixed). Before: 5948f1d2 10:27 (LF.2197), cd222787 09:58 (LF.2196).
-- LF.2193 pantry-api rigs address an item by name and place when it has no id; LF.2194 a failed release replay holds the release once for one repair round; LF.2195 expenses-api rigs find the product's own day key (rigs live from the repo).
-- DEPLOYED 1eaaa83b 12-11 10:15 JST (LF.2181-2184: probe false alarms and the pantry rig; web-todo paused and resumed, mixed versions). Before: 6da83cd 12-11 ~03:55 JST (B1-B10, LF.2150-2180). Fable deep review: `reports/reviews/2026-12-10-fable-deep-review.md`.
+- BUILT, NOT DEPLOYED: LF.2199 (94c0b719, both suites green): a bare FILE/PATH in a contract command line is run with the sample file (wordstats-cli 5 shipped not deliverable on ten false 'exited 2' gaps). Deploy at the next run boundary.
+- DEPLOYED 7222ab0e 12-12 12:18 JST (LF.2198, switch CONTRACT_EXAMPLE_JUDGED on: a contract example no locked test asserts and the brief contradicts is judged once against the brief and becomes a note).
+- LF.2185-2197 deployed 12-11/12-12 (fix-log). LF.2193-2195: pantry-api and expenses-api rigs find the product's own item addressing and day key (live from the repo); a failed release replay holds the release once for one repair round.
+- DEPLOYED 1eaaa83b 12-11 10:15 JST (LF.2181-2184: probe false alarms and the pantry rig; web-todo paused and resumed, mixed versions). Fable deep review: `reports/reviews/2026-12-10-fable-deep-review.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; audit cron every 15 minutes.
 

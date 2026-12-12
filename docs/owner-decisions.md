@@ -191,3 +191,9 @@ Nine finished runs on 9711c68 gave three false alarms (notes-api twice, csvsum-c
 ## 2026-12-11 ~23:45 JST - LF.2187 merged always on (my judgement, delegated 12-10)
 
 The run-wide cap on rulings by the lead's judgement alone no longer defers a never-repaired wrong test: it is sent for repair once (the repair must keep every check, is re-reviewed and locked, and the release lists it). Five measured runs lost a criterion or hours to the cap while the product was right. No switch (switch policy: a quality fix is on). Watch after deploy: hidden-test false acceptances in runs with more than two reclassified causes; if one appears, put the old cap back behind a switch.
+
+## 2026-12-12 ~17:55 JST - Periodic deep Fable review, and a root-cause review (owner instruction)
+
+The owner asked for (1) a deep Fable review from all aspects, repeated periodically, on how the harness can improve overall for language- and framework-agnostic development, and (2) a Fable review of what is going wrong: two months of continuous testing and the product is still not mature.
+- Root-cause review launched 12-12 17:55 JST; report: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`. Each recommendation is judged on its merits before anything is built.
+- Periodic review: a recurring job (every 4 days, about 04:50 JST; skipped if a Fable review under 3 days old exists) launches a read-only Fable review, then I judge, build the accepted items, deploy at a stage boundary and report. The hosted-model permission covers only this review. The job lives in the session and expires after 30 days, so it is recreated at the next session start.

@@ -636,9 +636,15 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # Plan QM.2, off until measured: the changes no unit test was made to notice.
     gaps.extend(state.get("mutation_gaps") or [])
     # Plan items C and J.3: the architect's contract, checked without a model.
+    from app.acceptance import contract_example_judged
     from app.acceptance.interface_contract import what_the_contract_checks_find
+    from app.graph.context import a_model_to_call
 
-    gaps.extend(what_the_contract_checks_find(root))
+    # A call line the product fails where the suite is silent is judged against the brief, on the judgement model or,
+    # with none, the run's own (`context.a_model_to_call`), built only if a line is asked about.
+    judge = (contract_example_judged.judge_with(lambda: a_model_to_call(ctx))
+             if contract_example_judged.enabled() else None)
+    gaps.extend(what_the_contract_checks_find(root, judge=judge))
     # Each probe a test round asks, asked again: a defect it raised that no fixer closed ships named, and blocks (B2).
     from app.acceptance.probes_at_release import what_the_probes_still_find
 

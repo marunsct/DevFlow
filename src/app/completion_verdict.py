@@ -71,6 +71,9 @@ _NOTES = re.compile(
         # What was not checked: no reading against the product.
         r"\d+ line\(s\) of the interface contract were not checked at release",
         r"\d+ write line\(s\) of the interface contract were not asked with an unparsable body",
+        # A call line the product failed where the locked suite, passing in full, is silent, and a judgement against
+        # the brief backed the product (`contract_example_judged`): the specification's example is what was wrong.
+        r"The specification's example .* disagrees with the brief; the product follows the brief",
         # A product that reads text files the byte-order-mark probe could not ask (LF.2085): named, not held against it.
         r"Not checked whether the product reads a text file that begins with a byte order mark:",
         r"The product ships no unit tests:",

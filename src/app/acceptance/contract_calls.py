@@ -284,9 +284,22 @@ def _outcomes(output: str) -> dict[int, tuple[str, str]]:
     return found
 
 
+def failure_text(check: Any, said: str) -> str:
+    """How a call line its call broke is said: its criterion, the line, and what the call did."""
+    charged = f"[{check.criterion}] " if check.criterion else ""
+    return f"{charged}{check.line} - {said}"
+
+
 def kept(checks: list[Any], root: Path, project: str, pack: Any, record: dict[str, Any],
          runner: Callable[..., Any]) -> tuple[list[str], list[str]]:
     """(failures, unchecked) for the contract's call lines, each made through the product's own language. Never raises."""
+    failed, unchecked = made(checks, root, project, pack, record, runner)
+    return [failure_text(check, said) for check, said in failed], unchecked
+
+
+def made(checks: list[Any], root: Path, project: str, pack: Any, record: dict[str, Any],
+         runner: Callable[..., Any]) -> tuple[list[tuple[Any, str]], list[str]]:
+    """As `kept`, each failure the line and what its call did. Never raises."""
     if not checks:
         return [], []
     language = str(getattr(pack, "language", "") or "")
@@ -305,7 +318,7 @@ def kept(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
     from app.acceptance.interface_contract import _put_back_what_the_commands_wrote, _what_git_sees_changed
 
     script = root / project / how["file"]
-    failed: list[str] = []
+    failed: list[tuple[Any, str]] = []
     unchecked: list[str] = []
     before = _what_git_sees_changed(root)
     try:
@@ -314,11 +327,10 @@ def kept(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
         heard = _outcomes(str(outcome.get("stdout") or outcome.get("output") or ""))
         for n, check in enumerate(checks):
             verdict, said = heard.get(n, ("", ""))
-            charged = f"[{check.criterion}] " if check.criterion else ""
             if verdict == "pass":
                 continue
             if verdict == "fail":
-                failed.append(f"{charged}{check.line} - {said}")
+                failed.append((check, said))
             else:
                 why = said or str(outcome.get("error") or outcome.get("stderr") or "the call made no report")
                 unchecked.append(f"{check.line} ({why.strip()[:160]})")
@@ -486,6 +498,11 @@ def _the_call_s_key(text: str) -> tuple[str, str] | None:
     return function.rpartition(".")[2], repr((args, sorted((k, repr(v)) for k, v in kwargs)))
 
 
+def call_key(text: str) -> tuple[str, str] | None:
+    """The key `what_the_suite_asserts` files a call of literals under; None for any other call."""
+    return _the_call_s_key(text)
+
+
 #: A new test or function, whose names are its own: `def test_x(text):`, `test('x', () => {`.
 _A_NEW_SCOPE = re.compile(r"^\s*(?:async\s+)?def\s+\w+\s*\((?P<params>[^)]*)(?P<closed>\))?|^\s*(?:test|it)(?:\.\w+)?\s*\(")
 #: A line that gives names a value in a way not followed: `text += "!"`, `a, b = ...`, `for text in ...`,
@@ -649,5 +666,5 @@ def held_to_the_suite(checks: list[Any], folder: Path | None) -> tuple[list[Any]
     return held, said
 
 
-__all__ = ["MARK", "NODE_FILE", "PYTHON_FILE", "RUNNERS", "held_to_the_suite", "kept", "read",
-           "what_the_suite_asserts"]
+__all__ = ["MARK", "NODE_FILE", "PYTHON_FILE", "RUNNERS", "call_key", "failure_text", "held_to_the_suite", "kept",
+           "made", "read", "what_the_suite_asserts"]

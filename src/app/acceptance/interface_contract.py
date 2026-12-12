@@ -2804,8 +2804,12 @@ def still_raised(repo_root: str | Path, description: str, *, runner: Any = None)
     return any(answers) if answers else None
 
 
-def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) -> list[str]:
-    """A completion gap for each contract check the product fails at release, and one for what went unchecked; [] when none."""
+def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None, judge: Any = None) -> list[str]:
+    """A completion gap for each contract check the product fails at release, and one for what went unchecked; [] when none.
+
+    `judge` (`contract_example_judged.judge_with`) is asked whether the brief backs a product a call line failed; None
+    asks nothing."""
+    judged: list[str] = []
     try:
         from app.acceptance import junit, suite
         from app.stacks import contract
@@ -2868,9 +2872,14 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
         # A library's calls, made the way its caller makes them (`contract_calls`), each first held to the locked
         # suite's result of the same call, for a lock recorded before that was done (OR.23).
         calls, _ = contract_calls.held_to_the_suite([c for c in locked if c.kind == "call"], suite.directory(root))
-        called_otherwise, not_called = contract_calls.kept(
+        called_otherwise, not_called = contract_calls.made(
             calls, root, project_name, found[0] if found else None, record, run)
-        failures += called_otherwise
+        # One the locked suite does not assert, on a product it passes in full, judged against the brief once
+        # (`contract_example_judged`): a product the brief backs is told as a note, not failed on the example.
+        from app.acceptance import contract_example_judged
+
+        called_otherwise, judged = contract_example_judged.set_aside(called_otherwise, root, the_brief_kept(root), judge)
+        failures += [contract_calls.failure_text(check, said) for check, said in called_otherwise]
         unchecked += not_called
     except Exception:  # noqa: BLE001 - the release says nothing it cannot measure
         logger.debug("Could not run the interface contract's checks", exc_info=True)
@@ -2940,6 +2949,7 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None) 
             for t in failed[:10]
         ]
     gaps += [f"At release the product does not keep its interface contract: {failure}"[:400] for failure in failures[:10]]
+    gaps += [note[:MOST_A_CONTRACT_GAP_SAYS] for note in judged]
     if unchecked:
         gaps.append(
             f"{len(unchecked)} line(s) of the interface contract were not checked at release: "

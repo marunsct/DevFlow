@@ -62,6 +62,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `STABLE_STAGE_PREFIX` | Context and cost | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
 | `TOOL_LISTS_BY_ROLE_KIND` | Context and cost | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `CONCURRENT_WRITE_PROBE` | Contract probes | on | 112 | 10 | 1 | not measured: needs 0 more on and 1 more off |
+| `CONTRACT_EXAMPLE_JUDGED` | Contract probes | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `EDGE_PROBE` | Contract probes | on | 91 | 22 | 0 | not measured: needs 0 more on and 2 more off |
 | `PAGE_PROBE` | Contract probes | on | 91 | 2 | 0 | not measured: needs 0 more on and 2 more off |
 | `WRONG_SHAPE_BODY_PROBE` | Contract probes | on | 112 | 21 | 1 | not measured: needs 0 more on and 1 more off |

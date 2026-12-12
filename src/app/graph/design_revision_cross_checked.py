@@ -417,8 +417,10 @@ def _a_quoted_message(clause: str, start: int) -> bool:
 
 
 #: What follows a condition: an arrow to its outcome, a status code, a reply. "Without the header -> 401" and "No note
-#: has that id. Returns 404" state what happens in one case, not what the product leaves out.
-_AN_OUTCOME = re.compile(r"->|\u2192|=>|\b[1-5]\d\d\b|(?i:\b(?:returns?|responds?|answers?)\b)")
+#: has that id. Returns 404" state what happens in one case, not what the product leaves out. A command's exit status is
+#: its status code: "NO FILE ARGUMENT: the user gives no file ... Exit status 1." is an error case (LF.2201).
+_AN_OUTCOME = re.compile(r"->|\u2192|=>|\b[1-5]\d\d\b|(?i:\b(?:returns?|responds?|answers?)\b)"
+                         r"|(?i:\bexit(?:s|ed|ing)?\s+(?:with\s+)?(?:(?:status|code)\s+)?\d{1,3}\b)")
 #: Words in one item of a left-out list that keep the item's other words in the product: "any feature beyond X".
 _KEPT_IN_A_LIST = re.compile(r"(?i)\b(?:beyond|except|other\s+than|besides|apart\s+from|only|instead\s+of|rather\s+than)\b")
 _LIST_SEPARATOR = re.compile(r",|;|\bor\b|\band\b|\bnor\b")
@@ -479,6 +481,23 @@ def _a_thing_without(clause: str, start: int, rest: str) -> bool:
             and _THE_THING_S_PREDICATE.match(rest) is not None)
 
 
+#: In one item of a list, after the item's own words: "with no"/"without" - "`--client` with no value", "a row without
+#: a date" - an input missing something, so the list is of cases (LF.2201).
+_AN_ITEM_MISSING_SOMETHING = re.compile(r"(?i)\w[^,;]*?\s(?:without|with\s+no|lacking)\b")
+_CODE_QUOTED = re.compile(r"`[^`\n]*`")
+
+
+def _a_list_of_cases(rest: str) -> bool:
+    """Whether what follows a denying word is a list of cases - "each usage error: no file argument, an extra
+    positional, `--client` with no value" - rather than of parts the product lacks: an item names a thing missing
+    something of its own, which "no" before the list cannot also deny ("no `--client` with no value" means nothing).
+    "No TLS, no rate limiting" stays a list of parts: each item opens with its own denying word (LF.2201)."""
+    for item in _LIST_SEPARATOR.split(_CODE_QUOTED.sub("`x`", rest)):
+        if _AN_ITEM_MISSING_SOMETHING.search(item):
+            return True
+    return False
+
+
 def _denial_end(clause: str, subject: str) -> int:
     """Where a denial of `subject` of the whole product ends in `clause`, or -1 when the clause denies it of no more
     than one case."""
@@ -496,7 +515,8 @@ def _denial_end(clause: str, subject: str) -> int:
                 and not _IN_EFFECT_OR_NOT.match(rest) and not _UNLESS.search(rest)
                 and not _a_contrast(clause, found.start())
                 and not _a_condition_without(clause, found.start(), rest)
-                and not _a_thing_without(clause, found.start(), rest)):
+                and not _a_thing_without(clause, found.start(), rest)
+                and not _a_list_of_cases(rest)):
             return found.end()
     for found in after.finditer(clause):
         if _a_denial_of_the_product(clause, found.start(), found.start()) and not _UNLESS.search(clause[found.end():]):
@@ -511,7 +531,7 @@ def _denial_end(clause: str, subject: str) -> int:
             continue
         items = _LIST_SEPARATOR.split(rest[:named.start()])
         opening = _WORDS.findall(items[0])
-        if opening and opening[0].lower() in _NOT_A_LIST_OF_PARTS:
+        if (opening and opening[0].lower() in _NOT_A_LIST_OF_PARTS) or _a_list_of_cases(rest):
             continue
         if (len(items) > 1 and _BEFORE_AN_ITEM.match(items[-1])
                 and all(len(_WORDS.findall(item)) <= _MOST_WORDS_BETWEEN for item in items[:-1])
@@ -525,11 +545,32 @@ def denies(statement: str, subject: str) -> bool:
     supported", "Deferred: ..., X" - a clause about the product, not one case of it ("returns 204 with no X", "if no
     X exists", "without X -> 401")."""
     clauses = _clauses(statement)
+    at = 0
     for n, clause in enumerate(clauses):
+        at = max(statement.find(clause, at), at)
         end = _denial_end(clause, subject)
-        if end >= 0 and not _AN_OUTCOME.search(" ".join([clause[end:], *clauses[n + 1:]])):
+        if (end >= 0 and not _AN_OUTCOME.search(" ".join([clause[end:], *clauses[n + 1:]]))
+                and not (n and _A_MESSAGE_AT_THE_END.search(clauses[n - 1]))
+                and not _in_an_outcome_field(statement, at)):
             return True
     return False
+
+
+#: A clause ending with a quoted message - text quoted with a space in it, not a name - before a dash: what follows the
+#: dash is when the product shows it, "(6) `missing client name` — date and span present but no client token", "`invalid
+#: date` — token 1 is not a real calendar date": an input's case, not a part the product lacks (LF.2201). A name quoted
+#: as code ("`data.json` — no database") stays a denial.
+_A_MESSAGE_AT_THE_END = re.compile(r"""(?:`[^`\n]*\s[^`\n]*`|"[^"\n]*\s[^"\n]*"|'[^'\n]*\s[^'\n]*')\s*$""")
+#: A record's field label ("file: ...; name: ...; returns: ..."): a statement's opening word or one after a semicolon.
+_A_FIELD_LABEL = re.compile(r"(?:^|;)\s*([A-Za-z]+):\s")
+
+
+def _in_an_outcome_field(statement: str, at: int) -> bool:
+    """Whether `statement[at:]` lies in a record field naming one call's outcome or a test's step - "returns: A string
+    with one line per row. No trailing newline." is what one function returns, not what the product leaves out
+    (LF.2201)."""
+    labels = _A_FIELD_LABEL.findall(statement[:at])
+    return bool(labels) and labels[-1].lower() in _A_CASE
 
 
 def states(statement: str, subject: str) -> bool:

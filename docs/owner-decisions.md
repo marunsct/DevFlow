@@ -197,3 +197,15 @@ The run-wide cap on rulings by the lead's judgement alone no longer defers a nev
 The owner asked for (1) a deep Fable review from all aspects, repeated periodically, on how the harness can improve overall for language- and framework-agnostic development, and (2) a Fable review of what is going wrong: two months of continuous testing and the product is still not mature.
 - Root-cause review launched 12-12 17:55 JST; report: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`. Each recommendation is judged on its merits before anything is built.
 - Periodic review: a recurring job (every 4 days, about 04:50 JST; skipped if a Fable review under 3 days old exists) launches a read-only Fable review, then I judge, build the accepted items, deploy at a stage boundary and report. The hosted-model permission covers only this review. The job lives in the session and expires after 30 days, so it is recreated at the next session start.
+
+## 2026-12-12 ~18:30 JST - Fable root-cause review: what I adopt now (my judgement, owner hands-off) and what waits for the owner
+
+Report: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`. Its verdict: full hidden marks have been flat (86-93%) for five weeks, 89 of 99 not-deliverable runs passed every hidden test, the release verdict stopped 10 of 21 runs that lost a hidden test, `src/` more than doubled to about 249,000 lines at a flat score, December's 215 runs spread over 46 harness versions, and about 40% of recent fixes repair the harness's own false alarms.
+Adopted now (operating rules; they follow the 11-18 frozen-version rule):
+- A fault is fixed when it has occurred in two runs of two families, or stops a run; everything else is filed (S2).
+- No deploy into a live run except for a harness crash; bundles ship at a batch boundary (S3). Mixed runs do not count as measurements.
+- Held-out means never fixed against; a held-out fault is reproduced on a development family or stored workspace first (S5, C4). Launch evidence cites first-contact runs only.
+- A review's accepted items are at most five, each with a number that must move (S7).
+- Built now, offline (no deploy): the weekly scorecard with `started_at`/`harness_sha`/`model` on each record (T2), a gate replay corpus over stored runs (T1), the stack-token ratchet guard and failing-direction pack conformance checks (T4 start).
+- Review cadence: weekly scorecard, Fable deep review every 4 weeks (not every 4 days).
+Waits for the owner: simplifying the release gate to default-allow with four blockers (C1/C2); a stronger model on the judgement stages (C8, hosted); the effect on the 12-15 launch scope.

@@ -14,7 +14,9 @@ Here, once the release files are written:
   README does not say how to set is not set. A place the README leaves to the reader (`DATA_DIR=<dir>`), or writes
   as an absolute path the replaying user cannot write (`DATA_DIR=/var/lib/...`), gets a fresh temporary folder, as a
   stranger would choose one (LF.2129, LF.2137). Its health route, else the first route the contract lists, else `/`,
-  must answer. A service whose README names no start line fails. Start lines that change folder (`cd X`) run from where
+  must answer - on `PORT`, or, for a service that ignores `PORT` and prints the address it listens on
+  (`http://localhost:3000`), on that printed port, as a stranger opens it (LF.2197). A service whose README names no
+  start line fails. Start lines that change folder (`cd X`) run from where
   a stranger would run them: the README's own folder when `X` is there, else the nearest folder above it, up to the
   root of what ships, where it is (a project README saying `cd <project> && ./start.sh` is read from the clone's root);
   a `cd` that resolves from none of them fails as written (LF.2146). So do start lines naming a relative path not
@@ -576,12 +578,13 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
     wait = max(5.0, float(timeout_for("start", root)) - 5.0)
     if product_code_runs_in_its_own_container():
         status, output = start_probe._probe_in_its_container(  # noqa: SLF001 - the start probe's runner
-            root, where, {"PORT": str(port)}, route, command=script, wait=wait)
+            root, where, {"PORT": str(port)}, route, command=script, wait=wait, printed=True)
         if not status:
             return ""
     else:
         status, output = start_probe._probe_here(  # noqa: SLF001
-            where, product_environment(str(root), {"PORT": str(port)}), route, command=script, wait=wait)
+            where, product_environment(str(root), {"PORT": str(port)}), route, command=script, wait=wait,
+            printed=True)
     if answered_well(status, strict):
         return ""
     shown = " && ".join(lines)

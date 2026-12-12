@@ -66,12 +66,50 @@ def _ready_path(project: Path) -> str | None:
     return (found.group(1) or "/") if found else None
 
 
+#: An address a service prints as the one it listens on, on this machine: `http://localhost:3000`, `127.0.0.1:8080`,
+#: `0.0.0.0:5000`, `[::1]:4000`. A host of another machine is not one.
+_A_LOCAL_ADDRESS = re.compile(r"(?<![\w.-])(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{1,5})(?!\d)", re.I)
+#: The most printed ports asked: the few a service names, never a scan.
+MOST_PRINTED_PORTS = 3
+
+
+def printed_ports(output: str, asked: int) -> list[int]:
+    """The ports on this machine `output` says the service listens on, other than the port it was `asked` to use, in
+    the order printed, at most `MOST_PRINTED_PORTS`."""
+    ports: list[int] = []
+    for found in _A_LOCAL_ADDRESS.finditer(output or ""):
+        port = int(found.group(1))
+        if 0 < port < 65536 and port != asked and port not in ports:
+            ports.append(port)
+    return ports[:MOST_PRINTED_PORTS]
+
+
+def _ask(port: int | str, ready: str) -> str:
+    """How `ready` answered on `port` at either loopback address; "" when nothing answered."""
+    # Both loopback addresses: a service that listens on `localhost` may hold only the IPv6 one.
+    for host in LOOPBACK_HOSTS:
+        try:
+            with urllib.request.urlopen(f"http://{host}:{port}{ready}", timeout=2) as answer:
+                return f"`GET {ready}` answered {answer.status}"
+        except urllib.error.HTTPError as answer:
+            return f"`GET {ready}` answered {answer.code}"
+        except (urllib.error.URLError, OSError):
+            continue
+    return ""
+
+
+def on_the_printed_port(status: str, port: int) -> str:
+    return f"{status} on port {port}, the address the service printed (it did not listen on `PORT`)"
+
+
 def _probe_here(project: Path, env: dict, ready: str, command: str = "",
-                wait: float = WAIT_SECONDS) -> tuple[str, str]:
+                wait: float = WAIT_SECONDS, printed: bool = False) -> tuple[str, str]:
     """(how the readiness path answered, what the service printed), the service started as a child of this process.
 
     Started with `sh start.sh` as the suite starts it, or with `command`, a shell script (the README's own start
-    lines, `stranger_replay`); `wait` seconds at most for an answer.
+    lines, `stranger_replay`); `wait` seconds at most for an answer. With `printed`, a service still running that did
+    not answer on `PORT` in that time is asked once more on each port its own output says it listens on
+    (`printed_ports`): a stranger opens the address the service prints.
     """
     log = tempfile.NamedTemporaryFile(prefix="start-probe-", suffix=".log", delete=False)
     child = subprocess.Popen(  # noqa: S603 - the project's own start script, as the suite runs it
@@ -85,22 +123,19 @@ def _probe_here(project: Path, env: dict, ready: str, command: str = "",
             if child.poll() is not None:
                 status = f"the service exited with code {child.returncode} before answering"
                 break
-            # Both loopback addresses: a service that listens on `localhost` may hold only the IPv6 one.
-            for host in LOOPBACK_HOSTS:
-                try:
-                    with urllib.request.urlopen(f"http://{host}:{env['PORT']}{ready}", timeout=2) as answer:
-                        status = f"`GET {ready}` answered {answer.status}"
-                        break
-                except urllib.error.HTTPError as answer:
-                    status = f"`GET {ready}` answered {answer.code}"
-                    break
-                except (urllib.error.URLError, OSError):
-                    continue
+            status = _ask(env["PORT"], ready)
             if status:
                 break
             time.sleep(0.3)
         else:
             status = f"`GET {ready}` got no answer in {wait:.0f} seconds"
+            if printed and child.poll() is None:
+                said = Path(log.name).read_text(encoding="utf-8", errors="replace")
+                for port in printed_ports(said, int(env["PORT"])):
+                    answered = _ask(port, ready)
+                    if answered:
+                        status = on_the_printed_port(answered, port)
+                        break
     finally:
         try:
             os.killpg(child.pid, signal.SIGKILL)
@@ -115,6 +150,8 @@ def _probe_here(project: Path, env: dict, ready: str, command: str = "",
 
 #: Where the container probe's runner is copied for a command's container to see it, from the workspace root.
 _RUNNER_IN_THE_WORKSPACE = ".harness/start_probe.cjs"
+#: The runner's last argument, after a start script: ask the ports the service printed too (`_probe_here`'s `printed`).
+PRINTED = "--printed-ports"
 
 
 def _what_the_sandbox_returns() -> int:
@@ -125,7 +162,7 @@ def _what_the_sandbox_returns() -> int:
 
 
 def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: str, command: str = "",
-                            wait: float = WAIT_SECONDS) -> tuple[str, str]:
+                            wait: float = WAIT_SECONDS, printed: bool = False) -> tuple[str, str]:
     """`_probe_here` through the sandbox: in container mode none of the product's code runs in the worker (E1a).
 
     The service and the requests to it share the command's own container (`start_probe.cjs`); its time limit is the
@@ -139,7 +176,7 @@ def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: st
     try:
         outcome = SandboxExecutor.execute(
             ["node", os.path.relpath(runner, project), ready, f"{wait:.0f}", str(_what_the_sandbox_returns()),
-             *([command] if command else [])],
+             *([command] if command else []), *([PRINTED] if command and printed else [])],
             repo_root=str(repo_root), role_name="testing_specialist", category="start",
             extra_env=env, working_directory=project.relative_to(repo_root).as_posix() or None, for_the_harness=True,
         ) or {}
@@ -153,6 +190,8 @@ def _probe_in_its_container(repo_root: Path, project: Path, env: dict, ready: st
         return "", ""
     if "answered" in said:
         status = f"`GET {ready}` answered {said['answered']}"
+        if said.get("printed_port"):
+            status = on_the_printed_port(status, int(said["printed_port"]))
     elif "exited" in said:
         status = f"the service exited with code {said['exited']} before answering"
     else:

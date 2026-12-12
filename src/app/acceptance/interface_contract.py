@@ -1828,6 +1828,9 @@ _A_MISSING_PLACEHOLDER = re.compile(r"^<[^<>]*(?:missing|non[-_\s]?existent|abse
 #: A placeholder naming a file or path to read, with no kind of file of its own: `<file>`, `<input_file>`, `<path>`.
 _A_FILE_PLACEHOLDER = re.compile(r"^<(?:(?:input|text|data|source)[-_\s]?)?(?:file|path|filename|file[-_\s]?path"
                                  r"|file[-_\s]?name)(?:[-_\s]?\d)?>$", re.I)
+#: The same placeholder as a command line's synopsis writes it, in capitals and no brackets: `FILE`, `PATH`, `INPUT_FILE`
+#: (the metavar an argument parser prints). Capitals only: the word `file` in lower case is a name, not a placeholder.
+_A_BARE_FILE_PLACEHOLDER = re.compile(r"^(?:INPUT|TEXT|DATA|SOURCE)?_?(?:FILE|PATH|FILENAME|FILEPATH|FILE_PATH|FILE_NAME)$")
 #: A placeholder standing for a number: a bare `N`, `<n>`, `<N>`, `<number>`, `<count>`, `<k>`.
 _A_NUMBER_PLACEHOLDER = re.compile(r"^(?:N|<(?:n|k|num|number|count)>)$", re.I)
 
@@ -1852,7 +1855,7 @@ def _with_sample_values(command: str) -> tuple[str | None, bool, bool]:
             given.append(SAMPLE_NUMBER)
         elif _A_MISSING_PLACEHOLDER.match(word):
             given.append(MISSING_FILE)
-        elif _A_FILE_PLACEHOLDER.match(word):
+        elif _A_FILE_PLACEHOLDER.match(word) or _A_BARE_FILE_PLACEHOLDER.match(word):
             given.append(SAMPLE_FILE)
             decided, reads_the_sample = False, True
         else:

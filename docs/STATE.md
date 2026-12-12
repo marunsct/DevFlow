@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-12 17:06 JST (written by `loop.sh state`). Harness 9bdb90c0 committed; c48e27e0 deployed (not the same).
-**Live, and stopped in the last day:** run-2be41a4c running at technical_lead; run-6003659f running at specialist_dispatch; run-1029bd7c failed at failed; run-ec329174 failed at failed
+**As of:** 12-12 17:21 JST (written by `loop.sh state`). Harness 3186754f committed; ec5bffca deployed (not the same).
+**Live, and stopped in the last day:** run-6003659f running at test_and_triage; run-2be41a4c running at defect_remediation; run-1029bd7c failed at failed; run-ec329174 failed at failed
 **Last scored:** run-cf74a8df hours-cli 9/9 (completed, mixed, 73 active min, handoff 1.0; scored 12-12 16:22 JST); run-9122756c tasks-api 10/10 (completed, mixed, 189 active min, handoff 1.0; scored 12-12 15:37 JST); run-8fea9969 notes-api-js 9/9 (completed, 135 active min, handoff 1.0; scored 12-12 15:06 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 9bdb90c0 committed; c48e27e0 deployed (not the same); the fix log's latest row LF.2201. |
-| Runs | 4 live: run-2be41a4c running at technical_lead; run-6003659f running at specialist_dispatch; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
+| Harness | 3186754f committed; ec5bffca deployed (not the same); the fix log's latest row LF.2201. |
+| Runs | 4 live: run-6003659f running at test_and_triage; run-2be41a4c running at defect_remediation; run-1029bd7c failed at failed; run-ec329174 failed at failed. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 9bdb90c0 (clean tree, 2026-12-12 17:01 JST); `suite-production` green on 9bdb90c0 (clean tree, 2026-12-12 17:03 JST). |
@@ -26,7 +26,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
 - Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted: notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). Held-out so far (strict gate unreachable): delivered 17 of 23 runs: reading-list 1 and 2, hours-cli 1, 2, 4 and 5, reading-list 3 (with known defects), expenses-api 2 and 4, pantry-api 2, 3 and 4, web-todo 3, notes-api-hono 1, 2 and 3; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late), web-todo 4 (false alarm, LF.2189), web-todo 5 (10/10 but README `npm start` with no start script; LF.2194), web-todo 6 (10/10; replay false alarm on a fixed-port server, LF.2197 in progress). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186; hours-cli 4 delivered).
-- BUILT, deploying: LF.2200 (a contract line running the locked suite itself is unchecked) and LF.2201 (a case a specification lists is no denial). Suites green.
+- DEPLOYED ec5bffca 17:15 JST: LF.2200 (a contract line running the locked suite itself is unchecked), LF.2201 (a case a specification lists is no denial). pantry-api 6 and expenses-api 5 are mixed.
 - LF.2199 deployed 16:03 JST (a bare FILE/PATH in a contract command line is run with the sample file).
 - LF.2198 deployed 12:18 JST (CONTRACT_EXAMPLE_JUDGED on: a contract example the brief contradicts and no locked test asserts becomes a note).
 - LF.2185-2197 deployed 12-11/12-12 (fix-log). LF.2193-2195: rigs find the product's own addressing and day key; a failed release replay holds the release once for a repair.

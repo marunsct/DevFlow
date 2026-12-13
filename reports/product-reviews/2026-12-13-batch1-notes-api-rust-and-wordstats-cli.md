@@ -1,0 +1,4 @@
+# Batch 1, runs 5 and 6 (ec5bffca, frozen) - 2026-12-13
+
+- **notes-api-rust 7** (run-7d9363f9): 9/9 hidden, 8/8 edges, delivered; started 17:42 JST, finished about 19:48 JST; 200 tool calls, 4 failed (2.0%); mutation 0.58. The Rust record was 12 of 21 full marks with 8 zeros before; this is a clean first sample on the frozen version.
+- **wordstats-cli** (run-1dce3a7f): 8/8 hidden, 6/6 edges, no hidden test lost; the release said not deliverable, a false alarm. The one blocking gap is a contract line whose expected stdout is a description ("Usage line, description, help entries ... and an epilog with three worked examples"), not literal text; the product printed a correct usage block. Filed in the batch file; the held LF.2203 demotes the contract gap. Two design-review "opposite things" points were also left open on this run (standard input, runtime dependency) after LF.2201: a second family with that matcher class, to count toward the two-runs-of-two-families rule.

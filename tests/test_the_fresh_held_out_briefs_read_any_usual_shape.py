@@ -225,3 +225,26 @@ def test_an_expenses_product_naming_the_day_its_own_way_is_sent_the_day_under_th
     stored = client.get("/expenses").json()[-1]
 
     assert rig._date_field[0] == "date_spent" and stored["date_spent"] == "2026-11-03"
+
+
+def test_a_pantry_that_lists_one_place_right_under_the_collection_is_found(tmp_path, monkeypatch):
+    rig = _conftest("pantry-api", tmp_path, monkeypatch)
+    stock: list[dict] = []
+
+    def kitchen(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/items":
+            stock.append({"id": len(stock) + 1, **json.loads(request.content)})
+            return httpx.Response(201, json=stock[-1])
+        under = request.url.path.removeprefix("/items/")
+        if request.method == "GET" and under in ("fridge", "freezer", "pantry"):
+            return httpx.Response(200, json=[item for item in stock if item["location"] == under])
+        if request.method == "GET" and request.url.path == "/items":
+            return httpx.Response(200, json=stock)
+        return httpx.Response(404, json={"error": "no such route"})
+
+    client = rig._Client(transport=httpx.MockTransport(kitchen), base_url="http://kitchen")
+    pantry = rig.Pantry(client)
+    pantry.add(client, name="peas", quantity=1, location="freezer")
+
+    assert "peas" in rig.names_in(pantry.in_place(client, "freezer"))
+    assert "peas" not in rig.names_in(pantry.in_place(client, "fridge"))

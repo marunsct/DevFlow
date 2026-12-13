@@ -47,7 +47,7 @@ COLLECTIONS = ("/items", "/api/items", "/api/v1/items", "/v1/items", "/stock", "
                "/inventory", "/api/inventory", "/food", "/api/food", "/products", "/api/products", "/item", "/api/item")
 _COLLECTION_WORDS = ("item", "stock", "pantry", "inventory", "food", "product")
 IN_ONE_PLACE_QUERIES = ("location", "place", "where", "storage", "loc", "in")
-IN_ONE_PLACE_PATHS = ("{collection}/location/{place}", "{collection}/locations/{place}", "{collection}/by-location/{place}",
+IN_ONE_PLACE_PATHS = ("{collection}/{place}", "{collection}/location/{place}", "{collection}/locations/{place}", "{collection}/by-location/{place}",
                       "/locations/{place}/items", "/locations/{place}", "/location/{place}", "/places/{place}",
                       "/api/locations/{place}/items", "/api/locations/{place}", "/{place}", "/api/{place}")
 SHOPPING_QUERIES = ("out_of_stock=true", "outOfStock=true", "run_out=true", "runout=true", "ran_out=true", "empty=true",

@@ -129,4 +129,5 @@ def test_a_path_no_start_place_has_still_fails_as_written(tmp_path, started_here
     assert len(gaps) == 1, gaps
     assert gaps[0].startswith("At release the stranger replay fails: the README start line fails as written: ")
     assert "no-such-start.sh" in gaps[0]
-    assert completion_verdict.is_blocking(gaps[0])
+    # A README line that fails before the product answers is about the README: a known defect (LF.2203).
+    assert not completion_verdict.is_blocking(gaps[0]) and completion_verdict.is_a_known_defect(gaps[0])

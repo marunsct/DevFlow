@@ -18,7 +18,8 @@ from pathlib import Path
 
 PROBE = "At release a harness probe still finds"
 CI = "At release the stranger replay fails: the CI file's test command fails as written"
-README = "At release the stranger replay fails: the README start line fails as written"
+#: A stranger replay step that blocks (the README start line failing as written is a known defect since LF.2203).
+README = "At release the stranger replay fails: the product's install fails on a fresh checkout of what ships"
 #: (hidden failed, edges passed of 6, gaps), oldest first; a scored run each.
 RUNS = [
     (1, 6, [f"{PROBE}: Requests at the edges of the interface answer 500 on an empty body",
@@ -27,7 +28,7 @@ RUNS = [
     (0, 5, [f"An escalation left this open (DR-4): {PROBE}: Writes made at the same moment are lost"]),
     (0, 6, [f"{CI}: `npm test` exited 1: FAILED tests/test_auth.py::TestSignup::test_signup"]),
     (0, 6, [f"{CI}: `mvn -q -B test` exited 1: [ERROR] NoteTest.createRejectsNull"]),
-    (2, 6, [f"{README}: `npm start` (only `PORT` set) - `GET /` got no answer in 15 seconds."]),
+    (2, 6, [f"{README}: `npm ci` exited 1: npm error ERESOLVE could not resolve"]),
     (0, 6, []),
     (0, 6, ["Assumed at intake where the brief does not say: one file at a time -> as the brief states it"]),
 ]

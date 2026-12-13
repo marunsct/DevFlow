@@ -196,7 +196,8 @@ def test_a_readme_start_line_that_raises_on_an_unset_data_folder_fails_as_writte
     assert len(gaps) == 1, gaps
     assert gaps[0].startswith("At release the stranger replay fails: the README start line fails as written: ")
     assert "`sh start.sh`" in gaps[0] and "exited with code 1" in gaps[0] and "DATA_DIR" in gaps[0]
-    assert completion_verdict.is_blocking(gaps[0])
+    # A README line that fails before the product answers is about the README: a known defect (LF.2203).
+    assert not completion_verdict.is_blocking(gaps[0]) and completion_verdict.is_a_known_defect(gaps[0])
 
 
 def test_a_readme_that_sets_the_data_folder_itself_starts_the_product(tmp_path, started_here):
@@ -215,7 +216,7 @@ def test_a_service_whose_readme_names_no_start_line_fails(tmp_path, started_here
                     "stranger cannot start it."]
 
 
-def test_the_release_names_a_failing_stranger_start_as_a_gap_that_blocks(tmp_path, monkeypatch, started_here):
+def test_the_release_names_a_failing_stranger_start_as_a_known_defect(tmp_path, monkeypatch, started_here):
     """Through the release node: a green locked suite, and a README start line that fails as written. No pack: the
     release runs no unit tests and writes no CI file, so the start is all that is replayed. Its start file checks
     `DATA_DIR` itself, so the release gives it no default (LF.2128)."""
@@ -244,7 +245,7 @@ def test_the_release_names_a_failing_stranger_start_as_a_gap_that_blocks(tmp_pat
     replayed = [gap for gap in gaps if gap.startswith("At release the stranger replay fails: ")]
     assert replayed, json.dumps({k: str(v)[:600] for k, v in update.items()}, indent=1)
     assert "DATA_DIR" in replayed[0]
-    assert completion_verdict.verdict(gaps) == completion_verdict.NOT_DELIVERABLE
+    assert completion_verdict.verdict(gaps) == completion_verdict.DELIVERED_WITH_KNOWN_DEFECTS
 
 
 @pytest.mark.parametrize("text", [stranger_replay.STRANGER_REPLAY_FAILS, stranger_replay.README_START_FAILS,

@@ -12,10 +12,11 @@ import json
 import sys
 from pathlib import Path
 
-CONTRACT = "At release the product does not keep its interface contract: GET /items answered 500"
+#: A kind that blocks today (the interface contract not kept is a known defect since LF.2203).
+CONTRACT = "The project setup was never proven: its smoke tests did not pass"
 PROBE = "At release a harness probe still finds: The server fails on a request with no body"
 NOTE = "Assumed at intake where the brief does not say: one file at a time"
-CONTRACT_KIND = "At release the product does not"
+CONTRACT_KIND = "The project setup was never proven:"
 PROBE_KIND = "At release a harness probe still"
 
 
@@ -102,7 +103,7 @@ def test_demoting_a_kind_shows_the_false_alarms_it_removes_and_the_losses_that_w
 def test_a_kind_is_named_for_demotion_by_the_start_of_its_name(tmp_path, capsys):
     bench = write(tmp_path, {"run-a": record([CONTRACT], verdict="not_deliverable")})
 
-    _, out = replay(capsys, bench, "--without", "At release the product")
+    _, out = replay(capsys, bench, "--without", "The project setup")
 
     assert "blocked runs: 1 -> 0 (-1)" in out
 
@@ -155,13 +156,14 @@ def test_a_record_missing_fields_is_read_for_what_it_has_or_left_out_with_the_re
 
 
 def test_the_audit_s_blocking_kinds_tell_the_stranger_replay_s_steps_apart(tmp_path, capsys):
-    readme = "At release the stranger replay fails: the README start line fails as written: `npm start`"
+    install = ("At release the stranger replay fails: the product's install fails on a fresh checkout of what ships: "
+               "`npm ci` exited 1: npm error")
     ci = "At release the stranger replay fails: the CI file's test command fails as written: `npm test` exited 1"
-    bench = write(tmp_path, {"run-a": record([readme], failed=1), "run-b": record([ci])})
+    bench = write(tmp_path, {"run-a": record([install], failed=1), "run-b": record([ci])})
 
     _, out = replay(capsys, bench, "--by", "blocking", "--without",
                     "At release the stranger replay fails: the CI file's test command")
 
-    assert row(out, "the README start line fails as written")[:3] == ["1", "1", "0"]
+    assert row(out, "the product's install fails on a fresh checkout of what ships")[:3] == ["1", "1", "0"]
     assert row(out, "the CI file's test command fails as written")[:3] == ["1", "0", "1"]
     assert "blocked runs: 2 -> 1 (-1)" in out

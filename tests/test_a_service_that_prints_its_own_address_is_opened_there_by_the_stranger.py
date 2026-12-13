@@ -86,7 +86,8 @@ def test_a_service_that_prints_an_address_nothing_answers_on_still_fails_as_writ
 
     assert len(gaps) == 1, gaps
     assert "the README start line fails as written" in gaps[0] and "got no answer" in gaps[0]
-    assert completion_verdict.is_blocking(gaps[0])
+    # A README line that fails before the product answers is about the README: a known defect (LF.2203).
+    assert not completion_verdict.is_blocking(gaps[0]) and completion_verdict.is_a_known_defect(gaps[0])
 
 
 @pytest.mark.parametrize(("output", "ports"), [

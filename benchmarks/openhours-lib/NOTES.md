@@ -1,0 +1,32 @@
+# openhours-lib: what it is for
+
+Held out since 2026-12-13: Measure runs only (`MEASURE=1 loop.sh bench openhours-lib`), never a source of fixes. One
+of four second fresh prose briefs for a future frozen batch: the first held-out library, and one about time, not text.
+
+**What it probes.** Whether the harness builds an importable library from a customer's prose that names only the
+package and the questions: a hand-written week parsed with day ranges, unnamed days closed, `closed` days, lunch
+breaks, small differences in spacing, capitals and single-digit hours; open from the opening minute until just before
+the closing one; the next opening across closed days, holidays and a lunch break; the next closing at the end of the
+stretch it is in; a week closed every day answered with None at once; and hours that make no sense refused with a
+`ValueError`.
+
+**Left open on purpose:** every export name, functions or an object (made by its class, a class method or a function),
+the order of the text and the moment, how holidays are given (a keyword of any usual name, a positional argument, a
+method, on the call or on the object; dates or ISO texts), moments returned as `datetime` or ISO text, the submodule
+that holds the code.
+
+**How the tests reach the product** (`hidden/conftest.py`, the same file in `quality/`): `openhours` is imported from the
+product's folder or its `src/` (else the only package there). The three questions are found by the usual spellings of
+their names on the package and its submodules (`is_open`, `open_at`, `isOpen`, ...; `next_opening`, `opens_next`,
+`opens_at`, ...; `next_closing`, `closes_next`, ...), as functions taking the text and the moment in either order, or
+as methods of an object made from the text; a candidate counts when it answers a probe with a bool, never by whether
+its answer is right. The holidays are given the first way under which a holiday closes a day the shop is open. A part
+the rig cannot find fails with "rig could not find ...", naming what it tried.
+
+**Proven (2026-12-13):** `tests/test_the_second_held_out_briefs_read_any_usual_shape.py` runs both sets the way
+`scripts/bench/score.py` runs them on two right products written there - three functions on the text with holidays as
+dates under `holidays`; a class in a submodule of `src/openhours` with `open_at`/`opens_next`/`closes_next` answering ISO
+texts and holidays as ISO texts under `closed_on` - which score 10/10 and 5/5 (the second also with `score.py`
+itself); one open at its closing minute, which loses exactly the three hidden tests aimed at it; and an empty product,
+whose every test fails with "rig could not find the package". `reference/` and `mutants.json` are still to be
+committed (`reference_pending`).

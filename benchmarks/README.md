@@ -33,6 +33,10 @@ measured. See `docs/architecture-decisions.md ADR-0005`.
 | `fullstack-reading-list` | page + its own service | JavaScript, Node (customer brief, held out since 2026-12-02) | 10 + 5 quality | Playwright (page only) |
 | `pantry-api` | HTTP service, a closed set of places, filters and a summary per place | Python (customer brief, held out since 2026-12-11) | 10 + 6 quality | pytest + httpx |
 | `hours-cli` | command-line program, a custom line format in, text or JSON out | JavaScript, Node (customer brief, held out since 2026-12-11) | 9 + 6 quality | pytest (as a `node` process) |
+| `signups-api` | HTTP service, places with a waiting list passed on in order | Python (customer brief, held out since 2026-12-13) | 10 + 6 quality | pytest + httpx |
+| `dupes-cli` | command-line program, a folder tree in, copies grouped by content | Python (customer brief, held out since 2026-12-13) | 10 + 5 quality | pytest (as a process) |
+| `openhours-lib` | library, a written week and holidays in, open now / next opening / next closing out | Python (customer brief, held out since 2026-12-13) | 10 + 5 quality | pytest (by import) |
+| `countdown-page` | browser app, days until each date counted on the day it is opened | any (customer brief, held out since 2026-12-13) | 10 + 5 quality | Playwright |
 
 The last two hold the `browser-react` and `node-http-api` stack packs to the
 same hidden tests as their siblings: the briefs differ only in the stack they
@@ -111,6 +115,19 @@ install (`package.json`'s `bin`) with `node`. Their tests were proven on throwaw
 repository (each `NOTES.md`): a right one and one taking the open choices the other way score full marks, an empty
 product none, and every wrong one loses the tests aimed at it. Their `reference/` and `mutants.json` are still owed
 (`reference_pending`), so they are not in the reference-and-mutants test yet.
+
+`signups-api`, `dupes-cli`, `openhours-lib` and `countdown-page` (2026-12-13) are four more fresh customer briefs for a
+future frozen batch, one of each kind, unlike every family above in domain and shape: a service whose core is a rule
+over time (places, a waiting list kept in order, a place given up passed on at once), a program that reads a folder
+tree rather than a file (copies by content, never deleting), a library of date and time questions on a hand-written
+week, and a server-less page whose numbers depend on the day it is opened. Their rigs name nothing the brief leaves
+open: each reads the product's own declaration first (an OpenAPI document; `pyproject.toml`, `setup.cfg` or `setup.py`
+scripts) and then tries every usual spelling (routes, field names, how the program starts, export names, labels),
+failing with "rig could not find ..." rather than scoring a right product wrong.
+`tests/test_the_second_held_out_briefs_read_any_usual_shape.py` runs each rig, as the scorer runs it, on two right
+products spelled differently (full marks), one with a plausible bug (it loses exactly the tests aimed at it) and an
+empty one (every test says what the rig could not find); the page family's part needs a Playwright runner and is
+skipped without one. `reference/` and `mutants.json` are still owed (`reference_pending`).
 
 ## How a benchmark is laid out
 

@@ -172,6 +172,11 @@ command: hours per client from a plain text log, `--client`, `--month`, `--json`
 9 + 6). Measure runs only (`MEASURE=1 loop.sh bench <name>`); scored by `loop.sh score` like any family. A lost test on
 one of these is filed for a Fix batch, never fixed against the brief itself. Their tests were proven on throwaway
 references (each folder's `NOTES.md`); `reference/` and `mutants.json` are still owed (`reference_pending`).
+Four more, of 2026-12-13, are written for a future frozen batch (not yet in a batch): `signups-api` (Python service:
+places with a waiting list kept in order; 10 + 6), `dupes-cli` (Python command: copies in a folder tree by content;
+10 + 5), `openhours-lib` (Python library: open now, next opening, next closing from a written week and holidays;
+10 + 5) and `countdown-page` (a page with no server: days until each date on the day it is opened; 10 + 5). Their
+rigs were proven on right, broken and empty products in `tests/test_the_second_held_out_briefs_read_any_usual_shape.py`.
 
 ## Measurement schedule
 

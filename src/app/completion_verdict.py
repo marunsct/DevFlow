@@ -3,18 +3,20 @@
 Every gap used to make a finished run "non-deliverable", so every run with a gap read the same whether it
 scored full marks or almost nothing, and the verdict said nothing. A gap is one of two things:
 
-- **Blocking:** evidence the product fails, or a thing it promised that has no proof at all: a
-  broken contract line, a defect a harness probe still finds, code that does not start, no suite, no way for someone
-  else to run it. Which kinds block is calibrated on the hidden and quality tests (see `_NOTES`): a failing unit test
-  of the product's own and a sprint an escalation accepted unfinished lost no more often than any run: notes.
+- **Blocking:** evidence the product fails, or a thing it promised that has no proof at all: a defect a harness probe
+  still finds, code that does not start, an install that fails on a fresh checkout, no suite. Which kinds block is
+  calibrated on the hidden and quality tests (see `_NOTES`): a failing unit test of the product's own and a sprint an
+  escalation accepted unfinished lost no more often than any run: notes.
 - **A note:** the proof was weaker than it could be, or a worry was set aside, and every later measurement went on to
   pass: an unchecked contract line says nothing against the product, a design point is about a document, a change
   the suite did not notice may behave the same, a problem the suite was locked with was followed by a green suite.
 
 - **A cut:** a criterion shipped deferred, unproven by the suite: stated to the reader as a scope cut (LR.21).
 - **A known defect:** a major finding of the code review run after a sprint was accepted at an escalation, still open
-  after its one fix pass (PQ.4), or a review finding raised at a gating severity still open at release (LF.2153): the
-  product is delivered with known defects, not plain delivered.
+  after its one fix pass (PQ.4), a review finding raised at a gating severity still open at release (LF.2153), or a
+  release check replayed on the stored runs as predicting a lost test no better than chance - the interface contract
+  not kept, the README's start line failing as written (LF.2203): the product is delivered with known defects, not
+  plain delivered, each named to the reader.
 - **A unit shortfall:** the product's own unit tests set aside, marked skipped, failing, not compiling or none collected
   at release (LF.2153): a note, read as "delivered with cuts", never plain delivered.
 
@@ -42,7 +44,26 @@ _AT_AN_ESCALATION = r"(?:An escalation left this open(?: \(DR-\d+\))?: )?"
 #: filtered to minor, and the run read "delivered".
 _GATING_FINDING_OPEN = (r"A review finding filtered below its severity is still open at release",
                         r"A review finding of a gating severity is still open at release")
-_KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN))
+#: Release checks whose failures, replayed on every stored run (`scripts/loop/gate_replay.py`, 2026-12-13), lost a
+#: hidden or quality test no more often than any run, while blocking many that lost nothing (LF.2203): named to the
+#: reader as known defects, never plain "delivered", and no longer "not deliverable".
+#:   check (sole block of the run)                     all records: sole, lost   since 12-01   base rate
+#:   the product does not keep its interface contract          78, 16 (21%)    11, 1 (9%)    17% / 14%
+#:   the stranger replay's README start line fails             14, 3 (21%)     14, 3 (21%)   17% / 14%
+#: A harness probe that still finds a defect (65% lost) keeps blocking. Of the stranger replay's gaps only those about
+#: reading the README are here: the line it names that starts the product fails as written before the product answers
+#: (a `cd`, a path, a value it never says how to set, a script that is not there), or it names no such line. The
+#: release's own start and locked suite have already run the product; the README is what disagrees. Those that say the
+#: product itself fails keep blocking: its install fails on a fresh checkout of what ships, the product the README
+#: started answers with an error, or the CI file's test command fails.
+_INTERFACE_CONTRACT_NOT_KEPT = r"At release the product does not keep its interface contract: "
+_README_START_NOT_READ = (
+    re.escape("At release the stranger replay fails: the README start line fails as written: ")
+    + r"(?!.*\(only `PORT` set[^)]*\) - `[^`]*` answered \d{3}\b)",
+    re.escape("At release the stranger replay fails: the README names no line that starts the product"),
+)
+_KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
+                           + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ), re.S)
 #: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
 #: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run
 #: whose unit tests did not all run and pass is not plainly delivered: it reads "delivered with cuts".
@@ -153,7 +174,8 @@ _NOTES = re.compile(
         #     suite still failing), the locked suite green later
         #   An escalation left a brief requirement unbuilt            2     0          blocks (too few)
         #   N of the project's own unit tests still fail             94    22   (23%)  -> a note
-        #   At release the product does not keep its contract        63    14   (22%; 5 of 9 with quality tests) blocks
+        #   At release the product does not keep its contract        63    14   (22%; 5 of 9 with quality tests)
+        #     blocked; a known defect since LF.2203 (`_KNOWN_DEFECT`), replayed on 766 runs
         #   At release, reading the files still finds               19     4   (21%)  -> a note
         #   A milestone review's [blocking] finding as a risk        12     4   (33%)  blocks
         #   The project setup was never proven                       10     4   (40%)  blocks
@@ -188,7 +210,9 @@ def is_a_cut(gap: str) -> bool:
 
 
 def is_a_known_defect(gap: str) -> bool:
-    """Whether this gap is a code review's major finding still open after an escalation's one fix pass (PQ.4)."""
+    """Whether this gap is a code review's major finding still open after an escalation's one fix pass (PQ.4), a gating
+    review finding still open at release (LF.2153), or a release check calibrated as a known defect (LF.2203): the
+    interface contract not kept, or the README's start line not starting the product as written."""
     return _KNOWN_DEFECT.match(str(gap).lstrip()) is not None
 
 

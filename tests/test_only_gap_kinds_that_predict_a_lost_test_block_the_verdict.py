@@ -4,7 +4,7 @@ Deep review 2026-11-18, item B4: over 427 scored runs a "not deliverable" verdic
 more often than "delivered" (39 of 181 against 53 of 246). An escalation's open issue (106 runs, 17% lost), failing
 unit tests of the product's own (94 runs, 23%), a static re-reading's finding (19 runs, 21%) and write lines left
 unasked by the concurrent-write probe lost no more often than all runs (22%), so they are notes; a broken contract
-line, an unproven setup and a milestone finding marked blocking still block.
+line (a known defect since LF.2203), an unproven setup and a milestone finding marked blocking still block.
 """
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ NOTES = [
 ]
 
 BLOCKING = [
-    "At release the product does not keep its interface contract: [AC-3] contract 4: AC-3 GET /notes/:id -> 404",
     "The project setup was never proven: its smoke tests did not pass",
     "A milestone review's findings were recorded as risks, not fixed (DR-3): [blocking] correctness: ids repeat",
     "The product changed at release, after the suite last measured it, and the suite run again failed 2 test(s): x",

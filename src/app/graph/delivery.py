@@ -168,8 +168,9 @@ def evidence(state: Any, sprint_number: int, goal: str, heading: str = "") -> st
         lines += [f"- {gap}" for gap in gaps]
         lines.append("")
     if known_defects:
-        # A code review's major finding still open after an escalation's one fix pass (PQ.4): delivered with it, named.
-        lines += ["## Known defects", "", "Review findings of a gating severity still open at release:", ""]
+        # A code review's major finding still open after an escalation's one fix pass (PQ.4), or a release check
+        # calibrated as a known defect (LF.2203): delivered with it, named.
+        lines += ["## Known defects", "", "Defects known at release, delivered with them named:", ""]
         lines += [f"- {defect}" for defect in known_defects]
         lines.append("")
     if cuts:
@@ -680,8 +681,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # The locked tests a dispute ruled wrong, left out of the CI file by name or still in it (LF.2108).
     gaps.extend(release_outcome.ci_notes)
     # The product as a stranger meets it (launch plan L4): started from its README's own start line with only `PORT`
-    # set, and its CI file's test command run as written; either failing is a gap that blocks. After the CI file is
-    # written, and its data cleared once more: the start may write some.
+    # set, and its CI file's test command run as written; either failing is a gap (`completion_verdict`). After the CI
+    # file is written, and its data cleared once more: the start may write some.
     from app.acceptance import stranger_replay
 
     replayed = stranger_replay.what_a_stranger_finds(root)
@@ -757,7 +758,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             + (f", except those deferred: {', '.join(sorted(deferred))}" if deferred else "")
             + ".\n" + (f"{packaged}\n" if packaged else "") + summary
             + ("\nShips with gaps that mean it may not work:\n" + "\n".join(f"- {gap}" for gap in may_not_work) if may_not_work else "")
-            + ("\nShips with known defects, review findings of a gating severity still open:\n"
+            + ("\nShips with known defects, named for the reader:\n"
                + "\n".join(f"- {gap}" for gap in known_defects) if known_defects else "")
             + ("\nShips with scope cuts, criteria with no proof:\n" + "\n".join(f"- {gap}" for gap in cut) if cut else "")
             + ("\nShips with notes for the reader:\n" + "\n".join(f"- {note}" for note in to_know) if to_know else "")

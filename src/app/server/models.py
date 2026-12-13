@@ -673,8 +673,9 @@ class RunStatusResponse(BaseModel):
         default="",
         description=(
             "For a completed run, what its gaps say about the product: 'delivered', 'delivered_with_cuts' (criteria "
-            "shipped deferred, listed in `scope_cuts`), 'delivered_with_known_defects' (a code review's major finding "
-            "still open after an escalation, among `completion_gaps`) or 'not_deliverable' (a gap means it may not "
+            "shipped deferred, listed in `scope_cuts`), 'delivered_with_known_defects' (a gating review finding "
+            "still open, the interface contract not kept, or the README's start line failing as written, among "
+            "`completion_gaps`) or 'not_deliverable' (a gap means it may not "
             "work); for a failed run stopped at its whole-run budget, 'not_deliverable_budget' (the reason in "
             "`error`); '' otherwise."
         ),

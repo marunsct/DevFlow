@@ -50,7 +50,7 @@ BLOCKING = [
     "`app/README.md` says nowhere how to run the product: name the commands that install, start and test it.",
     "The project has no README: someone who did not write it cannot tell how to install it.",
     "`app/config.py` line 3 holds a key: a credential must come from the environment.",
-    "At release the product does not keep its interface contract: contract 6: DELETE /a/{id} -> 400",
+    "At release a harness probe still finds: Writes made at the same moment are not each kept: DELETE /a/{id}",
     "The interface contract's checks could not run at release: their runner wrote no report.",
     "Adding the release files failed: disk full",
     "A milestone review's findings were recorded as risks, not fixed (DR-20): [blocking] correctness: the brief's limit is exceeded.",

@@ -110,7 +110,8 @@ def _found(tmp_path, runner, model):
 
 
 def _blocking(gaps):
-    return [g for g in gaps if completion_verdict.is_blocking(g)]
+    """The gaps held against the product: those that block, and the contract line not kept, a known defect (LF.2203)."""
+    return [g for g in gaps if completion_verdict.is_blocking(g) or completion_verdict.is_a_known_defect(g)]
 
 
 def test_a_product_the_brief_backs_against_the_example_is_delivered_with_a_note(tmp_path, monkeypatch):
@@ -140,13 +141,13 @@ def test_the_model_is_asked_with_the_brief_the_example_and_what_the_product_gave
 
 @pytest.mark.parametrize("reply", [_verdict(False), RuntimeError("the model timed out"), "I cannot tell."],
                          ids=["judged-against-the-product", "the-call-fails", "no-verdict"])
-def test_without_a_clear_verdict_for_the_product_the_line_still_blocks(tmp_path, monkeypatch, reply):
+def test_without_a_clear_verdict_for_the_product_the_line_is_still_held_against_it(tmp_path, monkeypatch, reply):
     runner = _released(tmp_path, monkeypatch)
 
     gaps = _found(tmp_path, runner, Model(reply))
 
     assert len(_blocking(gaps)) == 1 and "it returned 'Hello World\\tMixed Case'" in _blocking(gaps)[0], gaps
-    assert completion_verdict.verdict(gaps) == completion_verdict.NOT_DELIVERABLE
+    assert completion_verdict.verdict(gaps) == completion_verdict.DELIVERED_WITH_KNOWN_DEFECTS
 
 
 @pytest.mark.parametrize("arranged", [
@@ -154,7 +155,7 @@ def test_without_a_clear_verdict_for_the_product_the_line_still_blocks(tmp_path,
     {"result": RED},
     {"switch": "off"},
 ], ids=["a-locked-test-asserts-the-call", "the-suite-is-not-green", "switch-off"])
-def test_the_model_is_not_asked_and_the_line_blocks(tmp_path, monkeypatch, arranged):
+def test_the_model_is_not_asked_and_the_line_is_held_against_the_product(tmp_path, monkeypatch, arranged):
     runner = _released(tmp_path, monkeypatch, **arranged)
     model = Model(_verdict(True))
 

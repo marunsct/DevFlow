@@ -119,4 +119,5 @@ def test_a_cd_into_a_folder_no_start_place_has_still_fails_as_written(tmp_path, 
     assert len(gaps) == 1, gaps
     assert gaps[0].startswith(stranger_replay.STRANGER_REPLAY_FAILS + stranger_replay.README_START_FAILS)
     assert "no-such-folder" in gaps[0]
-    assert completion_verdict.is_blocking(gaps[0])
+    # A README line that fails before the product answers is about the README: a known defect (LF.2203).
+    assert not completion_verdict.is_blocking(gaps[0]) and completion_verdict.is_a_known_defect(gaps[0])

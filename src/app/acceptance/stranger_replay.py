@@ -48,7 +48,8 @@ data) runs once more without it, and the release says the tests leave data behin
 The data either writes into the product's own data folder is removed afterwards, by the release's own rule for the
 run's data (LF.2062): a start with no `DATA_DIR` keeps it under `data` in the project, the kept start file's default.
 
-What fails is a blocking gap (`STRANGER_REPLAY_FAILS`); a step the sandbox cannot run at all, or a start it could not
+What fails is a gap (`STRANGER_REPLAY_FAILS`): it blocks, except a README start line that fails before the product
+answers or no start line named, known defects (LF.2203); a step the sandbox cannot run at all, or a start it could not
 make, says nothing. The pack's install commands once on the fresh checkout, one start and one test run at most (one more after a set-aside, two when it left data behind), no model call. In container mode both run in a command's own
 container, through the start probe's runner and the suite's own sandbox runner.
 """
@@ -65,7 +66,8 @@ from typing import Any, Callable, Collection, Sequence
 
 logger = logging.getLogger(__name__)
 
-#: How each gap opens: a gap that blocks (`completion_verdict` lists no such note).
+#: How each gap opens. The README's start line failing as written before the product answers, and the README naming no
+#: start line, are known defects (`completion_verdict`, LF.2203); the rest block.
 STRANGER_REPLAY_FAILS = "At release the stranger replay fails: "
 #: What follows it when the README's start line does not start the product.
 README_START_FAILS = "the README start line fails as written: "

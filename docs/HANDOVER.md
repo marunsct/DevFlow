@@ -165,7 +165,8 @@ All are `scripts/loop/loop.sh <subcommand>`. Those marked L need `LOOP_USER`/`LO
 | `backup [--check]` / `restore <dir> <new-db>` | Dump the run database to `data/backups/<date>` (3 kept, plus `BACKUP_DIR` copies); `--check` restores into a scratch db; restore never overwrites `langchain`. |
 
 Also: `scripts/loop/verify_packs.py` (every stack pack scaffolds; run after any pack template change, via
-`nightly` or in the worker), `scripts/loop/build_sandbox_images.sh`, `scripts/loop/compose_up.sh app worker`
+`nightly` or in the worker), `scripts/loop/pack_conformance.py` (on the host, no model: the failing direction of each
+pack against captured outputs, and the runners and languages with none), `scripts/loop/build_sandbox_images.sh`, `scripts/loop/compose_up.sh app worker`
 (compose up that unsticks containers left at `Created`), `scripts/loop/restart_watch.sh [report]` (machine
 state sampler for host crashes), `python -m app.server.manage` in the worker (`failed-tasks`, `recover-orphans`,
 `workspaces`, `checkpoints`, `list-users`, `create-user`, `--help`).

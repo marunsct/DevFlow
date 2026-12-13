@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-13 17:57 JST (written by `loop.sh state`). Harness e8a2053d committed; ec5bffca deployed (not the same).
-**Live, and stopped in the last day:** run-1dce3a7f running at stack_selector; run-7d9363f9 running at principal_architect
-**Last scored:** run-047bd22d notes-api 9/9 (completed, 58 active min, handoff 0.875; scored 12-13 17:55 JST); run-01448271 notes-api-go 9/9 (completed, 76 active min, handoff 1.0; scored 12-13 17:40 JST); run-fafe29ec notes-api-java 9/9 (completed, 96 active min, handoff 0.875; scored 12-13 16:55 JST).
+**As of:** 12-13 22:59 JST (written by `loop.sh state`). Harness 18b9a7cc committed; ec5bffca deployed (not the same).
+**Live, and stopped in the last day:** run-eb4d761b running at tools_models
+**Last scored:** run-6003659f expenses-api 10/10 (completed, mixed, 157 active min, handoff 1.0; scored 12-13 22:59 JST); run-2be41a4c pantry-api 10/10 (completed, mixed, 133 active min, handoff 1.0; scored 12-13 22:58 JST); run-047bd22d notes-api 9/9 (completed, 58 active min, handoff 0.875; scored 12-13 17:55 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | e8a2053d committed; ec5bffca deployed (not the same); the fix log's latest row LF.2202. |
-| Runs | 2 live: run-1dce3a7f running at stack_selector; run-7d9363f9 running at principal_architect. |
+| Harness | 18b9a7cc committed; ec5bffca deployed (not the same); the fix log's latest row LF.2202. |
+| Runs | 1 live: run-eb4d761b running at tools_models. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 94aca064 (dirty tree, 2026-12-13 16:14 JST); `suite-production` green on 8b7df472 (clean tree, 2026-12-13 16:19 JST). |

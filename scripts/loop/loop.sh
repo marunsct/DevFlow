@@ -49,6 +49,9 @@
 #                                            in reports/scorecard/<date>.md (scorecard.py, on the host, no model)
 #   scripts/loop/loop.sh checks [labels] [--write]  how often each cross-file check fires over the stored
 #                                            workspaces, and its precision against labels (check_precision.py)
+#   scripts/loop/loop.sh gate-replay [--without KIND].. [--by gap|blocking] [--top N] [--from-dir DIR]
+#                                            today's verdict replayed on every scored run's recorded gaps: per gap
+#                                            kind fired/right/wrong, and what demoting a kind changes (gate_replay.py)
 #   scripts/loop/loop.sh defects [run-id]    each round's defect queue: the check that raised each
 #                                            defect and what became of it (defects.py)
 #   scripts/loop/loop.sh asked [run-id] <stage> [visit] [--full] [--system]
@@ -490,6 +493,7 @@ state) shift; "$PY" "$HERE/state_blocks.py" ;;
 measuring) shift; "$PY" "$HERE/switch_register.py" ;;
 gap-precision) shift; "$PY" "$HERE/gap_precision.py" data/bench ;;
 scorecard) shift; "$PY" "$HERE/scorecard.py" "$@" ;;
+gate-replay) shift; "$PY" "$HERE/gate_replay.py" "$@" ;;
 blind-spots) shift; "$PY" "$HERE/blind_spots.py" "$@" ;;
 disputes) shift; docker exec -i "$WORKER_C" python3 - /app/data/workspaces/default < "$HERE/disputes.py" | "$PY" "$HERE/disputes.py" --join "$ROOT/data/kpi/ledger.csv" ;;
 stack-misses) shift; docker cp "$HERE/stack_misses.py" "$WORKER_C:/tmp/stack_misses.py" >/dev/null && docker exec -w /app "$WORKER_C" python3 /tmp/stack_misses.py ;;

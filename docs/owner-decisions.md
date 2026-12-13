@@ -209,3 +209,10 @@ Adopted now (operating rules; they follow the 11-18 frozen-version rule):
 - Built now, offline (no deploy): the weekly scorecard with `started_at`/`harness_sha`/`model` on each record (T2), a gate replay corpus over stored runs (T1), the stack-token ratchet guard and failing-direction pack conformance checks (T4 start).
 - Review cadence: weekly scorecard, Fable deep review every 4 weeks (not every 4 days).
 Waits for the owner: simplifying the release gate to default-allow with four blockers (C1/C2); a stronger model on the judgement stages (C8, hosted); the effect on the 12-15 launch scope.
+
+## 2026-12-13 ~15:20 JST - Answers on the root-cause review, and how long to wait (owner)
+
+- Release gate: rebuild as default-allow with four blockers, **evidence first** (replay the stored runs; demote a check only where it shows no precision above the base rate).
+- Loop shape: **frozen weekly batch from the next batch**; fixes are built between batches and shipped together at the boundary.
+- Stronger hosted model on the judgement stages: **not now**.
+- "Don't wait for my decision for more than 10 mins go with the recommendation." Not applied to destructive or hard-to-reverse actions, paid hosted use, or work the owner reserved for their own word.

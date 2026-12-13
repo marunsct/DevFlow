@@ -139,6 +139,7 @@ All are `scripts/loop/loop.sh <subcommand>`. Those marked L need `LOOP_USER`/`LO
 | `bench-report` | False acceptances across scored runs. |
 | `measuring` | One row per switch in `docs/measuring.md` from ledger and scores. |
 | `patterns [since]`, `impact [N]`, `lessons [distil <run>\|N]`, `blind-spots`, `gap-precision`, `disputes`, `stack-misses`, `suite-checks`, `checks [labels] [--write]` | Cross-run analyses: recurring failures, did the last N changes worsen their families, lesson candidates, etc. Read-only. |
+| `scorecard [--write]` | The weekly scorecard (per week, per family, per harness version, blocking-check precision) from `data/bench` and the ledger; `--write` keeps it in `reports/scorecard/<date>.md`. Read-only otherwise. |
 | `state` | Regenerate STATE.md's generated block (score also does). |
 | `cancel [run]` L | Cancel a run. |
 | `pin on\|off [run]` L | Keep a run on its model or let it follow settings; `PIN_URL`/`PIN_MODEL_NAME` re-pin to an endpoint. |

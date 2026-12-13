@@ -20,7 +20,9 @@ The result is JSON: totals, the score (passed / total), and every test - and
 beside them what the harness itself concluded (`harness`): the run's status
 and what its release knew it did not prove (`completion_gaps`), both passed to
 this script by `loop.sh score`, and its locked acceptance suite's last
-result. A run the harness finished while its product fails hidden tests
+result. Every record also says when the run started (`started_at`, UTC), the harness commit it started on
+(`harness_sha`, and `mixed_versions` when a deploy reached it) and its model (`model`); each is None when unknown,
+so a weekly scorecard needs no transcript dates (`scripts/loop/scorecard.py`). A run the harness finished while its product fails hidden tests
 is a *false acceptance* (`false_acceptance`), the number that says how far the
 harness's own "done" can be trusted. `report.py` totals them across runs.
 """
@@ -36,6 +38,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from pathlib import Path
 
 RUNNERS = Path(os.environ.get("BENCH_RUNNERS", "/tmp/bench-runners"))
@@ -376,7 +379,7 @@ def _the_quality_set(bench: Path, work: Path, runner: str, env: dict, notes: lis
 
 def score(
     product: Path, bench: Path, out: Path, status: str = "", completion_gaps: list[str] | None = None,
-    own_brief: str = "", model_last: str = "",
+    own_brief: str = "", model_last: str = "", started_at: str = "", transcript: Path | None = None,
 ) -> dict:
     spec = json.loads((bench / "bench.json").read_text())
     kind, runner = spec["kind"], spec["runner"]
@@ -449,6 +452,8 @@ def score(
     result["completion_gaps"] = result["harness"]["completion_gaps"]
     result.update(visible_and_hidden(result))
     result.update(the_model(model_last))
+    result.setdefault("model", None)
+    result.update(the_run(started_at, transcript))
     out.write_text(json.dumps(result, indent=2))
     return result
 
@@ -546,6 +551,54 @@ def the_model(model_last: str) -> dict:
     return {"model": str(last["OPENAI_MODEL"]), "endpoint": where, "provider": str(last.get("LLM_PROVIDER") or "")}
 
 
+def started_utc(started_at: str) -> str | None:
+    """The run's start (its record's `created_at`) as ISO 8601 in UTC, to the second; None when absent or unreadable.
+
+    A stamp without a zone is taken as UTC: the run store writes UTC.
+    """
+    text = str(started_at or "").strip()
+    if not text:
+        return None
+    try:
+        when = datetime.fromisoformat(text.replace("Z", "+00:00").replace(" ", "T", 1))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return when.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def the_run(started_at: str = "", transcript: Path | None = None) -> dict:
+    """{"started_at", "harness_sha", "mixed_versions"} for the scored record; each None when unknown.
+
+    The harness commit is the one the run started on: the first `provenance` entry of its transcript (each start and
+    resume writes one, `app.observability.provenance`). More than one commit among them is `mixed_versions`. Before
+    this, a scored record had no date of its own - its file's time moves when a run is rescored - and no version.
+    """
+    commits: list[str] = []
+    try:
+        if transcript is not None and transcript.is_file():
+            with transcript.open(encoding="utf-8", errors="replace") as lines:
+                for line in lines:
+                    if '"provenance"' not in line:
+                        continue
+                    try:
+                        entry = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(entry, dict) and entry.get("kind") == "provenance":
+                        commit = str(entry.get("harness_commit") or "").strip()
+                        if commit and commit not in commits:
+                            commits.append(commit)
+    except OSError:
+        commits = []
+    return {
+        "started_at": started_utc(started_at),
+        "harness_sha": commits[0] if commits else None,
+        "mixed_versions": len(commits) > 1 if commits else None,
+    }
+
+
 def visible_and_hidden(result: dict) -> dict:
     """The locked suite's pass rate beside the hidden score, and the gap between them (plan item 21; SpecBench).
 
@@ -572,6 +625,8 @@ if __name__ == "__main__":
     result = score(
         product, bench, out, sys.argv[4] if len(sys.argv) > 4 else "", gaps, sys.argv[6] if len(sys.argv) > 6 else "",
         model_last=sys.argv[7] if len(sys.argv) > 7 else "",
+        started_at=sys.argv[8] if len(sys.argv) > 8 else "",
+        transcript=Path(sys.argv[9]) if len(sys.argv) > 9 and sys.argv[9].strip() else None,
     )
     if result["unscored"]:
         print(f"{result['benchmark']}: UNSCORED - the hidden tests produced no report; see the notes below")

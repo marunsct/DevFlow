@@ -6,10 +6,11 @@ Rigs that assumed one spelling scored right products wrong before (one route for
 a date, one way to start the program). So each rig is run here the way the scorer runs it - a copy of the benchmark's
 hidden or quality folder, run by pytest or Playwright with the product's folder in `PRODUCT_DIR` - against two right
 products written below (three for the library: one takes the moment as a date and a time, the way a correct delivered
-product was scored 0 when the rig tried only one `datetime`), which take every open choice differently and must score
-full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty product,
-whose every test must fail saying what the "rig could not find". The page family needs Playwright, found where the
-scorer keeps its runner (`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
+product was scored 0 when the rig tried only one `datetime`; four for the page: two correct delivered pages lost a test
+when the rig read a screen reader's "Removed X" as the entry still shown), which take every open choice differently and
+must score full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty
+product, whose every test must fail saying what the "rig could not find". The page family needs Playwright, found where
+the scorer keeps its runner (`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
 """
 
 from __future__ import annotations
@@ -780,12 +781,90 @@ draw();
 }
 
 
+# countdown-page, right, as a page with a text date field asking for DD/MM/YYYY, a "Submit" button outside any form,
+# "Delete" on each row, and a live region above the list saying "Added X, in 12 days" and "Removed X" for a screen
+# reader. Two pages are made from it, one for each way the rig read a right page wrong.
+_COUNTDOWN_SPOKEN = r'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Looking forward</title><style>body{font-family:sans-serif;margin:0 auto;max-width:36rem;padding:8px}
+.row{display:flex;flex-wrap:wrap;gap:6px}input{min-width:0}</style></head>
+<body>
+<p id="say" role="status" aria-live="polite"></p>
+<div class="row">
+  <label>Event <input id="event"></label>
+  <label>Date <input id="day" placeholder="DD/MM/YYYY"></label>
+  <label><input id="again" type="checkbox"> Repeats every year</label>
+  <button id="submit" type="button">Submit</button>
+</div>
+<ol id="entries"></ol>
+<script>
+const KEY = 'looking-forward';
+const all = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const keep = (list) => localStorage.setItem(KEY, JSON.stringify(list));
+const say = (text) => { document.getElementById('say').textContent = text; };
+function count(entry) {
+  const now = new Date();
+  const base = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = entry.iso.split('-').map(Number);
+  let goal = Date.UTC(y, m - 1, d);
+  if (entry.yearly) {
+    goal = Date.UTC(now.getFullYear(), m - 1, d);
+    if (goal < base) goal = Date.UTC(now.getFullYear() + 1, m - 1, d);
+  }
+  return Math.round((goal - base) / 86400000);
+}
+const words = (n) => n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 1 ? `in ${n} days` : `${-n} days ago`;
+function draw() {
+  const list = document.getElementById('entries');
+  list.replaceChildren();
+  const rows = all().map((entry) => ({ entry, n: count(entry) }))
+    .sort((a, b) => (a.n < 0) - (b.n < 0) || (a.n < 0 ? b.n - a.n : a.n - b.n));
+  for (const { entry, n } of rows) {
+    const li = document.createElement('li');
+    li.textContent = `${entry.name} (${entry.shown}) ${words(n)} `;
+    const del = document.createElement('button');
+    del.textContent = 'Delete';
+    del.onclick = () => { keep(all().filter((e) => e.id !== entry.id)); say(`Removed ${entry.name}`); draw(); };
+    li.append(del);
+    list.append(li);
+  }
+}
+document.getElementById('submit').onclick = () => {
+  const name = document.getElementById('event').value.trim();
+  const shown = document.getElementById('day').value.trim();
+  const dmy = shown.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : /^\d{4}-\d{2}-\d{2}$/.test(shown) ? shown : '';
+  if (!name || !iso) { say('An entry needs a name and a date (DD/MM/YYYY).'); return; }
+  const entry = { id: Date.now() + Math.random(), name, shown, iso,
+                  yearly: document.getElementById('again').checked };
+  keep([...all(), entry]);
+  say(`Added ${name}, ${words(count(entry))}`);
+  document.getElementById('event').value = '';
+  document.getElementById('day').value = '';
+  document.getElementById('again').checked = false;
+  draw();
+};
+draw();
+</script>
+</body></html>
+'''
+
+# The announcements spoken in a live region, the date picked in a date field and added with "Add": two correct delivered
+# pages announced so, and the rig read "Removed X" in the region as the removed entry still shown.
+COUNTDOWN_ANNOUNCED = {'index.html': _COUNTDOWN_SPOKEN.replace('placeholder="DD/MM/YYYY"', 'type="date"')
+                       .replace('type="button">Submit<', 'type="button">Add<')}
+# Nothing announced, the date typed as DD/MM/YYYY and added with "Submit": the rig typed it as YYYY-MM-DD and found no
+# button to add with.
+COUNTDOWN_TYPED_DATE = {'index.html': _COUNTDOWN_SPOKEN.replace("say(`Added ${name}, ${words(count(entry))}`);", "")
+                        .replace("say(`Removed ${entry.name}`); ", "")}
+
+
 PYTHON_FAMILIES = {
     "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE),
     "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT),
     "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME),
 }
-PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS)
+PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS, COUNTDOWN_ANNOUNCED, COUNTDOWN_TYPED_DATE)
 
 #: One plausible bug in a right product (exact edits), and the hidden tests that must catch it - and no other.
 BROKEN = {
@@ -959,8 +1038,10 @@ def test_an_empty_product_fails_every_test_saying_what_the_rig_could_not_find(na
     assert all("rig could not find" in message for message in found.values()), _failed(found)
 
 
-@pytest.mark.parametrize("which, part", [(w, p) for w in (0, 1) for p in ("hidden", "quality")])
-def test_a_right_page_spelled_either_way_scores_full_marks(which, part, tmp_path):
+@pytest.mark.parametrize("which, part", [(w, p) for w in range(len(PAGES)) for p in ("hidden", "quality")],
+                         ids=lambda v: {0: "labelled", 1: "placeholders", 2: "announced", 3: "typed date"}.get(v, v)
+                         if isinstance(v, int) else v)
+def test_a_right_page_spelled_any_usual_way_scores_full_marks(which, part, tmp_path):
     product = _write(tmp_path / "product", PAGES[which])
 
     found = _playwright("countdown-page", part, product, tmp_path)

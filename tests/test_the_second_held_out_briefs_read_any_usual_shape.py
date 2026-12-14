@@ -533,6 +533,20 @@ else:
 }
 
 
+# dupes-cli, right: the package above with the space to get back in its JSON as text in decimal units, the way
+# `humanize.naturalsize` writes it ("2.7 kB" for 2700 bytes), which the rig read as 2.7 KiB and so as wrong.
+DUPES_DECIMAL_UNITS = {**DUPES_PACKAGE, 'dupes/cli.py': DUPES_PACKAGE['dupes/cli.py'].replace(
+    'print(json.dumps({"groups": groups, "total_wasted_bytes": total}, indent=2))',
+    'print(json.dumps({"groups": groups, "reclaimable": decimal(total)}, indent=2))').replace(
+    'def main(argv=None):',
+    'def decimal(n):\n'
+    '    for unit in ("bytes", "kB", "MB", "GB"):\n'
+    '        if n < 1000 or unit == "GB":\n'
+    '            return f"{n} bytes" if unit == "bytes" else f"{n:.1f} {unit}"\n'
+    '        n /= 1000\n\n\n'
+    'def main(argv=None):')}
+
+
 # openhours-lib, right: three functions on the text (`is_open`, `next_opening`, `next_closing`), holidays as dates
 # under `holidays`.
 OPENHOURS_FUNCTIONS = {
@@ -989,7 +1003,7 @@ COUNTDOWN_TYPED_DATE = {'index.html': _COUNTDOWN_SPOKEN.replace("say(`Added ${na
 
 PYTHON_FAMILIES = {
     "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES),
-    "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT),
+    "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT, DUPES_DECIMAL_UNITS),
     "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME),
 }
 PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS, COUNTDOWN_ANNOUNCED, COUNTDOWN_TYPED_DATE)
@@ -1268,6 +1282,30 @@ def test_no_copies_and_the_space_to_get_back_are_read_in_any_usual_shape(tmp_pat
     assert rig.space_of({"duplicate_files_count": 3, "space_saved": 900}) == 900
     assert rig.shows_size("You could free 4,321 bytes.", 4321) and rig.shows_size("Space to get back: 4.2 KiB", 4321)
     assert rig.shows_size("4.3 kB wasted", 4321) and not rig.shows_size("43 bytes", 4321)
+
+
+@pytest.mark.parametrize("report", [
+    {"reclaimable": "2.7 kB"},
+    {"summary": {"wasted": "2.70 KB"}},
+    {"reclaimable": {"bytes": 2700, "human": "2.6 KiB"}},
+    {"space_to_get_back": {"human": "2.7 kB", "groups": 2}},
+    {"bytes_you_could_free": 2700},
+], ids=["decimal kilobytes", "a hundredth of a kilobyte", "an object with its bytes", "an object with its text",
+        "a key saying free"])
+def test_the_space_to_get_back_is_read_in_decimal_units_and_inside_an_object(report, tmp_path, monkeypatch):
+    """A product printing the space as `humanize` does ("2.7 kB", 1000 bytes to a kB) was read as 2.7 KiB, 65 bytes
+    off, and an object under the space's key (bytes beside a text for people) was not read at all."""
+    rig = _rig("dupes-cli", tmp_path, monkeypatch)
+
+    assert rig.same_size(rig.space_of(report), 2700)
+
+
+def test_the_space_read_in_any_unit_still_tells_a_wrong_size_from_a_right_one(tmp_path, monkeypatch):
+    rig = _rig("dupes-cli", tmp_path, monkeypatch)
+
+    assert not rig.same_size(rig.space_of({"reclaimable": "2.9 kB"}), 2700)
+    assert not rig.same_size(rig.space_of({"reclaimable": "2.6 KiB"}), 2800)
+    assert rig.space_of({"reclaimable": {"groups": 2, "files": 5}}) is None
 
 
 @pytest.mark.parametrize("files, expected", [

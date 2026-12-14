@@ -12,9 +12,10 @@ The brief names the options and nothing about the JSON's shape or the readable r
 are found wherever they are: a list of lists of paths, a list of objects each holding its files (as paths or as
 objects naming a path), or an object keyed by a hash or a size whose values are the groups; a path counts when it is a
 file of the folder, written relative to the folder, relative to where the program ran, or in full. The space to get
-back is the shallowest number under a key saying wasted, reclaimable, recoverable, saved or space, outside the groups
-(bytes, unless its key or text names another unit). The readable report is held only to what a reader looks for: each
-copy's path, and the space to get back in bytes or in a usual unit, rounded as people round.
+back is the shallowest number under a key saying wasted, reclaimable, recoverable, saved, free or space, outside the
+groups (bytes, unless its key or text names another unit; a unit such as `kB` read with 1000 or 1024 to it), or such a
+number inside an object under that key (`{"bytes": n, "human": "2.7 kB"}`). The readable report is held only to what a
+reader looks for: each copy's path, and the space to get back in bytes or in a usual unit, rounded as people round.
 """
 
 from __future__ import annotations
@@ -47,8 +48,8 @@ _SCRIPT_FILES = (PROGRAM, f"bin/{PROGRAM}", f"scripts/{PROGRAM}")
 _FILE_KEYS = ("path", "file", "filepath", "fullpath", "relativepath", "relpath", "filename", "name", "location")
 _GROUP_KEYS = ("files", "paths", "copies", "duplicates", "members", "items", "group", "entries", "list", "matches",
                "identical", "filelist")
-_SPACE_WORDS = ("wast", "reclaim", "recover", "sav", "getback", "space", "freeable", "redundant", "duplicatebytes",
-                "duplicatesize", "extra")
+_SPACE_WORDS = ("wast", "reclaim", "recover", "sav", "getback", "space", "free", "redundant", "duplicatebytes",
+                "duplicatesize", "extra", "excess")
 _UNITS = {"": 0, "b": 0, "byte": 0, "bytes": 0, "k": 1, "kb": 1, "kib": 1, "m": 2, "mb": 2, "mib": 2, "g": 3, "gb": 3,
           "gib": 3}
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -293,18 +294,40 @@ def sets(found: list[list[str]]) -> list[frozenset]:
     return [frozenset(g) for g in found]
 
 
+class Size(float):
+    """Bytes read from a size given in a larger unit; `readings` holds every value the unit may mean (a `kB` is 1000
+    bytes or 1024, as programs differ; a `KiB` is 1024)."""
+
+    readings: tuple[float, ...] = ()
+
+
+def _sized(number: float, unit: str) -> float:
+    power = _UNITS[unit]
+    if not power:
+        return float(number)
+    size = Size(number * 1024 ** power)
+    size.readings = (number * 1024 ** power,) if "i" in unit else (number * 1024 ** power, number * 1000 ** power)
+    return size
+
+
 def _size_in(value, key: str = "") -> float | None:
-    """Bytes from a number (in the unit its key names, else bytes) or a text such as `1.5 KB`."""
+    """Bytes from a number (in the unit its key names, else bytes) or a text such as `1.5 KB`; from an object, its
+    number of bytes (`{"bytes": 2700, "human": "2.6 KiB"}`) or else its sized text."""
     if isinstance(value, bool):
         return None
     unit = next((u for u in ("kib", "mib", "gib", "kb", "mb", "gb") if key.endswith(u)), "")
     if isinstance(value, (int, float)):
-        return float(value) * 1024 ** _UNITS[unit] if unit else float(value)
+        return _sized(float(value), unit)
     if isinstance(value, str):
         match = re.fullmatch(r"\s*([\d.,]+)\s*([a-zA-Z]*)\s*", value)
         if match and match.group(2).lower() in _UNITS:
-            number = float(match.group(1).replace(",", ""))
-            return number * 1024 ** _UNITS[match.group(2).lower()]
+            return _sized(float(match.group(1).replace(",", "")), match.group(2).lower())
+    if isinstance(value, dict):
+        lowered = {norm(k): v for k, v in value.items()}
+        for name in ("bytes", "sizebytes", "size", "value", "total", "amount", "raw"):
+            if isinstance(lowered.get(name), (int, float)) and not isinstance(lowered[name], bool):
+                return float(lowered[name])
+        return next((_size_in(v) for v in lowered.values() if isinstance(v, str) and _size_in(v) is not None), None)
     return None
 
 
@@ -338,8 +361,11 @@ def space(doc) -> float:
 
 
 def same_size(found: float, wanted: int) -> bool:
-    """A size given in bytes, or in a larger unit rounded the way people round (to a tenth or a hundredth)."""
-    return abs(found - wanted) <= max(0.5, wanted * 0.0006) or (wanted >= 1000 and abs(found - wanted) <= 0.05 * 1024)
+    """A size given in bytes, or in a larger unit (of 1000 or 1024, as its text says) rounded the way people round (to a
+    tenth or a hundredth)."""
+    return any(abs(reading - wanted) <= max(0.5, wanted * 0.0006)
+               or (wanted >= 1000 and abs(reading - wanted) <= 0.05 * 1024)
+               for reading in (getattr(found, "readings", ()) or (found,)))
 
 
 # Reading the readable report.

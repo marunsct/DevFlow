@@ -1224,6 +1224,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     written = suite.test_bodies(root)
     # A file the runner skips only for its name's separator is renamed, not sent back (five rounds once ran out on it).
     suite.rename_files_the_runner_skips(root)
+    # So is a test inside a definition a later one of the same name replaces: five rounds once left it there (LF.2204).
+    suite.rename_definitions_a_later_one_replaces(root)
     # A sprint's new files are named to run after the earlier sprints' (LF.2110).
     by_sprint.name_the_addition_s_files(root)
     # So is a read of `request.baseURL`, left through three rounds although each named the corrected line.

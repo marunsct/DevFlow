@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-15 06:17 JST (written by `loop.sh state`). Harness 20f9fbf8 committed; 11724955 deployed (not the same).
-**Live, and stopped in the last day:** run-ba6d5298 running at specialist_dispatch; run-d30238cc running at architecture_review
-**Last scored:** run-c87db20d notes-api-rust 9/9 (completed, 116 active min, handoff 1.0; scored 12-15 06:07 JST); run-d30c6333 notes-api-java 9/9 (completed, 53 active min, handoff 1.0; scored 12-15 05:52 JST); run-b6450312 notes-api-ruby 9/9 (completed, 71 active min, handoff 1.0; scored 12-15 04:51 JST).
+**As of:** 12-15 08:13 JST (written by `loop.sh state`). Harness 323f028c committed; 11724955 deployed (not the same).
+**Live, and stopped in the last day:** run-343235b3 running at specialist_backend_0; run-4ca38222 running at principal_architect
+**Last scored:** run-ba6d5298 notes-api-php 9/9 (completed, 121 active min, handoff 1.0; scored 12-15 08:06 JST); run-d30238cc notes-api-csharp 9/9 (completed, 62 active min, handoff 0.875; scored 12-15 07:22 JST); run-c87db20d notes-api-rust 9/9 (completed, 116 active min, handoff 1.0; scored 12-15 06:07 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 20f9fbf8 committed; 11724955 deployed (not the same); the fix log's latest row LF.2212. |
-| Runs | 2 live: run-ba6d5298 running at specialist_dispatch; run-d30238cc running at architecture_review. |
+| Harness | 323f028c committed; 11724955 deployed (not the same); the fix log's latest row LF.2212. |
+| Runs | 2 live: run-343235b3 running at specialist_backend_0; run-4ca38222 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 11724955 (clean tree, 2026-12-14 17:10 JST); `suite-production` green on 11724955 (clean tree, 2026-12-14 17:24 JST). |

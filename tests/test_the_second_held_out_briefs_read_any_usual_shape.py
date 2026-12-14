@@ -6,8 +6,9 @@ Rigs that assumed one spelling scored right products wrong before (one route for
 a date, one way to start the program). So each rig is run here the way the scorer runs it - a copy of the benchmark's
 hidden or quality folder, run by pytest or Playwright with the product's folder in `PRODUCT_DIR` - against two right
 products written below (three for the library: one takes the moment as a date and a time, the way a correct delivered
-product was scored 0 when the rig tried only one `datetime`; four for the page: two correct delivered pages lost a test
-when the rig read a screen reader's "Removed X" as the entry still shown), which take every open choice differently and
+product was scored 0 when the rig tried only one `datetime`; five for the service: three with no OpenAPI document, each
+spelling one part a way the rig had not guessed; four for the page: two correct delivered pages lost a test when the
+rig read a screen reader's "Removed X" as the entry still shown), which take every open choice differently and
 must score full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty
 product, whose every test must fail saying what the "rig could not find". The page family needs Playwright, found where
 the scorer keeps its runner (`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
@@ -259,6 +260,133 @@ ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forev
 python3 app.py
 ''',
 }
+
+
+# signups-api, right, with no OpenAPI document for the rig to read: `/workshops` taking `capacity`, sign-ups kept in
+# arrival order beside the workshops, the first `capacity` of them holding a place. Three products are made from it,
+# each spelling one part a way the rig did not read: who has a place and who waits at `{workshop}/roster`; a sign-up
+# answered with its workshop's id before its own and cancelled at `/signups/{id}` (a shallow route); the places in the
+# list as `{"total": n, "free": m}`.
+_SIGNUPS_PLAIN = r'''import json, os, re, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote
+
+ROSTER, SHALLOW, NESTED = False, False, False
+STORE = Path(os.environ.get("DATA_DIR", ".")) / "signups.json"
+LOCK = threading.Lock()
+
+def load():
+    return json.loads(STORE.read_text()) if STORE.exists() else {"next": 1, "workshops": {}, "signups": []}
+
+def save(data):
+    STORE.parent.mkdir(parents=True, exist_ok=True)
+    STORE.write_text(json.dumps(data))
+
+def people(data, wid):
+    mine = [s["name"] for s in data["signups"] if s["workshop"] == wid]
+    places = data["workshops"][wid]["capacity"]
+    return mine[:places], mine[places:]
+
+def row(data, wid):
+    w = data["workshops"][wid]
+    free = w["capacity"] - len(people(data, wid)[0])
+    if NESTED:
+        return {"id": int(wid), "name": w["name"], "places": {"total": w["capacity"], "free": free}}
+    return {"id": int(wid), "name": w["name"], "capacity": w["capacity"], "free_places": free}
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, code, data=None):
+        raw = b"" if data is None else json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def read(self):
+        try:
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
+        except ValueError:
+            return None
+        return data if isinstance(data, dict) else None
+
+    def do_GET(self):
+        with LOCK:
+            data = load()
+            if self.path == "/workshops":
+                return self.send(200, [row(data, wid) for wid in data["workshops"]])
+            m = re.fullmatch(r"/workshops/(\d+)(/roster)?", self.path)
+            if not m or m.group(1) not in data["workshops"] or (m.group(2) and not ROSTER):
+                return self.send(404, {"error": "not found"})
+            placed, waiting = people(data, m.group(1))
+            if m.group(2):
+                return self.send(200, {"confirmed": placed, "waitlist": waiting})
+            return self.send(200, row(data, m.group(1)) if ROSTER else {**row(data, m.group(1)), "confirmed": placed,
+                                                                         "waitlist": waiting})
+
+    def do_POST(self):
+        with LOCK:
+            data = load()
+            sent = self.read() or {}
+            if self.path == "/workshops":
+                name, places = sent.get("name"), sent.get("capacity")
+                if not isinstance(name, str) or not name.strip() or type(places) is not int or places < 1:
+                    return self.send(400, {"error": "a workshop needs a name and a capacity of at least one"})
+                wid = str(data["next"])
+                data["next"] += 1
+                data["workshops"][wid] = {"name": name, "capacity": places}
+                save(data)
+                return self.send(201, row(data, wid))
+            m = re.fullmatch(r"/workshops/(\d+)/signups", self.path)
+            if not m or m.group(1) not in data["workshops"]:
+                return self.send(404, {"error": "no such workshop"})
+            wid, who = m.group(1), sent.get("name")
+            if not isinstance(who, str) or not who.strip():
+                return self.send(400, {"error": "a sign-up needs a name"})
+            if any(s["workshop"] == wid and s["name"] == who for s in data["signups"]):
+                return self.send(409, {"error": "already signed up"})
+            sid = data["next"]
+            data["next"] += 1
+            data["signups"].append({"id": sid, "workshop": wid, "name": who})
+            save(data)
+            status = "confirmed" if who in people(data, wid)[0] else "waitlisted"
+            if SHALLOW:
+                return self.send(201, {"workshop_id": int(wid), "signup_id": sid, "name": who, "status": status})
+            return self.send(201, {"id": sid, "name": who, "status": status})
+
+    def do_DELETE(self):
+        with LOCK:
+            data = load()
+            m = re.fullmatch(r"/signups/(\d+)", self.path) if SHALLOW else \
+                re.fullmatch(r"/workshops/(\d+)/signups/(.+)", self.path)
+            if not m:
+                return self.send(404, {"error": "not found"})
+            if SHALLOW:
+                gone = [s for s in data["signups"] if str(s["id"]) == m.group(1)]
+            else:
+                gone = [s for s in data["signups"] if s["workshop"] == m.group(1) and s["name"] == unquote(m.group(2))]
+            if not gone:
+                return self.send(404, {"error": "not signed up"})
+            data["signups"].remove(gone[0])
+            save(data)
+            self.send(204)
+
+ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+'''
+
+
+def _signups(flags: str) -> dict[str, str]:
+    return {'server.py': _SIGNUPS_PLAIN.replace("ROSTER, SHALLOW, NESTED = False, False, False", flags),
+            'start.sh': 'exec python3 server.py\n'}
+
+
+SIGNUPS_ROSTER = _signups("ROSTER, SHALLOW, NESTED = True, False, False")
+SIGNUPS_SHALLOW = _signups("ROSTER, SHALLOW, NESTED = False, True, False")
+SIGNUPS_NESTED_PLACES = _signups("ROSTER, SHALLOW, NESTED = False, False, True")
 
 
 # dupes-cli, right: a package declared in pyproject.toml's [project.scripts], JSON groups as objects of absolute
@@ -860,7 +988,7 @@ COUNTDOWN_TYPED_DATE = {'index.html': _COUNTDOWN_SPOKEN.replace("say(`Added ${na
 
 
 PYTHON_FAMILIES = {
-    "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE),
+    "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES),
     "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT),
     "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME),
 }
@@ -1008,7 +1136,8 @@ def test_a_second_held_out_brief_is_held_out_with_one_rig_for_both_sets(name):
 
 @pytest.mark.parametrize("name, which, part", [(n, w, p) for n in PYTHON_FAMILIES
                                                for w in range(len(PYTHON_FAMILIES[n])) for p in ("hidden", "quality")],
-                         ids=lambda v: {0: "first spelling", 1: "second spelling", 2: "third spelling"}.get(v, v)
+                         ids=lambda v: {0: "first spelling", 1: "second spelling", 2: "third spelling",
+                                        3: "fourth spelling", 4: "fifth spelling"}.get(v, v)
                          if isinstance(v, int) else v)
 def test_a_right_product_spelled_either_way_scores_full_marks(name, which, part, tmp_path):
     product = _write(tmp_path / "product", PYTHON_FAMILIES[name][which])
@@ -1092,6 +1221,19 @@ def test_who_has_a_place_and_who_waits_is_read_in_any_usual_shape(answer, tmp_pa
     rig = _rig("signups-api", tmp_path, monkeypatch)
 
     assert rig.view_from(answer) == (["Ann", "Bob"], ["Cid", "Dee"])
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ({"id": 12, "workshop_id": 3, "name": "Ann", "status": "confirmed"}, 12),
+    ({"workshop_id": 3, "signup_id": 12, "name": "Ann", "status": "confirmed"}, 12),
+    ({"workshop": {"id": 3}, "signup": {"registration_id": "r-12", "participant": "Ann"}, "status": "waiting"}, "r-12"),
+    ({"workshop_id": 3, "name": "Ann", "status": "confirmed"}, None),
+], ids=["its own id", "its id after the workshop's", "inside the answer", "none of its own"])
+def test_a_sign_up_s_id_is_its_own_never_its_workshop_s(answer, expected, tmp_path, monkeypatch):
+    """A cancellation by id was sent the workshop's id when the sign-up's answer named the workshop first."""
+    rig = _rig("signups-api", tmp_path, monkeypatch)
+
+    assert rig.signup_id_from(answer, "Ann") == expected
 
 
 def test_free_places_are_read_under_any_usual_key_and_never_from_the_places_alone(tmp_path, monkeypatch):

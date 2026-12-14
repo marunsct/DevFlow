@@ -2310,6 +2310,25 @@ def _runs_the_locked_suite(command: str, root: Path | None) -> bool:
         return False
 
 
+def _runs_the_pack_s_unit_command(argv: list[str], root: Path | None) -> bool:
+    """Whether `argv` is the product's own unit test command as its pack runs it, word for word (the command the
+    release's CI file runs as its unit step); False when it cannot be told."""
+    if root is None or not argv:
+        return False
+    try:
+        from app.stacks import contract
+
+        found = contract.the_pack(root)
+        if not found:
+            return False
+        pack, record = found
+        commands = pack.commands(str(record.get("project") or ""), record.get("package"))
+        return any(argv == [str(word) for word in unit] for unit in (record.get("unit_test"), commands.get("unit_test"))
+                   if unit)
+    except Exception:  # noqa: BLE001 - a rule that cannot tell judges the line as before
+        return False
+
+
 def _runs_a_test_runner(argv: list[str], names: frozenset[str]) -> bool:
     """Whether a command line runs a test runner - the product's own unit tests, say - and not the product: the
     sandbox's own reading of a test run (`sandbox._runs_tests`, any language), with words naming a file left out and
@@ -2417,6 +2436,13 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                 unchecked.append(f"{check.line} (it reads {named}, a file the product's builders wrote and the harness "
                                  f"neither wrote nor locked, so nothing shows it holds the input the line refuses; "
                                  f"the product read it and exited 0)")
+            elif decided and not refuses and _runs_the_pack_s_unit_command(argv, root):
+                # The product's own unit tests, by the very command the release's CI file runs as its unit step: that
+                # step judges each failing test (set aside beside a locked suite that passed in full, else a gap that
+                # blocks; `stranger_replay`), after this probe. Charged here too, one wrong unit test was a second
+                # blocking gap on a product passing every hidden test.
+                unchecked.append(f"{check.line} (it runs the product's own unit tests by the pack's unit command, which "
+                                 f"the release runs from the CI file and judges test by test; here it exited {code})")
             elif decided:
                 failed.append(f"{charged}{check.line} - it exited {code}"
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))

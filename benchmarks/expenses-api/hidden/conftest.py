@@ -11,6 +11,9 @@ What the brief leaves open is discovered, never assumed:
 - the totals per category: the first of the usual paths, or a GET path of the OpenAPI document that names totals, a
   summary, categories, statistics or a report, whose answer holds the probe expense's category with its amount, in any
   of the usual shapes (`{category: total}`, `[{"category": c, "total": t}]`, either inside a wrapper object);
+- an amount or a total in euros, or in cents where its key says so (`amount_cents`, `total_cents`, `cents`, or a
+  wrapper such as `totals_cents`): the brief says "euros with cents" and fixes no unit for the answer, so a value is
+  read as cents only when its own key names cents, and must still equal the expected euros;
 - a refusal or a "does not exist" is any 4xx answer; a success is any 2xx answer.
 Field names are the brief's own words: `amount`, `category`, `date`, `note`.
 """
@@ -39,6 +42,7 @@ TOTALS_AT_THE_ROOT = ("/totals", "/summary", "/categories/totals", "/totals/cate
                       "/api/categories", "/api/stats", "/api/report", "/api/reports/categories")
 _NAME_KEYS = ("category", "name", "key", "label")
 _TOTAL_KEYS = ("total", "sum", "amount", "total_amount", "totalamount", "amount_total", "spent", "value")
+_AMOUNT_KEYS = ("amount",)
 
 
 def _free_port() -> int:
@@ -111,6 +115,35 @@ def number(value) -> float | None:
     return None
 
 
+def names_cents(key) -> bool:
+    """A key that says its number is in cents: `cents`, `total_cents`, `amountCents`, `amount_in_cents`."""
+    return str(key).lower().replace("-", "_").endswith("cents")
+
+
+def _cents_spellings(keys) -> list[str]:
+    return [f"{k}{joint}cents" for k in keys for joint in ("_", "", "_in_")] + ["cents"]
+
+
+def euros(key, value, in_cents: bool = False) -> float | None:
+    """A number under `key` in euros: as given, or divided by 100 when the key (or its wrapper) says cents."""
+    found = number(value)
+    return None if found is None else found / 100 if in_cents or names_cents(key) else found
+
+
+def _read(row: dict, keys, in_cents: bool = False) -> float | None:
+    """The first of `keys`, else of their cents spellings, that holds a number, in euros."""
+    lowered = {str(k).lower(): v for k, v in row.items()}
+    for key in (*keys, *_cents_spellings(keys)):
+        if key in lowered and number(lowered[key]) is not None:
+            return euros(key, lowered[key], in_cents)
+    return None
+
+
+def amount_of(record) -> float | None:
+    """An expense's amount in euros: `amount`, or `amount_cents` (or `cents`) divided by 100."""
+    return _read(record, _AMOUNT_KEYS) if isinstance(record, dict) else None
+
+
 def same(text, other) -> bool:
     """Two category names alike, ignoring case: whether the product folds case is left open by the brief."""
     return isinstance(text, str) and isinstance(other, str) and text.strip().lower() == other.strip().lower()
@@ -133,28 +166,28 @@ def id_of(record: dict):
     return next((v for k, v in record.items() if k.lower().endswith("id") and isinstance(v, (int, str))), None)
 
 
-def _total_in(row: dict) -> float | None:
-    lowered = {str(k).lower(): v for k, v in row.items()}
-    for key in _TOTAL_KEYS:
-        if key in lowered and number(lowered[key]) is not None:
-            return number(lowered[key])
-    numeric = [number(v) for k, v in lowered.items()
-               if isinstance(v, (int, float)) and number(v) is not None and k not in {"count", "n", "expenses", "items"}]
+def _total_in(row: dict, in_cents: bool = False) -> float | None:
+    found = _read(row, _TOTAL_KEYS, in_cents)
+    if found is not None:
+        return found
+    numeric = [euros(k, v, in_cents) for k, v in row.items() if isinstance(v, (int, float)) and number(v) is not None
+               and str(k).lower() not in {"count", "n", "expenses", "items"}]
     return numeric[0] if len(numeric) == 1 else None
 
 
-def totals_from(data) -> dict[str, float]:
-    """Category (in lower case) -> total from an answer of any of the usual shapes; {} when it holds none."""
+def totals_from(data, in_cents: bool = False) -> dict[str, float]:
+    """Category (in lower case) -> total in euros from an answer of any of the usual shapes; {} when it holds none.
+    `in_cents`: the answer sits under a key that names cents (`{"totals_cents": {...}}`)."""
     if isinstance(data, dict) and data:
         if all(number(v) is not None for v in data.values()):
-            return {str(k).lower(): number(v) for k, v in data.items()}
+            return {str(k).lower(): euros("", v, in_cents) for k, v in data.items()}
         if all(isinstance(v, dict) for v in data.values()):
-            found = {str(k).lower(): _total_in(v) for k, v in data.items()}
+            found = {str(k).lower(): _total_in(v, in_cents) for k, v in data.items()}
             if all(v is not None for v in found.values()):
                 return found
-        for value in data.values():
+        for key, value in data.items():
             if isinstance(value, (dict, list)):
-                found = totals_from(value)
+                found = totals_from(value, in_cents or names_cents(key))
                 if found:
                     return found
         return {}
@@ -167,7 +200,7 @@ def totals_from(data) -> dict[str, float]:
             name = next((lowered[k] for k in _NAME_KEYS if isinstance(lowered.get(k), str)), None)
             if name is None:
                 name = next((v for v in row.values() if isinstance(v, str)), None)
-            total = _total_in(row)
+            total = _total_in(row, in_cents)
             if name is None or total is None:
                 return {}
             found[name.lower()] = total
@@ -309,14 +342,14 @@ class Expenses:
             body = made.json()
         except ValueError:
             body = None
-        if isinstance(body, dict) and id_of(body) is not None and "amount" in body:
+        if isinstance(body, dict) and id_of(body) is not None and amount_of(body) is not None:
             return body
         if isinstance(body, dict):
             inner = next((v for v in body.values() if isinstance(v, dict) and id_of(v) is not None), None)
             if inner is not None:
                 return inner
         match = [r for r in self.listed(client) if same(r.get("category"), fields.get("category"))
-                 and abs((number(r.get("amount")) or 0) - (number(fields.get("amount")) or 0)) < 0.005]
+                 and abs((amount_of(r) or 0) - (number(fields.get("amount")) or 0)) < 0.005]
         assert match, "the expense added is not in the list"
         return match[-1]
 

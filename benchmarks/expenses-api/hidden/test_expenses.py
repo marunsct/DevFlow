@@ -8,11 +8,11 @@ from datetime import date, datetime, timezone
 
 import httpx
 
-from conftest import category, id_of, number, ok, refused, same
+from conftest import amount_of, category, id_of, ok, refused, same
 
 
 def _amount(record) -> float:
-    return number(record.get("amount"))
+    return amount_of(record)
 
 
 def _has_date(record, *days: str) -> bool:

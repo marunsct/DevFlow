@@ -1946,8 +1946,12 @@ def _it_printed(output: str, expected: str) -> bool:
     break, and each placeholder matches any text on its line.
     """
     want = expected.strip().replace("\\n", "\n")
+    # Text the line quotes whole in code quotes is the text: `` `words: 0\nlines: 0` ``.
+    if len(want) > 1 and want[0] == want[-1] == "`" and "`" not in want[1:-1]:
+        want = want[1:-1].strip()
     if not _A_PLACEHOLDER.search(want):
-        return output.strip() == want or want in (line.strip() for line in output.splitlines())
+        return (output.strip() == want or want in (line.strip() for line in output.splitlines())
+                or _whole_lines_hold(output, want))
     lines = []
     for line in (line.strip() for line in want.splitlines()):
         if line:
@@ -1955,6 +1959,29 @@ def _it_printed(output: str, expected: str) -> bool:
             lines.append(r"[ \t]*" + "".join(".+?" if _A_PLACEHOLDER.fullmatch(part) else re.escape(part)
                                                for part in parts if part) + r"[ \t]*")
     return re.search("\n".join(lines), output.strip(), re.M) is not None
+
+
+def _whole_lines_hold(output: str, want: str) -> bool:
+    """Whether consecutive whole lines of the output are the expected text, whitespace runs read as one space.
+
+    A contract line is read with its whitespace runs made one space (`parse`), so an output of several lines that the
+    specification wrote out (`acme 2.5 h` / `birchwood 1.5 h` / `total 4 h`) reaches the check as one line,
+    `acme 2.5 h birchwood 1.5 h total 4 h`, which no single line of what the product printed can equal.
+    """
+    target = " ".join(want.split())
+    lines = [" ".join(line.split()) for line in output.splitlines()]
+    if not target:
+        return False
+    for start in range(len(lines)):
+        joined = ""
+        for line in lines[start:]:
+            if line:
+                joined = f"{joined} {line}".strip()
+            if joined == target:
+                return True
+            if len(joined) > len(target):
+                break
+    return False
 
 
 #: Words a line uses to say what a command prints rather than to give it: the parts of a help text, a report's shape,
@@ -2014,6 +2041,10 @@ def is_a_pure_literal(expected: str) -> bool:
     text = str(expected or "")
     if not text.strip() or _A_DESCRIBED_OUTPUT.search(text) or _described_in_words(text):
         return False
+    # Code quotes around a part of the text, not the whole of it, set a quoted output among words about it.
+    whole = text.strip()
+    if "`" in whole and not (whole[0] == whole[-1] == "`" and "`" not in whole[1:-1]):
+        return False
     bare = _QUOTED_STRING.sub(" ", text)
     joining = sum(word.lower() in _WORDS_THAT_JOIN_PROSE for word in _A_WORD.findall(bare))
     # One joining word beside a word about output is prose too: `Contains a listening line`, `the USAGE_TEXT block`.
@@ -2060,6 +2091,33 @@ def what_a_described_output_shows(printed: str, on_standard_error: str, expected
         return "unchecked", (f"its printed text is described, not given; `{missing[0][:60]}`, which the description "
                              f"quotes, is not in what it printed")
     return "unchecked", "its printed text is described, not given"
+
+
+def what_the_printed_text_shows(printed: str, on_standard_error: str, expected: str, *,
+                                a_success_line: bool = True) -> tuple[str, str]:
+    """("kept" | "broken" | "unchecked", why) for what a command printed, against the text its contract line gives.
+
+    Only a decided difference breaks a line (owner, 2026-12-15): the line gives a pure literal
+    (`is_a_pure_literal`), or says it prints nothing (`(empty)`), and the command printed anything else on standard
+    output, nothing included; or a success
+    line promises output and the command printed nothing at all, on either stream. Every other difference is
+    unchecked, with its reason - prose about the output, a placeholder, a line saying it prints nothing - since prose
+    and a shape cannot be compared with text. Measured over Batches 1 and 2: the contract probe blocked six products
+    that passed every hidden test, each time on a shape no earlier pattern knew; a rule listing what may break a line
+    does not grow with every new shape.
+    """
+    out, err = str(printed or "").strip(), str(on_standard_error or "").strip()
+    if _it_printed(out, expected):
+        return "kept", ""
+    if _NOTHING_PRINTED.match(expected.strip()):
+        # `(empty)`, `nothing`: the literal is no text at all, so any text on standard output differs from it.
+        return ("kept", "") if not out else ("broken", f"it printed {out[:120]!r}")
+    if is_a_pure_literal(expected):
+        return "broken", f"it printed {out[:120]!r}"
+    shows, why = what_a_described_output_shows(out, err, expected)
+    if shows == "broken" and not a_success_line:
+        return "unchecked", why
+    return shows, why
 
 
 #: Small exit codes written as words: "exits with code one".
@@ -2364,19 +2422,16 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))
             else:
                 unchecked.append(f"{check.line} ({with_a_sample})")
-        elif check.stdout and not a_test_run and not _it_printed(
-                printed := str(outcome.get("stdout") or outcome.get("output") or "").strip(), check.stdout) \
-                and not (_NOTHING_PRINTED.match(check.stdout.strip()) and not printed):
-            if _A_DESCRIBED_OUTPUT.search(check.stdout) or _described_in_words(check.stdout):
-                shows, why = what_a_described_output_shows(printed, str(outcome.get("stderr") or ""), check.stdout)
-                if shows == "broken" and decided and check.exit_code == 0:
-                    failed.append(f"{charged}{check.line} - {why}")
-                elif shows != "kept":
-                    unchecked.append(f"{check.line} ({why})")
-            elif sampled:
-                unchecked.append(f"{check.line} (run with a sample text file for its file, it printed {printed[:80]!r})")
-            else:
-                failed.append(f"{charged}{check.line} - it printed {printed[:120]!r}")
+        elif check.stdout and not a_test_run:
+            shows, why = what_the_printed_text_shows(
+                str(outcome.get("stdout") or outcome.get("output") or ""), str(outcome.get("stderr") or ""),
+                check.stdout, a_success_line=check.exit_code == 0)
+            if shows == "broken" and decided:
+                failed.append(f"{charged}{check.line} - {why}")
+            elif shows == "broken":
+                unchecked.append(f"{check.line} ({with_a_sample}, {why})")
+            elif shows == "unchecked":
+                unchecked.append(f"{check.line} ({why})")
 
 
 #: What the product printed while the last probe ran in each project folder, read by `what_the_server_printed`.

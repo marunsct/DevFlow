@@ -165,6 +165,8 @@ x-app-env: &app-env
   FEWER_OVERLAPPING_CRITERIA: ${FEWER_OVERLAPPING_CRITERIA:-off}
   CROSS_CUTTING_CRITERIA_BY_SPRINT: ${CROSS_CUTTING_CRITERIA_BY_SPRINT:-off}
   AWKWARD_DATA_IN_THE_SUITE: ${AWKWARD_DATA_IN_THE_SUITE:-off}
+  # LF.2230: the suite read against the brief before the lock (one judgement call a lock); on for the measured arm.
+  SUITE_JUDGED_AGAINST_THE_BRIEF: ${SUITE_JUDGED_AGAINST_THE_BRIEF:-on}
   # Per-role audit 2026-11-20 (items 4, 7, 8): smaller prompts, each read once per run, off until measured.
   QA_PROMPT_TRIMMED: ${QA_PROMPT_TRIMMED:-off}
   REVIEWER_SHAPED_PLUGIN_CONTENT: ${REVIEWER_SHAPED_PLUGIN_CONTENT:-off}

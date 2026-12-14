@@ -41,7 +41,9 @@ BEFORE_THE_SEND_BACK = f"{contract.HARNESS_DIR}/suite-before-the-send-back.json"
 #: The review's once-per-lock send-backs at its limit, in the suite's state; every lock clears them with the copy
 #: above, so a reopened suite has them again. Found in a code review: a repair out of rounds locked without clearing
 #: them, so the next reopen had none and could later put back a suite from before that lock.
-ONCE_AT_THE_LIMIT = ("partial_strengthened_once", "cannot_pass_repaired_once", "strengthened_once", "cannot_pass_sent")
+ONCE_AT_THE_LIMIT = ("partial_strengthened_once", "cannot_pass_repaired_once", "strengthened_once", "cannot_pass_sent",
+                     # The send-backs of the suite read against the brief (`suite_against_the_brief.SENT_KEY`).
+                     "brief_rules_sent")
 #: Every version of the suite that was ever locked, `v1`, `v2`, ..., each next
 #: to `vN.diff` - what changed from the version before. A lock replaces the
 #: snapshot, so when QA repaired a reopened suite nothing showed what it

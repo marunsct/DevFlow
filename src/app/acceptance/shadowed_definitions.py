@@ -24,15 +24,6 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
-class Shadowed:
-    """A definition a later one of the same name replaces: its name and the 1-based lines of both."""
-
-    name: str
-    line: int
-    replaced_at: int
-
-
-@dataclass(frozen=True)
 class _Definition:
     name: str
     index: int
@@ -102,12 +93,6 @@ def _the_replaced(lines: Sequence[str], suffix: str) -> list[tuple[_Definition, 
         if any(start.search(_block(lines, definition)) for start in test_starts):
             replaced.append((definition, later))
     return replaced
-
-
-def shadowed(text: str, suffix: str) -> list[Shadowed]:
-    """The definitions in a test file of `suffix` that hold a test and that a later one of the same name replaces."""
-    lines = (text or "").splitlines(keepends=True)
-    return [Shadowed(earlier.name, earlier.index + 1, later.index + 1) for earlier, later in _the_replaced(lines, suffix)]
 
 
 def renamed(text: str, suffix: str) -> tuple[str, list[str]]:

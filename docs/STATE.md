@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-14 16:21 JST (written by `loop.sh state`). Harness ca611b5e committed; ec5bffca deployed (not the same).
-**Live, and stopped in the last day:** run-bad15500 failed at failed
+**As of:** 12-14 17:38 JST (written by `loop.sh state`). Harness 11724955 committed; 11724955 deployed.
+**Live, and stopped in the last day:** run-bfae34ae running at consult_database; run-b8846377 running at stack_selector; run-bad15500 failed at failed
 **Last scored:** run-76da39a6 fullstack-bookmarks-py 8/8 (completed, 163 active min, handoff 1.0; scored 12-14 15:51 JST); run-7191d6dc tasks-api 10/10 (completed, 138 active min, handoff 0.875; scored 12-14 15:07 JST); run-943aa3f1 textkit-lib 7/8 (completed, FALSE ACCEPTANCE, 27 active min, handoff 1.0; scored 12-14 12:51 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | ca611b5e committed; ec5bffca deployed (not the same); the fix log's latest row LF.2202. |
-| Runs | 1 live: run-bad15500 failed at failed. |
+| Harness | 11724955 committed; 11724955 deployed; the fix log's latest row LF.2212. |
+| Runs | 3 live: run-bfae34ae running at consult_database; run-b8846377 running at stack_selector; run-bad15500 failed at failed. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 94aca064 (dirty tree, 2026-12-13 16:14 JST); `suite-production` green on 8b7df472 (clean tree, 2026-12-13 16:19 JST). |
+| Suites | `suite` green on 11724955 (clean tree, 2026-12-14 17:10 JST); `suite-production` green on 11724955 (clean tree, 2026-12-14 17:24 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):

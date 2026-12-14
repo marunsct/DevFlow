@@ -1946,8 +1946,12 @@ def _it_printed(output: str, expected: str) -> bool:
     break, and each placeholder matches any text on its line.
     """
     want = expected.strip().replace("\\n", "\n")
+    # Text the line quotes whole in code quotes is the text: `` `words: 0\nlines: 0` ``.
+    if len(want) > 1 and want[0] == want[-1] == "`" and "`" not in want[1:-1]:
+        want = want[1:-1].strip()
     if not _A_PLACEHOLDER.search(want):
-        return output.strip() == want or want in (line.strip() for line in output.splitlines())
+        return (output.strip() == want or want in (line.strip() for line in output.splitlines())
+                or _whole_lines_hold(output, want))
     lines = []
     for line in (line.strip() for line in want.splitlines()):
         if line:
@@ -1955,6 +1959,29 @@ def _it_printed(output: str, expected: str) -> bool:
             lines.append(r"[ \t]*" + "".join(".+?" if _A_PLACEHOLDER.fullmatch(part) else re.escape(part)
                                                for part in parts if part) + r"[ \t]*")
     return re.search("\n".join(lines), output.strip(), re.M) is not None
+
+
+def _whole_lines_hold(output: str, want: str) -> bool:
+    """Whether consecutive whole lines of the output are the expected text, whitespace runs read as one space.
+
+    A contract line is read with its whitespace runs made one space (`parse`), so an output of several lines that the
+    specification wrote out (`acme 2.5 h` / `birchwood 1.5 h` / `total 4 h`) reaches the check as one line,
+    `acme 2.5 h birchwood 1.5 h total 4 h`, which no single line of what the product printed can equal.
+    """
+    target = " ".join(want.split())
+    lines = [" ".join(line.split()) for line in output.splitlines()]
+    if not target:
+        return False
+    for start in range(len(lines)):
+        joined = ""
+        for line in lines[start:]:
+            if line:
+                joined = f"{joined} {line}".strip()
+            if joined == target:
+                return True
+            if len(joined) > len(target):
+                break
+    return False
 
 
 #: Words a line uses to say what a command prints rather than to give it: the parts of a help text, a report's shape,
@@ -1987,6 +2014,42 @@ def _described_in_words(expected: str) -> bool:
     """
     bare = _A_PLACEHOLDER.sub(" ", _A_QUOTED_FRAGMENT.sub(" ", expected))
     return _WORDS_ABOUT_OUTPUT.search(bare) is not None and (len(_A_WORD_OF_PROSE.findall(bare)) >= 4 or "`" in expected)
+
+
+#: The small words that join prose: an output a line gives as itself seldom holds two of them outside its quoted text.
+_WORDS_THAT_JOIN_PROSE = frozenset(
+    "a an the of with whose which that and or but from into to for each every same is are was were be been being its "
+    "their as by at only then when where if than any all this these those it they also so such through against".split())
+#: A word, any letters, not part of a flag, a name or a value.
+_A_WORD = re.compile(r"(?<![\w\\-])[A-Za-z]+(?![\w-])")
+
+
+def is_a_pure_literal(expected: str) -> bool:
+    """Whether a line's expected text is the output itself, so that any other output is decided to differ.
+
+    Not when it holds a placeholder or describes the output (`_A_DESCRIBED_OUTPUT`, `_described_in_words`), when code
+    quotes set off only a part of it, or when, outside its quoted strings, it holds two or more of the small words that
+    join prose (`the`, `with`, `and`, `from`, `is` ...), or one beside a word about output (`line`, `block`,
+    `contains`). `total 0 h`, `{"words": 6}`, `invalid time: 24:00` and `No duplicate files found in photos.` are
+    literals; `installs the local package editable plus pytest from the dev extra` and `The unit suite passes and writes
+    its report` are prose, and an output that differs from prose decides nothing.
+
+    Measured on two releases (a library and a service, both passing every hidden test): `pip install -e ".[dev]" ->
+    stdout 'installs the local textkit package editable plus pytest ...'` and `npm run test:acceptance -> stdout
+    "Playwright request-fixture results against the service the harness starts ..."` were failed as broken contracts,
+    the prose compared character for character with what the command printed.
+    """
+    text = str(expected or "")
+    if not text.strip() or _A_DESCRIBED_OUTPUT.search(text) or _described_in_words(text):
+        return False
+    # Code quotes around a part of the text, not the whole of it, set a quoted output among words about it.
+    whole = text.strip()
+    if "`" in whole and not (whole[0] == whole[-1] == "`" and "`" not in whole[1:-1]):
+        return False
+    bare = _QUOTED_STRING.sub(" ", text)
+    joining = sum(word.lower() in _WORDS_THAT_JOIN_PROSE for word in _A_WORD.findall(bare))
+    # One joining word beside a word about output is prose too: `Contains a listening line`, `the USAGE_TEXT block`.
+    return joining == 0 or joining == 1 and _WORDS_ABOUT_OUTPUT.search(bare) is None
 
 
 def _what_a_description_quotes(expected: str) -> list[str]:
@@ -2029,6 +2092,33 @@ def what_a_described_output_shows(printed: str, on_standard_error: str, expected
         return "unchecked", (f"its printed text is described, not given; `{missing[0][:60]}`, which the description "
                              f"quotes, is not in what it printed")
     return "unchecked", "its printed text is described, not given"
+
+
+def what_the_printed_text_shows(printed: str, on_standard_error: str, expected: str, *,
+                                a_success_line: bool = True) -> tuple[str, str]:
+    """("kept" | "broken" | "unchecked", why) for what a command printed, against the text its contract line gives.
+
+    Only a decided difference breaks a line (owner, 2026-12-15): the line gives a pure literal (`is_a_pure_literal`),
+    or says it prints nothing (`(empty)`), and the command printed anything else on standard output, nothing included;
+    or a success line promises output and the command printed nothing at all, on either stream. Every other difference
+    is unchecked, with its reason - prose about the output, a placeholder, a shape - since prose and a shape cannot be
+    compared with text. A described output still keeps its line by printing every fragment it quotes
+    (`what_a_described_output_shows`). Measured over two batches: the contract probe blocked six products that passed
+    every hidden test, each time on a shape no earlier pattern knew; a rule listing what may break a line does not grow
+    with every new shape.
+    """
+    out, err = str(printed or "").strip(), str(on_standard_error or "").strip()
+    if _it_printed(out, expected):
+        return "kept", ""
+    if _NOTHING_PRINTED.match(expected.strip()):
+        # `(empty)`, `nothing`: the literal is no text at all, so any text on standard output differs from it.
+        return ("kept", "") if not out else ("broken", f"it printed {out[:120]!r}")
+    if is_a_pure_literal(expected):
+        return "broken", f"it printed {out[:120]!r}"
+    shows, why = what_a_described_output_shows(out, err, expected)
+    if shows == "broken" and not a_success_line:
+        return "unchecked", why
+    return shows, why
 
 
 #: Small exit codes written as words: "exits with code one".
@@ -2090,6 +2180,46 @@ def _a_crash(output: str) -> bool:
 
 #: A word that names a file by its extension: `sample.txt`, `data.csv`, never a flag, a number or a bare word.
 _A_FILE_NAME = re.compile(r"^[\w][\w.-]*\.[A-Za-z][A-Za-z0-9]{0,4}$")
+
+
+#: Words a program uses to say a path it was given is not there: a path's own error (`No such file or directory`,
+#: `ENOENT`, `cannot open`), or a word for a path with a word for its absence (`folder not found`, `file does not
+#: exist`). `no such command` and `unknown command` say no such thing.
+_ABSENT = r"(?:not found|does ?n[o']t exist|does not exist|missing|nonexistent)"
+_A_PATH_WORD = r"(?:file|folder|directory|dir|path)s?"
+_SAID_MISSING = re.compile(
+    r"\bno such (?:file|directory|folder|path)\b|\bENOENT\b|\bFileNotFoundError\b|\bNotADirectoryError\b"
+    r"|\b(?:cannot|can't|could not|couldn't|unable to) (?:open|read|access|stat)\b|\bnot a (?:directory|folder|file)\b"
+    r"|\b" + _A_PATH_WORD + r"\b.*\b" + _ABSENT + r"\b|\b" + _ABSENT + r"\b.*\b" + _A_PATH_WORD + r"\b", re.I)
+
+
+def _a_path_said_missing(argv: list[str], root: Path | None, project: str, outcome: dict[str, Any]) -> str:
+    """The first argument naming a file or folder the product does not carry, which the product's output names on a
+    line saying it is missing; "" when none does.
+
+    LF.2097 knew only a file named by its extension (`sample.txt`). Measured on a dupes-cli release (10/10 hidden
+    tests): nine lines `dupes photos -> stdout '...' exit 0` named the folder of duplicates the locked tests build in a
+    temporary place, and the product rightly answered `dupes: folder not found: photos` with exit 2. A bare word may be
+    a subcommand or a value rather than a path, so it counts only when the product itself says that word is missing.
+    The program, its `-m` module, options and URLs are never taken for one.
+    """
+    if root is None or not argv:
+        return ""
+    folder = root / project if project else root
+    said = f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}"
+    module = argv[2] if len(argv) >= 3 and argv[1] == "-m" else ""
+    for word in argv[1:]:
+        if not word or word.startswith("-") or word == module or "://" in word or word.isdigit():
+            continue
+        try:
+            if (folder / word).exists() or (root / word).exists():
+                continue
+        except OSError:
+            continue
+        named = re.compile(r"(?<![\w.-])" + re.escape(word.rstrip("/")) + r"(?![\w-])")
+        if any(named.search(line) and _SAID_MISSING.search(line) for line in said.splitlines()):
+            return word
+    return ""
 
 
 def _a_file_only_the_tests_make(argv: list[str], root: Path | None, project: str) -> str:
@@ -2221,6 +2351,25 @@ def _runs_the_locked_suite(command: str, root: Path | None) -> bool:
         return False
 
 
+def _runs_the_pack_s_unit_command(argv: list[str], root: Path | None) -> bool:
+    """Whether `argv` is the product's own unit test command as its pack runs it, word for word (the command the
+    release's CI file runs as its unit step); False when it cannot be told."""
+    if root is None or not argv:
+        return False
+    try:
+        from app.stacks import contract
+
+        found = contract.the_pack(root)
+        if not found:
+            return False
+        pack, record = found
+        commands = pack.commands(str(record.get("project") or ""), record.get("package"))
+        return any(argv == [str(word) for word in unit] for unit in (record.get("unit_test"), commands.get("unit_test"))
+                   if unit)
+    except Exception:  # noqa: BLE001 - a rule that cannot tell judges the line as before
+        return False
+
+
 def _runs_a_test_runner(argv: list[str], names: frozenset[str]) -> bool:
     """Whether a command line runs a test runner - the product's own unit tests, say - and not the product: the
     sandbox's own reading of a test run (`sandbox._runs_tests`, any language), with words naming a file left out and
@@ -2321,6 +2470,10 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
                                  f"it exited {code})")
+            elif decided and not refuses and (absent := _a_path_said_missing(argv, root, project, outcome)):
+                unchecked.append(f"{check.line} (it names `{absent}`, a file or folder the product does not carry "
+                                 f"and only the locked tests make; run without it, the product said it is missing and "
+                                 f"exited {code})")
             elif decided and refuses and code == 0 and unvouched.get(check.line):
                 # A refusal holds only if the input is what the line says it is; a file the product's builders wrote,
                 # which the harness neither wrote nor locked, cannot show that, so the success proves nothing (LF.2148).
@@ -2328,24 +2481,29 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                 unchecked.append(f"{check.line} (it reads {named}, a file the product's builders wrote and the harness "
                                  f"neither wrote nor locked, so nothing shows it holds the input the line refuses; "
                                  f"the product read it and exited 0)")
+            elif decided and not refuses and _runs_the_pack_s_unit_command(argv, root):
+                # The product's own unit tests, by the very command the release's CI file runs as its unit step: that
+                # step judges each failing test (set aside beside a locked suite that passed in full, else a gap that
+                # blocks; `stranger_replay`), after this probe. Charged here too, one wrong unit test was a second
+                # blocking gap on a product passing every hidden test.
+                unchecked.append(f"{check.line} (it runs the product's own unit tests by the pack's unit command, "
+                                 f"which the release runs from the CI file and judges test by test; here it exited "
+                                 f"{code})")
             elif decided:
                 failed.append(f"{charged}{check.line} - it exited {code}"
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))
             else:
                 unchecked.append(f"{check.line} ({with_a_sample})")
-        elif check.stdout and not a_test_run and not _it_printed(
-                printed := str(outcome.get("stdout") or outcome.get("output") or "").strip(), check.stdout) \
-                and not (_NOTHING_PRINTED.match(check.stdout.strip()) and not printed):
-            if _A_DESCRIBED_OUTPUT.search(check.stdout) or _described_in_words(check.stdout):
-                shows, why = what_a_described_output_shows(printed, str(outcome.get("stderr") or ""), check.stdout)
-                if shows == "broken" and decided and check.exit_code == 0:
-                    failed.append(f"{charged}{check.line} - {why}")
-                elif shows != "kept":
-                    unchecked.append(f"{check.line} ({why})")
-            elif sampled:
-                unchecked.append(f"{check.line} (run with a sample text file for its file, it printed {printed[:80]!r})")
-            else:
-                failed.append(f"{charged}{check.line} - it printed {printed[:120]!r}")
+        elif check.stdout and not a_test_run:
+            shows, why = what_the_printed_text_shows(
+                str(outcome.get("stdout") or outcome.get("output") or ""), str(outcome.get("stderr") or ""),
+                check.stdout, a_success_line=check.exit_code == 0)
+            if shows == "broken" and decided:
+                failed.append(f"{charged}{check.line} - {why}")
+            elif shows == "broken":
+                unchecked.append(f"{check.line} ({with_a_sample}, {why})")
+            elif shows == "unchecked":
+                unchecked.append(f"{check.line} ({why})")
 
 
 #: What the product printed while the last probe ran in each project folder, read by `what_the_server_printed`.

@@ -1928,6 +1928,80 @@ def _it_printed(output: str, expected: str) -> bool:
     return re.search("\n".join(lines), output.strip(), re.M) is not None
 
 
+#: Words a line uses to say what a command prints rather than to give it: the parts of a help text, a report's shape,
+#: how its text is laid out or checked.
+_WORDS_ABOUT_OUTPUT = re.compile(
+    r"\b(?:usage|descriptions?|epilog\w*|entr(?:y|ies)|examples?|contain\w*|includ\w*|reports?|summary|readable|blocks?"
+    r"|lines?|shows?|showing|prints|printed|output|parse\w*|valid|match\w*|same|shape|followed|appear\w*|equals?|exactly"
+    r"|correct|specified|restricted|sorted|ranked|ordered|listing|message|object|keys|stderr|nothing|empty|normal)\b",
+    re.I)
+#: A word of prose: letters, the first perhaps a capital, not part of a flag, a name or a value.
+_A_WORD_OF_PROSE = re.compile(r"(?<![\w\\-])[A-Za-z][a-z]+(?![\w-])")
+#: Text a description quotes as what the output holds: in backticks, or in quotes that are not an apostrophe.
+_A_QUOTED_FRAGMENT = re.compile(r"`([^`\n]+)`|(?<![\w'\"\\])'([^'\n]+)'(?![\w'])|(?<![\w\"\\])\"([^\"\n]+)\"(?!\w)")
+#: An option a description names (`--top`), which a help text that has it prints.
+_A_FLAG_NAMED = re.compile(r"(?<![\w-])--[A-Za-z][\w-]*")
+#: A line saying a command prints nothing: `(empty)`, `nothing`, `no output`.
+_NOTHING_PRINTED = re.compile(r"^\(?\s*(?:empty|nothing|none|no output)\s*\)?\.?$", re.I)
+#: Words saying the output may be empty, or goes to standard error: printing nothing on standard output breaks nothing.
+_MAY_PRINT_NOTHING_HERE = re.compile(r"\b(?:nothing|no output|empty|none|silent\w*|stderr|standard error)\b", re.I)
+
+
+def _described_in_words(expected: str) -> bool:
+    """Whether a line's printed text is prose about the output rather than the output: a word about output (`usage
+    line`, `containing`, `report`) outside its quoted fragments and placeholders, and four words or more there or a
+    fragment in code quotes beside it (`Contains \\`Rows: 3\\``).
+
+    Measured on three releases of two command-line families: `--help -> stdout 'Usage line, description, help entries
+    for file, --top, --json, and an epilog with three worked examples.'` and `-h -> stdout "Usage line and description
+    containing 'Summarize a CSV file: ...'"` were failed against a product printing that very usage text.
+    """
+    bare = _A_PLACEHOLDER.sub(" ", _A_QUOTED_FRAGMENT.sub(" ", expected))
+    return _WORDS_ABOUT_OUTPUT.search(bare) is not None and (len(_A_WORD_OF_PROSE.findall(bare)) >= 4 or "`" in expected)
+
+
+def _what_a_description_quotes(expected: str) -> list[str]:
+    """The literal text a described output names: its quoted fragments and the options it names outside them."""
+    fragments = [next(part for part in match.groups() if part is not None)
+                 for match in _A_QUOTED_FRAGMENT.finditer(expected)]
+    fragments += _A_FLAG_NAMED.findall(_A_QUOTED_FRAGMENT.sub(" ", expected))
+    return [fragment for fragment in (f.strip().rstrip(".,;:").strip() for f in fragments) if fragment]
+
+
+def _holds(output: str, fragment: str) -> bool:
+    """Whether the output holds a fragment, both read with whitespace runs as one space; a placeholder is any text."""
+    text = " ".join(output.split())
+    want = " ".join(fragment.replace("\\n", " ").replace("\\t", " ").replace('\\"', '"').split())
+    parts = re.split(f"({_A_PLACEHOLDER.pattern})", want)
+    pattern = "".join(".+?" if _A_PLACEHOLDER.fullmatch(part) else re.escape(part) for part in parts if part)
+    return bool(pattern) and re.search(pattern, text) is not None
+
+
+def what_a_described_output_shows(printed: str, on_standard_error: str, expected: str) -> tuple[str, str]:
+    """("kept" | "broken" | "unchecked", why) for a command whose printed text the line describes, not gives.
+
+    Kept when it printed every fragment the description quotes and every option it names (and it names one). Broken
+    only when it printed nothing at all, on either stream, where the description promises output. Anything else is
+    unchecked: prose cannot be matched, and a missing fragment of a description is no proof the output is wrong.
+    """
+    out, err = str(printed or "").strip(), str(on_standard_error or "").strip()
+    if not out:
+        if not err and not _MAY_PRINT_NOTHING_HERE.search(expected):
+            return "broken", "it printed nothing, where the line says it prints output"
+        return "unchecked", ("its printed text is described, not given; it printed nothing on standard output"
+                             + (" and wrote to standard error" if err else ""))
+    if not _described_in_words(expected):
+        return "unchecked", "its printed text is described, not given"
+    named = _what_a_description_quotes(expected)
+    missing = [fragment for fragment in named if not _holds(out, fragment)]
+    if named and not missing:
+        return "kept", ""
+    if missing:
+        return "unchecked", (f"its printed text is described, not given; `{missing[0][:60]}`, which the description "
+                             f"quotes, is not in what it printed")
+    return "unchecked", "its printed text is described, not given"
+
+
 #: Small exit codes written as words: "exits with code one".
 _CODE_WORDS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
                "nine": 9}
@@ -2118,6 +2192,29 @@ def _runs_the_locked_suite(command: str, root: Path | None) -> bool:
         return False
 
 
+def _runs_a_test_runner(argv: list[str], names: frozenset[str]) -> bool:
+    """Whether a command line runs a test runner - the product's own unit tests, say - and not the product: the
+    sandbox's own reading of a test run (`sandbox._runs_tests`, any language), with words naming a file left out and
+    the product's own program, by its name or as a module, never taken for one.
+
+    Measured on two families: `python3 -m unittest discover ... -> stdout "unittest's normal report on stderr ..." exit
+    0` exited 0 and printed nothing on standard output, where a test runner writes its report to standard error, and a
+    product passing every hidden test was called not deliverable. A test run says what it found by its exit code.
+    """
+    from app.tools.sandbox import _runs_tests
+
+    if not argv:
+        return False
+    own = {name.replace("-", "_").lower() for name in names}
+    program = argv[2] if len(argv) >= 3 and argv[1] == "-m" else Path(argv[0]).name
+    if program.replace("-", "_").lower() in own:
+        return False
+    try:
+        return _runs_tests([word for word in argv if not _A_FILE_NAME.match(Path(word).name)])
+    except Exception:  # noqa: BLE001 - a rule that cannot tell reads the line's output as before
+        return False
+
+
 def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str],
                       program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset()), *,
                       brief: str | None = None, root: Path | None = None) -> None:
@@ -2163,6 +2260,9 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         except ValueError:
             unchecked.append(f"{check.line} (the command does not parse)")
             continue
+        # A test runner's report is its exit code: what it prints, and on which stream, is the runner's, not the
+        # product's, so its line is held to its exit code alone.
+        a_test_run = _runs_a_test_runner(argv, names)
         # The program named by the product's own name runs the way the pack runs it - still only as the testing
         # role may run it, since the sandbox decides on the argv given.
         if run_as and argv and argv[0] in names:
@@ -2204,10 +2304,15 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))
             else:
                 unchecked.append(f"{check.line} ({with_a_sample})")
-        elif check.stdout and not _it_printed(str(outcome.get("stdout") or outcome.get("output") or ""), check.stdout):
-            printed = str(outcome.get("stdout") or outcome.get("output") or "").strip()
-            if _A_DESCRIBED_OUTPUT.search(check.stdout):
-                unchecked.append(f"{check.line} (its printed text is described, not given)")
+        elif check.stdout and not a_test_run and not _it_printed(
+                printed := str(outcome.get("stdout") or outcome.get("output") or "").strip(), check.stdout) \
+                and not (_NOTHING_PRINTED.match(check.stdout.strip()) and not printed):
+            if _A_DESCRIBED_OUTPUT.search(check.stdout) or _described_in_words(check.stdout):
+                shows, why = what_a_described_output_shows(printed, str(outcome.get("stderr") or ""), check.stdout)
+                if shows == "broken" and decided and check.exit_code == 0:
+                    failed.append(f"{charged}{check.line} - {why}")
+                elif shows != "kept":
+                    unchecked.append(f"{check.line} ({why})")
             elif sampled:
                 unchecked.append(f"{check.line} (run with a sample text file for its file, it printed {printed[:80]!r})")
             else:

@@ -170,6 +170,13 @@ class LanguageSupport:
     #: side declared the same top-level test twice in one package (2 more a helper), and the first build failed; the
     #: compiler's repair told each file only its own half of the clash. A gap where each file keeps its own names.
     names_shared_across_test_files: str | Gap = Gap("each test file, or each test class named after it, keeps its own names")
+    #: Patterns over one line of a test file of a definition that a later one of the same name, at the same indent in
+    #: the same enclosing definition, replaces without a word: group `name` (`app.acceptance.shadowed_definitions`,
+    #: LF.2204). Measured on one run: a locked acceptance file held a second `class TestTruncate`, Python bound the name
+    #: to the later, the earlier's test was never collected, and the run ended failed on a product its hidden tests
+    #: passed whole. A gap where a second definition of one name is refused or kept beside the first.
+    replaced_by_a_redefinition: tuple[str, ...] | Gap = Gap(
+        "a second definition of one name is refused when built, or both are kept and run")
     #: Patterns over one line of a source file of a statement at the module's top level that reads an environment
     #: setting: run once, when the module is first loaded (`app.analysis.setting_read_at_load`, LF.1728). Measured: a
     #: store read `DATA_DIR` so, its unit tests set a fresh folder for each test, and 28 of them shipped failing. A
@@ -810,6 +817,11 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 *_EXPECTED_GOT,
             ),
             test_starts=(r"(?m)^[ \t]*(?:async\s+)?def\s+(?P<name>test\w*)\s*\(",),
+            # A later `def` or `class` of one name rebinds it: only the later is collected.
+            replaced_by_a_redefinition=(
+                r"^[ \t]*(?:async[ \t]+)?def[ \t]+(?P<name>\w+)[ \t]*\(",
+                r"^[ \t]*class[ \t]+(?P<name>\w+)\b",
+            ),
             more_than_expected=(
                 # pytest: `assert len(items) == 1`, `assert items == []`.
                 r"assert (?P<got>\d+) == (?P<expected>\d+)\b",
@@ -1086,6 +1098,9 @@ def _rows() -> tuple[LanguageSupport, ...]:
                 r"(?m)^[ \t]*(?:it|specify|scenario|test)\s*\(?\s*(?P<q>['\"])(?P<name>.*?)(?P=q)",
                 r"(?m)^[ \t]*def\s+(?P<id>test_\w+)",
             ),
+            # A later `def` of one name in one class replaces the earlier (a class written twice is reopened, not
+            # replaced, so it is not read here).
+            replaced_by_a_redefinition=(r"^[ \t]*def[ \t]+(?:self\.)?(?P<name>\w+)(?![\w?!=])",),
             more_than_expected=(
                 # RSpec's eq and minitest's assert_equal.
                 r"expected:\s*(?P<expected>\d+)\s+got:\s*(?P<got>\d+)\b",

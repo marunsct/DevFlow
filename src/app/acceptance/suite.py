@@ -389,6 +389,9 @@ def _digest(path: Path) -> str:
 def lock(repo_root: str | Path) -> dict[str, str]:
     """Freeze the suite as it stands, keeping it as a new version. Returns {relative path: checksum}."""
     root = Path(repo_root)
+    # A test the runner would never collect - in a definition a later one of the same name replaces - is renamed into
+    # view before the suite is frozen with it (LF.2204).
+    rename_definitions_a_later_one_replaces(repo_root)
     snapshot = root / SNAPSHOT_DIR
     before = _the_files_of(snapshot)
     shutil.rmtree(snapshot, ignore_errors=True)
@@ -416,6 +419,21 @@ def lock(repo_root: str | Path) -> dict[str, str]:
 
     check_findings.forgotten(repo_root)
     return checksums
+
+
+def rename_definitions_a_later_one_replaces(repo_root: str | Path) -> list[str]:
+    """Give each suite definition holding a test that a later one of the same name replaces a name of its own.
+
+    The runner collects only the later, so every test in the earlier never runs (`shadowed_definitions`, LF.2204).
+    Returns what was renamed. Never raises.
+    """
+    from app.acceptance import shadowed_definitions
+
+    try:
+        return shadowed_definitions.rename_in(suite_files(repo_root), Path(repo_root))
+    except Exception:  # noqa: BLE001 - the suite stays as written
+        logger.debug("Could not rename replaced suite definitions", exc_info=True)
+        return []
 
 
 #: The mark in `repairing` for a repair that adds criterion ids to the names of tests it could not list first.
@@ -2667,6 +2685,7 @@ def tests_the_runner_never_ran(repo_root: str | Path, result: AcceptanceResult) 
             f"`{name}` in {shown} is written but the runner never ran it: it is not in the "
             "runner's report at all, so its criterion is untested whatever is built. "
             + (_a_file_the_runner_does_not_collect(repo_root, shown)
+               or _replaced_by_a_later_definition(repo_root, shown, name)
                or "A test written inside another test's body, or after a block left unclosed, is never "
                   "collected. Make it a test of its own.")
         )
@@ -2810,6 +2829,22 @@ def correct_reads_of_the_fixture_s_baseurl(repo_root: str | Path) -> list[str]:
     except Exception:  # noqa: BLE001 - the review's own finding stands
         logger.debug("Could not correct the reads of request.baseURL", exc_info=True)
     return changed
+
+
+def _replaced_by_a_later_definition(repo_root: str | Path, shown: Any, name: str) -> str:
+    """Why `name` in `shown` never runs when a later definition of the same name replaces the one holding it; "".
+
+    Measured on one run: told only "make it a test of its own", three rounds of writers left a test inside a class a
+    second class of the same name replaced, and the run ended failed (LF.2204).
+    """
+    from app.acceptance import shadowed_definitions
+
+    try:
+        path = Path(repo_root) / str(shown)
+        return shadowed_definitions.why_never_collected(
+            path.read_text(encoding="utf-8", errors="replace"), path.suffix, name)
+    except Exception:  # noqa: BLE001 - the general advice stands
+        return ""
 
 
 def _a_file_the_runner_does_not_collect(repo_root: str | Path, shown: Any) -> str:

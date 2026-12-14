@@ -42,7 +42,8 @@ def test_the_bodies_sent_by_writes_come_first():
     bodies = ic.example_bodies(SPEC)
     assert bodies[0] == {"title": "Old", "body": "old"}
     assert {"title": "Updated Title", "body": "Updated body"} in bodies
-    assert bodies.index({"detail": "Title is required"}) > 1
+    # An error reply naming no field a request names is not kept at all once a request example is known (LF.2211).
+    assert {"detail": "Title is required"} not in bodies
 
 
 def test_with_them_every_write_is_probed_with_the_title_emptied():

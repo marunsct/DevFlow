@@ -148,7 +148,14 @@ def test_a_pantry_item_with_no_id_is_deleted_by_its_name_and_place_and_then_does
     {"entries": [{"client": "acme", "hours": 2.5}, {"client": "acme", "hours": 4.25}, {"client": "birchwood", "hours": 2},
                  {"client": "cobalt", "hours": 1.75}],
      "by_client": {"acme": {"hours": 6.75}, "birchwood": {"hours": 2}, "cobalt": {"hours": 1.75}}, "total": "10h 30m"},
-], ids=["keyed with a total", "flat", "rows in minutes", "entries beside the totals"])
+    {"clients": [{"client": "acme", "hoursWorked": 6.75}, {"client": "birchwood", "hoursWorked": 2},
+                 {"client": "cobalt", "hoursWorked": 1.75}], "clientCount": 3, "totalHoursWorked": 10.5},
+    {"by_client": {"acme": "6.75h", "birchwood": "2h", "cobalt": "1.75 hours"}, "grand_total_hours": "10.5 hrs"},
+    {"report": [{"name": "acme", "worked_minutes": 405}, {"name": "birchwood", "worked_minutes": 120},
+                {"name": "cobalt", "worked_minutes": 105}], "overall_minutes": 630},
+    {"by_client": {"acme": 6.75, "birchwood": 2, "cobalt": 1.75}, "total_clients": 3, "grand_total_time": "10:30"},
+], ids=["keyed with a total", "flat", "rows in minutes", "entries beside the totals", "keys naming hours",
+        "decimal hours as text", "keys naming minutes", "a count of clients beside the total"])
 def test_the_hours_report_is_read_in_any_usual_shape(report, tmp_path, monkeypatch):
     hours = _conftest("hours-cli", tmp_path, monkeypatch)
 

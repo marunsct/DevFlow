@@ -21,8 +21,10 @@ would install as `hours`: the `hours` entry of `package.json`'s `bin` (or its on
 own (a TypeScript entry runs through Node's own type stripping). Packages it declares but does not ship are installed
 first, and a missing build output is built, as a person checking it out would. The JSON's clients are found as an
 object keyed by their names or an array of objects each naming its client, anywhere in the document (a list naming a
-client twice is the entries, not the totals); a client's hours as a number, a number under a key naming minutes, or
-text such as `2:30`; the total under the usual spellings at the shallowest level outside each client's part. The
+client twice is the entries, not the totals); a client's hours as a number (under the usual keys, else any key naming
+hours, never a rate), a number under a key naming minutes, or text such as `2:30`, `2h 30m` or `2.5h`; the total under
+the usual spellings, or a key saying total, grand, overall or all together with hours, minutes, time or duration, at the
+shallowest level outside each client's part. The
 readable report is held only to naming the clients and showing their hours and the total, as decimals rounded to one
 place or more, or as hours and minutes.
 
@@ -35,3 +37,11 @@ hidden each), an end before its start read as past midnight (1 hidden, 1 edge), 
 (2 hidden, 2 edges), a missing file read as empty (1 hidden), notes not skipped (7 hidden, 3 edges), line numbers
 counting data lines only (1 edge), each stretch rounded before summing (1 edge). `reference/` and `mutants.json` are
 still to be committed (`reference_pending` in `bench.json`).
+
+**Widened 2026-12-15** (audit after two other rigs scored right products 0): JSON keys naming the hours in a way the
+lists did not hold (`hoursWorked`, `worked_minutes`, `totalHoursWorked`, `grand_total_time`, `overall_minutes`) and
+decimal hours written as text (`"6.75h"`, `"10.5 hrs"`) were not read, so a correct product answering so would have
+lost the JSON tests. Reader cases in `tests/test_the_fresh_held_out_briefs_read_any_usual_shape.py` hold each shape
+(all fail on the rig before), with a count of clients beside the total never read as the total. Rescored with
+`score.py`, the seven stored products score the same before and after: six 9/9 (one 5/6 quality: it answers
+`--month november` with "total 0 h" and exit 0), and a failed run's product that prints nothing 0/9.

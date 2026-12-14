@@ -8,10 +8,11 @@ it is built (`npm install`, `npm run build`), as a person checking it out would.
 
 The brief names the options and nothing about the JSON's shape or the readable report's layout. So the JSON is read
 in any of the usual shapes: the clients as an object keyed by their names or an array of objects each naming its
-client, at the top or inside a wrapper; a client's hours as a number of hours, a number under a key naming minutes,
-or text such as `2:30`; the total under the usual spellings at the shallowest level outside the clients. The readable
-report is held only to what a reader looks for in it: the clients' names and their hours, as decimals (rounded to one
-place or more) or as hours and minutes.
+client, at the top or inside a wrapper; a client's hours as a number of hours (under the usual keys, else any key
+naming hours), a number under a key naming minutes, or text such as `2:30`, `2h 30m` or `2.5h`; the total under the
+usual spellings (or a key saying total, grand, overall or all together with hours, minutes, time or duration) at the
+shallowest level outside the clients. The readable report is held only to what a reader looks for in it: the clients'
+names and their hours, as decimals (rounded to one place or more) or as hours and minutes.
 """
 
 from __future__ import annotations
@@ -137,6 +138,9 @@ def hours_value(value, key: str = "") -> float | None:
         spelled = re.fullmatch(r"(?:(\d+)\s*h\w*)?\s*(?:(\d+)\s*m\w*)?", text)
         if spelled and (spelled.group(1) or spelled.group(2)):
             return int(spelled.group(1) or 0) + int(spelled.group(2) or 0) / 60
+        decimal = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\.?", text, re.IGNORECASE)
+        if decimal:
+            return float(decimal.group(1))
         try:
             number = float(text)
         except ValueError:
@@ -146,12 +150,20 @@ def hours_value(value, key: str = "") -> float | None:
 
 
 def _hours_in(row: dict) -> float | None:
-    """A client's hours from its part of the report: the first usual key holding a duration."""
+    """A client's hours from its part of the report: the first usual key holding a duration, else the first key naming
+    hours or minutes that holds one (`hoursWorked`, `worked_minutes`)."""
     lowered = {norm(k): v for k, v in row.items()}
     for key in (*_HOURS_KEYS, *_MINUTES_KEYS):
         if key in lowered and hours_value(lowered[key], key) is not None:
             return hours_value(lowered[key], key)
-    return None
+    return next((hours_value(v, k) for k, v in lowered.items()
+                 if any(w in k for w in ("hour", "minute", "mins")) and "rate" not in k
+                 and hours_value(v, k) is not None), None)
+
+
+def _a_total_key(key: str) -> bool:
+    return key in _TOTAL_KEYS or (any(w in key for w in ("total", "grand", "overall", "all"))
+                                  and any(w in key for w in ("hour", "minute", "mins", "time", "duration")))
 
 
 def _named(row: dict, wanted: set[str]) -> str | None:
@@ -222,7 +234,7 @@ def total_of(doc) -> float | None:
                 continue
             if isinstance(node, dict):
                 hit = next((hours_value(v, norm(k)) for k, v in node.items()
-                            if norm(k) in _TOTAL_KEYS and hours_value(v, norm(k)) is not None), None)
+                            if _a_total_key(norm(k)) and hours_value(v, norm(k)) is not None), None)
                 if hit is not None:
                     return hit
                 following.extend(v for k, v in node.items() if isinstance(v, (dict, list)) and k not in CLIENTS)

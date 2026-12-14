@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-14 17:38 JST (written by `loop.sh state`). Harness 11724955 committed; 11724955 deployed.
-**Live, and stopped in the last day:** run-bfae34ae running at consult_database; run-b8846377 running at stack_selector; run-bad15500 failed at failed
-**Last scored:** run-76da39a6 fullstack-bookmarks-py 8/8 (completed, 163 active min, handoff 1.0; scored 12-14 15:51 JST); run-7191d6dc tasks-api 10/10 (completed, 138 active min, handoff 0.875; scored 12-14 15:07 JST); run-943aa3f1 textkit-lib 7/8 (completed, FALSE ACCEPTANCE, 27 active min, handoff 1.0; scored 12-14 12:51 JST).
+**As of:** 12-14 20:15 JST (written by `loop.sh state`). Harness b2a226a6 committed; 11724955 deployed (not the same).
+**Live, and stopped in the last day:** run-97bba1ab running at acceptance_author_2; run-36fd7cd4 running at specialist_dispatch; run-bad15500 failed at failed
+**Last scored:** run-a19efb68 openhours-lib 0/10 (completed, FALSE ACCEPTANCE, 31 active min, handoff 1.0; scored 12-14 19:51 JST); run-d9c30d84 dupes-cli 10/10 (completed, 47 active min, handoff 1.0; scored 12-14 19:36 JST); run-bfae34ae tasks-api-change 15/15 (completed, 87 active min, handoff 0.75; scored 12-14 19:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -15,9 +15,9 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 | | |
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
-| Models | Last scored run on `qwen4-35b-a3b` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf`. |
-| Harness | 11724955 committed; 11724955 deployed; the fix log's latest row LF.2212. |
-| Runs | 3 live: run-bfae34ae running at consult_database; run-b8846377 running at stack_selector; run-bad15500 failed at failed. |
+| Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
+| Harness | b2a226a6 committed; 11724955 deployed (not the same); the fix log's latest row LF.2212. |
+| Runs | 3 live: run-97bba1ab running at acceptance_author_2; run-36fd7cd4 running at specialist_dispatch; run-bad15500 failed at failed. |
 | Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 11724955 (clean tree, 2026-12-14 17:10 JST); `suite-production` green on 11724955 (clean tree, 2026-12-14 17:24 JST). |

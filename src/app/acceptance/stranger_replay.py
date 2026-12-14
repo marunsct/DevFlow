@@ -59,6 +59,7 @@ import os
 import re
 import shlex
 import shutil
+import stat
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -177,6 +178,81 @@ def the_start_lines(readme: str, known_starts: Sequence[str] = (), not_the_start
     return []
 
 
+#: A script by its name: run by a shell when the bit is set, whatever its first line.
+_SCRIPT_SUFFIXES = (".sh", ".bash")
+
+
+def _commands_run_by_their_path(line: str) -> list[tuple[str, str]]:
+    """In order, each `("cd", folder)` and each `("run", path)` of a README line: a command named by a relative path
+    (`./start.sh`, `scripts/compact.sh`), after any settings before it; [] for a line no shell can split."""
+    try:
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        words = list(lexer)
+    except ValueError:
+        return []
+    found: list[tuple[str, str]] = []
+    first = True
+    for index, word in enumerate(words):
+        if word in _BETWEEN_COMMANDS or set(word) <= set("&;|"):
+            first = True
+            continue
+        if not first:
+            continue
+        if _AN_ASSIGNMENT.match(word):
+            continue
+        first = False
+        if word == "cd" and index + 1 < len(words):
+            found.append(("cd", words[index + 1]))
+        elif "/" in word and not _NOT_A_PATH.search(word):
+            found.append(("run", word))
+    return found
+
+
+def make_runnable_what_the_readme_runs(repo_root: str | Path, project: str = "") -> list[str]:
+    """Set the execute bit on each script of what ships that the README's shell blocks run by its path, and say which.
+
+    Measured on one run: the README's start line was `PORT=8080 DATA_DIR=./data ./start.sh`, `start.sh` was on disk as
+    mode 644, and the stranger replay got "Permission denied". No stage can set the bit (no role may run `chmod`) and
+    the README is right to run it so: the author made it a program (a `#!` line, or a shell script's name). A path
+    outside the workspace, or a file that is neither, is left alone. Never raises.
+    """
+    made: list[str] = []
+    try:
+        root = Path(repo_root).resolve()
+        readme = _the_readme(root, project)
+        if readme is None:
+            return made
+        text = readme.read_text(encoding="utf-8", errors="replace")
+        for block in _A_FENCE.finditer(text):
+            if block.group(2).lower() not in _SHELL_BLOCKS:
+                continue
+            here = readme.parent
+            for line in _the_lines(block.group(3)):
+                for kind, word in _commands_run_by_their_path(line):
+                    if kind == "cd":
+                        here = here / word
+                        continue
+                    for place in dict.fromkeys((here, readme.parent)):
+                        target = (place / word).resolve()
+                        if root not in target.parents or not target.is_file():
+                            continue
+                        mode = target.stat().st_mode
+                        if mode & stat.S_IXUSR:
+                            break
+                        with target.open("rb") as opened:
+                            a_program = opened.read(2) == b"#!" or target.suffix in _SCRIPT_SUFFIXES
+                        if a_program:
+                            target.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+                            made.append(target.relative_to(root).as_posix())
+                        break
+    except Exception:  # noqa: BLE001 - a script left as it was is named by the replay, as before
+        logger.debug("Could not make the README's scripts runnable", exc_info=True)
+    if made:
+        logger.info("Made runnable the scripts the README runs by their path: %s", ", ".join(made))
+    return made
+
+
 def _with_its_set_up(lines: list[str], index: int) -> list[str]:
     return [line for line in lines[:index] if _SETS_UP.match(line)] + [lines[index]]
 
@@ -229,15 +305,18 @@ def the_route_to_ask(contract_lines: Sequence[Any]) -> tuple[str, bool]:
     Its health route when the contract has one (it must answer with success); else the first route it lists with no
     parameter that answers with success (anything short of a server error will do); else `/`.
     """
+    from app.acceptance.interface_contract import without_its_sentence_s_end
+
     gets = [c for c in contract_lines if getattr(c, "kind", "") == "http" and str(getattr(c, "method", "")) == "GET"
             and str(getattr(c, "path", "")).startswith("/") and not _A_PARAMETER.search(str(getattr(c, "path", "")))]
+    # A lock kept before the contract's reading took a sentence's full stop off its route still holds `/health.`.
     for check in gets:
         if "health" in str(check.path).lower():
-            return str(check.path), True
+            return without_its_sentence_s_end(str(check.path)), True
     for check in gets:
         if not getattr(check, "role", "") and not getattr(check, "made_through", "") \
                 and 0 < int(getattr(check, "status", 0) or 0) < 400:
-            return str(check.path), False
+            return without_its_sentence_s_end(str(check.path)), False
     return "/", False
 
 

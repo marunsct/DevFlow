@@ -179,13 +179,26 @@ _A_BRACKETED_PARAMETER = re.compile(r"<(?:[A-Za-z_]\w*(?:\([^<>()]*\))?:)?([A-Za
 
 
 def _in_braces(path: str) -> str:
-    """`path` with each parameter written in angle brackets read as the `{name}` every probe fills.
+    """`path` with each parameter written in angle brackets read as the `{name}` every probe fills, and without the
+    punctuation of the sentence it ends.
 
     Measured on one run: `AC-05 DELETE /expenses/<int:expense_id> -> 204` was sent at release as written, to a path
     no record has, and the 404 a working product gave failed the line, on a product that passed every hidden test:
     no probe read `<int:expense_id>` as a parameter, so no record was made first.
     """
+    path = without_its_sentence_s_end(path)
     return _A_BRACKETED_PARAMETER.sub(r"{\1}", path) if "<" in path else path
+
+
+def without_its_sentence_s_end(path: str) -> str:
+    """A route with the punctuation of the sentence it ends taken off: `/health.` is `/health`.
+
+    Measured on one run: the specification wrote `AC-14 GET /health. Answers 200 ... -> 200`, the route was kept as
+    `/health.`, and the stranger replay called the 404 a working product gave it a broken README start line. A route
+    ends in no such mark; one inside it (`/v1.2/items`, `/files/report.txt`) stays.
+    """
+    trimmed = path.rstrip(".,;:!?")
+    return trimmed if trimmed else path
 
 
 #: What a route's parameter is probed with: a record no product has, which a product that keeps its contract answers
@@ -422,6 +435,11 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
         for entry in getattr(specification, field, None) or ():
             text, at = str(entry), 0
             while (at := text.find("{", at)) >= 0:
+                # A shell's `${PORT:-8000}` is a setting's default, not a body: read as script notation it was
+                # `{"PORT": -8000}`, an example the probes would send (LF.2211).
+                if at and text[at - 1] == "$":
+                    at += 1
+                    continue
                 # JSON, or an example in a script's notation (`{ title: 'My Bookmark' }`, `object_literals`), or a
                 # shape naming each field's type (`{title: string, url: string}`), filled from the fields' examples.
                 try:
@@ -432,7 +450,10 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
                         at += 1
                         continue
                     value, length = _filled(typed[0], texts), typed[1]
-                lead = text[text.rfind("\n", 0, at) + 1:at]
+                # Without the quoted texts of the examples before it on the line: one run's error reply
+                # `{"error": "internal server error"}` followed `{"error": "request body must be valid JSON"}`, whose
+                # message made it a request body, and the edge probe sent `error` to a write (LF.2211).
+                lead = _A_QUOTED_TEXT.sub('""', text[text.rfind("\n", 0, at) + 1:at])
                 if isinstance(value, dict) and value and _is_about_extra_keys(text, at, at + length):
                     extras.append(value)
                     at += length
@@ -460,11 +481,19 @@ def example_bodies(specification: Any, criteria: Any = ()) -> list[dict[str, Any
     for body in extras:
         if (reduced := {k: v for k, v in body.items() if k in known}) and reduced not in [*about_a_request, *others]:
             others.append(reduced)
+    # A reply naming none of the fields a request example names is a shape only the product sends - an error's
+    # `{"error": ...}` - and its fields are no write's to vary: one run's error reply filled the last example place and
+    # the edge probe sent `error` to a write, which ignored it and answered 200, read as a defect (LF.2211). With no
+    # request example at all, a reply's shape is still all there is to send, as before.
+    if known:
+        answers = [body for body in answers if set(body) & known]
     found = about_a_request[written:]
     found = [b for b in found if "id" not in b] + [b for b in found if "id" in b]
     return _within_the_cap([*_covering([*about_a_request[:written], *found]), *others, *answers])
 
 
+#: A text in double quotes on one line: an earlier example's value, whose words say nothing of the example after it.
+_A_QUOTED_TEXT = re.compile(r'"[^"\n]*"')
 #: A word before an example saying what it is; the one nearest the example decides. "input" is no such word: an
 #: error's shape describes "the input field that failed" right before its example.
 _A_REQUEST_WORD = re.compile(r"\b(?:request|payload)\b", re.I)

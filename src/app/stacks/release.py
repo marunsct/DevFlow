@@ -168,7 +168,17 @@ def write(repo_root: str | Path) -> ReleaseFiles:
     outcome = ReleaseFiles()
     try:
         found = contract.the_pack(repo_root)
+        # The scripts the README runs by their path, runnable as it runs them: the last change to the product before
+        # the stranger replay starts it from that README, and one no stage can make (LF.2209).
+        from app.acceptance.stranger_replay import make_runnable_what_the_readme_runs
+
+        record = found[1] if found else (contract.read(repo_root) or {})
+        made_runnable = make_runnable_what_the_readme_runs(repo_root, str(record.get("project") or ""))
         if found is None:
+            if made_runnable:
+                from app.tools.version_control import commit_all
+
+                commit_all(Path(repo_root), "Release: the scripts the README runs by their path made runnable")
             outcome.no_pack = True
             outcome.missing = (
                 "No stack pack covers this product, so the release adds no CI pipeline or "
@@ -205,7 +215,7 @@ def write(repo_root: str | Path) -> ReleaseFiles:
         from app.stacks import measured_versions
 
         outcome.pinned = measured_versions.pin(root / project if project else root, pack)
-        if outcome.written or outcome.pinned:
+        if outcome.written or outcome.pinned or made_runnable:
             from app.tools.version_control import commit_all
 
             commit_all(root, f"Release: CI and deployment files from the {pack.title} pack"

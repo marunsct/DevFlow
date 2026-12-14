@@ -106,8 +106,9 @@ def identifiers(text: str) -> set[str]:
 def _pattern_of(subject: str) -> str:
     if " " in subject:  # a phrase: any case, a hyphen for the space
         first, second = subject.split(" ", 1)
-        # Not after a word joined to it by a hyphen: "non-string inputs" is not "string inputs" (OR.20).
-        return rf"(?i:(?<![\w-]){re.escape(first)}[\s-]+{re.escape(second)}\b)"
+        # Not after a word joined to it by a hyphen: "non-string inputs" is not "string inputs" (OR.20). Not the start
+        # of a file's name either: "writes notes.json" is not "writes notes" (LF.2212).
+        return rf"(?i:(?<![\w-]){re.escape(first)}[\s-]+{re.escape(second)}\b(?!\.\w))"
     return rf"(?<![\w-]){re.escape(subject)}(?![\w-])"
 
 
@@ -295,6 +296,8 @@ _NOT_A_STATEMENT_OF_IT = re.compile(
     r"(?i)\b(?:no|not|never|without|cannot|nor|neither|none|zero|lack(?:s|ing)?|absent|absence|n't|"
     r"defer(?:s|red)?|exclud(?:e|es|ed|ing)|out\s+of\s+scope|reject(?:s|ed)?|declined?|avoid(?:s|ed)?|"
     r"instead\s+of|rather\s+than|beyond|disabl(?:e|es|ed|ing)|prevent(?:s|ed|ing)?|omit(?:s|ted)?|unsupported|unused|"
+    # What the product does with something it is sent and does not keep: "unknown extra properties ignored" (LF.2212).
+    r"ignor(?:e|es|ed|ing)|discard(?:s|ed|ing)?|"
     r"would|could|might|optional(?:ly)?|alternatives?)\b")
 #: Right after the subject: it is empty or there is none - "Lists runtime dependencies (empty; stdlib only)".
 _NONE_OF_IT = re.compile(r"(?i)\s*(?:\(\s*|:\s*)(?:empty|none)\b")
@@ -390,7 +393,16 @@ def _a_denial_of_the_product(clause: str, start: int, end: int) -> bool:
         return False
     if _A_VALUE_MEANS.search(clause[:start]):  # what a value stands for: "null means no client filter" (LF.2196)
         return False
+    # What one file lists, not what the product has: "`requirements.txt` declares no runtime dependency" beside
+    # "Runtime dependency: Python >= 3.10" - the interpreter is no package (LF.2212).
+    if _A_FILE_S_CONTENTS.search(clause[:start]):
+        return False
     return not any(word.lower() in _A_CASE for word in before)
+
+
+#: A file named, then a word for what it lists, right before a denying word.
+_A_FILE_S_CONTENTS = re.compile(
+    r"\b[\w-]+\.[A-Za-z][A-Za-z0-9]{0,4}`?\s+(?:declares|lists|pins|names|holds|contains|carries|records|defines)\s*$")
 
 
 #: Before a denying word: what an empty or absent value stands for - "`client` null means no client filter", "an
@@ -506,7 +518,8 @@ def _denial_end(clause: str, subject: str) -> int:
     if log and pattern.search(clause, log.end()):
         return -1
     if _LEFT_OUT.match(clause):
-        return _left_out_item(clause, subject)
+        end = _left_out_item(clause, subject)
+        return -1 if end >= 0 and _a_modifier_of_another_noun(clause, end) else end
     before, after = _denying(subject)
     for found in before.finditer(clause):
         rest = clause[found.end():]
@@ -514,6 +527,8 @@ def _denial_end(clause: str, subject: str) -> int:
                 and not _AN_ACT_RIGHT_AFTER.match(rest) and not _A_BOUND_ON_IT.match(rest)
                 and not _IN_EFFECT_OR_NOT.match(rest) and not _UNLESS.search(rest)
                 and not _a_contrast(clause, found.start())
+                and not _WHAT_A_THING_IS_NOT.match(clause, found.start())
+                and not _a_modifier_of_another_noun(clause, found.end())
                 and not _a_condition_without(clause, found.start(), rest)
                 and not _a_thing_without(clause, found.start(), rest)
                 and not _a_list_of_cases(rest)):
@@ -535,9 +550,33 @@ def _denial_end(clause: str, subject: str) -> int:
             continue
         if (len(items) > 1 and _BEFORE_AN_ITEM.match(items[-1])
                 and all(len(_WORDS.findall(item)) <= _MOST_WORDS_BETWEEN for item in items[:-1])
-                and not _AN_ACT_ON_IT.match(rest[named.end():])):  # "No data mutation or localStorage write occurs"
+                and not _AN_ACT_ON_IT.match(rest[named.end():])  # "No data mutation or localStorage write occurs"
+                and not _a_modifier_of_another_noun(clause, word.end() + named.end())):
             return word.end() + named.end()
     return -1
+
+
+#: A denying word right before "a"/"an": what some other thing is not - "pytest ...; never a runtime dependency of the
+#: product" - not a part the product lacks (LF.2212). "does not support a X" has its verb between and stays a denial.
+_WHAT_A_THING_IS_NOT = re.compile(r"(?i)(?:not|never)\s+an?\s")
+#: Words that may follow a subject the denial is about: an act, a link word, a bound. Any other word after a subject
+#: joined by a hyphen is the noun it describes.
+_AFTER_THE_SUBJECT_ITSELF = frozenset("""
+is are was were be been being will would shall should can could may might must has have had do does did or and nor of
+in on at for to by with from as that which than beyond exists exist occurs happens required needed allowed enabled
+supported implemented provided available used
+""".split())
+
+
+def _a_modifier_of_another_noun(clause: str, end: int) -> bool:
+    """Whether the subject ending at `clause[end]` is written joined by a hyphen and describes the noun after it: "No
+    graceful-shutdown drain is required", "no module-level mutable state", "no character-class restriction beyond
+    `isalnum()`" deny the drain, the state and the restriction, not graceful shutdown, a module level or a character
+    class (LF.2212). "No rate limiting" and "no graceful-shutdown." stay denials of their subject."""
+    if not re.search(r"\w-\w+$", clause[:end]):
+        return False
+    following = re.match(r"\s+([a-z][a-z-]{2,})\b", clause[end:])
+    return following is not None and following.group(1) not in _AFTER_THE_SUBJECT_ITSELF
 
 
 def denies(statement: str, subject: str) -> bool:
@@ -570,7 +609,13 @@ def _in_an_outcome_field(statement: str, at: int) -> bool:
     with one line per row. No trailing newline." is what one function returns, not what the product leaves out
     (LF.2201)."""
     labels = _A_FIELD_LABEL.findall(statement[:at])
-    return bool(labels) and labels[-1].lower() in _A_CASE
+    # Every field of a record whose case is named in a field of its own is that case's: an error catalogue entry
+    # "condition: The `file` argument is not supplied ...; unchanged: ... Standard input is not read" (LF.2212).
+    return bool(labels) and (labels[-1].lower() in _A_CASE or any(label.lower() in _A_CASE_FIELD for label in labels))
+
+
+#: A record's field naming the case its other fields are about.
+_A_CASE_FIELD = frozenset({"condition", "conditions", "when", "if", "given", "case", "trigger", "scenario"})
 
 
 def states(statement: str, subject: str) -> bool:
@@ -682,10 +727,15 @@ _AN_EVENT_PHRASE = re.compile(r"[a-z-]+ (?:(?![a-z]*eed$)[a-z]{3,}ed|appears?|oc
 _A_KIND_OF_CASE = re.compile(r"[a-z-]+ (?:cases|scenarios)")
 
 
+#: A phrase holding a denying word of its own is a denial, not a part one statement can state and another deny: "prints
+#: nothing" in "Importing cli.py ... prints nothing" and in "`--top N` mode prints nothing" says the same (LF.2212).
+_A_DENIAL_PHRASE = re.compile(r"(?:^|.* )(?:nothing|none|never|neither|nobody|cannot)(?: .*|$)")
+
+
 def _subjects(statement: str, sections: list[str]) -> list[str]:
     return sorted(subject for subject in identifiers(statement) | phrases(statement, section_names=sections)
                   if not _A_PLAIN_WORD.fullmatch(subject) and not _AN_EVENT_PHRASE.fullmatch(subject)
-                  and not _A_KIND_OF_CASE.fullmatch(subject))
+                  and not _A_KIND_OF_CASE.fullmatch(subject) and not _A_DENIAL_PHRASE.fullmatch(subject))
 
 
 def opposite_statements(

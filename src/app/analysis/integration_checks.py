@@ -5753,11 +5753,18 @@ def _where_the_run_deferred_it(root: Path, action: str, words: tuple[str, ...]) 
             except Exception:  # noqa: BLE001 - a missing document defers nothing
                 continue
             for line in text.splitlines():
-                if not _A_DEFERRAL.search(line):
-                    continue
-                if _names_the_action(line, words, inflected=True):
-                    return f"{document.name}: {line.strip()[:160]}"
+                # One sentence that defers the action and names it, not a line that does each in another sentence
+                # (LF.2210): a decision record's line quoted an out-of-scope list ("bulk create/update/delete") in one
+                # sentence and said "the brief defers it" of rate limiting in another, and was read as `update`
+                # deferred, on a product whose update worked.
+                for sentence in _SENTENCES.split(line):
+                    if _A_DEFERRAL.search(sentence) and _names_the_action(sentence, words, inflected=True):
+                        return f"{document.name}: {sentence.strip()[:160]}"
     return ""
+
+
+#: Where one sentence of a line ends and the next begins.
+_SENTENCES = re.compile(r"(?<=[.!?;])\s+")
 
 
 #: The action a required-action finding is about, in either check's wording.
@@ -6318,6 +6325,10 @@ def _a_route_for(corpus: str, action: str) -> bool:
         rf"""|\[Http(?:{'|'.join(m.capitalize() for m in methods)})\b"""     # [HttpPut]
         rf"""|\bMethod(?:{'|'.join(m.capitalize() for m in methods)})\b"""   # http.MethodPut
         rf"""|\bRoute::(?:{either})\b"""                            # Route::put
+        # A routing word opening its line with no object before it, its path in brackets or not: Sinatra's and Rails'
+        # `put "/notes/:id" do`, Ktor's `put("/notes/{id}") {` (LF.2210: one Sinatra service's working PUT was read as
+        # no update and the run ended not deliverable).
+        rf"""|(?m:^[ \t]*(?:{either})\b[ \t]*\(?[ \t]*['"]/)"""
     )
     return re.search(pattern, corpus) is not None
 

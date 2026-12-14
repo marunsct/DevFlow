@@ -64,6 +64,35 @@ def test_the_reference_passes_every_hidden_and_quality_test(name, tmp_path):
     assert {test for test, outcome in outcomes.items() if outcome != "passed"} == set()
 
 
+_EXPENSES_IN_CENTS = {
+    "name": "answers-in-cents-under-cents-keys",
+    "edits": [
+        {"file": "server.py",
+         "old": 'out["amount"] = float(Decimal(expense["cents"]) / 100)',
+         "new": 'out["amount_cents"] = expense["cents"]'},
+        {"file": "server.py",
+         "old": 'if path == "/totals":',
+         "new": 'if path == "/expenses/totals":'},
+        {"file": "server.py",
+         "old": "return self._send(200, {c: float(Decimal(t) / 100) for c, t in totals.items()})",
+         "new": 'rows = [{"category": c, "total_cents": t} for c, t in totals.items()]\n'
+                '                return self._send(200, sorted(rows, key=lambda r: -r["total_cents"]))'},
+    ],
+}
+
+
+def test_an_expenses_product_answering_cents_under_cents_keys_passes_every_test(tmp_path):
+    """A product that took `amount` in euros but answered its records and totals in integer cents under `*_cents`
+    keys scored 0/10 and 0/6: the rig read no total of the probe expense, so it found no totals at all."""
+    bench = BENCHMARKS / "expenses-api"
+    product = mutants.build(bench, _EXPENSES_IN_CENTS, tmp_path / "product")
+
+    outcomes = _outcomes(product, bench, tmp_path)
+
+    assert len(outcomes) == 16
+    assert {test for test, outcome in outcomes.items() if outcome != "passed"} == set()
+
+
 @pytest.mark.parametrize(
     "name, mutant",
     [(name, m) for name in PYTEST_FAMILIES for m in mutants.mutants_of(BENCHMARKS / name)],

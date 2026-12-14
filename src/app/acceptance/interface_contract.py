@@ -2027,9 +2027,10 @@ _A_WORD = re.compile(r"(?<![\w\\-])[A-Za-z]+(?![\w-])")
 def is_a_pure_literal(expected: str) -> bool:
     """Whether a line's expected text is the output itself, so that any other output is decided to differ.
 
-    Not when it holds a placeholder or describes the output (`_A_DESCRIBED_OUTPUT`, `_described_in_words`), and not
-    when, outside its quoted strings, it holds two or more of the small words that join prose (`the`, `with`, `and`,
-    `from`, `is` ...), or one beside a word about output (`line`, `block`, `contains`). `total 0 h`, `{"words": 6}`, `invalid time: 24:00` and `No duplicate files found in photos.` are
+    Not when it holds a placeholder or describes the output (`_A_DESCRIBED_OUTPUT`, `_described_in_words`), when code
+    quotes set off only a part of it, or when, outside its quoted strings, it holds two or more of the small words that
+    join prose (`the`, `with`, `and`, `from`, `is` ...), or one beside a word about output (`line`, `block`,
+    `contains`). `total 0 h`, `{"words": 6}`, `invalid time: 24:00` and `No duplicate files found in photos.` are
     literals; `installs the local package editable plus pytest from the dev extra` and `The unit suite passes and writes
     its report` are prose, and an output that differs from prose decides nothing.
 
@@ -2097,14 +2098,14 @@ def what_the_printed_text_shows(printed: str, on_standard_error: str, expected: 
                                 a_success_line: bool = True) -> tuple[str, str]:
     """("kept" | "broken" | "unchecked", why) for what a command printed, against the text its contract line gives.
 
-    Only a decided difference breaks a line (owner, 2026-12-15): the line gives a pure literal
-    (`is_a_pure_literal`), or says it prints nothing (`(empty)`), and the command printed anything else on standard
-    output, nothing included; or a success
-    line promises output and the command printed nothing at all, on either stream. Every other difference is
-    unchecked, with its reason - prose about the output, a placeholder, a line saying it prints nothing - since prose
-    and a shape cannot be compared with text. Measured over Batches 1 and 2: the contract probe blocked six products
-    that passed every hidden test, each time on a shape no earlier pattern knew; a rule listing what may break a line
-    does not grow with every new shape.
+    Only a decided difference breaks a line (owner, 2026-12-15): the line gives a pure literal (`is_a_pure_literal`),
+    or says it prints nothing (`(empty)`), and the command printed anything else on standard output, nothing included;
+    or a success line promises output and the command printed nothing at all, on either stream. Every other difference
+    is unchecked, with its reason - prose about the output, a placeholder, a shape - since prose and a shape cannot be
+    compared with text. A described output still keeps its line by printing every fragment it quotes
+    (`what_a_described_output_shows`). Measured over two batches: the contract probe blocked six products that passed
+    every hidden test, each time on a shape no earlier pattern knew; a rule listing what may break a line does not grow
+    with every new shape.
     """
     out, err = str(printed or "").strip(), str(on_standard_error or "").strip()
     if _it_printed(out, expected):
@@ -2470,9 +2471,9 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                 unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
                                  f"it exited {code})")
             elif decided and not refuses and (absent := _a_path_said_missing(argv, root, project, outcome)):
-                unchecked.append(f"{check.line} (it names `{absent}`, a file or folder the product does not carry and only "
-                                 f"the locked tests make; run without it, the product said it is missing and exited "
-                                 f"{code})")
+                unchecked.append(f"{check.line} (it names `{absent}`, a file or folder the product does not carry "
+                                 f"and only the locked tests make; run without it, the product said it is missing and "
+                                 f"exited {code})")
             elif decided and refuses and code == 0 and unvouched.get(check.line):
                 # A refusal holds only if the input is what the line says it is; a file the product's builders wrote,
                 # which the harness neither wrote nor locked, cannot show that, so the success proves nothing (LF.2148).
@@ -2485,8 +2486,9 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                 # step judges each failing test (set aside beside a locked suite that passed in full, else a gap that
                 # blocks; `stranger_replay`), after this probe. Charged here too, one wrong unit test was a second
                 # blocking gap on a product passing every hidden test.
-                unchecked.append(f"{check.line} (it runs the product's own unit tests by the pack's unit command, which "
-                                 f"the release runs from the CI file and judges test by test; here it exited {code})")
+                unchecked.append(f"{check.line} (it runs the product's own unit tests by the pack's unit command, "
+                                 f"which the release runs from the CI file and judges test by test; here it exited "
+                                 f"{code})")
             elif decided:
                 failed.append(f"{charged}{check.line} - it exited {code}"
                               + (", a success where the line requires a failure" if refuses and code == 0 else ""))

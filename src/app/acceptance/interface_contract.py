@@ -2181,6 +2181,46 @@ def _a_crash(output: str) -> bool:
 _A_FILE_NAME = re.compile(r"^[\w][\w.-]*\.[A-Za-z][A-Za-z0-9]{0,4}$")
 
 
+#: Words a program uses to say a path it was given is not there: a path's own error (`No such file or directory`,
+#: `ENOENT`, `cannot open`), or a word for a path with a word for its absence (`folder not found`, `file does not
+#: exist`). `no such command` and `unknown command` say no such thing.
+_ABSENT = r"(?:not found|does ?n[o']t exist|does not exist|missing|nonexistent)"
+_A_PATH_WORD = r"(?:file|folder|directory|dir|path)s?"
+_SAID_MISSING = re.compile(
+    r"\bno such (?:file|directory|folder|path)\b|\bENOENT\b|\bFileNotFoundError\b|\bNotADirectoryError\b"
+    r"|\b(?:cannot|can't|could not|couldn't|unable to) (?:open|read|access|stat)\b|\bnot a (?:directory|folder|file)\b"
+    r"|\b" + _A_PATH_WORD + r"\b.*\b" + _ABSENT + r"\b|\b" + _ABSENT + r"\b.*\b" + _A_PATH_WORD + r"\b", re.I)
+
+
+def _a_path_said_missing(argv: list[str], root: Path | None, project: str, outcome: dict[str, Any]) -> str:
+    """The first argument naming a file or folder the product does not carry, which the product's output names on a
+    line saying it is missing; "" when none does.
+
+    LF.2097 knew only a file named by its extension (`sample.txt`). Measured on a dupes-cli release (10/10 hidden
+    tests): nine lines `dupes photos -> stdout '...' exit 0` named the folder of duplicates the locked tests build in a
+    temporary place, and the product rightly answered `dupes: folder not found: photos` with exit 2. A bare word may be
+    a subcommand or a value rather than a path, so it counts only when the product itself says that word is missing.
+    The program, its `-m` module, options and URLs are never taken for one.
+    """
+    if root is None or not argv:
+        return ""
+    folder = root / project if project else root
+    said = f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}"
+    module = argv[2] if len(argv) >= 3 and argv[1] == "-m" else ""
+    for word in argv[1:]:
+        if not word or word.startswith("-") or word == module or "://" in word or word.isdigit():
+            continue
+        try:
+            if (folder / word).exists() or (root / word).exists():
+                continue
+        except OSError:
+            continue
+        named = re.compile(r"(?<![\w.-])" + re.escape(word.rstrip("/")) + r"(?![\w-])")
+        if any(named.search(line) and _SAID_MISSING.search(line) for line in said.splitlines()):
+            return word
+    return ""
+
+
 def _a_file_only_the_tests_make(argv: list[str], root: Path | None, project: str) -> str:
     """The first argument of a command line that names a file the product does not carry; "" when none does.
 
@@ -2429,6 +2469,10 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
                                  f"it exited {code})")
+            elif decided and not refuses and (absent := _a_path_said_missing(argv, root, project, outcome)):
+                unchecked.append(f"{check.line} (it names `{absent}`, a file or folder the product does not carry and only "
+                                 f"the locked tests make; run without it, the product said it is missing and exited "
+                                 f"{code})")
             elif decided and refuses and code == 0 and unvouched.get(check.line):
                 # A refusal holds only if the input is what the line says it is; a file the product's builders wrote,
                 # which the harness neither wrote nor locked, cannot show that, so the success proves nothing (LF.2148).

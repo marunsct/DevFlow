@@ -229,15 +229,18 @@ def the_route_to_ask(contract_lines: Sequence[Any]) -> tuple[str, bool]:
     Its health route when the contract has one (it must answer with success); else the first route it lists with no
     parameter that answers with success (anything short of a server error will do); else `/`.
     """
+    from app.acceptance.interface_contract import without_its_sentence_s_end
+
     gets = [c for c in contract_lines if getattr(c, "kind", "") == "http" and str(getattr(c, "method", "")) == "GET"
             and str(getattr(c, "path", "")).startswith("/") and not _A_PARAMETER.search(str(getattr(c, "path", "")))]
+    # A lock kept before the contract's reading took a sentence's full stop off its route still holds `/health.`.
     for check in gets:
         if "health" in str(check.path).lower():
-            return str(check.path), True
+            return without_its_sentence_s_end(str(check.path)), True
     for check in gets:
         if not getattr(check, "role", "") and not getattr(check, "made_through", "") \
                 and 0 < int(getattr(check, "status", 0) or 0) < 400:
-            return str(check.path), False
+            return without_its_sentence_s_end(str(check.path)), False
     return "/", False
 
 

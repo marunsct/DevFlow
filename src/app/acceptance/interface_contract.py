@@ -179,13 +179,26 @@ _A_BRACKETED_PARAMETER = re.compile(r"<(?:[A-Za-z_]\w*(?:\([^<>()]*\))?:)?([A-Za
 
 
 def _in_braces(path: str) -> str:
-    """`path` with each parameter written in angle brackets read as the `{name}` every probe fills.
+    """`path` with each parameter written in angle brackets read as the `{name}` every probe fills, and without the
+    punctuation of the sentence it ends.
 
     Measured on one run: `AC-05 DELETE /expenses/<int:expense_id> -> 204` was sent at release as written, to a path
     no record has, and the 404 a working product gave failed the line, on a product that passed every hidden test:
     no probe read `<int:expense_id>` as a parameter, so no record was made first.
     """
+    path = without_its_sentence_s_end(path)
     return _A_BRACKETED_PARAMETER.sub(r"{\1}", path) if "<" in path else path
+
+
+def without_its_sentence_s_end(path: str) -> str:
+    """A route with the punctuation of the sentence it ends taken off: `/health.` is `/health`.
+
+    Measured on one run: the specification wrote `AC-14 GET /health. Answers 200 ... -> 200`, the route was kept as
+    `/health.`, and the stranger replay called the 404 a working product gave it a broken README start line. A route
+    ends in no such mark; one inside it (`/v1.2/items`, `/files/report.txt`) stays.
+    """
+    trimmed = path.rstrip(".,;:!?")
+    return trimmed if trimmed else path
 
 
 #: What a route's parameter is probed with: a record no product has, which a product that keeps its contract answers

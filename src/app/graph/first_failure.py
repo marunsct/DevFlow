@@ -281,6 +281,104 @@ def dispute_reason(defect: Any, held: Sequence[tuple[str, str]]) -> str:
             + ". Judge whether each can pass for a product that meets its criterion in this sprint.")
 
 
+# --- a locked test a review finding names as the suite's fault (LF.2220) ---------------------------------------------
+#
+# Measured on one run: the locked suite's shared helper turned the brief's rule into a pattern that gave the wrong
+# count, and the test built on it asserted that count. The milestone review named the product's defect (blocking) and
+# the helper and the test file as carrying the same mistake (major), asking for the suite's repair first. The review
+# cannot reopen the suite and the lead may not change it, so the lead's correct fix failed that locked test, the round
+# raised it as a regression, and each fixer - told the locked suite says what the product must do - put the defect
+# back. Three rounds, a fix pass after the escalation and the release held all ended on the defect, and a hidden test
+# was lost. The dispute path that repairs the suite was never asked: the test was passable, by the wrong product.
+
+#: Characters of a finding's description quoted to the QA lead.
+MOST_FINDING_QUOTED = 700
+
+
+def _the_review_s_findings(state: Any) -> list[Any]:
+    """The latest milestone review's findings; [] for none."""
+    return list(getattr(state.get("milestone_review"), "findings", None) or [])
+
+
+def _a_path(value: Any) -> str:
+    return str(value or "").strip().strip("`").replace("\\", "/").lstrip("/").removeprefix("./")
+
+
+def _in_the_suite(root: str | Path, path: str) -> bool:
+    """Whether `path`, as a finding names it - from the workspace or from the project - is in the locked suite."""
+    from app.acceptance import suite
+
+    where, located = suite.directory(root), suite.location(root)
+    if where is None or not path:
+        return False
+    inside = where.resolve()
+    bases = [Path(root)] + ([Path(root) / located[0]] if located and located[0] else [])
+    return any(inside == (base / path).resolve() or inside in (base / path).resolve().parents for base in bases)
+
+
+def _the_same_file(named: str, file: str) -> bool:
+    return bool(named and file) and (named == file or file.endswith("/" + named) or named.endswith("/" + file))
+
+
+def named_by_a_review(root: str | Path | None, runs: Sequence[dict[str, Any]] | None,
+                      findings: Sequence[Any]) -> list[tuple[str, str]]:
+    """(test, why) for each failing test of these runs that a review finding names as the locked suite's fault: the
+    finding names a file of the locked suite among its files, and names the test - by its name, by its file, or by one
+    of its criteria. [] when none, when the suite is not locked, or when nothing ran on its own. Never raises.
+
+    Such a test may assert the very defect the review asked to have fixed: a fixer sent at it makes the product wrong
+    again to pass it. The QA lead judges it first, as any test no right product could pass."""
+    if not root or not runs or not findings:
+        return []
+    try:
+        from app.acceptance import suite
+        from app.acceptance.junit import tags_in
+
+        if not suite.is_locked(root):
+            return []
+        blaming = []
+        for finding in findings:
+            files = [_a_path(path) for path in getattr(finding, "affected_files", None) or []]
+            files = [path for path in files if path]
+            if not any(_in_the_suite(root, path) for path in files):
+                continue
+            text = " ".join(str(getattr(finding, field, "") or "")
+                            for field in ("description", "required_remediation", "remediation"))
+            blaming.append((finding, files, text, set(tags_in(text))))
+        named: list[tuple[str, str]] = []
+        for run in runs:
+            file = _a_path(run.get("file"))
+            for test in run.get("tests") or []:
+                name = str(test.get("name") or "")
+                if test.get("outcome") != "failed" or not name or any(name == seen for seen, _ in named):
+                    continue
+                for finding, files, text, tags in blaming:
+                    if not (name in text or any(_the_same_file(path, file) for path in files)
+                            or tags & set(tags_in(name))):
+                        continue
+                    in_the_suite = ", ".join(f"`{path}`" for path in files if _in_the_suite(root, path))
+                    severity = str(getattr(finding, "severity", "") or "").strip() or "unrated"
+                    description = " ".join(str(getattr(finding, "description", "") or "").split())
+                    named.append((name, f"a review finding ([{severity}]) names the locked suite's {in_the_suite} "
+                                        f"with it: {description[:MOST_FINDING_QUOTED]}"))
+                    break
+        return named
+    except Exception:  # noqa: BLE001 - the fixer is sent, as before
+        logger.debug("Could not tell which failing tests a review names as the suite's fault", exc_info=True)
+        return []
+
+
+def review_reason(defect: Any, named: Sequence[tuple[str, str]]) -> str:
+    """Why the QA lead is asked before this defect's fixer is sent, when a review blames the suite for its tests."""
+    criteria = ", ".join(sorted(_its_criteria(defect))) or "this criterion"
+    return (f"Before a fixer was sent to {criteria}, the harness found its failing locked tests named by a review "
+            "finding that blames the locked suite itself - a test, or a helper it reads its expected values from: "
+            + "; ".join(f"`{name}`: {why}" for name, why in named)
+            + ". A fixer that makes such a test pass may put back the defect the review asked to have fixed. Judge, "
+            "from its criterion and the brief, whether each can pass for a product that meets its criterion; name "
+            "only those that cannot, and keep each one that holds the product to its criterion.")
+
+
 # --- a refusal for calling too often is the test server's contract broken ------------------------------------------
 
 #: A failure that says a limit refused it, or that a test expected such a refusal, whatever the runner printed.
@@ -406,19 +504,26 @@ def held_as_a_dispute(state: Any, cycle: Any, index: int) -> dict[str, Any] | No
 
         if not _a_dispute_may_be_held_now(state):
             return None
-        held = held_for_the_lead(root, run_alone(root, defect), _the_specification_text(state))
-        if not held:
+        runs = run_alone(root, defect)
+        held = held_for_the_lead(root, runs, _the_specification_text(state))
+        # And a failing locked test a review finding names as the suite's fault (LF.2220).
+        blamed = [(name, why) for name, why in named_by_a_review(root, runs, _the_review_s_findings(state))
+                  if name not in dict(held)]
+        if not held and not blamed:
             return None
         stage = f"defect_fix_{state.get('test_round', 0)}_{index}"
         from app.observability import defect_ledger
 
         defect_ledger.note("held for the lead", stage, defect=defect, round_=state.get("test_round", 0), index=index,
                            sprint=state.get("current_sprint_index", 0),
-                           detail="; ".join(f"{name}: {why}" for name, why in held))
-        logger.warning("Defect '%s': %d failing test(s) no fix in this sprint can make pass; the QA lead judges them "
-                       "before its fixer is sent", str(defect.description)[:80], len(held))
+                           detail="; ".join(f"{name}: {why}" for name, why in [*held, *blamed]))
+        logger.warning("Defect '%s': %d failing test(s) no fix in this sprint can make pass, %d a review names as the "
+                       "suite's fault; the QA lead judges them before its fixer is sent",
+                       str(defect.description)[:80], len(held), len(blamed))
+        reason = "\n".join(part for part in (dispute_reason(defect, held) if held else "",
+                                             review_reason(defect, blamed) if blamed else "") if part)
         return _handing_on(stage="acceptance_dispute", dispute_returns_to="test_and_triage", fix_base_commit="",
-                           dispute_reason=dispute_reason(defect, held))
+                           dispute_reason=reason)
     except Exception:  # noqa: BLE001 - the fixer is sent, as before
         logger.debug("Could not hold a dispute before a fixer", exc_info=True)
         return None
@@ -481,6 +586,6 @@ def after_a_write(root: str | Path, defect: Any) -> str:
 
 __all__ = [
     "HEADING", "MOST_SHOWN", "UNLOGGED_HEADING", "after_a_write", "dispute_reason", "for_a_fixer",
-    "held_as_a_dispute", "held_for_the_lead", "received", "refused_by_a_limit", "refused_reason", "result", "run_alone",
-    "unlogged", "unlogged_section",
+    "held_as_a_dispute", "held_for_the_lead", "named_by_a_review", "received", "refused_by_a_limit", "refused_reason",
+    "result", "review_reason", "run_alone", "unlogged", "unlogged_section",
 ]

@@ -1989,6 +1989,37 @@ def _described_in_words(expected: str) -> bool:
     return _WORDS_ABOUT_OUTPUT.search(bare) is not None and (len(_A_WORD_OF_PROSE.findall(bare)) >= 4 or "`" in expected)
 
 
+#: The small words that join prose: an output a line gives as itself seldom holds two of them outside its quoted text.
+_WORDS_THAT_JOIN_PROSE = frozenset(
+    "a an the of with whose which that and or but from into to for each every same is are was were be been being its "
+    "their as by at only then when where if than any all this these those it they also so such through against".split())
+#: A word, any letters, not part of a flag, a name or a value.
+_A_WORD = re.compile(r"(?<![\w\\-])[A-Za-z]+(?![\w-])")
+
+
+def is_a_pure_literal(expected: str) -> bool:
+    """Whether a line's expected text is the output itself, so that any other output is decided to differ.
+
+    Not when it holds a placeholder or describes the output (`_A_DESCRIBED_OUTPUT`, `_described_in_words`), and not
+    when, outside its quoted strings, it holds two or more of the small words that join prose (`the`, `with`, `and`,
+    `from`, `is` ...), or one beside a word about output (`line`, `block`, `contains`). `total 0 h`, `{"words": 6}`, `invalid time: 24:00` and `No duplicate files found in photos.` are
+    literals; `installs the local package editable plus pytest from the dev extra` and `The unit suite passes and writes
+    its report` are prose, and an output that differs from prose decides nothing.
+
+    Measured on two releases (a library and a service, both passing every hidden test): `pip install -e ".[dev]" ->
+    stdout 'installs the local textkit package editable plus pytest ...'` and `npm run test:acceptance -> stdout
+    "Playwright request-fixture results against the service the harness starts ..."` were failed as broken contracts,
+    the prose compared character for character with what the command printed.
+    """
+    text = str(expected or "")
+    if not text.strip() or _A_DESCRIBED_OUTPUT.search(text) or _described_in_words(text):
+        return False
+    bare = _QUOTED_STRING.sub(" ", text)
+    joining = sum(word.lower() in _WORDS_THAT_JOIN_PROSE for word in _A_WORD.findall(bare))
+    # One joining word beside a word about output is prose too: `Contains a listening line`, `the USAGE_TEXT block`.
+    return joining == 0 or joining == 1 and _WORDS_ABOUT_OUTPUT.search(bare) is None
+
+
 def _what_a_description_quotes(expected: str) -> list[str]:
     """The literal text a described output names: its quoted fragments and the options it names outside them."""
     fragments = [next(part for part in match.groups() if part is not None)

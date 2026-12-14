@@ -14,7 +14,9 @@ the product's own language (`RUNNERS`, one entry per language; a language with n
 said so), and the result compared with the one the line gives, in that language. A line whose result is described
 rather than given, whose call is not code of that language, or which names something the package does not export, is
 unchecked, never failed: only a call that ran and gave another result, raised where it should not, or did not raise
-where it should, is a broken contract.
+where it should, is a broken contract. A result written as an error value (`-> ValueError("time is empty")`) is the
+raise of that type, with that message when one is given; the right type with another message breaks the line only
+where the line's message is a literal (`interface_contract.is_a_pure_literal`), and is unchecked where it is prose.
 """
 
 from __future__ import annotations
@@ -117,8 +119,8 @@ CASES = json.loads(%r)
 PACKAGE = %r
 
 
-def said(n, outcome, text=""):
-    print(%r + json.dumps({"n": n, "outcome": outcome, "said": str(text)[:300]}), flush=True)
+def said(n, outcome, text="", want=""):
+    print(%r + json.dumps({"n": n, "outcome": outcome, "said": str(text)[:300], "want": str(want)[:300]}), flush=True)
 
 
 def named(error, name):
@@ -167,7 +169,7 @@ for case in CASES:
     if missing:
         said(n, "unchecked", "it names %%s, which the package does not export" %% ", ".join(missing))
         continue
-    want, wanted, error_named = None, False, case["raises"]
+    want, wanted, error_named, message = None, False, case["raises"], None
     if case["returns"]:
         try:
             want, wanted = eval(case["returns"], dict(names)), True
@@ -176,11 +178,17 @@ for case in CASES:
             continue
         if isinstance(want, type) and issubclass(want, BaseException):
             want, wanted, error_named = None, False, want.__name__
+        elif isinstance(want, BaseException):
+            # An error value, `ValueError("time is empty")`: the call raises that type, with that message if given.
+            message = str(want) if want.args else None
+            want, wanted, error_named = None, False, type(want).__name__
     try:
         got = eval(code, names)
     except Exception as error:
-        if error_named and named(error, error_named):
+        if error_named and named(error, error_named) and (message is None or str(error).strip() == message.strip()):
             said(n, "pass")
+        elif error_named and named(error, error_named):
+            said(n, "message", "it raised %%s: %%s" %% (type(error).__name__, error), message)
         else:
             said(n, "fail", "it raised %%s: %%s" %% (type(error).__name__, error))
         continue
@@ -199,7 +207,7 @@ import { isDeepStrictEqual, inspect } from 'node:util';
 
 const CASES = %s;
 const PACKAGE = %s;
-const said = (n, outcome, text = '') => console.log(%s + JSON.stringify({ n, outcome, said: String(text).slice(0, 300) }));
+const said = (n, outcome, text = '', want = '') => console.log(%s + JSON.stringify({ n, outcome, said: String(text).slice(0, 300), want: String(want).slice(0, 300) }));
 const named = (error, name) => {
   const last = name.split('.').pop();
   for (let p = error; p; p = Object.getPrototypeOf(p)) {
@@ -229,7 +237,7 @@ for (const c of CASES) {
   }
   let run;
   try { run = new Async(...params, `return (${c.call});`); } catch { said(c.n, 'unchecked', 'the call is not JavaScript'); continue; }
-  let want, wanted = false, errorNamed = c.raises;
+  let want, wanted = false, errorNamed = c.raises, message = null;
   if (c.returns) {
     try { want = new Function(...params, `return (${c.returns});`)(...values); wanted = true; } catch {
       said(c.n, 'unchecked', 'its result is described, not given');
@@ -237,12 +245,17 @@ for (const c of CASES) {
     }
     if (typeof want === 'function' && (want === Error || want.prototype instanceof Error)) {
       errorNamed = want.name; wanted = false;
+    } else if (want instanceof Error) {
+      // An error value, `RangeError("time is empty")`: the call throws that type, with that message if given.
+      errorNamed = want.name; message = want.message || null; wanted = false;
     }
   }
   let got;
   try { got = await run(...values); } catch (error) {
-    if (errorNamed && named(error, errorNamed)) said(c.n, 'pass');
-    else said(c.n, 'fail', `it threw ${error?.name ?? typeof error}: ${error?.message ?? error}`);
+    const threw = `it threw ${error?.name ?? typeof error}: ${error?.message ?? error}`;
+    if (errorNamed && named(error, errorNamed) && (message === null || String(error?.message).trim() === message.trim())) said(c.n, 'pass');
+    else if (errorNamed && named(error, errorNamed)) said(c.n, 'message', threw, message);
+    else said(c.n, 'fail', threw);
     continue;
   }
   if (errorNamed) { said(c.n, 'fail', `it returned ${inspect(got)} and threw nothing`); continue; }
@@ -270,15 +283,18 @@ RUNNERS: dict[str, dict[str, Any]] = {
 }
 
 
-def _outcomes(output: str) -> dict[int, tuple[str, str]]:
-    found: dict[int, tuple[str, str]] = {}
+def _outcomes(output: str) -> dict[int, tuple[str, str, str]]:
+    """Each call's (outcome, what it did, the message the line gives for an error of the right type but another
+    message) as the script marked them."""
+    found: dict[int, tuple[str, str, str]] = {}
     for line in str(output or "").splitlines():
         at = line.find(MARK)
         if at < 0:
             continue
         try:
             said = json.loads(line[at + len(MARK):])
-            found[int(said["n"])] = (str(said.get("outcome") or ""), str(said.get("said") or ""))
+            found[int(said["n"])] = (str(said.get("outcome") or ""), str(said.get("said") or ""),
+                                     str(said.get("want") or ""))
         except (ValueError, KeyError, TypeError):
             continue
     return found
@@ -326,8 +342,18 @@ def made(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
         outcome = runner([*how["program"], how["file"]], "test", project) or {}
         heard = _outcomes(str(outcome.get("stdout") or outcome.get("output") or ""))
         for n, check in enumerate(checks):
-            verdict, said = heard.get(n, ("", ""))
+            verdict, said, want = heard.get(n, ("", "", ""))
             if verdict == "pass":
+                continue
+            if verdict == "message":
+                # The error the line names, with another message: a broken contract only where the line's message is
+                # the literal text itself; a message written as prose decides nothing (`is_a_pure_literal`).
+                from app.acceptance.interface_contract import is_a_pure_literal
+
+                if is_a_pure_literal(want):
+                    failed.append((check, f"{said}, where the line gives the message {want!r}"))
+                else:
+                    unchecked.append(f"{check.line} ({said[:120]}; the line's message is prose, not the text itself)")
                 continue
             if verdict == "fail":
                 failed.append((check, said))

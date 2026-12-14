@@ -9,6 +9,7 @@ close), and leaves the names and the shape of the interface open. So the interfa
   `opens_next`, `opens_at`, ...) and "next closing" (`next_closing`, `closes_at`, ...);
 - the shape: functions taking the week's text and the moment (in either order), or an object made from the text (by
   its class, a class method such as `parse`/`from_text`, or a function such as `parse`) whose methods take the moment;
+  the moment as one `datetime`, or as a `date` and a `time` (the brief's "a date and time"; either order);
 - the holidays: under the usual keyword (`holidays`, `closed_on`, `closures`, ...) or as the next positional argument
   of the call or of the object, or through a method such as `add_holiday`, as dates or as ISO texts: the first way
   under which a holiday closes a day the shop is open is the way they are given;
@@ -39,6 +40,8 @@ WEDNESDAY_NOON = datetime(2027, 3, 10, 12, 0)  # Wednesday
 WEDNESDAY_NIGHT = datetime(2027, 3, 10, 20, 0)
 HOLIDAY_KEYWORDS = ("holidays", "holiday_dates", "closed_on", "closed_dates", "closures", "closed_days", "exceptions",
                     "days_off", "closed", "holiday", "dates_closed", "special_closures", "extra_closed")
+#: How the moment is given: one `datetime`, or a `date` and a `time` in either order (tried in this order).
+MOMENT_SHAPES = ("datetime", "date, time", "time, date")
 _FACTORY_METHODS = ("parse", "from_text", "from_string", "fromstring", "from_str", "load", "create", "of", "build")
 
 
@@ -128,6 +131,14 @@ def _datetime(value):
     return value
 
 
+def _moment(when: datetime, shape: str) -> tuple:
+    if shape == "date, time":
+        return (when.date(), when.time())
+    if shape == "time, date":
+        return (when.time(), when.date())
+    return (when,)
+
+
 def _bool(value):
     if isinstance(value, bool):
         return value
@@ -146,6 +157,7 @@ class Api:
     next_opening: str = ""
     next_closing: str = ""
     text_first: bool = True  # functions: (text, moment) rather than (moment, text)
+    moment: str = "datetime"  # one of MOMENT_SHAPES
     tried: list[str] = field(default_factory=list)
 
     def build(self, text: str):
@@ -157,10 +169,13 @@ class Api:
             words = {"next_opening": "the next opening", "next_closing": "the next closing"}[question]
             rig_could_not_find(f"how to ask {words}: no public name of {PACKAGE} or of the object it makes reads as "
                                f"it ({self.tried})")
+        moment = _moment(when, self.moment)
         if self.style == "object":
-            return getattr(built, name)(when, *extra, **keywords)
+            return getattr(built, name)(*moment, *extra, **keywords)
         target = members()[name]
-        return target(built, when, *extra, **keywords) if self.text_first else target(when, built, *extra, **keywords)
+        if self.text_first:
+            return target(built, *moment, *extra, **keywords)
+        return target(*moment, built, *extra, **keywords)
 
 
 def _answers(call) -> bool:
@@ -191,13 +206,15 @@ def api() -> Api:
     tried: list[str] = []
     functions = {n: v for n, v in members().items() if inspect.isfunction(v) or inspect.isbuiltin(v)}
     for name in [n for n in functions if is_open_name(n)]:
-        for text_first in (True, False):
-            args = (PROBE, WEDNESDAY_NOON) if text_first else (WEDNESDAY_NOON, PROBE)
-            tried.append(f"{name}{args}")
-            if _answers(lambda: functions[name](*args)):
-                opening = next((n for n in functions if next_opening_name(n)), "")
-                closing = next((n for n in functions if next_closing_name(n)), "")
-                return Api("functions", None, name, opening, closing, text_first, tried)
+        for shape in MOMENT_SHAPES:
+            moment = _moment(WEDNESDAY_NOON, shape)
+            for text_first in (True, False):
+                args = (PROBE, *moment) if text_first else (*moment, PROBE)
+                tried.append(f"{name}{args}")
+                if _answers(lambda: functions[name](*args)):
+                    opening = next((n for n in functions if next_opening_name(n)), "")
+                    closing = next((n for n in functions if next_closing_name(n)), "")
+                    return Api("functions", None, name, opening, closing, text_first, shape, tried)
     for label, make in _object_makers():
         tried.append(f"{label}({PROBE!r})")
         try:
@@ -206,11 +223,12 @@ def api() -> Api:
             continue
         methods = [n for n in dir(made) if not n.startswith("_") and callable(getattr(made, n, None))]
         for name in [n for n in methods if is_open_name(n)]:
-            tried.append(f"{label}(...).{name}(moment)")
-            if _answers(lambda: getattr(made, name)(WEDNESDAY_NOON)):
-                opening = next((n for n in methods if next_opening_name(n)), "")
-                closing = next((n for n in methods if next_closing_name(n)), "")
-                return Api("object", make, name, opening, closing, True, tried)
+            for shape in MOMENT_SHAPES:
+                tried.append(f"{label}(...).{name}({shape})")
+                if _answers(lambda: getattr(made, name)(*_moment(WEDNESDAY_NOON, shape))):
+                    opening = next((n for n in methods if next_opening_name(n)), "")
+                    closing = next((n for n in methods if next_closing_name(n)), "")
+                    return Api("object", make, name, opening, closing, True, shape, tried)
     rig_could_not_find(f"how to ask whether a shop is open: tried {tried} in {PACKAGE} "
                        f"(public names: {sorted(members())})")
 

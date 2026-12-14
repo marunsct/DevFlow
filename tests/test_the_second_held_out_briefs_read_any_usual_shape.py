@@ -5,10 +5,11 @@ not state: a service's routes and field names, how a program is started, a libra
 Rigs that assumed one spelling scored right products wrong before (one route for listing a subset, one field name for
 a date, one way to start the program). So each rig is run here the way the scorer runs it - a copy of the benchmark's
 hidden or quality folder, run by pytest or Playwright with the product's folder in `PRODUCT_DIR` - against two right
-products written below, which take every open choice differently and must score full marks; a product with one
-plausible bug, which must lose exactly the tests aimed at it; and an empty product, whose every test must fail saying
-what the "rig could not find". The page family needs Playwright, found where the scorer keeps its runner
-(`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
+products written below (three for the library: one takes the moment as a date and a time, the way a correct delivered
+product was scored 0 when the rig tried only one `datetime`), which take every open choice differently and must score
+full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty product,
+whose every test must fail saying what the "rig could not find". The page family needs Playwright, found where the
+scorer keeps its runner (`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
 """
 
 from __future__ import annotations
@@ -546,6 +547,79 @@ class OpeningHours:
 }
 
 
+# openhours-lib, right and asked a third way: the brief's "a date and time" read as two arguments, functions
+# `is_open_at(week, day, time, holidays=None, renovated=False)`, `next_opening_at`, `next_closing_at` in a submodule,
+# answering a `datetime` or None, holidays as dates.
+OPENHOURS_DATE_AND_TIME = {
+    'openhours/__init__.py': r'''from .rules import is_open_at, next_closing_at, next_opening_at
+
+__all__ = ["is_open_at", "next_opening_at", "next_closing_at"]
+''',
+    'openhours/rules.py': r'''import re
+from datetime import date, datetime, time, timedelta
+
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+RANGE = re.compile(r"^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$")
+
+
+def _week(week):
+    """Weekday -> the (start, end) minutes it is open, read from the text on the door."""
+    if not week.strip():
+        raise ValueError("no hours given")
+    open_ = {}
+    for group in (g.strip() for g in week.split(";")):
+        if not group:
+            continue
+        head, _, rest = group.partition(" ")
+        ends = [d.strip().lower() for d in head.split("-")]
+        if len(ends) > 2 or any(d not in DAYS for d in ends):
+            raise ValueError(f"no such day: {head}")
+        spans = []
+        if rest.strip().lower() != "closed":
+            for piece in rest.split(","):
+                m = RANGE.match(piece.strip())
+                if not m:
+                    raise ValueError(f"cannot read the hours {piece!r}")
+                h1, m1, h2, m2 = map(int, m.groups())
+                if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59 or (h2, m2) <= (h1, m1):
+                    raise ValueError(f"hours that make no sense: {piece!r}")
+                spans.append((h1 * 60 + m1, h2 * 60 + m2))
+        for weekday in range(DAYS.index(ends[0]), DAYS.index(ends[-1]) + 1):
+            open_[weekday] = sorted(spans)
+    return open_
+
+
+def _stretches(week, day, holidays, renovated):
+    if renovated or day in holidays:
+        return []
+    start = datetime.combine(day, time(0, 0))
+    return [(start + timedelta(minutes=a), start + timedelta(minutes=b)) for a, b in week.get(day.weekday(), [])]
+
+
+def is_open_at(week, day: date, time: time, holidays=None, renovated=False) -> bool:
+    moment = datetime.combine(day, time)
+    return any(a <= moment < b for a, b in _stretches(_week(week), day, set(holidays or ()), renovated))
+
+
+def next_opening_at(week, day: date, time: time, holidays=None, renovated=False):
+    hours, off, moment = _week(week), set(holidays or ()), datetime.combine(day, time)
+    for ahead in range(8 + len(off)):
+        for a, _ in _stretches(hours, day + timedelta(days=ahead), off, renovated):
+            if a >= moment:
+                return a
+    return None
+
+
+def next_closing_at(week, day: date, time: time, holidays=None, renovated=False):
+    moment = datetime.combine(day, time)
+    for a, b in _stretches(_week(week), day, set(holidays or ()), renovated):
+        if a <= moment < b:
+            return b
+    return None
+''',
+}
+
+
 # countdown-page, right: labelled fields, a date field, an "Every year" checkbox, an Add button, a list of items with a
 # cross to remove each.
 COUNTDOWN_LABELLED = {
@@ -709,7 +783,7 @@ draw();
 PYTHON_FAMILIES = {
     "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE),
     "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT),
-    "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT),
+    "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME),
 }
 PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS)
 
@@ -853,9 +927,10 @@ def test_a_second_held_out_brief_is_held_out_with_one_rig_for_both_sets(name):
     assert "Proven" in (bench / "NOTES.md").read_text()
 
 
-@pytest.mark.parametrize("name, which, part", [(n, w, p) for n in PYTHON_FAMILIES for w in (0, 1)
-                                               for p in ("hidden", "quality")],
-                         ids=lambda v: {0: "first spelling", 1: "second spelling"}.get(v, v) if isinstance(v, int) else v)
+@pytest.mark.parametrize("name, which, part", [(n, w, p) for n in PYTHON_FAMILIES
+                                               for w in range(len(PYTHON_FAMILIES[n])) for p in ("hidden", "quality")],
+                         ids=lambda v: {0: "first spelling", 1: "second spelling", 2: "third spelling"}.get(v, v)
+                         if isinstance(v, int) else v)
 def test_a_right_product_spelled_either_way_scores_full_marks(name, which, part, tmp_path):
     product = _write(tmp_path / "product", PYTHON_FAMILIES[name][which])
 

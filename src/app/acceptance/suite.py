@@ -7144,11 +7144,105 @@ _A_VALUE_WITH_THE_NEXT = re.compile(
     r"""\(\s*(?:[^()'"]*?,\s*)?(?P<q>['"])(?P<value>[A-Za-z][\w.@-]{1,40})(?P=q)\s*,\s*(?P<r>['"])(?P<next>[^'"\n]{1,60})(?P=r)""")
 
 
-def _values_made_in(body: str) -> set[str]:
+#: The name a call is made to, just before its opening bracket: `_unique_name(`, `helpers.unique(`.
+_THE_CALLEE = re.compile(r"([A-Za-z_$][\w$]*)\s*$")
+
+
+def _values_made_in(body: str, made_anew: frozenset[str] | set[str] = frozenset()) -> set[str]:
     """The quoted values a test hands to calls, without a locator's argument (`getByLabel('Title')`): a label every
-    test of a page finds the same control by is not a record they share."""
-    return {m.group("value") for m in _A_VALUE_IN_A_CALL.finditer(body)
-            if not _A_LOCATOR_CALL.search(body[max(0, m.start() - 30):m.start()])}
+    test of a page finds the same control by is not a record they share. Nor is a value handed to a helper in
+    `made_anew` (`helpers_whose_result_differs_each_call`): what reaches the service is a new value on every call."""
+    found = set()
+    for m in _A_VALUE_IN_A_CALL.finditer(body):
+        before = body[max(0, m.start() - 60):m.start()]
+        if _A_LOCATOR_CALL.search(before[-30:]):
+            continue
+        callee = _THE_CALLEE.search(before)
+        if callee is not None and callee.group(1) in made_anew:
+            continue
+        found.add(m.group("value"))
+    return found
+
+
+def _helper_readings_by_suffix() -> dict[str, Any]:
+    """Per test-file suffix, the language's own reading of a helper (`HELPER_DEFINITIONS`, `HELPER_BODY`,
+    `VALUES_MADE_EACH_CALL` of its pack module)."""
+    from app.stacks.packs import _javascript, _python
+
+    readings = {".py": _python}
+    readings.update({suffix: _javascript for suffix in (".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx")})
+    return readings
+
+
+_HELPER_READINGS = _helper_readings_by_suffix()
+
+
+def _the_helper_s_code(text: str, match: re.Match, body: str) -> str:
+    """The code of the helper whose definition `match` found: its indented block, or its braces or arrow expression."""
+    if body == "indent":
+        indent = len(match.groupdict().get("indent") or "")
+        lines = text[match.start():].splitlines()
+        kept = lines[:1]
+        for line in lines[1:]:
+            if line.strip() and len(line) - len(line.lstrip()) <= indent:
+                break
+            kept.append(line)
+        return "\n".join(kept)
+    start = match.end()
+    if text[start - 1:start] != "{":
+        # An arrow's one expression: to the end of its statement.
+        rest = text[start:].lstrip()
+        if not rest.startswith("{"):
+            end = re.search(r";|\n\s*\n|\n(?=\S)", rest)
+            return text[match.start():start] + (rest[:end.start()] if end else rest)
+        start = text.index("{", start) + 1
+    depth = 1
+    at = start
+    while at < len(text) and depth:
+        depth += {"{": 1, "}": -1}.get(text[at], 0)
+        at += 1
+    return text[match.start():at]
+
+
+def _its_result_differs_each_call(code: str, made_each_call: Sequence[str], arrow: bool) -> bool:
+    """Whether what a helper's `code` returns holds a value made anew on every call, or a name it set from one."""
+    def fresh(text: str) -> bool:
+        return any(re.search(pattern, text) for pattern in made_each_call)
+
+    named = {m.group(1) for line in code.splitlines() if fresh(line)
+             for m in [re.match(r"\s*(?:const\s+|let\s+|var\s+)?([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=(?!=)", line)] if m}
+    results = [m.group(1) for m in re.finditer(r"\breturn\b([^\n;]*)", code)]
+    if arrow:
+        results.append(code.split("=>", 1)[1] if "=>" in code else "")
+    return any(fresh(result) or any(re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", result) for name in named)
+               for result in results)
+
+
+def helpers_whose_result_differs_each_call(repo_root: str | Path) -> frozenset[str]:
+    """The names of the helpers the suite's own files define whose result is a new value on every call - a random id,
+    a clock reading, a counter's next value in what they return - by each language's reading; never raises.
+
+    Measured on one run: `_unique_name("Ada")` returned `f"{prefix}-{uuid4().hex[:8]}"`, and "Ada" was read as a name
+    six tests shared. A helper defined twice, once making its value anew and once not, is not named.
+    """
+    made_anew: set[str] = set()
+    not_anew: set[str] = set()
+    try:
+        for path in suite_files(repo_root):
+            reading = _HELPER_READINGS.get(path.suffix.lower())
+            if reading is None:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for pattern in reading.HELPER_DEFINITIONS:
+                for match in re.finditer(pattern, text, re.M):
+                    code = _the_helper_s_code(text, match, reading.HELPER_BODY)
+                    arrow = reading.HELPER_BODY == "braces" and text[match.end() - 1:match.end()] != "{" and (
+                        not text[match.end():].lstrip().startswith("{"))
+                    anew = _its_result_differs_each_call(code, reading.VALUES_MADE_EACH_CALL, arrow)
+                    (made_anew if anew else not_anew).add(match.group("name"))
+    except Exception:  # noqa: BLE001 - no helper is known to make its value anew
+        return frozenset()
+    return frozenset(made_anew - not_anew)
 
 
 def _made_differently_elsewhere(name: str, value: str, bodies: dict[str, str]) -> bool:
@@ -7183,7 +7277,10 @@ def tests_that_make_what_other_tests_make(repo_root: str | Path, result: Accepta
                    or _EXPECTED_NONE_GOT_SOME.search(message) for message in failing.values()):
             return []
         bodies = _test_bodies(repo_root)
-        made_in = {name: _values_made_in(body) for name, body in bodies.items()}
+        # A value handed to a helper that makes a new one from it on every call reaches the service as a value of the
+        # test's own (measured on one run: `_unique_name("Ada")`, read as a name six tests shared).
+        made_anew = helpers_whose_result_differs_each_call(repo_root)
+        made_in = {name: _values_made_in(body, made_anew) for name, body in bodies.items()}
         findings = []
         for name, body in sorted(bodies.items()):
             message = next((m for test, m in failing.items() if test == name or test.endswith(name) or name in test), None)

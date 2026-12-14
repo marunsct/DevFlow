@@ -175,6 +175,24 @@ never imports `conftest` by name, because pytest has loaded that file under anot
 name and the import makes a second copy with empty state."""
 
 
+#: How a test file of this language defines a helper of its own, one line each, with a group `name`
+#: (`app.acceptance.suite.helpers_whose_result_differs_each_call`).
+HELPER_DEFINITIONS = (r"^(?P<indent>[ \t]*)(?:async[ \t]+)?def[ \t]+(?P<name>[A-Za-z_]\w*)[ \t]*\(",)
+#: Where such a helper's code ends: "indent" - its block is the lines indented deeper than its `def`.
+HELPER_BODY = "indent"
+#: What gives a different value on every call: a random id, a random draw, a nanosecond clock, a counter's next value.
+#: Not a clock read in seconds or days (`time.time()`, `date.today()`): two calls a test makes close together give
+#: the same value. Measured on one run: `_unique_name("Ada")` returned `f"{prefix}-{uuid4().hex[:8]}"`, the check read
+#: "Ada" as one name six tests shared, and two right tests were deferred as unable to pass.
+VALUES_MADE_EACH_CALL = (
+    r"\buuid\d?\s*\(",
+    r"\bsecrets\.(?:token_\w+|choice|randbelow|randbits)\s*\(",
+    r"\brandom\.\w+\s*\(",
+    r"\bos\.urandom\s*\(",
+    r"\btime\.(?:time_ns|monotonic_ns|perf_counter_ns)\s*\(",
+    r"\bnext\s*\(\s*[A-Za-z_]\w*\s*\)",
+)
+
 #: A pytest failure raised by the test's own code: a name it never defined, a
 #: fixture that does not exist, a file that does not parse. An ImportError or
 #: AttributeError is left out: before anything is built, the product's module

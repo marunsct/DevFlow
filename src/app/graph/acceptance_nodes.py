@@ -1642,6 +1642,20 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
                 _keep_before_the_send_back(root)
                 return _handing_on(**update, stage="acceptance_author", acceptance_feedback=repair)
 
+    # The suite read against the brief once it would be locked (SUITE_JUDGED_AGAINST_THE_BRIEF): a result the brief
+    # contradicts, or a rule of tolerance or persistence no test's method tells apart, goes back to the writers while
+    # rounds remain, and is locked open after that.
+    if not approved_by_a_person and (against := _read_against_the_brief(state, ctx, root, adding, [*problems, *findings])):
+        from app.acceptance import suite_against_the_brief as against_the_brief
+
+        sent = int(suite._state(root).get(against_the_brief.SENT_KEY) or 0)
+        if against_the_brief.may_send_back(sent, rounds, MAX_ACCEPTANCE_ROUNDS + CANNOT_PASS_EXTRA_ROUNDS):
+            logger.info("Read against the brief, %d line(s) go back to the suite's writers before the lock", len(against))
+            _keep_before_the_send_back(root)
+            suite._save_state(root, {**suite._state(root), against_the_brief.SENT_KEY: sent + 1})
+            return _handing_on(**update, stage="acceptance_author",
+                               acceptance_feedback=[against_the_brief.HEADING, *against])
+        findings = [*findings, *(line for line in against if line not in findings)]
     if approved_by_a_person:
         findings = [*findings, *suite_gate.approved_qa_lead_findings(state)]
     # Thorough delivery locks no suite with a gating finding open: it waits for a person instead (TG.2).
@@ -1757,6 +1771,24 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
         acceptance_open_problems=open_problems,
         acceptance_result=result.as_dict(),
     )
+
+
+def _read_against_the_brief(state: Any, ctx: Any, root: str, adding: Any, open_findings: list[Any]) -> list[str]:
+    """What the suite read against the brief sends back (`app.acceptance.suite_against_the_brief`); [] when the switch
+    is off, for a repair or a change request (told to change only what they were sent), and while a later sprint's
+    criteria are not yet due (their rules are tested at that sprint's start)."""
+    from app.acceptance import by_sprint, suite_against_the_brief as against_the_brief
+
+    brief = str(getattr(state.get("document"), "text", "") or "")
+    if (not against_the_brief.enabled() or not brief.strip() or state.get("acceptance_return_to")
+            or by_sprint.criteria_not_yet_due(root)):
+        return []
+    from app.graph.context import a_model_to_call
+
+    lines = against_the_brief.read_against_the_brief(
+        root, brief, [str(item) for item in open_findings],
+        against_the_brief.judge_with(lambda: a_model_to_call(ctx)))
+    return by_sprint.about_the_addition(root, lines) if adding is not None else lines
 
 
 # --- the suite written a sprint at a time (LF.1266) ------------------------------------

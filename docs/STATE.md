@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-15 09:48 JST (written by `loop.sh state`). Harness 5bc040c6 committed; 5bc040c6 deployed.
-**Live, and stopped in the last day:** none.
-**Last scored:** run-343235b3 notes-api-falcon 9/9 (completed, 69 active min, handoff 1.0; scored 12-15 08:51 JST); run-4ca38222 notes-api-hono 9/9 (completed, 31 active min, handoff 1.0; scored 12-15 08:41 JST); run-ba6d5298 notes-api-php 9/9 (completed, 121 active min, handoff 1.0; scored 12-15 08:06 JST).
+**As of:** 12-15 12:37 JST (written by `loop.sh state`). Harness dba8f04a committed; 5bc040c6 deployed (not the same).
+**Live, and stopped in the last day:** run-e3975688 running at product_manager; run-9937ae17 running at acceptance_author_0
+**Last scored:** run-cc332c6f notes-api 9/9 (completed, handoff 1.0; scored 12-15 12:36 JST); run-38872f96 dupes-cli 10/10 (completed, 42 active min, handoff 1.0; scored 12-15 11:51 JST); run-d4179d5d wordstats-cli 8/8 (completed, 67 active min, handoff 1.0; scored 12-15 11:37 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 5bc040c6 committed; 5bc040c6 deployed; the fix log's latest row LF.2241. |
-| Runs | None live. |
+| Harness | dba8f04a committed; 5bc040c6 deployed (not the same); the fix log's latest row LF.2241. |
+| Runs | 2 live: run-e3975688 running at product_manager; run-9937ae17 running at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 95 optional switches in 23 groups, 51 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 5bc040c6 (dirty tree, 2026-12-15 09:26 JST); `suite-production` green on 5bc040c6 (dirty tree, 2026-12-15 09:42 JST). |

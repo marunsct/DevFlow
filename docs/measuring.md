@@ -94,6 +94,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `DIAGNOSE_A_RECURRING_CAUSE` | Recurring causes | on | 91 | 2 | 0 | not measured: needs 0 more on and 2 more off |
 | `THIRD_ATTEMPT_NEEDS_SOMETHING_NEW` | Recurring causes | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `DESIGN_REVISION_CROSS_CHECKED` | Review gates | on | 112 | 103 | 1 | not measured: needs 0 more on and 1 more off |
+| `SPEC_BOUNDS_NOT_IN_THE_BRIEF` | Review gates | on | 0 | 0 | 0 | not measured: on for the measured arm, review by 2027-01-15; 2 on, 2 off on hours-cli, csvsum-cli and openhours-lib (the families whose specifications rounded a JSON number or cut a search the brief never bounds): hidden score (JSON-number and next-opening tests), the finding (`a bound the brief never states`) and whether the revision keeps the value whole, extra design rounds and minutes, false findings (a reader judges the bound the brief's own or display only). Replayed on 782 stored specifications: 14 named, all real (LF.2253) |
 | `INTAKE_ASKS_FIRST` | Review gates | on | 91 | 91 | 0 | not measured: needs 0 more on and 2 more off |
 | `SPECIALIST_DOMAIN_REVIEW` | Review gates | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `FAST_DESIGN_GATE_ON_PRODUCT_BREAKING` | Review gates | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |

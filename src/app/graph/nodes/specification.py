@@ -481,7 +481,7 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         _a_pass_over_its_own_findings, _a_success_measure_the_specification_drops,
         _approved_once_the_harness_s_findings_are_settled, _as_text,
         _a_kept_signature_the_specification_calls_otherwise, _a_limit_the_brief_never_sets,
-        _behaviour_the_brief_never_names,
+        _a_bound_the_brief_never_states, _behaviour_the_brief_never_names,
         _free_moves_held_to_an_order,
         _behaviour_the_specification_gives_kept_files, _contract_lines_nothing_can_read,
         _decided_after_one_revision, _findings_that_block, _format_finding, _hand_back, _missing_upstream,
@@ -628,10 +628,20 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         update["specification_free_moves_checked"] = True
         fired.append("free_moves")
 
+    # A lossy numeric bound - a rounding rule, a search window, a cut - the brief never states (LF.2253).
+    bounds_finding = _a_bound_the_brief_never_states(state, spec_text)
+    if bounds_finding is not None:
+        review = review.model_copy(
+            update={"findings": [*review.findings, bounds_finding], "status": "changes_required"}
+        )
+        update["architecture_review"] = review
+        update["specification_bounds_checked"] = True
+        fired.append("bounds")
+
     raised_by_checks = {
         "coverage": coverage_finding, "deferrals": deferral_finding, "contract": unread_finding,
         "order": order_finding, "kept": kept_finding, "signature": signature_finding, "limits": limits_finding,
-        "free_moves": free_moves_finding, "beyond_the_brief": beyond_finding,
+        "free_moves": free_moves_finding, "beyond_the_brief": beyond_finding, "bounds": bounds_finding,
     }
     if design_gate.applies():
         # Thorough delivery: each of the workflow's own checks is asked again on every review, so one it raised is open

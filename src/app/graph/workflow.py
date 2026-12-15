@@ -536,6 +536,7 @@ class WorkflowGraphState(TypedDict, total=False):
     specification_free_moves_checked: bool
     specification_beyond_the_brief_checked: bool
     specification_command_order_checked: bool
+    specification_bounds_checked: bool
     # The workflow's own design checks that sent back a specification the reviewer approved (`HARNESS_FINDINGS_RECHECKED`).
     approved_but_for_the_harness: list[str]
     # Thorough delivery's ledger of gating design findings and how each ended. See `app.graph.design_gate`.
@@ -5999,12 +6000,13 @@ _THE_HARNESS_S_DESIGN_CHECKS = {
     "limits": lambda state, spec: _a_limit_the_brief_never_sets(state, spec),
     "free_moves": lambda state, spec: _free_moves_held_to_an_order(state, spec),
     "beyond_the_brief": lambda state, spec: _behaviour_the_brief_never_names(state, spec),
+    "bounds": lambda state, spec: _a_bound_the_brief_never_states(state, spec),
 }
 _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_deferrals_checked",
                           "specification_contract_lines_checked", "specification_kept_files_checked",
                           "specification_command_order_checked", "specification_signatures_checked",
                           "specification_limits_checked", "specification_free_moves_checked",
-                          "specification_beyond_the_brief_checked")
+                          "specification_beyond_the_brief_checked", "specification_bounds_checked")
 
 
 def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence[str]) -> list[Any]:
@@ -6263,6 +6265,42 @@ def _a_limit_the_brief_never_sets(state: Any, spec_text: str) -> Any:
         )
     except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
         degraded("spec_check.limit_the_brief_never_sets", error)
+        return None
+
+
+def _a_bound_the_brief_never_states(state: Any, spec_text: str) -> Any:
+    """A major finding for a lossy numeric bound the specification sets and the brief never states, behind
+    `SPEC_BOUNDS_NOT_IN_THE_BRIEF` (LF.2253, `app.graph.bounds_not_in_the_brief`).
+
+    Measured on two runs that lost a stated need with every locked test passing: hours rounded to one decimal in the
+    JSON a brief wanted "the same numbers" in for its scripts, and a next-opening search cut at 8 calendar days, so an
+    ordinary shop with a holiday answered None where the brief allows None only for a shop closed every day. Raised
+    once per run like the other checks here, and never on the revision that would exhaust `MAX_ARCHITECTURE_REVISIONS`.
+    Never raises.
+    """
+    try:
+        from app.graph import bounds_not_in_the_brief
+
+        if not bounds_not_in_the_brief.enabled() or state.get("specification_bounds_checked"):
+            return None
+        if state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit():
+            return None
+        found = bounds_not_in_the_brief.bounds_only_the_specification_sets(
+            state.get("technical_specification") or spec_text, getattr(state.get("document"), "text", "") or "")
+        if not found:
+            return None
+        from app.agents.architecture_reviewer import ArchitectureReviewFinding
+
+        description, remediation = bounds_not_in_the_brief.finding_text(found)
+        return ArchitectureReviewFinding(
+            severity="major",
+            description=description,
+            evidence="Compared by the workflow: the brief gives none of these numbers, nor any word of rounding where "
+                     "a rounding rule is named.",
+            required_remediation=remediation,
+        )
+    except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
+        degraded("spec_check.bound_the_brief_never_states", error)
         return None
 
 

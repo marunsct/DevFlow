@@ -2307,7 +2307,8 @@ def _a_fixture_the_line_lacks(written: list[str], argv: list[str], root: Path | 
     of words misses the next product's, so the wording is not read: the argument is not in the tree after the run (so
     the line did not make it), the output names it, and given as an empty folder in the project (removed after) the
     product answers otherwise - its exit code or its output changes. A word the answer does not turn on (`unknown
-    command photos`, a failure that names a value) leaves the line failed. A crash is the caller's to rule out.
+    command photos`, a failure that names a value) leaves the line failed. A crash naming the path is no exception:
+    the line cannot be decided without the fixture either way.
     """
     if root is None or not argv:
         return ""
@@ -2626,9 +2627,11 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         crashed = refuses and code != 0 and _a_crash(
             f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}")
         kept = code != 0 if held_to_any_failure(check, codes) else code == check.exit_code
-        # A success line refused without a crash or the time limit: a refusal that may be about the line's own input
-        # rather than the product (LF.2216, LF.2254). A crash on a success line stays a failure.
-        calm = decided and not refuses and not held_to_its_time_limit(outcome) and not _a_crash(_what_it_said(outcome))
+        # A success line refused before the time limit: a refusal that may be about the line's own input rather than
+        # the product (LF.2216, LF.2254). A crash naming a path the tree lacks says only that the fixture is missing,
+        # so it is left unchecked too; any other crash - one refusing a placeholder included - stays a failure.
+        refused = decided and not refuses and not held_to_its_time_limit(outcome)
+        calm = refused and not _a_crash(_what_it_said(outcome))
         if crashed:
             if decided:
                 failed.append(f"{charged}{check.line} - it exited {code} with a crash's traceback, which is no refusal")
@@ -2643,14 +2646,14 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
                                  f"it exited {code})")
-            elif calm and (absent := _a_path_said_missing(argv, root, project, outcome)):
+            elif refused and (absent := _a_path_said_missing(argv, root, project, outcome)):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file or folder the product does not carry "
                                  f"and only the locked tests make; run without it, the product said it is missing and "
                                  f"exited {code})")
             elif calm and (template := _a_template_word_refused(written, root, project, outcome, names)):
                 unchecked.append(f"{check.line} (its `{template}` is a usage synopsis's placeholder, not a value; run "
                                  f"as written, the product refused it by name and exited {code})")
-            elif calm and (absent := _a_fixture_the_line_lacks(written, argv, root, project, outcome, runner, names)):
+            elif refused and (absent := _a_fixture_the_line_lacks(written, argv, root, project, outcome, runner, names)):
                 unchecked.append(f"{check.line} (it names `{absent}`, which the release's tree does not have and the "
                                  f"line does not make; run without it, the product exited {code} naming it, and given "
                                  f"an empty `{absent}` it answered otherwise, so the line needs what the locked tests "

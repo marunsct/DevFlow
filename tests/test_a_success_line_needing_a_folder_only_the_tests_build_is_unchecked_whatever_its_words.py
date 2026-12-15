@@ -6,8 +6,9 @@ Measured on a dupes-cli release passing every hidden test: seven lines such as `
 rightly answered `dupes: photos is not there` with exit 1 - words LF.2216's list did not hold - and each line was
 reported as a broken contract. One more, `dupes photos --min-size BYTES -> exit 0`, gave the usage synopsis's metavar
 as the value and got argparse's usage error, exit 2. The answers here are the product's own (`tests/captured/`).
-A crash, a path the tree has, output that does not name the path, no output, and a refusal that supplying the path
-does not change all still fail the line.
+A crash naming the missing path is unchecked too: without the fixture the line cannot be decided. A crash that names
+no missing path, a path the tree has, output that does not name the path, no output, and a refusal that supplying the
+path does not change all still fail the line.
 """
 from __future__ import annotations
 
@@ -83,8 +84,17 @@ def _refused(stderr, code=1):
 
 
 @pytest.mark.parametrize("line", [CAPTURED["the_lines_reported_broken"][1], CAPTURED["the_lines_reported_broken"][5]])
-def test_a_crash_still_fails_the_line(tmp_path, line):
+def test_a_crash_naming_the_missing_path_leaves_the_line_unchecked(tmp_path, line):
     failed, unchecked = _release(tmp_path, line, _the_product(tmp_path, without=_refused(TRACEBACK)))
+
+    assert failed == [] and len(unchecked) == 1 and "`photos`" in unchecked[0]
+
+
+@pytest.mark.parametrize("line", [CAPTURED["the_lines_reported_broken"][1], CAPTURED["the_lines_reported_broken"][5]])
+def test_a_crash_that_names_no_missing_path_still_fails_the_line(tmp_path, line):
+    crash = TRACEBACK.replace("FileNotFoundError: [Errno 2] No such file or directory: 'photos'",
+                              "ZeroDivisionError: division by zero")
+    failed, unchecked = _release(tmp_path, line, _the_product(tmp_path, without=_refused(crash), with_it=_refused(crash)))
 
     assert unchecked == [] and len(failed) == 1
 

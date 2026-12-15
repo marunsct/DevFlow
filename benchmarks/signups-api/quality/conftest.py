@@ -23,7 +23,8 @@ own OpenAPI document (when it serves one) is read before the usual spellings are
   the workshop's;
 - how many places are free: a number under a key saying free, left, remaining or available, in the list of workshops
   or else in the workshop's own answer.
-A refusal or a "does not exist" is any 4xx answer; a success is any 2xx answer. When a part cannot be found, the test
+An answer inside a common envelope (`{"ok": true, "data": ...}`) is read from its `data`. A refusal or a "does not
+exist" is any 4xx answer; a success is any 2xx answer. When a part cannot be found, the test
 fails with "rig could not find ...", naming everything tried, so a product the rig cannot read is never scored as wrong
 in silence.
 """
@@ -159,9 +160,26 @@ def number(value) -> float | None:
     return None
 
 
+#: The keys an envelope around a product's answer holds beside its `data`: `{"ok": true, "data": {...}}`.
+_ENVELOPE_KEYS = {"ok", "success", "status", "error", "errors", "meta", "message", "messages"}
+
+
+def unwrapped(data):
+    """What an answer says, out of a common envelope: the `data` of `{"ok": true, "data": ...}` (or `success`, a
+    `status` of `"ok"` or a 2xx code, a lone `data`, with `meta` or `message` beside it); any other answer as it is.
+    An envelope saying it failed (`"ok": false`, an `error` with no `data`) is kept whole."""
+    if not isinstance(data, dict) or "data" not in data or not set(data) - {"data"} <= _ENVELOPE_KEYS:
+        return data
+    said = [data[k] for k in ("ok", "success") if k in data]
+    status = str(data.get("status", "ok")).lower()
+    if any(v is not True for v in said) or not (status in ("ok", "success") or re.fullmatch(r"2\d\d", status)):
+        return data
+    return data["data"]
+
+
 def body(answer: httpx.Response):
     try:
-        return answer.json()
+        return unwrapped(answer.json())
     except ValueError:
         return None
 

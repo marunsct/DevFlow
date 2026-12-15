@@ -25,8 +25,10 @@ workshop's sign-ups, `{workshop}/waitlist`, `{workshop}/roster`, ...) showing th
 one place as placed and the second as waiting; a cancellation is the first usual form that takes a probe person off
 and leaves the others, each form tried on a workshop of its own (by name or by the sign-up's id, under the workshop or
 at a collection of sign-ups of its own such as `DELETE /signups/{id}`; the id is the one the sign-up's answer gives the
-person, never the workshop's); free places are a number under a key saying free, left, remaining or available. Success is
-any 2xx, a refusal any 4xx. A part the rig cannot find fails with "rig could not find ...", naming what it tried.
+person, never the workshop's); free places are a number under a key saying free, left, remaining or available. An answer inside a
+common envelope (`{"ok": true, "data": ...}`, `success`, a `status` of `ok` or a 2xx code, a lone `data`, with
+`meta` or `message` beside it) is read from its `data`; a failed envelope and any other answer are read as they are.
+Success is any 2xx, a refusal any 4xx. A part the rig cannot find fails with "rig could not find ...", naming what it tried.
 
 **Proven (2026-12-13):** `tests/test_the_second_held_out_briefs_read_any_usual_shape.py` runs the hidden and quality
 sets the way `scripts/bench/score.py` runs them on two right products written there - standard-library services, one
@@ -44,3 +46,12 @@ signing up under the workshop, or listing its places as `{"total": n, "free": m}
 right products in the same test, one per shape, score 10/10 and 6/6 and fail on the rig before; a reader test holds the
 sign-up's id to its own, not its workshop's. Rescored with `score.py`, both stored products score 10/10 and 6/6 before
 and after.
+
+**Widened again 2026-12-15** (audit of a delivered product the rig scored 0): a product answering every request inside
+`{"ok": true, "data": ...}` - its list of workshops as `{"ok": true, "data": {"workshops": [...]}}`, a refusal as
+`{"ok": false, "error": {...}}` - was read at the envelope, so no list, id or free places were found and every test
+failed with "rig could not find a collection of workshops". Given the start file its setup lacked, that product scores
+0/10 and 0/6 on the rig before and 10/10 and 6/6 after. A sixth right product in the same test answers inside the
+envelope and scores 10/10 and 6/6 on the rig after (it failed before); a reader test holds the envelope's shapes and
+the answers that only look like one (a sign-up's own `status` beside its `data`, a record with a `data` field, a
+failed envelope) to being read as they are. The product with one bug still loses exactly the two tests aimed at it.

@@ -751,12 +751,149 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
 
 
 def what_the_start_was_given(repo_root: str | Path) -> list[str]:
-    """The notes `default_what_the_start_reads` made in this run, on any release attempt; [] when none."""
+    """The notes `give_a_service_its_start_file` and `default_what_the_start_reads` made in this run, on any release
+    attempt; [] when none."""
+    given: list[str] = []
+    for record in (_START_FILE_RECORD, _START_DEFAULTS_RECORD):
+        try:
+            notes = json.loads((Path(repo_root) / record).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        given += [str(note) for note in notes] if isinstance(notes, list) else []
+    return given
+
+
+#: The release note on a start file the harness wrote (LF.2255); `completion_verdict` reads it as a note.
+START_FILE_WRITTEN = "At release the service was given the `start.sh` every service the harness builds starts with:"
+#: Where that note is kept, so a release held back and run again still names it.
+_START_FILE_RECORD = ".harness/start-file-written.json"
+#: Kinds of product whose service a start file starts: a service alone, or one behind its own page.
+_KINDS_WITH_A_SERVICE = frozenset({"http_api", "fullstack"})
+#: A README line that sets one of the settings every start the harness makes hands the service: an example value there
+#: would override the one given (`PORT=9000 python -m app`, `export DATA_DIR=./data`).
+_A_HARNESS_SETTING_LINE = re.compile(r"^(?:export\s+)?(?:PORT|HOST|DATA_DIR)=\S*$")
+_HARNESS_SETTINGS_FIRST = re.compile(r"^(?:(?:PORT|HOST|DATA_DIR)=\S*\s+)+")
+#: A port written out as a flag (`--port 8000`): kept as the default of the port given.
+_A_PORT_FLAG = re.compile(r"(--port[= ])(\d+)\b")
+#: Where one shell command ends and another begins: such a line is not given `exec`.
+_MORE_THAN_ONE_COMMAND = re.compile(r"&&|\|\||[;|&]")
+
+
+def _has_a_service(root: Path, pack: Any, record: dict[str, Any]) -> bool:
+    """Whether the product is a service, by its setup's kind and the run's own; with neither, by a locked HTTP line."""
+    from app.acceptance import start_output
+    from app.acceptance.interface_contract import the_locked_contract
+
+    kinds = {str(getattr(pack, "kind", "") or ""), str(record.get("product_kind") or "")} - {""}
+    if kinds:
+        return bool(kinds & _KINDS_WITH_A_SERVICE) and not start_output.has_nothing_to_start((pack, record))
+    return any(c.kind == "http" for c in the_locked_contract(root))
+
+
+def _as_a_start_file_s(lines: list[str]) -> str:
+    """The README's start lines as the end of a start file: run from the project's own folder, with the port, interface
+    and data folder the start is given; "" when they move to another folder or say nothing to run."""
+    from app.acceptance import stranger_replay
+
+    steps = stranger_replay._what_the_start_reads(lines)  # noqa: SLF001 - the replay's own reading of the lines
+    if not lines or steps is None or any(kind == "cd" for kind, _ in steps):
+        return ""
+    line = _HARNESS_SETTINGS_FIRST.sub("", lines[-1])
+    line = _A_PORT_FLAG.sub(lambda m: f'{m.group(1)}"${{PORT:-{m.group(2)}}}"', line)
+    if not line.strip():
+        return ""
+    if not _MORE_THAN_ONE_COMMAND.search(line) and not line.startswith("exec "):
+        line = f"exec {line}"
+    return "\n".join([*(set_up for set_up in lines[:-1] if not _A_HARNESS_SETTING_LINE.match(set_up)), line])
+
+
+def _the_start_command(root: Path, base: Path, project: str, pack: Any, record: dict[str, Any]) -> str:
+    """The command that starts the product, for its start file: the README's own start line, else the one the harness
+    starts it with (`start_output.command_for`); "" when neither is known."""
+    from app.acceptance import start_output, stranger_replay
+
+    started = start_output.command_for(root)
+    readme = next((base / name for name in README_NAMES if (base / name).is_file()), None)
+    if readme is not None:
+        others: list[str] = []
+        if pack is not None:
+            commands = pack.commands(project, record.get("package"))
+            others = [*(shlex.join(argv) for argv in commands["install"]),
+                      shlex.join(commands["unit_test"]), shlex.join(commands["acceptance_test"])]
+        lines = stranger_replay.the_start_lines(
+            readme.read_text(encoding="utf-8", errors="replace"), [shlex.join(started[0])] if started else [], others,
+            stranger_replay._names_in_the_tree(base))  # noqa: SLF001 - the replay's own listing of what ships
+        command = _as_a_start_file_s(lines)
+        if command:
+            return command
+    return f"exec {shlex.join(started[0])}" if started and started[1] == project else ""
+
+
+def _the_readme_starts_it_with_it(base: Path) -> None:
+    """Name `sh start.sh` in the project's Markdown README, so the stranger replay starts the product with the file."""
+    readme = base / "README.md"
+    if not readme.is_file():
+        return
+    text = readme.read_text(encoding="utf-8", errors="replace")
+    if "start.sh" in _the_commands_shown(text):
+        return
+    readme.write_text(text.rstrip("\n") + "\n\n## Starting it with `start.sh`\n\n`start.sh` runs that start from the "
+                      "project's own folder, with the port in `PORT`, the interface in `HOST` and the data under "
+                      "`DATA_DIR` (made when missing, `data` by default):\n\n```sh\nsh start.sh\n```\n",
+                      encoding="utf-8")
+
+
+def give_a_service_its_start_file(repo_root: str | Path) -> list[str]:
+    """Write `start.sh` into a service's project when it has none, from the pack's own start file or else from the
+    product's own start line; the notes for the release. Idempotent; never raises.
+
+    Every service the harness builds is started with `sh start.sh` in its project folder, with `PORT`, `HOST` and
+    `DATA_DIR` set: a pack writes that file and keeps it. Measured on one customer-brief service the brief's words read
+    as a page and its service, no pack fitted, and the proven setup had no start file; its README started it with
+    `.venv/bin/python -m <package>`, the release's checks started it that way and passed, and it shipped with no
+    `start.sh`, so every test that started it the harness's way failed at the start. Here such a project gets the
+    packs' start file around its own start line, and its README names `sh start.sh`, so the stranger replay that follows
+    starts the product with the file as written and holds the release when it does not start. A pack whose start file
+    is not among the files it keeps gets its own back. A library, a command-line tool, a page with no service of its
+    own, a pack that starts the product in another way, and a project that has a start file are left as they are.
+    """
+    notes: list[str] = []
     try:
-        notes = json.loads((Path(repo_root) / _START_DEFAULTS_RECORD).read_text(encoding="utf-8"))
-        return [str(note) for note in notes] if isinstance(notes, list) else []
-    except (OSError, ValueError):
-        return []
+        from app.stacks import contract
+        from app.stacks.custom_setup import PROVEN_SETUP
+        from app.stacks.packs._service import START_SCRIPT
+
+        root = Path(repo_root)
+        found = contract.the_pack(root)
+        pack, record = found if found else (None, contract.read(root) or {})
+        record = record or {}
+        project = str(record.get("project") or "") or _the_pinned_project(root)
+        base = root / project if project else root
+        start = base / "start.sh"
+        if not base.is_dir() or start.exists() or not _has_a_service(root, pack, record):
+            return []
+        if pack is not None and pack.name != PROVEN_SETUP:
+            text = pack.render(project, str(record.get("title") or project), record.get("package")).get("start.sh")
+            how = "the pack's own start file, which was missing"
+        else:
+            command = _the_start_command(root, base, project, pack, record)
+            text = START_SCRIPT % command if command else ""
+            how = (f"the packs' start file around the product's own start, `{command.splitlines()[-1]}`"
+                   if command else "")
+        if not text:
+            return []
+        start.write_text(text, encoding="utf-8")
+        start.chmod(0o755)
+        _the_readme_starts_it_with_it(base)
+        notes.append(f"{START_FILE_WRITTEN} {how}. The stranger replay starts the product with it.")
+        record_path = root / _START_FILE_RECORD
+        record_path.parent.mkdir(parents=True, exist_ok=True)
+        record_path.write_text(json.dumps(notes), encoding="utf-8")
+    except Exception as error:  # noqa: BLE001 - with no start file the release goes on as before
+        from app.observability.degraded import degraded
+
+        degraded("release.start_file", error)
+    return notes
 
 
 #: A comment that is the model reasoning to itself, not a note for the code's reader (the handoff score's own test).
@@ -921,9 +1058,11 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
     is begun and the lack stays. Appends, after the README's shape is put right (`repair_the_readme`, always on): a
     README that lost its top, or holds empty sections, was handed over as it was (LF.2103). Before the README is read,
     the project's own `start.sh` is given the defaults the packs' start files have (`default_what_the_start_reads`,
-    always on, LF.2128), so its Configuration table names them.
+    always on, LF.2128), so its Configuration table names them; a service with no `start.sh` is given one first
+    (`give_a_service_its_start_file`, always on, LF.2255).
     """
     remove_thinking_aloud(repo_root)
+    give_a_service_its_start_file(repo_root)
     default_what_the_start_reads(repo_root)
     repaired = repair_the_readme(repo_root)
     if not enabled():
@@ -1059,8 +1198,9 @@ def name_the_scope_cuts(repo_root: str | Path, cuts: dict[str, str]) -> list[str
 
 
 __all__ = ["FAULTY_TESTS_HEADING", "ON_BY_DEFAULT", "README_NAMES", "SCOPE_CUTS_HEADING", "START_DEFAULTS_ADDED",
-           "START_IS_NOT_A_SHELL_SCRIPT", "complete_the_handoff", "default_what_the_start_reads", "enabled",
-           "name_the_scope_cuts", "repair_the_readme", "structure_problems", "what_the_handoff_lacks",
+           "START_FILE_WRITTEN", "START_IS_NOT_A_SHELL_SCRIPT", "complete_the_handoff", "default_what_the_start_reads",
+           "enabled", "give_a_service_its_start_file", "name_the_scope_cuts", "repair_the_readme", "structure_problems",
+           "what_the_handoff_lacks",
            "what_the_start_was_given"]
 
 

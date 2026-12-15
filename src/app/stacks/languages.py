@@ -1257,12 +1257,22 @@ def image_for_executable(executable: str) -> str | None:
     return image_of(row) if row is not None else None
 
 
+def helper_readings_by_suffix() -> dict[str, object]:
+    """Per test-file suffix, the pack module that reads a helper in that language (`HELPER_DEFINITIONS`,
+    `HELPER_BODY`, `VALUES_MADE_EACH_CALL`)."""
+    from app.stacks.packs import _javascript, _python
+
+    readings: dict[str, object] = {".py": _python}
+    readings.update({suffix: _javascript for suffix in (".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx")})
+    return readings
+
+
 #: Any lock file's name, for a pattern over a path.
 LOCKFILE_PATTERN = "|".join(re.escape(name) for name in LOCKFILES)
 
 __all__ = [
     "BUILT_BY_NAME", "GENERATED_BESIDE", "Gap", "INSTALLED", "LANGUAGES", "LOCKFILES", "LOCKFILE_PATTERN",
     "LanguageSupport", "MANIFESTS", "NOT_THE_PRODUCT", "TEST_FILE_PATTERNS", "TOOL_FOLDERS", "TreeReading",
-    "image_for_executable",
+    "helper_readings_by_suffix", "image_for_executable",
     "image_of", "is_generated", "is_manifest", "language",
 ]

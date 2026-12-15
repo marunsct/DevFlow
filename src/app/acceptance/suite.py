@@ -29,7 +29,7 @@ from app.acceptance.failure_said import what_it_said
 from app.acceptance.criteria import Criterion, from_records
 from app.stacks import contract
 from app.analysis.walk import files_under
-from app.stacks.languages import NOT_THE_PRODUCT
+from app.stacks.languages import NOT_THE_PRODUCT, helper_readings_by_suffix
 from app.switches import BUILT, declare_switch
 
 logger = logging.getLogger(__name__)
@@ -7218,17 +7218,7 @@ def _values_made_in(body: str, made_anew: frozenset[str] | set[str] = frozenset(
     return found
 
 
-def _helper_readings_by_suffix() -> dict[str, Any]:
-    """Per test-file suffix, the language's own reading of a helper (`HELPER_DEFINITIONS`, `HELPER_BODY`,
-    `VALUES_MADE_EACH_CALL` of its pack module)."""
-    from app.stacks.packs import _javascript, _python
-
-    readings = {".py": _python}
-    readings.update({suffix: _javascript for suffix in (".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx")})
-    return readings
-
-
-_HELPER_READINGS = _helper_readings_by_suffix()
+_HELPER_READINGS = helper_readings_by_suffix()
 
 
 def _the_helper_s_code(text: str, match: re.Match, body: str) -> str:

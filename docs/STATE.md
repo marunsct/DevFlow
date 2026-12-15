@@ -77,8 +77,9 @@ Earlier runs (11-22 and before): `reports/product-reviews/`, `reports/status-boa
    row is never the start line; a line that forbids an action is no unbuilt feature; a service start ended by the probe's time limit is unchecked.
    Batch 3 (frozen on 5bc040c6, 15 scored runs: 14 at full hidden marks, 4 falsely held, 1 real loss): `reports/product-reviews/2026-12-15-batch3-fresh-frozen-5bc040c6.md`.
    **Deployed 12-16 00:45 JST (76558c23): LF.2253 (switch SPEC_BOUNDS_NOT_IN_THE_BRIEF), LF.2254, LF.2255 (a service with no start file is given one).** Batch 5 so far: dupes-cli 5 10/10 and hours-cli 9 9/9, both delivered, no false block.
-   **Batch 6 live (started 00:49 JST, frozen on 76558c23, no deploys into it):** signups-api 5 (run-64142c04) tests LF.2255, notes-api 7 (run-09c71c1a) tests the unread-body edge.
-   Next after those: fullstack-reading-list, openhours-lib, then the other families (held-out need `MEASURE=1`); measure whether false holds reach 0.
+   **Batch 6 (76558c23) done:** signups-api 5 10/10 but falsely held at release (a test-runner line asking exit 1; LF.2256 built), notes-api 7 9/9 delivered, fullstack-reading-list 9 FAILED at acceptance_author_0 (no structured answer after 3 retries; filed).
+   **Deployed 02:30 JST (3b3028ad): LF.2256. Batch 7 live (started 02:30, frozen):** signups-api 6 (run-1c2b007b), openhours-lib 4 (run-84db30bd).
+   Next after those: fullstack-reading-list again, then the other families (held-out need `MEASURE=1`); measure whether false holds reach 0.
    Still filed: openhours `next_opening` 8-day window, a leftover placeholder package at release, bookmarks-py page-load race in a locked test,
    .NET stack-trace reader gap, java `read_docs` Maven names, HTTP/page contract lines (159 of 174 remaining blocks), a refusal line that hangs.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.

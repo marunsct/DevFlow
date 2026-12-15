@@ -22,7 +22,7 @@ import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from app.acceptance import junit
 from app.acceptance.failure_said import what_it_said
@@ -263,6 +263,47 @@ def undefer(repo_root: str | Path, ids: list[str]) -> None:
     doc = Path(repo_root) / "docs" / "acceptance_criteria.md"
     if doc.parent.is_dir():
         doc.write_text(render(criteria(repo_root), state["deferred"]), encoding="utf-8")
+
+
+def deferrals_a_measurement_disproves(repo_root: str | Path, measured: Mapping[str, Any] | None, *,
+                                      kinds: Sequence[str] | None = None) -> dict[str, str]:
+    """{criterion: why it was deferred} for each deferral the harness made - its reason beginning with one of `kinds` -
+    that `measured` (a run of the suite as `last_result` keeps it) disproves: every locked test whose name carries the
+    criterion ran in it and passed. `kinds` is every deferral the harness makes (`DEFERRED_BY_THE_HARNESS`) unless
+    given. {} when none, or the run did not run cleanly. Never raises.
+
+    Measured on one run: two criteria were deferred as "its locked test cannot pass whatever is built", and the
+    release's own run passed both tests - yet both shipped deferred, the release saying only that their tests pass. A
+    QA deferral (`kinds` leaves it out) is a judgement about scope, not a measurement, and stays.
+    """
+    try:
+        if not measured or not measured.get("ran") or measured.get("problem"):
+            return {}
+        entries = measured.get("criteria") or {}
+        declared = [name for _, name in declared_tests(repo_root)]
+        disproved: dict[str, str] = {}
+        for cid, why in deferred(repo_root).items():
+            if not str(why).startswith(tuple(kinds or DEFERRED_BY_THE_HARNESS)):
+                continue
+            ran = [(str(test.get("name") or ""), test.get("outcome"))
+                   for test in (entries.get(cid) or {}).get("tests") or []]
+            if not ran or any(outcome != "passed" for _, outcome in ran):
+                continue
+            carrying = [name for name in declared if cid in junit.tags_in(name)]
+            if not all(any(got == name or got.endswith(name) or name in got for got, _ in ran) for name in carrying):
+                continue
+            disproved[cid] = str(why)
+        return disproved
+    except Exception:  # noqa: BLE001 - a deferral that stays is what it was
+        return {}
+
+
+def judged_again(repo_root: str | Path, result: AcceptanceResult) -> AcceptanceResult:
+    """The same run of the suite read against the deferrals as they stand now, kept as the last result (no new entry in
+    the history: nothing was run again)."""
+    judged = _judged(repo_root, result, False)
+    _keep_the_result(repo_root, judged)
+    return judged
 
 
 # --- coverage ---------------------------------------------------------------
@@ -2123,19 +2164,30 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     for change_id, text in (_state(repo_root).get("change_requests") or {}).items():
         result.change_requests[change_id] = judge(change_id, str(text))
     if save:
-        try:
-            path = Path(repo_root) / RESULT_FILE
-            path.parent.mkdir(parents=True, exist_ok=True)
-            saved = result.as_dict()
-            # The product this measured, so a later probe can tell "unchanged" (`unstable`).
-            from app.acceptance.unstable import fingerprint
-
-            saved["fingerprint"] = fingerprint(repo_root)
-            path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
-            _keep_in_the_history(repo_root, result, saved["fingerprint"])
-        except OSError:
-            logger.debug("Could not save the acceptance result", exc_info=True)
+        product = _keep_the_result(repo_root, result)
+        if product is not None:
+            try:
+                _keep_in_the_history(repo_root, result, product)
+            except OSError:
+                logger.debug("Could not keep the acceptance result in the history", exc_info=True)
     return result
+
+
+def _keep_the_result(repo_root: str | Path, result: AcceptanceResult) -> str | None:
+    """Save `result` as the last run of the suite, with the product it measured; that product, or None when not saved."""
+    try:
+        path = Path(repo_root) / RESULT_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        saved = result.as_dict()
+        # The product this measured, so a later probe can tell "unchanged" (`unstable`).
+        from app.acceptance.unstable import fingerprint
+
+        saved["fingerprint"] = fingerprint(repo_root)
+        path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
+        return saved["fingerprint"]
+    except OSError:
+        logger.debug("Could not save the acceptance result", exc_info=True)
+        return None
 
 
 def _keep_in_the_history(repo_root: str | Path, result: AcceptanceResult, product: str) -> None:

@@ -1650,6 +1650,11 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
         return waiting
     if suite.undefer_what_a_test_now_carries(root):
         logger.info("Deferred criteria a test now carries are no longer deferred")
+    # A test judged unable to pass whatever is built that passes in the measurement it is locked on is not unable to
+    # pass: its criterion is due again, so a later change that breaks it is a defect. Only that judgement is lifted
+    # mid-run; a criterion the product could not be made to pass waits for the release's run (one pass is no fix).
+    lift_what_a_measurement_disproves(state, update, result, at="the run of the suite it was locked on",
+                                      kinds=(suite.JUDGED_A_FAULTY_TEST,))
     suite.lock(root)
     update.update(product_at_fault.settled(root, no_fault_found))
     if settled:
@@ -3514,6 +3519,41 @@ def defer_what_is_beyond_repair(state: Any, criteria: list[str], broken: list[st
         logger.warning("Deferred %s: their locked tests cannot pass and may not be repaired", ", ".join(criteria))
     except Exception as error:  # noqa: BLE001 - the round goes on with them set aside, as before
         degraded("defer_beyond_repair", error)
+
+
+def lift_what_a_measurement_disproves(state: Any, update: dict[str, Any], result: Any, *, at: str,
+                                      kinds: Sequence[str] | None = None) -> list[str]:
+    """Take off the deferred list each deferral of `kinds` that `result` disproves - every locked test carrying its
+    criterion ran and passed (`suite.deferrals_a_measurement_disproves`) - with a decision saying so; the ids. Never
+    raises.
+
+    Measured on one run: two criteria deferred as "its locked test cannot pass whatever is built" shipped deferred
+    though the release's run passed both their tests; nothing measured a deferral again once it was made.
+    """
+    try:
+        root = _root(state)
+        measured = result.as_dict() if hasattr(result, "as_dict") else dict(result or {})
+        disproved = suite.deferrals_a_measurement_disproves(root, measured, kinds=kinds)
+        if not disproved:
+            return []
+        lifted = sorted(disproved)
+        suite.undefer(root, lifted)
+        _decide(
+            state, update, point="acceptance_tests",
+            question="Does a criterion the harness deferred stay deferred when every locked test carrying it passes?",
+            options=["it is no longer deferred", "it stays deferred"],
+            decision=f"{', '.join(lifted)} no longer deferred",
+            rationale="; ".join(
+                f"{cid}: every locked test carrying it ran and passed in {at}, so it is proven, not deferred; it had "
+                f"been deferred because {disproved[cid][:400]}" for cid in lifted),
+            affects=lifted,
+        )
+        logger.warning("Deferred %s: every locked test carrying it passes in %s; no longer deferred",
+                       ", ".join(lifted), at)
+        return lifted
+    except Exception as error:  # noqa: BLE001 - a deferral that stays is what it was
+        degraded("lift_deferrals_a_measurement_disproves", error)
+        return []
 
 
 def beyond_repair_note(broken: list[str], criteria: list[str]) -> str:

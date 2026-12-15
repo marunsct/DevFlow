@@ -1,0 +1,53 @@
+{
+  "criteria": [
+    {
+      "id": "AC-1",
+      "text": "A workshop created with a name and a positive place count appears in the list with that many free places",
+      "source": "intake"
+    },
+    {
+      "id": "AC-2",
+      "text": "Free-place count decreases with each sign-up that takes a place and never goes below zero",
+      "source": "intake"
+    },
+    {
+      "id": "AC-3",
+      "text": "When a workshop is full, the next sign-up joins the waiting list behind everyone already waiting",
+      "source": "intake"
+    },
+    {
+      "id": "AC-4",
+      "text": "When a place-holder cancels, the first waiting person holds the place immediately and the free-place count returns to what it was before the cancellation",
+      "source": "intake"
+    },
+    {
+      "id": "AC-5",
+      "text": "The roster for a workshop lists place-holders and waiting people, each in order",
+      "source": "intake"
+    },
+    {
+      "id": "AC-6",
+      "text": "A second sign-up by the same person for the same workshop is refused and nothing is stored",
+      "source": "intake"
+    },
+    {
+      "id": "AC-7",
+      "text": "A workshop with no name, a workshop with no places, and a sign-up without a name are each refused with nothing saved",
+      "source": "intake"
+    },
+    {
+      "id": "AC-8",
+      "text": "Asking about a workshop that does not exist, and cancelling when not signed up, are each reported as such",
+      "source": "intake"
+    },
+    {
+      "id": "AC-9",
+      "text": "After a restart, all workshops, place-holders and waiting lists are exactly as they were",
+      "source": "intake"
+    }
+  ],
+  "deferred": {
+    "AC-2": "its locked test cannot pass whatever is built, and it may not be repaired again in this run: `test_ac2_free_places_decrease_with_each_placed_sign_up_and_never_below_zero` makes its record with 'Ada', which 6 other test(s) make theirs with too, and the test expected nothing under it and found the records other tests made under it: the suite runs against one service, so only the first test to",
+    "AC-6": "its locked test cannot pass whatever is built, and it may not be repaired again in this run: `test_ac6_second_sign_up_by_same_person_for_same_workshop_is_refused_and_nothing_stored` makes its record with 'Ada', which 6 other test(s) make theirs with too, and the service answered 409: the suite runs against one service, so only the first test to make it gets it, whatever is built. Give each "
+  }
+}

@@ -6,10 +6,11 @@
 // - the name: the text field whose label, placeholder, name or id says name, what, event, title, occasion, ... else
 //   the only text field that is not the date's;
 // - the date: the date field (`type=date`), else the text field whose words say date, when or day; filled as
-//   `YYYY-MM-DD`, the form a date field takes;
+//   `YYYY-MM-DD`, the form a date field takes, or in the order a text field says it wants (`DD/MM/YYYY`, ...);
 // - every year: the checkbox, switch, radio or select option whose words say year, annual, repeat or recurring;
-// - adding: the button saying add, save or create (or a lone `+`), else Enter in the name field;
-// - an entry: the nearest element around its name that holds a control of its own (its remove control);
+// - adding: the button saying add, save, create or submit (or a lone `+`, OK or Go), else Enter in the name field;
+// - an entry: the nearest element around its name that holds a control of its own (its remove control); a live
+//   region announcing "Added X" or "Removed X" is never taken for an entry;
 // - the days an entry shows: "today" 0, "tomorrow" 1, "yesterday" -1, "in N days" or "N days left/to go" N,
 //   "N days ago" -N, read from the entry's text with its dates taken out;
 // - the order: where each entry's name sits in the page.
@@ -46,7 +47,15 @@ export async function reopen(page, now = NOW) {
   await page.waitForLoadState('networkidle');
 }
 
-export const shown = (page, text) => page.getByText(text, { exact: false }).filter({ visible: true });
+// An announcement is not an entry: a page may say "Added X" or "Removed X" in a live region (a status, alert or log
+// role, or `aria-live`) for a screen reader. Text in such a region holding no control of its own is never where an
+// entry is shown; a list that is itself a live region holds its entries' controls, so it still counts.
+const ANNOUNCEMENT = '(@aria-live and @aria-live!="off") or @role="status" or @role="alert" or @role="log"';
+const CONTROL = './/button or .//*[@role="button"] or .//input or .//select or .//a[@href]';
+const NOT_ANNOUNCED = `xpath=//*[not(ancestor-or-self::*[${ANNOUNCEMENT}][not(${CONTROL})])]`;
+
+export const shown = (page, text) =>
+  page.getByText(text, { exact: false }).and(page.locator(NOT_ANNOUNCED)).filter({ visible: true });
 
 // Marks the page's fields: data-bench-field="name" | "date" | "yearly" on the controls found, in the page.
 async function markFields(page) {
@@ -88,8 +97,12 @@ async function markFields(page) {
         }
       }
     }
+    // A text date field saying its own order (`DD/MM/YYYY`, `MM-DD-YYYY`) is typed that way; else as `YYYY-MM-DD`.
+    const order = date && date.type !== 'date' && date.type !== 'datetime-local'
+      ? (words(date).match(/\b(dd|mm)([./-])(dd|mm)\2yyyy\b/i) || null) : null;
     return {
       name: !!name, date: date ? date.type || 'text' : null, yearly,
+      order: order ? { first: order[1].toLowerCase(), separator: order[2] } : null,
       seen: [...texts, ...typedDates].map((node) => `${node.tagName.toLowerCase()}[type=${node.type}] "${words(node)}"`),
     };
   });
@@ -102,7 +115,9 @@ export async function addEntry(page, name, date, { yearly = false } = {}) {
   if (!found.date) throw new Error(`rig could not find a field for the date among ${JSON.stringify(found.seen)}`);
   if (name !== undefined) await page.locator('[data-bench-field=name]').fill(name);
   if (date !== undefined) {
-    const value = found.date === 'datetime-local' ? `${date}T00:00` : date;
+    const [y, m, d] = date.split('-');
+    const value = found.date === 'datetime-local' ? `${date}T00:00`
+      : found.order ? (found.order.first === 'dd' ? [d, m, y] : [m, d, y]).join(found.order.separator) : date;
     await page.locator('[data-bench-field=date]').fill(value);
   }
   if (yearly) {
@@ -112,7 +127,8 @@ export async function addEntry(page, name, date, { yearly = false } = {}) {
     else if ((await control.getAttribute('role')) && !(await control.evaluate((n) => n.matches('input')))) await control.click();
     else await control.check({ force: true });
   }
-  const add = page.getByRole('button', { name: /\badd\b|\bsave\b|\bcreate\b|^\s*\+\s*$|\bstart\b|\bcount ?down\b/i })
+  const add = page.getByRole('button',
+    { name: /\badd\b|\bsave\b|\bcreate\b|^\s*\+\s*$|\bstart\b|\bcount ?down\b|\bsubmit\b|^\s*(ok|go)\s*$/i })
     .filter({ visible: true }).first();
   if (await add.count()) await add.click();
   else await page.locator('[data-bench-field=name]').press('Enter');
@@ -180,10 +196,14 @@ export function orderOf(page, names) {
   return page.evaluate((names) => {
     const where = new Map();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const announced = (element) => {
+      const region = element.closest('[aria-live]:not([aria-live="off"]), [role=status], [role=alert], [role=log]');
+      return !!region && !region.querySelector('button, [role=button], input, select, a[href]');
+    };
     while (walker.nextNode()) {
       const node = walker.currentNode;
       const parent = node.parentElement;
-      if (!parent || (parent.checkVisibility && !parent.checkVisibility())) continue;
+      if (!parent || (parent.checkVisibility && !parent.checkVisibility()) || announced(parent)) continue;
       for (const name of names) if (!where.has(name) && (node.textContent || '').includes(name)) where.set(name, node);
     }
     const missing = names.filter((name) => !where.has(name));

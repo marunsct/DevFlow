@@ -6,17 +6,21 @@ in the project directory with `PORT`, `HOST` and `DATA_DIR` set. It is ready whe
 What the brief leaves open is discovered, never assumed, each part the first time a test needs it, and the product's
 own OpenAPI document (when it serves one) is read before the usual spellings are tried:
 - the workshops: the first collection path (the OpenAPI document's, then `/workshops`, `/api/workshops`, `/events`,
-  `/classes`, ...) that takes a new workshop under the first usual spelling of its name (`name`, `title`) and of its
-  places (`places`, `capacity`, `spots`, `seats`, ...) and lists it with that number;
+  `/classes`, ...) that takes a new workshop under the first usual spelling of its name (`name`, `title`,
+  `workshop_name`) and of its places (`places`, `capacity`, `spots`, `seats`, ...) and lists it with that number (at
+  the top of its row or inside it);
 - one workshop: the collection's path and the workshop's id, else its name;
 - a sign-up: the first path that takes a person under the first usual spelling (`name`, `person`, `attendee`, ...):
   the OpenAPI document's paths under one workshop, then `{workshop}/signups`, `/attendees`, `/registrations`, `/join`,
   ..., then a collection of sign-ups beside the workshops naming the workshop (`workshop_id`, `event_id`, ...);
-- who has a place and who is waiting: the first answer (the workshop itself, its sign-ups, `{workshop}/waitlist`, ...)
-  that shows a probe person with a place and one waiting, as two lists under any usual keys (`attendees`/`waitlist`,
-  `confirmed`/`waiting`, ...), or one list whose rows say their status, or one answer for each;
+- who has a place and who is waiting: the first answer (the workshop itself, its sign-ups, `{workshop}/waitlist`,
+  `{workshop}/roster`, ...) that shows a probe person with a place and one waiting, as two lists under any usual keys
+  (`attendees`/`waitlist`, `confirmed`/`waiting`, ...), or one list whose rows say their status, or one answer for
+  each;
 - a cancellation: the first of the usual forms (`DELETE` the person's sign-up by name or id, `DELETE` with the name in
-  the query or the body, `POST {workshop}/cancel`, ...) that takes a probe person off and leaves the others;
+  the query or the body, `POST {workshop}/cancel`, `DELETE /signups/{id}` for a sign-up made under the workshop, ...)
+  that takes a probe person off and leaves the others; a sign-up's id is the one its answer gives the person, never
+  the workshop's;
 - how many places are free: a number under a key saying free, left, remaining or available, in the list of workshops
   or else in the workshop's own answer.
 A refusal or a "does not exist" is any 4xx answer; a success is any 2xx answer. When a part cannot be found, the test
@@ -45,16 +49,21 @@ COLLECTIONS = ("/workshops", "/api/workshops", "/api/v1/workshops", "/v1/worksho
                "/events", "/api/events", "/classes", "/api/classes", "/sessions", "/api/sessions", "/courses",
                "/api/courses", "/activities", "/api/activities")
 _COLLECTION_WORDS = ("workshop", "event", "class", "session", "course", "activit")
-NAME_KEYS = ("name", "title")
+_SIGNUP_ID_WORDS = ("sign", "regist", "book", "enrol", "reserv", "attend", "particip", "entry", "place", "spot", "seat")
+NAME_KEYS = ("name", "title", "workshop_name", "workshopName")
 PLACES_KEYS = ("places", "capacity", "spots", "seats", "slots", "spaces", "size", "max_places", "maxPlaces",
                "total_places", "totalPlaces", "places_total", "number_of_places", "numberOfPlaces", "num_places",
                "max_participants", "maxParticipants", "max_attendees", "maxAttendees", "max_people", "limit", "max")
 PERSON_KEYS = ("name", "person", "attendee", "participant", "who", "person_name", "personName", "attendee_name",
-               "attendeeName", "participant_name", "participantName", "full_name", "fullName", "user", "username")
+               "attendeeName", "participant_name", "participantName", "full_name", "fullName", "user", "username",
+               "guest", "guest_name", "guestName", "student", "student_name", "studentName", "member", "member_name",
+               "customer", "customer_name")
 SIGNUP_PARTS = ("signups", "sign-ups", "sign_ups", "signup", "sign-up", "attendees", "participants", "registrations",
                 "register", "bookings", "book", "join", "people", "members", "entries", "enrolments", "enrollments",
                 "enrol", "enroll", "reservations", "reserve", "places", "spots", "seats", "list")
 WAIT_PARTS = ("waitlist", "waiting-list", "waiting_list", "waitinglist", "waiting", "queue", "wait")
+#: Answers about one workshop that may show who has a place and who waits, beside the sign-ups' own paths.
+VIEW_PARTS = ("roster", "status", "overview", "details", "summary", "lists", "places-and-waitlist")
 TOP_SIGNUPS = ("/signups", "/api/signups", "/sign-ups", "/api/sign-ups", "/registrations", "/api/registrations",
                "/bookings", "/api/bookings", "/attendees", "/api/attendees", "/enrolments", "/enrollments")
 WORKSHOP_REF_KEYS = ("workshop_id", "workshopId", "workshop", "event_id", "eventId", "event", "class_id", "classId",
@@ -178,6 +187,32 @@ def id_of(record: dict):
         return record["id"]
     return next((v for k, v in record.items() if norm(k).endswith("id") and isinstance(v, (int, str))
                  and not isinstance(v, bool)), None)
+
+
+def signup_id_from(data, person: str):
+    """The id of the sign-up an answer shows for `person`: the `id`, else a key ending in id that does not name the
+    workshop (one naming the sign-up first), of the object naming them (the answer itself or an object inside it); None
+    when it has none."""
+    holders = [data, *(v for v in data.values() if isinstance(v, dict))] if isinstance(data, dict) else []
+    for row in holders:
+        if person_of(row) != person:
+            continue
+        own = {k: v for k, v in row.items() if isinstance(v, (int, str)) and not isinstance(v, bool)}
+        if "id" in own:
+            return own["id"]
+        ids = {norm(k): v for k, v in own.items() if norm(k).endswith("id")
+               and not any(w in norm(k) for w in _COLLECTION_WORDS)}
+        found = next((v for k, v in ids.items() if any(w in k for w in _SIGNUP_ID_WORDS)), next(iter(ids.values()), None))
+        if found is not None:
+            return found
+    return None
+
+
+def _holds_number(record, wanted: float, depth: int = 0) -> bool:
+    """Whether a record shows a number, at its top or in an object inside it (`"places": {"total": 7, "free": 7}`)."""
+    if not isinstance(record, dict) or depth > 2:
+        return False
+    return any(number(v) == wanted or _holds_number(v, wanted, depth + 1) for v in record.values())
 
 
 def unique(word: str) -> str:
@@ -377,7 +412,7 @@ class Signups:
                     if not ok(made):
                         continue
                     row = next((r for r in self._listed(path) if r.get(name_key) == name), None)
-                    if row is not None and any(number(v) == 7 for v in row.values()):
+                    if row is not None and _holds_number(row, 7):
                         return path, name_key, places_key
                 else:
                     continue
@@ -494,7 +529,7 @@ class Signups:
         for path, methods in self.declared.items():
             if "get" in methods and path.startswith(self.collection + "/{") and path.count("{") == 1:
                 found.append(re.sub(r"\{[^}]+\}", "{key}", path))
-        found += [f"{{workshop}}/{part}" for part in (*SIGNUP_PARTS, *WAIT_PARTS)]
+        found += [f"{{workshop}}/{part}" for part in (*SIGNUP_PARTS, *WAIT_PARTS, *VIEW_PARTS)]
         return list(dict.fromkeys(found))
 
     def _views(self, paths: list[str]) -> list[tuple[str, list[str], list[str]]]:
@@ -511,7 +546,7 @@ class Signups:
 
     def _seen_anywhere(self, workshop: dict, person: str) -> bool:
         here = self.path_of(workshop)
-        paths = [here] + [f"{here}/{part}" for part in (*SIGNUP_PARTS, *WAIT_PARTS)]
+        paths = [here] + [f"{here}/{part}" for part in (*SIGNUP_PARTS, *WAIT_PARTS, *VIEW_PARTS)]
         paths += [_fill(p, self.key_of(workshop)) for p, m in self.declared.items()
                   if "get" in m and p.startswith(self.collection + "/{")]
         for top in TOP_SIGNUPS:
@@ -546,8 +581,8 @@ class Signups:
         else:
             answer = self.client.post(template.replace("{workshop}", here), json={person_key: person})
         data = body(answer)
-        if ok(answer) and isinstance(data, dict) and person_of(data) == person and id_of(data) is not None:
-            self._signup_ids[(here, person)] = id_of(data)
+        if ok(answer) and signup_id_from(data, person) is not None:
+            self._signup_ids[(here, person)] = signup_id_from(data, person)
         return answer
 
     def post_sign_up(self, workshop, fields: dict) -> httpx.Response:
@@ -615,7 +650,13 @@ class Signups:
         if ref:
             forms.append(("POST {signups}/cancel", lambda p: client.post(f"{signups}/cancel",
                                                                          json={ref: key, person_key: p})))
-            forms.append(("POST {signup}/cancel", lambda p: client.post(f"{signups}/{sid(p)}/cancel")))
+        forms.append(("POST {signup}/cancel", lambda p: client.post(f"{signups}/{sid(p)}/cancel")))
+        forms.append(("POST {signup by name}/cancel",
+                      lambda p: client.post(f"{signups}/{quote(p, safe='')}/cancel")))
+        if not ref:  # signed up under the workshop, cancelled at a collection of sign-ups of its own (shallow routes)
+            for top in TOP_SIGNUPS:
+                forms.append((f"DELETE {top}/{{id}}", lambda p, top=top: client.delete(f"{top}/{sid(p)}")))
+                forms.append((f"POST {top}/{{id}}/cancel", lambda p, top=top: client.post(f"{top}/{sid(p)}/cancel")))
         for part in (*SIGNUP_PARTS, *WAIT_PARTS):
             if f"{here}/{part}" != signups:
                 forms.append((f"DELETE {{workshop}}/{part}/{{name}}",

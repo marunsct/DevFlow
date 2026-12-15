@@ -21,8 +21,9 @@ script; else `python -m dupes`; else a usual entry file or the only package with
 process with the product's own interpreter when it ships one that runs, else with the packages it declares installed
 first. The folder is passed as `photos`, relative to where it runs. JSON groups are found wherever they are (a list of
 lists of paths, objects holding their files, an object keyed by a hash), a path counting when it is a file of the
-folder however written; the space to get back is the shallowest number (or sized text) under a key saying wasted,
-reclaimable, recoverable, saved or space. The readable report is held to each copy's path and the space in bytes or a
+folder however written; the space to get back is the shallowest number (or sized text, a `kB` read as 1000 or 1024
+bytes) under a key saying wasted, reclaimable, recoverable, saved, free or space, or such a number inside an object
+under that key (`{"bytes": n, "human": "2.7 kB"}`). The readable report is held to each copy's path and the space in bytes or a
 usual unit, rounded as people round. Test contents are made of hashes, so no two files match unless meant to.
 
 **Proven (2026-12-13):** `tests/test_the_second_held_out_briefs_read_any_usual_shape.py` runs both sets the way
@@ -33,3 +34,9 @@ one that takes files of one size for copies, which loses exactly the hidden test
 whose every test fails with "rig could not find the program". The same file checks the program is found from a
 `pyproject.toml` script, a `setup.cfg` console script, the only poetry script, a script, a module, the only package and
 an entry file. `reference/` and `mutants.json` are still to be committed (`reference_pending`).
+
+**Widened 2026-12-15** (audit after two other rigs scored right products 0): a JSON space written as `humanize` writes
+it ("2.7 kB", 1000 bytes to a kB) was read as KiB and failed the space test by 65 bytes; an object under the space's key
+was not read; a key saying "free" was not one. A third right product (the package with `"reclaimable": "2.7 kB"`)
+scores 10/10 and 5/5 and fails on the rig before; reader tests hold each shape and that a wrong size still fails.
+Rescored with `score.py`, both stored products score 10/10 and 5/5 before and after.

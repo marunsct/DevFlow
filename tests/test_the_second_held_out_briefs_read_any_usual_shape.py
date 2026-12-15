@@ -6,10 +6,12 @@ Rigs that assumed one spelling scored right products wrong before (one route for
 a date, one way to start the program). So each rig is run here the way the scorer runs it - a copy of the benchmark's
 hidden or quality folder, run by pytest or Playwright with the product's folder in `PRODUCT_DIR` - against two right
 products written below (three for the library: one takes the moment as a date and a time, the way a correct delivered
-product was scored 0 when the rig tried only one `datetime`), which take every open choice differently and must score
-full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty product,
-whose every test must fail saying what the "rig could not find". The page family needs Playwright, found where the
-scorer keeps its runner (`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
+product was scored 0 when the rig tried only one `datetime`; five for the service: three with no OpenAPI document, each
+spelling one part a way the rig had not guessed; four for the page: two correct delivered pages lost a test when the
+rig read a screen reader's "Removed X" as the entry still shown), which take every open choice differently and
+must score full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty
+product, whose every test must fail saying what the "rig could not find". The page family needs Playwright, found where
+the scorer keeps its runner (`$BENCH_RUNNERS/node`, default `/tmp/bench-runners/node`), and is skipped where there is none.
 """
 
 from __future__ import annotations
@@ -260,6 +262,133 @@ python3 app.py
 }
 
 
+# signups-api, right, with no OpenAPI document for the rig to read: `/workshops` taking `capacity`, sign-ups kept in
+# arrival order beside the workshops, the first `capacity` of them holding a place. Three products are made from it,
+# each spelling one part a way the rig did not read: who has a place and who waits at `{workshop}/roster`; a sign-up
+# answered with its workshop's id before its own and cancelled at `/signups/{id}` (a shallow route); the places in the
+# list as `{"total": n, "free": m}`.
+_SIGNUPS_PLAIN = r'''import json, os, re, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote
+
+ROSTER, SHALLOW, NESTED = False, False, False
+STORE = Path(os.environ.get("DATA_DIR", ".")) / "signups.json"
+LOCK = threading.Lock()
+
+def load():
+    return json.loads(STORE.read_text()) if STORE.exists() else {"next": 1, "workshops": {}, "signups": []}
+
+def save(data):
+    STORE.parent.mkdir(parents=True, exist_ok=True)
+    STORE.write_text(json.dumps(data))
+
+def people(data, wid):
+    mine = [s["name"] for s in data["signups"] if s["workshop"] == wid]
+    places = data["workshops"][wid]["capacity"]
+    return mine[:places], mine[places:]
+
+def row(data, wid):
+    w = data["workshops"][wid]
+    free = w["capacity"] - len(people(data, wid)[0])
+    if NESTED:
+        return {"id": int(wid), "name": w["name"], "places": {"total": w["capacity"], "free": free}}
+    return {"id": int(wid), "name": w["name"], "capacity": w["capacity"], "free_places": free}
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send(self, code, data=None):
+        raw = b"" if data is None else json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def read(self):
+        try:
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
+        except ValueError:
+            return None
+        return data if isinstance(data, dict) else None
+
+    def do_GET(self):
+        with LOCK:
+            data = load()
+            if self.path == "/workshops":
+                return self.send(200, [row(data, wid) for wid in data["workshops"]])
+            m = re.fullmatch(r"/workshops/(\d+)(/roster)?", self.path)
+            if not m or m.group(1) not in data["workshops"] or (m.group(2) and not ROSTER):
+                return self.send(404, {"error": "not found"})
+            placed, waiting = people(data, m.group(1))
+            if m.group(2):
+                return self.send(200, {"confirmed": placed, "waitlist": waiting})
+            return self.send(200, row(data, m.group(1)) if ROSTER else {**row(data, m.group(1)), "confirmed": placed,
+                                                                         "waitlist": waiting})
+
+    def do_POST(self):
+        with LOCK:
+            data = load()
+            sent = self.read() or {}
+            if self.path == "/workshops":
+                name, places = sent.get("name"), sent.get("capacity")
+                if not isinstance(name, str) or not name.strip() or type(places) is not int or places < 1:
+                    return self.send(400, {"error": "a workshop needs a name and a capacity of at least one"})
+                wid = str(data["next"])
+                data["next"] += 1
+                data["workshops"][wid] = {"name": name, "capacity": places}
+                save(data)
+                return self.send(201, row(data, wid))
+            m = re.fullmatch(r"/workshops/(\d+)/signups", self.path)
+            if not m or m.group(1) not in data["workshops"]:
+                return self.send(404, {"error": "no such workshop"})
+            wid, who = m.group(1), sent.get("name")
+            if not isinstance(who, str) or not who.strip():
+                return self.send(400, {"error": "a sign-up needs a name"})
+            if any(s["workshop"] == wid and s["name"] == who for s in data["signups"]):
+                return self.send(409, {"error": "already signed up"})
+            sid = data["next"]
+            data["next"] += 1
+            data["signups"].append({"id": sid, "workshop": wid, "name": who})
+            save(data)
+            status = "confirmed" if who in people(data, wid)[0] else "waitlisted"
+            if SHALLOW:
+                return self.send(201, {"workshop_id": int(wid), "signup_id": sid, "name": who, "status": status})
+            return self.send(201, {"id": sid, "name": who, "status": status})
+
+    def do_DELETE(self):
+        with LOCK:
+            data = load()
+            m = re.fullmatch(r"/signups/(\d+)", self.path) if SHALLOW else \
+                re.fullmatch(r"/workshops/(\d+)/signups/(.+)", self.path)
+            if not m:
+                return self.send(404, {"error": "not found"})
+            if SHALLOW:
+                gone = [s for s in data["signups"] if str(s["id"]) == m.group(1)]
+            else:
+                gone = [s for s in data["signups"] if s["workshop"] == m.group(1) and s["name"] == unquote(m.group(2))]
+            if not gone:
+                return self.send(404, {"error": "not signed up"})
+            data["signups"].remove(gone[0])
+            save(data)
+            self.send(204)
+
+ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+'''
+
+
+def _signups(flags: str) -> dict[str, str]:
+    return {'server.py': _SIGNUPS_PLAIN.replace("ROSTER, SHALLOW, NESTED = False, False, False", flags),
+            'start.sh': 'exec python3 server.py\n'}
+
+
+SIGNUPS_ROSTER = _signups("ROSTER, SHALLOW, NESTED = True, False, False")
+SIGNUPS_SHALLOW = _signups("ROSTER, SHALLOW, NESTED = False, True, False")
+SIGNUPS_NESTED_PLACES = _signups("ROSTER, SHALLOW, NESTED = False, False, True")
+
+
 # dupes-cli, right: a package declared in pyproject.toml's [project.scripts], JSON groups as objects of absolute
 # paths and a total in bytes, a readable report in bytes.
 DUPES_PACKAGE = {
@@ -402,6 +531,20 @@ else:
     print(f"Space to get back: {human(waste)}")
 ''',
 }
+
+
+# dupes-cli, right: the package above with the space to get back in its JSON as text in decimal units, the way
+# `humanize.naturalsize` writes it ("2.7 kB" for 2700 bytes), which the rig read as 2.7 KiB and so as wrong.
+DUPES_DECIMAL_UNITS = {**DUPES_PACKAGE, 'dupes/cli.py': DUPES_PACKAGE['dupes/cli.py'].replace(
+    'print(json.dumps({"groups": groups, "total_wasted_bytes": total}, indent=2))',
+    'print(json.dumps({"groups": groups, "reclaimable": decimal(total)}, indent=2))').replace(
+    'def main(argv=None):',
+    'def decimal(n):\n'
+    '    for unit in ("bytes", "kB", "MB", "GB"):\n'
+    '        if n < 1000 or unit == "GB":\n'
+    '            return f"{n} bytes" if unit == "bytes" else f"{n:.1f} {unit}"\n'
+    '        n /= 1000\n\n\n'
+    'def main(argv=None):')}
 
 
 # openhours-lib, right: three functions on the text (`is_open`, `next_opening`, `next_closing`), holidays as dates
@@ -780,12 +923,90 @@ draw();
 }
 
 
+# countdown-page, right, as a page with a text date field asking for DD/MM/YYYY, a "Submit" button outside any form,
+# "Delete" on each row, and a live region above the list saying "Added X, in 12 days" and "Removed X" for a screen
+# reader. Two pages are made from it, one for each way the rig read a right page wrong.
+_COUNTDOWN_SPOKEN = r'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Looking forward</title><style>body{font-family:sans-serif;margin:0 auto;max-width:36rem;padding:8px}
+.row{display:flex;flex-wrap:wrap;gap:6px}input{min-width:0}</style></head>
+<body>
+<p id="say" role="status" aria-live="polite"></p>
+<div class="row">
+  <label>Event <input id="event"></label>
+  <label>Date <input id="day" placeholder="DD/MM/YYYY"></label>
+  <label><input id="again" type="checkbox"> Repeats every year</label>
+  <button id="submit" type="button">Submit</button>
+</div>
+<ol id="entries"></ol>
+<script>
+const KEY = 'looking-forward';
+const all = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const keep = (list) => localStorage.setItem(KEY, JSON.stringify(list));
+const say = (text) => { document.getElementById('say').textContent = text; };
+function count(entry) {
+  const now = new Date();
+  const base = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = entry.iso.split('-').map(Number);
+  let goal = Date.UTC(y, m - 1, d);
+  if (entry.yearly) {
+    goal = Date.UTC(now.getFullYear(), m - 1, d);
+    if (goal < base) goal = Date.UTC(now.getFullYear() + 1, m - 1, d);
+  }
+  return Math.round((goal - base) / 86400000);
+}
+const words = (n) => n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 1 ? `in ${n} days` : `${-n} days ago`;
+function draw() {
+  const list = document.getElementById('entries');
+  list.replaceChildren();
+  const rows = all().map((entry) => ({ entry, n: count(entry) }))
+    .sort((a, b) => (a.n < 0) - (b.n < 0) || (a.n < 0 ? b.n - a.n : a.n - b.n));
+  for (const { entry, n } of rows) {
+    const li = document.createElement('li');
+    li.textContent = `${entry.name} (${entry.shown}) ${words(n)} `;
+    const del = document.createElement('button');
+    del.textContent = 'Delete';
+    del.onclick = () => { keep(all().filter((e) => e.id !== entry.id)); say(`Removed ${entry.name}`); draw(); };
+    li.append(del);
+    list.append(li);
+  }
+}
+document.getElementById('submit').onclick = () => {
+  const name = document.getElementById('event').value.trim();
+  const shown = document.getElementById('day').value.trim();
+  const dmy = shown.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : /^\d{4}-\d{2}-\d{2}$/.test(shown) ? shown : '';
+  if (!name || !iso) { say('An entry needs a name and a date (DD/MM/YYYY).'); return; }
+  const entry = { id: Date.now() + Math.random(), name, shown, iso,
+                  yearly: document.getElementById('again').checked };
+  keep([...all(), entry]);
+  say(`Added ${name}, ${words(count(entry))}`);
+  document.getElementById('event').value = '';
+  document.getElementById('day').value = '';
+  document.getElementById('again').checked = false;
+  draw();
+};
+draw();
+</script>
+</body></html>
+'''
+
+# The announcements spoken in a live region, the date picked in a date field and added with "Add": two correct delivered
+# pages announced so, and the rig read "Removed X" in the region as the removed entry still shown.
+COUNTDOWN_ANNOUNCED = {'index.html': _COUNTDOWN_SPOKEN.replace('placeholder="DD/MM/YYYY"', 'type="date"')
+                       .replace('type="button">Submit<', 'type="button">Add<')}
+# Nothing announced, the date typed as DD/MM/YYYY and added with "Submit": the rig typed it as YYYY-MM-DD and found no
+# button to add with.
+COUNTDOWN_TYPED_DATE = {'index.html': _COUNTDOWN_SPOKEN.replace("say(`Added ${name}, ${words(count(entry))}`);", "")
+                        .replace("say(`Removed ${entry.name}`); ", "")}
+
+
 PYTHON_FAMILIES = {
-    "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE),
-    "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT),
+    "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES),
+    "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT, DUPES_DECIMAL_UNITS),
     "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME),
 }
-PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS)
+PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS, COUNTDOWN_ANNOUNCED, COUNTDOWN_TYPED_DATE)
 
 #: One plausible bug in a right product (exact edits), and the hidden tests that must catch it - and no other.
 BROKEN = {
@@ -929,7 +1150,8 @@ def test_a_second_held_out_brief_is_held_out_with_one_rig_for_both_sets(name):
 
 @pytest.mark.parametrize("name, which, part", [(n, w, p) for n in PYTHON_FAMILIES
                                                for w in range(len(PYTHON_FAMILIES[n])) for p in ("hidden", "quality")],
-                         ids=lambda v: {0: "first spelling", 1: "second spelling", 2: "third spelling"}.get(v, v)
+                         ids=lambda v: {0: "first spelling", 1: "second spelling", 2: "third spelling",
+                                        3: "fourth spelling", 4: "fifth spelling"}.get(v, v)
                          if isinstance(v, int) else v)
 def test_a_right_product_spelled_either_way_scores_full_marks(name, which, part, tmp_path):
     product = _write(tmp_path / "product", PYTHON_FAMILIES[name][which])
@@ -959,8 +1181,10 @@ def test_an_empty_product_fails_every_test_saying_what_the_rig_could_not_find(na
     assert all("rig could not find" in message for message in found.values()), _failed(found)
 
 
-@pytest.mark.parametrize("which, part", [(w, p) for w in (0, 1) for p in ("hidden", "quality")])
-def test_a_right_page_spelled_either_way_scores_full_marks(which, part, tmp_path):
+@pytest.mark.parametrize("which, part", [(w, p) for w in range(len(PAGES)) for p in ("hidden", "quality")],
+                         ids=lambda v: {0: "labelled", 1: "placeholders", 2: "announced", 3: "typed date"}.get(v, v)
+                         if isinstance(v, int) else v)
+def test_a_right_page_spelled_any_usual_way_scores_full_marks(which, part, tmp_path):
     product = _write(tmp_path / "product", PAGES[which])
 
     found = _playwright("countdown-page", part, product, tmp_path)
@@ -1013,6 +1237,19 @@ def test_who_has_a_place_and_who_waits_is_read_in_any_usual_shape(answer, tmp_pa
     assert rig.view_from(answer) == (["Ann", "Bob"], ["Cid", "Dee"])
 
 
+@pytest.mark.parametrize("answer, expected", [
+    ({"id": 12, "workshop_id": 3, "name": "Ann", "status": "confirmed"}, 12),
+    ({"workshop_id": 3, "signup_id": 12, "name": "Ann", "status": "confirmed"}, 12),
+    ({"workshop": {"id": 3}, "signup": {"registration_id": "r-12", "participant": "Ann"}, "status": "waiting"}, "r-12"),
+    ({"workshop_id": 3, "name": "Ann", "status": "confirmed"}, None),
+], ids=["its own id", "its id after the workshop's", "inside the answer", "none of its own"])
+def test_a_sign_up_s_id_is_its_own_never_its_workshop_s(answer, expected, tmp_path, monkeypatch):
+    """A cancellation by id was sent the workshop's id when the sign-up's answer named the workshop first."""
+    rig = _rig("signups-api", tmp_path, monkeypatch)
+
+    assert rig.signup_id_from(answer, "Ann") == expected
+
+
 def test_free_places_are_read_under_any_usual_key_and_never_from_the_places_alone(tmp_path, monkeypatch):
     rig = _rig("signups-api", tmp_path, monkeypatch)
 
@@ -1045,6 +1282,30 @@ def test_no_copies_and_the_space_to_get_back_are_read_in_any_usual_shape(tmp_pat
     assert rig.space_of({"duplicate_files_count": 3, "space_saved": 900}) == 900
     assert rig.shows_size("You could free 4,321 bytes.", 4321) and rig.shows_size("Space to get back: 4.2 KiB", 4321)
     assert rig.shows_size("4.3 kB wasted", 4321) and not rig.shows_size("43 bytes", 4321)
+
+
+@pytest.mark.parametrize("report", [
+    {"reclaimable": "2.7 kB"},
+    {"summary": {"wasted": "2.70 KB"}},
+    {"reclaimable": {"bytes": 2700, "human": "2.6 KiB"}},
+    {"space_to_get_back": {"human": "2.7 kB", "groups": 2}},
+    {"bytes_you_could_free": 2700},
+], ids=["decimal kilobytes", "a hundredth of a kilobyte", "an object with its bytes", "an object with its text",
+        "a key saying free"])
+def test_the_space_to_get_back_is_read_in_decimal_units_and_inside_an_object(report, tmp_path, monkeypatch):
+    """A product printing the space as `humanize` does ("2.7 kB", 1000 bytes to a kB) was read as 2.7 KiB, 65 bytes
+    off, and an object under the space's key (bytes beside a text for people) was not read at all."""
+    rig = _rig("dupes-cli", tmp_path, monkeypatch)
+
+    assert rig.same_size(rig.space_of(report), 2700)
+
+
+def test_the_space_read_in_any_unit_still_tells_a_wrong_size_from_a_right_one(tmp_path, monkeypatch):
+    rig = _rig("dupes-cli", tmp_path, monkeypatch)
+
+    assert not rig.same_size(rig.space_of({"reclaimable": "2.9 kB"}), 2700)
+    assert not rig.same_size(rig.space_of({"reclaimable": "2.6 KiB"}), 2800)
+    assert rig.space_of({"reclaimable": {"groups": 2, "files": 5}}) is None
 
 
 @pytest.mark.parametrize("files, expected", [

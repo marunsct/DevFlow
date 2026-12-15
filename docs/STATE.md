@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-15 12:37 JST (written by `loop.sh state`). Harness dba8f04a committed; 5bc040c6 deployed (not the same).
-**Live, and stopped in the last day:** run-e3975688 running at product_manager; run-9937ae17 running at acceptance_author_0
-**Last scored:** run-cc332c6f notes-api 9/9 (completed, handoff 1.0; scored 12-15 12:36 JST); run-38872f96 dupes-cli 10/10 (completed, 42 active min, handoff 1.0; scored 12-15 11:51 JST); run-d4179d5d wordstats-cli 8/8 (completed, 67 active min, handoff 1.0; scored 12-15 11:37 JST).
+**As of:** 12-15 20:42 JST (written by `loop.sh state`). Harness 064d6e65 committed; 064d6e65 deployed.
+**Live, and stopped in the last day:** none.
+**Last scored:** run-b4067a6e fullstack-reading-list 10/10 (completed, 124 active min, handoff 1.0; scored 12-15 20:22 JST); run-e2a80ecc expenses-api 10/10 (completed, 78 active min, handoff 1.0; scored 12-15 19:21 JST); run-db762efa countdown-page 10/10 (completed, 78 active min, handoff 1.0; scored 12-15 18:07 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | dba8f04a committed; 5bc040c6 deployed (not the same); the fix log's latest row LF.2241. |
-| Runs | 2 live: run-e3975688 running at product_manager; run-9937ae17 running at acceptance_author_0. |
+| Harness | 064d6e65 committed; 064d6e65 deployed; the fix log's latest row LF.2252. |
+| Runs | None live. |
 | Switches | 56 fixes built in (always on); 95 optional switches in 23 groups, 51 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 5bc040c6 (dirty tree, 2026-12-15 09:26 JST); `suite-production` green on 5bc040c6 (dirty tree, 2026-12-15 09:42 JST). |
+| Suites | `suite` green on dfa2cff9 (changed during the run tree, 2026-12-15 20:25 JST); `suite-production` green on 064d6e65 (dirty tree, 2026-12-15 20:40 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -73,7 +73,13 @@ Earlier runs (11-22 and before): `reports/product-reviews/`, `reports/status-boa
 - Each run's product review: `reports/product-reviews/`.
 
 ## Next actions
-0c. **Fix bundle deployed 12-15 09:46 JST (5bc040c6; LF.2213-2216 contract gate unchecked-not-blocking, LF.2220 review-blamed locked test to the QA lead, LF.2230 suite judged against the brief behind `SUITE_JUDGED_AGAINST_THE_BRIEF`, LF.2240-2241 shared-value check and lifted deferrals; five held-out rigs widened).** Batch 1 comparison runs stopped after falcon 3 and hono 3 (owner 12-15). Next: a fresh frozen batch on 5bc040c6 with first-contact held-out briefs plus families (held-out need `MEASURE=1`), model `Qwen4 35B A3B GSQ-RCO`, `FRONTIER=false`; measure whether false release blocks (7 in the comparison runs) fall to 0 and whether the brief-edge classes (textkit separator, openhours spacing) are caught at the lock. Still filed: bookmarks-py page-load race in a locked test, dupes-cli fixture-less contract line, .NET stack-trace reader gap, java `read_docs` Maven names, HTTP/page contract lines (159 of 174 remaining blocks) for the same unchecked-not-blocking rule.
+0c. **Bundles deployed 12-15: 09:46 JST (5bc040c6; LF.2204-2241) and 20:41 JST (064d6e65; LF.2250-2252).** LF.2250-2252: a README file-layout
+   row is never the start line; a line that forbids an action is no unbuilt feature; a service start ended by the probe's time limit is unchecked.
+   Batch 3 (frozen on 5bc040c6, 15 scored runs: 14 at full hidden marks, 4 falsely held, 1 real loss): `reports/product-reviews/2026-12-15-batch3-fresh-frozen-5bc040c6.md`.
+   Building LF.2253 (a lossy bound the specification invents, behind a switch). Next, once it is deployed: a fresh frozen batch on the deployed harness:
+   dupes-cli, notes-api, signups-api, fullstack-reading-list, hours-cli, then first-contact briefs (held-out need `MEASURE=1`); measure whether false holds reach 0.
+   Still filed: openhours `next_opening` 8-day window, a leftover placeholder package at release, bookmarks-py page-load race in a locked test,
+   .NET stack-trace reader gap, java `read_docs` Maven names, HTTP/page contract lines (159 of 174 remaining blocks), a refusal line that hangs.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).

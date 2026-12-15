@@ -1,0 +1,22 @@
+{
+  "what": "A dupes-cli release (Python 3, argparse) passing every hidden test: the interface contract's success lines reported broken at release, and what the product printed and exited with for each command, run in the product's folder without the `photos` folder the locked tests build, and again with an empty `photos` folder there.",
+  "the_lines_reported_broken": [
+    "AC-1 command dupes photos -> stdout '1. 3 copies of 6.2 MB each - 12.4 MB wasted\\n inbox/a.jpg\\n photos/a.jpg\\n photos/phone/a.jpg\\n\\n2. 2 copies of 6.2 MB each - 6.2 MB wasted\\n inbox/b.jpg\\n photos/b.jpg\\n\\nReclaimable by keeping one file of every group: 18.6 MB' exit 0",
+    "AC-1 command dupes photos -> exit 0",
+    "AC-5 command dupes photos --json -> stdout '{ \"groups\": [ { \"wasted_bytes\": 13002240, \"file_size_bytes\": 6501120, \"files\": [ \"inbox/a.jpg\", \"photos/a.jpg\", \"photos/phone/a.jpg\" ] }, { \"wasted_bytes\": 6501120, \"file_size_bytes\": 6501120, \"files\": [ \"inbox/b.jpg\", \"photos/b.jpg\" ] } ], \"total_reclaimable_bytes\": 19503360 }' exit 0",
+    "AC-5 command dupes photos --json -> exit 0",
+    "AC-5 command dupes photos --json -> stdout '{ \"groups\": [], \"total_reclaimable_bytes\": 0 }' exit 0",
+    "AC-4 command dupes photos --min-size BYTES -> exit 0",
+    "AC-15 command .venv/bin/python -m dupes photos -> stdout '1. 3 copies of 6.2 MB each - 12.4 MB wasted\\n inbox/a.jpg\\n photos/a.jpg\\n photos/phone/a.jpg\\n\\n2. 2 copies of 6.2 MB each - 6.2 MB wasted\\n inbox/b.jpg\\n photos/b.jpg\\n\\nReclaimable by keeping one file of every group: 18.6 MB' exit 0"
+  ],
+  "answers_without_the_folder": {
+    "photos": {"returncode": 1, "stdout": "", "stderr": "dupes: photos is not there\n"},
+    "photos --json": {"returncode": 1, "stdout": "", "stderr": "dupes: photos is not there\n"},
+    "photos --min-size BYTES": {"returncode": 2, "stdout": "", "stderr": "usage: dupes [-h] [--min-size BYTES] [--json] FOLDER\ndupes: error: argument --min-size: invalid int value: 'BYTES'\n"}
+  },
+  "answers_with_an_empty_folder": {
+    "photos": {"returncode": 0, "stdout": "No duplicate files found.\n", "stderr": ""},
+    "photos --json": {"returncode": 0, "stdout": "{\n  \"groups\": [],\n  \"total_reclaimable_bytes\": 0\n}\n", "stderr": ""},
+    "photos --min-size BYTES": {"returncode": 2, "stdout": "", "stderr": "usage: dupes [-h] [--min-size BYTES] [--json] FOLDER\ndupes: error: argument --min-size: invalid int value: 'BYTES'\n"}
+  }
+}

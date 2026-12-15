@@ -2222,6 +2222,138 @@ def _a_path_said_missing(argv: list[str], root: Path | None, project: str, outco
     return ""
 
 
+def _what_it_said(outcome: dict[str, Any]) -> str:
+    """Everything a command printed, standard output then standard error."""
+    return f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}"
+
+
+def _names(said: str, word: str) -> bool:
+    """Whether printed text names a command line's word as a whole word (`photos`, never `photos2` or `my-photos`)."""
+    return bool(re.search(r"(?<![\w.-])" + re.escape(word.rstrip("/")) + r"(?![\w-])", said))
+
+
+def _the_line_s_arguments(written: list[str], names: frozenset[str]) -> list[str]:
+    """The words a contract line gives its program, each option's own `=value` as its value: never the program, its
+    `-m` module, an option, an output option's value (the line makes that path), the product's own name, a number, a
+    URL, a `key=value` word or quoted text with spaces."""
+    module = written[2] if len(written) >= 3 and written[1] == "-m" else ""
+    found: list[str] = []
+    after_an_output_option = False
+    for word in written[1:]:
+        an_output = after_an_output_option
+        after_an_output_option = bool(_AN_OUTPUT_OPTION.match(word))
+        if word.startswith("-"):
+            if "=" in word and not _AN_OUTPUT_OPTION.match(word.split("=", 1)[0]):
+                found.append(word.split("=", 1)[1])
+            continue
+        if an_output or not word or word == module or word in names or "://" in word or "=" in word \
+                or re.search(r"\s", word):
+            continue
+        try:
+            float(word)
+            continue
+        except ValueError:
+            found.append(word)
+    return found
+
+
+def _in_the_tree(word: str, root: Path, project: str) -> bool:
+    """Whether a word is a path the release's tree has, in the project's folder or at the root; True when it cannot be
+    told, so a word that cannot be looked up is never taken for a missing one."""
+    folder = root / project if project else root
+    try:
+        return (folder / word).exists() or (root / word).exists()
+    except (OSError, ValueError):
+        return True
+
+
+#: A word a usage synopsis writes for a value the reader fills in: a metavar in capitals (`BYTES`, `FOLDER`,
+#: `MIN_SIZE`, two letters or more; a single capital is `_A_BARE_LETTER`'s) or an optional part in brackets (`[x]`).
+_A_TEMPLATE_WORD = re.compile(r"^(?:[A-Z][A-Z0-9_-]*[A-Z0-9]|\[[^\[\]\s]+\])$")
+
+
+def _a_template_word_refused(written: list[str], root: Path | None, project: str, outcome: dict[str, Any],
+                            names: frozenset[str] = frozenset()) -> str:
+    """The first word of a success line that is a usage synopsis's placeholder, not a value, which the product's
+    output names in refusing the line; "" when none is.
+
+    Measured on a dupes-cli release passing every hidden test: `command dupes photos --min-size BYTES -> exit 0` gave
+    the metavar `BYTES` as the size, and the product rightly answered `invalid int value: 'BYTES'` with its usage and
+    exit 2. A line written as a template says what the command looks like, not what one value does; `<x>` was already
+    left unchecked unrun (`_with_sample_values`). A word that is a path the tree has (`LICENSE`) is a value. A crash is
+    the caller's to rule out.
+    """
+    if root is None:
+        return ""
+    said = _what_it_said(outcome)
+    for word in _the_line_s_arguments(written, names):
+        if _A_TEMPLATE_WORD.match(word) and not _in_the_tree(word, root, project) and _names(said, word):
+            return word
+    return ""
+
+
+#: At most this many arguments of one line are each given as an empty folder to see whether the answer turns on it.
+_MOST_ARGUMENTS_SUPPLIED = 3
+
+
+def _a_fixture_the_line_lacks(written: list[str], argv: list[str], root: Path | None, project: str,
+                             outcome: dict[str, Any], runner: Any, names: frozenset[str] = frozenset()) -> str:
+    """The first argument of a refused success line that names a path the release's tree lacks, which the product's
+    output names and on which its answer turns; "" when none does.
+
+    Measured on a dupes-cli release passing every hidden test: seven lines such as `command dupes photos -> exit 0`
+    named `photos`, the folder of duplicates the locked tests build in a temporary place, and the product rightly
+    answered `dupes: photos is not there` with exit 1 - words LF.2216's list (`_SAID_MISSING`) did not hold. Any list
+    of words misses the next product's, so the wording is not read: the argument is not in the tree after the run (so
+    the line did not make it), the output names it, and given as an empty folder in the project (removed after) the
+    product answers otherwise - its exit code or its output changes. A word the answer does not turn on (`unknown
+    command photos`, a failure that names a value) leaves the line failed. A crash is the caller's to rule out.
+    """
+    if root is None or not argv:
+        return ""
+    said = _what_it_said(outcome)
+    folder = root / project if project else root
+    tried = 0
+    for word in _the_line_s_arguments(written, names):
+        parts = Path(word).parts
+        if Path(word).is_absolute() or ".." in parts or not parts or _in_the_tree(word, root, project) \
+                or not _names(said, word):
+            continue
+        if tried >= _MOST_ARGUMENTS_SUPPLIED:
+            break
+        tried += 1
+        if _supplied_it_answers_otherwise(folder, parts, argv, project, runner, outcome):
+            return word
+    return ""
+
+
+def _supplied_it_answers_otherwise(folder: Path, parts: tuple[str, ...], argv: list[str], project: str, runner: Any,
+                                   outcome: dict[str, Any]) -> bool:
+    """Whether the command, run again with the path `parts` made as an empty folder in `folder`, exits with another
+    code or prints otherwise. The folder made is removed after, whatever the run wrote in it. False when it cannot be
+    made or the run gives no exit code. Never raises."""
+    # Only the first folder this makes is removed after: one the tree already has (`data` of `data/photos`) stays.
+    top = next((folder.joinpath(*parts[:depth]) for depth in range(1, len(parts) + 1)
+                if not folder.joinpath(*parts[:depth]).exists()), None)
+    if top is None:
+        return False
+    try:
+        folder.joinpath(*parts).mkdir(parents=True)
+    except OSError:
+        return False
+    try:
+        again = runner(argv, "test", project) or {}
+        if "returncode" not in again:
+            return False
+        return str(again.get("returncode")) != str(outcome.get("returncode")) \
+            or _what_it_said(again).strip() != _what_it_said(outcome).strip()
+    except Exception:  # noqa: BLE001 - a second run that cannot be made decides nothing: the line stays failed
+        logger.debug("Could not run a contract line again with its argument given", exc_info=True)
+        return False
+    finally:
+        shutil.rmtree(top, ignore_errors=True)
+
+
 def _a_file_only_the_tests_make(argv: list[str], root: Path | None, project: str) -> str:
     """The first argument of a command line that names a file the product does not carry; "" when none does.
 
@@ -2474,6 +2606,7 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         # A test runner's report is its exit code: what it prints, and on which stream, is the runner's, not the
         # product's, so its line is held to its exit code alone.
         a_test_run = _runs_a_test_runner(argv, names)
+        written = argv
         # The program named by the product's own name runs the way the pack runs it - still only as the testing
         # role may run it, since the sandbox decides on the argv given.
         if run_as and argv and argv[0] in names:
@@ -2493,6 +2626,9 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
         crashed = refuses and code != 0 and _a_crash(
             f"{outcome.get('stdout') or outcome.get('output') or ''}\n{outcome.get('stderr') or ''}")
         kept = code != 0 if held_to_any_failure(check, codes) else code == check.exit_code
+        # A success line refused without a crash or the time limit: a refusal that may be about the line's own input
+        # rather than the product (LF.2216, LF.2254). A crash on a success line stays a failure.
+        calm = decided and not refuses and not held_to_its_time_limit(outcome) and not _a_crash(_what_it_said(outcome))
         if crashed:
             if decided:
                 failed.append(f"{charged}{check.line} - it exited {code} with a crash's traceback, which is no refusal")
@@ -2507,10 +2643,18 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file only the locked tests make; run without it, "
                                  f"it exited {code})")
-            elif decided and not refuses and (absent := _a_path_said_missing(argv, root, project, outcome)):
+            elif calm and (absent := _a_path_said_missing(argv, root, project, outcome)):
                 unchecked.append(f"{check.line} (it names `{absent}`, a file or folder the product does not carry "
                                  f"and only the locked tests make; run without it, the product said it is missing and "
                                  f"exited {code})")
+            elif calm and (template := _a_template_word_refused(written, root, project, outcome, names)):
+                unchecked.append(f"{check.line} (its `{template}` is a usage synopsis's placeholder, not a value; run "
+                                 f"as written, the product refused it by name and exited {code})")
+            elif calm and (absent := _a_fixture_the_line_lacks(written, argv, root, project, outcome, runner, names)):
+                unchecked.append(f"{check.line} (it names `{absent}`, which the release's tree does not have and the "
+                                 f"line does not make; run without it, the product exited {code} naming it, and given "
+                                 f"an empty `{absent}` it answered otherwise, so the line needs what the locked tests "
+                                 f"build)")
             elif decided and refuses and code == 0 and unvouched.get(check.line):
                 # A refusal holds only if the input is what the line says it is; a file the product's builders wrote,
                 # which the harness neither wrote nor locked, cannot show that, so the success proves nothing (LF.2148).

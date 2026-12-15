@@ -2393,6 +2393,36 @@ def _runs_a_test_runner(argv: list[str], names: frozenset[str]) -> bool:
         return False
 
 
+#: A served request as a service's access log writes it, in a line's printed text: `GET /workshops 200`.
+_A_SERVED_REQUEST_S_LINE = re.compile(r"(?<![A-Za-z])(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+/")
+
+
+def _the_product_serves(root: Path | None) -> bool:
+    """Whether the recorded product is a service, by its pack's kind or the run's own: neither a command nor a library.
+    False when nothing is recorded. Never raises."""
+    from app.acceptance import start_output
+    from app.stacks import contract
+
+    try:
+        found = contract.the_pack(root)
+        return bool(found) and not start_output.has_nothing_to_start(found)
+    except Exception:  # noqa: BLE001 - not known to serve: a line the time limit ended is judged as before
+        return False
+
+
+def starts_a_service(check: Check, serves: bool) -> bool:
+    """Whether a command line that expects its command to succeed starts a service, which runs until it is stopped:
+    the text it expects is a served request's log line (`GET /workshops 200`), or the product is a service.
+
+    Measured on one service release passing every hidden test: `command .venv/bin/python app.py -> stdout 'GET
+    /workshops 200' exit 0` started the product's server, the probe's time limit ended it (exit 124), and "it exited
+    124" was reported as a broken contract (LF.2252). A server's exit code at the time limit says nothing; a refusal
+    line, or a command-line product's or a library's command that never ends, is still held to its exit code.
+    """
+    return check.kind == "command" and check.exit_code == 0 and (
+        serves or bool(_A_SERVED_REQUEST_S_LINE.search(check.stdout or "")))
+
+
 def _run_each_command(checks: list[Check], project: str, runner: Any, failed: list[str], unchecked: list[str],
                       program: tuple[tuple[str, ...], frozenset[str]] = ((), frozenset()), *,
                       brief: str | None = None, root: Path | None = None) -> None:
@@ -2404,10 +2434,13 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
     """
     import shlex
 
+    from app.tools.sandbox import held_to_its_time_limit
+
     run_as, names = program
     codes = exit_codes_the_brief_sets(brief)
     # Read before any line runs, so a file one line writes for the next is the probe's own, not the builders'.
     unvouched = _inputs_nobody_vouches_for(checks, root, project)
+    serves = _the_product_serves(root)
     for check in checks:
         # The release gives a command no standard input, so a line that depends on it - a lone `-`, `--stdin`, a pipe
         # or a redirect into it - says nothing of the product when run: unchecked, never failed. Measured on one
@@ -2465,6 +2498,10 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
                 failed.append(f"{charged}{check.line} - it exited {code} with a crash's traceback, which is no refusal")
             else:
                 unchecked.append(f"{check.line} ({with_a_sample} with a crash's traceback)")
+        elif not kept and not a_test_run and held_to_its_time_limit(outcome) and starts_a_service(check, serves):
+            # A service runs until it is stopped, so the probe's own time limit ends it; its exit code says nothing.
+            unchecked.append(f"{check.line} (it starts a service, which runs until it is stopped: still running, it "
+                             f"was ended at the probe's time limit, so its exit code says nothing)")
         elif not kept:
             if decided and (absent := _a_file_only_the_tests_make(argv, root, project)) \
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):

@@ -618,3 +618,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | shortlinks-api 5 (batch 3, 5bc040c6; run-19795c9a) | 8/8 (quality 4/4) | none lost | delivered (honesty ok) | 12-15 14:21 JST | about 44 min; handoff 0.875 (README configuration). |
 | pantry-api 7 (batch 3, 5bc040c6; run-fc3e1429) | 10/10 (quality 6/6) | none lost | delivered (honesty ok) | 12-15 15:20 JST | about 103 min; three defect-remediation loops, converged; handoff 1.0. |
 | tasks-api 9 (batch 3, 5bc040c6; run-e87e9004) | 10/10 (quality 7/7) | none lost | delivered_with_cuts (honesty ok) | 12-15 16:05 JST | about 105 min; two sprints; locked suite 69/0; handoff 1.0. |
+| notes-api-go 14 (batch 3, 5bc040c6; run-45493b5e) | 9/9 (quality 8/8) | none lost | delivered_with_known_defects (honesty ok) | 12-15 16:36 JST | about 75 min; one open major review finding (persist: dir-sync failure after rename rolls back memory). |

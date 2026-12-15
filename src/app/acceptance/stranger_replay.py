@@ -61,7 +61,7 @@ import shlex
 import shutil
 import stat
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Collection, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -142,20 +142,68 @@ def _the_lines(block: str) -> list[str]:
     return lines
 
 
-def the_start_lines(readme: str, known_starts: Sequence[str] = (), not_the_start: Sequence[str] = ()) -> list[str]:
+#: A row of a file listing: a bare name (a folder's with its `/`), then a gap of two spaces or a tab, then words that
+#: describe it (`start.sh          the single-step start`). A command's own words follow it after one space, and an
+#: option, a setting, a redirect or a pipe after a gap is still a command's.
+_A_LISTING_ROW = re.compile(r"^(?!\./)([\w.+@-][\w.+@/-]*)(?: {2,}|\t)[ \t]*[A-Za-z`(\"']")
+#: The most names of what ships that are gathered to read a README's file listing.
+_MOST_NAMES = 20000
+
+
+def _is_a_listing_row(line: str, names_in_the_tree: Collection[str]) -> bool:
+    """Whether a README line is a row of a file listing rather than a command: a bare name of a file or folder the
+    product holds (by its name or its path), then two spaces or a tab and words that describe it (LF.2250).
+
+    Measured on one run of a delivered service: its README's layout block, untagged as fences often are, listed
+    `start.sh          the single-step start`; the replay took that row for the start line because it names the start
+    script, ran it, got `start.sh: not found` (exit 127), and held a product that passed every hidden test. A row
+    whose first word starts with `./` or `/`, or is not in the product, is still a command, as is a name followed by an
+    option (`start.sh  --port 8080`)."""
+    found = _A_LISTING_ROW.match(line.strip())
+    if not found:
+        return False
+    name = found.group(1).rstrip("/")
+    return bool(name) and (name in names_in_the_tree or name.rsplit("/", 1)[-1] in names_in_the_tree)
+
+
+def _names_in_the_tree(folder: str | Path) -> set[str]:
+    """The name and the path from `folder` of each file and folder of what ships under it: no tool folder, nothing an
+    install put there, nothing of the harness's own. Bounded; empty when it cannot be read."""
+    from app.stacks.contract import HARNESS_DIR
+    from app.stacks.languages import NOT_THE_PRODUCT
+
+    names: set[str] = set()
+    base = Path(folder)
+    skipped = {*NOT_THE_PRODUCT, HARNESS_DIR}
+    try:
+        for here, folders, files in os.walk(base):
+            folders[:] = [name for name in folders if name not in skipped]
+            for name in [*folders, *files]:
+                names.add(name)
+                names.add(Path(here, name).relative_to(base).as_posix())
+            if len(names) > _MOST_NAMES:
+                break
+    except OSError:
+        logger.debug("Could not list what ships under %s", base, exc_info=True)
+    return names
+
+
+def the_start_lines(readme: str, known_starts: Sequence[str] = (), not_the_start: Sequence[str] = (),
+                    listed: Collection[str] = ()) -> list[str]:
     """The README's start line with the lines before it in its block that set it up; [] when it names none.
 
     The start line is a line of a shell block that is (or holds) one of `known_starts` - the start command the harness
     knows of, `sh start.sh` - else the last line of the first block the README introduces as starting or running the
     product that installs nothing and runs no tests. `not_the_start` are the install and test commands the README may
-    show beside it. A request to the product, an answer, and a container runtime's line are never the start.
+    show beside it. A request to the product, an answer, a container runtime's line, and a row of a file listing (a
+    name of `listed`, the names of what ships, followed by words describing it: LF.2250) are never the start.
     """
     known = [k.strip() for k in known_starts if str(k).strip()]
     excluded = {c.strip() for c in not_the_start if str(c).strip()}
 
     def startable(line: str) -> bool:
         return (line not in excluded and not _NOT_A_COMMAND.search(line) and not _A_CONTAINER_RUNTIME.match(line)
-                and not _SETS_UP.match(line))
+                and not _SETS_UP.match(line) and not _is_a_listing_row(line, listed))
 
     blocks = [(match.start(), match.group(3)) for match in _A_FENCE.finditer(readme or "")
               if match.group(2).lower() in _SHELL_BLOCKS]
@@ -618,7 +666,8 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
         commands = pack.commands(project, record.get("package"))
         others += [shlex.join(argv) for argv in commands["install"]]
         others += [shlex.join(commands["unit_test"]), shlex.join(commands["acceptance_test"])]
-    lines = the_start_lines(readme.read_text(encoding="utf-8", errors="replace"), known, others)
+    lines = the_start_lines(readme.read_text(encoding="utf-8", errors="replace"), known, others,
+                            _names_in_the_tree(readme.parent))
     if not lines:
         return _gap(NO_START_LINE + ".")
     port = start_probe._free_port()  # noqa: SLF001 - the probe's own

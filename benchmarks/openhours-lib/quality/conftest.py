@@ -8,11 +8,14 @@ close), and leaves the names and the shape of the interface open. So the interfa
   has none): "is open" (`is_open`, `isOpen`, `open_at`, ...), "next opening" (`next_opening`, `next_open`,
   `opens_next`, `opens_at`, ...) and "next closing" (`next_closing`, `closes_at`, ...);
 - the shape: functions taking the week's text and the moment (in either order), or an object made from the text (by
-  its class, a class method such as `parse`/`from_text`, or a function such as `parse`) whose methods take the moment;
+  its class, a class method such as `parse`/`from_text`, or a function such as `parse`) whose methods take the moment,
+  or functions taking such an object (the package's own parsed week, e.g. `is_open(parse_schedule(text), ...)`) and the
+  moment;
   the moment as one `datetime`, or as a `date` and a `time` (the brief's "a date and time"; either order);
 - the holidays: under the usual keyword (`holidays`, `closed_on`, `closures`, ...) or as the next positional argument
   of the call or of the object, or through a method such as `add_holiday`, as dates or as ISO texts: the first way
-  under which a holiday closes a day the shop is open is the way they are given;
+  under which a holiday closes a day the shop is open, and leaves the next open day open (so a flag closing every day,
+  such as `renovated`, is never read as the holidays), is the way they are given;
 - an answer: whether open as a bool; a moment as a `datetime` or an ISO text, and no moment as None.
 A part that cannot be found fails the test with "rig could not find ...", naming what was tried.
 """
@@ -38,6 +41,7 @@ PACKAGE = os.environ.get("BENCH_MODULE") or "openhours"
 PROBE = "Mon-Fri 09:00-17:30"
 WEDNESDAY_NOON = datetime(2027, 3, 10, 12, 0)  # Wednesday
 WEDNESDAY_NIGHT = datetime(2027, 3, 10, 20, 0)
+THURSDAY_NOON = datetime(2027, 3, 11, 12, 0)
 HOLIDAY_KEYWORDS = ("holidays", "holiday_dates", "closed_on", "closed_dates", "closures", "closed_days", "exceptions",
                     "days_off", "closed", "holiday", "dates_closed", "special_closures", "extra_closed")
 #: How the moment is given: one `datetime`, or a `date` and a `time` in either order (tried in this order).
@@ -152,7 +156,8 @@ class Api:
     """How the product is asked: its three questions as functions on the text, or as methods of an object."""
 
     style: str  # "functions" or "object"
-    make: object = None  # the object's maker (a class, a class method or a function), for "object"
+    make: object = None  # the object's maker (a class, a class method or a function): for "object", and for
+    # "functions" that take the parsed week rather than its text (None: they take the text)
     is_open: str = ""
     next_opening: str = ""
     next_closing: str = ""
@@ -161,7 +166,7 @@ class Api:
     tried: list[str] = field(default_factory=list)
 
     def build(self, text: str):
-        return self.make(text) if self.style == "object" else text
+        return text if self.make is None else self.make(text)
 
     def ask(self, built, question: str, when: datetime, *extra, **keywords):
         name = getattr(self, question)
@@ -229,6 +234,23 @@ def api() -> Api:
                     opening = next((n for n in methods if next_opening_name(n)), "")
                     closing = next((n for n in methods if next_closing_name(n)), "")
                     return Api("object", make, name, opening, closing, True, shape, tried)
+    # Functions on the package's own parsed week: a parser first, then a class method, then a class.
+    for label, make in sorted(_object_makers(), key=lambda found: 0 if inspect.isfunction(found[1]) else
+                              1 if inspect.ismethod(found[1]) else 2):
+        try:
+            made = make(PROBE)
+        except Exception:  # noqa: BLE001 - not a maker of the week's hours
+            continue
+        for name in [n for n in functions if is_open_name(n)]:
+            for shape in MOMENT_SHAPES:
+                moment = _moment(WEDNESDAY_NOON, shape)
+                for made_first in (True, False):
+                    args = (made, *moment) if made_first else (*moment, made)
+                    tried.append(f"{name}({label}(...), {shape})" if made_first else f"{name}({shape}, {label}(...))")
+                    if _answers(lambda: functions[name](*args)):
+                        opening = next((n for n in functions if next_opening_name(n)), "")
+                        closing = next((n for n in functions if next_closing_name(n)), "")
+                        return Api("functions", make, name, opening, closing, made_first, shape, tried)
     rig_could_not_find(f"how to ask whether a shop is open: tried {tried} in {PACKAGE} "
                        f"(public names: {sorted(members())})")
 
@@ -282,22 +304,25 @@ def holiday_way() -> HolidayWay:
     for as_text in (False, True):
         for keyword in (*HOLIDAY_KEYWORDS, None):
             ways.append(HolidayWay("call", keyword, as_text))
-            if spec.style == "object":
+            if spec.make is not None:
                 ways.append(HolidayWay("make", keyword, as_text))
-        if spec.style == "object":
+        if spec.make is not None:
             made = spec.build(PROBE)
             ways += [HolidayWay("method", None, as_text, n) for n in dir(made)
                      if not n.startswith("_") and holiday_method_name(n) and callable(getattr(made, n))]
     tried = []
+    holiday = [WEDNESDAY_NOON.date()]
     for way in ways:
         tried.append(f"{way.where} {way.keyword or way.method or 'positional'}{' as text' if way.as_text else ''}")
         try:
-            made = _make(PROBE, [WEDNESDAY_NOON.date()], way)
-            if _bool(_ask(made, "is_open", WEDNESDAY_NOON, [WEDNESDAY_NOON.date()], way)) is False:
+            made = _make(PROBE, holiday, way)
+            if (_bool(_ask(made, "is_open", WEDNESDAY_NOON, holiday, way)) is False
+                    and _bool(_ask(made, "is_open", THURSDAY_NOON, holiday, way)) is True):
                 return way
         except (TypeError, ValueError, AttributeError, AssertionError, KeyError):
             continue
-    rig_could_not_find(f"how to give the holidays: under none of {tried} did a holiday close a day the shop is open")
+    rig_could_not_find(f"how to give the holidays: under none of {tried} did a holiday close a day the shop is open "
+                       f"and leave the next day open")
 
 
 class Shop:

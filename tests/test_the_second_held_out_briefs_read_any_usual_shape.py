@@ -5,8 +5,9 @@ not state: a service's routes and field names, how a program is started, a libra
 Rigs that assumed one spelling scored right products wrong before (one route for listing a subset, one field name for
 a date, one way to start the program). So each rig is run here the way the scorer runs it - a copy of the benchmark's
 hidden or quality folder, run by pytest or Playwright with the product's folder in `PRODUCT_DIR` - against two right
-products written below (three for the library: one takes the moment as a date and a time, the way a correct delivered
-product was scored 0 when the rig tried only one `datetime`; five for the service: three with no OpenAPI document, each
+products written below (four for the library: one takes the moment as a date and a time, the way a correct delivered
+product was scored 0 when the rig tried only one `datetime`, and one whose functions take the week the package's own
+parser made, the way a correct delivered product was scored 0 when the rig gave them only the text; five for the service: three with no OpenAPI document, each
 spelling one part a way the rig had not guessed; four for the page: two correct delivered pages lost a test when the
 rig read a screen reader's "Removed X" as the entry still shown), which take every open choice differently and
 must score full marks; a product with one plausible bug, which must lose exactly the tests aimed at it; and an empty
@@ -763,6 +764,83 @@ def next_closing_at(week, day: date, time: time, holidays=None, renovated=False)
 }
 
 
+# openhours-lib, right and asked a fourth way: the package's own parser makes the week (`parse_week(text) -> Week`) and
+# module functions take that object first, then a date and a time: `is_open(week, day, at, *, holidays=(),
+# renovated=False)`, `next_opening`, `next_closing`, answering a `datetime` or None.
+OPENHOURS_PARSED = {
+    'openhours/__init__.py': r'''from .week import Week, is_open, next_closing, next_opening, parse_week
+
+__all__ = ["Week", "parse_week", "is_open", "next_opening", "next_closing"]
+''',
+    'openhours/week.py': r'''import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import Iterable
+
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+SPAN = re.compile(r"^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$")
+
+
+@dataclass(frozen=True)
+class Week:
+    """Weekday -> its (start, end) minutes, in order."""
+
+    days: dict
+
+
+def parse_week(text: str) -> Week:
+    days = {}
+    for group in filter(None, (g.strip() for g in text.split(";"))):
+        head, _, rest = group.partition(" ")
+        ends = [d.strip().lower() for d in head.split("-")]
+        if len(ends) > 2 or any(d not in DAYS for d in ends):
+            raise ValueError(f"no such day: {head}")
+        spans = []
+        if rest.strip().lower() != "closed":
+            for piece in rest.split(","):
+                m = SPAN.match(piece.strip())
+                if not m:
+                    raise ValueError(f"cannot read the hours {piece!r}")
+                h1, m1, h2, m2 = map(int, m.groups())
+                if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59 or (h2, m2) <= (h1, m1):
+                    raise ValueError(f"hours that make no sense: {piece!r}")
+                spans.append((h1 * 60 + m1, h2 * 60 + m2))
+        for weekday in range(DAYS.index(ends[0]), DAYS.index(ends[-1]) + 1):
+            days[weekday] = sorted(spans)
+    return Week(days)
+
+
+def _stretches(week: Week, day: date, holidays: set, renovated: bool):
+    if renovated or day in holidays:
+        return []
+    start = datetime.combine(day, time(0, 0))
+    return [(start + timedelta(minutes=a), start + timedelta(minutes=b)) for a, b in week.days.get(day.weekday(), [])]
+
+
+def is_open(week: Week, day: date, at: time, *, holidays: Iterable[date] = (), renovated: bool = False) -> bool:
+    moment = datetime.combine(day, at)
+    return any(a <= moment < b for a, b in _stretches(week, day, set(holidays), renovated))
+
+
+def next_opening(week: Week, day: date, at: time, *, holidays: Iterable[date] = (), renovated: bool = False):
+    off, moment = set(holidays), datetime.combine(day, at)
+    for ahead in range(8 + len(off)):
+        for a, _ in _stretches(week, day + timedelta(days=ahead), off, renovated):
+            if a >= moment:
+                return a
+    return None
+
+
+def next_closing(week: Week, day: date, at: time, *, holidays: Iterable[date] = (), renovated: bool = False):
+    moment = datetime.combine(day, at)
+    for a, b in _stretches(week, day, set(holidays), renovated):
+        if a <= moment < b:
+            return b
+    return None
+''',
+}
+
+
 # countdown-page, right: labelled fields, a date field, an "Every year" checkbox, an Add button, a list of items with a
 # cross to remove each.
 COUNTDOWN_LABELLED = {
@@ -1004,7 +1082,7 @@ COUNTDOWN_TYPED_DATE = {'index.html': _COUNTDOWN_SPOKEN.replace("say(`Added ${na
 PYTHON_FAMILIES = {
     "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES),
     "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT, DUPES_DECIMAL_UNITS),
-    "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME),
+    "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME, OPENHOURS_PARSED),
 }
 PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS, COUNTDOWN_ANNOUNCED, COUNTDOWN_TYPED_DATE)
 
@@ -1216,6 +1294,7 @@ def _rig(name: str, product: Path, monkeypatch):
     monkeypatch.setenv("PRODUCT_DIR", str(product))
     spec = importlib.util.spec_from_file_location(f"second_{name.replace('-', '_')}", BENCHMARKS / name / "hidden" / "conftest.py")
     module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)  # a rig's dataclasses look their module up there
     spec.loader.exec_module(module)
     return module
 
@@ -1330,3 +1409,25 @@ def test_a_dupes_product_with_no_program_is_told_the_rig_could_not_find_it(tmp_p
 
     with pytest.raises(pytest.fail.Exception, match="rig could not find the program"):
         rig.command()
+
+
+def test_a_flag_closing_every_day_is_never_read_as_the_holidays(tmp_path, monkeypatch):
+    """A renovation flag under a name the rig also tries for the holidays (`closed`), given a list, closes every day:
+    it was read as the holidays when its name came first, so one holiday closed the whole week."""
+    week = (OPENHOURS_PARSED["openhours/week.py"]
+            .replace("holidays: Iterable[date] = ()", "holiday: Iterable[date] = ()").replace("set(holidays)", "set(holiday)")
+            .replace("renovated: bool = False", "closed: bool = False").replace(", renovated)", ", closed)"))
+    product = _write(tmp_path / "product", {**OPENHOURS_PARSED, "openhours/week.py": week})
+    rig = _rig("openhours-lib", product, monkeypatch)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    others = {n: m for n, m in sys.modules.items() if n.split(".")[0] == "openhours"}
+    for name in others:
+        del sys.modules[name]
+    try:
+        way = rig.holiday_way()
+    finally:
+        for name in [n for n in sys.modules if n.split(".")[0] == "openhours"]:
+            del sys.modules[name]
+        sys.modules.update(others)
+
+    assert (way.where, way.keyword) == ("call", "holiday")

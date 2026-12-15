@@ -115,6 +115,8 @@ _NOTES = re.compile(
         # the stranger replay, after it, measures whether the product starts.
         re.escape("At release `start.sh` was given the defaults the packs' start files have:"),
         re.escape("At release `start.sh` was not given a default, as it is not a shell script:"),
+        # A service given the start file it lacked (LF.2255): the stranger replay, after it, starts the product with it.
+        re.escape("At release the service was given the `start.sh` every service the harness builds starts with:"),
         r"The product serves through a development server:",
         r"AC-\d+ was deferred during the run; its own locked tests pass at release:",
         r"CR-\d+ was deferred during the run; its own locked tests pass at release:",

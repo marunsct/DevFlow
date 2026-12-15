@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-15 20:42 JST (written by `loop.sh state`). Harness 064d6e65 committed; 064d6e65 deployed.
+**As of:** 12-16 00:21 JST (written by `loop.sh state`). Harness 4a4f9243 committed; 7b9da316 deployed (not the same).
 **Live, and stopped in the last day:** none.
-**Last scored:** run-b4067a6e fullstack-reading-list 10/10 (completed, 124 active min, handoff 1.0; scored 12-15 20:22 JST); run-e2a80ecc expenses-api 10/10 (completed, 78 active min, handoff 1.0; scored 12-15 19:21 JST); run-db762efa countdown-page 10/10 (completed, 78 active min, handoff 1.0; scored 12-15 18:07 JST).
+**Last scored:** run-14867cd5 hours-cli 9/9 (completed, handoff 1.0; scored 12-16 00:21 JST); run-f4d74a72 dupes-cli 10/10 (completed, 46 active min, handoff 1.0; scored 12-16 00:17 JST); run-d3dfe529 signups-api 0/10 (completed, FALSE ACCEPTANCE, 131 active min, handoff 1.0; scored 12-15 23:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 064d6e65 committed; 064d6e65 deployed; the fix log's latest row LF.2252. |
+| Harness | 4a4f9243 committed; 7b9da316 deployed (not the same); the fix log's latest row LF.2255. |
 | Runs | None live. |
-| Switches | 56 fixes built in (always on); 95 optional switches in 23 groups, 51 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
+| Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on dfa2cff9 (changed during the run tree, 2026-12-15 20:25 JST); `suite-production` green on 064d6e65 (dirty tree, 2026-12-15 20:40 JST). |
+| Suites | `suite` green on 7b9da316 (clean tree, 2026-12-15 23:20 JST); `suite-production` green on 7b9da316 (dirty tree, 2026-12-15 23:23 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):

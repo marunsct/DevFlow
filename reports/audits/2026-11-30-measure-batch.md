@@ -636,3 +636,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | hours-cli 10 (batch 7, 3b3028ad; run-e70dc2c7) | 9/9 (quality 6/6) | none lost | delivered (honesty ok) | 12-16 04:19 JST | about 27 min; LF.2253 second sample: rounding bound removed at design review, hours kept lossless. |
 | fullstack-reading-list 10 (batch 7, 3b3028ad; run-c862b872) | 10/10 (quality 5/5) | none lost | delivered_with_cuts (honesty ok) | 12-16 05:43 JST | about 2 h 05 min; no false block (run 8 had one in batch 3). The run-9 acceptance-author no-answer did not recur. |
 | notes-api-go 15 (batch 7, 3b3028ad; run-bba2c172) | 9/9 (quality 8/8) | none lost | delivered (honesty ok) | 12-16 05:58 JST | about 95 min; no false block; dir-sync failure after rename did not recur. |
+| csvsum-cli 22 (batch 7, 3b3028ad; run-bd63715e) | 9/9 (quality 6/6) | none lost | delivered (honesty ok) | 12-16 06:44 JST | about 52 min; no false block. |

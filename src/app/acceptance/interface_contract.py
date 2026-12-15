@@ -2641,6 +2641,12 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             # A service runs until it is stopped, so the probe's own time limit ends it; its exit code says nothing.
             unchecked.append(f"{check.line} (it starts a service, which runs until it is stopped: still running, it "
                              f"was ended at the probe's time limit, so its exit code says nothing)")
+        elif not kept and a_test_run and refuses and code == 0:
+            # A test runner exits non-zero only when a test it ran fails. A line asking it to fail ("exit 1 when any test
+            # fails") describes what the runner does of any product, not a behaviour the product has: run on a product
+            # whose tests pass, the right answer is 0, and a failure there is a pass called a break (LF.2256).
+            unchecked.append(f"{check.line} (it runs a test runner, which exits non-zero only when a test fails; the "
+                             f"product's tests passed and it exited 0)")
         elif not kept:
             if decided and (absent := _a_file_only_the_tests_make(argv, root, project)) \
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):

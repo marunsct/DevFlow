@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-16 02:22 JST (written by `loop.sh state`). Harness 39662970 committed; 76558c23 deployed (not the same).
-**Live, and stopped in the last day:** run-5b13190f failed at acceptance_author_0
-**Last scored:** run-64142c04 signups-api 10/10 (completed, handoff 1.0; scored 12-16 02:22 JST); run-09c71c1a notes-api 9/9 (completed, 44 active min, handoff 1.0; scored 12-16 01:37 JST); run-14867cd5 hours-cli 9/9 (completed, 52 active min, handoff 1.0; scored 12-16 00:21 JST).
+**As of:** 12-16 03:37 JST (written by `loop.sh state`). Harness 5217d4f8 committed; 3b3028ad deployed (not the same).
+**Live, and stopped in the last day:** run-1c2b007b running at ci_gate; run-5b13190f failed at acceptance_author_0
+**Last scored:** run-84db30bd openhours-lib 10/10 (completed, handoff 1.0; scored 12-16 03:37 JST); run-64142c04 signups-api 10/10 (completed, 79 active min, handoff 1.0; scored 12-16 02:22 JST); run-09c71c1a notes-api 9/9 (completed, 44 active min, handoff 1.0; scored 12-16 01:37 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 39662970 committed; 76558c23 deployed (not the same); the fix log's latest row LF.2255. |
-| Runs | 1 live: run-5b13190f failed at acceptance_author_0. |
+| Harness | 5217d4f8 committed; 3b3028ad deployed (not the same); the fix log's latest row LF.2256. |
+| Runs | 2 live: run-1c2b007b running at ci_gate; run-5b13190f failed at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 1828b6eb (dirty tree, 2026-12-16 00:25 JST); `suite-production` green on 1828b6eb (dirty tree, 2026-12-16 00:28 JST). |
+| Suites | `suite` green on 39662970 (dirty tree, 2026-12-16 02:25 JST); `suite-production` green on 39662970 (dirty tree, 2026-12-16 02:28 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):

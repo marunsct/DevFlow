@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-15 08:13 JST (written by `loop.sh state`). Harness 323f028c committed; 11724955 deployed (not the same).
-**Live, and stopped in the last day:** run-343235b3 running at specialist_backend_0; run-4ca38222 running at principal_architect
-**Last scored:** run-ba6d5298 notes-api-php 9/9 (completed, 121 active min, handoff 1.0; scored 12-15 08:06 JST); run-d30238cc notes-api-csharp 9/9 (completed, 62 active min, handoff 0.875; scored 12-15 07:22 JST); run-c87db20d notes-api-rust 9/9 (completed, 116 active min, handoff 1.0; scored 12-15 06:07 JST).
+**As of:** 12-15 09:48 JST (written by `loop.sh state`). Harness 5bc040c6 committed; 5bc040c6 deployed.
+**Live, and stopped in the last day:** none.
+**Last scored:** run-343235b3 notes-api-falcon 9/9 (completed, 69 active min, handoff 1.0; scored 12-15 08:51 JST); run-4ca38222 notes-api-hono 9/9 (completed, 31 active min, handoff 1.0; scored 12-15 08:41 JST); run-ba6d5298 notes-api-php 9/9 (completed, 121 active min, handoff 1.0; scored 12-15 08:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 323f028c committed; 11724955 deployed (not the same); the fix log's latest row LF.2212. |
-| Runs | 2 live: run-343235b3 running at specialist_backend_0; run-4ca38222 running at principal_architect. |
-| Switches | 56 fixes built in (always on); 94 optional switches in 23 groups, 50 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
+| Harness | 5bc040c6 committed; 5bc040c6 deployed; the fix log's latest row LF.2241. |
+| Runs | None live. |
+| Switches | 56 fixes built in (always on); 95 optional switches in 23 groups, 51 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 11724955 (clean tree, 2026-12-14 17:10 JST); `suite-production` green on 11724955 (clean tree, 2026-12-14 17:24 JST). |
+| Suites | `suite` green on 5bc040c6 (dirty tree, 2026-12-15 09:26 JST); `suite-production` green on 5bc040c6 (dirty tree, 2026-12-15 09:42 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -73,22 +73,8 @@ Earlier runs (11-22 and before): `reports/product-reviews/`, `reports/status-boa
 - Each run's product review: `reports/product-reviews/`.
 
 ## Next actions
-0a. **HK plan, all phases (owner 23:45 JST 11-24): built and deployed by 02:44 JST 11-25** - LF.1291-LF.1309 (HK.1-HK.12, KS.1-KS.7, the
-   stale-knowledge trap family and replay fixtures); doubtful items behind switches, off (HK.7, HK.9, HK.10, `STUCK_LOOKUP_CONDENSED`,
-   `WEB_TOOLS_BY_MEASURED_TIER`). Also LF.1310 (a tester's refused product change kept as its blocker). LF.1311
-   (the brief's release line wins over a pack's pin) and LF.1313 (an editable install is not a package) deployed 03:20 JST; packs:
-   java-spring-api and @4 scaffold, node-nest-api scaffolds, node-nest-api@12 does not (ESM; a 12 brief falls back to 11 and says so).
-   LF.1312 (a unit test's stand-in hides a rule) deployed 04:29 JST; LF.1314 (a leading `NAME=value` answered plainly) and LF.1315 (sprints
-   sized by work: at most 6 criteria, an empty or oversized sprint sent back once, then split) deployed 05:32; LF.1316 (unit tests that share
-   one store shown the leaked records; actual values kept in the defect listing) deployed 07:56; LF.1317 (a group compared in a normal form
-   is reported in it) deployed 09:05. Owner: a GitHub token.
-0b. **Owner 11-25:** thorough delivery resolves every blocking/major/critical/high design finding before development (LF.1318, a person
-   decides past 6 revisions, even on benchmark runs); review findings organised into waves A-E (`docs/improvement-plan.md` 3.0), A and B
-   built 11-25. **Medium 3 (run-bc3cbd00) failed 10:27 JST** in sprint 3's suite authoring (no answer, no fallback; LF.1365 builds one),
-   9 of 13 criteria, quality 31: `reports/product-reviews/2026-11-25-medium-3.md`. **Medium 4 live: run-32362f3b** (thorough, :1234,
-   started 11:25 JST): design approved at review 6 (13:0x JST), all 17 gating findings resolved in the review rounds (DR-7 to DR-23),
-   criteria 13 -> 16 (interface, migrations, Docker; DR-26), 3 sprints with every adopted item placed (2 declined). Watch: sprint 1
-   carries 29 adopted items; PA.2/PA.12's reads in the later suite writers.
+0c. **Fix bundle deployed 12-15 09:46 JST (5bc040c6; LF.2213-2216 contract gate unchecked-not-blocking, LF.2220 review-blamed locked test to the QA lead, LF.2230 suite judged against the brief behind `SUITE_JUDGED_AGAINST_THE_BRIEF`, LF.2240-2241 shared-value check and lifted deferrals; five held-out rigs widened).** Batch 1 comparison runs stopped after falcon 3 and hono 3 (owner 12-15). Next: a fresh frozen batch on 5bc040c6 with first-contact held-out briefs plus families (held-out need `MEASURE=1`), model `Qwen4 35B A3B GSQ-RCO`, `FRONTIER=false`; measure whether false release blocks (7 in the comparison runs) fall to 0 and whether the brief-edge classes (textkit separator, openhours spacing) are caught at the lock. Still filed: bookmarks-py page-load race in a locked test, dupes-cli fixture-less contract line, .NET stack-trace reader gap, java `read_docs` Maven names, HTTP/page contract lines (159 of 174 remaining blocks) for the same unchecked-not-blocking rule.
+0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).
 2. Internet lookups: WL.3-WL.7 built (`WEB_LOOKUP_WHEN_STUCK`, `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` off, measured per run)

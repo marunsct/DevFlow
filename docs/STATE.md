@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-16 00:21 JST (written by `loop.sh state`). Harness 4a4f9243 committed; 7b9da316 deployed (not the same).
-**Live, and stopped in the last day:** none.
-**Last scored:** run-14867cd5 hours-cli 9/9 (completed, handoff 1.0; scored 12-16 00:21 JST); run-f4d74a72 dupes-cli 10/10 (completed, 46 active min, handoff 1.0; scored 12-16 00:17 JST); run-d3dfe529 signups-api 0/10 (completed, FALSE ACCEPTANCE, 131 active min, handoff 1.0; scored 12-15 23:06 JST).
+**As of:** 12-16 00:49 JST (written by `loop.sh state`). Harness 76558c23 committed; 76558c23 deployed.
+**Live, and stopped in the last day:** run-09c71c1a running at product_manager; run-64142c04 running at product_manager
+**Last scored:** run-14867cd5 hours-cli 9/9 (completed, 52 active min, handoff 1.0; scored 12-16 00:21 JST); run-f4d74a72 dupes-cli 10/10 (completed, 46 active min, handoff 1.0; scored 12-16 00:17 JST); run-d3dfe529 signups-api 0/10 (completed, FALSE ACCEPTANCE, 131 active min, handoff 1.0; scored 12-15 23:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 4a4f9243 committed; 7b9da316 deployed (not the same); the fix log's latest row LF.2255. |
-| Runs | None live. |
+| Harness | 76558c23 committed; 76558c23 deployed; the fix log's latest row LF.2255. |
+| Runs | 2 live: run-09c71c1a running at product_manager; run-64142c04 running at product_manager. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 7b9da316 (clean tree, 2026-12-15 23:20 JST); `suite-production` green on 7b9da316 (dirty tree, 2026-12-15 23:23 JST). |
+| Suites | `suite` green on 1828b6eb (dirty tree, 2026-12-16 00:25 JST); `suite-production` green on 1828b6eb (dirty tree, 2026-12-16 00:28 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -76,8 +76,9 @@ Earlier runs (11-22 and before): `reports/product-reviews/`, `reports/status-boa
 0c. **Bundles deployed 12-15: 09:46 JST (5bc040c6; LF.2204-2241) and 20:41 JST (064d6e65; LF.2250-2252).** LF.2250-2252: a README file-layout
    row is never the start line; a line that forbids an action is no unbuilt feature; a service start ended by the probe's time limit is unchecked.
    Batch 3 (frozen on 5bc040c6, 15 scored runs: 14 at full hidden marks, 4 falsely held, 1 real loss): `reports/product-reviews/2026-12-15-batch3-fresh-frozen-5bc040c6.md`.
-   Building LF.2253 (a lossy bound the specification invents, behind a switch). Next, once it is deployed: a fresh frozen batch on the deployed harness:
-   dupes-cli, notes-api, signups-api, fullstack-reading-list, hours-cli, then first-contact briefs (held-out need `MEASURE=1`); measure whether false holds reach 0.
+   **Deployed 12-16 00:45 JST (76558c23): LF.2253 (switch SPEC_BOUNDS_NOT_IN_THE_BRIEF), LF.2254, LF.2255 (a service with no start file is given one).** Batch 5 so far: dupes-cli 5 10/10 and hours-cli 9 9/9, both delivered, no false block.
+   **Batch 6 live (started 00:49 JST, frozen on 76558c23, no deploys into it):** signups-api 5 (run-64142c04) tests LF.2255, notes-api 7 (run-09c71c1a) tests the unread-body edge.
+   Next after those: fullstack-reading-list, openhours-lib, then the other families (held-out need `MEASURE=1`); measure whether false holds reach 0.
    Still filed: openhours `next_opening` 8-day window, a leftover placeholder package at release, bookmarks-py page-load race in a locked test,
    .NET stack-trace reader gap, java `read_docs` Maven names, HTTP/page contract lines (159 of 174 remaining blocks), a refusal line that hangs.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.

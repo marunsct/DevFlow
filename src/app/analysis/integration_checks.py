@@ -433,6 +433,8 @@ def _a_required_action_only_unreached_code_performs(
     if not any(path.suffix.lower() in {".html", ".htm"} for path in files):
         return []
     required = {**_actions_the_brief_requires(brief), **_actions_the_documents_require(root)}
+    for action in _actions_the_brief_forbids(brief):
+        required.pop(action, None)
     if not required:
         return []
 
@@ -5485,7 +5487,7 @@ def _actions_required_in(text: str, required: dict[str, str]) -> dict[str, str]:
                 if not _LOOKS_LIKE_A_CRITERION.search(prose):
                     continue
         for match in _ACTION_LIST.finditer(lowered):
-            if _A_NEGATED_LIST.search(lowered[: match.start()]):
+            if _the_line_forbids_the_list(lowered, match):
                 continue
             parts = [
                 piece.strip()
@@ -5686,11 +5688,71 @@ _SAYS_IT_IS_A_CRITERION = re.compile(
 #: delete another's notes" (LF.2188). Measured on one run: that first line, a file plan's note on the harness's own
 #: setup files under a sprint heading ending "every acceptance criterion", made `edit` a requirement of a read-only
 #: command. "no" then a short subject (no punctuation in it) then the verb that takes the list.
+#:
+#: Also a list a line forbids (LF.2251): "no product file contains a delete, write, rename ... call" ("no", a short
+#: subject, then a verb that says a thing is there), "never calls delete or rename", "must not offer add/edit". Measured
+#: on one run of a read-only command whose brief says it "must never delete or change anything itself": its
+#: specification's criterion "AC-12 - Read-only: no product file contains a delete, write, rename, move, truncate or
+#: chmod call" was read as requiring that a user can `delete` and `rename`, and the finished product, every hidden test
+#: green, was held as never having built them. Two words at most between the negation and the list, so "users who
+#: cannot sign in can still add, edit and delete" stays a requirement.
 _A_NEGATED_LIST = re.compile(
     r"\b(?:no|not|never|without|lacks?|lack of|absence of)\s+(?:(?:a|an|any|the)\s+)?[`'\"(]*$"
     r"|\bno\s+(?:[\w'-]+\s+){1,3}(?:tries|try|attempts?|needs?|may|can|could|should|must|will|shall)\s+(?:to\s+)?"
     r"[`'\"(]*$"
+    r"|\bno\s+(?:[\w'-]+\s+){1,3}(?:contains?|has|have|holds?|calls?|makes?|performs?|exposes?|offers?|provides?"
+    r"|includes?|issues?|uses?)\s+(?:(?:a|an|any|the)\s+)?[`'\"(]*$"
+    r"|\b(?:never|not|cannot|can't|won't|mustn't)\s+(?:[\w'-]+\s+){0,2}(?:(?:a|an|any|the)\s+)?[`'\"(]*$"
 )
+
+#: What makes a list forbidden from after it, in its own clause: "delete, rename and move calls are absent", "... are
+#: never made", "... are forbidden" (LF.2251). Only after a word naming the list as calls or actions, so "users can add,
+#: edit and delete notes that are never shared" stays a requirement.
+_FORBIDDEN_AFTER_THE_LIST = re.compile(
+    r"^[`'\")]*\s+(?:calls?|actions?|operations?|methods?|functions?|commands?|flags?|options?)\s+(?:are|is)\s+"
+    r"(?:never|not|absent|forbidden|refused|prohibited|disallowed)\b"
+)
+#: A clause that calls the product read-only, before a list no modal or "to" introduces as what a user does (LF.2251):
+#: "Read-only: delete, rename and move calls ...". "Read-only mode: admins can add, edit and delete" still requires them.
+_READ_ONLY = re.compile(r"\bread[- ]only\b")
+#: Where a clause ends, for the two readings above.
+_A_CLAUSE_END = re.compile(r"[.;!?](?:\s|$)")
+
+
+def _the_line_forbids_the_list(lowered: str, match: re.Match[str]) -> bool:
+    """Whether the line names the list of actions only to forbid or deny them, not to require them (LF.2251)."""
+    before = lowered[: match.start()]
+    if _A_NEGATED_LIST.search(before):
+        return True
+    clause_before = _A_CLAUSE_END.split(before)[-1]
+    clause_after = _A_CLAUSE_END.split(lowered[match.end():])[0]
+    if _FORBIDDEN_AFTER_THE_LIST.search(clause_after):
+        return True
+    return bool(_READ_ONLY.search(clause_before)) and not _BEFORE_A_LIST_OF_ACTIONS.search(before)
+
+
+#: A brief's line that forbids an action: "It must never delete or change anything itself", "nothing is ever
+#: deleted", "it does not rename files" - the negation, at most two words, then the action itself (LF.2251).
+_A_FORBIDDING_WORD = r"\b(?:never|not|cannot|can't|won't|mustn't|nothing)\s+(?:[\w'-]+\s+){0,2}"
+#: A brief's line that asks for the action: a modal or "to" right before it ("users can delete their own notes").
+_AN_ASKING_WORD = r"\b(?:can|to|must|should|will|may)\s+(?:also\s+|then\s+)?"
+
+
+def _actions_the_brief_forbids(brief: str) -> set[str]:
+    """Each user action the operator's brief forbids and nowhere asks for (LF.2251).
+
+    The brief outranks every document the run writes: an action it forbids is never a requirement, whatever a
+    restatement of it says. Measured on one run whose brief says the tool "must never delete or change anything
+    itself": its own criteria named `delete` while forbidding it, and the release was held as never having built it.
+    An action the brief both asks for and limits ("users can delete their own notes, never another's") stays.
+    """
+    forbidden: set[str] = set()
+    lowered = (brief or "").lower()
+    for action in _USER_ACTIONS:
+        word = rf"{action}(?:s|d|ed|es|ing)?\b"
+        if re.search(_A_FORBIDDING_WORD + word, lowered) and not re.search(_AN_ASKING_WORD + word, lowered):
+            forbidden.add(action)
+    return forbidden - set(_actions_the_brief_requires(brief))
 
 #: A short label line that is not a heading and ends in a colon: "**Acceptance:**", "Out of scope:".
 _A_LABEL = re.compile(r"^\s*(?:\*\*|__)?[^-*#|\n][^\n]{0,60}:\s*(?:\*\*|__)?\s*$|^\s*(?:\*\*|__)[^\n]{1,60}(?:\*\*|__)\s*:?\s*$")
@@ -6370,6 +6432,9 @@ def _a_required_action_nothing_implements(
         if action not in required
     }
     required = {**from_the_brief, **required}
+    # An action the brief forbids is never owed, whatever the run's documents say of it (LF.2251).
+    for action in _actions_the_brief_forbids(brief):
+        required.pop(action, None)
     if not required:
         return []
 
@@ -6781,6 +6846,8 @@ def _a_required_action_no_test_covers(
     from_the_documents = _actions_the_documents_require(root)
     from_the_brief = _actions_the_brief_requires(brief)
     required = {**from_the_brief, **from_the_documents}
+    for action in _actions_the_brief_forbids(brief):
+        required.pop(action, None)
     if not required:
         return []
 

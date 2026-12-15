@@ -77,6 +77,20 @@ THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE = (
     "never states.\n"
 )
 
+# LF.2257. Measured on one run: the brief said a function leaves its input's spacing "exactly as it was"; the
+# specification's worked example and algorithm changed one kind of spacing character into another, the design review
+# let it stand, every test copied the example, and the final review judged the product by the example and the suite
+# rather than by the brief. A word of the brief that says a thing is kept as it was is a definition of the value like
+# any other, and the rule above did not name it.
+KEPT_AS_IT_WAS_REVIEW_RULE = (
+    "Where the brief says something is kept, copied or left exactly as it was - unchanged, verbatim, untouched, as "
+    "given - every example and every step of the specification must leave it so, character for character and value "
+    "for value. An example or a step that changes any part of it, however small or well meant, contradicts the brief, "
+    "a major finding: quote the brief's words and the specification's example or step, and the remediation leaves "
+    "that part as it was. Where the specification's example and its own prose disagree on this, the brief's words "
+    "decide, and the example is the one to change.\n"
+)
+
 DEFINED_VALUE_QA_RULE = (
     "- Where the brief defines how a value is counted, computed or formatted, a test's expected value is worked out "
     "from the brief's words for that test's own input, never copied from an example or a formula of the "
@@ -118,6 +132,7 @@ def review_section(brief: str) -> str:
         "brief's control alone must do what the brief says.\n"
         + FREE_MOVES_REVIEW_RULE
         + DEFINED_VALUE_REVIEW_RULE
+        + KEPT_AS_IT_WAS_REVIEW_RULE
         + THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE
         + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
@@ -145,7 +160,7 @@ def qa_rule() -> str:
     return QA_RULE + DEFINED_VALUE_QA_RULE if enabled() else ""
 
 
-__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE", "harness_rule_review_rule", "ON_BY_DEFAULT", "QA_RULE", "enabled",
+__all__ = ["DEFINED_VALUE_QA_RULE", "DEFINED_VALUE_REVIEW_RULE", "KEPT_AS_IT_WAS_REVIEW_RULE", "FREE_MOVES_REVIEW_RULE", "HEADING", "THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE", "harness_rule_review_rule", "ON_BY_DEFAULT", "QA_RULE", "enabled",
            "explanation", "qa_rule", "review_section"]
 
 

@@ -37,7 +37,8 @@ ON_BY_DEFAULT = False
 HELD_ONCE = "gating_findings_held_the_release"
 #: How the work order of that one pass opens, in the release's revision comments the lead's planning reads.
 HELD_SAID = ("The release is held once for a review finding of a gating severity still open; correct what it names "
-             "in the product, and keep every acceptance test passing")
+             "in the product, and keep every acceptance test passing - except one that asserts what the brief's own "
+             "words rule out: the brief decides, and that test is revised with the product")
 
 #: How each kind of line opens; `app.completion_verdict` reads them.
 DESTROYS_STORED_DATA = "A review finding that the product destroys stored data is still open at release"

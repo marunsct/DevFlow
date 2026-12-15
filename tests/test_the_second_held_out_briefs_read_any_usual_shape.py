@@ -28,6 +28,7 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -267,13 +268,15 @@ python3 app.py
 # arrival order beside the workshops, the first `capacity` of them holding a place. Three products are made from it,
 # each spelling one part a way the rig did not read: who has a place and who waits at `{workshop}/roster`; a sign-up
 # answered with its workshop's id before its own and cancelled at `/signups/{id}` (a shallow route); the places in the
-# list as `{"total": n, "free": m}`.
+# list as `{"total": n, "free": m}`. A fourth answers everything inside a common envelope, as one delivered product
+# does: `{"ok": true, "data": ...}` (its list as `{"workshops": [...]}` inside it), a refusal `{"ok": false, "error": ...}`.
 _SIGNUPS_PLAIN = r'''import json, os, re, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
 ROSTER, SHALLOW, NESTED = False, False, False
+ENVELOPE = False
 STORE = Path(os.environ.get("DATA_DIR", ".")) / "signups.json"
 LOCK = threading.Lock()
 
@@ -301,6 +304,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def send(self, code, data=None):
+        if ENVELOPE and data is not None:
+            data = {"ok": True, "data": data} if code < 400 else {
+                "ok": False, "error": {"code": "refused", "message": data["error"]}}
         raw = b"" if data is None else json.dumps(data).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -319,7 +325,8 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             data = load()
             if self.path == "/workshops":
-                return self.send(200, [row(data, wid) for wid in data["workshops"]])
+                listed = [row(data, wid) for wid in data["workshops"]]
+                return self.send(200, {"workshops": listed} if ENVELOPE else listed)
             m = re.fullmatch(r"/workshops/(\d+)(/roster)?", self.path)
             if not m or m.group(1) not in data["workshops"] or (m.group(2) and not ROSTER):
                 return self.send(404, {"error": "not found"})
@@ -380,14 +387,15 @@ ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forev
 '''
 
 
-def _signups(flags: str) -> dict[str, str]:
-    return {'server.py': _SIGNUPS_PLAIN.replace("ROSTER, SHALLOW, NESTED = False, False, False", flags),
-            'start.sh': 'exec python3 server.py\n'}
+def _signups(flags: str, envelope: bool = False) -> dict[str, str]:
+    return {'server.py': _SIGNUPS_PLAIN.replace("ROSTER, SHALLOW, NESTED = False, False, False", flags)
+            .replace("ENVELOPE = False", f"ENVELOPE = {envelope}"), 'start.sh': 'exec python3 server.py\n'}
 
 
 SIGNUPS_ROSTER = _signups("ROSTER, SHALLOW, NESTED = True, False, False")
 SIGNUPS_SHALLOW = _signups("ROSTER, SHALLOW, NESTED = False, True, False")
 SIGNUPS_NESTED_PLACES = _signups("ROSTER, SHALLOW, NESTED = False, False, True")
+SIGNUPS_ENVELOPE = _signups("ROSTER, SHALLOW, NESTED = True, False, False", envelope=True)
 
 
 # dupes-cli, right: a package declared in pyproject.toml's [project.scripts], JSON groups as objects of absolute
@@ -1080,7 +1088,8 @@ COUNTDOWN_TYPED_DATE = {'index.html': _COUNTDOWN_SPOKEN.replace("say(`Added ${na
 
 
 PYTHON_FAMILIES = {
-    "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES),
+    "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES,
+                    SIGNUPS_ENVELOPE),
     "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT, DUPES_DECIMAL_UNITS),
     "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME, OPENHOURS_PARSED),
 }
@@ -1229,7 +1238,7 @@ def test_a_second_held_out_brief_is_held_out_with_one_rig_for_both_sets(name):
 @pytest.mark.parametrize("name, which, part", [(n, w, p) for n in PYTHON_FAMILIES
                                                for w in range(len(PYTHON_FAMILIES[n])) for p in ("hidden", "quality")],
                          ids=lambda v: {0: "first spelling", 1: "second spelling", 2: "third spelling",
-                                        3: "fourth spelling", 4: "fifth spelling"}.get(v, v)
+                                        3: "fourth spelling", 4: "fifth spelling", 5: "sixth spelling"}.get(v, v)
                          if isinstance(v, int) else v)
 def test_a_right_product_spelled_either_way_scores_full_marks(name, which, part, tmp_path):
     product = _write(tmp_path / "product", PYTHON_FAMILIES[name][which])
@@ -1327,6 +1336,25 @@ def test_a_sign_up_s_id_is_its_own_never_its_workshop_s(answer, expected, tmp_pa
     rig = _rig("signups-api", tmp_path, monkeypatch)
 
     assert rig.signup_id_from(answer, "Ann") == expected
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ({"ok": True, "data": {"workshops": [{"id": 1, "name": "Raku"}]}}, {"workshops": [{"id": 1, "name": "Raku"}]}),
+    ({"success": True, "data": {"id": 1}, "message": "created"}, {"id": 1}),
+    ({"status": "ok", "data": [{"id": 1}], "meta": {"count": 1}}, [{"id": 1}]),
+    ({"data": {"id": 1}}, {"id": 1}),
+    ({"ok": False, "error": {"code": "not_found"}}, {"ok": False, "error": {"code": "not_found"}}),
+    ({"status": "confirmed", "data": {"seat": 2}}, {"status": "confirmed", "data": {"seat": 2}}),
+    ({"id": 1, "name": "Raku", "data": {"room": "B"}}, {"id": 1, "name": "Raku", "data": {"room": "B"}}),
+    ([{"id": 1}], [{"id": 1}]),
+], ids=["ok and data", "success, data and a message", "status ok, data and meta", "a lone data", "a failed envelope",
+        "a sign-up's own status", "a record with a data field", "a bare list"])
+def test_an_answer_is_read_out_of_a_common_envelope_and_every_other_shape_as_it_is(answer, expected, tmp_path,
+                                                                                    monkeypatch):
+    """A product answering `{"ok": true, "data": {"workshops": [...]}}` scored 0: no list or id was read inside it."""
+    rig = _rig("signups-api", tmp_path, monkeypatch)
+
+    assert rig.body(httpx.Response(200, json=answer)) == expected
 
 
 def test_free_places_are_read_under_any_usual_key_and_never_from_the_places_alone(tmp_path, monkeypatch):

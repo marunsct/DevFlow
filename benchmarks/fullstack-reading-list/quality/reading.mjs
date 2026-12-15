@@ -5,7 +5,9 @@
 // shows it. So each act is found the way a person finds it: the field whose name or placeholder says "title" or
 // "author"; the control that adds or saves; the book as the nearest element around its title holding a control of
 // its own; a status set by whichever control the book has (a select, a radio, a button) whose words say the status;
-// the filter as such a control outside any one book; the finished count as the number beside the word "finished".
+// the filter as such a control outside the list of books (never another book's own status control); the finished
+// count as the number beside the word "finished".
+// A live region announcing a change ("Added X", "Removed X") for a screen reader is never taken for a book.
 // It has no `.spec` in its name, so the runner reads no test from it.
 import { expect } from '@playwright/test';
 
@@ -32,7 +34,13 @@ export async function reload(page) {
   await page.waitForLoadState('networkidle');
 }
 
-export const shown = (page, text) => page.getByText(text).filter({ visible: true });
+// An announcement is not a book: text in a live region (a status, alert or log role, or `aria-live`) holding no control
+// of its own is never where a book is shown; a list that is itself a live region holds its books' controls, so it counts.
+const ANNOUNCEMENT = '(@aria-live and @aria-live!="off") or @role="status" or @role="alert" or @role="log"';
+const NOT_ANNOUNCED = `xpath=//*[not(ancestor-or-self::*[${ANNOUNCEMENT}][not(.//button or .//select or .//input `
+  + 'or .//*[@role="button"] or .//a[@href])])]';
+
+export const shown = (page, text) => page.getByText(text).and(page.locator(NOT_ANNOUNCED)).filter({ visible: true });
 
 // Types the book in and adds it: the control named "add" or "save", else Enter in the title field.
 export async function addBook(page, title, author) {
@@ -115,14 +123,25 @@ export async function chooseFilter(page, status, titles) {
     document.querySelectorAll('[data-bench-filter]').forEach((node) => node.removeAttribute('data-bench-filter'));
     const CONTROL = 'button, select, [role=button], input[type=radio], input[type=checkbox]';
     const books = [];
+    const announced = (element) => {
+      const region = element?.closest('[aria-live]:not([aria-live="off"]), [role=status], [role=alert], [role=log]');
+      return !!region && !region.querySelector('button, select, input, [role=button], a[href]');
+    };
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       if (!titles.some((title) => (walker.currentNode.textContent || '').includes(title))) continue;
+      if (announced(walker.currentNode.parentElement)) continue;
       let node = walker.currentNode.parentElement;
       while (node && node !== document.body && !node.querySelector(CONTROL)) node = node.parentElement;
       if (node && node !== document.body) books.push(node);
     }
-    const outsideABook = (control) => !books.some((book) => book.contains(control));
+    // Every book of the list the known ones sit in is a book too: a status select on an earlier test's book is not
+    // a filter. The list is the known books' parent when it is a list, or a box holding only such books.
+    const lists = books.map((book) => book.parentElement).filter((list, index) => list && list !== document.body
+      && (list.matches('ul, ol, tbody, table, dl, [role=list], [role=rowgroup], [role=grid]')
+          || [...list.children].every((child) => child.tagName === books[index].tagName)));
+    const outsideABook = (control) => !books.some((book) => book.contains(control))
+      && !lists.some((list) => list.contains(control));
     const visible = (node) => !node.checkVisibility || node.checkVisibility();
     const filterControls = [...document.querySelectorAll(
       'select, button, [role=button], [role=tab], [role=radio], input[type=radio], a[href]')]

@@ -1,0 +1,412 @@
+"""Acceptance suite for the workshop sign-ups service.
+
+Each test proves one acceptance criterion - its name carries the criterion id -
+by driving the real running service over HTTP with httpx, exactly as the website
+or the front-desk laptop would: status codes and JSON bodies are checked as a
+client sees them, never by calling internal code.
+
+Isolation: the suite's conftest starts one service per test file with an empty
+DATA_DIR, but the tests of one file share it, so every test creates its own
+workshop AND its own person names, each unique to that test, and reads only its
+own records - never the whole store's counts or another test's names. Ids always
+come from the service's own 201 answers.
+
+Error messages are asserted word for word because the interface contract fixes
+them; a changed message fails a test instead of passing silently.
+"""
+
+import httpx
+from uuid import uuid4
+
+
+def _unique_name(prefix: str) -> str:
+    """A name no other test uses, so records never collide across tests."""
+    return f"{prefix}-{uuid4().hex[:8]}"
+
+
+def create_workshop(base_url: str, places: int, name: str | None = None) -> dict:
+    """Creates a workshop through the API and returns its 201 body.
+
+    Asserts the creation itself succeeded and that a brand-new workshop reports
+    every place free, so a later failure in a test points at that test's change.
+    """
+    name = name if name is not None else _unique_name("Workshop")
+    response = httpx.post(f"{base_url}/workshops", json={"name": name, "places": places})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["name"] == name
+    assert body["capacity"] == places
+    assert body["free_places"] == places
+    return body
+
+
+def sign_up(base_url: str, workshop_id: int, name: str) -> httpx.Response:
+    """POST a sign-up; the caller asserts on the response."""
+    return httpx.post(f"{base_url}/workshops/{workshop_id}/sign-ups", json={"name": name})
+
+
+def cancel(base_url: str, workshop_id: int, name: str) -> httpx.Response:
+    """DELETE a sign-up; the person is identified by workshop id plus name."""
+    return httpx.delete(f"{base_url}/workshops/{workshop_id}/sign-ups", params={"name": name})
+
+
+def get_roster(base_url: str, workshop_id: int) -> httpx.Response:
+    """GET the roster of one workshop; the caller asserts on the response."""
+    return httpx.get(f"{base_url}/workshops/{workshop_id}/roster")
+
+
+def find_workshop(base_url: str, workshop_id: int) -> dict:
+    """This test's own workshop entry from the list - found by its id, never
+    by counting the whole list, which also holds other tests' workshops."""
+    listing = httpx.get(f"{base_url}/workshops")
+    assert listing.status_code == 200
+    matches = [w for w in listing.json() if w["id"] == workshop_id]
+    assert len(matches) == 1
+    return matches[0]
+
+
+def test_ac1_created_workshop_appears_in_list_with_that_many_free_places(base_url):
+    name = _unique_name("Pottery")
+    created = create_workshop(base_url, places=3, name=name)
+
+    # The 201 answer carries the workshop's identity and its free places.
+    assert created["id"] > 0
+    assert created["name"] == name
+    assert created["capacity"] == 3
+    assert created["free_places"] == 3
+
+    # And it appears in the list with that many free places.
+    listed = find_workshop(base_url, created["id"])
+    assert listed["name"] == name
+    assert listed["capacity"] == 3
+    assert listed["free_places"] == 3
+
+
+def test_ac2_free_places_decrease_with_each_placed_sign_up_and_never_below_zero(base_url):
+    workshop_name = _unique_name("Workshop")
+    workshop_id = create_workshop(base_url, places=2, name=workshop_name)["id"]
+    ada = _unique_name("Ada")
+    bo = _unique_name("Bo")
+    cy = _unique_name("Cy")
+
+    first = sign_up(base_url, workshop_id, ada)
+    assert first.status_code == 201, first.text
+    first_body = first.json()
+    assert first_body["status"] == "placed"
+    assert first_body["position"] is None
+    assert first_body["workshop_id"] == workshop_id
+    assert first_body["capacity"] == 2
+    assert first_body["free_places"] == 1  # 2 places, 1 taken
+
+    second = sign_up(base_url, workshop_id, bo)
+    assert second.status_code == 201, second.text
+    second_body = second.json()
+    assert second_body["status"] == "placed"
+    assert second_body["free_places"] == 0  # 2 places, 2 taken
+
+    # A third person arrives at a full workshop: no place, and the free count
+    # stays at 0 - it never goes below zero.
+    third = sign_up(base_url, workshop_id, cy)
+    assert third.status_code == 201, third.text
+    third_body = third.json()
+    assert third_body["status"] == "waiting"
+    assert third_body["free_places"] == 0
+
+    listed = find_workshop(base_url, workshop_id)
+    assert listed["free_places"] == 0
+
+
+def test_ac3_when_full_further_sign_ups_join_waiting_list_behind_everyone(base_url):
+    workshop_id = create_workshop(base_url, places=1)["id"]
+    ada = _unique_name("Ada")
+    bo = _unique_name("Bo")
+    cy = _unique_name("Cy")
+
+    ada_response = sign_up(base_url, workshop_id, ada)
+    assert ada_response.status_code == 201, ada_response.text
+    assert ada_response.json()["status"] == "placed"
+
+    bo_response = sign_up(base_url, workshop_id, bo)
+    assert bo_response.status_code == 201, bo_response.text
+    bo_body = bo_response.json()
+    assert bo_body["status"] == "waiting"
+    assert bo_body["position"] == 1  # first in line, 1-based
+
+    cy_response = sign_up(base_url, workshop_id, cy)
+    assert cy_response.status_code == 201, cy_response.text
+    cy_body = cy_response.json()
+    assert cy_body["status"] == "waiting"
+    assert cy_body["position"] == 2  # behind Bo, strictly first come first served
+
+    # The waiting list holds them in arrival order, Bo first.
+    roster = get_roster(base_url, workshop_id)
+    assert roster.status_code == 200
+    waiting = roster.json()["waiting"]
+    assert [entry["name"] for entry in waiting] == [bo, cy]
+
+
+def test_ac4_first_waiter_gets_the_place_immediately_when_a_holder_cancels(base_url):
+    workshop_id = create_workshop(base_url, places=1)["id"]
+    ada = _unique_name("Ada")
+    bo = _unique_name("Bo")
+
+    ada_response = sign_up(base_url, workshop_id, ada)
+    assert ada_response.status_code == 201, ada_response.text
+    assert ada_response.json()["status"] == "placed"
+    bo_response = sign_up(base_url, workshop_id, bo)
+    assert bo_response.status_code == 201, bo_response.text
+    assert bo_response.json()["status"] == "waiting"
+
+    # The free-place count before the cancellation.
+    before = get_roster(base_url, workshop_id)
+    assert before.status_code == 200
+    free_before = before.json()["free_places"]
+    assert free_before == 0  # 1 place, Ada holds it, so nobody waits for a free place
+
+    cancelled = cancel(base_url, workshop_id, ada)
+    assert cancelled.status_code == 200, cancelled.text
+    body = cancelled.json()
+    assert body["workshop_id"] == workshop_id
+    assert body["cancelled"]["name"] == ada
+    # The first waiting person holds the place straight away.
+    assert body["promoted"] is not None
+    assert body["promoted"]["name"] == bo
+    assert body["promoted"]["id"] == bo_response.json()["id"]
+    # The free-place count is back to what it was before the cancellation.
+    assert body["free_places"] == free_before
+
+    # Immediately, in the roster: Bo holds the place, nobody waits.
+    after = get_roster(base_url, workshop_id)
+    assert after.status_code == 200
+    after_body = after.json()
+    assert [entry["name"] for entry in after_body["holders"]] == [bo]
+    assert after_body["waiting"] == []
+    assert after_body["free_places"] == free_before
+
+
+def test_ac5_roster_lists_place_holders_and_waiting_people_each_in_order(base_url):
+    created = create_workshop(base_url, places=2)
+    workshop_id = created["id"]
+    ada = _unique_name("Ada")
+    bo = _unique_name("Bo")
+    cy = _unique_name("Cy")
+    dee = _unique_name("Dee")
+
+    ada_response = sign_up(base_url, workshop_id, ada)
+    assert ada_response.status_code == 201, ada_response.text
+    bo_response = sign_up(base_url, workshop_id, bo)
+    assert bo_response.status_code == 201, bo_response.text
+    cy_response = sign_up(base_url, workshop_id, cy)
+    assert cy_response.status_code == 201, cy_response.text
+    assert cy_response.json()["status"] == "waiting"
+    dee_response = sign_up(base_url, workshop_id, dee)
+    assert dee_response.status_code == 201, dee_response.text
+    assert dee_response.json()["status"] == "waiting"
+
+    roster = get_roster(base_url, workshop_id)
+    assert roster.status_code == 200
+    body = roster.json()
+    assert body["workshop_id"] == workshop_id
+    assert body["name"] == created["name"]
+    assert body["capacity"] == 2
+    assert body["free_places"] == 0  # both places taken
+
+    # Place-holders in the order they took their places.
+    holders = body["holders"]
+    assert [entry["name"] for entry in holders] == [ada, bo]
+    assert holders[0]["id"] == ada_response.json()["id"]
+    assert holders[1]["id"] == bo_response.json()["id"]
+    # Waiting people in the order they joined the list.
+    waiting = body["waiting"]
+    assert [entry["name"] for entry in waiting] == [cy, dee]
+    assert waiting[0]["id"] == cy_response.json()["id"]
+    assert waiting[1]["id"] == dee_response.json()["id"]
+    # Each entry carries its id, name and order, and each list is ordered.
+    for entry in holders + waiting:
+        assert entry["id"] > 0
+        assert isinstance(entry["name"], str)
+        assert isinstance(entry["seq"], int)
+    holder_seqs = [entry["seq"] for entry in holders]
+    waiting_seqs = [entry["seq"] for entry in waiting]
+    assert holder_seqs == sorted(holder_seqs)
+    assert waiting_seqs == sorted(waiting_seqs)
+
+
+def test_ac6_second_sign_up_by_same_person_for_same_workshop_is_refused_and_nothing_stored(base_url):
+    # A duplicate while a place is held.
+    workshop_id = create_workshop(base_url, places=3)["id"]
+    # Names made at run time and used throughout this test only, so no other
+    # test's record can collide with them in the shared store.
+    ada = _unique_name("Ada")
+    bo = _unique_name("Bo")
+
+    first = sign_up(base_url, workshop_id, ada)
+    assert first.status_code == 201, first.text
+
+    second = sign_up(base_url, workshop_id, ada)
+    assert second.status_code == 409
+    assert second.json() == {"error": "already signed up for this workshop"}
+
+    # Nothing stored: the roster still shows exactly one Ada and the free count
+    # is unchanged.
+    roster = get_roster(base_url, workshop_id)
+    assert roster.status_code == 200
+    body = roster.json()
+    assert [entry["name"] for entry in body["holders"]] == [ada]
+    assert body["waiting"] == []
+    assert body["free_places"] == 2
+
+    # A duplicate while waiting is refused the same way, and the waiting list
+    # still holds Bo exactly once.
+    full_workshop_id = create_workshop(base_url, places=1)["id"]
+    assert sign_up(base_url, full_workshop_id, ada).status_code == 201
+    bo_response = sign_up(base_url, full_workshop_id, bo)
+    assert bo_response.status_code == 201, bo_response.text
+    assert bo_response.json()["status"] == "waiting"
+
+    bo_again = sign_up(base_url, full_workshop_id, bo)
+    assert bo_again.status_code == 409
+    assert bo_again.json() == {"error": "already signed up for this workshop"}
+
+    roster = get_roster(base_url, full_workshop_id)
+    assert roster.status_code == 200
+    body = roster.json()
+    assert [entry["name"] for entry in body["holders"]] == [ada]
+    assert [entry["name"] for entry in body["waiting"]] == [bo]
+
+
+def test_ac7_invalid_workshop_and_sign_up_inputs_are_refused_and_nothing_saved(base_url):
+    # Baseline list length, read before any refused write, so "nothing saved"
+    # is shown by the length being the same after.
+    before = httpx.get(f"{base_url}/workshops")
+    assert before.status_code == 200
+    length_before = len(before.json())
+
+    # A workshop with no name: missing, empty, whitespace-only (spaces and tabs),
+    # or not a string - each refused with the fixed message.
+    for body in [
+        {"places": 3},
+        {"name": "", "places": 3},
+        {"name": "   ", "places": 3},
+        {"name": "\t \n", "places": 3},
+        {"name": 123, "places": 3},
+    ]:
+        refused = httpx.post(f"{base_url}/workshops", json=body)
+        assert refused.status_code == 422, body
+        assert refused.json() == {"error": "workshop name must not be empty"}, body
+
+    # A workshop with no places: missing, zero, negative, or not an integer.
+    name = _unique_name("Woodworking")
+    for places in [0, -2, "three", None]:
+        body = {"name": name}
+        if places is not None:
+            body["places"] = places
+        refused = httpx.post(f"{base_url}/workshops", json=body)
+        assert refused.status_code == 422, body
+        assert refused.json() == {"error": "workshop places must be an integer of at least 1"}, body
+    refused = httpx.post(f"{base_url}/workshops", json={"name": name})
+    assert refused.status_code == 422
+    assert refused.json() == {"error": "workshop places must be an integer of at least 1"}
+
+    # Nothing was written for any refused workshop.
+    after = httpx.get(f"{base_url}/workshops")
+    assert after.status_code == 200
+    assert len(after.json()) == length_before
+
+    # A sign-up without a name: missing, empty, whitespace-only (spaces and tabs).
+    workshop_id = create_workshop(base_url, places=2)["id"]
+    for body in [{}, {"name": ""}, {"name": "   "}, {"name": "\t "}]:
+        refused = httpx.post(f"{base_url}/workshops/{workshop_id}/sign-ups", json=body)
+        assert refused.status_code == 422, body
+        assert refused.json() == {"error": "sign-up name must not be empty"}, body
+
+    # Nothing was written for any refused sign-up.
+    roster = get_roster(base_url, workshop_id)
+    assert roster.status_code == 200
+    body = roster.json()
+    assert body["holders"] == []
+    assert body["waiting"] == []
+    assert body["free_places"] == 2
+
+
+def test_ac8_unknown_workshop_and_cancelling_when_not_signed_up_are_reported(base_url):
+    # An id no workshop has: every per-workshop route reports it as such.
+    missing_id = 987654321
+    ada = _unique_name("Ada")
+
+    roster = get_roster(base_url, missing_id)
+    assert roster.status_code == 404
+    assert roster.json() == {"error": "workshop not found"}
+
+    sign_up_response = sign_up(base_url, missing_id, ada)
+    assert sign_up_response.status_code == 404
+    assert sign_up_response.json() == {"error": "workshop not found"}
+
+    cancel_response = cancel(base_url, missing_id, ada)
+    assert cancel_response.status_code == 404
+    assert cancel_response.json() == {"error": "workshop not found"}
+
+    # Cancelling when not signed up for the workshop: a name this test alone
+    # uses, so no other test's records can be under it.
+    workshop_id = create_workshop(base_url, places=2)["id"]
+    not_signed_up = cancel(base_url, workshop_id, ada)
+    assert not_signed_up.status_code == 404
+    assert not_signed_up.json() == {"error": "not signed up for this workshop"}
+
+    # And cancelling twice: the second cancellation is reported the same way.
+    bo = _unique_name("Bo")
+    first = sign_up(base_url, workshop_id, bo)
+    assert first.status_code == 201, first.text
+    cancelled = cancel(base_url, workshop_id, bo)
+    assert cancelled.status_code == 200, cancelled.text
+    again = cancel(base_url, workshop_id, bo)
+    assert again.status_code == 404
+    assert again.json() == {"error": "not signed up for this workshop"}
+
+
+def test_ac9_all_state_survives_a_restart(service, base_url):
+    # Build a workshop through every kind of change the service offers:
+    # creation, taking a place, joining the waiting list, and a cancellation
+    # that promotes a waiter.
+    created = create_workshop(base_url, places=2)
+    workshop_id = created["id"]
+    ada = _unique_name("Ada")
+    bo = _unique_name("Bo")
+    cy = _unique_name("Cy")
+    dee = _unique_name("Dee")
+
+    ada_response = sign_up(base_url, workshop_id, ada)
+    assert ada_response.status_code == 201, ada_response.text
+    bo_response = sign_up(base_url, workshop_id, bo)
+    assert bo_response.status_code == 201, bo_response.text
+    cy_response = sign_up(base_url, workshop_id, cy)
+    assert cy_response.status_code == 201, cy_response.text
+    assert cy_response.json()["status"] == "waiting"
+    dee_response = sign_up(base_url, workshop_id, dee)
+    assert dee_response.status_code == 201, dee_response.text
+    assert dee_response.json()["status"] == "waiting"
+
+    cancelled = cancel(base_url, workshop_id, bo)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["promoted"]["name"] == cy
+
+    # Snapshot exactly what the service reports before the restart.
+    listed_before = find_workshop(base_url, workshop_id)
+    roster_before = get_roster(base_url, workshop_id)
+    assert roster_before.status_code == 200
+    roster_before = roster_before.json()
+
+    # Restart the service - its data directory is kept, the process is new.
+    service.restart()
+
+    # Everything is exactly as it was: the workshop with its free places, and
+    # the roster with holders and waiting people in the same order.
+    listed_after = find_workshop(base_url, workshop_id)
+    assert listed_after == listed_before
+
+    roster_after = get_roster(base_url, workshop_id)
+    assert roster_after.status_code == 200
+    assert roster_after.json() == roster_before
+    # The promoted waiter still holds the place after the restart.
+    assert [entry["name"] for entry in roster_after.json()["holders"]] == [ada, cy]
+    assert [entry["name"] for entry in roster_after.json()["waiting"]] == [dee]

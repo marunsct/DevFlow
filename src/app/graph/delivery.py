@@ -345,6 +345,12 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
         last_try_on_deferred.try_them(root, state)
         result = suite.run(root)
+        # A criterion the harness deferred whose every locked test passes in this run is proven: no longer deferred,
+        # with a decision saying so, rather than shipped as deferred beside its passing tests.
+        from app.graph.acceptance_nodes import lift_what_a_measurement_disproves
+
+        if lift_what_a_measurement_disproves(state, update, result, at="the release's run of the locked suite"):
+            result = suite.judged_again(root, result)
         failing = result.failing()
         summary = result.summary()
         if not result.ran:
@@ -495,7 +501,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         # (harness review HR2.PR.1 - 41 of 104 products went out with no README).
         if not handed_off:
             release_docs.complete_the_handoff(root)
-        return _escalate_to_a_human(state, error=text, release_attempts=attempts)
+        return _escalate_to_a_human(state, error=text, release_attempts=attempts, **update)
 
     # The run is going out: ahead of the checks below, so none of them counts one of these against the product.
     # Every product that ships gets its handoff, not only one with nothing failing (HR2.PR.1): one shipped with

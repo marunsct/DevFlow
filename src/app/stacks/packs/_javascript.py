@@ -2481,6 +2481,31 @@ def unawaited_page_assertions(text: str) -> list[int]:
     return [code.count("\n", 0, m.start()) + 1 for m in _AN_UNAWAITED_PAGE_ASSERTION.finditer(code)]
 
 
+#: How a test file of this language defines a helper of its own, with a group `name`
+#: (`app.acceptance.suite.helpers_whose_result_differs_each_call`): `function unique(prefix) {`,
+#: `const unique = (prefix) => ...`, `const unique = async function (prefix) {`.
+HELPER_DEFINITIONS = (
+    r"\b(?:async\s+)?function\s*\*?\s*(?P<name>[A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::[^{=]*)?\{",
+    r"\b(?:const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*(?:async\s*)?"
+    r"(?:function\s*\*?\s*[\w$]*\s*\([^)]*\)\s*(?::[^{=]*)?\{|(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]*)?=>)",
+)
+#: Where such a helper's code ends: "braces" - at the brace that closes its body, or its arrow's one expression.
+HELPER_BODY = "braces"
+#: What gives a different value on every call: a random id, a random draw, a clock in milliseconds or finer, a counter
+#: stepped on. Not a date (`toDateString`, a day): two calls a test makes close together give the same one.
+VALUES_MADE_EACH_CALL = (
+    r"\brandomUUID\s*\(",
+    r"\brandomBytes\s*\(",
+    r"\bgetRandomValues\s*\(",
+    r"\bMath\.random\s*\(",
+    r"\bDate\.now\s*\(",
+    r"\bnew\s+Date\s*\(\s*\)\s*\.(?:getTime|valueOf|toISOString)\s*\(",
+    r"\bperformance\.now\s*\(",
+    r"\bprocess\.hrtime\b",
+    r"\b(?:nanoid|uuidv4|v4|uuid)\s*\(",
+    r"\+\+\s*[A-Za-z_$][\w$.]*|[A-Za-z_$][\w$.]*\s*\+\+",
+)
+
 #: Fields taken straight off a response, not its body: `const { id } = await request.post(...)`, `= await fetch(...)`.
 #: A response object has no such field, so `id` is undefined on every product. Measured on one run: four locked tests
 #: posted a note, read `id` off the response, asked for `/notes/undefined` and got 404; three fixes of a right product

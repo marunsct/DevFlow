@@ -22,7 +22,7 @@ import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from app.acceptance import junit
 from app.acceptance.failure_said import what_it_said
@@ -265,6 +265,47 @@ def undefer(repo_root: str | Path, ids: list[str]) -> None:
     doc = Path(repo_root) / "docs" / "acceptance_criteria.md"
     if doc.parent.is_dir():
         doc.write_text(render(criteria(repo_root), state["deferred"]), encoding="utf-8")
+
+
+def deferrals_a_measurement_disproves(repo_root: str | Path, measured: Mapping[str, Any] | None, *,
+                                      kinds: Sequence[str] | None = None) -> dict[str, str]:
+    """{criterion: why it was deferred} for each deferral the harness made - its reason beginning with one of `kinds` -
+    that `measured` (a run of the suite as `last_result` keeps it) disproves: every locked test whose name carries the
+    criterion ran in it and passed. `kinds` is every deferral the harness makes (`DEFERRED_BY_THE_HARNESS`) unless
+    given. {} when none, or the run did not run cleanly. Never raises.
+
+    Measured on one run: two criteria were deferred as "its locked test cannot pass whatever is built", and the
+    release's own run passed both tests - yet both shipped deferred, the release saying only that their tests pass. A
+    QA deferral (`kinds` leaves it out) is a judgement about scope, not a measurement, and stays.
+    """
+    try:
+        if not measured or not measured.get("ran") or measured.get("problem"):
+            return {}
+        entries = measured.get("criteria") or {}
+        declared = [name for _, name in declared_tests(repo_root)]
+        disproved: dict[str, str] = {}
+        for cid, why in deferred(repo_root).items():
+            if not str(why).startswith(tuple(kinds or DEFERRED_BY_THE_HARNESS)):
+                continue
+            ran = [(str(test.get("name") or ""), test.get("outcome"))
+                   for test in (entries.get(cid) or {}).get("tests") or []]
+            if not ran or any(outcome != "passed" for _, outcome in ran):
+                continue
+            carrying = [name for name in declared if cid in junit.tags_in(name)]
+            if not all(any(got == name or got.endswith(name) or name in got for got, _ in ran) for name in carrying):
+                continue
+            disproved[cid] = str(why)
+        return disproved
+    except Exception:  # noqa: BLE001 - a deferral that stays is what it was
+        return {}
+
+
+def judged_again(repo_root: str | Path, result: AcceptanceResult) -> AcceptanceResult:
+    """The same run of the suite read against the deferrals as they stand now, kept as the last result (no new entry in
+    the history: nothing was run again)."""
+    judged = _judged(repo_root, result, False)
+    _keep_the_result(repo_root, judged)
+    return judged
 
 
 # --- coverage ---------------------------------------------------------------
@@ -2125,19 +2166,30 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     for change_id, text in (_state(repo_root).get("change_requests") or {}).items():
         result.change_requests[change_id] = judge(change_id, str(text))
     if save:
-        try:
-            path = Path(repo_root) / RESULT_FILE
-            path.parent.mkdir(parents=True, exist_ok=True)
-            saved = result.as_dict()
-            # The product this measured, so a later probe can tell "unchanged" (`unstable`).
-            from app.acceptance.unstable import fingerprint
-
-            saved["fingerprint"] = fingerprint(repo_root)
-            path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
-            _keep_in_the_history(repo_root, result, saved["fingerprint"])
-        except OSError:
-            logger.debug("Could not save the acceptance result", exc_info=True)
+        product = _keep_the_result(repo_root, result)
+        if product is not None:
+            try:
+                _keep_in_the_history(repo_root, result, product)
+            except OSError:
+                logger.debug("Could not keep the acceptance result in the history", exc_info=True)
     return result
+
+
+def _keep_the_result(repo_root: str | Path, result: AcceptanceResult) -> str | None:
+    """Save `result` as the last run of the suite, with the product it measured; that product, or None when not saved."""
+    try:
+        path = Path(repo_root) / RESULT_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        saved = result.as_dict()
+        # The product this measured, so a later probe can tell "unchanged" (`unstable`).
+        from app.acceptance.unstable import fingerprint
+
+        saved["fingerprint"] = fingerprint(repo_root)
+        path.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
+        return saved["fingerprint"]
+    except OSError:
+        logger.debug("Could not save the acceptance result", exc_info=True)
+        return None
 
 
 def _keep_in_the_history(repo_root: str | Path, result: AcceptanceResult, product: str) -> None:
@@ -7146,11 +7198,105 @@ _A_VALUE_WITH_THE_NEXT = re.compile(
     r"""\(\s*(?:[^()'"]*?,\s*)?(?P<q>['"])(?P<value>[A-Za-z][\w.@-]{1,40})(?P=q)\s*,\s*(?P<r>['"])(?P<next>[^'"\n]{1,60})(?P=r)""")
 
 
-def _values_made_in(body: str) -> set[str]:
+#: The name a call is made to, just before its opening bracket: `_unique_name(`, `helpers.unique(`.
+_THE_CALLEE = re.compile(r"([A-Za-z_$][\w$]*)\s*$")
+
+
+def _values_made_in(body: str, made_anew: frozenset[str] | set[str] = frozenset()) -> set[str]:
     """The quoted values a test hands to calls, without a locator's argument (`getByLabel('Title')`): a label every
-    test of a page finds the same control by is not a record they share."""
-    return {m.group("value") for m in _A_VALUE_IN_A_CALL.finditer(body)
-            if not _A_LOCATOR_CALL.search(body[max(0, m.start() - 30):m.start()])}
+    test of a page finds the same control by is not a record they share. Nor is a value handed to a helper in
+    `made_anew` (`helpers_whose_result_differs_each_call`): what reaches the service is a new value on every call."""
+    found = set()
+    for m in _A_VALUE_IN_A_CALL.finditer(body):
+        before = body[max(0, m.start() - 60):m.start()]
+        if _A_LOCATOR_CALL.search(before[-30:]):
+            continue
+        callee = _THE_CALLEE.search(before)
+        if callee is not None and callee.group(1) in made_anew:
+            continue
+        found.add(m.group("value"))
+    return found
+
+
+def _helper_readings_by_suffix() -> dict[str, Any]:
+    """Per test-file suffix, the language's own reading of a helper (`HELPER_DEFINITIONS`, `HELPER_BODY`,
+    `VALUES_MADE_EACH_CALL` of its pack module)."""
+    from app.stacks.packs import _javascript, _python
+
+    readings = {".py": _python}
+    readings.update({suffix: _javascript for suffix in (".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx")})
+    return readings
+
+
+_HELPER_READINGS = _helper_readings_by_suffix()
+
+
+def _the_helper_s_code(text: str, match: re.Match, body: str) -> str:
+    """The code of the helper whose definition `match` found: its indented block, or its braces or arrow expression."""
+    if body == "indent":
+        indent = len(match.groupdict().get("indent") or "")
+        lines = text[match.start():].splitlines()
+        kept = lines[:1]
+        for line in lines[1:]:
+            if line.strip() and len(line) - len(line.lstrip()) <= indent:
+                break
+            kept.append(line)
+        return "\n".join(kept)
+    start = match.end()
+    if text[start - 1:start] != "{":
+        # An arrow's one expression: to the end of its statement.
+        rest = text[start:].lstrip()
+        if not rest.startswith("{"):
+            end = re.search(r";|\n\s*\n|\n(?=\S)", rest)
+            return text[match.start():start] + (rest[:end.start()] if end else rest)
+        start = text.index("{", start) + 1
+    depth = 1
+    at = start
+    while at < len(text) and depth:
+        depth += {"{": 1, "}": -1}.get(text[at], 0)
+        at += 1
+    return text[match.start():at]
+
+
+def _its_result_differs_each_call(code: str, made_each_call: Sequence[str], arrow: bool) -> bool:
+    """Whether what a helper's `code` returns holds a value made anew on every call, or a name it set from one."""
+    def fresh(text: str) -> bool:
+        return any(re.search(pattern, text) for pattern in made_each_call)
+
+    named = {m.group(1) for line in code.splitlines() if fresh(line)
+             for m in [re.match(r"\s*(?:const\s+|let\s+|var\s+)?([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=(?!=)", line)] if m}
+    results = [m.group(1) for m in re.finditer(r"\breturn\b([^\n;]*)", code)]
+    if arrow:
+        results.append(code.split("=>", 1)[1] if "=>" in code else "")
+    return any(fresh(result) or any(re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", result) for name in named)
+               for result in results)
+
+
+def helpers_whose_result_differs_each_call(repo_root: str | Path) -> frozenset[str]:
+    """The names of the helpers the suite's own files define whose result is a new value on every call - a random id,
+    a clock reading, a counter's next value in what they return - by each language's reading; never raises.
+
+    Measured on one run: `_unique_name("Ada")` returned `f"{prefix}-{uuid4().hex[:8]}"`, and "Ada" was read as a name
+    six tests shared. A helper defined twice, once making its value anew and once not, is not named.
+    """
+    made_anew: set[str] = set()
+    not_anew: set[str] = set()
+    try:
+        for path in suite_files(repo_root):
+            reading = _HELPER_READINGS.get(path.suffix.lower())
+            if reading is None:
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for pattern in reading.HELPER_DEFINITIONS:
+                for match in re.finditer(pattern, text, re.M):
+                    code = _the_helper_s_code(text, match, reading.HELPER_BODY)
+                    arrow = reading.HELPER_BODY == "braces" and text[match.end() - 1:match.end()] != "{" and (
+                        not text[match.end():].lstrip().startswith("{"))
+                    anew = _its_result_differs_each_call(code, reading.VALUES_MADE_EACH_CALL, arrow)
+                    (made_anew if anew else not_anew).add(match.group("name"))
+    except Exception:  # noqa: BLE001 - no helper is known to make its value anew
+        return frozenset()
+    return frozenset(made_anew - not_anew)
 
 
 def _made_differently_elsewhere(name: str, value: str, bodies: dict[str, str]) -> bool:
@@ -7185,7 +7331,10 @@ def tests_that_make_what_other_tests_make(repo_root: str | Path, result: Accepta
                    or _EXPECTED_NONE_GOT_SOME.search(message) for message in failing.values()):
             return []
         bodies = _test_bodies(repo_root)
-        made_in = {name: _values_made_in(body) for name, body in bodies.items()}
+        # A value handed to a helper that makes a new one from it on every call reaches the service as a value of the
+        # test's own (measured on one run: `_unique_name("Ada")`, read as a name six tests shared).
+        made_anew = helpers_whose_result_differs_each_call(repo_root)
+        made_in = {name: _values_made_in(body, made_anew) for name, body in bodies.items()}
         findings = []
         for name, body in sorted(bodies.items()):
             message = next((m for test, m in failing.items() if test == name or test.endswith(name) or name in test), None)

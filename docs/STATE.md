@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-16 06:51 JST (written by `loop.sh state`). Harness 76463ba1 committed; 3b3028ad deployed (not the same).
-**Live, and stopped in the last day:** run-4474ba1f running at defect_fix_1_0; run-5b13190f failed at acceptance_author_0
-**Last scored:** run-bd63715e csvsum-cli 9/9 (completed, handoff 1.0; scored 12-16 06:51 JST); run-bba2c172 notes-api-go 9/9 (completed, 95 active min, handoff 1.0; scored 12-16 06:07 JST); run-c862b872 fullstack-reading-list 10/10 (completed, 126 active min, handoff 1.0; scored 12-16 05:52 JST).
+**As of:** 12-16 07:06 JST (written by `loop.sh state`). Harness 556be3d5 committed; 3b3028ad deployed (not the same).
+**Live, and stopped in the last day:** run-66ec1fb9 running at principal_architect; run-5b13190f failed at acceptance_author_0
+**Last scored:** run-4474ba1f expenses-api 10/10 (completed, handoff 0.875; scored 12-16 07:06 JST); run-bd63715e csvsum-cli 9/9 (completed, 52 active min, handoff 1.0; scored 12-16 06:51 JST); run-bba2c172 notes-api-go 9/9 (completed, 95 active min, handoff 1.0; scored 12-16 06:07 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 76463ba1 committed; 3b3028ad deployed (not the same); the fix log's latest row LF.2256. |
-| Runs | 2 live: run-4474ba1f running at defect_fix_1_0; run-5b13190f failed at acceptance_author_0. |
+| Harness | 556be3d5 committed; 3b3028ad deployed (not the same); the fix log's latest row LF.2256. |
+| Runs | 2 live: run-66ec1fb9 running at principal_architect; run-5b13190f failed at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 39662970 (dirty tree, 2026-12-16 02:25 JST); `suite-production` green on 39662970 (dirty tree, 2026-12-16 02:28 JST). |

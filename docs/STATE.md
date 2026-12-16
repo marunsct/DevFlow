@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-16 22:55 JST (written by `loop.sh state`). Harness 434c1d94 committed; 4782c9e4 deployed (not the same).
-**Live, and stopped in the last day:** run-6f4941f2 running at technical_lead; run-5290f563 failed at failed; run-40c4e04b failed at product_manager; run-0ec816f8 failed at failed; run-5b13190f failed at acceptance_author_0
-**Last scored:** run-b626e66f textkit-lib 8/8 (completed, handoff 1.0; scored 12-16 22:55 JST); run-aff2b192 wordstats-cli 8/8 (completed, 39 active min, handoff 1.0; scored 12-16 21:53 JST); run-1699b5b2 notes-api-ruby 9/9 (completed, 49 active min, handoff 1.0; scored 12-16 21:51 JST).
+**As of:** 12-16 23:51 JST (written by `loop.sh state`). Harness 78e00d5a committed; 78e00d5a deployed.
+**Live, and stopped in the last day:** run-5290f563 failed at failed; run-40c4e04b failed at product_manager; run-0ec816f8 failed at failed; run-5b13190f failed at acceptance_author_0
+**Last scored:** run-6f4941f2 notes-api-csharp 9/9 (completed, 93 active min, handoff 1.0; scored 12-16 23:37 JST); run-b626e66f textkit-lib 8/8 (completed, 57 active min, handoff 1.0; scored 12-16 22:55 JST); run-aff2b192 wordstats-cli 8/8 (completed, 39 active min, handoff 1.0; scored 12-16 21:53 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 434c1d94 committed; 4782c9e4 deployed (not the same); the fix log's latest row LF.2264. |
-| Runs | 5 live: run-6f4941f2 running at technical_lead; run-5290f563 failed at failed; run-40c4e04b failed at product_manager; run-0ec816f8 failed at failed; run-5b13190f failed at acceptance_author_0. |
+| Harness | 78e00d5a committed; 78e00d5a deployed; the fix log's latest row LF.2264. |
+| Runs | 4 live: run-5290f563 failed at failed; run-40c4e04b failed at product_manager; run-0ec816f8 failed at failed; run-5b13190f failed at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on efdad015 (dirty tree, 2026-12-16 12:41 JST); `suite-production` green on efdad015 (dirty tree, 2026-12-16 12:43 JST). |
+| Suites | `suite` green on b1323bf0 (clean tree, 2026-12-16 23:16 JST); `suite-production` green on b1323bf0 (clean tree, 2026-12-16 23:18 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -43,8 +43,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-0c. **Launch path (Fable review 12-16, accepted in part; owner answers on R1-R9 pending):** stop gate point fixes; built, not deployed: LF.2261 (README names settings), LF.2262 (usage synopsis), LF.2203 (contract and README-start gaps are known defects, merged from its branch), LF.2263 (final brief check is a known defect), LF.2264 (default-allow: only listed run-backed gaps block; replay: blocked 171 -> 71, false alarms 120 -> 39). Next: both suites, one deploy at a gap with no run live, freeze the SHA, qualification batch of 40 starts (12-18/19, criteria Q1-Q9 in the review), go/no-go 12-20, first invited users 12-22; the medium run (`tests/brief_medium.md`) after the batch as exploration.
-   Deployed so far: 4782c9e4 (LF.2204-2260, Batch 9 frozen on it). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
+0c. **Launch path (Fable review 12-16, accepted in part; owner answers on R1-R9 pending):** stop gate point fixes; built, not deployed: LF.2261 (README names settings), LF.2262 (usage synopsis), LF.2203 (contract and README-start gaps are known defects, merged from its branch), LF.2263 (final brief check is a known defect), LF.2264 (default-allow: only listed run-backed gaps block; replay: blocked 171 -> 71, false alarms 120 -> 39). **Deployed 12-16 23:41 JST at 78e00d5a (both suites green on b1323bf0; no run live; verified in the worker).** Next: freeze 78e00d5a, qualification batch of 40 starts (12-18/19, criteria Q1-Q9 in the review), go/no-go 12-20, first invited users 12-22; the medium run (`tests/brief_medium.md`) after the batch as exploration.
+   Deployed so far: 78e00d5a (LF.2204-2264); Batch 9 was frozen on 4782c9e4. Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).

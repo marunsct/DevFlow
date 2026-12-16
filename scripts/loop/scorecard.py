@@ -8,9 +8,15 @@ scored before the record named its own) and prints Markdown tables:
 - per week from Tuesday 2026-10-20: runs, hidden marks, the verdicts, the not-deliverable runs that passed every hidden
   test (false alarms), median wall minutes, harness versions and runs on mixed versions;
 - per family: its last five runs;
-- per harness version: runs, mixed, full hidden marks, not deliverable;
+- per harness version: runs, mixed, full hidden marks, not deliverable, delivered by starts with its 95% Wilson
+  interval, and pass^2 (briefs whose two runs were both delivered with full hidden marks);
 - per blocking check: the runs it blocked and how many of them really lost a hidden or quality test, beside the base
   rate. The kinds are `gap_precision.blocking_kind` over the verdict's own split of the gaps, as `loop.sh audit` uses.
+
+Every started run counts (Fable review 2026-12-16, C2): a run that ended failed or cancelled is a start that delivered
+nothing, whether `loop.sh score` scored its product or, having none, wrote a start record (`outcome`, `stage`,
+`reason`; `scripts/bench/start_record.py`). Rates by starts are `starts.py`'s, the same reading `loop.sh qualify` and
+`loop.sh taxonomy` use.
 
 A run is dated by its record's `started_at` (written by `loop.sh score` since the scorecard existed); an older record
 falls back to its file's time, which moves when a run is rescored, and the scorecard says how many it dated so.
@@ -157,7 +163,13 @@ def summary(runs: list[dict]) -> dict:
     scored = [r for r in runs if r["score"] is not None]
     verdicts = Counter(r["verdict"] for r in runs)
     not_deliverable = verdicts["not_deliverable"]
+    starts = _starts()
+    outcomes = Counter(starts.outcome(r["record"]) for r in runs)
     return {
+        "starts": len(runs) - outcomes[starts.UNFINISHED],
+        "failed_starts": outcomes[starts.FAILED],
+        "delivered_by_starts": outcomes[starts.DELIVERED],
+        "pass_twice": starts.pass_twice([(r["family"], r["record"]) for r in runs]),
         "runs": len(runs),
         "scored": len(scored),
         "full": sum(full_marks(r) for r in scored),
@@ -201,6 +213,14 @@ def last_per_family(runs: list[dict], last: int = LAST_PER_FAMILY) -> dict[str, 
         families[run["family"]].append(run)
     return {name: sorted(group, key=lambda r: (r["day"], r["run"]), reverse=True)[:last]
             for name, group in sorted(families.items())}
+
+
+def _starts():
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import starts
+
+    return starts
 
 
 def _gap_precision():
@@ -251,8 +271,8 @@ def weekly_lines(runs: list[dict], origin: date = ORIGIN) -> list[str]:
         f"## Per week (from {origin.isoformat()}, JST)", "",
         "| Week from | Runs | Hidden scored | Full hidden marks | Mean hidden | Delivered | Cuts / known defects "
         "| Not deliverable | No verdict | False alarms (of not deliverable) | Strict false alarms | Median wall min "
-        "| Versions | Mixed versions |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Versions | Mixed versions | Starts | Failed | Delivered by starts (95% CI) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for week, s in weekly(runs, origin):
         out.append(
@@ -260,7 +280,8 @@ def weekly_lines(runs: list[dict], origin: date = ORIGIN) -> list[str]:
             f"| {s['delivered']} | {s['cuts']} | {s['not_deliverable']} | {s['no_verdict']} "
             f"| {s['false_alarms']} ({_pct(s['false_alarms'], s['not_deliverable'])}) "
             f"| {s['strict_false_alarms']} ({_pct(s['strict_false_alarms'], s['not_deliverable'])}) "
-            f"| {_num(s['wall'])} | {s['versions']} | {s['mixed']} |"
+            f"| {_num(s['wall'])} | {s['versions']} | {s['mixed']} | {s['starts']} | {s['failed_starts']} "
+            f"| {_starts().rate(s['delivered_by_starts'], s['starts'])} |"
         )
     before = sum(week_of(r["day"], origin) is None for r in runs)
     if before:
@@ -285,11 +306,14 @@ def family_lines(runs: list[dict], last: int = LAST_PER_FAMILY) -> list[str]:
 def version_lines(runs: list[dict], most: int = MOST_VERSIONS) -> list[str]:
     versions = by_version(runs)
     out = [f"## Per harness version (newest first, at most {most})", "",
-           "| Harness | First day | Runs | Mixed versions | Full hidden marks | Not deliverable | False alarms |",
-           "|---|---|---|---|---|---|---|"]
+           "| Harness | First day | Runs | Mixed versions | Full hidden marks | Not deliverable | False alarms "
+           "| Starts | Failed | Delivered by starts (95% CI) | pass^2 (briefs) |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for sha, first, s in versions[:most]:
+        good, briefs = s["pass_twice"]
         out.append(f"| {_short(sha)} | {first.isoformat()} | {s['runs']} | {s['mixed']} | {s['full']}/{s['scored']} "
-                   f"| {s['not_deliverable']} | {s['false_alarms']} |")
+                   f"| {s['not_deliverable']} | {s['false_alarms']} | {s['starts']} | {s['failed_starts']} "
+                   f"| {_starts().rate(s['delivered_by_starts'], s['starts'])} | {good}/{briefs} |")
     unknown = sum(not r["harness_sha"] for r in runs)
     notes = []
     if len(versions) > most:
@@ -320,8 +344,16 @@ def precision_lines(runs: list[dict]) -> list[str]:
 
 def render(runs: list[dict], today: date, origin: date = ORIGIN) -> str:
     by_file = sum(r["dated_by"] == "file time" for r in runs)
+    starts = _starts()
+    unproduced = sum(r["record"].get("outcome") in ("failed", "cancelled") and r["score"] is None for r in runs)
     out = [f"# Scorecard {today.isoformat()}", "",
-           f"{len(runs)} scored records. Generated by `scripts/loop/scorecard.py` from `data/bench` and the KPI ledger."]
+           f"{len(runs)} records, {unproduced} of them runs that ended with no product to score. Generated by "
+           f"`scripts/loop/scorecard.py` from `data/bench` and the KPI ledger. Rates by starts count every started "
+           f"run, failed ones included, with a 95% Wilson interval."]
+    unfinished = sum(starts.outcome(r["record"]) == starts.UNFINISHED for r in runs)
+    if unfinished:
+        out.append(f"{unfinished} record(s) name no finished status (scored while running, or before statuses were "
+                   f"kept) and are not counted as starts.")
     if by_file:
         out.append(f"{by_file} of them carry no `started_at` and are dated by their file's time instead, which moves "
                    f"when a run is rescored: their weeks are approximate.")

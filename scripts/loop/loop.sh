@@ -43,10 +43,16 @@
 #   scripts/loop/loop.sh bench <name>        start a run from benchmarks/<name>/brief.md (needs LOOP_USER/LOOP_PASSWORD);
 #                                            a brownfield bench's bench.json "base" seeds the workspace (SEED=<dir> for start)
 #   scripts/loop/loop.sh score [run] [name]  score a run's product against the benchmark's hidden tests
-#                                            (scripts/bench/score.py); the result lands in data/bench/<run>.json
+#                                            (scripts/bench/score.py); the result lands in data/bench/<run>.json; a run
+#                                            that ended failed or cancelled with no product gets a start record there
+#                                            (outcome, stage, reason; scripts/bench/start_record.py)
 #   scripts/loop/loop.sh scorecard [--write] the weekly scorecard from data/bench and the KPI ledger: per week, per family,
-#                                            per harness version and each blocking check's precision; --write keeps it
+#                                            per harness version and each blocking check's precision; delivered by starts
+#                                            (failed starts counted) with 95% Wilson intervals and pass^2; --write keeps it
 #                                            in reports/scorecard/<date>.md (scorecard.py, on the host, no model)
+#   scripts/loop/loop.sh qualify <batch.md> [--first-contact FAMILY,..]  the launch criteria Q1-Q9 (Fable review
+#                                            2026-12-16, 3.1) over a batch file's table and data/bench: pass, FAIL, open
+#                                            or by hand, each rate with its 95% Wilson interval (qualify.py, read-only)
 #   scripts/loop/loop.sh checks [labels] [--write]  how often each cross-file check fires over the stored
 #                                            workspaces, and its precision against labels (check_precision.py)
 #   scripts/loop/loop.sh gate-replay [--without KIND].. [--by gap|blocking] [--top N] [--from-dir DIR]
@@ -249,7 +255,24 @@ score)
   [ -n "$name" ] && [ -d "benchmarks/$name/hidden" ] || { echo "say which benchmark: score <run> <name>" >&2; exit 2; }
   ws="/app/data/workspaces/default/workspace-$run"
   project=$(docker compose exec -T worker cat "$ws/.project-directory" 2>/dev/null | tr -d '\r\n')
-  [ -n "$project" ] || { echo "$run has no project directory yet" >&2; exit 1; }
+  if [ -z "$project" ]; then
+    # A run that ended failed or cancelled before it wrote a project is still a start (Fable review C2): its record
+    # says so, with the stage and the reason, so no rate over data/bench leaves it out.
+    status=$("${DB[@]}" "select status from runs where run_id='$run'" | tr -d '[:space:]')
+    case "$status" in
+      failed|cancelled)
+        stage=$("${DB[@]}" "select current_stage from runs where run_id='$run'" 2>/dev/null | head -1)
+        reason=$("${DB[@]}" "select coalesce(error, stop_reason, '') from runs where run_id='$run'" 2>/dev/null | tr '\n' ' ')
+        started_at=$("${DB[@]}" "select created_at from runs where run_id='$run'" 2>/dev/null | head -1)
+        model_last=$("${DB[@]}" "select coalesce(model_last,'') from runs where run_id='$run'" 2>/dev/null | head -1)
+        log=$(mktemp); docker compose exec -T worker cat "/app/data/transcripts/$run.jsonl" > "$log" 2>/dev/null || true
+        mkdir -p data/bench
+        "$PY" "$ROOT/scripts/bench/start_record.py" "data/bench/$run.json" "$name" "$status" "$stage" "$reason" \
+          "$started_at" "$log" "$model_last" && echo "result: data/bench/$run.json"
+        rm -f "$log"; exit 0 ;;
+    esac
+    echo "$run has no project directory yet" >&2; exit 1
+  fi
   docker compose exec -T -u root worker sh -c "rm -rf /tmp/bench-src/$name && mkdir -p /tmp/bench-src"
   docker cp "benchmarks/$name" "$WORKER_C:/tmp/bench-src/$name" >/dev/null
   docker cp scripts/bench/score.py $WORKER_C:/tmp/bench-src/score.py >/dev/null
@@ -493,6 +516,7 @@ state) shift; "$PY" "$HERE/state_blocks.py" ;;
 measuring) shift; "$PY" "$HERE/switch_register.py" ;;
 gap-precision) shift; "$PY" "$HERE/gap_precision.py" data/bench ;;
 scorecard) shift; "$PY" "$HERE/scorecard.py" "$@" ;;
+qualify) shift; "$PY" "$HERE/qualify.py" "$@" ;;
 gate-replay) shift; "$PY" "$HERE/gate_replay.py" "$@" ;;
 blind-spots) shift; "$PY" "$HERE/blind_spots.py" "$@" ;;
 disputes) shift; docker exec -i "$WORKER_C" python3 - /app/data/workspaces/default < "$HERE/disputes.py" | "$PY" "$HERE/disputes.py" --join "$ROOT/data/kpi/ledger.csv" ;;

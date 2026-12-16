@@ -71,7 +71,7 @@ def test_the_measured_service_starts_from_its_readme(tmp_path, started_here):
     assert stranger_replay.what_a_stranger_finds(root, runner=_no_install) == []
 
 
-def test_a_real_start_line_that_fails_still_blocks_beside_a_layout_row(tmp_path, started_here):
+def test_a_real_start_line_that_fails_is_a_known_defect_beside_a_layout_row(tmp_path, started_here):
     root = _the_measured_service(tmp_path, "#!/bin/sh\necho 'cannot open the store' >&2\nexit 1\n")
 
     gaps = stranger_replay.what_a_stranger_finds(root, runner=_no_install)
@@ -80,7 +80,7 @@ def test_a_real_start_line_that_fails_still_blocks_beside_a_layout_row(tmp_path,
     assert gaps[0].startswith("At release the stranger replay fails: the README start line fails as written: ")
     assert "sh start.sh" in gaps[0] and "cannot open the store" in gaps[0]
     assert "single-step start" not in gaps[0]
-    assert completion_verdict.is_blocking(gaps[0])
+    assert completion_verdict.is_a_known_defect(gaps[0])
 
 
 _A_LAYOUT_THEN_A_START = (

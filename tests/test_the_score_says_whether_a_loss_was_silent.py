@@ -35,7 +35,7 @@ report = _load("report")
 def test_a_completed_run_s_verdict_is_recorded(tmp_path):
     cut = "AC-4 ships deferred, unproven by the suite: the export view"
     assert score.harness_verdict(tmp_path / "p", "completed", [cut])["verdict"] == "delivered_with_cuts"
-    assert score.harness_verdict(tmp_path / "p", "completed", ["The project has no README: x"])["verdict"] == "not_deliverable"
+    assert score.harness_verdict(tmp_path / "p", "completed", ["Adding the release files failed: x"])["verdict"] == "not_deliverable"
     assert "verdict" not in score.harness_verdict(tmp_path / "p", "failed", [])
 
 

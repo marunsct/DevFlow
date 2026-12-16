@@ -240,15 +240,46 @@ def verdict(gaps: list[str] | None) -> str:
     return DELIVERED_WITH_CUTS if any(is_a_cut(gap) or is_a_unit_shortfall(gap) for gap in texts) else DELIVERED
 
 
+#: The gaps that block: each is the finding of the harness running the product, or of a tool that read what ships,
+#: not of a check reading prose against prose. Every other gap - a kind no rule here names, a new check's first
+#: wording included - is a note shown to the reader and blocks nothing (Fable review 2026-12-16, C1; the owner's
+#: 12-13 decision: default-allow, blockers by evidence). Before, "every other text blocks, a new one included", so each
+#: new check or rewording blocked right products until a pattern was added: twelve fixes in four days.
+_BLOCKS = re.compile("|".join((
+    # The product answered a request wrongly, or failed one it should have refused (the harness's own probes).
+    r"At release a harness probe still finds",
+    # Its install, its CI file's test command, or the product its README started failed when a stranger ran them.
+    r"At release the stranger replay fails:",
+    # The locked suite failed again on the product as it ships.
+    r"The product changed at release, after the suite last measured it, and the suite run again failed",
+    # The setup the suite stands on was never proven to run.
+    r"The project setup was never proven:",
+    # A dependency that ships has a published advisory.
+    r"A dependency that ships has a known advisory:",
+    # A review finding that the product destroys stored data, backed by a failing behaviour.
+    r"A review finding that the product destroys stored data is still open at release",
+    # The brief's own example, tried against the product (the request is sent, not read).
+    r"Brief check: ",
+    # No suite stood behind the sprints, the release's own files could not be added, or the last sprint's suite still
+    # said the product is not ready: the product is unproven or not complete.
+    r"No acceptance suite was locked",
+    r"Adding the release files failed",
+    r"An escalation left this open: The product is not ready to release",
+    # A credential written into the product's own files, found by a scan of what ships.
+    r"`[^`]+` line \d+ holds [^:]+: a credential must come from the environment",
+)))
+
+
 def is_blocking(gap: str) -> bool:
-    """Whether this gap means the product may not work. An unknown kind does; a stated scope cut or a known defect,
-    named to the reader as such, does not."""
+    """Whether this gap means the product may not work: one of `_BLOCKS` (the harness ran the product, or a tool read
+    what ships, and it failed), or a milestone review's [blocking] finding recorded as a risk. Any other gap, a scope
+    cut or a known defect included, is named to the reader and blocks nothing."""
     text = str(gap).lstrip()
     if is_a_cut(text) or is_a_known_defect(text):
         return False
     if text.startswith(_A_MILESTONE_RISK):
         return bool(_BLOCKING_FINDING.search(text))
-    return _NOTES.match(text) is None
+    return _NOTES.match(text) is None and _BLOCKS.match(text) is not None
 
 
 def split(gaps: list[str] | None) -> tuple[list[str], list[str]]:

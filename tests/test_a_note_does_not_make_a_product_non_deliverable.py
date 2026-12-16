@@ -3,6 +3,9 @@
 Measured on nine finished runs: all nine were marked non-deliverable, five of them at full hidden marks, so the mark
 said nothing. What only a reader should know now stays beside it as a note, and a kind of gap nobody listed still
 blocks.
+
+Since 2026-12-16 (Fable review, C1; the owner's 12-13 decision): a kind of gap nobody listed is a note, and only the
+listed kinds block - each the finding of the harness running the product or of a tool reading what ships.
 """
 from __future__ import annotations
 
@@ -42,21 +45,22 @@ NOTES = [
     # Calibrated on hidden and quality tests (deep review 2026-11-18, B4): these lost no more often than any run.
     "14 of the project's own unit tests still fail and ship failing (the locked acceptance suite passes): a; b.",
     "At release, reading the files still finds: the page calls a route no server has.",
+    # Documents and tool reports that say nothing of the product failing: named to the reader, never a block.
+    "`app/README.md` says nowhere how to run the product: name the commands that install, start and test it.",
+    "The project has no README: someone who did not write it cannot tell how to install it.",
+    "The interface contract's checks could not run at release: their runner wrote no report.",
+    # A kind nobody listed is a note, and a note's words later in the line do not make it a block either way.
+    "A kind of gap written after this test: The suite was locked with this still open.",
 ]
 
 BLOCKING = [
     "No acceptance suite was locked; the milestone reviews were the only gate.",
     "The project setup was never proven: `stack-setup.json` cannot be used.",
-    "`app/README.md` says nowhere how to run the product: name the commands that install, start and test it.",
-    "The project has no README: someone who did not write it cannot tell how to install it.",
     "`app/config.py` line 3 holds a key: a credential must come from the environment.",
     "At release a harness probe still finds: Writes made at the same moment are not each kept: DELETE /a/{id}",
-    "The interface contract's checks could not run at release: their runner wrote no report.",
     "Adding the release files failed: disk full",
     "A milestone review's findings were recorded as risks, not fixed (DR-20): [blocking] correctness: the brief's limit is exceeded.",
     "An escalation left this open: The product is not ready to release - the acceptance suite says: AC-2 failed.",
-    # A note's words later in the line do not make it one, and nobody has listed this kind.
-    "A kind of gap written after this test: The suite was locked with this still open.",
 ]
 
 

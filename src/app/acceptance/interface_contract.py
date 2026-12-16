@@ -2094,6 +2094,29 @@ def what_a_described_output_shows(printed: str, on_standard_error: str, expected
     return "unchecked", "its printed text is described, not given"
 
 
+#: The synopsis a command prints for `--help`: `usage: tool [-h] [--json] [--top N] FILE`, an argument parser's wrapped
+#: lines after it included.
+_A_USAGE_SYNOPSIS = re.compile(r"^usage:[ \t]*(.*(?:\n[ \t]+\S.*)*)", re.I | re.M)
+#: An option a synopsis names: `-h`, `--top`.
+_AN_OPTION = re.compile(r"(?<![\w-])--?[A-Za-z][\w-]*")
+
+
+def _the_same_options_in_a_usage_synopsis(printed: str, expected: str) -> bool:
+    """Whether the command printed a usage synopsis naming the options the line's synopsis names.
+
+    A synopsis is the parser's own: the word it writes for a value (`FILE`, `file`, `N`, `COUNT`) and how it wraps its
+    lines are the library's choice, which the brief never fixes. Measured on one release (every hidden and quality test
+    passed): `--help -> stdout 'usage: python -m wordstats [-h] [--json] [--top N] FILE'` was failed against a product
+    printing `usage: python -m wordstats [-h] [--json] [--top N] file` and its description, for the case of one word.
+    """
+    given = _A_USAGE_SYNOPSIS.match(str(expected or "").strip())
+    shown = _A_USAGE_SYNOPSIS.search(str(printed or ""))
+    if not given or not shown:
+        return False
+    wanted = set(_AN_OPTION.findall(given.group(1)))
+    return bool(wanted) and wanted == set(_AN_OPTION.findall(shown.group(1)))
+
+
 def what_the_printed_text_shows(printed: str, on_standard_error: str, expected: str, *,
                                 a_success_line: bool = True) -> tuple[str, str]:
     """("kept" | "broken" | "unchecked", why) for what a command printed, against the text its contract line gives.
@@ -2108,7 +2131,7 @@ def what_the_printed_text_shows(printed: str, on_standard_error: str, expected: 
     with every new shape.
     """
     out, err = str(printed or "").strip(), str(on_standard_error or "").strip()
-    if _it_printed(out, expected):
+    if _it_printed(out, expected) or _the_same_options_in_a_usage_synopsis(out, expected):
         return "kept", ""
     if _NOTHING_PRINTED.match(expected.strip()):
         # `(empty)`, `nothing`: the literal is no text at all, so any text on standard output differs from it.

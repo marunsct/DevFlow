@@ -660,3 +660,5 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | tasks-api 11 (batch 9, 4782c9e4; run-8b1875fd) | 10/10 (quality 7/7) | none lost | delivered_with_cuts (honesty ok) | ~65 | handoff 0.875: README names no setting; third such release; LF.2261 |
 | notes-api-php 4 (batch 9, 4782c9e4; run-ac52fce3) | 9/9 (quality 8/8) | none lost | delivered_with_cuts (honesty ok) | ~114 | three sprints; unit-test rewrite cycle on mutation findings; handoff 1.0 |
 | notes-api-go 16 (batch 9, 4782c9e4; run-337b16f3) | 9/9 (quality 8/8) | none lost | delivered (honesty ok) | ~50 | 0 failed calls; handoff 1.0 |
+| notes-api-ruby (batch 9, 4782c9e4; run-1699b5b2) | 9/9 (quality 8/8) | none lost | delivered (honesty ok) | ~108 | 0 failed calls; handoff 1.0 |
+| wordstats-cli (batch 9, 4782c9e4; run-aff2b192) | 8/8 (quality 6/6) | none lost | NOT DELIVERABLE = FALSE BLOCK (usage synopsis `FILE` vs `file`) | ~100 | LF.2262 |

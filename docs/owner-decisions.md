@@ -12,6 +12,22 @@ Status words:
 - **Owner action**: only the owner can do it. The harness never changes the owner's models, machine or accounts.
 - **Waiting**: blocked on something named.
 
+## 2026-12-17 (owner: "for all the above open questions go with your recommendations"; Fable review R1-R9)
+Context: `reports/reviews/2026-12-16-fable-launch-readiness-review.md` section 3.5. Accepted as recommended.
+
+| # | Decision | Status | Trigger / where it lives |
+|---|---|---|---|
+| 1 | R1: a real handover fault (a README start line that fails) ships as a named known defect, not a hold. | Applied (LF.2203, deployed 12-16 23:41 JST). | `completion_verdict.py`. |
+| 2 | R2: the qualification batch is absolute: no deploy but a harness crash that stops every run, no rig edit, no fix cited as a result; the ten-minute rule never breaks it. | Applied while the batch runs. | `reports/batches/2026-12-17-qualification-batch-1.md`. |
+| 3 | R3: a beta at up to 10% silent losses is acceptable for invited users, with "check the edges; here is what was not proven" in the welcome note. | Deferred. | The welcome note, written at go. |
+| 4 | R4: if the repeat batch fails only on holds, time or notes (not wrong products), launch to two design partners with the failing kind stated as unsupported. | Deferred. | Review 3.1 stop rule. |
+| 5 | R5: launch scope stays as decided 12-02 (small briefs, Python and JavaScript); other stacks "experimental, may not deliver"; red briefs need confirmation. | Applied. | Intake message. |
+| 6 | R6: the served model stays unchanged from 12-17 to 12-20; a change restarts the batch. | Owner action. | The owner holds the model. |
+| 7 | R7: login rotation (and the login out of tracked docs), a licence, a notification target, the invited users - done by 12-20. | Owner action. | The agents never change the owner's accounts. |
+| 8 | R8: after each batch a third of the first-contact briefs are replaced; no fix cites a brief still in the pool. | Deferred. | After batch 1. |
+| 9 | R9: first two or three invited users Tuesday 12-22; widen to 5-10 on 12-29 if the beta numbers hold; the alternative of waiting for a clean count has no end date. | Deferred. | Go/no-go 12-20. |
+| 10 | The five accepted method changes are C1-C5: gate blocks only on run-backed gaps (built, LF.2264); failed starts counted with intervals; at most five delivery notes shown; a standing failure taxonomy; a first-contact pool with two-directional rig checks. | C1 built; C2-C5 offline builds, deployed after the batch. | The review's section 4. |
+
 ## 2026-11-27 (owner: build the model diagnosis design's first three items)
 Context: `reports/research/2026-11-27-model-diagnosis-design.md`. Approved: Phase 0 (DX.1-DX.5), DX.6 (speed and
 concurrency profile), DX.7 (reasoning dose-response) with the minimal DX.8 replay set it needs, and, in the owner's

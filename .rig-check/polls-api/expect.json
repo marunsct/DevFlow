@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "votes are taken on a closed poll; 'Anna' and 'anna' are counted as two voters",
+  "hidden": ["test_a_closed_poll_refuses_votes_and_keeps_its_results"],
+  "quality": ["test_the_same_name_in_other_capitals_is_the_same_voter"]}}

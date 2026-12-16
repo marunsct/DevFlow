@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "a fraction such as 1/2 is left as written; a new quantity is cut off at two decimal places instead of rounded",
+  "hidden": ["test_fractions_are_scaled_and_printed_as_numbers"],
+  "quality": ["test_quantities_are_rounded_to_two_decimal_places_not_cut_off"]}}

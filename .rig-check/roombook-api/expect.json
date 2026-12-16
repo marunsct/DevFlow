@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "the overlap check counts a booking starting when another ends as a clash, and misses one lying around another",
+  "hidden": ["test_a_booking_may_start_exactly_when_the_previous_one_ends"],
+  "quality": ["test_a_booking_inside_or_around_another_is_refused"]}}

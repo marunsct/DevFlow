@@ -20,15 +20,19 @@ BENCHES = sorted(p for p in ROOT.iterdir() if p.is_dir())
 def test_the_benchmark_has_every_part(bench: Path) -> None:
     spec = json.loads((bench / "bench.json").read_text())
     # A customer brief (launch plan L2) is prose with no Interface section; its tests find what it leaves open.
-    if not spec.get("customer_brief"):
+    # A first-contact brief (review C5) is prose too, naming its interface in sentences rather than under a heading.
+    if not (spec.get("customer_brief") or spec.get("first_contact")):
         assert "## Interface" in (bench / "brief.md").read_text()
     assert any((bench / "hidden").iterdir())
     assert spec["kind"]
     # A language-sweep benchmark (LR.43) reuses another's tests, proven fair on that one's references; its own hidden
     # tests must be that benchmark's, unchanged. A benchmark whose reference is still to be written says so.
     source = ROOT / spec["tests_from"] if spec.get("tests_from") else bench
+    # A first-contact family keeps its reference beside its broken twin, out of the folder the scorer copies
+    # (`.rig-check/<name>/`, checked both ways by `scripts/bench/rig_check.py`).
+    reference = (ROOT.parent / ".rig-check" / bench.name if spec.get("first_contact") else source) / "reference"
     if not spec.get("reference_pending"):
-        assert any((source / "reference").iterdir())
+        assert any(reference.iterdir())
     if source is not bench:
         for test in (source / "hidden").glob("*.py"):
             assert (bench / "hidden" / test.name).read_bytes() == test.read_bytes()

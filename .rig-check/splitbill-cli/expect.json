@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "the payer always takes a share, even when the list after | leaves them out; an amount below 0 is accepted",
+  "hidden": ["test_a_payment_with_a_list_is_shared_only_by_those_named_even_without_the_payer"],
+  "quality": ["test_an_amount_of_zero_or_below_is_refused_naming_the_line"]}}

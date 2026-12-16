@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cottage guestbook</title>
+<style>
+  body { font-family: Georgia, serif; max-width: 36rem; margin: 0 auto; padding: 1rem; }
+  label { display: block; margin-top: .6rem; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; }
+  li { list-style: none; border-top: 1px solid #ccc; padding: .5rem 0; }
+  .message { white-space: pre-wrap; margin: .2rem 0 0; }
+  #problem { color: #a00; }
+</style>
+</head>
+<body>
+<h1>Cottage guestbook</h1>
+<form id="sign">
+  <label for="name">Name</label><input id="name" maxlength="100">
+  <label for="message">Message</label><textarea id="message" rows="3"></textarea>
+  <p id="problem"></p>
+  <button type="submit">Sign the guestbook</button>
+</form>
+<ul id="entries"></ul>
+<script>
+  const list = document.getElementById('entries');
+  function show(entries) {
+    list.replaceChildren(...entries.map((entry) => {
+      const item = document.createElement('li');
+      const who = document.createElement('strong');
+      who.textContent = entry.name;
+      const words = document.createElement('p');
+      words.className = 'message';
+      words.textContent = entry.message;
+      item.append(who, words);
+      return item;
+    }));
+  }
+  async function load() { show(await (await fetch('/api/entries')).json()); }
+  document.getElementById('sign').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = document.getElementById('name').value;
+    const message = document.getElementById('message').value;
+    const problem = document.getElementById('problem');
+    if (!name.trim() || !message.trim()) { problem.textContent = 'Please write your name and a message.'; return; }
+    const answer = await fetch('/api/entries', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, message }) });
+    if (answer.status !== 201) { problem.textContent = (await answer.json()).error || 'That was not saved.'; return; }
+    problem.textContent = '';
+    document.getElementById('message').value = '';
+    await load();
+  });
+  load();
+</script>
+</body>
+</html>

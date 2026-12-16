@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "paths are counted with their query strings; paths asked for equally often stay in the order first seen",
+  "hidden": ["test_a_path_is_counted_without_its_query_string"],
+  "quality": ["test_paths_asked_for_equally_often_go_in_alphabetical_order"]}}

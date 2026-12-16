@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "each person's share is rounded to the nearest cent, not up; zero people is taken (the results show Infinity)",
+  "hidden": ["each person's share is rounded up to the next cent"],
+  "quality": ["zero people leaves the results empty and says what is wrong"]}}

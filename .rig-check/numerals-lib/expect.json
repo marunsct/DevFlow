@@ -1,0 +1,5 @@
+{"broken": {
+  "why": "to_roman writes M as many times as needed past 3999; from_roman adds and subtracts the letters without checking the form, so IIII, VX, MMMM and IIX read as numbers",
+  "hidden": ["test_numbers_past_3999_raise_value_error", "test_four_of_a_kind_is_not_a_numeral"],
+  "quality": ["test_only_the_six_subtractive_pairs_are_allowed", "test_mmmm_is_past_the_largest_number",
+              "test_only_the_form_to_roman_would_write_is_read"]}}

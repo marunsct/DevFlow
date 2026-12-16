@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "the server takes a message of any length; the page writes each message in as markup (innerHTML)",
+  "hidden": ["the API refuses a message longer than 280 characters with 400 and saves nothing"],
+  "quality": ["markup in a message is shown as typed and never run"]}}

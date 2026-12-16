@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "a draw is worth 0 points; teams still level are ordered by name from Z to A",
+  "hidden": ["test_a_win_is_three_points_a_draw_one_and_a_loss_none"],
+  "quality": ["test_teams_still_level_are_ordered_by_name_from_a_to_z"]}}

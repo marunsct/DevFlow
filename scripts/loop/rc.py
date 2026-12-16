@@ -93,7 +93,8 @@ def families(bench_root: Path, *, fit: Callable[[str], dict] | None = None, expe
 
     In: a brief the fit check calls green or amber on a supported stack (an experimental stack only with
     `experimental`). Out: a red fit, an experimental stack, a change to a base product (a brownfield bench is not a
-    small brief), and anything named in `exclude`.
+    small brief), a first-contact brief (run once in a qualification batch, review C5), and anything named in
+    `exclude`.
     """
     fit = fit or _real_fit
     skip = set(exclude)
@@ -107,6 +108,11 @@ def families(bench_root: Path, *, fit: Callable[[str], dict] | None = None, expe
             continue
         if spec.get("base") or spec.get("brownfield"):
             left.append((name, "a change to a base product, not a new small brief"))
+            continue
+        # The first-contact pool (review C5): run once in a qualification batch, never swept, or its first contact
+        # would be spent on a plan's repeats.
+        if spec.get("first_contact"):
+            left.append((name, "a first-contact brief: run once in a qualification batch, never on a plan"))
             continue
         found = fit((folder / "brief.md").read_text(encoding="utf-8")) or {}
         verdict = str(found.get("verdict") or "")

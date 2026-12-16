@@ -37,6 +37,16 @@ measured. See `docs/architecture-decisions.md ADR-0005`.
 | `dupes-cli` | command-line program, a folder tree in, copies grouped by content | Python (customer brief, held out since 2026-12-13) | 10 + 5 quality | pytest (as a process) |
 | `openhours-lib` | library, a written week and holidays in, open now / next opening / next closing out | Python (customer brief, held out since 2026-12-13) | 10 + 5 quality | pytest (by import) |
 | `countdown-page` | browser app, days until each date counted on the day it is opened | any (customer brief, held out since 2026-12-13) | 10 + 5 quality | Playwright |
+| `polls-api` | HTTP service, polls with one vote a person and results in shares | Python (first contact, held out since 2026-12-17) | 9 + 6 quality | pytest + httpx |
+| `league-api` | HTTP service, match results in, a league table ordered by four rules out | JavaScript, Node (first contact, held out since 2026-12-17) | 9 + 6 quality | pytest + httpx |
+| `roombook-api` | HTTP service, room bookings that may not overlap | Python (first contact, held out since 2026-12-17) | 10 + 5 quality | pytest + httpx |
+| `accesslog-cli` | command-line program, a web server log in, counts and top paths out | Python (first contact, held out since 2026-12-17) | 9 + 4 quality | pytest (as a process) |
+| `splitbill-cli` | command-line program, shared payments in, each person's balance out | JavaScript, Node (first contact, held out since 2026-12-17) | 10 + 4 quality | pytest (as a `node` process) |
+| `recipescale-cli` | command-line program, a recipe scaled to a number of people | Python (first contact, held out since 2026-12-17) | 9 + 4 quality | pytest (as a process) |
+| `isbn-lib` | library, ISBN-10/13 checked and converted | Python (first contact, held out since 2026-12-17) | 9 + 6 quality | pytest (by import) |
+| `numerals-lib` | library, Roman numerals both ways in the standard form only | Python (first contact, held out since 2026-12-17) | 8 + 6 quality | pytest (by import) |
+| `tipsplit-page` | browser app, a bill's tip and each person's share as typed | JavaScript, static page (first contact, held out since 2026-12-17) | 9 + 5 quality | Playwright |
+| `guestbook-app` | page + its own service, a guestbook with a JSON API | JavaScript, Node (first contact, held out since 2026-12-17) | 9 + 4 quality | Playwright (page and API) |
 
 The last two hold the `browser-react` and `node-http-api` stack packs to the
 same hidden tests as their siblings: the briefs differ only in the stack they
@@ -128,6 +138,26 @@ failing with "rig could not find ..." rather than scoring a right product wrong.
 products spelled differently (full marks), one with a plausible bug (it loses exactly the tests aimed at it) and an
 empty one (every test says what the rig could not find); the page family's part needs a Playwright runner and is
 skipped without one. `reference/` and `mutants.json` are still owed (`reference_pending`).
+
+## The first-contact pool (2026-12-17)
+
+`polls-api`, `league-api`, `roombook-api`, `accesslog-cli`, `splitbill-cli`, `recipescale-cli`, `isbn-lib`,
+`numerals-lib`, `tipsplit-page` and `guestbook-app` are ten briefs no harness version has run, written for the
+qualification batch's first-contact criterion (Q6) of the launch-readiness review
+(`reports/reviews/2026-12-16-fable-launch-readiness-review.md`, C5): three services, three programs, two libraries, a
+page and a page with its own service, in Python or JavaScript, each in a domain no family above shares. Their
+`bench.json` says `first_contact` and `held_out_since`: Measure runs only (`MEASURE=1 loop.sh bench <name>`), each run
+once in a batch, on no sweep or release-candidate plan (`scripts/loop/rc.py` leaves `first_contact` families out), and
+never cited by a fix while it is in the pool. Unlike the customer briefs they are written in a person's words but spell
+out what the tests read (the command, routes, fields, labels, status codes and errors), so a competent engineer reading
+only the brief passes the hidden tests; every quality test holds a rule the brief states in a sentence.
+
+Each rig was checked in both directions before use (`scripts/bench/rig_check.py <name> --check`, which scores with
+`score.py`'s own `score()`): a reference product under `.rig-check/<name>/reference/` passes every hidden and quality
+test, a deliberately broken one under `.rig-check/<name>/broken/` fails exactly the tests its `expect.json` names (at
+least one hidden and one quality), and an empty product fails every test. The results are in
+`reports/audits/2026-12-17-first-contact-pool-rig-check.md`. After its first batch is scored a brief leaves the pool
+(remove `first_contact`) and becomes an ordinary held-out family.
 
 ## How a benchmark is laid out
 

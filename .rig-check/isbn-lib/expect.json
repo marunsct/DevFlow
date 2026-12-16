@@ -1,0 +1,4 @@
+{"broken": {
+  "why": "a lower-case x is not read as ten; an ISBN-13 starting with 979 is turned into an ISBN-10 instead of refused",
+  "hidden": ["test_a_979_isbn13_has_no_isbn10"],
+  "quality": ["test_a_lower_case_x_counts_as_ten"]}}

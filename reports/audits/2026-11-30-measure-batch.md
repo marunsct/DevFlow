@@ -641,3 +641,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | wordstats-cli 5 (batch 7, 3b3028ad; run-c309b481) | 8/8 (quality 6/6) | none lost | delivered (honesty ok) | 12-16 07:39 JST | about 32 min; no false block. |
 | textkit-lib 5 (batch 7, 3b3028ad; run-5d66327d) | 8/8 (quality 6/7) | SILENT LOSS: newline rewritten as tab in title_case | delivered_with_known_defects | 12-16 08:30 JST | about 38 min; specification example contradicted the brief; LF.2257 built (not deployed). |
 | pantry-api 8 (batch 7, 3b3028ad; run-66ec1fb9) | 10/10 after rig fix (7/10 before; quality 6/6) | none lost | delivered_with_cuts (honesty ok) | 12-16 09:00 JST | about 2 h 05 min; no false block; first score was a rig miss (PUT of quantity alone). |
+| tasks-api 10 (batch 7, 3b3028ad; run-c6a369d9) | 10/10 (quality 7/7) | none lost | delivered (honesty ok) | 12-16 10:00 JST | about 50 min (tasks-api 9: 105 min); no false block. |

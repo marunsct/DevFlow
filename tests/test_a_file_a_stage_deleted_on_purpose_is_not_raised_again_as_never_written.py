@@ -58,3 +58,15 @@ def test_the_delete_tool_keeps_what_it_deleted(tmp_path):
     delete_approved_artifact(root, "app/serve.js")
 
     assert planned_files.files_the_plan_named_that_are_missing(PLAN, str(root)) == []
+
+
+def test_a_ci_workflow_file_the_plan_names_is_found_in_its_dot_folder(tmp_path):
+    """The check skipped every dot folder, so a CI file that existed was raised as missing (LF.2259)."""
+    root = _workspace(tmp_path)
+    (root / ".github" / "workflows").mkdir(parents=True)
+    (root / ".github" / "workflows" / "app.yml").write_text("name: ci\n")
+
+    said = planned_files.files_the_plan_named_that_are_missing(["Write .github/workflows/app.yml to run the tests."],
+                                                                 str(root))
+
+    assert said == []

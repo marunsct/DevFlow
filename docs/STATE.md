@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-16 07:51 JST (written by `loop.sh state`). Harness 09737d78 committed; 3b3028ad deployed (not the same).
-**Live, and stopped in the last day:** run-66ec1fb9 running at acceptance_dispute; run-5b13190f failed at acceptance_author_0
-**Last scored:** run-c309b481 wordstats-cli 8/8 (completed, handoff 1.0; scored 12-16 07:51 JST); run-4474ba1f expenses-api 10/10 (completed, 53 active min, handoff 0.875; scored 12-16 07:06 JST); run-bd63715e csvsum-cli 9/9 (completed, 52 active min, handoff 1.0; scored 12-16 06:51 JST).
+**As of:** 12-16 10:07 JST (written by `loop.sh state`). Harness d707d138 committed; 3b3028ad deployed (not the same).
+**Live, and stopped in the last day:** run-0ec816f8 running at defect_fix_1_2; run-5b13190f failed at acceptance_author_0
+**Last scored:** run-c6a369d9 tasks-api 10/10 (completed, handoff 1.0; scored 12-16 10:07 JST); run-66ec1fb9 pantry-api 10/10 (completed, 121 active min, handoff 1.0; scored 12-16 09:07 JST); run-5d66327d textkit-lib 8/8 (completed, 33 active min, handoff 1.0; scored 12-16 08:36 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 09737d78 committed; 3b3028ad deployed (not the same); the fix log's latest row LF.2256. |
-| Runs | 2 live: run-66ec1fb9 running at acceptance_dispute; run-5b13190f failed at acceptance_author_0. |
+| Harness | d707d138 committed; 3b3028ad deployed (not the same); the fix log's latest row LF.2257. |
+| Runs | 2 live: run-0ec816f8 running at defect_fix_1_2; run-5b13190f failed at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 39662970 (dirty tree, 2026-12-16 02:25 JST); `suite-production` green on 39662970 (dirty tree, 2026-12-16 02:28 JST). |
+| Suites | `suite` green on 2067761b (dirty tree, 2026-12-16 08:42 JST); `suite-production` green on 2067761b (dirty tree, 2026-12-16 08:45 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -77,9 +77,8 @@ Earlier runs (11-22 and before): `reports/product-reviews/`, `reports/status-boa
    row is never the start line; a line that forbids an action is no unbuilt feature; a service start ended by the probe's time limit is unchecked.
    Batch 3 (frozen on 5bc040c6, 15 scored runs: 14 at full hidden marks, 4 falsely held, 1 real loss): `reports/product-reviews/2026-12-15-batch3-fresh-frozen-5bc040c6.md`.
    **Deployed 12-16 00:45 JST (76558c23): LF.2253 (switch SPEC_BOUNDS_NOT_IN_THE_BRIEF), LF.2254, LF.2255 (a service with no start file is given one).** Batch 5 so far: dupes-cli 5 10/10 and hours-cli 9 9/9, both delivered, no false block.
-   **Batch 6 (76558c23) done:** signups-api 5 10/10 but falsely held at release (a test-runner line asking exit 1; LF.2256 built), notes-api 7 9/9 delivered, fullstack-reading-list 9 FAILED at acceptance_author_0 (no structured answer after 3 retries; filed).
-   **Deployed 02:30 JST (3b3028ad): LF.2256. Batch 7 live (started 02:30, frozen):** signups-api 6 (run-1c2b007b), openhours-lib 4 (run-84db30bd).
-   Next after those: fullstack-reading-list again, then the other families (held-out need `MEASURE=1`); measure whether false holds reach 0.
+   **Batches 6 and 7 (76558c23, 3b3028ad) done:** 15 scored runs, 14 at full hidden marks; one false hold (signups-api 5, LF.2256), one silent loss (textkit-lib 5, LF.2257), two rig misses fixed (openhours-lib 3, pantry-api 8), two failed runs (fullstack-reading-list 9: acceptance author gave prose, filed; countdown-page 4: planned-files check re-raised a deleted file and an existing CI file, LF.2258 and LF.2259). Review: `reports/product-reviews/2026-12-16-batches4-7-fix-and-confirm.md`.
+   **Deploying LF.2257-2259 (11:20 JST, no run live), then Batch 8 frozen on the new commit:** textkit-lib, wordstats-cli, csvsum-cli (an "exactly as it was" brief), countdown-page, then the families that were falsely held.
    Still filed: openhours `next_opening` 8-day window, a leftover placeholder package at release, bookmarks-py page-load race in a locked test,
    .NET stack-trace reader gap, java `read_docs` Maven names, HTTP/page contract lines (159 of 174 remaining blocks), a refusal line that hangs.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.

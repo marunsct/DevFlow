@@ -213,6 +213,12 @@ def _interchangeable_names(candidate: str) -> set[str]:
     return {name}
 
 
+#: Dot folders that hold files a plan names on purpose: the CI file lives in `.github/workflows/` (LF.2259). Measured on one
+#: run: a plan named its CI workflow file, the file existed at the workspace root, and the check - which skipped every
+#: dot folder - raised it as missing on each attempt until the sprint ran out of them.
+_A_DOT_FOLDER_THAT_HOLDS_FILES = frozenset({".github", ".circleci", ".gitlab"})
+
+
 def _every_file_in(repository_root: str) -> tuple[set[str], set[str]]:
     """Every relative path in the workspace, and every basename in it."""
     paths: set[str] = set()
@@ -224,7 +230,7 @@ def _every_file_in(repository_root: str) -> tuple[set[str], set[str]]:
             for name in subdirectories
             if name not in IGNORED_DIRECTORIES
             and name not in _RUNNER_OUTPUT
-            and not name.startswith(".")
+            and (not name.startswith(".") or name in _A_DOT_FOLDER_THAT_HOLDS_FILES)
         ]
         for name in files:
             paths.add(os.path.relpath(os.path.join(directory, name), root))

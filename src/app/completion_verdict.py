@@ -62,8 +62,15 @@ _README_START_NOT_READ = (
     + r"(?!.*\(only `PORT` set[^)]*\) - `[^`]*` answered \d{3}\b)",
     re.escape("At release the stranger replay fails: the README names no line that starts the product"),
 )
+#: The final check of the last sprint against the operator's own brief, where a model reads the brief's words against the
+#: product's and names a requirement it finds unbuilt. Replayed on stored runs (gate replay, 2026-12-16): where it was
+#: the only gap that blocked, 1 of 9 runs lost a hidden or quality test (11%, against a base rate of 17%), and the three
+#: runs it held in the last two batches lost nothing - the product used a word the specification did not (`Remove` for
+#: `delete`). A check that predicts a lost test no more often than chance is named to the reader, not a block.
+_BRIEF_REQUIREMENT_NEVER_BUILT = r"The last sprint was accepted, but the brief has a requirement this run never built"
 _KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
-                           + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ), re.S)
+                           + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ)
+                           + "|" + _AT_AN_ESCALATION + _BRIEF_REQUIREMENT_NEVER_BUILT, re.S)
 #: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
 #: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run
 #: whose unit tests did not all run and pass is not plainly delivered: it reads "delivered with cuts".

@@ -545,6 +545,11 @@ _A_NAMED_VARIABLE = re.compile(
 #: Any other phrasing: a line that calls an upper-case name an environment variable or a setting. Three forms were
 #: added one release at a time (LF.756, LF.797, LF.809); this reads the next one without a fourth.
 _ANY_NAMED_SETTING = re.compile(r"(?<![\w`])`?([A-Z][A-Z0-9]*_[A-Z0-9_]+|[A-Z]{3,}[A-Z0-9]*)`?(?![\w])")
+#: A bullet of the Configuration section that opens with an upper-case name and a dash or colon: `- DATA_DIR - the
+#: directory holding the file; defaulting to "data"`. Under that heading it is a setting though no word calls it one;
+#: measured on three releases, the line was read for no variable and the README named no setting.
+_A_LEADING_NAME = re.compile(r"^\s*[-*]\s*`?([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[A-Z]{3,})`?\s*[-:\u2013\u2014]\s*(\S.*)$")
+_ITS_STATED_DEFAULT = re.compile(r"\bdefault(?:s|ing)?(?:\s+to|\s*:)\s*[`\"']?([^\s`\"';,]+)", re.IGNORECASE)
 _CALLED_A_SETTING = re.compile(r"\b(?:environment(?:\s+variable)?|env(?:\s+var(?:iable)?)?|variable|setting)\b", re.I)
 _ITS_DEFAULT = re.compile(r"\bDefault(?:s to)?:?\s*(.+?)(?:\.\s|\.?$)", re.IGNORECASE)
 #: The words a setting's line opens with that say what kind of setting it is, not what it sets.
@@ -565,6 +570,13 @@ def _the_configuration(root: Path) -> list[tuple[str, str, str]]:
     for line in (section.group(1) if section else "").splitlines():
         match = _A_VARIABLE.match(line)
         if not match:
+            if (leading := _A_LEADING_NAME.match(line)) and not _A_NAMED_VARIABLE.match(line):
+                rest = leading.group(2)
+                default = _ITS_STATED_DEFAULT.search(rest)
+                meaning = re.split(r";|\s+(?:and\s+)?default(?:s|ing)?\b", rest, maxsplit=1, flags=re.I)[0]
+                found.append((leading.group(1), (default.group(1).rstrip(".") if default else "").replace("|", "/"),
+                              " ".join(meaning.split()).rstrip(" .:").replace("|", "/")))
+                continue
             if not _A_NAMED_VARIABLE.match(line) and not _A_VARIABLE_IN_WORDS.match(line) \
                     and line.lstrip().startswith(("-", "*")) and _CALLED_A_SETTING.search(line):
                 token = _ANY_NAMED_SETTING.search(line)

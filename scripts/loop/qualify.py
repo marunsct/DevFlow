@@ -116,7 +116,7 @@ def parse(text: str) -> list[Row]:
     return rows
 
 
-def _ledger(path: Path) -> dict[str, dict]:
+def ledger_rows(path: Path) -> dict[str, dict]:
     try:
         with path.open(encoding="utf-8", newline="") as handle:
             return {row.get("run", ""): row for row in csv.DictReader(handle) if row.get("run")}
@@ -127,7 +127,7 @@ def _ledger(path: Path) -> dict[str, dict]:
 def attach(rows: list[Row], bench: Path, ledger: Path, benchmarks: Path, first_contact: set[str]) -> list[str]:
     """Fill each row's record and ledger row in place; the problems met, one line each."""
     problems: list[str] = []
-    kept = _ledger(ledger)
+    kept = ledger_rows(ledger)
     for row in rows:
         marked = benchmarks / row.family / "bench.json"
         try:

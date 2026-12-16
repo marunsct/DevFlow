@@ -53,6 +53,9 @@
 #   scripts/loop/loop.sh qualify <batch.md> [--first-contact FAMILY,..]  the launch criteria Q1-Q9 (Fable review
 #                                            2026-12-16, 3.1) over a batch file's table and data/bench: pass, FAIL, open
 #                                            or by hand, each rate with its 95% Wilson interval (qualify.py, read-only)
+#   scripts/loop/loop.sh taxonomy [--since YYYY-MM-DD | --batch <batch.md>]  every finished start in one failure
+#                                            class (failed start, rig disputed, silent loss, loss said, false hold, not
+#                                            scored, over time), ranked by runs x severity (taxonomy.py, read-only)
 #   scripts/loop/loop.sh checks [labels] [--write]  how often each cross-file check fires over the stored
 #                                            workspaces, and its precision against labels (check_precision.py)
 #   scripts/loop/loop.sh gate-replay [--without KIND].. [--by gap|blocking] [--top N] [--from-dir DIR]
@@ -517,6 +520,7 @@ measuring) shift; "$PY" "$HERE/switch_register.py" ;;
 gap-precision) shift; "$PY" "$HERE/gap_precision.py" data/bench ;;
 scorecard) shift; "$PY" "$HERE/scorecard.py" "$@" ;;
 qualify) shift; "$PY" "$HERE/qualify.py" "$@" ;;
+taxonomy) shift; "$PY" "$HERE/taxonomy.py" "$@" ;;
 gate-replay) shift; "$PY" "$HERE/gate_replay.py" "$@" ;;
 blind-spots) shift; "$PY" "$HERE/blind_spots.py" "$@" ;;
 disputes) shift; docker exec -i "$WORKER_C" python3 - /app/data/workspaces/default < "$HERE/disputes.py" | "$PY" "$HERE/disputes.py" --join "$ROOT/data/kpi/ledger.csv" ;;

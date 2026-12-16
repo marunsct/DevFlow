@@ -232,6 +232,41 @@ def _every_file_in(repository_root: str) -> tuple[set[str], set[str]]:
     return paths, basenames
 
 
+#: Where the run keeps the files a stage deliberately deleted (LF.2258), in the harness's own folder.
+DELETED_RECORD = ".harness/deleted_by_the_run.json"
+
+
+def note_deleted(repository_root: str, relative_path: str) -> None:
+    """Keep that a stage deleted `relative_path` on purpose, so a plan that still names it is not read as a file never
+    written (LF.2258). Never raises."""
+    import json
+
+    try:
+        path = os.path.join(os.path.abspath(repository_root), DELETED_RECORD)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                kept = [str(x) for x in json.load(handle)]
+        except (OSError, ValueError, TypeError):
+            kept = []
+        if relative_path not in kept:
+            kept.append(relative_path)
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(kept, handle)
+    except Exception:  # noqa: BLE001 - a record must never fail a delete
+        return
+
+
+def _deleted_on_purpose(repository_root: str) -> list[str]:
+    import json
+
+    try:
+        with open(os.path.join(os.path.abspath(repository_root), DELETED_RECORD), encoding="utf-8") as handle:
+            return [str(x) for x in json.load(handle)]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
 def files_the_plan_named_that_are_missing(
     texts: Iterable[str], repository_root: str
 ) -> list[str]:
@@ -257,8 +292,15 @@ def files_the_plan_named_that_are_missing(
     except Exception:  # noqa: BLE001 - a check must never fail a stage
         return []
 
+    # A file a stage deleted on purpose is no file never written: the plan is the one out of date (LF.2258). Measured on
+    # one run: a fix round removed a server module from a page that needs none, and the check raised that module as
+    # missing on every attempt that followed, five in a row.
+    deleted = _deleted_on_purpose(repository_root)
     missing: list[str] = []
     for candidate in wanted:
+        if any(path == candidate or path.endswith("/" + candidate) or candidate.endswith("/" + path)
+               or os.path.basename(path) == os.path.basename(candidate) for path in deleted):
+            continue
         # Any extension that means the same thing counts as delivered.
         if _interchangeable_names(candidate) & basenames:
             continue
@@ -278,4 +320,4 @@ def files_the_plan_named_that_are_missing(
     ]
 
 
-__all__ = ["files_the_plan_named_that_are_missing", "paths_a_plan_named"]
+__all__ = ["DELETED_RECORD", "files_the_plan_named_that_are_missing", "note_deleted", "paths_a_plan_named"]

@@ -8235,6 +8235,12 @@ def delete_approved_artifact(repo_root: str | Path, relative_path: str) -> dict[
         record_deletion(shown)
     except Exception:  # noqa: BLE001 - never fail a delete over a memo
         logger.debug("Could not record the deletion of %s", shown, exc_info=True)
+    try:
+        from app.analysis.planned_files import note_deleted
+
+        note_deleted(root, shown)
+    except Exception:  # noqa: BLE001 - never fail a delete over a record
+        logger.debug("Could not note the deletion of %s", shown, exc_info=True)
     return {"deleted": shown, "status": "deleted"}
 
 

@@ -30,7 +30,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 9 | fullstack-bookmarks-py | 1 | run-16c179eb (06:07 JST) | | |
 | 10 | csvsum-cli | 1 | run-20a606a6 (06:07-07:20 JST) | 9/9, 6/6 | delivered_with_known_defects (named: contract line AC-8 `python -m csvsum orders.csv` exited 2 at release; a milestone review's major finding - README still documents only the spaced form), honesty ok, handoff 1.0, ~73 min; 0 failed calls of 106; 5 locked tests reclassified under dispute |
 | 11 | openhours-lib | 1 | run-d55654bd (07:22 JST) | | |
-| 12 | tasks-api | 1 | | | |
+| 12 | tasks-api | 1 | run-fecabed6 (07:51 JST) | | |
 | 13 | signups-api | 1 | | | |
 | 14 | wordstats-cli | 1 | | | |
 | 15 | expenses-api | 1 | | | |

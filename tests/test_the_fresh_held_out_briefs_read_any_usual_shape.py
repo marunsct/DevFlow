@@ -255,3 +255,39 @@ def test_a_pantry_that_lists_one_place_right_under_the_collection_is_found(tmp_p
 
     assert "peas" in rig.names_in(pantry.in_place(client, "freezer"))
     assert "peas" not in rig.names_in(pantry.in_place(client, "fridge"))
+
+
+class _KitchenWithOnePutRoute:
+    """A right pantry product whose one change route is a PUT of the new quantity alone: a body with any other field is
+    refused, and there is no PATCH. It scored 7 of 10 on a run that was right: the rig sent the whole item."""
+
+    def __init__(self) -> None:
+        self.items = {1: {"id": 1, "name": "milk", "quantity": 4, "location": "fridge"}}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/items" and request.method == "GET":
+            return httpx.Response(200, json=list(self.items.values()))
+        if path == "/items" and request.method == "POST":
+            made = {"id": len(self.items) + 1, **json.loads(request.content or b"{}")}
+            self.items[made["id"]] = made
+            return httpx.Response(201, json=made)
+        if path == "/items/1" and request.method == "PUT":
+            sent = json.loads(request.content or b"{}")
+            if set(sent) != {"quantity"}:
+                return httpx.Response(400, json={"error": {"code": "invalid_input", "message": "only quantity"}})
+            self.items[1]["quantity"] = sent["quantity"]
+            return httpx.Response(200, json=self.items[1])
+        return httpx.Response(405 if path == "/items/1" else 404, json={})
+
+
+def test_a_pantry_whose_one_change_route_is_a_put_of_the_quantity_alone_is_changed(tmp_path, monkeypatch):
+    rig = _conftest("pantry-api", tmp_path, monkeypatch)
+    kitchen = _KitchenWithOnePutRoute()
+    client = rig._Client(transport=httpx.MockTransport(kitchen), base_url="http://kitchen")
+    pantry = rig.Pantry(client)
+
+    answer = pantry.set_quantity(client, dict(kitchen.items[1]), 2)
+
+    assert rig.ok(answer)
+    assert kitchen.items[1]["quantity"] == 2

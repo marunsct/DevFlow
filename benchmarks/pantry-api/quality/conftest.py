@@ -585,6 +585,11 @@ class Pantry:
             sub = method(self.item(record).rstrip("/") + "/quantity", json={"quantity": quantity})
             if ok(sub):
                 return sub
+        # A change that takes the quantity alone, by PUT as well: a product whose one change route is a PUT of the new
+        # quantity refuses the whole item (its other fields are not the change).
+        alone = client.put(self.item(record), json={"quantity": quantity})
+        if ok(alone):
+            return alone
         whole = {k: v for k, v in record.items() if norm(k) not in ("id", "quantity") and not norm(k).endswith("id")}
         return client.put(self.item(record), json={**whole, "quantity": quantity})
 

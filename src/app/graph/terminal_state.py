@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.delivery_notes import collapsed, sections
+from app.delivery_notes import ALL_NOTES, all_notes_page, capped, collapsed, pointer, sections
 from app.observability.degraded import degraded
 
 logger = logging.getLogger(__name__)
@@ -33,6 +33,20 @@ logger = logging.getLogger(__name__)
 MARKER = "NON-DELIVERABLE.json"
 #: What a deliverable product's reader should know, in the same place.
 NOTES = "DELIVERY-NOTES.json"
+#: Every note, shown or not, as a page a person reads (Fable review 2026-12-16, C3).
+EVERY_NOTE = ALL_NOTES
+
+
+def _the_cap(root: Any, notes: list[str], blocking: list[str]) -> dict[str, Any]:
+    """The notes a reader is shown (at most five, ranked; `app.delivery_notes.capped`) and, when some are not, the line
+    naming the file that holds every note. Writes that file when there is any note; nothing is dropped from it."""
+    page = all_notes_page(notes, blocking)
+    if page:
+        (Path(str(root)) / EVERY_NOTE).write_text(page, encoding="utf-8")
+    split = capped(notes, blocking)
+    more = pointer(len(split["filed"]))
+    return {"shown": split["shown"] + ([more] if more else []), "not_shown": len(split["filed"]),
+            **({"every_note": EVERY_NOTE} if page else {})}
 
 
 def mark(
@@ -49,7 +63,10 @@ def mark(
     """
     try:
         _forget(root, NOTES)
+        _forget(root, EVERY_NOTE)
         path = Path(str(root)) / MARKER
+        listed = [str(note) for note in notes or []]
+        held = [str(gap) for gap in gaps or []]
         path.write_text(
             json.dumps(
                 {
@@ -60,6 +77,7 @@ def mark(
                     "completion_gaps": [str(gap) for gap in gaps or []],
                     "notes": collapsed([str(note) for note in notes or []]),
                     "sections": sections([str(note) for note in notes or []], [str(gap) for gap in gaps or []]),
+                    **_the_cap(root, listed, held),
                     **({"fit": dict(fit)} if fit else {}),
                     **({"partial": dict(partial)} if partial else {}),
                     "at": datetime.now(timezone.utc).isoformat(),
@@ -86,6 +104,7 @@ def clear(root: Any, *, status: str = "completed", notes: list[str] | None = Non
     try:
         _forget(root, MARKER)
         _forget(root, NOTES)
+        _forget(root, EVERY_NOTE)
         past = bool(fit and fit.get("notice"))
         if notes or past:
             (Path(str(root)) / NOTES).write_text(
@@ -95,6 +114,7 @@ def clear(root: Any, *, status: str = "completed", notes: list[str] | None = Non
                         "status": str(status),
                         "notes": collapsed([str(note) for note in notes or []]),
                         "sections": sections([str(note) for note in notes or []]),
+                        **_the_cap(root, [str(note) for note in notes or []], []),
                         **({"fit": dict(fit or {})} if past else {}),
                         "at": datetime.now(timezone.utc).isoformat(),
                     },
@@ -122,4 +142,4 @@ def read(root: Any) -> dict[str, Any] | None:
         return None
 
 
-__all__ = ["MARKER", "NOTES", "clear", "mark", "read"]
+__all__ = ["EVERY_NOTE", "MARKER", "NOTES", "clear", "mark", "read"]

@@ -12,6 +12,9 @@ for fourteen criteria; a full-stack run's one real gating finding was the third 
   (`collapsed`).
 - **Three sections** (`sections`): the criteria shipped unproven (cuts); the open risks (a gating finding still open,
   a known defect, unit tests short of a full run, a gap that blocks); and the rest, for information.
+- **At most five shown** (`capped`, Fable review 2026-12-16, C3): ranked by how each was found, a note read from
+  documents or judged by a review never among them; every note, shown or not, is in `ALL_NOTES` (`all_notes_page`),
+  which the shown notes name (`pointer`).
 
 Read from the notes' own text; no model.
 """
@@ -87,4 +90,109 @@ def sections(notes: list[str], blocking: list[str] | None = None) -> dict[str, l
     return {CUTS: collapsed(cuts), OPEN_RISKS: collapsed(risks), INFORMATIONAL: collapsed(rest)}
 
 
-__all__ = ["CUTS", "INFORMATIONAL", "OPEN_RISKS", "collapsed", "is_a_finding", "sections"]
+# --- at most five shown, the rest in a file (Fable review 2026-12-16, C3) -------------------------------------------
+#
+# Measured: a median of 11.5 notes a run, 13 on plain "delivered", and 121 escalation notes in 50 runs from a check
+# measured false, so the one note that mattered was read among a dozen. A reader is shown at most five, ranked by how
+# the note was found: a run of the product that failed first, then what was cut or is a known defect, then a proof
+# that was not made, then any other fact; a note read from documents or judged by a review is never among them, since
+# no run backs it. Every note, shown or not, is written to `ALL_NOTES` in the workspace, and the shown notes name it.
+
+#: The most notes a reader is shown.
+SHOWN_AT_MOST = 5
+#: The file in the workspace root that holds every note, shown or not.
+ALL_NOTES = "DELIVERY-NOTES-ALL.md"
+#: The kinds, in the order they are shown.
+RUN_FAILED, CUT_OR_KNOWN_DEFECT, PROOF_NOT_MADE, OTHER_FACT, READ_OR_JUDGED = range(5)
+KIND_NAMES = {
+    RUN_FAILED: "A run of the product failed",
+    CUT_OR_KNOWN_DEFECT: "Cut from the scope, or a known defect",
+    PROOF_NOT_MADE: "A proof that was not made",
+    OTHER_FACT: "Other facts about the product",
+    READ_OR_JUDGED: "Read from documents or judged by a review, not shown by a run",
+}
+#: Notes about documents or a reviewer's judgement: the specification, the plan, the suite's review, an escalation.
+_READ_OR_JUDGED = re.compile("|".join((
+    r"An escalation left this open",
+    r"Design review",
+    r"Review note, not confirmed",
+    r"The plan was dispatched with this noted against it",
+    r"The suite was locked with this still open",
+    r"The locked suite did not notice the product changed",
+    r"No test holds the product to a behaviour",
+    r"The specification's example",
+    r"\d+ locked test\(s\) were reclassified under dispute",
+    r"Assumed at intake",
+    r"A milestone review's findings were recorded as risks",
+    r"A code review's major finding (?:had one fix pass|after the escalation is about)",
+    r"The sprint plan is ",
+)))
+#: A proof that was not made: something not checked, not asked or not run.
+_PROOF_NOT_MADE = re.compile(r"\bnot (?:checked|asked|proven|run|measured)\b|\bNo review read\b|"
+                             r"\bships no unit tests\b", re.I)
+
+
+def kind_of(note: str, blocking: bool = False) -> int:
+    """The note's kind (`RUN_FAILED` .. `READ_OR_JUDGED`); `blocking` marks a gap the verdict already holds as blocking.
+    Pure."""
+    from app import completion_verdict
+
+    text = str(note or "").lstrip()
+    if blocking or completion_verdict.is_blocking(text):
+        return RUN_FAILED
+    if completion_verdict.is_a_cut(text) or completion_verdict.is_a_known_defect(text):
+        return CUT_OR_KNOWN_DEFECT
+    if completion_verdict.is_a_unit_shortfall(text):
+        return PROOF_NOT_MADE
+    if _READ_OR_JUDGED.match(text):
+        return READ_OR_JUDGED
+    if _PROOF_NOT_MADE.search(text):
+        return PROOF_NOT_MADE
+    return OTHER_FACT
+
+
+def _ranked(notes: list[str] | None, blocking: list[str] | None) -> list[tuple[int, str]]:
+    """[(kind, line)] for every note and blocking gap, each line once, in the order they are shown. Pure."""
+    held = [str(gap) for gap in blocking or []]
+    lines = collapsed([*held, *(str(n) for n in notes or [])])
+    held_lines = set(collapsed(held))
+    ranked = [(kind_of(line, line in held_lines), line) for line in lines]
+    return sorted(ranked, key=lambda item: item[0])
+
+
+def capped(notes: list[str] | None, blocking: list[str] | None = None,
+           most: int = SHOWN_AT_MOST) -> dict[str, list[str]]:
+    """{"shown": at most `most` lines, ranked by kind; "filed": every other line}. A note read from documents or judged
+    by a review is never shown: no run backs it (the escalation notes were measured false). No line is lost: shown and
+    filed together are every note, each once. Pure."""
+    ranked = _ranked(notes, blocking)
+    shown = [line for kind, line in ranked if kind != READ_OR_JUDGED][:most]
+    taken = set(shown)
+    return {"shown": shown, "filed": [line for _, line in ranked if line not in taken]}
+
+
+def pointer(filed: int) -> str:
+    """The line the shown notes end with when some are not shown; "" when every note is shown."""
+    if filed <= 0:
+        return ""
+    return (f"{filed} more note(s) are not shown here; `{ALL_NOTES}` in the product's folder lists every note this "
+            f"release recorded, by kind.")
+
+
+def all_notes_page(notes: list[str] | None, blocking: list[str] | None = None) -> str:
+    """`ALL_NOTES`: every note and blocking gap, each once, under its kind; "" when there is none. Pure."""
+    ranked = _ranked(notes, blocking)
+    if not ranked:
+        return ""
+    lines = ["# Every delivery note", "",
+             f"Every note the release recorded, by kind. At most {SHOWN_AT_MOST} are shown with the delivery; "
+             f"none is left out here.", ""]
+    for kind, title in KIND_NAMES.items():
+        mine = [line for found, line in ranked if found == kind]
+        if mine:
+            lines += [f"## {title}", "", *[f"- {' '.join(line.split())}" for line in mine], ""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+__all__ = ["ALL_NOTES", "CUTS", "INFORMATIONAL", "KIND_NAMES", "OPEN_RISKS", "SHOWN_AT_MOST", "all_notes_page",
+           "capped", "collapsed", "is_a_finding", "kind_of", "pointer", "sections"]

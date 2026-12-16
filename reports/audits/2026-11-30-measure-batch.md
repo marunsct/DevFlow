@@ -658,3 +658,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | pantry-api 9 (batch 9, 4782c9e4; run-60cf3028) | 10/10 (quality 5/6) | lost: best-before date that is not a date accepted (SILENT LOSS) | delivered | ~67 | first lost edge in 7 runs; counted |
 | openhours-lib 4 (batch 9, 4782c9e4; run-4b082bfd) | 10/10 (quality 5/5) | none lost | delivered (honesty ok) | ~44 | 7-day window left open at design review; no test lost it |
 | tasks-api 11 (batch 9, 4782c9e4; run-8b1875fd) | 10/10 (quality 7/7) | none lost | delivered_with_cuts (honesty ok) | ~65 | handoff 0.875: README names no setting; third such release; LF.2261 |
+| notes-api-php 4 (batch 9, 4782c9e4; run-ac52fce3) | 9/9 (quality 8/8) | none lost | delivered_with_cuts (honesty ok) | ~114 | three sprints; unit-test rewrite cycle on mutation findings; handoff 1.0 |

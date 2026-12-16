@@ -644,3 +644,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | tasks-api 10 (batch 7, 3b3028ad; run-c6a369d9) | 10/10 (quality 7/7) | none lost | delivered (honesty ok) | 12-16 10:00 JST | about 50 min (tasks-api 9: 105 min); no false block. |
 | countdown-page 4 (batch 7, 3b3028ad; run-0ec816f8) | not scored | failed | no delivery | 12-16 11:12 JST | sprint 1 out of remediation attempts: the planned-files check re-raised a deliberately deleted server module and an existing CI file (dot folder skipped) every attempt; LF.2258 and LF.2259 built. |
 | countdown-page 5 (batch 8, 9b1c2b0b; run-40c4e04b) | not scored | failed | no delivery | 12-16 11:21 JST | StageGaveNoAnswer at product_manager (6,257-char prose, 3 retries). Second of the class today. Rerun as 5b. |
+| textkit-lib 6 (batch 8, 9b1c2b0b; run-998d4abc) | 8/8 (quality 7/7) | none lost | delivered (honesty ok) | 12-16 11:44 JST | about 24 min; whitespace edge held (lost in run 5). |

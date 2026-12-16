@@ -22,7 +22,8 @@ def test_the_three_verdicts():
     assert cv.verdict([NOTE]) == cv.DELIVERED
     assert cv.verdict([NOTE, CUT]) == cv.DELIVERED_WITH_CUTS
     assert cv.verdict([CUT, FAILS]) == cv.NOT_DELIVERABLE
-    assert cv.verdict(["A gap of a kind never seen before"]) == cv.NOT_DELIVERABLE
+    # A kind no rule lists is a note, never a block (Fable review 2026-12-16, C1).
+    assert cv.verdict(["A gap of a kind never seen before"]) == cv.DELIVERED
 
 
 def test_a_cut_does_not_block_and_is_listed_apart():

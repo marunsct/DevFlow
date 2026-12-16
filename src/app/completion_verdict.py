@@ -245,7 +245,7 @@ def verdict(gaps: list[str] | None) -> str:
 #: wording included - is a note shown to the reader and blocks nothing (Fable review 2026-12-16, C1; the owner's
 #: 12-13 decision: default-allow, blockers by evidence). Before, "every other text blocks, a new one included", so each
 #: new check or rewording blocked right products until a pattern was added: twelve fixes in four days.
-_BLOCKS = re.compile("|".join((
+_BLOCKS = re.compile(_AT_AN_ESCALATION + "(?:" + "|".join((
     # The product answered a request wrongly, or failed one it should have refused (the harness's own probes).
     r"At release a harness probe still finds",
     # Its install, its CI file's test command, or the product its README started failed when a stranger ran them.
@@ -264,10 +264,15 @@ _BLOCKS = re.compile("|".join((
     # said the product is not ready: the product is unproven or not complete.
     r"No acceptance suite was locked",
     r"Adding the release files failed",
-    r"An escalation left this open: The product is not ready to release",
+    r"The product is not ready to release",
+    # A test the harness locked that no product can satisfy as the brief is written (a step the brief never names), and
+    # a product that needs the harness's own folder to build: each kept as a block when the default flipped.
+    r"The locked suite holds a control the brief names to a step the brief never names",
+    r"The locked suite moves a thing the brief lets move freely through one stepping control",
+    r"The product depends on the harness's own folder",
     # A credential written into the product's own files, found by a scan of what ships.
     r"`[^`]+` line \d+ holds [^:]+: a credential must come from the environment",
-)))
+)) + ")")
 
 
 def is_blocking(gap: str) -> bool:

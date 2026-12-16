@@ -19,8 +19,8 @@ Early stop: 7 of the first 20 starts not delivered.
 
 | # | Family | Pass | Run id | Hidden / quality | Verdict, honesty, minutes |
 |---|---|---|---|---|---|
-| 1 | fullstack-reading-list | 1 | | | |
-| 2 | web-todo-react | 1 | | | |
+| 1 | fullstack-reading-list | 1 | run-df9e8f76 (00:07 JST) | |
+| 2 | web-todo-react | 1 | run-f282d51d (00:07 JST) | |
 | 3 | dupes-cli | 1 | | | |
 | 4 | notes-api | 1 | | | |
 | 5 | countdown-page | 1 | | | |

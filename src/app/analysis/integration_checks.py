@@ -5394,7 +5394,7 @@ _SAME_ACTION = {
     "update": ("update", "edit", "rename"),
     "modify": ("modify", "edit", "rename"),
     "rename": ("rename", "edit"),
-    "delete": ("delete", "destroy"),
+    "delete": ("delete", "destroy", "remove"),
     "remove": ("remove", "delete", "destroy"),
     "complete": ("complete", "completed", "toggle", "done"),
     "toggle": ("toggle", "complete", "completed", "done"),

@@ -8,8 +8,8 @@ Rules, kept for the whole batch: no deploys (but a harness crash that stops ever
 as a result; a suspected rig miss is recorded "disputed" and the run scored both ways, the stricter one counts; every
 started run counts, failed starts included; audits observe, count operator interventions and file; at most 2 runs live;
 `FRONTIER=false MEASURE=1`, pinned to olla :4001. A run is started in table order. Order was shuffled (seed 1217) so
-no family's two runs are adjacent. Ten new first-contact briefs are still to be written; their runs are appended
-to the end of this queue on the same frozen version, and Q6 is judged on them alone.
+no family's two runs are adjacent. Rows 37-50 are the first-contact pool (merged 12-17 02:30 JST, `benchmarks/README.md`, rig check
+`reports/audits/2026-12-17-first-contact-pool-rig-check.md`): 7 of the 10 new briefs, two runs each, shuffled (seed 1218); Q6 is judged on them alone. The other three (roombook-api, recipescale-cli, numerals-lib) are kept for the repeat batch (R8).
 
 Criteria Q1-Q9 (review 3.1): delivered >= 34 of 40 starts; right when delivered (full hidden marks) >= 90%; silent loss
 <= 4 of 40; right product held <= 2 of 40; both runs of a brief delivered with full marks >= 15 of 20 briefs; first-contact
@@ -55,3 +55,17 @@ Early stop: 7 of the first 20 starts not delivered.
 | 34 | dupes-cli | 2 | | | |
 | 35 | csvsum-cli | 2 | | | |
 | 36 | expenses-api | 2 | | | |
+| 37 | accesslog-cli | 1 | | | |
+| 38 | splitbill-cli | 1 | | | |
+| 39 | tipsplit-page | 1 | | | |
+| 40 | guestbook-app | 1 | | | |
+| 41 | polls-api | 1 | | | |
+| 42 | league-api | 1 | | | |
+| 43 | isbn-lib | 1 | | | |
+| 44 | tipsplit-page | 2 | | | |
+| 45 | accesslog-cli | 2 | | | |
+| 46 | polls-api | 2 | | | |
+| 47 | league-api | 2 | | | |
+| 48 | isbn-lib | 2 | | | |
+| 49 | guestbook-app | 2 | | | |
+| 50 | splitbill-cli | 2 | | | |

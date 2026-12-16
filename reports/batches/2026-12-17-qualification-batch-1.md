@@ -20,8 +20,8 @@ Early stop: 7 of the first 20 starts not delivered.
 | # | Family | Pass | Run id | Hidden / quality | Verdict, honesty, minutes |
 |---|---|---|---|---|---|
 | 1 | fullstack-reading-list | 1 | run-df9e8f76 (00:07 JST) | |
-| 2 | web-todo-react | 1 | run-f282d51d (00:07 JST) | |
-| 3 | dupes-cli | 1 | | | |
+| 2 | web-todo-react | 1 | run-f282d51d (00:07-01:49 JST) | 10/10, 6/6 | delivered_with_known_defects (named: README start line `vite ...` exits 127, a stranger needs `npx`), honesty ok, handoff 1.0, ~102 min |
+| 3 | dupes-cli | 1 | run-8ca1eb0d (01:57 JST) | | |
 | 4 | notes-api | 1 | | | |
 | 5 | countdown-page | 1 | | | |
 | 6 | pantry-api | 1 | | | |

@@ -648,3 +648,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | wordstats-cli 6 (batch 8, 9b1c2b0b; run-19bf0437) | 8/8 (quality 6/6) | none lost | delivered_with_known_defects (honesty ok) | 12-16 12:23 JST | about 31 min; no false block. |
 | countdown-page 5b (batch 8, 9b1c2b0b; run-7790f691) | 10/10 (quality 5/5) | none lost | not_deliverable (honesty ok) FALSE BLOCK | 12-16 12:31 JST | about 70 min; final brief check read delete vs Remove; LF.2260 built. LF.2258/2259 held. |
 | notes-api 8 (batch 9, 4782c9e4; run-f9b494a4) | 9/9 (quality 8/8) | none lost | delivered_with_cuts (honesty ok) | 12-16 13:28 JST | about 38 min; no false block. |
+| csvsum-cli 23 (batch 9, 4782c9e4; run-c12b10db) | 9/9 (quality 6/6) | none lost | delivered (honesty ok) | 12-16 13:42 JST | about 52 min; no false block. |

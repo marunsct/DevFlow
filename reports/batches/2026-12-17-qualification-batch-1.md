@@ -26,7 +26,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 5 | countdown-page | 1 | run-02fc8711 (03:39 JST) | | |
 | 6 | pantry-api | 1 | run-0d0bd4d6 (03:54-04:38 JST) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0, ~44 min; 2 failed calls of 55; the best-before date edge held this time |
 | 7 | hours-cli | 1 | run-2886634b (04:54 JST) | | |
-| 8 | shortlinks-api | 1 | | | |
+| 8 | shortlinks-api | 1 | run-c0128434 (05:24 JST) | | |
 | 9 | fullstack-bookmarks-py | 1 | | | |
 | 10 | csvsum-cli | 1 | | | |
 | 11 | openhours-lib | 1 | | | |

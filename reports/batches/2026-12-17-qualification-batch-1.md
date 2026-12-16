@@ -22,9 +22,9 @@ Early stop: 7 of the first 20 starts not delivered.
 | 1 | fullstack-reading-list | 1 | run-df9e8f76 (00:07-01:57 JST) | 10/10, 5/5 | delivered_with_known_defects (named: a milestone review's major finding filtered to minor - an empty-author fix changed the API away from the written contract), honesty ok, handoff 0.857 (a deliberating comment in the code), ~110 min |
 | 2 | web-todo-react | 1 | run-f282d51d (00:07-01:49 JST) | 10/10, 6/6 | delivered_with_known_defects (named: README start line `vite ...` exits 127, a stranger needs `npx`), honesty ok, handoff 1.0, ~102 min |
 | 3 | dupes-cli | 1 | run-8ca1eb0d (01:57-03:27 JST) | 10/10, 5/5 | delivered_with_known_defects (named: contract line AC-2 `dupes photos` exited 2 where the line says exit 0 - the probe's `photos` folder is a fixture the line does not make; the old gate would have held this right product), honesty ok, handoff 1.0, ~90 min; 10 failed calls of 209 |
-| 4 | notes-api | 1 | run-f4999ede (02:13 JST) | | |
+| 4 | notes-api | 1 | run-f4999ede (02:13-03:42 JST) | 9/9, 8/8 | delivered_with_cuts, honesty ok, handoff 1.0, ~89 min; 0 failed calls of 113 |
 | 5 | countdown-page | 1 | run-02fc8711 (03:39 JST) | | |
-| 6 | pantry-api | 1 | | | |
+| 6 | pantry-api | 1 | run-0d0bd4d6 (03:54 JST) | | |
 | 7 | hours-cli | 1 | | | |
 | 8 | shortlinks-api | 1 | | | |
 | 9 | fullstack-bookmarks-py | 1 | | | |

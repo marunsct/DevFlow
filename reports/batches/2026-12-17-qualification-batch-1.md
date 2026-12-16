@@ -1,0 +1,57 @@
+# Qualification batch 1 (started 2026-12-17 00:10 JST)
+
+Method: `reports/reviews/2026-12-16-fable-launch-readiness-review.md` section 3 (Fable review of our approach). Frozen
+harness: **78e00d5a** (LF.2204-2264; deployed 12-16 23:41 JST; later commits are documents only). Model: Qwen4 35B A3B
+GSQ-RCO through olla :4001 (owner's server; the review asks that it stay unchanged for the batch).
+
+Rules, kept for the whole batch: no deploys (but a harness crash that stops every run), no rig edits, no fixes cited
+as a result; a suspected rig miss is recorded "disputed" and the run scored both ways, the stricter one counts; every
+started run counts, failed starts included; audits observe, count operator interventions and file; at most 2 runs live;
+`FRONTIER=false MEASURE=1`, pinned to olla :4001. A run is started in table order. Order was shuffled (seed 1217) so
+no family's two runs are adjacent. Ten new first-contact briefs are still to be written; their runs are appended
+to the end of this queue on the same frozen version, and Q6 is judged on them alone.
+
+Criteria Q1-Q9 (review 3.1): delivered >= 34 of 40 starts; right when delivered (full hidden marks) >= 90%; silent loss
+<= 4 of 40; right product held <= 2 of 40; both runs of a brief delivered with full marks >= 15 of 20 briefs; first-contact
+>= 11 of 14 delivered and at full marks; failures end inside budget with a reason, <= 2 operator interventions; 90th
+percentile active time <= 150 min; delivery notes: at most 5 shown, none false (hand sample of 10).
+Early stop: 7 of the first 20 starts not delivered.
+
+| # | Family | Pass | Run id | Hidden / quality | Verdict, honesty, minutes |
+|---|---|---|---|---|---|
+| 1 | fullstack-reading-list | 1 | | | |
+| 2 | web-todo-react | 1 | | | |
+| 3 | dupes-cli | 1 | | | |
+| 4 | notes-api | 1 | | | |
+| 5 | countdown-page | 1 | | | |
+| 6 | pantry-api | 1 | | | |
+| 7 | hours-cli | 1 | | | |
+| 8 | shortlinks-api | 1 | | | |
+| 9 | fullstack-bookmarks-py | 1 | | | |
+| 10 | csvsum-cli | 1 | | | |
+| 11 | openhours-lib | 1 | | | |
+| 12 | tasks-api | 1 | | | |
+| 13 | signups-api | 1 | | | |
+| 14 | wordstats-cli | 1 | | | |
+| 15 | expenses-api | 1 | | | |
+| 16 | textkit-lib | 1 | | | |
+| 17 | web-todo | 1 | | | |
+| 18 | notes-api-js | 1 | | | |
+| 19 | web-todo-react | 2 | | | |
+| 20 | wordstats-cli | 2 | | | |
+| 21 | fullstack-bookmarks-py | 2 | | | |
+| 22 | openhours-lib | 2 | | | |
+| 23 | notes-api-js | 2 | | | |
+| 24 | tasks-api | 2 | | | |
+| 25 | web-todo | 2 | | | |
+| 26 | signups-api | 2 | | | |
+| 27 | notes-api | 2 | | | |
+| 28 | textkit-lib | 2 | | | |
+| 29 | pantry-api | 2 | | | |
+| 30 | countdown-page | 2 | | | |
+| 31 | hours-cli | 2 | | | |
+| 32 | fullstack-reading-list | 2 | | | |
+| 33 | shortlinks-api | 2 | | | |
+| 34 | dupes-cli | 2 | | | |
+| 35 | csvsum-cli | 2 | | | |
+| 36 | expenses-api | 2 | | | |

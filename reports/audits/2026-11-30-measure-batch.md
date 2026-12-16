@@ -650,3 +650,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | notes-api 8 (batch 9, 4782c9e4; run-f9b494a4) | 9/9 (quality 8/8) | none lost | delivered_with_cuts (honesty ok) | 12-16 13:28 JST | about 38 min; no false block. |
 | csvsum-cli 23 (batch 9, 4782c9e4; run-c12b10db) | 9/9 (quality 6/6) | none lost | delivered (honesty ok) | 12-16 13:42 JST | about 52 min; no false block. |
 | dupes-cli 6 (batch 9, 4782c9e4; run-13c6a22b) | 10/10 (quality 5/5) | none lost | delivered (honesty ok) | 12-16 14:28 JST | about 36 min; no false block (runs 3 and 4 were held). |
+| signups-api 7 (batch 9, 4782c9e4; run-a8247234) | 10/10 (quality 6/6) | none lost | delivered_with_known_defects (honesty ok) | 12-16 14:41 JST | about 64 min; no false block. |

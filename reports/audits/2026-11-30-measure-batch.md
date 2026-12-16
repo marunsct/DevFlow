@@ -657,3 +657,4 @@ Corrected cause of the blank-title loss (4 of 4 qwen4 notes-api-family runs, plu
 | notes-api-java 16 (batch 9, 4782c9e4; run-5290f563) | failed | - | no deliverable (sprint 1 exhausted remediation attempts) | ~135 | pom at Spring Boot 4.0.0 with Boot 3 test starter names; test-compile fails under `-DskipTests`; no jar, no port; not the pack's pom (pack: 4.1.3, `webmvc-test`); filed, count a second |
 | pantry-api 9 (batch 9, 4782c9e4; run-60cf3028) | 10/10 (quality 5/6) | lost: best-before date that is not a date accepted (SILENT LOSS) | delivered | ~67 | first lost edge in 7 runs; counted |
 | openhours-lib 4 (batch 9, 4782c9e4; run-4b082bfd) | 10/10 (quality 5/5) | none lost | delivered (honesty ok) | ~44 | 7-day window left open at design review; no test lost it |
+| tasks-api 11 (batch 9, 4782c9e4; run-8b1875fd) | 10/10 (quality 7/7) | none lost | delivered_with_cuts (honesty ok) | ~65 | handoff 0.875: README names no setting; third such release; LF.2261 |

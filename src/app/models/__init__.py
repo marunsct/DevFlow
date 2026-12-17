@@ -581,7 +581,10 @@ def refuses_a_forced_tool_while_thinking(error: Exception) -> bool:
     """Whether `error` is a server refusing a forced tool call because the model is reasoning."""
     status = getattr(error, "status_code", None)
     text = str(error).lower()
-    return status == 400 and "tool_choice" in text and ("thinking" in text or "reasoning" in text)
+    # A server that says what it takes ("tool_choice must be auto or none") refuses a forced call the same way.
+    return status == 400 and "tool_choice" in text and (
+        "thinking" in text or "reasoning" in text or "auto or none" in text
+    )
 
 
 def after_a_failed_call(

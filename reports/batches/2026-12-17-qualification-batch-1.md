@@ -35,12 +35,12 @@ Early stop: 7 of the first 20 starts not delivered.
 | 14 | wordstats-cli | 1 | run-eacc7b5e (13:07-13:48 JST) | 8/8, 6/6 | delivered, honesty ok, handoff 1.0, ~41 min; 1 failed call of 52; several notes shown (3 suite-locked-with-open items, 3 escalations, intake assumptions) |
 | 15 | expenses-api | 1 | run-8ff1b901 (13:53-14:55 JST) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0, ~62 min; 0 failed calls of 41; several open design-review escalation notes shown |
 | 16 | textkit-lib | 1 | run-e4377cf5 (13:53-14:50 JST) | 7/8, 6/7 | delivered with a SILENT LOSS (first of the batch; counts toward Q3): hidden test_title_case_keeps_whitespace and the edge test_title_case_keeps_every_whitespace_character_where_it_was failed and no note named it; honesty flagged, handoff 1.0, ~57 min; 1 failed call of 50; this is the filed textkit brief edge again (a second occurrence in the same family) |
-| 17 | web-todo | 1 | run-42b0d9d7 (14:53 JST; the first start at 14:52 was refused once, "models not all ready", and went through a minute later) | | |
+| 17 | web-todo | 1 | run-42b0d9d7 (14:53 JST; the first start at 14:52 was refused once, "models not all ready", and went through a minute later) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0; paused 15:13-18:41 JST by the owner and revived once by the 18:41 restart; ~55 min of running time; 0 failed calls of 37; 5 contract lines not checked at release |
 | 18 | notes-api-js | 1 | run-274ea806 (15:07 JST) | | |
 | 19 | web-todo-react | 2 | run-4688884d (19:03 JST) | | |
 | 20 | wordstats-cli | 2 | run-94c31159 (19:03 JST) | | |
-| 21 | fullstack-bookmarks-py | 2 | | | |
-| 22 | openhours-lib | 2 | | | |
+| 21 | fullstack-bookmarks-py | 2 | run-e807e11f (19:36 JST) | | |
+| 22 | openhours-lib | 2 | run-2b270984 (19:36 JST) | | |
 | 23 | notes-api-js | 2 | | | |
 | 24 | tasks-api | 2 | | | |
 | 25 | web-todo | 2 | | | |

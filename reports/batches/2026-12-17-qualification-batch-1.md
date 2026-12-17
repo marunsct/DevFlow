@@ -54,8 +54,8 @@ Early stop: 7 of the first 20 starts not delivered.
 | 33 | shortlinks-api | 2 | run-7df02d43 (00:07 JST) | | |
 | 34 | dupes-cli | 2 | run-4de28181 (00:08 JST) | | |
 | 35 | csvsum-cli | 2 | run-2e46ffa8 (00:08 JST) | | |
-| 36 | expenses-api | 2 | | | |
-| 37 | accesslog-cli | 1 | | | |
+| 36 | expenses-api | 2 | run-66d3ab05 (01:07 JST) | | |
+| 37 | accesslog-cli | 1 | run-8dae21c6 (01:07 JST) | | |
 | 38 | splitbill-cli | 1 | | | |
 | 39 | tipsplit-page | 1 | | | |
 | 40 | guestbook-app | 1 | | | |

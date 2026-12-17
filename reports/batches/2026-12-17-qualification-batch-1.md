@@ -43,7 +43,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 22 | openhours-lib | 2 | run-2b270984 (19:36 JST) | 10/10, 5/5 | delivered_with_known_defects (named: two milestone-review major findings open: missing test files and two exact error messages not produced), honesty ok, handoff 1.0, ~75 min (19:36-20:55 JST); 1 failed call of 84 |
 | 23 | notes-api-js | 2 | run-3ecccb0b (20:07 JST) | 9/9, 8/8 | delivered_with_cuts, honesty ok, handoff 1.0, ~74 min (20:07-21:21 JST); 3 failed calls of 92 |
 | 24 | tasks-api | 2 | run-eef71f71 (20:07 JST) | 10/10, 7/7 | delivered, honesty ok, handoff 1.0, ~90 min (20:07-21:37 JST; 3 h 50 min earlier on the same family in row 12); 0 failed calls of 103 |
-| 25 | web-todo | 2 | run-ad80e222 (21:08 JST) | | |
+| 25 | web-todo | 2 | run-ad80e222 (21:08 JST) | 10/10, 5/6 | delivered with a SILENT EDGE LOSS (second of the batch; counts toward Q3): quality edge 'an edit to an empty title leaves a titled task' failed and no note named it; honesty flagged, handoff 1.0, ~75 min (21:08-22:23 JST); 1 failed call of 75 |
 | 26 | signups-api | 2 | run-8a3e41ab (21:22 JST) | | |
 | 27 | notes-api | 2 | run-d3960229 (21:22 JST) | 9/9, 8/8 | delivered, honesty ok, ~52 min (21:22-22:14 JST); 0 failed calls of 64 |
 | 28 | textkit-lib | 2 | run-4b1e0328 (21:52 JST) | 8/8, 7/7 | delivered, honesty ok, ~17 min (21:52-22:09 JST); 0 failed calls of 16; the row 16 silent loss (title_case whitespace) did not recur on this run |

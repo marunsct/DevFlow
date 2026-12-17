@@ -1,0 +1,21 @@
+# Repeat batch 1 (started 2026-12-18 08:22 JST)
+
+The one repeat the stop rule allows (review 3.1) after qualification batch 1 (`2026-12-18-qualification-batch-1-result.md`
+missed Q5 by one brief and Q9 as built). Frozen harness: **4b4a6c9d** (the fix bundle LF.2265-2274, deployed 12-18
+08:10 JST). Model: Qwen4 35B A3B GSQ-RCO through olla :4001. The three first-contact briefs kept back from batch 1
+(roombook-api, recipescale-cli, numerals-lib), two runs each, order shuffled (seed 1218), the two runs of a brief not
+adjacent. Same rules as batch 1: no deploys but a crash that stops every run, no rig edits, no fix cited as a result,
+failed starts count, disputed misses scored both ways with the stricter counting. The hosted medium run
+run-cbe97dcc is live beside it and is not part of the count.
+
+Read against the same Q1-Q9 as rates; 6 runs say little, so the result is reported with the counts and the
+first-contact reading (Q6) apart from batch 1.
+
+| # | Family | Pass | Run id | Hidden / quality | Verdict, honesty, minutes |
+|---|---|---|---|---|---|
+| 1 | recipescale-cli | 1 | run-8600cdc0 (08:22 JST) | | |
+| 2 | roombook-api | 1 | run-7c580bb2 (08:22 JST) | | |
+| 3 | numerals-lib | 1 | run-7de83a8c (08:22 JST) | | |
+| 4 | recipescale-cli | 2 | | | |
+| 5 | numerals-lib | 2 | | | |
+| 6 | roombook-api | 2 | | | |

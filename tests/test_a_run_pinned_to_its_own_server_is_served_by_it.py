@@ -51,3 +51,35 @@ def test_a_pin_to_the_settings_own_model_keeps_its_limits(monkeypatch):
     monkeypatch.setattr("app.server.model_profiles.list_profiles", lambda target=None: [])
     same = {"LLM_PROVIDER": "local", "OPENAI_BASE_URL": LOCAL, "OPENAI_MODEL": "m", "MODEL_CONTEXT_WINDOW": "182000"}
     assert model_pin.snapshot_for(same, LOCAL, "m")["MODEL_CONTEXT_WINDOW"] == "182000"
+
+
+HOSTED = "https://api.hosted.example"
+
+
+def test_a_pin_to_a_hosted_api_s_saved_model_takes_that_profile_s_provider(monkeypatch):
+    """Measured: a run moved from a hosted model to a self-hosted one could not be pinned back to the hosted model
+    while the settings named the self-hosted server - the pin kept the provider "local", so the run's client would
+    have spoken the self-hosted protocol to the hosted address."""
+    from app.models import model_pin
+
+    saved = [{"llm_provider": "anthropic", "openai_base_url": HOSTED, "model_name": "a-hosted-model",
+              "model_context_window": 500000, "model_max_output_tokens": 96000}]
+    monkeypatch.setattr("app.server.model_profiles.list_profiles", lambda target=None: saved)
+    local = {"LLM_PROVIDER": "local", "OPENAI_BASE_URL": LOCAL, "OPENAI_MODEL": "local-model",
+             "MODEL_CONTEXT_WINDOW": "170000", "MODEL_MAX_OUTPUT_TOKENS": "32000"}
+
+    pinned = model_pin.snapshot_for(local, HOSTED, "a-hosted-model")
+
+    assert pinned["LLM_PROVIDER"] == "anthropic"
+    assert (pinned["OPENAI_BASE_URL"], pinned["OPENAI_MODEL"]) == (HOSTED, "a-hosted-model")
+    assert (pinned["MODEL_CONTEXT_WINDOW"], pinned["MODEL_MAX_OUTPUT_TOKENS"]) == ("500000", "96000")
+
+
+def test_a_saved_profile_naming_a_hosted_provider_for_a_local_server_does_not_send_it_to_the_hosted_api(monkeypatch):
+    from app.models import model_pin
+
+    saved = [{"llm_provider": "anthropic", "openai_base_url": LOCAL, "model_name": "local-model"}]
+    monkeypatch.setattr("app.server.model_profiles.list_profiles", lambda target=None: saved)
+    hosted = {"LLM_PROVIDER": "anthropic", "OPENAI_BASE_URL": "", "OPENAI_MODEL": "a-hosted-model"}
+
+    assert model_pin.snapshot_for(hosted, LOCAL, "local-model")["LLM_PROVIDER"] == "local"

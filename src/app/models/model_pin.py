@@ -191,10 +191,31 @@ def note_ran_on(run_id: str, state: ModelState | None) -> ModelState | None:
     if not written:
         forget(run_id)
         return state
+    if state.last:
+        _say_the_run_moved(run_id, state.last, now)
     fresh = ModelState(False, now)
     with _LOCK:
         _STATE[run_id] = (time.monotonic(), fresh)
     return fresh
+
+
+def _say_the_run_moved(run_id: str, was: Mapping[str, str], now: Mapping[str, str]) -> None:
+    """Note in the run's transcript that a run following the settings moved to another model. Never raises.
+
+    Measured: a run on a hosted model was let follow the settings mid-run, and its next request went to the
+    self-hosted model the settings named; nothing in the transcript said so, and the change was found only by
+    reading which model answered each call.
+    """
+    before, after = summary_of(was) or {}, summary_of(now) or {}
+    if (before.get("model"), before.get("endpoint")) == (after.get("model"), after.get("endpoint")):
+        return
+    try:
+        from app.observability.transcript import record
+
+        record(run_id, "", "model_changed", was=before, now=after, provider=str(now.get("LLM_PROVIDER") or ""),
+               why="the run is not kept on its model, so it follows the model settings")
+    except Exception:  # noqa: BLE001 - a note must never fail a call
+        logger.debug("Could not note the run's change of model", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -499,7 +520,16 @@ def snapshot_for(base: Mapping[str, str], base_url: str | None = None, model: st
     if (base_url and base_url != base.get("OPENAI_BASE_URL")) or (model and model != base.get("OPENAI_MODEL")):
         # Another server or model has its own window and reply ceiling, never the settings' model's. Measured: a run
         # pinned to a server of 182K was budgeted for the 662K of the hosted model the settings named.
-        saved = _its_saved_limits(snapshot.get("OPENAI_BASE_URL", ""), snapshot.get("OPENAI_MODEL", ""))
+        profile = _its_saved_profile(snapshot.get("OPENAI_BASE_URL", ""), snapshot.get("OPENAI_MODEL", ""))
+        saved = _limits_of(profile)
+        # And its own provider, where a saved profile names one: a run pinned to a hosted API's saved model while the
+        # settings named a self-hosted server kept the provider "local", so its client spoke the wrong protocol to
+        # the hosted address and a run could not be put back on the hosted model it had run on.
+        from app.models.endpoints import is_self_hosted
+
+        provider = str(profile.get("llm_provider") or "").strip().lower()
+        if provider and not (provider in _NOT_REROUTED and is_self_hosted(snapshot.get("OPENAI_BASE_URL", ""))):
+            snapshot["LLM_PROVIDER"] = provider
         for key in ("MODEL_CONTEXT_WINDOW", "MODEL_MAX_OUTPUT_TOKENS"):
             if saved.get(key):
                 snapshot[key] = saved[key]
@@ -508,8 +538,8 @@ def snapshot_for(base: Mapping[str, str], base_url: str | None = None, model: st
     return snapshot
 
 
-def _its_saved_limits(base_url: str, model: str) -> dict[str, str]:
-    """The window and reply ceiling saved for this server and model on the settings page; {} when none. Never raises."""
+def _its_saved_profile(base_url: str, model: str) -> Mapping[str, Any]:
+    """The build profile saved for this server and model on the settings page; {} when none. Never raises."""
     try:
         from app.server.model_profiles import list_profiles
 
@@ -517,15 +547,20 @@ def _its_saved_limits(base_url: str, model: str) -> dict[str, str]:
             values = profile.get("values") or profile
             if (str(values.get("openai_base_url") or "").rstrip("/") == base_url.rstrip("/")
                     and str(values.get("model_name") or "") == model):
-                return {
-                    key: str(values.get(field)) for key, field in (
-                        ("MODEL_CONTEXT_WINDOW", "model_context_window"),
-                        ("MODEL_MAX_OUTPUT_TOKENS", "model_max_output_tokens"),
-                    ) if values.get(field)
-                }
+                return values
     except Exception:  # noqa: BLE001 - no profile to read is no profile
         pass
     return {}
+
+
+def _limits_of(values: Mapping[str, Any]) -> dict[str, str]:
+    """The window and reply ceiling a saved profile names; {} for none."""
+    return {
+        key: str(values.get(field)) for key, field in (
+            ("MODEL_CONTEXT_WINDOW", "model_context_window"),
+            ("MODEL_MAX_OUTPUT_TOKENS", "model_max_output_tokens"),
+        ) if values.get(field)
+    }
 
 
 def summary_of(last: Mapping[str, str] | None) -> dict[str, str] | None:

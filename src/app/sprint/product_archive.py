@@ -345,6 +345,16 @@ def build(repo_root: str | Path, run_id: str, *, at_commit: str = "") -> bytes:
         if page:
             place = "HANDOVER.md" if "HANDOVER.md" not in files else f"{PROCESS_FOLDER}/HANDOVER.md"
             archive.writestr(f"{run_id}/{place}", page)
+        from app.delivery_notes import ALL_NOTES
+
+        if ALL_NOTES not in files:
+            # The handover names the page of every note when it shows fewer than all (Fable review C3): it ships even
+            # when these files are a past commit's or the run is older than the page.
+            from app.handover.handover_document import every_note_for
+
+            every = every_note_for(root)
+            if every:
+                archive.writestr(f"{run_id}/{ALL_NOTES}", every)
     return buffer.getvalue()
 
 

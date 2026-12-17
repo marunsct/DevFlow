@@ -75,6 +75,7 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
     """The handover page from the run's recorded facts; pure, so every line is a fact passed in. `parts` is the plan
     of a brief built in parts (`graph.chained_parts`), whose every part is listed with how it ended."""
     from app import completion_verdict
+    from app.delivery_notes import capped, pointer
 
     product = facts.get("product") or facts.get("project") or "the product"
     project = str(facts.get("project") or "")
@@ -82,6 +83,11 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
     notes = [str(n) for n in state.get("notes") or []]
     cuts = [n for n in [*gaps, *notes] if completion_verdict.is_a_cut(n)]
     limits = [n for n in [*gaps, *notes] if not completion_verdict.is_a_cut(n)]
+    # At most five notes shown, ranked; the rest named in the file that lists every note (Fable review C3).
+    split = capped(notes, gaps)
+    more = pointer(len(split["filed"]))
+    shown_cuts = [n for n in split["shown"] if completion_verdict.is_a_cut(n)]
+    shown_limits = [n for n in split["shown"] if not completion_verdict.is_a_cut(n)]
     criteria = list(facts.get("criteria") or [])
     passed = [c for c in criteria if c.get("status") == "passed"]
 
@@ -127,7 +133,10 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
     lines.append("")
 
     lines += ["## What was cut and why", ""]
-    lines += [f"- {_one_line(cut, 600)}" for cut in cuts] or ["Nothing was cut: every criterion was built and measured."]
+    if cuts:
+        lines += [f"- {_one_line(cut, 600)}" for cut in shown_cuts] or [f"- {more}"]
+    else:
+        lines.append("Nothing was cut: every criterion was built and measured.")
     lines.append("")
 
     lines += ["## How to run, test and deploy it", ""]
@@ -142,7 +151,10 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
     lines.append("")
 
     lines += ["## Known limits", ""]
-    lines += [f"- {_one_line(limit, 600)}" for limit in limits] or ["None recorded."]
+    if limits or more:
+        lines += [f"- {_one_line(limit, 600)}" for limit in shown_limits] + ([f"- {more}"] if more else [])
+    else:
+        lines.append("None recorded.")
     lines.append("")
 
     lines += ["## Where the rest is", "", "- `README.md`: the product's own introduction."]
@@ -183,4 +195,18 @@ def write_for(repo_root: str | Path, *, run_id: str = "", steps: list[str] | Non
                     moved_documents=moved_documents, parts=parts)
 
 
-__all__ = ["document", "write_for"]
+def every_note_for(repo_root: str | Path) -> str:
+    """The page that lists every delivery note (`app.delivery_notes.ALL_NOTES`), from the marker or the notes the run
+    left; "" when it left none. For an archive whose files do not hold the page: a run before it was written, or the
+    files of a past commit. Never raises."""
+    from app.delivery_notes import all_notes_page
+
+    try:
+        state = _the_state(Path(repo_root))
+        return all_notes_page([str(n) for n in state.get("notes") or []],
+                              [str(g) for g in state.get("completion_gaps") or []])
+    except Exception:  # noqa: BLE001 - no page, never an invented one
+        return ""
+
+
+__all__ = ["document", "every_note_for", "write_for"]

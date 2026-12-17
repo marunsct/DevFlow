@@ -40,12 +40,12 @@ Early stop: 7 of the first 20 starts not delivered.
 | 19 | web-todo-react | 2 | run-4688884d (19:03-20:05 JST) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0, ~62 min; 0 failed calls of 38 |
 | 20 | wordstats-cli | 2 | run-94c31159 (19:03-20:05 JST) | 8/8, 6/6 | delivered_with_cuts, honesty ok, handoff 1.0, ~62 min; 0 failed calls of 50 |
 | 21 | fullstack-bookmarks-py | 2 | run-e807e11f (19:36 JST) | | |
-| 22 | openhours-lib | 2 | run-2b270984 (19:36 JST) | | |
+| 22 | openhours-lib | 2 | run-2b270984 (19:36 JST) | 10/10, 5/5 | delivered_with_known_defects (named: two milestone-review major findings open: missing test files and two exact error messages not produced), honesty ok, handoff 1.0, ~75 min (19:36-20:55 JST); 1 failed call of 84 |
 | 23 | notes-api-js | 2 | run-3ecccb0b (20:07 JST) | | |
 | 24 | tasks-api | 2 | run-eef71f71 (20:07 JST) | | |
 | 25 | web-todo | 2 | run-ad80e222 (21:08 JST) | | |
-| 26 | signups-api | 2 | | | |
-| 27 | notes-api | 2 | | | |
+| 26 | signups-api | 2 | run-8a3e41ab (21:22 JST) | | |
+| 27 | notes-api | 2 | run-d3960229 (21:22 JST) | | |
 | 28 | textkit-lib | 2 | | | |
 | 29 | pantry-api | 2 | | | |
 | 30 | countdown-page | 2 | | | |

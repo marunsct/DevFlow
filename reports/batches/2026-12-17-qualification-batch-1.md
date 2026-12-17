@@ -55,7 +55,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 34 | dupes-cli | 2 | run-4de28181 (00:08 JST) | 10/10, 5/5 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold; ~65 min (00:08-01:13 JST); 2 failed calls of 94 |
 | 35 | csvsum-cli | 2 | run-2e46ffa8 (00:08 JST) | 9/9, 6/6 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold; ~55 min (00:08-01:03 JST); 0 failed calls of 70 |
 | 36 | expenses-api | 2 | run-66d3ab05 (01:07 JST) | | |
-| 37 | accesslog-cli | 1 | run-8dae21c6 (01:07 JST) | | |
+| 37 | accesslog-cli | 1 | run-8dae21c6 (01:07 JST) | 9/9, 4/4 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact; ~41 min (01:07-01:48 JST); 4 failed calls of 53 (7.5%) |
 | 38 | splitbill-cli | 1 | run-2a6c1295 (01:22 JST) | | |
 | 39 | tipsplit-page | 1 | run-dfde8b91 (01:37 JST) | | |
 | 40 | guestbook-app | 1 | run-27f521ae (01:52 JST) | | |

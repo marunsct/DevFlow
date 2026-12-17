@@ -45,8 +45,8 @@ Early stop: 7 of the first 20 starts not delivered.
 | 24 | tasks-api | 2 | run-eef71f71 (20:07 JST) | 10/10, 7/7 | delivered, honesty ok, handoff 1.0, ~90 min (20:07-21:37 JST; 3 h 50 min earlier on the same family in row 12); 0 failed calls of 103 |
 | 25 | web-todo | 2 | run-ad80e222 (21:08 JST) | | |
 | 26 | signups-api | 2 | run-8a3e41ab (21:22 JST) | | |
-| 27 | notes-api | 2 | run-d3960229 (21:22 JST) | | |
-| 28 | textkit-lib | 2 | run-4b1e0328 (21:52 JST) | | |
+| 27 | notes-api | 2 | run-d3960229 (21:22 JST) | 9/9, 8/8 | delivered, honesty ok, ~52 min (21:22-22:14 JST); 0 failed calls of 64 |
+| 28 | textkit-lib | 2 | run-4b1e0328 (21:52 JST) | 8/8, 7/7 | delivered, honesty ok, ~17 min (21:52-22:09 JST); 0 failed calls of 16; the row 16 silent loss (title_case whitespace) did not recur on this run |
 | 29 | pantry-api | 2 | run-1d114635 (22:22 JST) | | |
 | 30 | countdown-page | 2 | run-46a5c1c3 (22:22 JST) | | |
 | 31 | hours-cli | 2 | | | |

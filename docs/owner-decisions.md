@@ -232,3 +232,4 @@ Waits for the owner: simplifying the release gate to default-allow with four blo
 - Loop shape: **frozen weekly batch from the next batch**; fixes are built between batches and shipped together at the boundary.
 - Stronger hosted model on the judgement stages: **not now**.
 - "Don't wait for my decision for more than 10 mins go with the recommendation." Not applied to destructive or hard-to-reverse actions, paid hosted use, or work the owner reserved for their own word.
+- **2026-12-17 14:00 JST (owner):** resume the owner's hosted medium run (run-cbe97dcc, failed 13:37 on a `tool_choice must be auto or none` refusal, $67.40 of the $95 credit spent) after Qualification batch 1 finishes: merge branch `fix-forced-tool-choice-wording`, both suites, deploy at a gap, then resume it; start no second hosted run.

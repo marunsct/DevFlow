@@ -59,7 +59,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 38 | splitbill-cli | 1 | run-2a6c1295 (01:22 JST) | | |
 | 39 | tipsplit-page | 1 | run-dfde8b91 (01:37 JST) | | |
 | 40 | guestbook-app | 1 | run-27f521ae (01:52 JST) | | |
-| 41 | polls-api | 1 | | | |
+| 41 | polls-api | 1 | run-59aca7bb (02:22 JST) | | |
 | 42 | league-api | 1 | | | |
 | 43 | isbn-lib | 1 | | | |
 | 44 | tipsplit-page | 2 | | | |

@@ -33,8 +33,8 @@ Early stop: 7 of the first 20 starts not delivered.
 | 12 | tasks-api | 1 | run-fecabed6 (07:51-11:50 JST) | 10/10, 7/7 | delivered, honesty ok, handoff 1.0, ~239 min (over the 150 min p90 target, Q8); 1 failed call of 175; worker restarted once at 11:02 JST for the owner's cost-ceiling change (resumed, same run); mutation probe: 1 of 3 changes unnoticed; 2 adopted specialist-advice items not built |
 | 13 | signups-api | 1 | run-3676836f (11:52-13:05 JST) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0, ~73 min; 1 failed call of 83; 10 notes shown (4 open design-review escalations, 5 intake assumptions); mutation probe: 1 of 3 changes unnoticed |
 | 14 | wordstats-cli | 1 | run-eacc7b5e (13:07 JST) | | |
-| 15 | expenses-api | 1 | | | |
-| 16 | textkit-lib | 1 | | | |
+| 15 | expenses-api | 1 | run-8ff1b901 (13:53 JST) | | |
+| 16 | textkit-lib | 1 | run-e4377cf5 (13:53 JST) | | |
 | 17 | web-todo | 1 | | | |
 | 18 | notes-api-js | 1 | | | |
 | 19 | web-todo-react | 2 | | | |

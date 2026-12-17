@@ -271,6 +271,49 @@ def test_a_rule_the_texts_do_not_bear_out_is_not_sent(change):
     assert against.lines_from(verdict, REOPEN_BRIEF, REOPEN_SUITE, [RELOAD_FINDING]) == []
 
 
+#: A brief whose rule is split over two sentences: what a function does, and what one of its words means.
+LABEL_BRIEF = """# Labels
+
+- `shapes.label(text)` capitalises the first letter of every word and leaves every other character as it was.
+- In this library a word is a run of characters between separators, and a separator is a space, a comma or a hyphen.
+"""
+LABEL_SUITE = '''def test_label_keeps_the_rest():
+    assert shapes.label("one-two") == "One-two"
+'''
+
+
+def _label_verdict(brief_rule):
+    return against.Verdict.model_validate({"contradictions": [{
+        "test": "test_label_keeps_the_rest", "asserted": 'shapes.label("one-two") == "One-two"',
+        "result": '"One-two"', "brief_rule": brief_rule, "brief_result": '"One-Two"'}]})
+
+
+def test_a_rule_quoted_as_two_of_the_brief_s_sentences_joined_by_the_reply_s_words_is_sent():
+    """Measured: the one verdict that named a lost edge quoted its rule as two of the brief's sentences joined by its
+    own words ('"..." with the brief's own definition of a word: "..."'), the brief held no such single quote, and the
+    line was dropped twice; the product shipped the locked wrong result and lost the hidden test, silently."""
+    verdict = _label_verdict(
+        '"shapes.label(text) capitalises the first letter of every word and leaves every other character as it was." '
+        'read with the brief\'s own meaning of a word: "a word is a run of characters between separators, and a '
+        'separator is a space, a comma or a hyphen"')
+
+    lines = against.lines_from(verdict, LABEL_BRIEF, LABEL_SUITE)
+
+    assert len(lines) == 1
+    assert '"One-two"' in lines[0] and '"One-Two"' in lines[0]
+    # The line quotes the brief's own words only, never the reply's joining words.
+    assert "capitalises the first letter of every word and leaves every other character as it was" in lines[0]
+    assert "a separator is a space, a comma or a hyphen" in lines[0]
+    assert "own meaning" not in lines[0]
+
+
+def test_a_rule_mostly_in_the_reply_s_own_words_is_still_not_the_brief_s():
+    verdict = _label_verdict('only a space starts a new word, and a hyphen never does, so "every word" here means '
+                             'each piece between spaces as the specification defines it')
+
+    assert against.lines_from(verdict, LABEL_BRIEF, LABEL_SUITE) == []
+
+
 def test_what_the_model_and_the_writers_are_told_avoids_the_banned_words():
     told = "\n".join([
         against.SYSTEM, against.HEADING, against.request(SLUG_BRIEF, "suite", ["a finding"]),

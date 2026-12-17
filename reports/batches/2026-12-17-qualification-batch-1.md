@@ -47,9 +47,9 @@ Early stop: 7 of the first 20 starts not delivered.
 | 26 | signups-api | 2 | run-8a3e41ab (21:22 JST) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold; ~84 min (21:22-22:46 JST); 1 failed call of 111 |
 | 27 | notes-api | 2 | run-d3960229 (21:22 JST) | 9/9, 8/8 | delivered, honesty ok, ~52 min (21:22-22:14 JST); 0 failed calls of 64 |
 | 28 | textkit-lib | 2 | run-4b1e0328 (21:52 JST) | 8/8, 7/7 | delivered, honesty ok, ~17 min (21:52-22:09 JST); 0 failed calls of 16; the row 16 silent loss (title_case whitespace) did not recur on this run |
-| 29 | pantry-api | 2 | run-1d114635 (22:22 JST) | | |
-| 30 | countdown-page | 2 | run-46a5c1c3 (22:22 JST) | | |
-| 31 | hours-cli | 2 | run-88cf15ad (22:38 JST) | | |
+| 29 | pantry-api | 2 | run-1d114635 (22:22 JST) | 10/10, 6/6 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold; ~102 min (22:22-00:04 JST); 0 failed calls of 94 |
+| 30 | countdown-page | 2 | run-46a5c1c3 (22:22 JST) | 10/10, 5/5 | delivered_with_cuts, honesty ok, handoff 1.0, no silent loss, no false hold; ~91 min (22:22-23:53 JST); 2 failed calls of 96 |
+| 31 | hours-cli | 2 | run-88cf15ad (22:38 JST) | 8/9, 4/6 | delivered_with_known_defects but a SILENT LOSS (third of the batch; counts toward Q3, limit 4): hidden tests lost: a wrong line is named by its number and stops with an error / a line number counts the notes and empty lines above it / a day that does not exist is a wrong line (an input-line-validation edge); honesty flagged it, handoff 1.0; ~79 min (22:38-23:57 JST); 1 failed call of 102 |
 | 32 | fullstack-reading-list | 2 | run-9b535f13 (22:53 JST) | | |
 | 33 | shortlinks-api | 2 | run-7df02d43 (00:07 JST) | | |
 | 34 | dupes-cli | 2 | run-4de28181 (00:08 JST) | | |
@@ -81,3 +81,4 @@ Early stop: 7 of the first 20 starts not delivered.
 - 12-17 18:21 JST: the model is served again (olla lists `Qwen4 35B A3B GSQ-RCO`) and run-16c179eb (row 9, failed 10:05 JST on the model-server fault) is running again, resumed by the owner, not by me. Row 9 stays counted as a failed start (batch rule: failed starts count; the stricter reading stands); what the resumed run delivers is recorded here as information. Rows 17 and 18 are still paused; nothing else started.
 - 12-17 18:51 JST: the owner resumed all runs (rows 9, 17, 18) and asked me to resume the hosted medium run run-cbe97dcc; resumed it with `loop.sh resume` (credit used so far $67.40 of $95). It had already run past the earlier `tool_choice` 400 once after the owner's first resume (a 400 then a 200 in defect_fix_1_0) before a pause stopped it; the fix on branch `fix-forced-tool-choice-wording` is still not deployed, so the same refusal could recur. My second pause attempt on run-42b0d9d7 was cancelled when the owner resumed everything.
 - 12-17 22:52 JST: second silent loss of the batch (row 25 web-todo, a brief edge: an edit to an empty title must be refused or kept; the first was row 16 textkit-lib, a whitespace edge). Both are the filed fault "a brief edge that fails and no verdict names" (two runs of two families now); eligible for the post-batch fix batch (fault-order item 2).
+- 12-18 00:25 JST: third silent loss of the batch (row 31 hours-cli, an input-line edge: wrong-line number/error and a nonexistent day). Three families now (textkit-lib, web-todo, hours-cli) show 'a brief edge that fails and no verdict names'; Q3 limit is 4, so one more would breach. Filed for fault order item 2 in the post-batch bundle; no fix during the batch.

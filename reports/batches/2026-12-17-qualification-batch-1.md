@@ -46,7 +46,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 25 | web-todo | 2 | run-ad80e222 (21:08 JST) | | |
 | 26 | signups-api | 2 | run-8a3e41ab (21:22 JST) | | |
 | 27 | notes-api | 2 | run-d3960229 (21:22 JST) | | |
-| 28 | textkit-lib | 2 | | | |
+| 28 | textkit-lib | 2 | run-4b1e0328 (21:52 JST) | | |
 | 29 | pantry-api | 2 | | | |
 | 30 | countdown-page | 2 | | | |
 | 31 | hours-cli | 2 | | | |

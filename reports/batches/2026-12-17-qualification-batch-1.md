@@ -50,7 +50,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 29 | pantry-api | 2 | run-1d114635 (22:22 JST) | | |
 | 30 | countdown-page | 2 | run-46a5c1c3 (22:22 JST) | | |
 | 31 | hours-cli | 2 | run-88cf15ad (22:38 JST) | | |
-| 32 | fullstack-reading-list | 2 | | | |
+| 32 | fullstack-reading-list | 2 | run-9b535f13 (22:53 JST) | | |
 | 33 | shortlinks-api | 2 | | | |
 | 34 | dupes-cli | 2 | | | |
 | 35 | csvsum-cli | 2 | | | |
@@ -80,3 +80,4 @@ Early stop: 7 of the first 20 starts not delivered.
 - 12-17 15:13 JST: the owner asked to pause all runs. Row 17 (run-42b0d9d7, acceptance authoring) and row 18 (run-274ea806, just started) were paused at their stage; the owner's hosted run-cbe97dcc was already failed (resume after the batch, owner decision 12-17 14:00). No run is started or resumed until the owner says so; the paused rows resume with `loop.sh resume <run>` and count as part of the batch (same harness 78e00d5a; a pause is not a deploy).
 - 12-17 18:21 JST: the model is served again (olla lists `Qwen4 35B A3B GSQ-RCO`) and run-16c179eb (row 9, failed 10:05 JST on the model-server fault) is running again, resumed by the owner, not by me. Row 9 stays counted as a failed start (batch rule: failed starts count; the stricter reading stands); what the resumed run delivers is recorded here as information. Rows 17 and 18 are still paused; nothing else started.
 - 12-17 18:51 JST: the owner resumed all runs (rows 9, 17, 18) and asked me to resume the hosted medium run run-cbe97dcc; resumed it with `loop.sh resume` (credit used so far $67.40 of $95). It had already run past the earlier `tool_choice` 400 once after the owner's first resume (a 400 then a 200 in defect_fix_1_0) before a pause stopped it; the fix on branch `fix-forced-tool-choice-wording` is still not deployed, so the same refusal could recur. My second pause attempt on run-42b0d9d7 was cancelled when the owner resumed everything.
+- 12-17 22:52 JST: second silent loss of the batch (row 25 web-todo, a brief edge: an edit to an empty title must be refused or kept; the first was row 16 textkit-lib, a whitespace edge). Both are the filed fault "a brief edge that fails and no verdict names" (two runs of two families now); eligible for the post-batch fix batch (fault-order item 2).

@@ -43,7 +43,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 22 | openhours-lib | 2 | run-2b270984 (19:36 JST) | | |
 | 23 | notes-api-js | 2 | run-3ecccb0b (20:07 JST) | | |
 | 24 | tasks-api | 2 | run-eef71f71 (20:07 JST) | | |
-| 25 | web-todo | 2 | | | |
+| 25 | web-todo | 2 | run-ad80e222 (21:08 JST) | | |
 | 26 | signups-api | 2 | | | |
 | 27 | notes-api | 2 | | | |
 | 28 | textkit-lib | 2 | | | |

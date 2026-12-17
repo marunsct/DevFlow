@@ -12,7 +12,7 @@ that does not know the header ignores it. `MODEL_SESSION_SCOPE` says what one se
 `<run>:<stage>`) keeps a conversation's prompt cache on one server; `request` gives every request a fresh value, so the
 balancer picks the least-busy server for each call and the cache affinity is given up - the owner judged that three
 requests sharing one GPU are no faster than a lost cache. Sent only to a self-hosted server (`CompatibleChatOpenAI`), never to a
-hosted API.
+hosted API; both are sent the conversation as `prompt_cache_key` as well (`app.models.cache_hints`).
 
 Which calls share a session, by conversation (LF.1576). Measured with olla over two llama.cpp instances of two slots
 each: every one-shot rewrite of one run went out as the run alone, olla kept that one session on one instance, and
@@ -128,30 +128,55 @@ def session_value(run: str, stage: str, part: str, scope: str, fresh: str) -> st
     return f"{kept}:{tail}" if kept and tail else (kept or tail)
 
 
+def _this_request_s_session(environment: Mapping[str, str] | None = None) -> str:
+    """The session the running call's request is sent under (`session_value`), in the configured scope."""
+    run, stage = _the_conversation()
+    return session_value(run, stage, _PART.get(), session_scope(environment), uuid.uuid4().hex[:12])
+
+
+def conversation_key() -> str:
+    """The running call's conversation for a hosted server's cache key: `<run>:<stage>` (`:<part>` in a fan-out), the
+    run alone for a call with no conversation to reuse; never a fresh value, which no later request would share."""
+    run, stage = _the_conversation()
+    return session_value(run, stage, _PART.get(), "conversation", "")
+
+
 def session_headers(environment: Mapping[str, str] | None = None) -> dict[str, str]:
     """The header naming the running call's session; empty when the setting is off."""
     name = session_header_name(environment)
     if not name:
         return {}
-    run, stage = _the_conversation()
-    value = session_value(run, stage, _PART.get(), session_scope(environment), uuid.uuid4().hex[:12])
+    value = _this_request_s_session(environment)
     return {name: value} if value else {}
 
 
-def with_the_session_named(payload: dict, address: str, environment: Mapping[str, str] | None = None) -> None:
-    """Add the session header to a request bound for `address`, when that is a self-hosted model server."""
+def with_the_session_named(
+    payload: dict, address: str, environment: Mapping[str, str] | None = None, model: str = "",
+) -> None:
+    """Name the running call's conversation in a request bound for `address`.
+
+    A self-hosted model server gets the session header and the same value as `prompt_cache_key`; a hosted API gets
+    only `prompt_cache_key`, its conversation (`app.models.cache_hints`, `MODEL_CACHE_HINTS`)."""
     if not str(address or "").strip():
         return
+    from app.models.cache_hints import with_the_cache_key
     from app.models.endpoints import is_self_hosted
 
+    server = (str(address), str(model or ""))
     if not is_self_hosted(address, environment):
+        with_the_cache_key(payload, conversation_key(), "hosted", server, environment)
         return
-    headers = session_headers(environment)
-    if headers:
-        payload["extra_headers"] = {**(payload.get("extra_headers") or {}), **headers}
+    value = _this_request_s_session(environment)
+    if not value:
+        return
+    name = session_header_name(environment)
+    if name:
+        payload["extra_headers"] = {**(payload.get("extra_headers") or {}), name: value}
+    with_the_cache_key(payload, value, "local", server, environment)
 
 
 __all__ = [
-    "DEFAULT_SESSION_HEADER", "SCOPES", "as_a_part_of_its_own", "session_header_name", "session_headers",
+    "DEFAULT_SESSION_HEADER", "SCOPES", "as_a_part_of_its_own", "conversation_key", "session_header_name",
+    "session_headers",
     "session_scope", "session_value", "with_the_session_named",
 ]

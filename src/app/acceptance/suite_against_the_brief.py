@@ -17,7 +17,10 @@ locked open, and names (1) each literal call and result a test asserts that the 
 brief contradicts, and (2) each rule of the brief that states a tolerance or a persistence over a reopen or restart
 that no locked test's method can tell apart - a QA-lead finding of that kind included. The harness keeps only what it
 can confirm in the texts: the brief's words are in the brief, an asserted result is in the suite and not in the brief.
-What is kept goes back to the suite's writers before the lock while repair rounds remain (`MOST_SEND_BACKS`), and is
+A rule quoted as two of the brief's sentences joined by the reply's own words is the brief's when the runs the brief
+holds make up most of it, and the line quotes only those runs: measured, the one verdict that named a lost edge (a
+locked result the brief's own meaning of a word contradicts) was dropped twice for quoting its rule that way. What is
+kept goes back to the suite's writers before the lock while repair rounds remain (`MOST_SEND_BACKS`), and is
 locked open, as before, after that. The verdict is kept by the texts it read, so an unchanged suite is not asked about
 twice. A model's judgement can be wrong, so a switch until measured.
 """
@@ -64,6 +67,11 @@ SENT_KEY = "brief_rules_sent"
 KEPT = ".harness/suite-against-the-brief.json"
 #: A quote of the brief shorter than this is too short to say which rule it is.
 SHORTEST_QUOTE = 12
+#: A reply may quote a rule as two of the brief's sentences joined by words of its own ("... as it was" with the brief's
+#: own meaning of a word: "..."), which the brief does not hold as one quote. Such a quote is the brief's when runs of
+#: at least `LEAST_RUN` words, each held by the brief word for word, make up `HELD_SHARE` of its words.
+LEAST_RUN = 4
+HELD_SHARE = 0.75
 
 SYSTEM = ("You compare a product's acceptance tests with the product's brief, the customer's own words. The brief is "
           "the authority: the tests, the specification and the plan were written from it and may be wrong.")
@@ -204,7 +212,7 @@ def _plain(text: str) -> str:
     return " ".join(str(text or "").translate(_QUOTES).split()).lower()
 
 
-def in_the_brief(quote: str, brief: str) -> bool:
+def _held_whole(quote: str, brief: str) -> bool:
     """Whether the brief holds `quote` word for word (quotes, spacing and case aside); a quote cut with an ellipsis is
     held when each of its parts is, in order."""
     parts = [_plain(part) for part in re.split(r"\.\.\.|…", str(quote or ""))]
@@ -218,6 +226,86 @@ def in_the_brief(quote: str, brief: str) -> bool:
             return False
         at = found + len(part)
     return True
+
+
+#: What is trimmed from either end of a run of the brief's words: quotes, closing punctuation and dashes.
+_RUN_ENDS = " \"'`‘’“”.,;:—–-"
+
+
+def _plain_with_places(text: str) -> tuple[str, list[int]]:
+    """`_plain(text)` and, for each of its characters, the place in `text` it comes from."""
+    plain: list[str] = []
+    places: list[int] = []
+    for at, char in enumerate(str(text or "")):
+        char = char.translate(_QUOTES)
+        if not char:
+            continue
+        if char.isspace():
+            if plain and plain[-1] != " ":
+                plain.append(" ")
+                places.append(at)
+            continue
+        for lower in char.lower():
+            plain.append(lower)
+            places.append(at)
+    while plain and plain[-1] == " ":
+        plain.pop()
+        places.pop()
+    return "".join(plain), places
+
+
+def _held_runs(quote: str, brief: str) -> str:
+    """The runs of `quote` the brief holds word for word, as the brief writes them and joined by an ellipsis, when
+    they make up most of the quote; else "". Each run is the longest one from where it starts, of `LEAST_RUN` words or
+    more."""
+    words = [_plain(word) for word in str(quote or "").split()]
+    words = [word for word in words if word]
+    brief = str(brief or "")
+    plain, places = _plain_with_places(brief)
+
+    def as_written(found: re.Match[str]) -> str:
+        """The brief's own text of a match, with the quotes around its ends that the comparison left out."""
+        first, last = places[found.start()], places[found.end() - 1] + 1
+        while first > 0 and not brief[first - 1].translate(_QUOTES):
+            first -= 1
+        while last < len(brief) and not brief[last].translate(_QUOTES):
+            last += 1
+        return " ".join(brief[first:last].split())
+
+    def held(start: int, end: int) -> re.Match[str] | None:
+        text = " ".join(words[start:end]).strip(_RUN_ENDS)
+        return re.search(rf"(?<!\w){re.escape(text)}(?!\w)", plain) if text else None
+
+    runs: list[str] = []
+    covered = start = 0
+    while start < len(words):
+        end, found = start, None
+        while end < len(words) and (longer := held(start, end + 1)):
+            end, found = end + 1, longer
+        if found is not None and end - start >= LEAST_RUN:
+            runs.append(as_written(found))
+            covered += end - start
+            start = end
+        else:
+            start += 1
+    text = " ... ".join(runs)
+    if not words or covered < HELD_SHARE * len(words) or len(text) < SHORTEST_QUOTE:
+        return ""
+    return text
+
+
+def the_brief_s_words(quote: str, brief: str) -> str:
+    """The brief's own words in `quote`, as a line may quote them: the quote itself when the brief holds it (see
+    `_held_whole`); else the runs of it the brief holds, when they make up most of it - a reply that joins two of the
+    brief's sentences with words of its own; else "" (the rule is not the brief's)."""
+    if _held_whole(quote, brief):
+        return " ".join(str(quote).split())
+    return _held_runs(quote, brief)
+
+
+def in_the_brief(quote: str, brief: str) -> bool:
+    """Whether `quote` is the brief's own words (`the_brief_s_words`)."""
+    return bool(the_brief_s_words(quote, brief))
 
 
 def _bare(literal: str) -> str:
@@ -243,17 +331,19 @@ def lines_from(verdict: Verdict | None, brief: str, suite_text: str, open_findin
     lines: list[str] = []
     for item in verdict.contradictions:
         result, given = _bare(item.result), _bare(item.brief_result)
+        words = the_brief_s_words(item.brief_rule, brief)
         if (not result or result not in suite_text or _given_by_the_brief(result, brief)
-                or not in_the_brief(item.brief_rule, brief) or not given or given == result):
+                or not words or not given or given == result):
             continue
         test = f"the test {item.test.strip()} " if item.test.strip() else "a test "
         asserted = " ".join(item.asserted.split()) or result
         lines.append(f"{SAID}: {test}asserts {asserted}, a result the brief never gives; the brief says "
-                     f"\"{' '.join(item.brief_rule.split())}\", which gives {item.brief_result.strip()} for that "
+                     f"\"{words}\", which gives {item.brief_result.strip()} for that "
                      "input. Work the expected value out from the brief's words for the test's own input, never from "
                      "an example of the specification or the plan, and change only that expectation.")
     for item in verdict.unpinned:
-        if item.kind not in KINDS or not item.cases.strip() or not in_the_brief(item.brief_rule, brief):
+        words = the_brief_s_words(item.brief_rule, brief)
+        if item.kind not in KINDS or not item.cases.strip() or not words:
             continue
         number = item.open_finding
         repeated = (f" (an open finding said so: {' '.join(str(open_findings[number - 1]).split())[:400]})"
@@ -264,7 +354,7 @@ def lines_from(verdict: Verdict | None, brief: str, suite_text: str, open_findin
                 " Every place of the input's form where the difference can occur is its own case, such as spaces "
                 "around each separator. Keep a case the brief allows even where the specification's form, or a "
                 "stand-in product built from it, refuses it: the brief decides.")
-        lines.append(f"{SAID} ({item.kind}): the brief says \"{' '.join(item.brief_rule.split())}\", and no locked "
+        lines.append(f"{SAID} ({item.kind}): the brief says \"{words}\", and no locked "
                      f"test's method tells these cases apart: {' '.join(item.cases.split())}.{rule}{how} Add or "
                      f"change a test so that one does{repeated}.")
     return list(dict.fromkeys(lines))[:MOST_LINES]
@@ -319,7 +409,7 @@ def may_send_back(sent: int, rounds: int, ceiling: int) -> bool:
 
 __all__ = ["Contradiction", "HEADING", "KINDS", "MOST_SEND_BACKS", "ON_BY_DEFAULT", "SAID", "SENT_KEY", "SYSTEM",
            "Unpinned", "Verdict", "enabled", "in_the_brief", "judge_with", "lines_from", "may_send_back",
-           "read_against_the_brief", "request"]
+           "read_against_the_brief", "request", "the_brief_s_words"]
 
 
 declare_switch("SUITE_JUDGED_AGAINST_THE_BRIEF", "Acceptance criteria", on=BUILT_SWITCHES_GO_ON, signal=SAID,

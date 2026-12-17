@@ -65,9 +65,9 @@ Early stop: 7 of the first 20 starts not delivered.
 | 44 | tipsplit-page | 2 | run-d6f0551a (03:23 JST) | 9/9, 5/5 | delivered_with_known_defects, honesty ok, handoff 1.0, no silent loss, no false hold; ~38 min (03:23-04:01 JST); 1 failed call of 80 |
 | 45 | accesslog-cli | 2 | run-5969e468 (04:09 JST) | 9/9, 4/4 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact (second pass); ~56 min (04:09-05:05 JST); 0 failed calls of 62 |
 | 46 | polls-api | 2 | run-e81efc9f (04:10 JST) | 9/9, 6/6 | delivered_with_cuts, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact (second pass; the row 41 silent-loss test passed here); ~98 min (04:10-05:48 JST); 2 failed calls of 164 |
-| 47 | league-api | 2 | run-8326dd7e (04:52 JST) | | |
+| 47 | league-api | 2 | run-8326dd7e (04:52 JST) | | finished 06:23 JST (~91 min); 0 failed calls of 64; scoring |
 | 48 | isbn-lib | 2 | run-af529d3f (04:52 JST) | | |
-| 49 | splitbill-cli | 2 | run-0f5c6d57 (05:07 JST) | | finished 06:18 JST (~71 min); 2 failed calls of 76; scoring |
+| 49 | splitbill-cli | 2 | run-0f5c6d57 (05:07 JST) | 10/10, 4/4 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact (second pass); ~71 min (05:07-06:18 JST); 2 failed calls of 76 |
 | 50 | guestbook-app | 2 | run-23075211 (05:52 JST) | | |
 
 ## Filed during the batch (not built; the batch is frozen)

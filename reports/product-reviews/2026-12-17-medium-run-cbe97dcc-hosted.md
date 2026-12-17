@@ -1,6 +1,6 @@
 # Medium run (hosted primary model), run-cbe97dcc: failed at sprint 1
 
-Run started by the owner 12-17 ~10:57 JST on the task-dashboard medium brief with a hosted Anthropic model for the main stages; the local model served the fix stages. Credit $95; ceiling raised from 8 to 95 (the owner, 11:02).
+Run started by the owner 12-17 ~10:57 JST on the task-dashboard medium brief with a hosted Anthropic model (answered_by claude-sonnet-5). CORRECTION (19:55 JST, from the transcript): until 13:37 JST every one of 272 model responses came from the hosted model, fix stages included; the local model answered only afterwards (85 responses), after the harness fell back to it. Credit $95; ceiling raised from 8 to 95 (the owner, 11:02).
 
 ## What happened
 - 10:57-13:37 JST: planning, build (specialists) and sprint 1 fixing on the hosted model. Spend $67.40 of $95 by 13:37.
@@ -10,7 +10,8 @@ Run started by the owner 12-17 ~10:57 JST on the task-dashboard medium brief wit
 
 ## Product review
 - The fixer spent 60 model calls across attempts and "closed no defect and left the product unchanged" (its own words in the defect ledger); one attempt recorded nothing at all. A near-green suite was re-planned once and escalated to a person.
-- The failure is on the merits, not a crash: the refresh-token path of the authentication feature does not hold, and nothing in the loop found why. The local model did the fixing here; the hosted model did the planning and build.
+- What really happened (transcript): the foundation smoke failed at 13:35 JST (`POST /api/v1/auth/refresh` refused the token the sign-in had just given). The hosted model's fix stage was working on it (three responses at 13:36) when a call errored at 13:36:59; the harness fell back to the local model with the hosted call's settings, which the local server refused (`unknown reasoning effort`, then `tool_choice must be auto or none`), and the run failed. That first failure was the harness's fallback, not the hosted model's ability.
+- After the owner's resume at 18:51 JST every call went to the local model, not the hosted one (85 of 85), so the second failure at 19:25 was the local model failing to close a defect the hosted model had been fixing. The resumed run did not go back to the hosted model.
 - Spend after the resume stayed at $67.40: every call after 13:37 went to the local model (8 requests, unpriced).
 
 ## Decisions

@@ -51,9 +51,9 @@ Early stop: 7 of the first 20 starts not delivered.
 | 30 | countdown-page | 2 | run-46a5c1c3 (22:22 JST) | | |
 | 31 | hours-cli | 2 | run-88cf15ad (22:38 JST) | | |
 | 32 | fullstack-reading-list | 2 | run-9b535f13 (22:53 JST) | | |
-| 33 | shortlinks-api | 2 | | | |
-| 34 | dupes-cli | 2 | | | |
-| 35 | csvsum-cli | 2 | | | |
+| 33 | shortlinks-api | 2 | run-7df02d43 (00:07 JST) | | |
+| 34 | dupes-cli | 2 | run-4de28181 (00:08 JST) | | |
+| 35 | csvsum-cli | 2 | run-2e46ffa8 (00:08 JST) | | |
 | 36 | expenses-api | 2 | | | |
 | 37 | accesslog-cli | 1 | | | |
 | 38 | splitbill-cli | 1 | | | |

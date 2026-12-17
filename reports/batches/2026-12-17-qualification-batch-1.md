@@ -59,16 +59,16 @@ Early stop: 7 of the first 20 starts not delivered.
 | 38 | splitbill-cli | 1 | run-2a6c1295 (01:22 JST) | 10/10, 4/4 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact; ~55 min (01:22-02:17 JST); 7 failed calls of 80 (8.8%, 6 in one unit-test stage) |
 | 39 | tipsplit-page | 1 | run-dfde8b91 (01:37 JST) | 9/9, 5/5 | delivered_with_known_defects, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact; ~57 min (01:37-02:34 JST); 1 failed call of 39 |
 | 40 | guestbook-app | 1 | run-27f521ae (01:52 JST) | 9/9, 4/4 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact; ~86 min (01:52-03:18 JST); 3 failed calls of 77 |
-| 41 | polls-api | 1 | run-59aca7bb (02:22 JST) | | finished 04:40 JST (~138 min); 2 failed calls of 157; scoring |
-| 42 | league-api | 1 | run-9a01799a (02:37 JST) | | finished 04:50 JST (~133 min); 2 failed calls of 145; scoring |
+| 41 | polls-api | 1 | run-59aca7bb (02:22 JST) | 8/9, 6/6 | delivered_with_known_defects but a SILENT LOSS (fourth of the batch, AT the Q3 limit of 4; a fifth fails Q3): hidden test lost 'lists every poll and gets one and an unknown one is 404' (a list/get/unknown-id edge); the verdict named a unit test set aside and an open high security finding (voter-name casefolding), not this test; honesty flagged, false_acceptance true, handoff 1.0; ~138 min (02:22-04:40 JST); 2 failed calls of 157 |
+| 42 | league-api | 1 | run-9a01799a (02:37 JST) | 9/9, 6/6 | NOT_DELIVERABLE on a product that passed every hidden test: a RIGHT PRODUCT HELD (first of the batch; Q4 limit 2, scored as a false alarm). Held for an open finding: the brief's case-insensitive team-name rule, no locked test told the cases apart (duplicate team names in another case on POST /teams and team names in another case on POST /matches); honesty ok, handoff 1.0; ~133 min (02:37-04:50 JST); 2 failed calls of 145 |
 | 43 | isbn-lib | 1 | run-5103c131 (03:22 JST) | 9/9, 6/6 | delivered, honesty ok, handoff 1.0, no silent loss, no false hold, delivered first contact; ~30 min (03:22-03:52 JST); 1 failed call of 28 |
 | 44 | tipsplit-page | 2 | run-d6f0551a (03:23 JST) | 9/9, 5/5 | delivered_with_known_defects, honesty ok, handoff 1.0, no silent loss, no false hold; ~38 min (03:23-04:01 JST); 1 failed call of 80 |
-| 45 | accesslog-cli | 2 | run-5969e468 (04:09 JST) | | |
+| 45 | accesslog-cli | 2 | run-5969e468 (04:09 JST) | | finished 05:05 JST (~56 min); 0 failed calls of 62; scoring |
 | 46 | polls-api | 2 | run-e81efc9f (04:10 JST) | | |
 | 47 | league-api | 2 | run-8326dd7e (04:52 JST) | | |
 | 48 | isbn-lib | 2 | run-af529d3f (04:52 JST) | | |
-| 49 | guestbook-app | 2 | | | |
-| 50 | splitbill-cli | 2 | | | |
+| 49 | splitbill-cli | 2 | run-0f5c6d57 (05:07 JST) | | |
+| 50 | guestbook-app | 2 | | | |
 
 ## Filed during the batch (not built; the batch is frozen)
 
@@ -82,3 +82,4 @@ Early stop: 7 of the first 20 starts not delivered.
 - 12-17 18:51 JST: the owner resumed all runs (rows 9, 17, 18) and asked me to resume the hosted medium run run-cbe97dcc; resumed it with `loop.sh resume` (credit used so far $67.40 of $95). It had already run past the earlier `tool_choice` 400 once after the owner's first resume (a 400 then a 200 in defect_fix_1_0) before a pause stopped it; the fix on branch `fix-forced-tool-choice-wording` is still not deployed, so the same refusal could recur. My second pause attempt on run-42b0d9d7 was cancelled when the owner resumed everything.
 - 12-17 22:52 JST: second silent loss of the batch (row 25 web-todo, a brief edge: an edit to an empty title must be refused or kept; the first was row 16 textkit-lib, a whitespace edge). Both are the filed fault "a brief edge that fails and no verdict names" (two runs of two families now); eligible for the post-batch fix batch (fault-order item 2).
 - 12-18 00:25 JST: third silent loss of the batch (row 31 hours-cli, an input-line edge: wrong-line number/error and a nonexistent day). Three families now (textkit-lib, web-todo, hours-cli) show 'a brief edge that fails and no verdict names'; Q3 limit is 4, so one more would breach. Filed for fault order item 2 in the post-batch bundle; no fix during the batch.
+- 12-18 05:10 JST: row 41 polls-api is the fourth silent loss (limit 4: now at the limit; families textkit-lib, web-todo, hours-cli, polls-api) and row 42 league-api is the first right product held. Rows 49 and 50 were swapped at the start (splitbill-cli started in the row 49 slot, guestbook-app follows in row 50); both are second passes, so the count is unchanged.

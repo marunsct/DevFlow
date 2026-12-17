@@ -353,7 +353,11 @@ def the_route_to_ask(contract_lines: Sequence[Any]) -> tuple[str, bool]:
     """(the path asked once the product starts, whether it must answer with success rather than only answer).
 
     Its health route when the contract has one (it must answer with success); else the first route it lists with no
-    parameter that answers with success (anything short of a server error will do); else `/`.
+    parameter that answers with success (anything short of a server error will do); else `/`. A health line whose every
+    stated status is a refusal is the contract saying the product has no health route (`GET /health -> 404`), so it is
+    not the route asked: measured on one delivered service, the contract's "no health endpoint exists; `/health` is an
+    unknown path and answers 404" made the replay demand success there, and a product that started and answered every
+    route of the brief was held as not starting.
     """
     from app.acceptance.interface_contract import without_its_sentence_s_end
 
@@ -361,13 +365,20 @@ def the_route_to_ask(contract_lines: Sequence[Any]) -> tuple[str, bool]:
             and str(getattr(c, "path", "")).startswith("/") and not _A_PARAMETER.search(str(getattr(c, "path", "")))]
     # A lock kept before the contract's reading took a sentence's full stop off its route still holds `/health.`.
     for check in gets:
-        if "health" in str(check.path).lower():
+        if "health" in str(check.path).lower() and not _only_refusals(check):
             return without_its_sentence_s_end(str(check.path)), True
     for check in gets:
         if not getattr(check, "role", "") and not getattr(check, "made_through", "") \
                 and 0 < int(getattr(check, "status", 0) or 0) < 400:
             return without_its_sentence_s_end(str(check.path)), False
     return "/", False
+
+
+def _only_refusals(check: Any) -> bool:
+    """True when every status a contract line states is 400 or above; a line that states none is not one."""
+    stated = [int(s or 0) for s in (getattr(check, "statuses", None) or [getattr(check, "status", 0)])
+              if str(s or 0).isdigit() and int(s or 0) > 0]
+    return bool(stated) and all(s >= 400 for s in stated)
 
 
 #: How a status the start probe reports reads: `GET /x` answered 200.

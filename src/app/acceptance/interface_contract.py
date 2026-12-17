@@ -1169,6 +1169,17 @@ _A_FLOOR = re.compile(
     r"|\bmin\s*[:=(]\s*[1-9]|\blength\s*(?:>=?|≥)\s*[1-9]|\.min\(\s*[1-9]|\.nonempty\(", re.I)
 #: One clause of a text: a rule is read within it, never across a sentence.
 _A_CLAUSE_END = re.compile(r"(?<=[.;!?])\s+|\n")
+#: A line break inside a sentence of hard-wrapped prose: the line before has words, and the next goes on in lower case
+#: or with a number ("may be at most 280\ncharacters", "may be\nat most 280 characters"), not a list item, a numbered
+#: item, a heading, a table row or a `key:` line. Measured on one delivered page: the brief's "a message may be at most
+#: 280 characters" wrapped after "280", the rule was read as two clauses, the release probe held the brief to no limit on
+#: `message`, and a product keeping the brief's own limit was held as not deliverable.
+_A_WRAPPED_LINE = re.compile(r"(?<=\S)[ \t]*\n[ \t]*(?=[a-z(]|\d+\b(?![.)]))(?![\w-]+[ \t]*[:=])")
+
+
+def _unwrapped(text: str) -> str:
+    """`text` with each line break inside a hard-wrapped sentence read as a space (`_A_WRAPPED_LINE`)."""
+    return _A_WRAPPED_LINE.sub(" ", text)
 #: What may stand between two fields one rule names together: "title or body", "`title`, `body` and `tags`".
 _JOINED = re.compile(r"^[\s`\"',]*(?:(?:or|and|/|&)\s+)?(?:(?:a|an|the)\s+)?[\s`\"']*$", re.I)
 
@@ -1209,7 +1220,7 @@ def _fields_a_rule_names(texts: Any, wanted: list[str], rule: re.Pattern[str]) -
     named = re.compile(r"(?<![\w-])(" + "|".join(re.escape(n) for n in sorted(wanted, key=len, reverse=True)) + r")(?![\w-])")
     for text in texts or ():
         # A quoted message is what a product says, not a rule: `{"error": "Title must not be empty"}` holds nothing.
-        for clause in _A_CLAUSE_END.split(_without_quoted_sentences(str(text))):
+        for clause in _A_CLAUSE_END.split(_without_quoted_sentences(_unwrapped(str(text)))):
             # "request body" / "response body" names the message, not a field called `body`: measured on one run,
             # "Create request body - title: string, required, non-empty" held a free `body` to a floor.
             at = [m for m in named.finditer(clause) if not _THE_MESSAGE_S.search(clause[:m.start()])]
@@ -1343,7 +1354,7 @@ def limits_only_the_specification_sets(specification_texts: Any, bodies: Any, br
                if clause.strip() and not _A_QUESTION.search(clause) and not _NOT_THE_PRODUCT_S_LIMIT.search(clause)]
     stated = set(_fields_a_rule_names(briefs, names, _A_SIZE_STATED))
     found: list[tuple[str, str]] = []
-    for name in fields_held_to_a_ceiling(["\n".join(clauses)], [n for n in names if n not in stated]):
+    for name in fields_held_to_a_ceiling(["\n\n".join(clauses)], [n for n in names if n not in stated]):
         clause = next((" ".join(c.split()) for c in clauses if fields_held_to_a_ceiling([c], [name])), "")
         at = max(0, clause.find(name) - 20) if name in clause else 0
         found.append((name, clause[at:at + 180]))

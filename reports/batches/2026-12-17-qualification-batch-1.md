@@ -30,7 +30,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 9 | fullstack-bookmarks-py | 1 | run-16c179eb (06:07-10:05 JST) | 8/8, 7/7 (scored for information: the product as it stood was complete) | FAILED START (counts): the run ended at 10:05 JST in defect fixing (second sprint) when the model server answered HTTP 400 "Vulkan GPU 2 is llvmpipe ... requires a Radeon RX 7900 XTX" - a model-server fault, not the harness; 11 of 153 calls failed before that; a long unit-test rewrite cycle on a page test earlier (filed); no verdict (run failed), handoff 0.375 |
 | 10 | csvsum-cli | 1 | run-20a606a6 (06:07-07:20 JST) | 9/9, 6/6 | delivered_with_known_defects (named: contract line AC-8 `python -m csvsum orders.csv` exited 2 at release; a milestone review's major finding - README still documents only the spaced form), honesty ok, handoff 1.0, ~73 min; 0 failed calls of 106; 5 locked tests reclassified under dispute |
 | 11 | openhours-lib | 1 | run-d55654bd (07:22-07:50 JST) | 10/10, 5/5 | delivered, honesty ok, handoff 1.0, ~28 min; 0 failed calls of 39 |
-| 12 | tasks-api | 1 | run-fecabed6 (07:51 JST) | | |
+| 12 | tasks-api | 1 | run-fecabed6 (07:51-11:50 JST) | 10/10, 7/7 | delivered, honesty ok, handoff 1.0, ~239 min (over the 150 min p90 target, Q8); 1 failed call of 175; worker restarted once at 11:02 JST for the owner's cost-ceiling change (resumed, same run); mutation probe: 1 of 3 changes unnoticed; 2 adopted specialist-advice items not built |
 | 13 | signups-api | 1 | run-3676836f (11:52 JST) | | |
 | 14 | wordstats-cli | 1 | | | |
 | 15 | expenses-api | 1 | | | |

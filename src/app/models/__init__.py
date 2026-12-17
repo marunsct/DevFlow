@@ -587,6 +587,19 @@ def refuses_a_forced_tool_while_thinking(error: Exception) -> bool:
     )
 
 
+def takes_only_auto_or_none(error: Exception) -> bool:
+    """Whether `error` is a server refusing any forced tool choice: it names `auto` and `none` as all it takes.
+
+    Measured: a run whose model moved mid-run to a self-hosted server never diagnosed in its process sent a forced
+    choice, and the server's 400 "tool_choice must be auto or none" matched neither refusal above, so the same
+    request was refused until the stage failed. Offered instead of forced, as for a refusal while reasoning.
+    """
+    status = getattr(error, "status_code", None)
+    text = str(error).lower()
+    return (status == 400 and "tool_choice" in text and "auto" in text and "none" in text
+            and "required" not in text)
+
+
 def after_a_failed_call(
     error: Exception, elapsed: float, reply_tokens: int | None, quick_failures: int
 ) -> tuple[float, int | None, int] | None:
@@ -863,13 +876,14 @@ class CompatibleChatOpenAI(ChatOpenAI):
                 from app.models.tool_arguments import decode_structured_arguments as _decoded
 
                 return _decoded(result, kwargs.get("tools"))
-            elif server in _NO_FORCED_TOOL_WHILE_THINKING or not refuses_a_forced_tool_while_thinking(error):
+            elif server in _NO_FORCED_TOOL_WHILE_THINKING or not (
+                    refuses_a_forced_tool_while_thinking(error) or takes_only_auto_or_none(error)):
                 raise
             else:
                 _remember_the_refusal(server)
                 logger.warning(
-                    "%s refuses a forced tool call while the model reasons; its tools are "
-                    "offered instead of forced from now on", server[1] or server[0],
+                    "%s refuses a forced tool call; its tools are offered instead of forced from now on",
+                    server[1] or server[0],
                 )
                 result = self._generate_fitted(messages, stop=stop, run_manager=run_manager, **kwargs)
         # A reply cut off by the cap, salvaged from its own reasoning where

@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-18 07:42 JST (written by `loop.sh state`). Harness 3403b786 committed; 78e00d5a deployed (not the same).
-**Live, and stopped in the last day:** run-cbe97dcc failed at failed
+**As of:** 12-18 08:15 JST (written by `loop.sh state`). Harness 4b4a6c9d committed; 4b4a6c9d deployed.
+**Live, and stopped in the last day:** run-cbe97dcc running at defect_fix_1_0
 **Last scored:** run-23075211 guestbook-app 9/9 (completed, 93 active min, handoff 1.0; scored 12-18 07:37 JST); run-af529d3f isbn-lib 9/9 (completed, 117 active min, handoff 1.0; scored 12-18 06:52 JST); run-8326dd7e league-api 9/9 (completed, 91 active min, handoff 1.0; scored 12-18 06:37 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3403b786 committed; 78e00d5a deployed (not the same); the fix log's latest row LF.2270. |
-| Runs | 1 live: run-cbe97dcc failed at failed. |
+| Harness | 4b4a6c9d committed; 4b4a6c9d deployed; the fix log's latest row LF.2274. |
+| Runs | 1 live: run-cbe97dcc running at defect_fix_1_0. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on b1323bf0 (clean tree, 2026-12-16 23:16 JST); `suite-production` green on b1323bf0 (clean tree, 2026-12-16 23:18 JST). |
+| Suites | `suite` green on 4b4a6c9d (clean tree, 2026-12-18 08:05 JST); `suite-production` green on 4b4a6c9d (clean tree, 2026-12-18 08:08 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -29,7 +29,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - **Qualification batch 1 (done 12-18 07:25 JST, frozen 78e00d5a; result `reports/batches/2026-12-18-qualification-batch-1-result.md`):** 50 starts, all scored. Q1 94% pass, Q2 94% pass, Q3 4 silent losses (8%) pass at the limit, Q4 2 disputed holds pass at the limit, **Q5 18 of 25 briefs (72%) fails by one**, Q6 11 of 14 pass at the limit, Q7 pass, Q8 p90 117 min pass, **Q9 not met as built** (notes uncapped). Stop rule: one fix bundle (at most five items) and one repeat on new first-contact briefs; go/no-go is the owner's on 12-20. The owner's hosted medium run run-cbe97dcc failed 13:37 12-17 ($67.40 of $95); owner decision: resume it on Sonnet after the bundle is deployed.
 - Release gate (owner 12-13: evidence first): default-allow built 12-16 (LF.2203, LF.2263, LF.2264), not deployed (`reports/audits/2026-12-13-gate-replay-evidence.md`).
 - New offline tools: `loop.sh scorecard`, `loop.sh gate-replay`, `scripts/loop/pack_conformance.py`, a ratchet on stack tokens outside `stacks/`. Root causes: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`.
-- Last deployed 78e00d5a (12-16 23:41 JST: LF.2203, LF.2261-2264). Held, built and not merged (batch over, merge next): branches `fix-forced-tool-choice-wording` (056845ba) and `prompt-cache-fix` (079571bd), plus the C2-C4 tools; then both suites, deploy at a gap, resume run-cbe97dcc.
+- Last deployed 4b4a6c9d (12-18 08:10 JST: the QB1 fix bundle - LF.2265-2267 scoring and notes tools, LF.2268 forced-tool wording, LF.2269 prompt-cache hints, LF.2271 pre-lock brief quote, LF.2272 hosted pin, LF.2273-2274 two release false alarms); both suites green on it (19196 passed). **The hosted medium run run-cbe97dcc was pinned to claude-sonnet-5 and resumed 08:12 JST**, rewound to defect_remediation of sprint 1 (before the 12-17 13:36 unpin); $69.06 of the $95 ceiling spent at 08:14; no second hosted run if it uses it all. Filed, not built: a hosted-path 404 on the framework-instructions side call (retried, not fatal); silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 

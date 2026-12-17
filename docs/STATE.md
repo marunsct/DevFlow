@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-17 22:37 JST (written by `loop.sh state`). Harness defcb3dd committed; 78e00d5a deployed (not the same).
-**Live, and stopped in the last day:** run-8a3e41ab running at specialist_backend_1; run-88cf15ad running at product_manager; run-1d114635 running at principal_architect; run-46a5c1c3 running at principal_architect; run-cbe97dcc failed at failed
-**Last scored:** run-ad80e222 web-todo 10/10 (completed, handoff 1.0; scored 12-17 22:37 JST); run-d3960229 notes-api 9/9 (completed, 52 active min, handoff 1.0; scored 12-17 22:22 JST); run-4b1e0328 textkit-lib 8/8 (completed, 17 active min, handoff 1.0; scored 12-17 22:22 JST).
+**As of:** 12-18 07:42 JST (written by `loop.sh state`). Harness 3403b786 committed; 78e00d5a deployed (not the same).
+**Live, and stopped in the last day:** run-cbe97dcc failed at failed
+**Last scored:** run-23075211 guestbook-app 9/9 (completed, 93 active min, handoff 1.0; scored 12-18 07:37 JST); run-af529d3f isbn-lib 9/9 (completed, 117 active min, handoff 1.0; scored 12-18 06:52 JST); run-8326dd7e league-api 9/9 (completed, 91 active min, handoff 1.0; scored 12-18 06:37 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | defcb3dd committed; 78e00d5a deployed (not the same); the fix log's latest row LF.2270. |
-| Runs | 5 live: run-8a3e41ab running at specialist_backend_1; run-88cf15ad running at product_manager; run-1d114635 running at principal_architect; run-46a5c1c3 running at principal_architect; run-cbe97dcc failed at failed. |
+| Harness | 3403b786 committed; 78e00d5a deployed (not the same); the fix log's latest row LF.2270. |
+| Runs | 1 live: run-cbe97dcc failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on b1323bf0 (clean tree, 2026-12-16 23:16 JST); `suite-production` green on b1323bf0 (clean tree, 2026-12-16 23:18 JST). |
@@ -26,10 +26,10 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 Kept by hand (the table above is written by `loop.sh state`):
 - Phase: LAUNCH PLAN accepted 12-02 (first users 12-10 / 12-15; 12-15 not reachable on the current criteria, owner to decide).
 - Count, restarted on 15fb1e8 (FRONTIER=false): 24 of 24 clean runs counted: notes-api 3, csvsum-cli 3, wordstats-cli 3 (one with cuts), shortlinks-api 3, textkit-lib 3, tasks-api 3 (one with cuts), notes-api-js 3, bookmarks-py 3 (one with cuts). Held-out so far (strict gate unreachable): delivered 17 of 23 runs: reading-list 1 and 2, hours-cli 1, 2, 4 and 5, reading-list 3 (with known defects), expenses-api 2 and 4, pantry-api 2, 3 and 4, web-todo 3, notes-api-hono 1, 2 and 3; not delivered: expenses-api 1 and pantry-api 1 (false alarms, fixed), web-todo 1 (red unit test), web-todo 2 (over budget; LF.2185 too late), web-todo 4 (false alarm, LF.2189), web-todo 5 (10/10 but README `npm start` with no start script; LF.2194), web-todo 6 (10/10; replay false alarm on a fixed-port server, LF.2197 in progress). Since LF.2185: web-todo 3, expenses-api 3; hours-cli 3 not delivered (LF.2186; hours-cli 4 delivered).
-- **Qualification batch 1 (12-17, frozen 78e00d5a, rules in `reports/batches/2026-12-17-qualification-batch-1.md`):** 18 of 50 starts; 13 of 14 scored at full hidden marks, 1 failed start (model-server fault), 1 silent loss (textkit-lib title_case whitespace). **Owner paused all runs 12-17 15:13 JST** (rows 17 web-todo, 18 notes-api-js paused; start nothing, resume only on the owner's word). The owner's hosted medium run run-cbe97dcc failed 13:37 ($67.40 of $95 spent); owner decision: resume it after the batch.
+- **Qualification batch 1 (done 12-18 07:25 JST, frozen 78e00d5a; result `reports/batches/2026-12-18-qualification-batch-1-result.md`):** 50 starts, all scored. Q1 94% pass, Q2 94% pass, Q3 4 silent losses (8%) pass at the limit, Q4 2 disputed holds pass at the limit, **Q5 18 of 25 briefs (72%) fails by one**, Q6 11 of 14 pass at the limit, Q7 pass, Q8 p90 117 min pass, **Q9 not met as built** (notes uncapped). Stop rule: one fix bundle (at most five items) and one repeat on new first-contact briefs; go/no-go is the owner's on 12-20. The owner's hosted medium run run-cbe97dcc failed 13:37 12-17 ($67.40 of $95); owner decision: resume it on Sonnet after the bundle is deployed.
 - Release gate (owner 12-13: evidence first): default-allow built 12-16 (LF.2203, LF.2263, LF.2264), not deployed (`reports/audits/2026-12-13-gate-replay-evidence.md`).
 - New offline tools: `loop.sh scorecard`, `loop.sh gate-replay`, `scripts/loop/pack_conformance.py`, a ratchet on stack tokens outside `stacks/`. Root causes: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`.
-- Last deployed 78e00d5a (12-16 23:41 JST: LF.2203, LF.2261-2264). Held for after the batch: branches `fix-forced-tool-choice-wording` (056845ba) and `prompt-cache-fix` (079571bd), plus the C2-C4 tools; then both suites, deploy at a gap, resume run-cbe97dcc.
+- Last deployed 78e00d5a (12-16 23:41 JST: LF.2203, LF.2261-2264). Held, built and not merged (batch over, merge next): branches `fix-forced-tool-choice-wording` (056845ba) and `prompt-cache-fix` (079571bd), plus the C2-C4 tools; then both suites, deploy at a gap, resume run-cbe97dcc.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 

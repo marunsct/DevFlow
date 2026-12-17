@@ -21,10 +21,10 @@ from typing import Any, Mapping
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.config import Settings, load_settings
+from .cache_hints import CachingChatAnthropic
 from .router import ModelRouter
 from app.switches import declare_switch
 
@@ -798,11 +798,12 @@ class CompatibleChatOpenAI(ChatOpenAI):
         except Exception:  # noqa: BLE001 - the request as it was
             pass
         # The run and stage this request's conversation belongs to, for a balancer in front of several self-hosted
-        # servers to keep it on one (`app.models.session_header`); never sent to a hosted API.
+        # servers to keep it on one (`app.models.session_header`; the header never goes to a hosted API), and as
+        # `prompt_cache_key` for a server's prompt cache (`app.models.cache_hints`).
         try:
             from app.models.session_header import with_the_session_named
 
-            with_the_session_named(payload, self._served_by()[0])
+            with_the_session_named(payload, self._served_by()[0], model=self._served_by()[1])
         except Exception:  # noqa: BLE001 - the request as it was
             pass
         return payload
@@ -833,6 +834,7 @@ class CompatibleChatOpenAI(ChatOpenAI):
 
     def _generate_once(self, messages, stop=None, run_manager=None, **kwargs):
         from app.models import image_refusal
+        from app.models.cache_hints import refuses_the_cache_key, remember_the_refusal
         from app.models.tool_arguments import decode_structured_arguments
 
         server = self._served_by()
@@ -860,6 +862,11 @@ class CompatibleChatOpenAI(ChatOpenAI):
                 from app.models.tool_arguments import decode_structured_arguments as _decoded
 
                 return _decoded(result, kwargs.get("tools"))
+            elif refuses_the_cache_key(error):
+                # A server that refuses the prompt cache key is asked again without it, and never sent it again.
+                remember_the_refusal(server)
+                logger.warning("%s refuses prompt_cache_key; it is not sent from now on", server[1] or server[0])
+                result = self._generate_fitted(messages, stop=stop, run_manager=run_manager, **kwargs)
             elif server in _NO_FORCED_TOOL_WHILE_THINKING or not refuses_a_forced_tool_while_thinking(error):
                 raise
             else:
@@ -1163,7 +1170,7 @@ def build_default_chat_model(
     fallback = None
 
     if resolved_settings.llm_provider == "anthropic":
-        primary = ChatAnthropic(
+        primary = CachingChatAnthropic(
             api_key=resolved_settings.anthropic_api_key,
             model=resolved_settings.model_name,
             max_retries=3,
@@ -1223,7 +1230,7 @@ def build_default_chat_model(
         )
         # If it's a local model that fails, fallback to Anthropic if available
         if resolved_settings.openai_base_url and resolved_settings.anthropic_api_key:
-             fallback = ChatAnthropic(
+             fallback = CachingChatAnthropic(
                 api_key=resolved_settings.anthropic_api_key,
                 model=_fallback_model("ANTHROPIC_FALLBACK_MODEL", "claude-haiku-4-5-20251001"),
                 **anthropic_client_arguments("", resolved_settings.anthropic_workspace_id),

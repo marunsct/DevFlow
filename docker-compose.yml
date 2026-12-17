@@ -260,6 +260,8 @@ x-app-env: &app-env
   # One session per request lets the balancer send each call to a free server (owner: three calls queued on one GPU are no
   # faster than a lost prompt cache). `conversation` keeps a stage's calls on one server.
   MODEL_SESSION_SCOPE: ${MODEL_SESSION_SCOPE:-conversation}
+  # Prompt-cache hints (`app.models.cache_hints`): `on`, `off`, or a list of `anthropic`, `hosted`, `local`.
+  MODEL_CACHE_HINTS: ${MODEL_CACHE_HINTS:-on}
   # JSON corrections to the built-in model price table.
   MODEL_PRICES_JSON: ${MODEL_PRICES_JSON:-}
   # Encrypts provider credentials set through the settings page. Falls back

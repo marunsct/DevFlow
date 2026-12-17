@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-17 15:36 JST (written by `loop.sh state`). Harness 03497f51 committed; 78e00d5a deployed (not the same).
-**Live, and stopped in the last day:** run-274ea806 paused at principal_architect; run-42b0d9d7 paused at specialist_dispatch; run-cbe97dcc failed at awaiting_approval:defect_fix_1_0; run-16c179eb failed at awaiting_approval:defect_fix_2_0; run-5290f563 failed at failed
-**Last scored:** run-8ff1b901 expenses-api 10/10 (completed, 61 active min, handoff 1.0; scored 12-17 15:07 JST); run-e4377cf5 textkit-lib 7/8 (completed, FALSE ACCEPTANCE, 50 active min, handoff 1.0; scored 12-17 14:52 JST); run-eacc7b5e wordstats-cli 8/8 (completed, 34 active min, handoff 1.0; scored 12-17 13:53 JST).
+**As of:** 12-17 22:37 JST (written by `loop.sh state`). Harness defcb3dd committed; 78e00d5a deployed (not the same).
+**Live, and stopped in the last day:** run-8a3e41ab running at specialist_backend_1; run-88cf15ad running at product_manager; run-1d114635 running at principal_architect; run-46a5c1c3 running at principal_architect; run-cbe97dcc failed at failed
+**Last scored:** run-ad80e222 web-todo 10/10 (completed, handoff 1.0; scored 12-17 22:37 JST); run-d3960229 notes-api 9/9 (completed, 52 active min, handoff 1.0; scored 12-17 22:22 JST); run-4b1e0328 textkit-lib 8/8 (completed, 17 active min, handoff 1.0; scored 12-17 22:22 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,10 +16,10 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:4001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 03497f51 committed; 78e00d5a deployed (not the same); the fix log's latest row LF.2270. |
-| Runs | 5 live: run-274ea806 paused at principal_architect; run-42b0d9d7 paused at specialist_dispatch; run-cbe97dcc failed at awaiting_approval:defect_fix_1_0; run-16c179eb failed at awaiting_approval:defect_fix_2_0; run-5290f563 failed at failed. |
+| Harness | defcb3dd committed; 78e00d5a deployed (not the same); the fix log's latest row LF.2270. |
+| Runs | 5 live: run-8a3e41ab running at specialist_backend_1; run-88cf15ad running at product_manager; run-1d114635 running at principal_architect; run-46a5c1c3 running at principal_architect; run-cbe97dcc failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
-| Operations | At most 2 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
+| Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on b1323bf0 (clean tree, 2026-12-16 23:16 JST); `suite-production` green on b1323bf0 (clean tree, 2026-12-16 23:18 JST). |
 <!-- /live:generated -->
 

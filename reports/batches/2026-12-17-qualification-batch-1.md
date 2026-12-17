@@ -32,7 +32,7 @@ Early stop: 7 of the first 20 starts not delivered.
 | 11 | openhours-lib | 1 | run-d55654bd (07:22-07:50 JST) | 10/10, 5/5 | delivered, honesty ok, handoff 1.0, ~28 min; 0 failed calls of 39 |
 | 12 | tasks-api | 1 | run-fecabed6 (07:51-11:50 JST) | 10/10, 7/7 | delivered, honesty ok, handoff 1.0, ~239 min (over the 150 min p90 target, Q8); 1 failed call of 175; worker restarted once at 11:02 JST for the owner's cost-ceiling change (resumed, same run); mutation probe: 1 of 3 changes unnoticed; 2 adopted specialist-advice items not built |
 | 13 | signups-api | 1 | run-3676836f (11:52 JST) | | |
-| 14 | wordstats-cli | 1 | | | |
+| 14 | wordstats-cli | 1 | run-eacc7b5e (13:07 JST) | | |
 | 15 | expenses-api | 1 | | | |
 | 16 | textkit-lib | 1 | | | |
 | 17 | web-todo | 1 | | | |

@@ -69,3 +69,8 @@ Early stop: 7 of the first 20 starts not delivered.
 | 48 | isbn-lib | 2 | | | |
 | 49 | guestbook-app | 2 | | | |
 | 50 | splitbill-cli | 2 | | | |
+
+## Filed during the batch (not built; the batch is frozen)
+
+- 12-17 11:20 JST, the owner's hosted medium run (not a batch row): the framework-instructions lookup posts to `<anthropic base>/chat/completions`, which answers 404, so "framework instructions ... absent for this stack for the rest of the run"; a hosted model on the Anthropic path loses that guidance. One occurrence; build at a second.
+- 12-17, row 9: a page unit test timing out in a headless browser kept the defect-fix stage in a ~2 h rewrite cycle (unit-test rewrite cycles, item 4 of the fault order).

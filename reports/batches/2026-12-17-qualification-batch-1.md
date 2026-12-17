@@ -41,8 +41,8 @@ Early stop: 7 of the first 20 starts not delivered.
 | 20 | wordstats-cli | 2 | run-94c31159 (19:03 JST) | | |
 | 21 | fullstack-bookmarks-py | 2 | run-e807e11f (19:36 JST) | | |
 | 22 | openhours-lib | 2 | run-2b270984 (19:36 JST) | | |
-| 23 | notes-api-js | 2 | | | |
-| 24 | tasks-api | 2 | | | |
+| 23 | notes-api-js | 2 | run-3ecccb0b (20:07 JST) | | |
+| 24 | tasks-api | 2 | run-eef71f71 (20:07 JST) | | |
 | 25 | web-todo | 2 | | | |
 | 26 | signups-api | 2 | | | |
 | 27 | notes-api | 2 | | | |

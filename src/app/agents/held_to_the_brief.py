@@ -272,6 +272,14 @@ _KEPT_OUT_AFTER = re.compile(
     r"[\s,:()`'\"]*(?:(?:is|are|will be|stays?)\s+)?(?:not\b|deferred|out of scope|excluded|declined|left out)", re.I)
 
 
+#: An item of a list: up to three words, never one that opens a new statement.
+_ITEM = r"(?:(?!(?:and|but|so)\b)[\w`'-]+)(?:\s+(?!(?:and|but|so)\b)[\w`'-]+){0,2}"
+#: Text ending inside a list a "no" heads: "no tags, authorship or <here>", "no tags, authorship, <here>". The words
+#: around the mention are read by `_KEPT_OUT`; a long list puts its "no" further off than they reach.
+_IN_A_RULED_OUT_LIST = re.compile(
+    rf"(?i)\b(?:no|without|never|nor)\s+{_ITEM}(?:(?:,\s*{_ITEM})*,?\s+(?:or|nor)|(?:,\s*{_ITEM})+,)\s+$")
+
+
 def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[str, str]]:
     """(behaviour, sentence) for each behaviour of the table the specification's own sections state and the brief
     does not name, first sentence each; [] for none, or with no brief to read (LF.2131). A sentence that keeps the
@@ -308,6 +316,7 @@ def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[s
                     continue
                 # Kept out when the words just around it say so: "no rate limit", "soft delete is deferred".
                 if (_KEPT_OUT.search(sentence[max(0, stated.start() - 40):stated.start()])
+                        or _IN_A_RULED_OUT_LIST.search(sentence[:stated.start()])
                         or _KEPT_OUT_AFTER.match(sentence[stated.end():])):
                     continue
                 found[what] = sentence[:240]

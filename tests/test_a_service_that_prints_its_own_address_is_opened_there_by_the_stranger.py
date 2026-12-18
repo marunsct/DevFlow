@@ -46,11 +46,11 @@ def _a_free_port() -> int:
         return int(probe.getsockname()[1])
 
 
-def _a_service(tmp_path: Path, *, honours: bool, answers: bool = True) -> Path:
+def _a_service(tmp_path: Path, *, honours: bool, answers: bool = True, port: int = 0) -> Path:
     contract.write(tmp_path, pack_named("python-http-api"), "notes", "Notes")
     project = tmp_path / "notes"
     project.mkdir(exist_ok=True)
-    (project / "server.py").write_text(_SERVER.format(honours=honours, answers=answers, port=_a_free_port()))
+    (project / "server.py").write_text(_SERVER.format(honours=honours, answers=answers, port=port or _a_free_port()))
     (project / "start.sh").write_text("#!/bin/sh\nexec python3 server.py\n")
     (project / "README.md").write_text(_README)
     return tmp_path
@@ -80,9 +80,12 @@ def test_a_service_on_the_port_it_is_given_is_started_as_written(tmp_path, start
 
 
 def test_a_service_that_prints_an_address_nothing_answers_on_still_fails_as_written(tmp_path, started_here):
-    root = _a_service(tmp_path, honours=False, answers=False)
+    # Held, never listening: a released free port was taken by another process and answered here.
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))
+        root = _a_service(tmp_path, honours=False, answers=False, port=held.getsockname()[1])
 
-    gaps = stranger_replay.what_a_stranger_finds(root, runner=_no_install)
+        gaps = stranger_replay.what_a_stranger_finds(root, runner=_no_install)
 
     assert len(gaps) == 1, gaps
     assert "the README start line fails as written" in gaps[0] and "got no answer" in gaps[0]

@@ -16,6 +16,6 @@ first-contact reading (Q6) apart from batch 1.
 | 1 | recipescale-cli | 1 | run-8600cdc0 (08:22 JST) | | |
 | 2 | roombook-api | 1 | run-7c580bb2 (08:22 JST) | | |
 | 3 | numerals-lib | 1 | run-7de83a8c (08:22 JST) | | |
-| 4 | recipescale-cli | 2 | | | |
+| 4 | recipescale-cli | 2 | run-b29e1de8 (09:07 JST) | | |
 | 5 | numerals-lib | 2 | | | |
 | 6 | roombook-api | 2 | | | |

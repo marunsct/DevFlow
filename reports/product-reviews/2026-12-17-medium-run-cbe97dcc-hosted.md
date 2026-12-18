@@ -24,3 +24,11 @@ Run started by the owner 12-17 ~10:57 JST on the task-dashboard medium brief wit
 - Hosted path loses the framework-instruction lookup (404 on `/chat/completions`).
 - Hosted path caches little (9% of 29M input tokens): fix built on branch `prompt-cache-fix` (079571bd).
 - Specialist back-and-forth in the build stage re-sends large prompts (about $0.5 a minute at its peak).
+
+## Update 12-18 09:06 JST: the resume on Sonnet ran out of credit
+
+- Pinned to claude-sonnet-5 (saved build profile, provider anthropic) and rewound to `defect_remediation` of sprint 1 at 08:12 JST, after the 12-18 08:10 deploy (LF.2268, LF.2272). All 15 model responses after the resume were Sonnet's; the only errors were the filed framework-instructions 404s.
+- It got through the sprint 1 defect fix, a technical-lead pass and `test_round_0`, and was in `test_round_1` at 08:52:31 JST when Anthropic refused with "Your credit balance is too low". The run's own cost estimate was $88.21 (ceiling $95, so the harness ceiling had not triggered). The provider's balance was lower than the $95 total; the estimate and the balance differ.
+- The run is `failed` with the harness's "quota or credit used up" message and stays at its last checkpoint; nothing in the product failed. The sprint 1 foundation smoke (the earlier local-model failure) was not reached, so this attempt neither confirms nor clears it.
+- Resuming needs funds added on the provider's side: the owner's action. No second hosted run was started. After funds are added: `loop.sh resume run-cbe97dcc-2468-47b9-8c20-0b27d9535d6e` (the pin is still on Sonnet).
+

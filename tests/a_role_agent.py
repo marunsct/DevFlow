@@ -59,9 +59,11 @@ def run_a_role_agent(
     approve: int = 0,
     system_prompt: str = "You are the probe.\n",
     configurable: dict[str, Any] | None = None,
+    extra_tools: list[Any] | None = None,
 ) -> list[list[BaseMessage]]:
     """Build a role agent over `root`, give it "go", approve `approve` gated calls, and return every request its
-    model was sent. `configurable` is what the workflow puts in the invoke's config (the run, the stage)."""
+    model was sent. `configurable` is what the workflow puts in the invoke's config (the run, the stage);
+    `extra_tools` are tools beside the role's own, as a stage that runs commands is given its command tool."""
     from langgraph.checkpoint.memory import InMemorySaver
     from langgraph.types import Command
 
@@ -71,7 +73,7 @@ def run_a_role_agent(
     model = Scripted(replies=list(replies), requests=[], offered=[])
     agent = create_role_agent(
         name="probe", stage="probe", system_prompt=system_prompt, response_format=Answer,
-        model=model, repo_root=str(root), checkpointer=InMemorySaver(),
+        model=model, repo_root=str(root), checkpointer=InMemorySaver(), extra_tools=list(extra_tools or []),
     )
     config = {"configurable": {"thread_id": "t", **(configurable or {})}}
     try:

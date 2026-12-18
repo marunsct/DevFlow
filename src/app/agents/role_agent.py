@@ -47,6 +47,7 @@ from app.agents.compaction import KEPT_TAIL_SHARE, RequestKeepingSummarization
 from app.agents.project_memory import build_project_memory_middleware
 from app.plugins.middleware import build_plugin_instructions_middleware
 from app.agents.line_batches import build_line_batch_middleware
+from app.agents.reply_order import build_reply_order_middleware
 from app.agents.workspace_paths import build_workspace_path_middleware
 from deepagents.middleware.filesystem import (
     FilesystemMiddleware,
@@ -900,6 +901,9 @@ def create_role_agent(
         # `on_tool_end` fires before any of that and sees only what the tool
         # returned. See `app.observability.transcript`.
         build_transcript_middleware(stage),
+        # Next outermost, so a call refused further in still ends here: a reply's writes and commands keep the
+        # reply's order against each other (a command after the writes sent before it). See `app.agents.reply_order`.
+        build_reply_order_middleware(),
         # A stage that judges a suite never reads the product's own code (LF.1531, `agents/reads_of_the_product`).
         *([] if reads_the_product else [_reads_of_the_product_middleware(resolved_repo_root)]),
         # Inside the transcript, so it records the line this appends: a fix

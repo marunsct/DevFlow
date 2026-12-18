@@ -1097,6 +1097,17 @@ def prove(
         result.problem = problem
         return result
     result.level = "declaration"
+    from app.stacks import the_project_folder_as_its_package
+
+    marker = the_project_folder_as_its_package(project_root, stack)
+    if marker:
+        result.problem = (
+            f"`{project}/{marker}` makes the project folder itself the package, so only an install of this project "
+            "imports it: a program that copies the project, or puts its folder on its path, finds no package. Move the "
+            f"package's files into a folder of its own inside the project (`{project}/<package>/`, or "
+            f"`{project}/src/<package>/`), and point the manifest at that folder."
+        )
+        return result
     run = run or sandbox_runner(root)
     # A known-broken dependency release held back before the setup's own install, as at a pack's scaffold (LF.2076).
     from app.stacks import held_back
@@ -1186,9 +1197,8 @@ def prove(
         "declaration": (project_root / DECLARATION_FILE).read_text(encoding="utf-8", errors="replace"),
         "files": {
             name: (project_root / name).read_text(encoding="utf-8", errors="replace")
-            # The product code declared as kept goes with the entry as the setup's starting code, not kept (LF.2139).
-            for name in (*declared.kept_files, *declared.smoke_files, *declared.product_files,
-                         *_the_layer_s_framework_files(declared, project))
+            # Never the product's own code, kept or not: another product replaying it would start from this one's.
+            for name in (*declared.kept_files, *declared.smoke_files, *_the_layer_s_framework_files(declared, project))
             if (project_root / name).is_file()
         },
     }
@@ -1252,16 +1262,21 @@ def prove(
         commit_all(root, f"Scaffold: {pack.title}")
     except Exception:  # noqa: BLE001 - history is a convenience, not the setup
         logger.debug("Could not commit the proven setup", exc_info=True)
-    # The setup's own short code its smoke tests import goes with the entry; anything more and the entry is not kept.
+    # Of the product's code the smoke tests import, only a package marker that defines nothing (an empty
+    # `__init__.py`) goes with the entry. Measured: a library's setup carried its package with the product's own
+    # functions stubbed, and every later library on the stack was replayed with that package, its interface and its
+    # guide; anything that defines something is the product's, and the entry is not kept.
+    from app.analysis.package_markers import defines_nothing_of_its_own
+
     for name in _smoke_tests_import_the_product(project_root, declared, replayable["files"]):
-        if name in proven_code:
-            replayable["files"][name] = proven_code[name]
+        if defines_nothing_of_its_own(name, project_root):
+            replayable["files"][name] = (project_root / name).read_text(encoding="utf-8", errors="replace")
     beyond = _smoke_tests_import_the_product(project_root, declared, replayable["files"])
     if beyond:
         logger.warning("The proven setup is not kept for later runs: its smoke tests import %s, the product's own "
                        "code, which a later project does not have", ", ".join(beyond[:3]))
     else:
-        remember(stack, replayable)
+        remember(stack, replayable, project=project, brief=brief)
     result.ok = True
     return result
 
@@ -1352,8 +1367,17 @@ def _kind_of_entry(path: Path) -> str:
         return ""
 
 
+def _kept_with_placeholders(path: Path) -> bool:
+    """Whether a library entry was kept with its product's names as placeholders (`ENTRY_FORMAT`)."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("format") == ENTRY_FORMAT
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def _of_this_kind(paths: Sequence[Path], kind: str) -> list[Path]:
-    """The entries proven for the same kind of product as `kind`; none when the kind is not known.
+    """The entries proven for the same kind of product as `kind`; none when the kind is not known, and none kept
+    before the product's names were placeholders (`ENTRY_FORMAT`): those hold another product's names and code.
 
     A setup carries the code its smoke tests need: a service entry replayed into a library put a stub web server, a
     package named for another product and a start line that runs it into the library (measured: the library's start
@@ -1361,7 +1385,7 @@ def _of_this_kind(paths: Sequence[Path], kind: str) -> list[Path]:
     entry, so a run whose kind was misread found the service entry again (LF.2150): nothing is replayed without one.
     """
     wanted = str(kind or "").strip().lower().replace("-", "_")
-    return [path for path in paths if wanted and _kind_of_entry(path) == wanted]
+    return [path for path in paths if wanted and _kind_of_entry(path) == wanted and _kept_with_placeholders(path)]
 
 
 def _entry_for(stack: Any, kind: str = "") -> Path | None:
@@ -1417,12 +1441,110 @@ def _smoke_tests_import_the_product(project_root: Path, declared: Declaration, f
     return sorted(set(found))
 
 
-def remember(stack: Any, replayable: dict[str, Any]) -> None:
-    """Keep a proven setup for later runs on the same stack: under the stack's own wording, and findable by what it is."""
+#: What a library entry written with its product's names as placeholders says it is (`remember`). An entry without it
+#: was kept with the names, code and guides of the product that proved it - measured: one library's package, smoke tests
+#: and guide replayed into the next library on the stack - and is never replayed.
+ENTRY_FORMAT = "names-as-placeholders"
+#: The shortest name taken for a product's own: shorter ones are words of the setup's own.
+_SHORTEST_NAME = 3
+
+
+def the_product_s_names(project: str, brief: str = "") -> dict[str, str]:
+    """A product's own names, each with the placeholder a library entry keeps in its place.
+
+    The project folder is `{{project}}`; the package every pack fills as `{{package}}` - the one the brief names, else
+    the folder's name made an identifier - and the folder's identifier form are `{{package}}`, which wins where the
+    names are the same.
+    """
+    from app.stacks import python_package_name, stated_module
+
+    names: dict[str, str] = {}
+    for name, placeholder in ((stated_module(brief) or "", "{{package}}"),
+                              (python_package_name(project) if project else "", "{{package}}"),
+                              (project, "{{project}}")):
+        if len(name) >= _SHORTEST_NAME:
+            names.setdefault(name, placeholder)
+    return names
+
+
+def _with_placeholders(text: str, names: dict[str, str]) -> str:
+    """`text` with each of the product's names, as a whole word, replaced by its placeholder; the longest first."""
+    for name in sorted(names, key=len, reverse=True):
+        text = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", names[name], text)
+    return text
+
+
+def _with_names(text: str, project: str, brief: str = "") -> str:
+    """`text` with the placeholders filled with this project's names: the values every pack's files are filled with."""
+    from app.stacks import python_package_name, stated_module
+
+    values = {"project": project, "package": stated_module(brief) or python_package_name(project)}
+    return re.sub(r"\{\{(project|package)\}\}", lambda found: values[found.group(1)], text)
+
+
+#: A brief's code quote that is a call - `name(argument)`, `package.name(argument)` - names the product's interface. Only
+#: a quote that starts with the call: in `limit - len(suffix)` the call is the language's own.
+_A_QUOTED_SPAN = re.compile(r"`([^`\n]+)`")
+_A_CALL = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*\.)*([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+
+
+def _the_brief_s_own_calls(brief: str) -> set[str]:
+    """The functions a brief names in code quotes (`name(argument)`): the interface of the product it is for."""
+    return {found.group(1) for span in _A_QUOTED_SPAN.findall(brief or "") if (found := _A_CALL.match(span))
+            and len(found.group(1)) >= _SHORTEST_NAME}
+
+
+def _names_any(text: Any, words: set[str]) -> list[str]:
+    return sorted(word for word in words if re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", str(text or "")))
+
+
+def library_entry(replayable: dict[str, Any], project: str = "", brief: str = "") -> dict[str, Any] | None:
+    """What the library keeps of a proven setup: its files and declaration with the product's names as placeholders;
+    None when it is the product's own and is not kept.
+
+    Measured: entries were kept as written, so a library replayed another library's package name, its manifest, its
+    smoke tests importing that product's functions and a guide naming them - one replay did not prove and was set aside,
+    and others proved and shipped the other product's package inside the new one. A guide naming a function of the
+    brief that proved it is left out (the entry is kept without it); a file naming one is the product's, and the entry
+    is not kept.
+    """
+    names = the_product_s_names(project, brief)
+    own_calls = _the_brief_s_own_calls(brief) - set(names)
+    try:
+        declaration = json.loads(str(replayable["declaration"]))
+        files = dict(replayable.get("files") or {})
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not isinstance(declaration, dict):
+        return None
+    for guide in ("guide", "acceptance_guide"):
+        if _names_any(declaration.get(guide), own_calls):
+            declaration[guide] = ""
+    named = sorted({word for text in files.values() for word in _names_any(text, own_calls)})
+    if named:
+        logger.warning("The proven setup is not kept for later runs: its files name %s, the product's own interface",
+                       ", ".join(named[:3]))
+        return None
+    return {
+        "format": ENTRY_FORMAT,
+        "declaration": _with_placeholders(json.dumps(declaration, indent=2) + "\n", names),
+        "files": {_with_placeholders(str(name), names): _with_placeholders(str(text), names)
+                  for name, text in files.items()},
+    }
+
+
+def remember(stack: Any, replayable: dict[str, Any], project: str = "", brief: str = "") -> None:
+    """Keep a proven setup for later runs on the same stack: under the stack's own wording, and findable by what it is.
+
+    Kept as `library_entry` gives it: with `project`'s names as placeholders, and nothing of the product `brief` is for.
+    """
+    entry = library_entry(replayable, project, brief)
+    if entry is None:
+        return
     try:
         directory = library_directory()
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / f"{library_key(stack)}.json").write_text(json.dumps(replayable), encoding="utf-8")
+        (directory / f"{library_key(stack)}.json").write_text(json.dumps(entry), encoding="utf-8")
     except (OSError, TypeError, ValueError):
         logger.debug("Could not keep the proven setup", exc_info=True)
 
@@ -1518,13 +1640,13 @@ def _the_layer_first(project_root: Path, declaration: str) -> list[str]:
     return sorted(p.relative_to(project_root).as_posix() for p in project_root.rglob("*") if p.is_file() and p not in before)
 
 
-def replay(project_root: Path, stack: Any, model: Any = None, kind: str = "") -> list[str]:
+def replay(project_root: Path, stack: Any, model: Any = None, kind: str = "", brief: str = "") -> list[str]:
     """Write a setup proven in an earlier run for this stack into `project_root`; the paths written, or [].
 
     A stack the selector worded differently from the run that proved the setup still finds it (same language,
     framework and unit runner): measured, three Python entries and a Hono one sat in the library unused because
     each run's wording differed. The caller proves the replayed files again before any agent is asked, so a
-    wrong match is rejected there.
+    wrong match is rejected there. The entry's placeholders are filled with this project's names (`library_entry`).
     """
     entry = _entry_for(stack, kind) or _chosen_by(model, stack, kind)
     if entry is None:
@@ -1536,11 +1658,15 @@ def replay(project_root: Path, stack: Any, model: Any = None, kind: str = "") ->
     files = record.get("files") if isinstance(record, dict) else None
     if not isinstance(files, dict) or not isinstance(record.get("declaration"), str):
         return []
-    written: list[str] = _the_layer_first(project_root, record["declaration"])
-    for name, text in {**files, DECLARATION_FILE: record["declaration"]}.items():
-        relative = _in_this_project(name, project_root)
+    project = project_root.name
+    declaration = _with_names(record["declaration"], project, brief)
+    written: list[str] = _the_layer_first(project_root, declaration)
+    for name, text in {**files, DECLARATION_FILE: declaration}.items():
+        # Already relative to the project (`prove` kept them so): a package folder named like the project is kept.
+        relative = _inside(_with_names(str(name), project, brief))
         if relative is None or not isinstance(text, str):
             continue
+        text = _with_names(text, project, brief)
         target = project_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
@@ -1610,12 +1736,13 @@ def check_the_library(scratch: Path, run_for: Any = None) -> list[tuple[str, boo
         shutil.rmtree(workspace, ignore_errors=True)
         project_root = workspace / "product"
         project_root.mkdir(parents=True)
-        _the_layer_first(project_root, record["declaration"])  # as a run's replay does (HR2.SS.1)
-        for name, text in {**files, DECLARATION_FILE: record["declaration"]}.items():
-            relative = _in_this_project(name, project_root)
+        filled = _with_names(record["declaration"], project_root.name)
+        _the_layer_first(project_root, filled)  # as a run's replay does (HR2.SS.1)
+        for name, text in {**files, DECLARATION_FILE: filled}.items():
+            relative = _inside(_with_names(str(name), project_root.name))
             if relative is not None and isinstance(text, str):
                 (project_root / relative).parent.mkdir(parents=True, exist_ok=True)
-                (project_root / relative).write_text(text, encoding="utf-8")
+                (project_root / relative).write_text(_with_names(text, project_root.name), encoding="utf-8")
         stack = SimpleNamespace(product_kind=str(declaration.get("kind") or ""))
         run = run_for(workspace) if run_for else None
         proved = prove(workspace, "product", stack, run=run, keep=False)
@@ -1637,5 +1764,6 @@ __all__ = [
     "ATTEMPTS", "DECLARATION_FILE", "PROVEN_SETUP", "already_set_up", "leave_to_the_agents",
     "build_setup_request", "draft_declaration", "enabled", "library_key", "pack_from", "problems_with", "prove", "read_declaration",
     "noted", "remember", "replay", "canonical_key", "canonical_key_of", "set_aside_what_did_not_prove",
+    "ENTRY_FORMAT", "library_entry", "the_product_s_names",
     "write_draft_declaration",
 ]

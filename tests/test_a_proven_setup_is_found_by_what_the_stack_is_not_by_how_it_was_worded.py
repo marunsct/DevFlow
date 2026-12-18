@@ -28,7 +28,8 @@ def _stack(language, framework, testing):
 
 def _keep(directory: Path, name: str, marker: str) -> Path:
     path = directory / "library" / f"{name}.json"
-    path.write_text(json.dumps({"declaration": '{"kind": "http_api"}', "files": {"package.json": marker}}))
+    path.write_text(json.dumps({"format": custom_setup.ENTRY_FORMAT, "declaration": '{"kind": "http_api"}',
+                                "files": {"package.json": marker}}))
     return path
 
 
@@ -141,9 +142,9 @@ def test_a_model_pick_is_asked_when_an_entry_declares_its_unit_command_as_a_list
     and no entry was ever offered to the model: a stack whose runner differed from every entry's set itself up from nothing."""
     directory = tmp_path / "library"
     (directory / "language-typescript-framework-hono-testing-jest.json").write_text(json.dumps({
-        "declaration": json.dumps({"kind": "http_api", "unit_test": [["npm", "test"]]}), "files": {"package.json": "{}"}}))
+        "format": custom_setup.ENTRY_FORMAT, "declaration": json.dumps({"kind": "http_api", "unit_test": [["npm", "test"]]}), "files": {"package.json": "{}"}}))
     (directory / "language-typescript-framework-hono-testing-vitest.json").write_text(json.dumps({
-        "declaration": json.dumps({"kind": "http_api", "unit_test": ["npx", "vitest", "run"]}), "files": {"package.json": "{}"}}))
+        "format": custom_setup.ENTRY_FORMAT, "declaration": json.dumps({"kind": "http_api", "unit_test": ["npx", "vitest", "run"]}), "files": {"package.json": "{}"}}))
     asked = []
 
     class _Model:

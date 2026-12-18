@@ -132,10 +132,11 @@ def _smoke_tests_that_need_the_layer(project):
 
 def test_the_proof_keeps_the_layer_s_framework_files_with_the_entry(tmp_path, monkeypatch):
     """Measured on the first falcon run after LF.732: proven, then not kept - its smoke tests import
-    `notes_api/__init__.py`, the layer's own package marker, which the entry did not carry."""
+    `notes_api/__init__.py`, the layer's own package marker, which the entry did not carry. The package's name is
+    kept as its placeholder, filled with the next project's on replay."""
     _, record = _proven_on_a_layer(tmp_path, monkeypatch)
 
-    assert {"requirements.txt", "notes_api/main.py", "notes_api/__init__.py"} <= set(record["files"])
+    assert {"requirements.txt", "{{package}}/main.py", "{{package}}/__init__.py"} <= set(record["files"])
 
 
 def test_a_layered_entry_replays_with_its_layer_and_the_stage_s_framework_files(tmp_path, monkeypatch):

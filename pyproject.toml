@@ -3,6 +3,7 @@ name = "product-development-workflow"
 version = "0.1.0"
 description = "A guided LangChain and Deep Agents workflow for product development"
 requires-python = ">=3.12"
+license = "BUSL-1.1"  # Business Source License 1.1: see LICENSE
 dependencies = [
     "anthropic>=0.30.1",
     "fastapi>=0.111.0",

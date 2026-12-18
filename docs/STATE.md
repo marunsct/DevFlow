@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 01:37 JST (written by `loop.sh state`). Harness 688ed415 committed; 0671d9d8 deployed (not the same).
-**Live, and stopped in the last day:** run-bd0d9a31 running at product_manager; run-9eace42a running at acceptance_dispute; run-bb6ff5b1 running at acceptance_author_1; run-d47fb620 running at defect_fix_1_1; run-cbe97dcc failed at test_round_1
-**Last scored:** run-03e7a93e league-api 9/9 (completed, handoff 1.0; scored 12-19 01:37 JST); run-6280475b splitbill-cli 10/10 (completed, 0 active min, handoff 1.0; scored 12-19 00:53 JST); run-7391f67c numerals-lib 8/8 (completed, 0 active min, handoff 1.0; scored 12-19 00:48 JST).
+**As of:** 12-19 01:52 JST (written by `loop.sh state`). Harness 243d537d committed; 0671d9d8 deployed (not the same).
+**Live, and stopped in the last day:** run-5c11bc9c running at product_manager; run-bd0d9a31 running at principal_architect; run-bb6ff5b1 running at acceptance_review_3; run-cbe97dcc failed at test_round_1
+**Last scored:** run-d47fb620 notes-api-ruby 9/9 (completed, handoff 1.0; scored 12-19 01:52 JST); run-03e7a93e league-api 9/9 (completed, mixed, 63 active min, handoff 1.0; scored 12-19 01:37 JST); run-6280475b splitbill-cli 10/10 (completed, 0 active min, handoff 1.0; scored 12-19 00:53 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 688ed415 committed; 0671d9d8 deployed (not the same); the fix log's latest row LF.2280. |
-| Runs | 5 live: run-bd0d9a31 running at product_manager; run-9eace42a running at acceptance_dispute; run-bb6ff5b1 running at acceptance_author_1; run-d47fb620 running at defect_fix_1_1; run-cbe97dcc failed at test_round_1. |
+| Harness | 243d537d committed; 0671d9d8 deployed (not the same); the fix log's latest row LF.2280. |
+| Runs | 4 live: run-5c11bc9c running at product_manager; run-bd0d9a31 running at principal_architect; run-bb6ff5b1 running at acceptance_review_3; run-cbe97dcc failed at test_round_1. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 750f12ac (changed during the run tree, 2026-12-19 00:24 JST); `suite-production` green on 750f12ac (dirty tree, 2026-12-19 00:27 JST). |
@@ -32,7 +32,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Last deployed 0671d9d8 (12-19 00:52 JST, into the live runs; both suites green on 750f12ac, 19229 passed): LF.2276 (a command waits for the writes sent before it), LF.2277 (a kept setup holds placeholders, no product code; old entries are not replayed), LF.2278 (a Python package is a folder inside the project), LF.2279 (a standard library's module names are not frameworks), LF.2280 (a pinned test name is a valid identifier).
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)
 - :2001 batch on 26672a3a, 20 scored (12-18 13:09 to 12-19 00:54): 19 delivered (with cuts or known defects included), 1 honest hold (polls-api 8/9), 2 silent losses: wordstats-cli 7/8 (`don't` counted as two words; filed) and openhours-lib 0/10 (package in the project root; `reports/audits/2026-12-18-flat-package-layout-openhours-lib.md`, fixed by LF.2277/2278).
-- On 0671d9d8: league-api delivered 9/9, 6/6 (mixed). Live: roombook-api, notes-api-ruby (mixed), openhours-lib (clean; package now a folder inside the project, LF.2278 effect seen 01:36), tipsplit-page (01:37).
+- On 0671d9d8: league-api delivered 9/9, 6/6 (mixed). notes-api-ruby delivered_with_cuts 9/9, 8/8 (mixed). Live: roombook-api (mixed), openhours-lib (clean; package now a folder inside the project, LF.2278 effect seen 01:36), tipsplit-page (01:37), accesslog-cli (01:52).
 - Found: a textkit stub reached 9 runs of other products through the old library entries.
 - Filed: `SWITCHES_OFF` accepts a built-in switch name and ignores it (a falsely labelled off arm; refuse it in `loop.sh bench` and the start API); `ON_BY_DEFAULT = False` in `verify_after_write` misleads (it is built in, on since LF.439); the concurrency probe is to re-run when no run is live; silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).

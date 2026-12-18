@@ -155,8 +155,9 @@ def with_the_session_named(
 ) -> None:
     """Name the running call's conversation in a request bound for `address`.
 
-    A self-hosted model server gets the session header and the same value as `prompt_cache_key`; a hosted API gets
-    only `prompt_cache_key`, its conversation (`app.models.cache_hints`, `MODEL_CACHE_HINTS`)."""
+    A self-hosted model server gets the session header and, where the call has a conversation, that conversation as
+    `prompt_cache_key`; a hosted API gets only `prompt_cache_key`, its conversation (`app.models.cache_hints`,
+    `MODEL_CACHE_HINTS`)."""
     if not str(address or "").strip():
         return
     from app.models.cache_hints import with_the_cache_key
@@ -172,7 +173,14 @@ def with_the_session_named(
     name = session_header_name(environment)
     if name:
         payload["extra_headers"] = {**(payload.get("extra_headers") or {}), name: value}
-    with_the_cache_key(payload, value, "local", server, environment)
+    # The key is the conversation, never the header's per-request value: under `request` scope that value is fresh
+    # every time, and a server that keeps its prompt cache by key read a new key as a new conversation. Measured on
+    # olla over two llama.cpp instances (17k-token prompt sent twice, six trials): a fresh key and a fresh header
+    # hit the cache 0 of 6 times, a fresh header alone 4 of 6, a fresh header with a stable key 6 of 6. A call with
+    # no conversation to name sends no key.
+    run, stage = _the_conversation()
+    if stage or _PART.get():
+        with_the_cache_key(payload, conversation_key(), "local", server, environment)
 
 
 __all__ = [

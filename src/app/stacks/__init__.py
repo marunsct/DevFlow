@@ -832,9 +832,38 @@ _NOT_A_FRAMEWORK = re.compile(
 )
 
 
+#: One name of a standard-library part, in any language's spelling: `datetime`, `net/http`, `java.util`, `std::fs`,
+#: `node:fs`.
+_A_LIBRARY_PART = r"(?:[a-z]+:)?[a-z_][a-z0-9_]*(?:(?:[./]|::)[a-z0-9_]+)*"
+
+#: A list the field itself introduces as the standard library's parts: "standard library only: datetime, re",
+#: "stdlib (os, sys)", "built-in modules: node:fs". Only single names count as the list, and the list must end the
+#: field or its bracket: an item of several words ("served by Express") ends the match, so nothing is dropped.
+_THE_STANDARD_LIBRARY_S_PARTS = re.compile(
+    r"(standard\s+library|stdlib|built-?in\s+(?:modules?|packages?|library)|core\s+(?:modules?|packages?|library))"
+    r"(?:\s+(?:only|modules?|packages?))*\s*[:(]\s*"
+    rf"{_A_LIBRARY_PART}(?:\s*(?:,|\band\b|&)\s*{_A_LIBRARY_PART})*"
+    r"(?=\s*(?:[);]|$))"
+)
+
+
+def _without_the_standard_library_s_parts(text: str) -> str:
+    """The framework text with the parts of a declared standard library left out.
+
+    A field that chose no framework and explains itself - "None (pure Python standard library only: datetime, re)" -
+    names standard-library modules, not frameworks; read as frameworks they fitted no pack, and the run took the
+    slow custom setup instead of the language's no-framework pack. Only a list the field itself calls the standard
+    library is dropped; a framework named anywhere else ("None (served by Express)", "None beyond Hono 4") still
+    counts.
+    """
+    # The phrase itself stays as written: it is filler to the word check below, and a pack that lists it keeps
+    # matching exactly as it did.
+    return _THE_STANDARD_LIBRARY_S_PARTS.sub(lambda found: f" {found.group(1)} ", text)
+
+
 def _framework_fits(pack: StackPack, stack: Any) -> bool:
     """Whether the frameworks the stack chose are ones this pack implements."""
-    text = _framework_text(stack)
+    text = _without_the_standard_library_s_parts(_framework_text(stack))
     named = [
         part.strip()
         for part in re.split(r"[,;/+]| and | with ", text)

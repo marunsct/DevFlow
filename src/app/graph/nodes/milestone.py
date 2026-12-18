@@ -51,7 +51,8 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
         _accepted_when_nothing_in_it_gates, _as_text, _escalate_to_a_human, _fast_delivery,
         _findings_a_later_sprint_builds, _findings_about_a_server_only_the_tests_start,
         _findings_about_the_harness_s_files_made_minor, _findings_about_the_locked_suite_made_minor,
-        _findings_no_measure_holds, _findings_the_command_record_contradicts,
+        _findings_no_measure_holds, _findings_a_present_file_disproves,
+        _findings_the_command_record_contradicts,
         _findings_the_dependency_check_contradicts, _fixes_a_review_must_not_undo, _handing_on,
         _max_structured_retries, _milestone_changes_requested, _milestone_findings_that_block,
         _missing_upstream, _record_review_document, _record_sprint_summary, _review_enabled,
@@ -190,6 +191,7 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     review = _through("about_the_locked_suite", review, _findings_about_the_locked_suite_made_minor(review, root))
     review = _through("a_server_only_the_tests_start", review, _findings_about_a_server_only_the_tests_start(review, root))
     review = _through("the_command_record_contradicts", review, _findings_the_command_record_contradicts(review, root))
+    review = _through("a_present_file_disproves", review, _findings_a_present_file_disproves(review, root))
     review = _through("no_measure_holds", review, _findings_no_measure_holds(review, root))
     review = _through("a_pass_over_its_own_findings", review,
                       _a_pass_over_its_own_findings(review, root, "accepted", "milestone_review"))

@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 07:15 JST (written by `loop.sh state`). Harness 278420cc committed; 1445f00a deployed (not the same).
-**Live, and stopped in the last day:** run-22523ee7 running at test_round_1; run-c130f494 running at principal_architect; run-457d66aa running at consult_testing; run-66f43288 running at principal_architect; run-cbe97dcc failed at test_round_1
+**As of:** 12-19 08:05 JST (written by `loop.sh state`). Harness f5f46b70 committed; 1445f00a deployed (not the same).
+**Live, and stopped in the last day:** run-457d66aa paused at acceptance_review_3; run-66f43288 paused at acceptance_review_4; run-c130f494 paused at advice_review_together; run-22523ee7 paused at technical_lead; run-cbe97dcc failed at test_round_1
 **Last scored:** run-42771aa6 notes-api-falcon 9/9 (completed, mixed, 94 active min, handoff 1.0; scored 12-19 07:11 JST); run-cb392cd4 notes-api-csharp 9/9 (completed, 103 active min, handoff 0.875; scored 12-19 06:42 JST); run-78cde5e8 notes-api-rust 9/9 (completed, 154 active min, handoff 1.0; scored 12-19 06:39 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 278420cc committed; 1445f00a deployed (not the same); the fix log's latest row LF.2284. |
-| Runs | 5 live: run-22523ee7 running at test_round_1; run-c130f494 running at principal_architect; run-457d66aa running at consult_testing; run-66f43288 running at principal_architect; run-cbe97dcc failed at test_round_1. |
+| Harness | f5f46b70 committed; 1445f00a deployed (not the same); the fix log's latest row LF.2286. |
+| Runs | 5 live: run-457d66aa paused at acceptance_review_3; run-66f43288 paused at acceptance_review_4; run-c130f494 paused at advice_review_together; run-22523ee7 paused at technical_lead; run-cbe97dcc failed at test_round_1. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 1445f00a (dirty tree, 2026-12-19 07:06 JST); `suite-production` green on 1445f00a (dirty tree, 2026-12-19 07:10 JST). |
+| Suites | `suite` RED on f5f46b70 (dirty tree, 2026-12-19 08:00 JST); `suite-production` RED on f5f46b70 (dirty tree, 2026-12-19 08:04 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -31,11 +31,12 @@ Kept by hand (the table above is written by `loop.sh state`):
 - New offline tools: `loop.sh scorecard`, `loop.sh gate-replay`, `scripts/loop/pack_conformance.py`, a ratchet on stack tokens outside `stacks/`. Root causes: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`.
 - Last deployed 1445f00a (12-19 06:49 JST, into notes-api-hono and notes-api-falcon, both now mixed; both suites green): LF.2281 (a setup's smoke test asks for none of the brief's behaviour; seen on hono), LF.2282 (on a runner layer the start script the setup stage wrote is the builders' to change; seen on falcon).
 - Deployed before that, 0671d9d8 (12-19 00:52 JST, into the live runs; both suites green on 750f12ac, 19229 passed): LF.2276 (a command waits for the writes sent before it), LF.2277 (a kept setup holds placeholders, no product code; old entries are not replayed), LF.2278 (a Python package is a folder inside the project), LF.2279 (a standard library's module names are not frameworks), LF.2280 (a pinned test name is a valid identifier).
-- Committed, not deployed (next deploy): LF.2283 (a behaviour inside a list headed "no" is not read as added; 278420cc). LF.2284 (the scorer reads a port from .NET configuration) is host-side and needs no deploy.
+- Committed, not deployed (next deploy): LF.2283 (a behaviour inside a list headed "no" is not read as added; 278420cc). LF.2284 (the scorer reads a port from .NET configuration) is host-side and needs no deploy. LF.2285 (a finding calling present files missing holds no release; seen on notes-api-hono, which ran another round for it).
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)
 - :2001 batch on 26672a3a, 20 scored (12-18 13:09 to 12-19 00:54): 19 delivered (with cuts or known defects included), 1 honest hold (polls-api 8/9), 2 silent losses: wordstats-cli 7/8 (`don't` counted as two words; filed) and openhours-lib 0/10 (package in the project root; `reports/audits/2026-12-18-flat-package-layout-openhours-lib.md`, fixed by LF.2277/2278).
 - On 0671d9d8: league-api delivered 9/9, 6/6 (mixed). notes-api-ruby delivered_with_cuts 9/9, 8/8 (mixed). roombook-api delivered 10/10, 5/5 (mixed). openhours-lib on the same brief as the 0/10 loss: 10/10, 5/5, clean (LF.2277/2278 verified on one run). accesslog-cli 9/9, 4/4 (known defects) and dupes-cli 10/10, 5/5 delivered, both clean on 0671d9d8. tipsplit-page 9/9, 5/5 delivered (known defects). web-todo-react 10/10, 6/6 delivered (known defects). countdown-page 9/10, 4/5: scored a SILENT LOSS but DISPUTED (the product marks "every year" on each entry after adding, as its locked test does; the held-out rig only looks for that control in the add form). notes-api-java 9/9, 8/8 delivered.
 - Since 05:06: guestbook-app 9/9, 4/4 delivered (known defects). notes-api-rust 9/9, 8/8 (known defects), notes-api-csharp 9/9, 8/8 delivered, notes-api-falcon 9/9, 8/8 with cuts (mixed). Live: notes-api-hono (mixed), notes-api-stale-knowledge (06:49), fullstack-reading-list (06:50), tasks-api-change (07:11). Host memory: the model engine process holds ~62-71 of 91 GB; refill only at about 12 GB available.
+- **12-19 07:59 JST: the model server on :2001 was killed by the kernel (out of memory), caused by a test suite started here with 7 GB available. The four runs (notes-api-hono, notes-api-stale-knowledge, fullstack-reading-list, tasks-api-change) are paused; resume with `loop.sh resume <run>` once the owner has started the server again. Suites now refuse to start below 12 GB (LF.2286).**
 - Found: a textkit stub reached 9 runs of other products through the old library entries.
 - Filed: `SWITCHES_OFF` accepts a built-in switch name and ignores it (a falsely labelled off arm; refuse it in `loop.sh bench` and the start API); `ON_BY_DEFAULT = False` in `verify_after_write` misleads (it is built in, on since LF.439); the concurrency probe is to re-run when no run is live; silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).

@@ -9186,6 +9186,33 @@ def _the_passing_suite_it_says_fails(description: str, tests: dict[str, bool]) -
     return ""
 
 
+def _findings_a_present_file_disproves(review: Any, repo_root: str) -> Any:
+    """`review` with each gating finding that calls present files missing made minor (`app.agents.claimed_missing`)."""
+    try:
+        from app.agents.claimed_missing import present_files_claimed_missing
+
+        findings, moved = [], 0
+        for finding in getattr(review, "findings", None) or []:
+            described = getattr(finding, "description", "")
+            there = (present_files_claimed_missing(described, repo_root)
+                     if _severity_gates(getattr(finding, "severity", "")) else [])
+            if there:
+                moved += 1
+                shown = ", ".join(f"`{name}`" for name in there[:6])
+                finding = finding.model_copy(update={
+                    "severity": "minor",
+                    "description": f"In this workspace {shown} exist, so this does not hold as written: {described}",
+                })
+            findings.append(finding)
+        if not moved:
+            return review
+        logger.warning("%d gating finding(s) call files missing that are there; recorded as minor", moved)
+        return review.model_copy(update={"findings": findings})
+    except Exception as error:  # noqa: BLE001 - the review as written stands
+        degraded("review_check.present_file", error)
+        return review
+
+
 def _findings_the_command_record_contradicts(review: Any, repo_root: str) -> Any:
     """`review` with each gating finding the command record contradicts made minor.
 

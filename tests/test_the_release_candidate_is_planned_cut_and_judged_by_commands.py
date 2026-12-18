@@ -30,7 +30,7 @@ def _rc():
 
 def _a_loop_tree(tmp_path: Path) -> Path:
     """A copy of the loop's scripts with the real Python behind `.venv/bin/python` and a `docker` that does nothing."""
-    for script in ("loop.sh", "rc.py"):
+    for script in ("loop.sh", "rc.py", "memory_ready.py"):
         (tmp_path / "scripts" / "loop").mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / "scripts" / "loop" / script, tmp_path / "scripts" / "loop" / script)
     (tmp_path / "scripts" / "bench").mkdir(parents=True)
@@ -49,6 +49,7 @@ def _a_loop_tree(tmp_path: Path) -> Path:
 def _loop(script: Path, *args: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k not in ("COMPOSE_FILE", "PYTHONPATH")}
     env["PATH"] = f"{script.parent.parent.parent / 'fakebin'}:/usr/bin:/bin"
+    env["SUITE_MIN_FREE_GB"] = "0"  # the copied tree's one-test suite, whatever the host has free
     return subprocess.run(["bash", str(script), *args], capture_output=True, text=True, env=env, timeout=timeout,
                           cwd=script.parent.parent.parent)
 

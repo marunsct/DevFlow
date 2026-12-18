@@ -777,6 +777,7 @@ rollback)
   "$0" deploy "${2:?usage: loop.sh rollback <commit>}"
   ;;
 suite-production)
+  "$PY" "$HERE/memory_ready.py" || exit 1
   # The suite as the product ships (LR.24): every built-in fix on together, which `suite` never runs (its tests turn
   # each fix on alone). Fails on a failure not in tests/production_defaults_expected.txt, the triage baseline.
   log="$STATE/suite-production.log"
@@ -909,6 +910,7 @@ nightly)
   echo "$(jst '+%F %H:%M JST') nightly: $(grep -E 'packs scaffolded' "$log" | tail -1); $(tail -1 "$log") -> $log" | tee -a "$STATE/nightly.log"
   ;;
 suite)
+  "$PY" "$HERE/memory_ready.py" || exit 1
   log="$STATE/suite.log"
   # Across workers when pytest-xdist is installed (owner, 2026-10-20: testing
   # efficient): measured, the whole suite in 64 s on 12 workers against 290 s

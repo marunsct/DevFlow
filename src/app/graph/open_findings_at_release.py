@@ -26,6 +26,7 @@ import logging
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
+from app.agents.claimed_missing import present_files_claimed_missing
 from app.agents.data_loss_findings import GATING, says_stored_data_is_destroyed
 from app.switches import declare_switch, is_on
 
@@ -125,6 +126,9 @@ def at_release(state: Mapping[str, Any], root: str | Path) -> list[str]:
             # The reviewer's own words: a filter may have put its reason in front of them.
             words = " ".join(str(row.get("text") or "").split()) if row is not None else text
             raised = str(row.get("severity_before")).lower() if row is not None else ""
+            # Files it calls missing are there now: written after the review, or never seen by it (LF.2285).
+            if present_files_claimed_missing(words, root):
+                continue
             source = str(finding.get("source") or "review")
             destroys = says_stored_data_is_destroyed(f"{words} {finding.get('remediation') or ''}")
             if source in _NAMED_ELSEWHERE and not destroys:

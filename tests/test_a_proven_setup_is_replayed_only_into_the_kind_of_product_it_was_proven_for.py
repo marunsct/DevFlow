@@ -27,7 +27,8 @@ def _stack():
 
 def _keep(directory, name, kind, marker):
     path = directory / "library" / f"{name}.json"
-    path.write_text(json.dumps({"declaration": json.dumps({"kind": kind}), "files": {"start.sh": marker}}))
+    path.write_text(json.dumps({"format": custom_setup.ENTRY_FORMAT, "declaration": json.dumps({"kind": kind}),
+                                "files": {"start.sh": marker}}))
     return path
 
 

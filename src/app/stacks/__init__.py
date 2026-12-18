@@ -587,6 +587,9 @@ _A_STATED_MODULE = (
     re.compile(r"python3?\s+-m\s+([A-Za-z_][A-Za-z0-9_]*)"),
     re.compile(r"`import\s+([A-Za-z_][A-Za-z0-9_]*)`"),
     re.compile(r"(?:package|module)\s+(?:named|called)\s+`?([A-Za-z_][A-Za-z0-9_]*)`?", re.I),
+    # "one small library called `name` that our programs can import": a library is named by what is imported, but
+    # only in code quotes - "a library called for by ..." names nothing.
+    re.compile(r"\blibrary\s+(?:named|called)\s+`([A-Za-z_][A-Za-z0-9_]*)`", re.I),
 )
 
 
@@ -615,9 +618,10 @@ def the_python_package(project: str, brief: str) -> str:
 
 
 #: Languages whose importable package is a folder found from the folder its user runs in, so a package that is the
-#: project folder itself imports from nowhere. The others name their package in a manifest at the project's top, where
-#: the project folder taking the package's name is how it is meant to be (a Node library's `package.json` name).
-_PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT = frozenset({"python"})
+#: project folder itself imports from nowhere, each with the file that makes a folder its package. The others name
+#: their package in a manifest at the project's top, where the project folder taking the package's name is how it is
+#: meant to be (a Node library's `package.json` name).
+_PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT: dict[str, str] = {"python": "__init__.py"}
 
 #: What a project folder named like the package it holds is called instead.
 _APART_FROM_ITS_PACKAGE = "{project}-project"
@@ -635,9 +639,29 @@ def a_project_folder_apart_from_its_package(project: str, stack: Any, brief: str
     module = stated_module(brief)
     if not project or not module or project.lower() != module.lower():
         return project
-    if not (_languages(stack) & _PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT):
+    if not (_languages(stack) & set(_PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT)):
         return project
     return _APART_FROM_ITS_PACKAGE.format(project=project)
+
+
+def the_project_folder_as_its_package(project_root: Any, stack: Any) -> str:
+    """The file that makes the project folder itself a package, in a language whose package is a folder inside the
+    project; "" when there is none. Never raises.
+
+    Measured on one library run: the package's files sat at the project's top, mapped as the package by the manifest
+    (`package-dir` "."), so only the project's own editable install imported it; every hidden test copied the tree,
+    found no package folder in it, and failed at import, while the run's own suites passed.
+    """
+    try:
+        from pathlib import Path
+
+        for language in sorted(_languages(stack) & set(_PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT)):
+            marker = _PACKAGE_IS_A_FOLDER_INSIDE_THE_PROJECT[language]
+            if (Path(project_root) / marker).is_file():
+                return marker
+    except Exception:  # noqa: BLE001 - nothing is found, as before
+        return ""
+    return ""
 
 
 #: How a stack's language field names each language a pack can be in.

@@ -15,6 +15,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.acceptance import start_output
 from app.tools.repository import (
     keep_the_project_apart_from_its_package,
@@ -85,6 +87,20 @@ def test_a_folder_with_something_in_it_keeps_its_name(tmp_path):
 
     assert renamed is None and pinned_project_directory(root) == "textkit"
     assert (root / "textkit" / "README.md").is_file()
+
+
+@pytest.mark.parametrize("brief, folder", [
+    ("I'd like one small Python library called `tidetable` that our harbour programs can import.", "tidetable-project"),
+    ("A Python library called for by the harbour office, to be imported by its programs.", "tidetable"),
+])
+def test_a_library_the_brief_names_in_code_quotes_gets_a_folder_of_its_own(tmp_path, brief, folder):
+    """Measured: "one small Python library called `name`" was not read as naming the package, so the project folder kept
+    the package's name and the package was written as the project folder itself; no hidden test could import it."""
+    root = _pinned_at_intake(tmp_path, "tidetable")
+
+    keep_the_project_apart_from_its_package(root, PYTHON, brief)
+
+    assert pinned_project_directory(root) == folder
 
 
 def _a_proven_python_library(tmp_path: Path, project: str, package_at_the_top: bool) -> None:

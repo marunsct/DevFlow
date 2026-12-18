@@ -424,6 +424,17 @@ _PYTHON_TOKENS = (
 )
 SEED_INSTRUCTIONS["python"] += "\n" + _PYTHON_TOKENS
 
+#: Where a Python package lives. Measured on one library run: the package's files sat at the project's top and the
+#: manifest mapped the package to "." (`package-dir`), so only the project's own editable install imported it; every
+#: hidden test copied the tree, found no package folder in it, and failed at import while the run's suites passed.
+_PYTHON_PACKAGE_LAYOUT = (
+    "- Package layout: a package other programs import is a folder of its own inside the project, "
+    "`<project>/<package>/` or `<project>/src/<package>/`, holding its `__init__.py`. Never make the project folder "
+    "itself the package: no `__init__.py` at the project's top, and no manifest mapping the package to `.`. A program "
+    "that copies the project, or puts its folder on its path, finds the package only as a folder inside it."
+)
+SEED_INSTRUCTIONS["python"] += "\n" + _PYTHON_PACKAGE_LAYOUT
+
 #: Installing a Python application set up without a pack. Measured on one run:
 #: a setup declared `pip install -e .` over a `pyproject.toml` with setuptools at
 #: a project root that also held its tests, its data and `node_modules`, and the

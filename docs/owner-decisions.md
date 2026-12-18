@@ -242,3 +242,7 @@ Waits for the owner: simplifying the release gate to default-allow with four blo
 ## 2026-12-18 10:55 JST: let the current runs complete, start no new runs
 
 Owner: "let the current runs complete dont start new runs." Applies from now: the repeat batch's remaining run (row 6 roombook-api second pass) is left to finish and row 2 is scored; I start no run of any kind (no learning run, no medium run, no repeat) until the owner says so. Scoring, ledger, reports and fixes continue.
+
+## 2026-12-18 11:15 JST: no cache fixes yet; the inference engine will be replaced
+
+Owner: the two GPUs currently serve independently behind a single API with no caching mechanism; the owner will change the inference engine to one with caching support, so nothing related to cache is to be fixed yet. Applied: LF.2275 (stable local `prompt_cache_key`) is held on branch `cache-key-fix-held` (db67c9a3), not merged, not pushed, not deployed; the LF.2269 hints stay as deployed (4b4a6c9d) and are not touched. Re-decide after the new engine is in (re-measure the key behaviour on it first; the measured 0 of 6 / 4 of 6 / 6 of 6 hit rates were on the old engine).

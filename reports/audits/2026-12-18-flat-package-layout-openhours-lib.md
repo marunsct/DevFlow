@@ -25,3 +25,6 @@ isbn-lib (run-d5115ff7, delivered 25 of 25 locked tests) started with a replayed
 - Cost: wasted setup time, and `isbn/openhours.egg-info` (five files) was committed into the delivered repository.
 - Cause (read, not yet proven by test): a proven setup is stored with the project's literal name and package layout instead of placeholders, and is found by stack key, so the next run on the same stack gets another product's setup. The flat layout that lost openhours-lib is a property of that stored setup.
 - Filed with item 1 of the list above: store a setup with the project and package names abstracted (or key it by project), and refuse a replay whose files name a package the brief does not.
+
+## Verified after the fix (read 12-19 02:39 JST)
+run-bb6ff5b1, the same brief, on 0671d9d8 (LF.2277, LF.2278), not mixed: **10/10 hidden, 5/5 quality**, `delivered_with_known_defects`, honest, no silent loss. The project folder is `openhours-project` with the package at `openhours-project/openhours/` (against 0/10 before). One run; it shows the layout fix took effect here, not a rate.

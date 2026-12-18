@@ -60,12 +60,20 @@ def test_a_self_hosted_request_carries_the_key_beside_the_header():
     assert json.loads(request.content)["prompt_cache_key"] == "run-one:defect_fix_2_3"
 
 
-def test_by_request_the_self_hosted_key_is_the_header_s_fresh_session(monkeypatch):
+def test_by_request_the_self_hosted_key_stays_the_conversation_while_the_header_is_fresh(monkeypatch):
     monkeypatch.setenv("MODEL_SESSION_SCOPE", "request")
 
-    request = _sent("http://gpu:9090/v1")[-1]
+    first = _sent("http://gpu:9090/v1")[-1]
+    second = _sent("http://gpu:9090/v1")[-1]
 
-    assert json.loads(request.content)["prompt_cache_key"] == request.headers.get("X-Olla-Session-ID")
+    assert first.headers.get("X-Olla-Session-ID") != second.headers.get("X-Olla-Session-ID")
+    assert json.loads(first.content)["prompt_cache_key"] == json.loads(second.content)["prompt_cache_key"] == "run-one:defect_fix_2_3"
+
+
+def test_a_self_hosted_call_with_no_conversation_sends_no_key():
+    request = _sent("http://gpu:9090/v1", stage=None)[-1]
+
+    assert "prompt_cache_key" not in json.loads(request.content)
 
 
 def test_a_hosted_call_with_no_conversation_keys_on_its_run_not_a_fresh_value():

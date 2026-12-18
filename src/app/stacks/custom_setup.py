@@ -849,7 +849,9 @@ def the_product_s_own_code(names: Any, setup: Any) -> list[str]:
     a document), the harness's one answer for a path calls it the application (`app.analysis.file_kinds`: not a test,
     not a runner's or a tool's configuration), it is not a configuration file by its name, it sits in neither declared
     test directory (a test helper there is the runners'), its name does not say it is about tests, neither test
-    command nor the manifest scripts they run name it, and the pack the setup was layered on does not keep it.
+    command nor the manifest scripts they run name it, and the pack the setup was layered on does not keep it. A kept
+    file of that pack which the layer leaves the stage to write (a framework's start script) is the product's too: the
+    stage wrote it before the product existed, and the sprints must be able to change it.
     """
     from fnmatch import fnmatch
 
@@ -862,15 +864,23 @@ def the_product_s_own_code(names: Any, setup: Any) -> list[str]:
     acceptance_dir = str(get("acceptance_dir") or "")
     run = _what_the_runners_run(setup)
     layered: tuple[str, ...] = ()
+    handed: tuple[str, ...] = ()
     if get("layer"):
         from app.stacks import pack_named
 
         layer = pack_named(str(get("layer")))
-        layered = tuple(re.sub(r"\{[^}]*\}", "*", path) for path in (layer.kept_files if layer else ()))
+        kept_by_it = tuple(layer.kept_files if layer else ())
+        # What the layer leaves the stage to write is the stage's, the pack's own kept list or not (LF.2282).
+        left_to_the_stage = tuple(layer.framework_files if layer else ())
+        layered = tuple(re.sub(r"\{[^}]*\}", "*", path) for path in kept_by_it if path not in left_to_the_stage)
+        handed = tuple(re.sub(r"\{[^}]*\}", "*", path) for path in kept_by_it if path in left_to_the_stage)
     found = []
     for name in names or ():
         path = str(name).replace("\\", "/").removeprefix("./")
         file_name = path.rsplit("/", 1)[-1]
+        if any(fnmatch(path, pattern) for pattern in handed):
+            found.append(path)
+            continue
         a_test_of_its_runner = (_within(path, unit_dir) and (unit_dir.strip("/") != BESIDE_THE_CODE
                                                              or fnmatch(file_name, unit_pattern)))
         if (PurePosixPath(path).suffix.lower() not in BEHAVIOUR_SUFFIXES or classify_file(path) != "application"

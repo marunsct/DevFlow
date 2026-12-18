@@ -150,8 +150,8 @@ def test_beside_the_code_only_the_unit_pattern_is_the_runner_s():
     assert the_product_s_own_code(["src/server.mjs", "src/server.spec.mjs"], setup) == ["src/server.mjs"]
 
 
-def test_a_layer_s_own_kept_files_stay_kept():
+def test_a_layer_s_runner_files_stay_kept_and_the_start_script_left_to_the_stage_does_not():
     setup = {**SETUP, "layer": "python-http-api", "unit_dir": "tests", "acceptance_dir": "acceptance",
              "kept_scripts": {}}
 
-    assert the_product_s_own_code(["pytest.ini", "acceptance/conftest.py", "start.sh"], setup) == []
+    assert the_product_s_own_code(["pytest.ini", "acceptance/conftest.py", "start.sh"], setup) == ["start.sh"]

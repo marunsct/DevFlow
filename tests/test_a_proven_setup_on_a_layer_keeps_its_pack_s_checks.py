@@ -35,7 +35,7 @@ def test_a_setup_on_a_layer_keeps_the_layer_pack_s_checks():
     assert pack.test_bugs == layer.test_bugs and pack.known_errors == layer.known_errors
     assert pack.entrypoint == layer.entrypoint
     assert pack.stack["framework"] == "Falcon" and pack.frameworks == ()
-    assert set(pack.files) == {"pytest.ini", "acceptance/conftest.py", "start.sh"}
+    assert {"pytest.ini", "acceptance/conftest.py"} <= set(pack.files)
 
 
 def test_a_setup_with_no_layer_is_built_as_before():

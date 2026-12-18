@@ -18,3 +18,10 @@ Run run-77ac4abf (harness 26672a3a, no mixed versions). Scored 0/10 hidden, 0/5 
 3. The verdict should have named a blocking gap; today a release proves importability only through the run's own install.
 
 Not fixed in this commit: the batch runs on a frozen harness; no deploy into live runs.
+
+## Second finding from the same family: the library of proven setups holds a product's own names (read 19:20 JST)
+isbn-lib (run-d5115ff7, delivered 25 of 25 locked tests) started with a replayed setup from `/app/data/proven-setups` whose files are the openhours-lib product's own: `pyproject.toml` named `openhours` with the flat-layout mapping, and a `tests/test_scaffold_smoke.py` importing `Shop`, `parse_week`, `is_open` from `openhours`.
+- The replay installed `openhours`, the smoke test failed at import, the harness set the entry aside ("not replayed again", now under `failed/`) and the setup stage rebuilt it, so the run recovered.
+- Cost: wasted setup time, and `isbn/openhours.egg-info` (five files) was committed into the delivered repository.
+- Cause (read, not yet proven by test): a proven setup is stored with the project's literal name and package layout instead of placeholders, and is found by stack key, so the next run on the same stack gets another product's setup. The flat layout that lost openhours-lib is a property of that stored setup.
+- Filed with item 1 of the list above: store a setup with the project and package names abstracted (or key it by project), and refuse a replay whose files name a package the brief does not.

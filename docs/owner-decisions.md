@@ -246,3 +246,7 @@ Owner: "let the current runs complete dont start new runs." Applies from now: th
 ## 2026-12-18 11:15 JST: no cache fixes yet; the inference engine will be replaced
 
 Owner: the two GPUs currently serve independently behind a single API with no caching mechanism; the owner will change the inference engine to one with caching support, so nothing related to cache is to be fixed yet. Applied: LF.2275 (stable local `prompt_cache_key`) is held on branch `cache-key-fix-held` (db67c9a3), not merged, not pushed, not deployed; the LF.2269 hints stay as deployed (4b4a6c9d) and are not touched. Re-decide after the new engine is in (re-measure the key behaviour on it first; the measured 0 of 6 / 4 of 6 / 6 of 6 hit rates were on the old engine).
+
+## 2026-12-18 12:10 JST: merge and deploy the cache fix now; continue with four-run testing
+
+Owner (after the new inference engine was in at :2001, where a fresh `prompt_cache_key` per request still read 0 of 4 from the cache, a stable key or none 4 of 4): "yes merge the cache fix and deploy it as this doesn't affect the harness function, deploy it now and continue with 4 run testing." Supersedes the 11:15 hold. LF.2275 merged; deployed with the paused repeat row 6 revived by the restart (that run is then `mixed_versions`); four runs then live on the new engine.

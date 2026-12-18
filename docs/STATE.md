@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 00:22 JST (written by `loop.sh state`). Harness 750f12ac committed; 26672a3a deployed (not the same).
-**Live, and stopped in the last day:** run-6280475b running at acceptance_review_5; run-7391f67c running at defect_remediation; run-b48fd9fb running at release; run-cbe97dcc failed at test_round_1
-**Last scored:** run-742e1c59 recipescale-cli 9/9 (completed, handoff 1.0; scored 12-19 00:22 JST); run-d5115ff7 isbn-lib 9/9 (completed, 39 active min, handoff 1.0; scored 12-18 19:07 JST); run-64f0c09f expenses-api 10/10 (completed, 55 active min, handoff 1.0; scored 12-18 18:52 JST).
+**As of:** 12-19 00:48 JST (written by `loop.sh state`). Harness 60f912a4 committed; 26672a3a deployed (not the same).
+**Live, and stopped in the last day:** run-03e7a93e running at acceptance_review_2; run-d47fb620 running at principal_architect; run-9eace42a running at principal_architect; run-cbe97dcc failed at test_round_1
+**Last scored:** run-7391f67c numerals-lib 8/8 (completed, handoff 1.0; scored 12-19 00:48 JST); run-b48fd9fb notes-api 9/9 (completed, 0 active min, handoff 1.0; scored 12-19 00:37 JST); run-742e1c59 recipescale-cli 9/9 (completed, 0 active min, handoff 1.0; scored 12-19 00:22 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 750f12ac committed; 26672a3a deployed (not the same); the fix log's latest row LF.2280. |
-| Runs | 4 live: run-6280475b running at acceptance_review_5; run-7391f67c running at defect_remediation; run-b48fd9fb running at release; run-cbe97dcc failed at test_round_1. |
+| Harness | 60f912a4 committed; 26672a3a deployed (not the same); the fix log's latest row LF.2280. |
+| Runs | 4 live: run-03e7a93e running at acceptance_review_2; run-d47fb620 running at principal_architect; run-9eace42a running at principal_architect; run-cbe97dcc failed at test_round_1. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 6f358a4c (clean tree, 2026-12-19 00:14 JST); `suite-production` RED on 6f358a4c (clean tree, 2026-12-19 00:20 JST). |
+| Suites | `suite` green on 750f12ac (changed during the run tree, 2026-12-19 00:24 JST); `suite-production` green on 750f12ac (dirty tree, 2026-12-19 00:27 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -33,7 +33,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Deploy of the merged set waits: it revives the paused runs. Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)
 - Scored on :2001: pantry-api delivered 10/10, 6/6; hours-cli delivered_with_known_defects 9/9, 6/6; wordstats-cli delivered_with_known_defects 7/8, 5/6, a SILENT LOSS (apostrophes split a word: `don't` counted as two; the open review finding and escalation named a wrong regex, but the verdict named neither lost test; filed for the fix batch)).
 - notes-api-go delivered 9/9, 8/8 (~120 min, 11 test failures cycling in defect_fix, guards refusing test-file rewrites). Live: openhours-lib and notes-api-js (16:22 JST); csvsum-cli delivered_with_known_defects 9/9, 6/6; tasks-api delivered 10/10, 7/7; shortlinks-api delivered 8/8, 4/4; signups-api delivered 10/10, 6/6; openhours-lib delivered_with_known_defects 0/10, 0/5, a SILENT LOSS of the whole product (package files put in the project root; imports only after the run's own editable install; `reports/audits/2026-12-18-flat-package-layout-openhours-lib.md`, filed first for the fix batch); notes-api-js delivered 9/9, 8/8; notes-api-php delivered 9/9, 8/8; expenses-api delivered_with_cuts 10/10, 6/6
-- Scored on :2001 (cont.): isbn-lib delivered 9/9, 6/6 (replayed a proven setup carrying the openhours product's names, set aside; stray egg-info committed; same report); notes-api, numerals-lib, recipescale-cli and splitbill-cli live again since 23:59 JST (paused 19:21-23:59 by the owner for a cache-optimised engine deploy). recipescale-cli (engine resumed) delivered 9/9, 4/4; league-api started 00:22 JST.
+- Scored on :2001 (cont.): isbn-lib delivered 9/9, 6/6 (replayed a proven setup carrying the openhours product's names, set aside; stray egg-info committed; same report); notes-api, numerals-lib, recipescale-cli and splitbill-cli live again since 23:59 JST (paused 19:21-23:59 by the owner for a cache-optimised engine deploy). recipescale-cli (engine resumed) delivered 9/9, 4/4; league-api started 00:22 JST. notes-api delivered_with_known_defects 9/9, 8/8 and numerals-lib delivered_with_cuts 8/8, 6/6; roombook-api and notes-api-ruby started 00:39. Owner 00:4x: always run 4; LF.2276-2280 deploy into the live runs.
 - Found: a textkit stub reached 9 runs of other products through the old library entries.
 - Filed: `SWITCHES_OFF` accepts a built-in switch name and ignores it (a falsely labelled off arm; refuse it in `loop.sh bench` and the start API); `ON_BY_DEFAULT = False` in `verify_after_write` misleads (it is built in, on since LF.439); the concurrency probe is to re-run when no run is live; silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).

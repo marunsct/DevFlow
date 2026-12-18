@@ -19,8 +19,9 @@ from typing import Annotated, Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
+from app.acceptance.case_names import with_test_names_as_identifiers
 from app.acceptance.contract_lines import ContractEntry, rendered
 
 from app.agents.brief_over_spec import WHAT_THE_BRIEF_STATES
@@ -269,7 +270,8 @@ class TechnicalSpecificationOutput(BaseModel):
             "how to check it works before the next step - a command to run or a test that passes."
         ),
     )
-    test_cases: list[str] = Field(
+    # A test name is written as an identifier: `test_AC-2_x` becomes `test_AC_2_x` (`case_names`).
+    test_cases: Annotated[list[str], AfterValidator(with_test_names_as_identifiers)] = Field(
         default_factory=list,
         description=(
             "For each acceptance criterion, the tests that prove it: each test's name carrying the "

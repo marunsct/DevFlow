@@ -167,6 +167,14 @@ class SpecialistTask(BaseModel):
             return value
         return [_as_a_line(item) for item in value]
 
+    @field_validator("test_cases", mode="after")
+    @classmethod
+    def _test_names_as_identifiers(cls, value: list[str]) -> list[str]:
+        """A test name a case gives is one every language can write: `test_AC-2_x` is `test_AC_2_x` (`case_names`)."""
+        from app.acceptance.case_names import with_test_names_as_identifiers
+
+        return with_test_names_as_identifiers(value)
+
     @field_validator("task_description", mode="after")
     @classmethod
     def _a_task_is_work(cls, value: str) -> str:

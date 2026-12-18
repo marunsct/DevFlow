@@ -319,7 +319,9 @@ def with_test_cases_from_its_criteria(milestone: Any, specification: Any = None,
                     specification, [str(f) for f in getattr(task, "files", None) or []]
                 ) or [str(c) for c in sprint_criteria or () if str(c).strip()]
                 if found:
-                    task = task.model_copy(update={"test_cases": found})
+                    from app.acceptance.case_names import with_test_names_as_identifiers
+
+                    task = task.model_copy(update={"test_cases": with_test_names_as_identifiers(found)})
                     changed = True
             rewritten.append(task)
         if not changed:

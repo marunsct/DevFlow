@@ -64,6 +64,6 @@ def test_the_review_runs_both_and_their_words_ban_the_product_s_nouns(tmp_path):
 
     feedback = update["acceptance_feedback"]
     [guarded] = [problem for problem in feedback if "api.spec.js" in problem and "line(s) 3" in problem]
-    [before] = [problem for problem in feedback if "5 of 5 test(s) pass although nothing of the product is built" in problem]
+    [before] = [problem for problem in feedback if "5 of 5 test(s) pass although no sprint has built anything" in problem]
     assert update["stage"] == "acceptance_author"
     assert not BANNED.search(re.sub(r"\[AC-\d+\] reads", "", guarded + before))

@@ -409,7 +409,9 @@ product is built, set up `{project}/` so that a unit test and an acceptance test
    acceptance runner needs is started by the runner's own configuration; never start one
    yourself.
 3. Write exactly one unit smoke test and one acceptance smoke test that pass on the project
-   as generated, and run each through the command you will declare until it passes. Each
+   as generated, and run each through the command you will declare until it passes. A smoke
+   test asks only that the project starts and answers at all (a health answer, a help text,
+   an empty page), never for a behaviour the brief describes: the sprints write those. Each
    declared command runs every test of its kind - its test directory, never the smoke test's
    file or name - because the harness removes the smoke tests itself after it has proven the
    setup: leave them in place, the proof runs them.

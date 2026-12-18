@@ -7809,9 +7809,11 @@ def tests_that_pass_before_the_product(result: AcceptanceResult, nothing_built: 
         return []
     shown = "; ".join(passing[:15]) + (f"; and {len(passing) - 15} more" if len(passing) > 15 else "")
     return [
-        f"{len(passing)} of {total} test(s) pass although nothing of the product is built yet: {shown}. A test that "
-        "passes before the behaviour exists holds the product to nothing. Make each one fail until its criterion is "
-        "met: check what the criterion asks for, not only that a page or an answer came back."
+        f"{len(passing)} of {total} test(s) pass although no sprint has built anything yet: {shown}. A test that "
+        "passes before the behaviour exists holds the product to nothing. Read what each one reaches: where the "
+        "project's setup already wrote that behaviour and the test asserts what its criterion asks, keep it as it "
+        "is. Otherwise make it fail until its criterion is met: check what the criterion asks for, not only that a "
+        "page or an answer came back."
     ]
 
 

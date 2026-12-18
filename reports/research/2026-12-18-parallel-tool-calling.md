@@ -173,7 +173,7 @@ paying for the whole conversation again as input.
 | Independent files, work orders, fixes, reviews and consultations at once | **Have it**: parallel execution mode (`Send` fan-out, width `concurrent_requests()`) | See the finding below |
 | Files drafted one call each, several at once | **Have it**: fast delivery drafting (`src/app/graph/drafting.py`), optional waves | This is where half the model time is |
 | Giving a stage its files before it asks | **Have it** in several forms: ranges chosen before the work opens (`ranges_chosen`), the workspace digest, project memory | Likely why so few reads are left to batch |
-| Tests run by the harness after a write, result in the write's reply | **Built, off**: `VERIFY_AFTER_WRITE` (fix stages only) | Aims at the largest sequential pattern: 95 of the single-call pairs are "write or edit, then run" |
+| Tests run by the harness after a write, result in the write's reply | **Built and ON** (corrected 12-18 afternoon; see `2026-12-18-verify-after-write-measurement-plan.md`): `VERIFY_AFTER_WRITE` (fix stages only) | Aims at the largest sequential pattern: 95 of the single-call pairs are "write or edit, then run" |
 | Speculative reads (the harness reads what the model will probably ask for next) | New | Gain bounded by the same 4%; adds prompt length. Not recommended |
 | Several candidate fixes at once in idle slots | **Have it**: `candidate_fixes_when_stuck.py`, `first_try_candidates.py` | Needs idle slots, see below |
 
@@ -220,7 +220,7 @@ In order of value:
    check.
 2. **When the new inference engine is in, re-run the concurrency probe** and look at the cap on requests per run.
    No code. This is where in-run parallelism is actually lost today.
-3. **Measure `VERIFY_AFTER_WRITE`**, already built and off: it removes "write, then run the tests" round trips in
+3. ~~Measure `VERIFY_AFTER_WRITE`~~ - it is already built and on since 2026-10-29 (LF.439), so there is nothing to switch; the plan found no fair A/B is affordable: it removes "write, then run the tests" round trips in
    fix stages. Decide by: calls per fix stage and defect-fix active minutes, hidden score unchanged.
 4. **Optional, only if hosted runs continue:** a switch (for example `SEVERAL_LOOKS_IN_ONE_REPLY`, off by default)
    that adds the `read_file` sentence to `grep`, `ls` and `glob`. Decide by: share of single-call turns that were

@@ -783,7 +783,7 @@ suite-production)
   log="$STATE/suite-production.log"
   # The commit and tree it tests, so `rc tag` cuts only a commit both suites were green on (rc.py mark).
   rc_started=$("$PY" "$HERE/rc.py" snapshot --allow-dirty docker-compose.yml 2>/dev/null || true)
-  workers=""; "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:-12}"
+  workers=""; "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:=$("$PY" "$HERE/memory_ready.py" --workers)}"
   PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" HARNESS_TEST_PRODUCTION_DEFAULTS=1 timeout 900 "$PY" -m pytest tests/ -q \
       --no-cov -p no:cacheprovider $workers > "$log" 2>&1 || true
   "$PY" "$HERE/rc.py" mark suite-production "$rc_started" "$log" --expected "$ROOT/tests/production_defaults_expected.txt" \
@@ -916,7 +916,7 @@ suite)
   # efficient): measured, the whole suite in 64 s on 12 workers against 290 s
   # on one, with the same result - every fix waited on it before its deploy.
   workers=""
-  "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:-12}"
+  "$PY" -c "import xdist" 2>/dev/null && workers="-n ${SUITE_WORKERS:=$("$PY" "$HERE/memory_ready.py" --workers)}"
   echo "suite -> $log (${workers:+about 1 minute on ${SUITE_WORKERS:-12} workers}${workers:-about 5 minutes})"
   # The commit and tree it tests, so `rc tag` cuts only a commit both suites were green on (rc.py mark).
   rc_started=$("$PY" "$HERE/rc.py" snapshot --allow-dirty docker-compose.yml 2>/dev/null || true)

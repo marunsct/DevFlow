@@ -12,6 +12,16 @@ Status words:
 - **Owner action**: only the owner can do it. The harness never changes the owner's models, machine or accounts.
 - **Waiting**: blocked on something named.
 
+## 2026-12-19 08:45 JST: restart the model server when it crashes; watch memory before parallel tests
+
+Owner: "going forward if the ai server crashes restart it using command - /home/arun/aiengine/manage-dp-citron.sh
+start, also be mindful of ram usage before starting simultaneous unit tests."
+
+| # | Decision | Status |
+|---|---|---|
+| 1 | A crashed model server on :2001 is started again with `/home/arun/aiengine/manage-dp-citron.sh start` (`status` shows ready). Only `start`: no stop, restart, or change of its settings. | Applied. |
+| 2 | Parallel unit tests are sized to free memory: the suites pick their workers from it and refuse below 12 GB (LF.2286, LF.2287). | Applied. |
+
 ## 2026-12-17 (owner: "for all the above open questions go with your recommendations"; Fable review R1-R9)
 Context: `reports/reviews/2026-12-16-fable-launch-readiness-review.md` section 3.5. Accepted as recommended.
 

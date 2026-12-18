@@ -20,3 +20,13 @@ def test_the_check_refuses_below_the_floor(tmp_path, monkeypatch, available_gb, 
     done = subprocess.run([sys.executable, str(SCRIPT), str(meminfo)], capture_output=True, text=True)
 
     assert done.returncode == code, done.stdout
+
+
+@pytest.mark.parametrize(("available_gb", "workers"), [(13, "4"), (24, "8"), (58, "12")])
+def test_the_workers_run_at_once_follow_the_free_memory(tmp_path, available_gb, workers):
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text(f"MemAvailable: {available_gb * 1048576} kB\n")
+
+    done = subprocess.run([sys.executable, str(SCRIPT), "--workers", str(meminfo)], capture_output=True, text=True)
+
+    assert done.stdout.strip() == workers, done.stderr

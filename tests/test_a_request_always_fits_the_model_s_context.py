@@ -53,9 +53,13 @@ ROOM = 61_184  # 91,776 less a third of it (30,592), the most a reply's reserve 
 
 @pytest.fixture(autouse=True)
 def _fresh():
+    # The address the server profile was read for is process-wide: left by an earlier test, it makes this file's
+    # client "another server", whose requests are not cut to the slot.
     request_fit.forget()
+    server_profile.forget()
     yield
     request_fit.forget()
+    server_profile.forget()
 
 
 def _reply(n: int, input_tokens: int, output_tokens: int = 100, results: int = 1) -> AIMessage:

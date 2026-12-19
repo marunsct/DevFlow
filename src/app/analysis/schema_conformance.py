@@ -129,6 +129,11 @@ _AFTER_A_NAME = re.compile(
     r"(?<![\w.])(?!(?:fields?|attributes?|propert(?:y|ies)|columns?|keys?|members?)\b)[a-z_]\w*\s*:[\s`*]*$")
 
 
+#: Values a sentence about a record writes before a bracket ("string or `null` (number, boolean, ...)"): never a
+#: field's name.
+_A_VALUE_WORD = frozenset({"null", "none", "nil", "undefined", "true", "false"})
+
+
 def _fields_in(text: str, braced: bool = False) -> list[SpecField]:
     """The fields a record's line lists: `name: Type` pairs inside braces, else `name (type, ...)`, else pairs - each
     where a list names it (`_in_a_list`), never a word of a sentence about the record."""
@@ -145,6 +150,8 @@ def _fields_in(text: str, braced: bool = False) -> list[SpecField]:
                 continue
             if pattern is _PAREN_FIELD and name.lower() in _TYPE_NAMES and _AFTER_A_NAME.search(text[:match.start()]):
                 # `title: string (required)`: the field's type, not a field named after it (LF.2294).
+                continue
+            if name.lower() in _A_VALUE_WORD:
                 continue
             if (name.isupper() and len(name) > 1) or said.split()[0].strip(",.;") in _NOT_A_TYPE:
                 # An environment setting (`PORT`, `DATA_DIR`) or a sentence, not a field.

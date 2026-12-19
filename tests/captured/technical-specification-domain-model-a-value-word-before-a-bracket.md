@@ -1,0 +1,4 @@
+## Domain Model
+
+- Note — the single domain object of the product, and the whole of its state. It has exactly three fields and no others anywhere in the product: `id` (integer, Java `long`), `title` (string), `body` (string). There are no timestamps, no owners, no tags, no soft-delete flag, no version column and no metadata; the brief fixes the representation as `{"id": <integer>, "title": <string>, "body": <string>}`, so any field outside those three is out of scope. Example: `{"id": 1, "title": "alpha", "body": "first"}`.
+- `NoteRequest` — the input model shared by `POST /notes` and `PUT /notes/{id}`: `title` (string, required, non-null, at least one character) and `body` (string, optional, treated as `""` when absent or `null`). Unknown extra JSON fields are ignored and cause no failure. A `title` or `body` that is a JSON value of any type other than string or `null` (number, boolean, object, array) is a malformed request, not a coerced string.

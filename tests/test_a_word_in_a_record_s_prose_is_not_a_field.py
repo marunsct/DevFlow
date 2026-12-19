@@ -80,3 +80,11 @@ def test_a_field_written_with_its_type_in_one_code_span_is_the_field_and_its_typ
 ])
 def test_a_type_word_after_a_field_s_name_is_its_type_and_after_a_list_s_label_is_a_field(line, fields):
     assert [f.name for f in records_in([line])[0].fields] == fields
+
+
+def test_a_value_word_before_a_list_of_types_is_not_a_field():
+    """Measured on one run: "any type other than string or `null` (number, boolean, ...)" was read as a field named
+    `null`; the defect it raised cost fix rounds and a re-planned sprint."""
+    found = _fields("technical-specification-domain-model-a-value-word-before-a-bracket.md")
+
+    assert found["NoteRequest"] == ["title", "body"]

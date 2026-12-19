@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 19:51 JST (written by `loop.sh state`). Harness 1f89b71e committed; e9d74bee deployed (not the same).
-**Live, and stopped in the last day:** run-dde749b5 running at defect_fix_1_1; run-d911865c running at stack_selector; run-b9ef84bb running at acceptance_author_0; run-c7d418cd running at principal_architect; run-479e4c26 running at defect_remediation; run-22523ee7 failed at failed
-**Last scored:** run-7df1fd51 notes-api-php 9/9 (completed, handoff 1.0; scored 12-19 19:51 JST); run-3cc81a40 isbn-lib 9/9 (completed, mixed, 55 active min, handoff 1.0; scored 12-19 19:47 JST); run-5e008647 tasks-api 10/10 (completed, mixed, 139 active min, handoff 1.0; scored 12-19 19:43 JST).
+**As of:** 12-19 19:55 JST (written by `loop.sh state`). Harness 57f443fb committed; e9d74bee deployed (not the same).
+**Live, and stopped in the last day:** run-b9ef84bb running at acceptance_author_0; run-dde749b5 running at defect_fix_1_1; run-b30c9405 running at tools_models; run-c7d418cd running at principal_architect; run-d911865c running at principal_architect; run-479e4c26 running at defect_remediation
+**Last scored:** run-7df1fd51 notes-api-php 9/9 (completed, mixed, 146 active min, handoff 1.0; scored 12-19 19:51 JST); run-3cc81a40 isbn-lib 9/9 (completed, mixed, 55 active min, handoff 1.0; scored 12-19 19:47 JST); run-5e008647 tasks-api 10/10 (completed, mixed, 139 active min, handoff 1.0; scored 12-19 19:43 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 1f89b71e committed; e9d74bee deployed (not the same); the fix log's latest row LF.2298. |
-| Runs | 6 live: run-dde749b5 running at defect_fix_1_1; run-d911865c running at stack_selector; run-b9ef84bb running at acceptance_author_0; run-c7d418cd running at principal_architect; run-479e4c26 running at defect_remediation; run-22523ee7 failed at failed. |
+| Harness | 57f443fb committed; e9d74bee deployed (not the same); the fix log's latest row LF.2299. |
+| Runs | 6 live: run-b9ef84bb running at acceptance_author_0; run-dde749b5 running at defect_fix_1_1; run-b30c9405 running at tools_models; run-c7d418cd running at principal_architect; run-d911865c running at principal_architect; run-479e4c26 running at defect_remediation. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on e9d74bee (clean tree, 2026-12-19 19:05 JST); `suite-production` green on e9d74bee (clean tree, 2026-12-19 19:07 JST). |
@@ -42,6 +42,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 18:40 JST: notes-api-java (mixed) 9/9, 8/8, delivered with 12 defects left open; slot refilled with isbn-lib (run-3cc81a40).
 - 12-19 19:02 JST: deployed 27ddf04e (LF.2297) at 18:56. roombook-api (mixed) 10/10, 5/5 but 'not deliverable'; notes-api-js (mixed) 9/9, 8/8, delivered. Slots refilled with openhours-lib (run-b9ef84bb) and recipescale-cli (run-dde749b5). LF.2298 (LF.2296 reads the notes briefs' wording) committed; deploy it before the next refill.
 - 12-19 19:50 JST: deployed e9d74bee (LF.2298). tasks-api (mixed) 10/10, 7/7, known defects; isbn-lib (mixed) 9/9, 6/6, delivered. Slots refilled with guestbook-app (run-d911865c) and numerals-lib (run-c7d418cd), both clean.
+- 12-19 19:57 JST: notes-api-php (mixed) 9/9, 8/8, known defects; slot refilled with pantry-api (run-b30c9405). LF.2299 (lock files are never drafted) committed; suites running; deploy at the next run boundary.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)
 - 12-19 15:22 JST: fullstack-bookmarks (mixed) 8/8, 7/7, delivered (`reports/product-reviews/2026-12-19-fullstack-bookmarks.md`); slot refilled with roombook-api (run-77a8c05d). Recurring: suites locked with review holes still open (bookmarks, tasks-api-change).

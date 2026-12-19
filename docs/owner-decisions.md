@@ -12,6 +12,17 @@ Status words:
 - **Owner action**: only the owner can do it. The harness never changes the owner's models, machine or accounts.
 - **Waiting**: blocked on something named.
 
+## 2026-12-19 09:30 JST: six runs at once
+
+Owner: "note going forward run 6 run simultaneously", and "if needed docker restart wait for the runs to finish
+increase the concurrency and then start the 6 runs together".
+
+| # | Decision | Status |
+|---|---|---|
+| 1 | Six tests run at once (`MAX_CONCURRENT_RUNS=6`; it was 4). A freed slot is refilled at once. | `.env` set; applied at the restart after the two live runs finish. |
+| 2 | Wait for the live runs to finish before that restart, then start six together. | In progress. |
+| 3 | The 09:10 "dont start new runs yet" is lifted by this. | Closed. |
+
 ## 2026-12-19 08:45 JST: restart the model server when it crashes; watch memory before parallel tests
 
 Owner: "going forward if the ai server crashes restart it using command - /home/arun/aiengine/manage-dp-citron.sh

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 07:39 JST (written by `loop.sh state`). Harness 9053f70a committed; 4bd3b538 deployed (not the same).
-**Live, and stopped in the last day:** run-5ab38803 running at product_manager; run-e90373a0 running at specialist_backend_1; run-a4ad40a5 running at principal_architect; run-d10d71e0 running at principal_architect; run-692ae03e running at principal_architect; run-7443dc3b running at principal_architect
-**Last scored:** run-f7afbdbc notes-api-java 9/9 (completed, handoff 0.875; scored 12-20 07:39 JST); run-168eb4ec roombook-api 10/10 (completed, mixed, 168 active min, handoff 1.0; scored 12-20 06:52 JST); run-7d3d76e8 notes-api-go 9/9 (completed, mixed, 60 active min, handoff 1.0; scored 12-20 06:07 JST).
+**As of:** 12-20 08:22 JST (written by `loop.sh state`). Harness 66c9ee1a committed; f86c07fb deployed (not the same).
+**Live, and stopped in the last day:** run-49e247fb running at ?; run-d10d71e0 running at acceptance_author_1; run-692ae03e running at technical_lead; run-e90373a0 running at technical_lead; run-7443dc3b running at technical_lead; run-5ab38803 running at technical_lead
+**Last scored:** run-a4ad40a5 numerals-lib 8/8 (completed, handoff 1.0; scored 12-20 08:22 JST); run-f7afbdbc notes-api-java 9/9 (completed, mixed, 126 active min, handoff 0.875; scored 12-20 07:39 JST); run-168eb4ec roombook-api 10/10 (completed, mixed, 168 active min, handoff 1.0; scored 12-20 06:52 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 9053f70a committed; 4bd3b538 deployed (not the same); the fix log's latest row LF.2312. |
-| Runs | 6 live: run-5ab38803 running at product_manager; run-e90373a0 running at specialist_backend_1; run-a4ad40a5 running at principal_architect; run-d10d71e0 running at principal_architect; run-692ae03e running at principal_architect; run-7443dc3b running at principal_architect. |
+| Harness | 66c9ee1a committed; f86c07fb deployed (not the same); the fix log's latest row LF.2312. |
+| Runs | 6 live: run-49e247fb running at ?; run-d10d71e0 running at acceptance_author_1; run-692ae03e running at technical_lead; run-e90373a0 running at technical_lead; run-7443dc3b running at technical_lead; run-5ab38803 running at technical_lead. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 3f7d0f3b (dirty tree, 2026-12-20 07:35 JST); `suite-production` green on 3f7d0f3b (dirty tree, 2026-12-20 07:37 JST). |
@@ -56,6 +56,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 07:42 JST: notes-api-java 9/9, 8/8, delivered (mixed; mutation 12 of 12). recipescale-cli started. LF.2312 committed (9053f70a). Six live: notes-api js/php/ruby, tasks-api, numerals-lib, recipescale-cli.
 - 12-20 07:55 JST: LF.2310-2312 live (built f86c07f); all six runs paused and resumed (tasks-api was on its last specification attempt with another oversized revision).
 - 12-20 08:08 JST: LF.2311 works on tasks-api: its revision was written in turn, every reply under the cap (largest 16,838 tokens). No suite fell without a code change. Six live, none finished.
+- 12-20 08:24 JST: numerals-lib 8/8, 6/6, delivered with known defects (mixed; mutation 9 of 9). fullstack-reading-list started. Six live: notes-api js/php/ruby, tasks-api, recipescale-cli, fullstack-reading-list.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

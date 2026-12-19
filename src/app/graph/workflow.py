@@ -3804,6 +3804,15 @@ def _settled_by_its_own_probe(root: Path, defect: Any) -> Any:
     return _NOT_A_PROBE_S
 
 
+def _is_the_page_check_s(defect: Any) -> bool:
+    """Whether the page check raised it, so only the page check measures it (`_a_page_check_that_passes_now`).
+
+    The criterion such a finding names has tests that do not look at what the check looks at: measured on one run, a
+    list missing from the page in some states was closed on them in every round and no fixer ever saw it.
+    """
+    return str(getattr(defect, "source", "") or "") == "page check"
+
+
 def _the_defect_s_tests_pass(root: Path, defect: Any) -> bool | None:
     """Whether the acceptance files naming the defect's criteria now pass - or the unit tests, when it names none; None when neither can say."""
     try:
@@ -3838,6 +3847,8 @@ def _the_defect_s_tests_pass(root: Path, defect: Any) -> bool | None:
             # The suite starts the product its own way; unit tests that pass say
             # nothing about whether it does. Closing this on them left the same
             # defect to be raised again every round while no fixer ever saw it.
+            return None
+        if _is_the_page_check_s(defect):
             return None
         # A failing unit run is answered by the unit tests alone, whatever ids their names carry: measured on two
         # runs, unit tests named "AC-1 CreateNoteTest" sent the re-measure to the acceptance files of those
@@ -3953,6 +3964,8 @@ def _the_defect_s_tests_in(root: str, label: str, defect: Any) -> bool | None:
         raised = production_build.still_raised(root, str(getattr(defect, "description", "") or ""))
         if raised is not None:
             return not raised
+        if _is_the_page_check_s(defect):
+            return None
         snapshot = ci.load(root, "latest")
         if snapshot is None or snapshot.label != label:
             return None

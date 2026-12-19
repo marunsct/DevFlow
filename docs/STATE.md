@@ -55,6 +55,7 @@ Kept by hand (the table above is written by `loop.sh state`):
   revisions failed and spec stages ran over an hour). Deploy once runs leave the specification stage. Six live: notes-api java/js/php/ruby, tasks-api, numerals-lib.
 - 12-20 07:42 JST: notes-api-java 9/9, 8/8, delivered (mixed; mutation 12 of 12). recipescale-cli started. LF.2312 committed (9053f70a). Six live: notes-api js/php/ruby, tasks-api, numerals-lib, recipescale-cli.
 - 12-20 07:55 JST: LF.2310-2312 live (built f86c07f); all six runs paused and resumed (tasks-api was on its last specification attempt with another oversized revision).
+- 12-20 08:08 JST: LF.2311 works on tasks-api: its revision was written in turn, every reply under the cap (largest 16,838 tokens). No suite fell without a code change. Six live, none finished.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

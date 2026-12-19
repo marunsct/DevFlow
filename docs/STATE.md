@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 03:46 JST (written by `loop.sh state`). Harness f3808205 committed; d4a48a13 deployed (not the same).
-**Live, and stopped in the last day:** run-dabc1f4e running at architecture_review; run-6a7b7bfe running at principal_architect; run-fd0543f9 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-22523ee7 failed at failed
-**Last scored:** run-c8d2691f fullstack-bookmarks 8/8 (completed, mixed, 93 active min, handoff 1.0; scored 12-20 03:41 JST); run-4ec9107f polls-api 9/9 (completed, mixed, 100 active min, handoff 1.0; scored 12-20 03:38 JST); run-0711e02f notes-api-hono 9/9 (completed, mixed, 97 active min, handoff 1.0; scored 12-20 03:36 JST).
+**As of:** 12-20 03:51 JST (written by `loop.sh state`). Harness 0a0c71df committed; d4a48a13 deployed (not the same).
+**Live, and stopped in the last day:** run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect; run-fd0543f9 running at principal_architect
+**Last scored:** run-87182eee notes-api-stale-knowledge 9/9 (completed, handoff 1.0; scored 12-20 03:47 JST); run-508ffb68 hours-cli 9/9 (completed, mixed, 115 active min, handoff 1.0; scored 12-20 03:46 JST); run-c8d2691f fullstack-bookmarks 8/8 (completed, mixed, 93 active min, handoff 1.0; scored 12-20 03:41 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | f3808205 committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
-| Runs | 5 live: run-dabc1f4e running at architecture_review; run-6a7b7bfe running at principal_architect; run-fd0543f9 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-22523ee7 failed at failed. |
+| Harness | 0a0c71df committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
+| Runs | 6 live: run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect; run-fd0543f9 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 90664dfa (dirty tree, 2026-12-20 02:11 JST); `suite-production` green on 90664dfa (dirty tree, 2026-12-20 02:14 JST). |
@@ -46,18 +46,12 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 - 12-19 23:38-23:49 JST (owner): all six runs paused at stage boundaries, `loop.sh diagnose --again --deep`, all resumed. Tools, edits and reply salvage pass (a structured answer offered 2/3); no guidance lines needed; measured cap 2 requests at once, so each of six runs sends 1 (in force since 21:17 by the run-start probe).
-- 12-19 23:52 JST: expenses-api completed; slot refilled with notes-api-falcon (run-8d22c381).
-- 12-19 23:55 JST: expenses-api (mixed) 10/10, 6/6, delivered; suite caught 2 of 12 changes (`reports/product-reviews/2026-12-19-expenses-api.md`).
-- 12-20 00:10 JST: tipsplit-page 9/9, 5/5, delivered (`reports/product-reviews/2026-12-19-tipsplit-page.md`); slot refilled with wordstats-cli (run-f925e929). LF.2304 (a page-check finding was closed on a criterion's passing tests) deployed.
-- 12-20 00:42 JST: web-todo-react (mixed) 10/10, 6/6, delivered with known defects: the list's name "Tasks" is still on its section (`reports/product-reviews/2026-12-20-web-todo-react.md`). Slot refilled with tasks-api-change (run-0bf9662c).
-- 12-20 01:20 JST: LF.2305 deployed: specifications told that a list or object in a text field is refused (14 of 18 had said accepted, and the edge check's fix then broke locked tests); measure on new runs.
-- 12-20 01:23 JST: wordstats-cli (mixed) 8/8, 6/6, delivered (`reports/product-reviews/2026-12-20-wordstats-cli.md`). Slot refilled with notes-api-stale-knowledge (run-87182eee).
-- 12-20 01:44 JST: notes-api 9/9, 8/8, delivered; notes-api-falcon 9/9, 8/8, delivered with known defects (both mixed; `reports/product-reviews/2026-12-20-notes-api.md`, `-notes-api-falcon.md`). Slots refilled with polls-api (run-4ec9107f) and hours-cli (run-508ffb68).
-- 12-20 01:57 JST: notes-api-rust 9/9, 8/8, delivered with cuts; notes-api-csharp 9/9, 8/8, delivered (both mixed; reviews `2026-12-20-notes-api-rust.md`, `-csharp.md`). Slots refilled with notes-api-hono and fullstack-bookmarks.
-- 12-20 02:23 JST: LF.2306 deployed: a command line naming the product's own `package.json` command is now run at release (89 had been left unchecked); watch for false broken-contract reports.
-- 12-20 02:26 JST: tasks-api-change (mixed, brownfield) 15/15, 7/7, delivered (`reports/product-reviews/2026-12-20-tasks-api-change.md`). Slot refilled with textkit-lib (run-666dec64).
-- 12-20 03:23 JST: textkit-lib 8/8, 7/7, delivered (`reports/product-reviews/2026-12-20-textkit-lib.md`). Slot refilled with fullstack-bookmarks-py (run-2d4fa8c1).
-- 12-20 03:47 JST: notes-api-hono 9/9, 8/8, polls-api 9/9, 6/6, fullstack-bookmarks 8/8, 7/7, all delivered; their locked suites caught only 5-7 of 12 changes (reviews `2026-12-20-*.md`). Slots refilled with csvsum-cli, shortlinks-api, web-todo.
+- 12-19 23:50 to 12-20 03:47: 14 runs scored (`reports/product-reviews/2026-12-19-*.md`, `2026-12-20-*.md`): every hidden and quality test passes, no silent
+  loss; known defects in web-todo-react and notes-api-falcon, cuts in notes-api-rust; most mixed versions. The locked suites are the weak part (several caught
+  only 5-7 of 12 deliberate changes, expenses-api 2 of 12).
+- Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
+  is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
+  watch for false broken-contract reports).
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

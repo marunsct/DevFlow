@@ -187,6 +187,23 @@ class _Finding:
         return self.text
 
 
+PORT_FINDING = "No test starts the service with PORT set, so a start command that ignores PORT passes every test."
+
+
+@pytest.mark.parametrize("severity, goes", [("critical", True), ("major", True), ("minor", False),
+                                            ("suggestion", False)])
+def test_a_send_back_after_the_review_s_last_round_carries_the_reviewer_s_findings_that_gate(
+        tmp_path, monkeypatch, severity, goes):
+    """Measured on a web run: rounds past the review's limit sent the writers only the lines read against the brief,
+    so the QA lead's major finding, raised at two reviews, never reached them and the suite locked without its test."""
+    review = SimpleNamespace(approved=False, findings=[_Finding(PORT_FINDING, severity)])
+
+    update = _reviewed(tmp_path, monkeypatch, Model(SLUG_VERDICT), review=review, rounds=3)
+
+    assert update["stage"] == "acceptance_author"
+    assert (PORT_FINDING in update["acceptance_feedback"]) is goes
+
+
 def test_with_no_round_left_the_line_is_locked_open_as_before(tmp_path, monkeypatch):
     update = _reviewed(tmp_path, monkeypatch, Model(SLUG_VERDICT), rounds=5)
 

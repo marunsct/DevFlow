@@ -1653,8 +1653,13 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
             logger.info("Read against the brief, %d line(s) go back to the suite's writers before the lock", len(against))
             _keep_before_the_send_back(root)
             suite._save_state(root, {**suite._state(root), against_the_brief.SENT_KEY: sent + 1})
+            from app.graph.workflow import _severity_gates
+
+            # The writers are going back anyway: what the last review found that gates goes with these lines. Sent only
+            # the lines read against the brief, a major finding raised at two reviews never reached them (LF.2293).
+            gating = [line for line in findings if line not in against and _severity_gates(graded.get(line))]
             return _handing_on(**update, stage="acceptance_author",
-                               acceptance_feedback=[against_the_brief.HEADING, *against])
+                               acceptance_feedback=[against_the_brief.HEADING, *against, *gating])
         findings = [*findings, *(line for line in against if line not in findings)]
     if approved_by_a_person:
         findings = [*findings, *suite_gate.approved_qa_lead_findings(state)]

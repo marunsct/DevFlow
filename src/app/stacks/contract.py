@@ -907,6 +907,21 @@ def _the_unit_test_names(pack: StackPack) -> str:
     return ", ".join(f"`{name}`" for name in unit_test_names(pack)) or f"`{pack.unit_pattern}`"
 
 
+def _whose_runner(command: str) -> str:
+    """Said of the acceptance suite's runner, or "" without one.
+
+    A stack may name its own runner for every test while the setup runs the acceptance suite on another; a
+    reviewer then raised the difference, which no fixer could act on: the suite and the stack document are both
+    the harness's.
+    """
+    if not command:
+        return ""
+    return (
+        f" The acceptance suite runs with `{command}`, on the runner this setup chose for it: the stack's testing "
+        "framework is for the product's own tests, so a difference between the two is not a defect."
+    )
+
+
 def describe(repo_root: str | Path | None, *, with_reference_code: bool = True) -> str:
     """The contract as a block for every stage that writes code or tests.
 
@@ -940,7 +955,9 @@ def describe(repo_root: str | Path | None, *, with_reference_code: bool = True) 
         f"- Unit tests: `{project}/{pack.unit_dir}/`, files named {_the_unit_test_names(pack)}; "
         f"run with `{shown(record.get('unit_test'))}` in `{project}/`.\n"
         f"- Acceptance tests: `{project}/{pack.acceptance_dir}/` belongs to QA and is locked; "
-        "nothing else may change it. The harness runs it and reports which criteria pass.\n"
+        "nothing else may change it. The harness runs it and reports which criteria pass."
+        + _whose_runner(shown(record.get("acceptance_test")))
+        + "\n"
         f"- Kept by the harness: {kept}. They are test setup, not the product: do not change them, "
         "test them, execute them on their own or build on them - one run's stage wrote a unit test "
         "that started the harness's server and hung for five minutes. "

@@ -53,6 +53,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 04:53 JST: web-todo failed before development (its runner configuration set `reporters`, not `reporter`; LF.2307 names it, both suites green). notes-api-go started in its slot.
 - 12-20 05:08 JST: LF.2307 deployed (72d084db) into the live runs. isbn-lib 9/9, 6/6, delivered (mixed). notes-api-ruby started. csvsum-cli escalated on unit tests alone (its spec example contradicts itself). Six live.
 - 12-20 05:24 JST: csvsum-cli 9/9, 6/6, delivered with cuts (mixed). notes-api-java started; six live. LF.2308 (a read that names its file `path` is read) committed, both suites green, held for the next deploy.
+- 12-20 05:37 JST: LF.2309 (a failed start's excerpt keeps the line naming the exception; `RuntimeError:` and the like were dropped, seen on roombook-api) in the suites; deploys with LF.2308.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

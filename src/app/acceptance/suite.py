@@ -2995,7 +2995,8 @@ def the_product_did_not_start_when_last_measured(repo_root: str | Path) -> bool:
 #: A line of a failed start that says what went wrong, rather than where.
 _STATES_A_CAUSE = re.compile(
     r"\berror\b|\bfailed\b|cannot find|could not|not found|not exported|unresolved|no module named|"
-    r"syntaxerror|typeerror|referenceerror|importerror|is not defined|required",
+    # A name ending so is an exception's, in any language: `RuntimeError`, `OperationalError`, `IllegalStateException`.
+    r"\w(?:error|exception)\b|\bexception\b|is not defined|required",
     re.I,
 )
 
@@ -3221,7 +3222,8 @@ def the_product_did_not_start(output: str, root: str | Path | None = None) -> st
     # cut, so its fixers were told the build failed and not why.
     between = lines[first + 3:max(first + 3, len(lines) - 8)]
     kept = {i for i, line in enumerate(between) if _STATES_A_CAUSE.search(line)}
-    kept = set(sorted(kept)[:6])
+    # The first and the last: a trace names what finally stopped it at its end.
+    kept = set(sorted(kept)[:3] + sorted(kept)[-3:])
     # And the frames in the product's own code, with the line each ran.
     # Measured live: a service stopped at start-up on "unable to open database
     # file"; the excerpt kept only frames inside its installed packages, and

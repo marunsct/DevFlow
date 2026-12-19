@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 01:43 JST (written by `loop.sh state`). Harness 3fe52018 committed; 506aefea deployed (not the same).
-**Live, and stopped in the last day:** run-b1cc1686 running at advice_review_together; run-0bf9662c running at defect_fix_2_1; run-87182eee running at principal_architect; run-4ec9107f running at principal_architect; run-508ffb68 running at principal_architect; run-22523ee7 failed at failed
-**Last scored:** run-8d22c381 notes-api-falcon 9/9 (completed, mixed, 81 active min, handoff 1.0; scored 12-20 01:39 JST); run-5098b340 notes-api 9/9 (completed, mixed, 125 active min, handoff 1.0; scored 12-20 01:37 JST); run-f925e929 wordstats-cli 8/8 (completed, mixed, 64 active min, handoff 1.0; scored 12-20 01:20 JST).
+**As of:** 12-20 01:56 JST (written by `loop.sh state`). Harness b1c02472 committed; 506aefea deployed (not the same).
+**Live, and stopped in the last day:** run-c8d2691f running at consult_security_reliability; run-508ffb68 running at acceptance_author_0; run-0711e02f running at consult_security_reliability; run-4ec9107f running at principal_architect; run-87182eee running at acceptance_author_1; run-0bf9662c running at milestone_review
+**Last scored:** run-b1cc1686 notes-api-csharp 9/9 (completed, mixed, 140 active min, handoff 1.0; scored 12-20 01:53 JST); run-89b3217c notes-api-rust 9/9 (completed, mixed, 120 active min, handoff 1.0; scored 12-20 01:52 JST); run-8d22c381 notes-api-falcon 9/9 (completed, mixed, 81 active min, handoff 1.0; scored 12-20 01:39 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3fe52018 committed; 506aefea deployed (not the same); the fix log's latest row LF.2305. |
-| Runs | 6 live: run-b1cc1686 running at advice_review_together; run-0bf9662c running at defect_fix_2_1; run-87182eee running at principal_architect; run-4ec9107f running at principal_architect; run-508ffb68 running at principal_architect; run-22523ee7 failed at failed. |
+| Harness | b1c02472 committed; 506aefea deployed (not the same); the fix log's latest row LF.2305. |
+| Runs | 6 live: run-c8d2691f running at consult_security_reliability; run-508ffb68 running at acceptance_author_0; run-0711e02f running at consult_security_reliability; run-4ec9107f running at principal_architect; run-87182eee running at acceptance_author_1; run-0bf9662c running at milestone_review. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 00b438cb (dirty tree, 2026-12-20 01:11 JST); `suite-production` green on 00b438cb (dirty tree, 2026-12-20 01:14 JST). |
@@ -53,6 +53,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 01:20 JST: LF.2305 deployed: specifications told that a list or object in a text field is refused (14 of 18 had said accepted, and the edge check's fix then broke locked tests); measure on new runs.
 - 12-20 01:23 JST: wordstats-cli (mixed) 8/8, 6/6, delivered (`reports/product-reviews/2026-12-20-wordstats-cli.md`). Slot refilled with notes-api-stale-knowledge (run-87182eee).
 - 12-20 01:44 JST: notes-api 9/9, 8/8, delivered; notes-api-falcon 9/9, 8/8, delivered with known defects (both mixed; `reports/product-reviews/2026-12-20-notes-api.md`, `-notes-api-falcon.md`). Slots refilled with polls-api (run-4ec9107f) and hours-cli (run-508ffb68).
+- 12-20 01:57 JST: notes-api-rust 9/9, 8/8, delivered with cuts; notes-api-csharp 9/9, 8/8, delivered (both mixed; reviews `2026-12-20-notes-api-rust.md`, `-csharp.md`). Slots refilled with notes-api-hono and fullstack-bookmarks.
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

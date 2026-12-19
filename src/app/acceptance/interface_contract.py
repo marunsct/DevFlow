@@ -1858,8 +1858,9 @@ def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: An
 
 
 def _the_product_s_program(root: Path) -> tuple[tuple[str, ...], frozenset[str]]:
-    """(the argv that runs the product's program, the names a contract line calls it by); empty when the pack has none."""
-    from app.stacks import contract
+    """(the argv that runs the product's program, the names a contract line calls it by): the pack's, else the command
+    the product's own manifest declares (`own_commands.declared`); empty when neither says."""
+    from app.stacks import contract, own_commands
 
     try:
         found = contract.the_pack(root)
@@ -1867,7 +1868,7 @@ def _the_product_s_program(root: Path) -> tuple[tuple[str, ...], frozenset[str]]
         found = None
     program = tuple(getattr(found[0], "program", ()) or ()) if found else ()
     if not program:
-        return (), frozenset()
+        return own_commands.declared(root / str(found[1].get("project") or "")) if found else ((), frozenset())
     pack, record = found
     project, package = str(record.get("project") or ""), str(record.get("package") or "")
     program = tuple(pack.filled(part, project, str(record.get("title") or ""), package or None) for part in program)

@@ -182,11 +182,6 @@ UI-only steps keep the release-candidate count; WS.4 and WS.6 add a service and 
   refuse a large non-smoke file at the setup stage, or remove the setup's product files after its proof; measure
   behind a switch.
 
-- **A command line naming a JavaScript product's own command is never run at release (12-19).** `split trip.txt` is
-  refused as a program the check may not run: 89 refusals across scored runs (hours-cli and splitbill-cli most).
-  Only the Python command-line pack declares a `program`. Fix: run the names in the shipped `package.json` `bin` map,
-  in `app.stacks`. It makes many lines checkable for the first time, so watch for false broken-contract reports.
-
 - **The blank-value checks read only "whitespace" and "blank" wording (12-19, left by LF.2296).** A specification line
   storing "an empty value" for a required field passes them, and a ruling can keep it with the rule appended. Widen
   them if a required value is stored empty again with no intake answer behind it.

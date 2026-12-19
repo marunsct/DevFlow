@@ -119,11 +119,22 @@ def _in_a_list(text: str, start: int) -> bool:
     return bool(_A_LIST_GOES_ON.search(before))
 
 
+#: A field and its type written in one code span: `title: string`.
+_CODE_PAIR = re.compile(r"`([a-z_][A-Za-z0-9_]*\s*:\s*[^`]+)`")
+#: Words a type is written with, and what stands before a type: a field's own name and a colon. A label that opens a
+#: list (`fields:`) is not a field's name.
+_TYPE_NAMES = frozenset({"str", "string", "text", "int", "integer", "number", "bool", "boolean", "uuid", "date",
+                         "datetime", "timestamp", "float", "decimal"})
+_AFTER_A_NAME = re.compile(
+    r"(?<![\w.])(?!(?:fields?|attributes?|propert(?:y|ies)|columns?|keys?|members?)\b)[a-z_]\w*\s*:[\s`*]*$")
+
+
 def _fields_in(text: str, braced: bool = False) -> list[SpecField]:
     """The fields a record's line lists: `name: Type` pairs inside braces, else `name (type, ...)`, else pairs - each
     where a list names it (`_in_a_list`), never a word of a sentence about the record."""
     if braced:
         text = text.split("}", 1)[0]
+    text = _CODE_PAIR.sub(r"\1", text)
     found: dict[str, SpecField] = {}
     for pattern in ((_COLON_FIELD,) if braced else (_PAREN_FIELD, _COLON_FIELD)):
         if found:
@@ -131,6 +142,9 @@ def _fields_in(text: str, braced: bool = False) -> list[SpecField]:
         for match in pattern.finditer(text):
             name, said = match.group(1), match.group(2)
             if not _in_a_list(text, match.start()):
+                continue
+            if pattern is _PAREN_FIELD and name.lower() in _TYPE_NAMES and _AFTER_A_NAME.search(text[:match.start()]):
+                # `title: string (required)`: the field's type, not a field named after it (LF.2294).
                 continue
             if (name.isupper() and len(name) > 1) or said.split()[0].strip(",.;") in _NOT_A_TYPE:
                 # An environment setting (`PORT`, `DATA_DIR`) or a sentence, not a field.

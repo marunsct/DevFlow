@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 15:26 JST (written by `loop.sh state`). Harness 22aad73c committed; 60c0ce2b deployed (not the same).
-**Live, and stopped in the last day:** run-c29bca7d running at acceptance_author_0; run-77a8c05d running at principal_architect; run-d0315d4e running at architecture_review; run-283d290e running at principal_architect; run-dcd002fe running at technical_lead; run-a43e9025 running at technical_lead
+**As of:** 12-19 15:51 JST (written by `loop.sh state`). Harness cae608c3 committed; 60c0ce2b deployed (not the same).
+**Live, and stopped in the last day:** run-d0315d4e paused at technical_lead; run-77a8c05d paused at awaiting_approval:acceptance_author_0; run-dcd002fe paused at security_review; run-a43e9025 paused at security_review; run-283d290e running at principal_architect; run-22523ee7 failed at failed
 **Last scored:** run-703c86c2 fullstack-bookmarks 8/8 (completed, mixed, 0 active min, handoff 1.0; scored 12-19 15:22 JST); run-4666f1e5 notes-api-hono 9/9 (completed, 106 active min, handoff 1.0; scored 12-19 11:38 JST); run-cc964805 hours-cli 9/9 (completed, 112 active min, handoff 1.0; scored 12-19 11:37 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 22aad73c committed; 60c0ce2b deployed (not the same); the fix log's latest row LF.2292. |
-| Runs | 6 live: run-c29bca7d running at acceptance_author_0; run-77a8c05d running at principal_architect; run-d0315d4e running at architecture_review; run-283d290e running at principal_architect; run-dcd002fe running at technical_lead; run-a43e9025 running at technical_lead. |
+| Harness | cae608c3 committed; 60c0ce2b deployed (not the same); the fix log's latest row LF.2293. |
+| Runs | 6 live: run-d0315d4e paused at technical_lead; run-77a8c05d paused at awaiting_approval:acceptance_author_0; run-dcd002fe paused at security_review; run-a43e9025 paused at security_review; run-283d290e running at principal_architect; run-22523ee7 failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on dbfaf921 (dirty tree, 2026-12-19 12:02 JST); `suite-production` green on dbfaf921 (dirty tree, 2026-12-19 12:05 JST). |
+| Suites | `suite` green on cae608c3 (clean tree, 2026-12-19 15:42 JST); `suite-production` green on cae608c3 (clean tree, 2026-12-19 15:46 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):

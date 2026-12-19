@@ -12,6 +12,8 @@ import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from app.analysis.schema_conformance import domain_model_lines, records_in
 
 CAPTURED = Path(__file__).parent / "captured"
@@ -62,3 +64,19 @@ def test_the_measured_product_declares_every_field_its_specification_lists(tmp_p
     raised = engineering.schema_differences({"repository": SimpleNamespace(root_path=str(tmp_path))}, str(tmp_path))
 
     assert raised == [], "its accounts and items tables hold every listed field; the Token line lists none"
+
+
+def test_a_field_written_with_its_type_in_one_code_span_is_the_field_and_its_type_is_not():
+    """Measured on a web run: "`title: string` (required, ...)" was read as a field named `string` of type `required`;
+    the record was reported to lack `string`, and none of its real fields was compared."""
+    found = _fields("technical-specification-domain-model-types-written-with-the-field.md")
+
+    assert found["Bookmark"] == ["id", "title", "url", "tag"]
+
+
+@pytest.mark.parametrize("line, fields", [
+    ("- Note: title: string (required), done: bool (default false)", ["title", "done"]),
+    ("- Note: fields: text (string, required), count (integer)", ["text", "count"]),
+])
+def test_a_type_word_after_a_field_s_name_is_its_type_and_after_a_list_s_label_is_a_field(line, fields):
+    assert [f.name for f in records_in([line])[0].fields] == fields

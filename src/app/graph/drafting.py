@@ -869,6 +869,15 @@ def draft_work_orders(
         str(path) for task in tasks for path in (getattr(task, "files", None) or [])
         if str(path).strip() and is_secret_path(Path(str(path)))
     }
+    # A lock file is the package manager's to write. Measured on one run: one was drafted by hand twice, each reply cut
+    # at 16,000 tokens (LF.2299).
+    from app.stacks.languages import LOCKFILES
+
+    locks = {
+        str(path) for task in tasks for path in (getattr(task, "files", None) or [])
+        if PurePosixPath(str(path)).name in LOCKFILES
+    }
+    never_written |= locks
     jobs = [
         (index, path, task)
         for index, task in enumerate(tasks)
@@ -976,7 +985,9 @@ def draft_work_orders(
             changed_files=written,
             tests=[path for path in written if classify_file(path) == "test"],
             decisions=["Drafted from the specification, one call per file (fast delivery)."]
-            + [f"`{path}` is a credential file no stage writes; its settings take development defaults."
+            + [f"`{path}` is written by the package manager when the dependencies are installed, not drafted."
+               if path in locks else
+               f"`{path}` is a credential file no stage writes; its settings take development defaults."
                for path in skipped]
             + [f"`{path}` was left as the best attempt so far had it." for path in left],
         )

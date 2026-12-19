@@ -361,6 +361,21 @@ def test_a_credential_file_in_a_work_order_is_neither_drafted_nor_left_to_the_ag
     assert drafted[1].changed_files == []
 
 
+@pytest.mark.parametrize("lock", ["composer.lock", "package-lock.json", "Cargo.lock", "Gemfile.lock"])
+def test_a_lock_file_in_a_work_order_is_neither_drafted_nor_left_to_the_agent_loop(tmp_path, lock):
+    """Measured on one run: a lock file was drafted by hand twice, each reply cut at 16,000 tokens."""
+    model = _Model({"notes/src/store.ts": "```ts\nexport const a = 1\n```"})
+    written = {}
+
+    drafted = drafting.draft_work_orders(
+        [_order("backend", "notes/src/store.ts", f"notes/{lock}")], SPEC, None, str(tmp_path), model,
+        write=lambda root, path, content: written.setdefault(path, content),
+    )
+
+    assert list(written) == ["notes/src/store.ts"] and len(model.asked) == 1
+    assert any(f"`notes/{lock}` is written by the package manager" in d for d in drafted[0].decisions)
+
+
 @pytest.mark.parametrize("path,reply,refusal,error", [
     ("notes/src/store.ts", "```ts\nexport const a = 1;\n```",
      "Refusing to write 'notes/src/store.ts': it would add errors the language service is sure of - line 2: "

@@ -12,6 +12,14 @@ Status words:
 - **Owner action**: only the owner can do it. The harness never changes the owner's models, machine or accounts.
 - **Waiting**: blocked on something named.
 
+## 2026-12-19 about 14:55 JST: resume, six at a time
+
+Owner: "resume the runs and continuw with the 6 run at a time testing".
+
+| # | Decision | Status |
+|---|---|---|
+| 1 | The six paused runs are resumed and six are kept live; this ends the 11:42 pause. | Done about 15:10 JST. |
+
 ## 2026-12-19 11:42 JST: pause all the runs
 
 Owner: "pause all the runs".

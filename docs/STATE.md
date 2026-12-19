@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 11:46 JST (written by `loop.sh state`). Harness dbfaf921 committed; 0aedd58c deployed (not the same).
-**Live, and stopped in the last day:** run-d0315d4e paused at principal_architect; run-dcd002fe paused at defect_remediation; run-283d290e paused at principal_architect; run-a43e9025 paused at acceptance_author_3; run-703c86c2 paused at milestone_review; run-c29bca7d paused at principal_architect
+**As of:** 12-19 15:11 JST (written by `loop.sh state`). Harness 60c0ce2b committed; 60c0ce2b deployed.
+**Live, and stopped in the last day:** run-283d290e running at principal_architect; run-d0315d4e running at principal_architect; run-c29bca7d running at principal_architect; run-a43e9025 running at acceptance_author_3; run-dcd002fe running at defect_remediation; run-703c86c2 running at release
 **Last scored:** run-4666f1e5 notes-api-hono 9/9 (completed, 106 active min, handoff 1.0; scored 12-19 11:38 JST); run-cc964805 hours-cli 9/9 (completed, 112 active min, handoff 1.0; scored 12-19 11:37 JST); run-6e7acae1 polls-api 8/9 (completed, FALSE ACCEPTANCE, 98 active min, handoff 1.0; scored 12-19 11:23 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | dbfaf921 committed; 0aedd58c deployed (not the same); the fix log's latest row LF.2291. |
-| Runs | 6 live: run-d0315d4e paused at principal_architect; run-dcd002fe paused at defect_remediation; run-283d290e paused at principal_architect; run-a43e9025 paused at acceptance_author_3; run-703c86c2 paused at milestone_review; run-c29bca7d paused at principal_architect. |
+| Harness | 60c0ce2b committed; 60c0ce2b deployed; the fix log's latest row LF.2292. |
+| Runs | 6 live: run-283d290e running at principal_architect; run-d0315d4e running at principal_architect; run-c29bca7d running at principal_architect; run-a43e9025 running at acceptance_author_3; run-dcd002fe running at defect_remediation; run-703c86c2 running at release. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` RED on dbfaf921 (dirty tree, 2026-12-19 11:43 JST); `suite-production` RED on dbfaf921 (dirty tree, 2026-12-19 11:46 JST). |
+| Suites | `suite` green on dbfaf921 (dirty tree, 2026-12-19 12:02 JST); `suite-production` green on dbfaf921 (dirty tree, 2026-12-19 12:05 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -29,8 +29,8 @@ Kept by hand (the table above is written by `loop.sh state`):
 - **Qualification batch 1 (done 12-18 07:25 JST, frozen 78e00d5a; result `reports/batches/2026-12-18-qualification-batch-1-result.md`):** 50 starts, all scored. Q1 94% pass, Q2 94% pass, Q3 4 silent losses (8%) pass at the limit, Q4 2 disputed holds pass at the limit, **Q5 18 of 25 briefs (72%) fails by one**, Q6 11 of 14 pass at the limit, Q7 pass, Q8 p90 117 min pass, **Q9 not met as built** (notes uncapped). Stop rule: one fix bundle (at most five items) and one repeat on new first-contact briefs; go/no-go is the owner's on 12-20. The owner's hosted medium run run-cbe97dcc failed 13:37 12-17 ($67.40 of $95); owner decision: resume it on Sonnet after the bundle is deployed.
 - Release gate (owner 12-13: evidence first): default-allow built 12-16 (LF.2203, LF.2263, LF.2264), not deployed (`reports/audits/2026-12-13-gate-replay-evidence.md`).
 - New offline tools: `loop.sh scorecard`, `loop.sh gate-replay`, `scripts/loop/pack_conformance.py`, a ratchet on stack tokens outside `stacks/`. Root causes: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`.
-- **Owner 12-19 11:42 JST: all runs paused.** Resume or start none until the owner says. Paused at 11:43, six on 0aedd58c: web-todo (a43e9025), shortlinks-api (283d290e), fullstack-bookmarks-py (dcd002fe), csvsum-cli (d0315d4e), textkit-lib (c29bca7d), fullstack-bookmarks (703c86c2). When runs resume, six at once (owner 09:30).
-- Not deployed: LF.2290 (a list the brief names no key for is answered as the array) and LF.2291 (a suite ended at its time limit says so); 0aedd58c is deployed.
+- Owner 12-19: keep six runs live (refill at once). Paused 11:43; resumed about 15:10 JST after deploying 60c0ce2b, so all six are mixed: web-todo (a43e9025), shortlinks-api (283d290e), fullstack-bookmarks-py (dcd002fe), csvsum-cli (d0315d4e), textkit-lib (c29bca7d), fullstack-bookmarks (703c86c2). Runs started after this are clean.
+- Deployed 60c0ce2b (12-19 about 15:10 JST; both suites green, 19271 passed): LF.2290 (a list the brief names no key for is answered as the array), LF.2291 (a suite ended at its time limit says so). The build took 185 s: the image cache had been cleared.
 - 12-19 scored on 0aedd58c, all clean: wordstats-cli 8/8, hours-cli 9/9 (with cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, fixed by LF.2290; left the held-out set, a new brief is owed). Before the 09:39 deploy, mixed: reading-list 10/10, stale-knowledge 9/9, tasks-api-change 15/15; hono failed on an unfixable finding (9/9 hidden; LF.2288-2289). Reviews: `reports/product-reviews/2026-12-19-*.md`; earlier 12-19 and 12-18 results in the fix log and `reports/`.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)

@@ -26,6 +26,16 @@ def test_the_specification_s_error_catalogue_lists_values_a_type_rules_out():
     assert not BANNED.search(said)
 
 
+def test_the_specification_is_told_that_refusing_such_a_value_adds_no_rule_the_brief_does_not_state():
+    """Measured later: 14 of 18 specifications whose product was asked for a list or an object said it was accepted
+    and stored as empty text, the brief stating no rule for that field, and the tests locked on that."""
+    said = TechnicalSpecificationOutput.model_json_schema()["properties"]["error_catalogue"]["description"]
+
+    assert "the field's type states it" in said
+    assert "never that it is accepted, stored as empty text or converted" in said
+    assert not BANNED.search(said)
+
+
 def test_the_backend_builder_refuses_a_value_its_field_cannot_hold_and_never_converts_it():
     prompt = specialists._ROLE_DESCRIPTIONS["backend"]
 

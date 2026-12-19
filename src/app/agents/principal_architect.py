@@ -158,7 +158,10 @@ VALUES_NOT_OF_A_TYPE = (
     "A value's type also rules out values the brief need not name, and each is listed as a failure with the status "
     "or message the product gives: a list or an object where one value is due, a text that is no number where a "
     "number is due, a calendar date that does not exist (the 31st of April) or a text that is no date where a date "
-    "is due. A value the brief calls a date is typed as a date in the data contracts, not as free text. A text file the product reads is "
+    "is due. A value the brief calls a date is typed as a date in the data contracts, not as free text. Refusing such "
+    "a value on a write adds no rule the brief does not state - the field's type states it - so say it is refused, "
+    "never that it is accepted, stored as empty text or converted, though the brief states no rule for that field. "
+    "A text file the product reads is "
     "read the same whether or not it begins with a byte order mark, as files saved by spreadsheets and many editors "
     "do: the mark is not part of the text."
 )

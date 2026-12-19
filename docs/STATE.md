@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 03:51 JST (written by `loop.sh state`). Harness 0a0c71df committed; d4a48a13 deployed (not the same).
-**Live, and stopped in the last day:** run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect; run-fd0543f9 running at principal_architect
-**Last scored:** run-87182eee notes-api-stale-knowledge 9/9 (completed, handoff 1.0; scored 12-20 03:47 JST); run-508ffb68 hours-cli 9/9 (completed, mixed, 115 active min, handoff 1.0; scored 12-20 03:46 JST); run-c8d2691f fullstack-bookmarks 8/8 (completed, mixed, 93 active min, handoff 1.0; scored 12-20 03:41 JST).
+**As of:** 12-20 03:52 JST (written by `loop.sh state`). Harness f94f1232 committed; d4a48a13 deployed (not the same).
+**Live, and stopped in the last day:** run-fd0543f9 running at principal_architect; run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect
+**Last scored:** run-87182eee notes-api-stale-knowledge 9/9 (completed, mixed, 133 active min, handoff 1.0; scored 12-20 03:47 JST); run-508ffb68 hours-cli 9/9 (completed, mixed, 115 active min, handoff 1.0; scored 12-20 03:46 JST); run-c8d2691f fullstack-bookmarks 8/8 (completed, mixed, 93 active min, handoff 1.0; scored 12-20 03:41 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 0a0c71df committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
-| Runs | 6 live: run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect; run-fd0543f9 running at principal_architect. |
+| Harness | f94f1232 committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
+| Runs | 6 live: run-fd0543f9 running at principal_architect; run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 90664dfa (dirty tree, 2026-12-20 02:11 JST); `suite-production` green on 90664dfa (dirty tree, 2026-12-20 02:14 JST). |
@@ -49,6 +49,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 23:50 to 12-20 03:47: 13 runs scored (`reports/product-reviews/2026-12-19-*.md`, `2026-12-20-*.md`): every hidden and quality test passes, no silent
   loss; known defects in web-todo-react and notes-api-falcon, cuts in notes-api-rust; most mixed versions. The locked suites are the weak part (several caught
   only 5-7 of 12 deliberate changes, expenses-api 2 of 12).
+- 12-20 03:54 JST: hours-cli 9/9, 6/6 and notes-api-stale-knowledge 9/9, 9/9, both delivered with cuts (mixed). Six runs live: csvsum-cli, shortlinks-api, web-todo, roombook-api, isbn-lib, fullstack-bookmarks-py.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

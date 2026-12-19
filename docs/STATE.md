@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 03:22 JST (written by `loop.sh state`). Harness eb5a0fd0 committed; d4a48a13 deployed (not the same).
-**Live, and stopped in the last day:** run-2d4fa8c1 running at product_manager; run-87182eee running at defect_fix_3_3; run-c8d2691f running at security_review; run-4ec9107f running at release; run-508ffb68 running at defect_fix_4_0; run-0711e02f running at release
-**Last scored:** run-666dec64 textkit-lib 8/8 (completed, 43 active min, handoff 1.0; scored 12-20 03:21 JST); run-0bf9662c tasks-api-change 15/15 (completed, mixed, 88 active min, handoff 0.875; scored 12-20 02:24 JST); run-b1cc1686 notes-api-csharp 9/9 (completed, mixed, 140 active min, handoff 1.0; scored 12-20 01:53 JST).
+**As of:** 12-20 03:46 JST (written by `loop.sh state`). Harness f3808205 committed; d4a48a13 deployed (not the same).
+**Live, and stopped in the last day:** run-dabc1f4e running at architecture_review; run-6a7b7bfe running at principal_architect; run-fd0543f9 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-22523ee7 failed at failed
+**Last scored:** run-c8d2691f fullstack-bookmarks 8/8 (completed, mixed, 93 active min, handoff 1.0; scored 12-20 03:41 JST); run-4ec9107f polls-api 9/9 (completed, mixed, 100 active min, handoff 1.0; scored 12-20 03:38 JST); run-0711e02f notes-api-hono 9/9 (completed, mixed, 97 active min, handoff 1.0; scored 12-20 03:36 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | eb5a0fd0 committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
-| Runs | 6 live: run-2d4fa8c1 running at product_manager; run-87182eee running at defect_fix_3_3; run-c8d2691f running at security_review; run-4ec9107f running at release; run-508ffb68 running at defect_fix_4_0; run-0711e02f running at release. |
+| Harness | f3808205 committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
+| Runs | 5 live: run-dabc1f4e running at architecture_review; run-6a7b7bfe running at principal_architect; run-fd0543f9 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-22523ee7 failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 90664dfa (dirty tree, 2026-12-20 02:11 JST); `suite-production` green on 90664dfa (dirty tree, 2026-12-20 02:14 JST). |
@@ -57,6 +57,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 02:23 JST: LF.2306 deployed: a command line naming the product's own `package.json` command is now run at release (89 had been left unchecked); watch for false broken-contract reports.
 - 12-20 02:26 JST: tasks-api-change (mixed, brownfield) 15/15, 7/7, delivered (`reports/product-reviews/2026-12-20-tasks-api-change.md`). Slot refilled with textkit-lib (run-666dec64).
 - 12-20 03:23 JST: textkit-lib 8/8, 7/7, delivered (`reports/product-reviews/2026-12-20-textkit-lib.md`). Slot refilled with fullstack-bookmarks-py (run-2d4fa8c1).
+- 12-20 03:47 JST: notes-api-hono 9/9, 8/8, polls-api 9/9, 6/6, fullstack-bookmarks 8/8, 7/7, all delivered; their locked suites caught only 5-7 of 12 changes (reviews `2026-12-20-*.md`). Slots refilled with csvsum-cli, shortlinks-api, web-todo.
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

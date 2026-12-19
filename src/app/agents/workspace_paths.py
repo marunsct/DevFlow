@@ -362,6 +362,9 @@ def rewrite_tool_arguments(
 ) -> dict[str, Any]:
     """A copy of `arguments` with workspace paths, read windows and search output normalised."""
     changed = dict(arguments)
+    # The other readers call theirs `path`: sent to a tool that wants `file_path`, the call was refused and sent again.
+    if _PATH_ARGUMENTS.get(name) == "file_path" and "file_path" not in changed and isinstance(changed.get("path"), str):
+        changed["file_path"] = changed.pop("path")
     for argument in _ANY_PATH_ARGUMENT & set(changed):
         if isinstance(changed[argument], str):
             changed[argument] = unquoted(changed[argument])

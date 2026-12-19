@@ -163,6 +163,11 @@ UI-only steps keep the release-candidate count; WS.4 and WS.6 add a service and 
   not exist until a fix round. If it recurs, write a missing work-order file from a block its name heads, as drafting
   does.
 
+- **The architect is not told a release line's new names (12-19).** 12 of 18 specifications for the Java web
+  framework's current major line name the previous line's packages; the write guard refuses the drafts, and once the
+  refused file was then never written. The pack already lists those names (`older_line_names`) and shows its golden
+  example only to builders: consider telling the architect the line's names, from the pack.
+
 ### 3.4 HR2 switched items (harness-review section 10, bundle 8). None of these switch names exist in src; they were planned, each needs own switch and 2+2 arms.
 `PLANNING_THINK_BOUND` (P.2, 48% of planning minutes); `DESIGN_REVIEW_IN_ONE_CALL` (D.3; ONE_DESIGN_REVIEW partly covers); `SUITE_PASSES_TWICE` (Q.3); `ADVICE_ONE_CALL` (G.6, 6 min a run); G.2 security as spec conformance; `SPEC_SLICES_BY_STAGE` (D.5); `CONTRACT_LIST_PROBE` (Q.8); `STOP_WHEN_OWN_TESTS_PASS` (fix.8); `REVIEW_THE_SUITE_DELTA` (Q.7); `SURRENDER_AFTER_A_FAILED_WRITE` (fix.5); `MUTATION_SURVIVORS_TO_QA` (Q.6b); `PRODUCT_LINT` (PR.6); `SETUP_PROOF_FEEDBACK` (SS.7); G.5 scanner note; D.8; `EDIT_FORMAT_BY_SIZE` (P.9, low); `MEMORY_BY_NEED` (C.2); `CAPS_FROM_THE_DIAGNOSIS` (C.4b); C.5 schema-first; C.1 estimated cache; E.2 stage forks. Size M each. Rule: build only if the measured cost is still present (re-measure first); several may be covered by 11-17/11-18 work. Source: archive `reviews/harness-review.md` section 10.
 

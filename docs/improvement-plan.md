@@ -176,6 +176,12 @@ UI-only steps keep the release-candidate count; WS.4 and WS.6 add a service and 
   bad-body, simultaneous-create and most contract lines go unchecked at release. If it recurs, give a proven setup
   the runner its suite already uses.
 
+- **The hand set-up writes the product (12-19).** Told to write only what two smoke tests need, the setup stage wrote
+  product code in 16 recent runs that had one (7 to 427 lines, the whole product in some), so the acceptance suite is
+  then written against finished code, outside the sprints' tests and reviews. No lost hidden score is shown. Options:
+  refuse a large non-smoke file at the setup stage, or remove the setup's product files after its proof; measure
+  behind a switch.
+
 - **The blank-value checks read only "whitespace" and "blank" wording (12-19, left by LF.2296).** A specification line
   storing "an empty value" for a required field passes them, and a ruling can keep it with the rule appended. Widen
   them if a required value is stored empty again with no intake answer behind it.

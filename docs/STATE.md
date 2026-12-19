@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 09:28 JST (written by `loop.sh state`). Harness dce65baf committed; 456c2b51 deployed (not the same).
-**Live, and stopped in the last day:** run-66f43288 running at defect_remediation; run-22523ee7 failed at failed
-**Last scored:** run-22523ee7 notes-api-hono 9/9 (failed, handoff 1.0; scored 12-19 09:28 JST); run-457d66aa tasks-api-change 15/15 (completed, mixed, 31 active min, handoff 0.875; scored 12-19 09:24 JST); run-c130f494 notes-api-stale-knowledge 9/9 (completed, mixed, 37 active min, handoff 1.0; scored 12-19 09:19 JST).
+**As of:** 12-19 09:48 JST (written by `loop.sh state`). Harness 0aedd58c committed; 0aedd58c deployed.
+**Live, and stopped in the last day:** run-dcd002fe running at principal_architect; run-4666f1e5 running at principal_architect; run-703c86c2 running at principal_architect; run-6e7acae1 running at principal_architect; run-cc964805 running at principal_architect; run-bd68b115 running at principal_architect
+**Last scored:** run-66f43288 fullstack-reading-list 10/10 (completed, mixed, 75 active min, handoff 1.0; scored 12-19 09:42 JST); run-22523ee7 notes-api-hono 9/9 (failed, mixed, 162 active min, handoff 1.0; scored 12-19 09:28 JST); run-457d66aa tasks-api-change 15/15 (completed, mixed, 31 active min, handoff 0.875; scored 12-19 09:24 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | dce65baf committed; 456c2b51 deployed (not the same); the fix log's latest row LF.2288. |
-| Runs | 2 live: run-66f43288 running at defect_remediation; run-22523ee7 failed at failed. |
+| Harness | 0aedd58c committed; 0aedd58c deployed; the fix log's latest row LF.2289. |
+| Runs | 6 live: run-dcd002fe running at principal_architect; run-4666f1e5 running at principal_architect; run-703c86c2 running at principal_architect; run-6e7acae1 running at principal_architect; run-cc964805 running at principal_architect; run-bd68b115 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
-| Operations | At most 4 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on e1bd885c (dirty tree, 2026-12-19 09:12 JST); `suite-production` green on e1bd885c (dirty tree, 2026-12-19 09:16 JST). |
+| Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
+| Suites | `suite` green on dce65baf (dirty tree, 2026-12-19 09:31 JST); `suite-production` green on dce65baf (dirty tree, 2026-12-19 09:34 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -37,7 +37,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - On 0671d9d8: league-api delivered 9/9, 6/6 (mixed). notes-api-ruby delivered_with_cuts 9/9, 8/8 (mixed). roombook-api delivered 10/10, 5/5 (mixed). openhours-lib on the same brief as the 0/10 loss: 10/10, 5/5, clean (LF.2277/2278 verified on one run). accesslog-cli 9/9, 4/4 (known defects) and dupes-cli 10/10, 5/5 delivered, both clean on 0671d9d8. tipsplit-page 9/9, 5/5 delivered (known defects). web-todo-react 10/10, 6/6 delivered (known defects). countdown-page 9/10, 4/5: scored a SILENT LOSS but DISPUTED (the product marks "every year" on each entry after adding, as its locked test does; the held-out rig only looks for that control in the add form). notes-api-java 9/9, 8/8 delivered.
 - Since 05:06: guestbook-app 9/9, 4/4 delivered (known defects). notes-api-rust 9/9, 8/8 (known defects), notes-api-csharp 9/9, 8/8 delivered, notes-api-falcon 9/9, 8/8 with cuts (mixed). Live: notes-api-hono (mixed), notes-api-stale-knowledge (06:49), fullstack-reading-list (06:50), tasks-api-change (07:11). Host memory: the model engine process holds ~62-71 of 91 GB; refill only at about 12 GB available.
 - 12-19 07:59 JST the model server on :2001 was killed (out of memory, a test suite started here with 7 GB free). Started again 08:48 with the owner's command, which may be used after any crash (`owner-decisions.md`); the four paused runs resumed 08:50 (mixed): notes-api-hono, notes-api-stale-knowledge, fullstack-reading-list, tasks-api-change. The server's prompt cache grows until about 4 GB is free.
-- Owner 12-19 09:30 JST: six runs at once from now on. Waiting for the two live runs (notes-api-hono, fullstack-reading-list) to finish, then restart with `MAX_CONCURRENT_RUNS=6` and LF.2287/2288's harness, then start six together. Scored: notes-api-stale-knowledge 9/9 delivered, tasks-api-change 15/15 with known defects, both clean and mixed (`reports/product-reviews/2026-12-19-stale-knowledge-tasks-change.md`).
+- Owner 12-19 09:30 JST: six runs at once from now on (refill at once). 09:39 JST deployed 0aedd58c (LF.2287-2289; both suites green, 19269 passed) with no run live, `MAX_CONCURRENT_RUNS=6`; 09:41 started six, clean: fullstack-bookmarks, fullstack-bookmarks-py, polls-api, wordstats-cli, hours-cli, notes-api-hono (checks LF.2289). Scored before it (mixed): reading-list 10/10 delivered, stale-knowledge 9/9 delivered, tasks-api-change 15/15 with known defects.
 - 12-19 09:25 JST: notes-api-hono **failed** at 18/18 acceptance, 9/9 hidden: an unfixable finding about the acceptance suite's runner held the sprint (`reports/product-reviews/2026-12-19-notes-api-hono.md`). Fixed by LF.2288-2289, deployed with the restart to six runs.
 - Found: a textkit stub reached 9 runs of other products through the old library entries.
 - Filed: `SWITCHES_OFF` accepts a built-in switch name and ignores it (a falsely labelled off arm; refuse it in `loop.sh bench` and the start API); `ON_BY_DEFAULT = False` in `verify_after_write` misleads (it is built in, on since LF.439); the concurrency probe is to re-run when no run is live; silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.

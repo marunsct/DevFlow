@@ -19,8 +19,8 @@ increase the concurrency and then start the 6 runs together".
 
 | # | Decision | Status |
 |---|---|---|
-| 1 | Six tests run at once (`MAX_CONCURRENT_RUNS=6`; it was 4). A freed slot is refilled at once. | `.env` set; applied at the restart after the two live runs finish. |
-| 2 | Wait for the live runs to finish before that restart, then start six together. | In progress. |
+| 1 | Six tests run at once (`MAX_CONCURRENT_RUNS=6`; it was 4). A freed slot is refilled at once. | Applied 09:39 JST. |
+| 2 | Wait for the live runs to finish before that restart, then start six together. | Done: six started 09:41 JST on 0aedd58c. |
 | 3 | The 09:10 "dont start new runs yet" is lifted by this. | Closed. |
 
 ## 2026-12-19 08:45 JST: restart the model server when it crashes; watch memory before parallel tests

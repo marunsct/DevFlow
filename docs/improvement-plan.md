@@ -168,6 +168,10 @@ UI-only steps keep the release-candidate count; WS.4 and WS.6 add a service and 
   refused file was then never written. The pack already lists those names (`older_line_names`) and shows its golden
   example only to builders: consider telling the architect the line's names, from the pack.
 
+- **Release checks run with the project's virtual environment on the path (12-19).** A start or a command that only
+  works there passes release and fails for a stranger. LF.2303 covers `start.sh`; the other command lines of the
+  contract and the README are still run that way. Consider running the stranger replay without it.
+
 - **The blank-value checks read only "whitespace" and "blank" wording (12-19, left by LF.2296).** A specification line
   storing "an empty value" for a required field passes them, and a ruling can keep it with the rule appended. Widen
   them if a required value is stored empty again with no intake answer behind it.

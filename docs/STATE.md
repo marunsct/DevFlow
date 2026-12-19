@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 21:46 JST (written by `loop.sh state`). Harness e2cd0162 committed; e2cd0162 deployed.
-**Live, and stopped in the last day:** run-fe722bb5 running at principal_architect; run-8a04f371 running at technical_lead; run-d911865c running at defect_fix_1_3; run-eae226a3 running at technical_lead; run-95465327 running at principal_architect; run-d78860c2 running at product_manager
-**Last scored:** run-b30c9405 pantry-api 10/10 (completed, mixed, 85 active min, handoff 1.0; scored 12-19 21:42 JST); run-b9ef84bb openhours-lib 10/10 (completed, mixed, 146 active min, handoff 1.0; scored 12-19 21:41 JST); run-479e4c26 fullstack-reading-list 10/10 (completed, mixed, 143 active min, handoff 1.0; scored 12-19 21:07 JST).
+**As of:** 12-19 22:04 JST (written by `loop.sh state`). Harness 58063c89 committed; 58063c89 deployed.
+**Live, and stopped in the last day:** run-d911865c running at defect_remediation; run-fe722bb5 running at stack_setup_1; run-473fbddd running at principal_architect; run-8a04f371 running at security_review; run-95465327 running at principal_architect; run-d78860c2 running at principal_architect
+**Last scored:** run-eae226a3 signups-api 0/10 (completed, FALSE ACCEPTANCE, mixed, 83 active min, handoff 1.0; scored 12-19 22:01 JST); run-b30c9405 pantry-api 10/10 (completed, mixed, 85 active min, handoff 1.0; scored 12-19 21:42 JST); run-b9ef84bb openhours-lib 10/10 (completed, mixed, 146 active min, handoff 1.0; scored 12-19 21:41 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | e2cd0162 committed; e2cd0162 deployed; the fix log's latest row LF.2302. |
-| Runs | 6 live: run-fe722bb5 running at principal_architect; run-8a04f371 running at technical_lead; run-d911865c running at defect_fix_1_3; run-eae226a3 running at technical_lead; run-95465327 running at principal_architect; run-d78860c2 running at product_manager. |
+| Harness | 58063c89 committed; 58063c89 deployed; the fix log's latest row LF.2303. |
+| Runs | 6 live: run-d911865c running at defect_remediation; run-fe722bb5 running at stack_setup_1; run-473fbddd running at principal_architect; run-8a04f371 running at security_review; run-95465327 running at principal_architect; run-d78860c2 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on e2cd0162 (clean tree, 2026-12-19 21:27 JST); `suite-production` green on e2cd0162 (clean tree, 2026-12-19 21:30 JST). |
+| Suites | `suite` green on 58063c89 (clean tree, 2026-12-19 21:50 JST); `suite-production` green on 58063c89 (clean tree, 2026-12-19 21:52 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -37,7 +37,8 @@ Kept by hand (the table above is written by `loop.sh state`):
   - Earlier, clean on 0aedd58c: wordstats-cli 8/8, hours-cli 9/9 (cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, LF.2290; left the held-out set, a new brief is owed).
 - 12-19 21:07 JST: fullstack-reading-list (mixed) 10/10, 5/5, known defects (`reports/product-reviews/2026-12-19-fullstack-reading-list-2.md`): a release probe called an empty optional author stored as null a fault (LF.2300). Slot refilled with expenses-api (run-95465327).
 - 12-19 21:45 JST: openhours-lib 10/10, 5/5 (known defects) and pantry-api 10/10, 6/6, both mixed and delivered (`reports/product-reviews/2026-12-19-openhours-lib.md`, `-pantry-api.md`). openhours, a library, was set up as a browser app (LF.2301, LF.2302). Slots refilled with league-api (run-fe722bb5) and splitbill-cli (run-d78860c2), expenses-api already running.
-- Deploys 12-19: LF.2290-2300; the latest is e2cd0162 (21:40 JST).
+- 12-19 22:05 JST: signups-api (mixed) 0/10, **silent loss**, delivered with known defects (`reports/product-reviews/2026-12-19-signups-api.md`): the start file the harness wrote ran the system's Python (LF.2303). Slot refilled with accesslog-cli (run-473fbddd).
+- Deploys 12-19: LF.2290-2302; the latest is 58063c89 (21:59 JST).
 - Recurring: suites locked with review holes still open.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model served at :2001 (engine 'citron', 8 slots, 2 replicas; a stable cache key or none hits, a fresh key per request does not); the testing runs on it.

@@ -680,6 +680,24 @@ _SHELLS = {"sh", "bash", "dash", "ash", "ksh", "mksh", "zsh", "busybox"}
 _A_LEADING_LINE = re.compile(r"^\s*(?:#.*|set(?:\s+[-+][A-Za-z]+|\s+-o\s+\w+)+|cd\s+\S*\$\(\s*dirname\b[^&;]*)?\s*$")
 
 
+#: Put before a start file's own command when the project has a virtual environment and the file names none.
+_ON_ITS_OWN_PYTHON = 'if [ -x .venv/bin/python ]; then PATH="$PWD/.venv/bin:$PATH"; export PATH; fi\n'
+#: A program a virtual environment provides, on a line that is not a comment.
+_A_PYTHON_PROGRAM = re.compile(r"(?m)^[^#\n]*?(?<![\w./-])(?:python3?|uvicorn|gunicorn|flask)(?![\w./-])")
+
+
+def _needs_its_own_python(base: Path, text: str) -> bool:
+    """Whether `text` starts a Python program by its bare name while the project keeps its packages in `.venv`.
+
+    Measured on one run: the README said `python app.py`, the start file was written as that, and the release's own
+    start passed - the sandbox puts the virtual environment on the path. Started anywhere else it ran the system's
+    Python, which had none of the product's packages: every hidden test failed, on a delivered product.
+    """
+    code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    return ((base / ".venv" / "bin" / "python").exists() and bool(_A_PYTHON_PROGRAM.search(code))
+            and not re.search(r"\.venv\b|\bactivate\b", code))
+
+
 def _gives_a_default(text: str, name: str) -> bool:
     """Whether the start script sets `name` itself or guards against its absence: `${NAME:-x}`, `${NAME:=x}`,
     `NAME=x`, `export NAME=x`, `[ -z "$NAME" ]` (comment lines aside)."""
@@ -733,7 +751,8 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
         wanted = [name for name in START_DEFAULTS if not _gives_a_default(text, name)]
         read = _what_the_product_reads(base, wanted) if wanted else set()
         missing = [name for name in wanted if read and name in read]
-        if not missing:
+        own_python = _needs_its_own_python(base, text)
+        if not missing and not own_python:
             return []
         lines = text.splitlines(keepends=True)
         interpreter = _the_interpreter(lines[0].strip()) if lines else ""
@@ -748,10 +767,16 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
             if lines and not lines[-1].endswith("\n") and at == len(lines):
                 lines[-1] += "\n"
             added = "".join(START_DEFAULTS[name] for name in missing)
-            start.write_text("".join([*lines[:at], added, *lines[at:]]), encoding="utf-8")
-            shown = "; ".join(line for line in added.splitlines())
-            notes.append(f"{START_DEFAULTS_ADDED} `{shown}`. The product reads {names}, and its own `start.sh` gave "
-                         "none, so its README's start line, run as a stranger runs it, could stop without them.")
+            start.write_text("".join([*lines[:at], added, _ON_ITS_OWN_PYTHON if own_python else "", *lines[at:]]),
+                             encoding="utf-8")
+            if missing:
+                shown = "; ".join(line for line in added.splitlines())
+                notes.append(f"{START_DEFAULTS_ADDED} `{shown}`. The product reads {names}, and its own `start.sh` "
+                             "gave none, so its README's start line, run as a stranger runs it, could stop without "
+                             "them.")
+            if own_python:
+                notes.append(f"{START_DEFAULTS_ADDED} the project's own Python environment on its path. It names a "
+                             "program the system's path gives without any of the product's packages.")
         record_path = root / _START_DEFAULTS_RECORD
         record_path.parent.mkdir(parents=True, exist_ok=True)
         record_path.write_text(json.dumps(notes), encoding="utf-8")
@@ -889,7 +914,8 @@ def give_a_service_its_start_file(repo_root: str | Path) -> list[str]:
             how = "the pack's own start file, which was missing"
         else:
             command = _the_start_command(root, base, project, pack, record)
-            text = START_SCRIPT % command if command else ""
+            own = _ON_ITS_OWN_PYTHON if command and _needs_its_own_python(base, command) else ""
+            text = START_SCRIPT % (own + command) if command else ""
             how = (f"the packs' start file around the product's own start, `{command.splitlines()[-1]}`"
                    if command else "")
         if not text:

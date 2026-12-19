@@ -233,3 +233,35 @@ def test_through_the_release_the_service_ships_its_start_file_and_the_replay_pas
     assert not [gap for gap in gaps if gap.startswith(stranger_replay.STRANGER_REPLAY_FAILS)], gaps
     written = [gap for gap in gaps if gap.startswith(release_docs.START_FILE_WRITTEN)]
     assert len(written) == 1 and not completion_verdict.is_blocking(written[0]), gaps
+
+
+def _started_with_the_system_s_path_only(root) -> str:
+    """What `sh start.sh` prints with no virtual environment on the path, as a stranger or a scorer runs it; the
+    project's own `python` prints what it was asked to run."""
+    own = root / PROJECT / ".venv" / "bin" / "python"
+    own.unlink()
+    own.write_text('#!/bin/sh\necho "the product\'s own python: $*"\n')
+    own.chmod(0o755)
+    done = subprocess.run(["sh", "start.sh"], cwd=root / PROJECT, capture_output=True, text=True, timeout=30,
+                          env={"PATH": "/usr/bin:/bin", "DATA_DIR": str(root / "data")})
+    return done.stdout
+
+
+@pytest.mark.parametrize("team_wrote", [
+    None,
+    '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexport DATA_DIR="${DATA_DIR:-data}"\nexec python -m workshop_signups\n',
+    "exec python -m workshop_signups\n",
+])
+def test_a_start_file_naming_python_runs_the_product_s_own(tmp_path, team_wrote):
+    """Measured on one run: the README said `python app.py`, the start file was written as that, and the release's own
+    start passed because the sandbox puts the virtual environment on the path. Started anywhere else the system's
+    python had none of the product's packages: every hidden test failed, on a delivered product."""
+    root = _the_stored_service(tmp_path, readme=README.replace("```bash\n.venv/bin/python -m workshop_signups\n```",
+                                                               "```bash\npython -m workshop_signups\n```"))
+    if team_wrote:
+        (root / PROJECT / "start.sh").write_text(team_wrote)
+
+    release_docs.complete_the_handoff(root)
+
+    assert "the product's own python: -m workshop_signups" in _started_with_the_system_s_path_only(root)
+    assert not any(completion_verdict.is_blocking(note) for note in release_docs.what_the_start_was_given(root))

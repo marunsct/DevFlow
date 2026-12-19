@@ -58,7 +58,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 06:01 JST: shortlinks-api 8/8, 4/4, delivered (mixed). LF.2310 (a file plan entry's denial is that file's) committed, both suites green, held for the next deploy.
 - 12-20 06:09 JST: notes-api-go 9/9, 8/8, delivered with cuts (mixed). tasks-api started. Six live: bookmarks-py, notes-api java/ruby/js, roombook-api, tasks-api.
 - 12-20 06:59 JST: roombook-api 10/10, 5/5, delivered (mixed; mutation 6 of 12). notes-api-php started; six live. LF.2310 also covers the component list's entries (held for the next deploy).
-- 12-20 07:08 JST: LF.2311 (a revision's tied sections too large for one reply are written in turn; 4 of 4 oversized revisions had failed, spec stages ran over an hour) in the suites; to deploy with LF.2310.
+- 12-20 07:08 JST: LF.2311 (a revision's tied sections too large for one reply are written in turn; 4 of 4 oversized revisions had failed, spec stages ran over an hour) committed (f8207317); deploys with LF.2310 once the runs leave the specification stage.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

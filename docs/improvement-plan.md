@@ -213,6 +213,7 @@ Checked: none of these has a module in src. Each is a candidate only if a measur
 | CM.2 ledger remainder (typed `known_trap`, `requirement`), CM.3-CM.5 | partly built behind DECISION_LEDGER | M | after the PREMIUM_PROJECT_INTELLIGENCE verdict |
 | MT.8 per-tenant secrets seam (OpenBao later); SAP.6 SAP MCP and skills policy; OS.7 object-storage docs, OS.8 off-site mirror and lifecycle | proposed, no code | S-M | multi-tenant launch; an SAP customer; backup policy |
 | Backing services (archive `plans/backing-services-plan.md`): service-pack catalogue in `stacks/services/`, broker, `net-floor` sidecar, per-run uid (A7), image pre-pull, Valkey swap; `files-api` and `jobs-api` as Measure families | products that need a database or queue of their own | L | after the release candidate (owner 11-10); needs section 4 items 3, 4 |
+| A model's kept fitness file can be left unreadable (one older model's file is: `Extra data`); `merge_into_fitness` writes in place and reads an unreadable file as empty, so the next write drops what was measured and the owner's overrides. Write to a temporary file and replace, under a lock; keep the unreadable file aside | diagnosis and the settings page's model values | S | next Fix bundle |
 | Scaffolding SF.2b/2c/3 (harness-run generator, setup budget and rollback, patch on replay) | SF.2b parked on evidence | M | a custom family fails setup again |
 | Part 12 refactor track (V), M-bash | by design last / only for models with no tool calling | L | never before the gate holds |
 

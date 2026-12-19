@@ -46,7 +46,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 - 12-19 23:38-23:49 JST (owner): all six runs paused at stage boundaries, `loop.sh diagnose --again --deep`, all resumed. Tools, edits and reply salvage pass (a structured answer offered 2/3); no guidance lines needed; measured cap 2 requests at once, so each of six runs sends 1 (in force since 21:17 by the run-start probe).
-- 12-19 23:50 to 12-20 03:47: 14 runs scored (`reports/product-reviews/2026-12-19-*.md`, `2026-12-20-*.md`): every hidden and quality test passes, no silent
+- 12-19 23:50 to 12-20 03:47: 13 runs scored (`reports/product-reviews/2026-12-19-*.md`, `2026-12-20-*.md`): every hidden and quality test passes, no silent
   loss; known defects in web-todo-react and notes-api-falcon, cuts in notes-api-rust; most mixed versions. The locked suites are the weak part (several caught
   only 5-7 of 12 deliberate changes, expenses-api 2 of 12).
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field

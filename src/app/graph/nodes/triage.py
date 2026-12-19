@@ -474,6 +474,10 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     from app.acceptance import suite as _the_suite
 
     reported = _one_defect_per_failing_tests(reported, _the_suite.last_result(state["repository"].root_path) or {})
+    # A complaint that the acceptance suite runs on the setup's runner and not the stack's: no fixer can act on it.
+    from app.agents.runner_complaint import without_complaints
+
+    reported = without_complaints(reported, state["repository"].root_path)
     if not reported:
         unreported = _a_suite_failure_the_round_did_not_report(
             state["repository"].root_path, f"test_round_{test_round}",

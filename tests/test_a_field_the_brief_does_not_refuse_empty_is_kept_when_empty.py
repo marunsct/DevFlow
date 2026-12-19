@@ -74,7 +74,9 @@ SERVICE = textwrap.dedent('''
             return body
 
         def _shown(self, note):
-            return {**note, "body": ANSWERS_THE_BODY_AS} if ANSWERS_THE_BODY_AS is not None and not note["body"] else note
+            if ANSWERS_THE_BODY_AS is None or note["body"]:
+                return note
+            return {**note, "body": None if ANSWERS_THE_BODY_AS == "<null>" else ANSWERS_THE_BODY_AS}
 
         def do_GET(self):
             note = NOTES.get(int(self.path.rsplit("/", 1)[-1]))
@@ -167,6 +169,31 @@ def test_an_empty_body_taken_but_answered_back_otherwise_is_a_finding(tmp_path, 
     assert "answered 201 but gave `body` back as something else" in ic.kept_empty_description(found, ["title"])
 
 
+@pytest.mark.parametrize("typed", [
+    "- body: string | null. Absent or empty is stored as null.",
+    "- `body` — string or null, optional, free text.",
+    'Note request: {"title": string, "body": string | null}',
+    "body: str | None",
+])
+def test_an_empty_value_answered_as_null_is_kept_where_the_specification_types_the_field_nullable(
+        tmp_path, monkeypatch, typed):
+    """Measured on one run: the specification typed the optional field `string or null` and stored an empty one as
+    null; the product did so, the harness called that a refused value, and its fix rounds broke 11 passing tests."""
+    _a_notes_product(tmp_path, monkeypatch, keeps_an_empty_body=True, answers_the_body_as="<null>",
+                     specification=f"## Data contracts\n- Note: id: integer; title: string (required, non-empty)\n{typed}\n")
+
+    assert _a_green_round(tmp_path) == []
+
+
+def test_an_empty_value_answered_as_null_is_a_finding_where_the_field_is_not_typed_nullable(tmp_path, monkeypatch):
+    _a_notes_product(tmp_path, monkeypatch, keeps_an_empty_body=True, answers_the_body_as="<null>",
+                     specification=SPECIFICATION + "- tag: string | null\n")
+
+    raised = _a_green_round(tmp_path)
+
+    assert "answered 201 but gave `body` back as something else" in raised[0].description
+
+
 def test_the_finding_is_settled_by_asking_again_and_still_blocks_at_release(tmp_path, monkeypatch):
     run = _a_notes_product(tmp_path, monkeypatch, keeps_an_empty_body=False)
     description = _a_green_round(tmp_path)[0].description
@@ -254,6 +281,7 @@ PLAYWRIGHT_IN_NODE = textwrap.dedent("""
     (False, None, "failed", "Received: 400"),
     (True, "(no body)", "failed", "READ BACK 20"),
     (True, None, "passed", ""),
+    (True, "<null>", "failed", "READ BACK 20"),
 ])
 def test_the_playwright_probe_wants_the_empty_body_taken_and_given_back(tmp_path, keeps, answers_as, outcome, said):
     service: dict = {}
@@ -272,6 +300,25 @@ def test_the_playwright_probe_wants_the_empty_body_taken_and_given_back(tmp_path
     outcomes = json.loads(done.stdout.strip().splitlines()[-1])
     assert [o for _, o, _ in outcomes] == [outcome, outcome]
     assert all(said in message for _, _, message in outcomes)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="no node to run the compiled spec")
+def test_the_playwright_probe_takes_null_for_a_field_typed_nullable(tmp_path):
+    service: dict = {}
+    exec(SERVICE % (True, "<null>"), service)  # noqa: S102 - the test's own service
+    server = ThreadingHTTPServer(("127.0.0.1", 0), service["Handler"])
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    asked, _ = ic.kept_empty_checks(WRITES, [{"title": "Milk", "body": "two"}], [BRIEF], "- body: string | null")
+    spec = ic.playwright_kept_empty_checks(asked).replace("import { test, expect } from '@playwright/test';", "")
+    (tmp_path / "spec.mjs").write_text(PLAYWRIGHT_IN_NODE.replace("// THE SPEC", spec, 1))
+    try:
+        done = subprocess.run(["node", str(tmp_path / "spec.mjs")], capture_output=True, text=True, timeout=60,
+                              env={**os.environ, "BASE": f"http://127.0.0.1:{server.server_address[1]}"})
+    finally:
+        server.shutdown()
+
+    outcomes = json.loads(done.stdout.strip().splitlines()[-1])
+    assert [o for _, o, _ in outcomes] == ["passed", "passed"]
 
 
 @pytest.mark.parametrize("line", [

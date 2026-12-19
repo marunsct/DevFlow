@@ -704,6 +704,9 @@ class Check:
     emptied: str = ""
     #: With `emptied`: the value sent is only spaces, not "" (HR2.PR.8: 12 of 49 products took a title of "   ").
     blank: bool = False
+    #: With `emptied`, for the kept-when-empty probe: the specification types the field as one that may be null, so an
+    #: empty value answered back as null is kept.
+    nullable: bool = False
     #: A library's call line (`kind` "call", `app.acceptance.contract_calls`): the imports written before the call,
     #: the call, the result it gives as written, and the error it raises; neither a result nor an error asks only that
     #: it works.
@@ -1361,6 +1364,18 @@ def limits_only_the_specification_sets(specification_texts: Any, bodies: Any, br
     return found
 
 
+#: A field's name, then a text type that may be null: `author: string | null`, "`author` — string or null",
+#: `"author": string | null`, `author: str | None`, `author: string, nullable`.
+_TYPED_NULLABLE = (r"(?<![A-Za-z0-9_]){name}[\"'`*]*\s*(?::|=|—|–|\s-\s|\()\s*[\"'`*]*(?:an?\s+)?(?:optional\s+)?"
+                   r"(?:string|str|text)[\"'`*]*\s*(?:\?\s*)?(?:(?:\||or)\s*[\"'`*]*(?:null|none|nil)\b|,\s*nullable\b)")
+
+
+def fields_typed_nullable(text: str, names: list[str]) -> list[str]:
+    """The fields of `names` that `text` types as a string that may be null."""
+    return [name for name in names
+            if re.search(_TYPED_NULLABLE.format(name=re.escape(name)), str(text or ""), re.IGNORECASE)]
+
+
 def kept_empty_checks(checks: list[Check], bodies: list[Any], brief_texts: Any,
                       specification_text: str = "") -> tuple[list[Check], list[str]]:
     """(what the kept-when-empty probe asks, why it asks nothing): each create and replace write of the contract, once
@@ -1392,7 +1407,8 @@ def kept_empty_checks(checks: list[Check], bodies: list[Any], brief_texts: Any,
     if not fields:
         return [], ["the example bodies carry no text field the brief leaves free to be empty"]
     writes, _ = bad_body_checks(checks, bodies)
-    asked = [_with(check, emptied=field, bodies=json.dumps(bodies))
+    nullable = set(fields_typed_nullable(specification_text, fields))
+    asked = [_with(check, emptied=field, bodies=json.dumps(bodies), nullable=field in nullable)
              for check in writes if check.method in ("POST", "PUT") for field in fields]
     return asked, ([] if asked else ["the contract has no create or replace write"])
 
@@ -1403,15 +1419,17 @@ _READ_BACK = re.compile(READ_BACK + r" (\d{3})")
 
 
 def _a_kept_empty_test(title: str, check: Check, bodies: list[Any]) -> str:
-    """The test sending `check`'s call the example body with `check.emptied` set to "": it must be taken and answered back as ""."""
+    """The test sending `check`'s call the example body with `check.emptied` set to "": it must be taken and answered
+    back as "" - or as null where the field may be null."""
     field = _js(check.emptied)
+    answered = f"kept[{field}] ?? ''" if check.nullable else f"kept[{field}]"
     return _sent_after_its_example(check, bodies, "").replace(
         "  expect(answer.status(), said).toBeLessThan(500);\n",
         "  expect(answer.status(), said).toBeGreaterThanOrEqual(200);\n"
         "  expect(answer.status(), said).toBeLessThan(300);\n"
         "  const back = await answer.json().catch(() => null);\n"
         "  const kept = back && typeof back.data === 'object' && back.data && !Array.isArray(back.data) ? back.data : back;\n"
-        f"  if (kept && typeof kept === 'object' && {field} in kept) expect(kept[{field}], "
+        f"  if (kept && typeof kept === 'object' && {field} in kept) expect({answered}, "
         f"{_js(READ_BACK + ' ')} + answer.status() + ': ' + JSON.stringify(kept[{field}]).slice(0, 200)).toBe('');\n",
     )
 
@@ -1687,7 +1705,8 @@ def test_contract(case, base_url):
         if isinstance(back, dict) and isinstance(back.get("data"), dict):
             back = back["data"]
         if isinstance(back, dict) and case["field"] in back:
-            assert back[case["field"]] == "", f"READ BACK {status}: " + json.dumps(back[case["field"]])[:200]
+            kept = ("", None) if case.get("nullable") else ("",)
+            assert back[case["field"]] in kept, f"READ BACK {status}: " + json.dumps(back[case["field"]])[:200]
         return
     assert status < 500, f"Received: {status}." + said
     if case["rule"] == "refused":
@@ -1754,7 +1773,7 @@ def pytest_kept_empty_checks(checks: list[Check], bodies: list[Any] | None = Non
         example = next(b for b in given if isinstance(b, dict) and check.emptied in b)
         case = _pytest_case(number, check, f" keeps an empty {check.emptied}", rule="kept",
                             send={**example, check.emptied: ""})
-        cases.append({**case, "example": example, "field": check.emptied})
+        cases.append({**case, "example": example, "field": check.emptied, "nullable": check.nullable})
     return _pytest_module(cases, sign_in_plan(checks, bodies))
 
 

@@ -1,2 +1,2 @@
-{"kind": "http_api", "runner": "pytest", "language": "python", "tests": 9, "held_out_since": "2026-12-17",
+{"kind": "http_api", "runner": "pytest", "language": "python", "tests": 9,
  "first_contact": true}

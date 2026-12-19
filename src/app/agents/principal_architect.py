@@ -614,6 +614,9 @@ Responsibilities:
   comparing leaves the output open, and builders print what they read first.
   Where the brief names the form they are compared in ("in lower case",
   "trimmed"), they are shown in that form unless the brief shows otherwise.
+- Where a request lists things and the brief names no key for the list, the
+  answer is the array of them itself. A wrapper around it is a name the brief
+  never gave, which whoever reads the brief cannot know.
 - {A_GROUP_IN_ITS_NORMAL_FORM}
 - {WHAT_THE_BRIEF_STATES} Where the brief says one output
   replaces another ("instead", "only", "rather than"), that mode prints

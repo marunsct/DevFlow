@@ -697,6 +697,11 @@ _THE_BRIEF_REQUIRES = (
     re.compile(r"\b(?:requires?|must\s+have|needs?)\s+(?:a|an)\s+(?:non-empty\s+)?([A-Za-z_]\w*)", re.I),
     re.compile(r"\b([A-Za-z_]\w*)['\"`]?\s+(?:must\s+not|cannot|can't|may\s+not)\s+be\s+(?:empty|blank)\b", re.I),
     re.compile(r"\brequired\s+([A-Za-z_]\w*)", re.I),
+    # "A title that is missing or empty is refused", "an empty or missing title is rejected".
+    re.compile(r"\b([A-Za-z_]\w*)['\"`]?\s+(?:that|which)\s+is\s+(?:missing|absent|empty|blank)\s+or\s+"
+               r"(?:missing|absent|empty|blank)\b[^.]{0,30}?\b(?:refused|rejected|is\s+an\s+error)\b", re.I),
+    re.compile(r"\b(?:missing|empty|blank)\s+or\s+(?:missing|empty|blank)\s+([A-Za-z_]\w*)['\"`]?\s+(?:is|are)\s+"
+               r"(?:refused|rejected)\b", re.I),
 )
 #: Where a brief lets such a value be emptied: "an empty title is allowed", "the title may be cleared".
 _THE_BRIEF_LETS_IT_EMPTY = re.compile(

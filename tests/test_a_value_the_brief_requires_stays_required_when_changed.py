@@ -20,6 +20,7 @@ from unittest import mock
 import pytest
 
 from app.agents import assumptions
+from app.graph import specification_consistency
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
@@ -95,3 +96,23 @@ def test_the_answer_names_no_banned_word():
     answer = assumptions.REQUIRED_STAYS_REQUIRED.format(field="name", said="An entry cannot be saved without a name")
 
     assert not BANNED.search(answer)
+
+
+@pytest.mark.parametrize("brief", [
+    "- A title that is missing or empty is refused with 400 or 422, and nothing is stored.",
+    "- An empty or missing title is rejected.",
+])
+def test_a_brief_that_refuses_the_value_missing_or_empty_requires_it(brief):
+    """Measured on one run: the brief refused "a title that is missing or empty" and the intake still asked whether
+    the rule applies to a replacement, answering "nothing added"."""
+    question = "Does the missing-or-empty-title rule also apply to PUT /notes/{id}? -> as the brief states it"
+
+    [answered] = assumptions.with_required_values_kept([question], brief)
+
+    assert "it stays required whenever it is changed" in answered and "title" in specification_consistency.values_the_brief_requires(brief)
+
+
+def test_a_value_that_shows_everything_when_left_empty_is_not_required():
+    brief = "- A search term that is missing or empty lists every entry."
+
+    assert specification_consistency.values_the_brief_requires(brief) == {}

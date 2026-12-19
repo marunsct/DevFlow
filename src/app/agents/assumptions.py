@@ -85,7 +85,7 @@ def _leaves_it_empty(question: str, field: str) -> bool:
     named = rf"{re.escape(field)}s?"
     return bool(re.search(
         rf"\b{named}\b[^.?!;,]{{0,40}}?\b(?:empty|emptied|blank|white[- ]?space|only\s+spaces)\b"
-        rf"|\b(?:empty|blank|whitespace[- ]only|no)\s+{named}\b|\bwithout\s+(?:a|an|the|its|any)\s+{named}\b",
+        rf"|\b(?:empty|blank|whitespace[- ]only|no)[\s-]+{named}\b|\bwithout\s+(?:a|an|the|its|any)\s+{named}\b",
         question, re.I))
 
 

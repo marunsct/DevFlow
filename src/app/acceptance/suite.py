@@ -27,7 +27,7 @@ from typing import Any, Callable, Mapping, Sequence
 from app.acceptance import junit
 from app.acceptance.failure_said import what_it_said
 from app.acceptance.criteria import Criterion, from_records
-from app.stacks import contract
+from app.stacks import contract, test_runners
 from app.analysis.walk import files_under
 from app.stacks.languages import NOT_THE_PRODUCT, helper_readings_by_suffix
 from app.switches import BUILT, declare_switch
@@ -1624,6 +1624,12 @@ def _no_report(project_dir: Path, report_path: str, started: float, command: str
     problem = f"the runner wrote no report at `{report_path}`, relative to the project, which is where `report` says it is"
     if written:
         problem += f". This run did write {', '.join(written[:5])}"
+    # Named first and alone: inside the paragraph about every runner, five rounds read past it and the run failed.
+    for file, wrong, right in test_runners.settings_not_read(command.split(), project_dir):
+        problem += (
+            f". `{file}` sets `{wrong}`, which it does not read: it reads `{right}`, so what was set there is ignored. "
+            f"Rename `{wrong}` to `{right}`"
+        )
     if command and _TESTS_COUNTED.search(_AN_ANSI_COLOUR.sub("", output or "")):
         from app.plugins.seed import JUNIT_REPORTS  # noqa: PLC0415 - the runners' own forms are the seed's to know
 

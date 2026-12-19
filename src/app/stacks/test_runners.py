@@ -47,6 +47,10 @@ class TestRunner:
     by_name: str = ""
     #: Whether its tests run in a browser.
     browser: bool = False
+    #: Its configuration file's name without the extension, looked for when the command names no file.
+    config_name: str = ""
+    #: Setting names writers give it that it does not read, each with the one it does: ignored without a word.
+    unread_settings: Mapping[str, str] = field(default_factory=dict)
 
 
 RUNNERS: tuple[TestRunner, ...] = (
@@ -67,6 +71,8 @@ RUNNERS: tuple[TestRunner, ...] = (
         per_test_limit="--timeout={ms}",
         by_name="--grep",
         browser=True,
+        config_name="playwright.config",
+        unread_settings={"reporters": "reporter"},
     ),
 )
 
@@ -184,6 +190,42 @@ def runs_in_a_browser(argv: Sequence[str], project_dir: str | Path) -> bool | No
         return False
     except Exception:  # noqa: BLE001 - unknown
         return None
+
+
+#: A comment of its own lines, block or line: a setting only mentioned there is not set.
+_COMMENT = re.compile(r"/\*.*?\*/|^[ \t]*//[^\n]*", re.S | re.M)
+
+
+def _sets(text: str, name: str) -> bool:
+    return re.search(rf"(?:^|[{{,])\s*['\"]?{re.escape(name)}['\"]?\s*:", text, re.M) is not None
+
+
+def settings_not_read(argv: Sequence[str], project_dir: str | Path) -> list[tuple[str, str, str]]:
+    """(configuration file, the setting it gives, the one the runner reads) for each setting this command's
+    configuration gives only under a name the runner does not read. Never raises."""
+    try:
+        call = read(argv, project_dir)
+        if call is None or not call.runner.unread_settings:
+            return []
+        root, runner = Path(project_dir), call.runner
+        named, words = "", [runner.aliases.get(word, word) for word in call.arguments]
+        for index, word in enumerate(words):
+            if word.startswith("--config="):
+                named = word.partition("=")[2]
+            elif word == "--config" and index + 1 < len(words):
+                named = words[index + 1]
+        files = [root / named] if named else sorted(root.glob(f"{runner.config_name}.*"))
+        found: list[tuple[str, str, str]] = []
+        for file in files:
+            if not file.is_file():
+                continue
+            text = _COMMENT.sub("", file.read_text(encoding="utf-8", errors="replace"))
+            found += [(file.relative_to(root).as_posix(), wrong, right)
+                      for wrong, right in runner.unread_settings.items()
+                      if _sets(text, wrong) and not _sets(text, right)]
+        return found
+    except Exception:  # noqa: BLE001 - the message stands without it
+        return []
 
 
 def selection(call: RunnerCall) -> frozenset[str]:

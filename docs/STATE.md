@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 02:24 JST (written by `loop.sh state`). Harness d4a48a13 committed; d4a48a13 deployed.
-**Live, and stopped in the last day:** run-508ffb68 running at specialist_documentation_2; run-87182eee running at specialist_backend_1; run-c8d2691f running at acceptance_author_0; run-4ec9107f running at acceptance_author_0; run-0711e02f running at acceptance_author_0; run-22523ee7 failed at failed
-**Last scored:** run-0bf9662c tasks-api-change 15/15 (completed, handoff 0.875; scored 12-20 02:24 JST); run-b1cc1686 notes-api-csharp 9/9 (completed, mixed, 140 active min, handoff 1.0; scored 12-20 01:53 JST); run-89b3217c notes-api-rust 9/9 (completed, mixed, 120 active min, handoff 1.0; scored 12-20 01:52 JST).
+**As of:** 12-20 02:25 JST (written by `loop.sh state`). Harness bef15fa4 committed; d4a48a13 deployed (not the same).
+**Live, and stopped in the last day:** run-666dec64 running at stack_selector; run-87182eee running at specialist_backend_1; run-508ffb68 running at defect_remediation; run-c8d2691f running at acceptance_author_0; run-4ec9107f running at acceptance_author_0; run-0711e02f running at acceptance_author_0
+**Last scored:** run-0bf9662c tasks-api-change 15/15 (completed, mixed, 88 active min, handoff 0.875; scored 12-20 02:24 JST); run-b1cc1686 notes-api-csharp 9/9 (completed, mixed, 140 active min, handoff 1.0; scored 12-20 01:53 JST); run-89b3217c notes-api-rust 9/9 (completed, mixed, 120 active min, handoff 1.0; scored 12-20 01:52 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | d4a48a13 committed; d4a48a13 deployed; the fix log's latest row LF.2306. |
-| Runs | 6 live: run-508ffb68 running at specialist_documentation_2; run-87182eee running at specialist_backend_1; run-c8d2691f running at acceptance_author_0; run-4ec9107f running at acceptance_author_0; run-0711e02f running at acceptance_author_0; run-22523ee7 failed at failed. |
+| Harness | bef15fa4 committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
+| Runs | 6 live: run-666dec64 running at stack_selector; run-87182eee running at specialist_backend_1; run-508ffb68 running at defect_remediation; run-c8d2691f running at acceptance_author_0; run-4ec9107f running at acceptance_author_0; run-0711e02f running at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 90664dfa (dirty tree, 2026-12-20 02:11 JST); `suite-production` green on 90664dfa (dirty tree, 2026-12-20 02:14 JST). |
@@ -55,6 +55,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 01:44 JST: notes-api 9/9, 8/8, delivered; notes-api-falcon 9/9, 8/8, delivered with known defects (both mixed; `reports/product-reviews/2026-12-20-notes-api.md`, `-notes-api-falcon.md`). Slots refilled with polls-api (run-4ec9107f) and hours-cli (run-508ffb68).
 - 12-20 01:57 JST: notes-api-rust 9/9, 8/8, delivered with cuts; notes-api-csharp 9/9, 8/8, delivered (both mixed; reviews `2026-12-20-notes-api-rust.md`, `-csharp.md`). Slots refilled with notes-api-hono and fullstack-bookmarks.
 - 12-20 02:23 JST: LF.2306 deployed: a command line naming the product's own `package.json` command is now run at release (89 had been left unchecked); watch for false broken-contract reports.
+- 12-20 02:26 JST: tasks-api-change (mixed, brownfield) 15/15, 7/7, delivered (`reports/product-reviews/2026-12-20-tasks-api-change.md`). Slot refilled with textkit-lib (run-666dec64).
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

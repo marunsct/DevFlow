@@ -211,6 +211,7 @@ Checked: none of these has a module in src. Each is a candidate only if a measur
 | A model's kept fitness file can be left unreadable (one older model's file is: `Extra data`); `merge_into_fitness` writes in place and reads an unreadable file as empty, so the next write drops what was measured and the owner's overrides. Write to a temporary file and replace, under a lock; keep the unreadable file aside | diagnosis and the settings page's model values | S | next Fix bundle |
 | A README that starts the product and never says how to test it is shipped as written (1 of 124 runs): add the "Testing it" section from the pack's test commands | handoff | S | next Fix bundle |
 | A contract command line that installs or builds expects the tool's exact output (versions, paths), which no release can keep; hold an installer's line to its exit status (commands named in the packs) | false "does not keep its contract" gaps (2 of 252 runs) | S | next Fix bundle |
+| A change to a seeded product ships no CI file when the seed had none (0 of 4 scored brownfield runs): write one at release from the pack's install and test commands | handoff | S | next Fix bundle |
 | Scaffolding SF.2b/2c/3 (harness-run generator, setup budget and rollback, patch on replay) | SF.2b parked on evidence | M | a custom family fails setup again |
 | Part 12 refactor track (V), M-bash | by design last / only for models with no tool calling | L | never before the gate holds |
 

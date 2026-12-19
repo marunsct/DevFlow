@@ -65,6 +65,8 @@ def _only_warns(text: str, at: int) -> bool:
 THE_LAST_FAILING_COMMAND = "The last failing command printed:"
 #: How a defect raised from the unit tests' own failure begins (`workflow.UNIT_TESTS_FAIL`).
 _THE_UNIT_TESTS_FAIL = "The unit tests fail."
+#: A criterion of the locked suite merged into another defect: the line `workflow._one_defect_per_cause` writes.
+_WITH_A_FAILING_CRITERION = re.compile(r"^- \[acceptance suite\] \[(?:AC|CR)-", re.MULTILINE)
 
 
 def what_failed(defect: Any, repo_root: str | Path, last_failure: Any = None) -> str:
@@ -155,13 +157,21 @@ def files_to_fix(
     # A test is rewritten from failure text only for a defect the unit tests
     # themselves raised, whose test may be the thing that is wrong; any defect
     # still rewrites a test it names as its own.
-    tests_from_the_text = str(getattr(defect, "description", "") or "").startswith(_THE_UNIT_TESTS_FAIL)
+    # Nor where the locked suite fails a criterion too: then the product is wrong, and a test rewritten until it
+    # passes hides it. Measured on one run: a work order made a service save before it stored the new record, its
+    # unit test and two criteria failed as one defect led by the unit tests, and every rewrite was of test files.
+    from app.graph.engineering import SAME_PROBLEM_ELSEWHERE
+
+    said = str(getattr(defect, "description", "") or "")
+    the_unit_tests = said.startswith(_THE_UNIT_TESTS_FAIL)
+    with_a_criterion = the_unit_tests and bool(_WITH_A_FAILING_CRITERION.search(said.partition(SAME_PROBLEM_ELSEWHERE)[2]))
+    tests_from_the_text = the_unit_tests and not with_a_criterion
     # Not a failing unit run, whatever ids its tests' names carry: measured on two runs, unit tests named
     # "AC-1 CreateNoteTest" made it read as the suite's, every test file was left out, and both fixes rewrote the
     # product, broke other unit tests and were reverted.
-    judged_by_the_suite = not tests_from_the_text and any(
-        t.startswith(("AC-", "CR-")) for t in tags_in(str(getattr(defect, "description", "") or ""))
-    )
+    judged_by_the_suite = with_a_criterion or (not the_unit_tests and any(
+        t.startswith(("AC-", "CR-")) for t in tags_in(said)
+    ))
     named = [str(f).strip().lstrip("./") for f in getattr(defect, "affected_files", None) or [] if str(f).strip()]
     # A trace that prints absolute paths - most runtimes but Python's - names
     # the workspace's files under its root, or under the sandbox's mount.
@@ -194,10 +204,13 @@ def files_to_fix(
     # The defect's own words name files too, the words other checks merged into it not. Measured on one run: a failing
     # unit run named its test file only in the description, a cross-file finding merged into the defect brought the
     # manifest as its one affected file, and six fixes in a row rewrote the manifest and nothing else.
-    from app.graph.engineering import SAME_PROBLEM_ELSEWHERE
-
-    described = str(getattr(defect, "description", "") or "").partition(SAME_PROBLEM_ELSEWHERE)[0]
+    described = said.partition(SAME_PROBLEM_ELSEWHERE)[0]
     own_words = mentioned_in(_relative_to_the_workspace(described, root))
+    # The product's files a failing criterion leaves unnamed: those changed since it last passed the most tests.
+    if with_a_criterion:
+        from app.graph import best_attempt
+
+        aimed = [*aimed, *best_attempt.product_files_changed_since_the_best(root)]
     found = files(own_words + mentioned_in(own) + aimed)
     # Where nothing named or mentioned is the product's code, the code graph says where the failure is handled
     # (LF.1528): the handler of the route a failing test requests, the files its trace names, a page's renderer.

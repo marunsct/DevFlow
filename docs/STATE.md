@@ -57,6 +57,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 07:55 JST: LF.2310-2312 live (built f86c07f); all six runs paused and resumed (tasks-api was on its last specification attempt with another oversized revision).
 - 12-20 08:08 JST: LF.2311 works on tasks-api: its revision was written in turn, every reply under the cap (largest 16,838 tokens). No suite fell without a code change. Six live, none finished.
 - 12-20 08:24 JST: numerals-lib 8/8, 6/6, delivered with known defects (mixed; mutation 9 of 9). fullstack-reading-list started. Six live: notes-api js/php/ruby, tasks-api, recipescale-cli, fullstack-reading-list.
+- 12-20 08:41 JST: LF.2313 (a unit defect a failing criterion shares rewrites the product, not tests), from notes-api-js: its test-only rewrites could not fix it; the best attempt was put back (13/13). Not yet deployed; goes at the next gap.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

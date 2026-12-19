@@ -99,6 +99,30 @@ def _best(root: Path) -> dict[str, Any]:
     return best
 
 
+def product_files_changed_since_the_best(root: str | Path) -> list[str]:
+    """The files that differ from the best attempt, the most changed first; [] with no record. Never raises.
+
+    What a fixer is given when a test the best product passed now fails and no file of the product is named.
+    """
+    try:
+        from app import ci
+
+        root = Path(root)
+        commit = str(_best(root).get("commit") or "")
+        if not commit:
+            return []
+        shown = ci._git(root, "diff", "--numstat", "--relative", commit, "--", ".")
+        if shown is None or shown.returncode != 0:
+            return []
+        rows = [line.split("\t", 2) for line in str(shown.stdout or "").splitlines()]
+        sized = [(int(added) + int(removed), path) for added, removed, path in (r for r in rows if len(r) == 3)
+                 if added.isdigit() and removed.isdigit() and not path.startswith(".harness/")]
+        return [path for _, path in sorted(sized, key=lambda item: (-item[0], item[1]))]
+    except Exception as error:  # noqa: BLE001 - the files the failure itself names are used instead
+        degraded("best_attempt.read", error)
+        return []
+
+
 def better_than_now(root: str | Path) -> dict[str, Any]:
     """The record of the best product when it passed more acceptance tests than the product does now; {} otherwise.
 

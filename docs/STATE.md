@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 00:42 JST (written by `loop.sh state`). Harness 83ec40ea committed; cb482521 deployed (not the same).
-**Live, and stopped in the last day:** run-5098b340 running at ci_gate; run-b1cc1686 running at technical_lead; run-0bf9662c running at principal_architect; run-f925e929 running at acceptance_review_1; run-8d22c381 running at defect_remediation; run-89b3217c running at defect_remediation
-**Last scored:** run-ea73a897 web-todo-react 10/10 (completed, mixed, 128 active min, handoff 1.0; scored 12-20 00:37 JST); run-2a65a6a0 tipsplit-page 9/9 (completed, 68 active min, handoff 1.0; scored 12-20 00:06 JST); run-95465327 expenses-api 10/10 (completed, mixed, 136 active min, handoff 0.875; scored 12-19 23:52 JST).
+**As of:** 12-20 01:20 JST (written by `loop.sh state`). Harness 506aefea committed; 506aefea deployed.
+**Live, and stopped in the last day:** run-89b3217c running at defect_fix_2_4; run-5098b340 running at defect_fix_1_0; run-0bf9662c running at acceptance_author_1; run-8d22c381 running at milestone_review; run-b1cc1686 running at defect_fix_1_0; run-22523ee7 failed at failed
+**Last scored:** run-f925e929 wordstats-cli 8/8 (completed, handoff 1.0; scored 12-20 01:20 JST); run-ea73a897 web-todo-react 10/10 (completed, mixed, 128 active min, handoff 1.0; scored 12-20 00:37 JST); run-2a65a6a0 tipsplit-page 9/9 (completed, 68 active min, handoff 1.0; scored 12-20 00:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 83ec40ea committed; cb482521 deployed (not the same); the fix log's latest row LF.2304. |
-| Runs | 6 live: run-5098b340 running at ci_gate; run-b1cc1686 running at technical_lead; run-0bf9662c running at principal_architect; run-f925e929 running at acceptance_review_1; run-8d22c381 running at defect_remediation; run-89b3217c running at defect_remediation. |
+| Harness | 506aefea committed; 506aefea deployed; the fix log's latest row LF.2305. |
+| Runs | 6 live: run-89b3217c running at defect_fix_2_4; run-5098b340 running at defect_fix_1_0; run-0bf9662c running at acceptance_author_1; run-8d22c381 running at milestone_review; run-b1cc1686 running at defect_fix_1_0; run-22523ee7 failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 5be3dfef (dirty tree, 2026-12-20 00:11 JST); `suite-production` green on 5be3dfef (dirty tree, 2026-12-20 00:14 JST). |
+| Suites | `suite` green on 00b438cb (dirty tree, 2026-12-20 01:11 JST); `suite-production` green on 00b438cb (dirty tree, 2026-12-20 01:14 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -42,7 +42,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 22:50 JST: guestbook-app (mixed) 9/9, 4/4, delivered (`reports/product-reviews/2026-12-19-guestbook-app.md`). Slot refilled with tipsplit-page (run-2a65a6a0).
 - 12-19 23:08 JST: splitbill-cli (mixed) 10/10, 4/4, delivered (`reports/product-reviews/2026-12-19-splitbill-cli.md`). Slot refilled with notes-api (run-5098b340).
 - 12-19 23:29 JST: accesslog-cli 9/9, 4/4 and league-api 9/9, 6/6, both mixed and delivered (`reports/product-reviews/2026-12-19-accesslog-cli.md`, `-league-api.md`). Slots refilled with notes-api-rust (run-89b3217c) and notes-api-csharp (run-b1cc1686).
-- Deploys 12-19/20: LF.2290-2304; the latest is cb482521 (12-20 00:21 JST, all six runs resumed).
+- Deploys 12-19/20: LF.2290-2305; the latest is 506aefea (12-20 about 01:20 JST, live runs resumed).
 - Recurring: suites locked with review holes still open.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model served at :2001 (engine 'citron', 8 slots, 2 replicas; a stable cache key or none hits, a fresh key per request does not); the testing runs on it.
@@ -55,6 +55,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 23:55 JST: expenses-api (mixed) 10/10, 6/6, delivered; suite caught 2 of 12 changes (`reports/product-reviews/2026-12-19-expenses-api.md`).
 - 12-20 00:10 JST: tipsplit-page 9/9, 5/5, delivered (`reports/product-reviews/2026-12-19-tipsplit-page.md`); slot refilled with wordstats-cli (run-f925e929). LF.2304 (a page-check finding was closed on a criterion's passing tests) deployed.
 - 12-20 00:42 JST: web-todo-react (mixed) 10/10, 6/6, delivered with known defects: the list's name "Tasks" is still on its section (`reports/product-reviews/2026-12-20-web-todo-react.md`). Slot refilled with tasks-api-change (run-0bf9662c).
+- 12-20 01:20 JST: LF.2305 deployed: specifications told that a list or object in a text field is refused (14 of 18 had said accepted, and the edge check's fix then broke locked tests); measure on new runs.
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

@@ -454,7 +454,9 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
 
     from app.acceptance import suite as acceptance_suite
     from app.acceptance.requests import shares_one_service
-    from app.agents.suite_dispute import build_dispute_request, tests_it_names, the_failures_to_show
+    from app.agents.suite_dispute import (
+        build_dispute_request, noted_at_the_lock, tests_it_names, the_failures_to_show,
+    )
     from app.graph.acceptance_nodes import SPRINT_REPLAN, reopen_the_suite_for
 
     # Held mid-attempt, it goes back to the attempt: a repaired suite to the
@@ -505,7 +507,9 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                                   shared_service=shares_one_service(root),
                                   found_in_the_code=list(dict.fromkeys(finding for _, finding in shown_by_the_code)),
                                   suggested_by_the_code=list(dict.fromkeys(item for _, item in suggested_by_the_code)),
-                                  named_by_the_harness=named_by_the_harness),
+                                  named_by_the_harness=named_by_the_harness,
+                                  noted=noted_at_the_lock(failing, acceptance_suite.open_problems_still_true(
+                                      root, state.get("acceptance_open_problems") or []))),
             str(state.get("dispute_reason") or ""),
         ), state), state["repository"].root_path),
         output_key="__suite_dispute__",

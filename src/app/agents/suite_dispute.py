@@ -274,9 +274,27 @@ ONE_SHARED_SERVICE = (
 )
 
 
+#: The lock's open remarks shown to the judge at most, and each to this length.
+MOST_NOTED_AT_THE_LOCK = 8
+NOTED_CHARS = 1_200
+
+
+def noted_at_the_lock(failing: Sequence[tuple[str, str, str]], open_problems: Sequence[str]) -> list[str]:
+    """The remarks the suite was locked with still open that name a failing test's criterion.
+
+    Measured on one run: the review named a test's stale count at its line, the suite was locked with it open, and the
+    judge, never shown it, ruled the test sound.
+    """
+    from app.acceptance.junit import tags_in
+
+    failed = {tag for name, _, _ in failing for tag in tags_in(name)}
+    return [str(problem)[:NOTED_CHARS] for problem in open_problems
+            if failed & set(tags_in(str(problem)))][:MOST_NOTED_AT_THE_LOCK]
+
+
 def build_dispute_request(
     failing: Sequence[tuple[str, str, str]], test_code: str, brief: str, measured: Sequence[str] = (),
-    *, shared_service: bool = False, found_in_the_code: Sequence[str] = (), suggested_by_the_code: Sequence[str] = (),
+    *, noted: Sequence[str] = (), shared_service: bool = False, found_in_the_code: Sequence[str] = (), suggested_by_the_code: Sequence[str] = (),
     named_by_the_harness: Sequence[str] = (),
 ) -> dict[str, list[dict[str, str]]]:
     """The QA lead's input: (test name, criterion, failure) for each, the suite's code, the brief, and what was measured.
@@ -322,6 +340,13 @@ def build_dispute_request(
             + "\n".join(suggested_by_the_code) + "\n"
             "Each is evidence, not proof: weigh it with how the test failed and with what its criterion asks.\n\n"
             if suggested_by_the_code else ""
+        )
+        + (
+            "--- What the suite's review left open about these criteria when it locked the suite ---\n"
+            + "\n".join(f"- {remark}" for remark in noted) + "\n"
+            "The suite's writers did not repair these. Check each against the test's code: where it shows why no right "
+            "product can pass a test above, name that test.\n\n"
+            if noted else ""
         )
         + (ONE_SHARED_SERVICE if shared_service else "")
         + f"--- The suite's code ---\n{test_code}\n\n"

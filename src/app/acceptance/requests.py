@@ -64,7 +64,8 @@ TESTS_ASSUME_ONLY_WHAT_THEY_MADE = (
     # a right product once other tests had saved theirs, and sprints were planned again over them.
     "A number the product gives for all records together - how many there are, how many are in one state, a total - "
     "counts other tests' records too: a test reads it before its own change and expects it to move by exactly what "
-    "the test did, and shows a refused write stored nothing by the length of the list before and after it. "
+    "the test did, and shows a refused write stored nothing by the length of the list before and after it, the first "
+    "read just before that write. "
     # LF.2068: measured on one service run, tests held a total per category to exactly their own sums - on categories
     # other tests also wrote, or as the whole object ("no other categories") - and no product could pass them.
     "A summary by a value records carry - a total per category, a count per state - is checked only at the entries "

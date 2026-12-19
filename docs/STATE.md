@@ -49,16 +49,10 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 23:50 to 12-20 03:47: 13 runs scored (`reports/product-reviews/2026-12-19-*.md`, `2026-12-20-*.md`): every hidden and quality test passes, no silent
   loss; known defects in web-todo-react and notes-api-falcon, cuts in notes-api-rust; most mixed versions. The locked suites are the weak part (several caught
   only 5-7 of 12 deliberate changes, expenses-api 2 of 12).
-- 12-20 03:54 JST: hours-cli 9/9, 6/6 and notes-api-stale-knowledge 9/9, 9/9, both delivered with cuts (mixed). Six runs live: csvsum-cli, shortlinks-api, web-todo, roombook-api, isbn-lib, fullstack-bookmarks-py.
-- 12-20 04:53 JST: web-todo failed before development (its runner configuration set `reporters`, not `reporter`; LF.2307 names it, both suites green). notes-api-go started in its slot.
-- 12-20 05:08 JST: LF.2307 deployed (72d084db) into the live runs. isbn-lib 9/9, 6/6, delivered (mixed). notes-api-ruby started. csvsum-cli escalated on unit tests alone (its spec example contradicts itself). Six live.
-- 12-20 05:24 JST: csvsum-cli 9/9, 6/6, delivered with cuts (mixed). notes-api-java started; six live. LF.2308 (a read that names its file `path` is read) committed, both suites green, held for the next deploy.
-- 12-20 05:37 JST: LF.2309 (a failed start's excerpt keeps the line naming the exception; `RuntimeError:` and the like were dropped, seen on roombook-api) in the suites; deploys with LF.2308.
-- 12-20 05:57 JST: LF.2308 and LF.2309 deployed (4bd3b538). shortlinks-api completed (scoring); notes-api-js started. Six live: bookmarks-py, notes-api go/java/ruby/js, roombook-api.
-- 12-20 06:01 JST: shortlinks-api 8/8, 4/4, delivered (mixed). LF.2310 (a file plan entry's denial is that file's) committed, both suites green, held for the next deploy.
-- 12-20 06:09 JST: notes-api-go 9/9, 8/8, delivered with cuts (mixed). tasks-api started. Six live: bookmarks-py, notes-api java/ruby/js, roombook-api, tasks-api.
-- 12-20 06:59 JST: roombook-api 10/10, 5/5, delivered (mixed; mutation 6 of 12). notes-api-php started; six live. LF.2310 also covers the component list's entries (held for the next deploy).
-- 12-20 07:08 JST: LF.2311 (a revision's tied sections too large for one reply are written in turn; 4 of 4 oversized revisions had failed, spec stages ran over an hour) committed (f8207317); deploys with LF.2310 once the runs leave the specification stage.
+- 12-20 04:00-07:08 JST, all delivered and passing every hidden and quality test: hours-cli, notes-api-stale-knowledge, isbn-lib 9/9, csvsum-cli 9/9,
+  shortlinks-api 8/8, notes-api-go 9/9, roombook-api 10/10 (mixed versions). web-todo failed (LF.2307). LF.2307-2309 deployed (4bd3b538).
+- 12-20 07:23 JST: bookmarks-py failed at 14 of 16, both failing tests faulty (LF.2312). Committed, not yet deployed: LF.2310, LF.2311 (oversized design
+  revisions failed and spec stages ran over an hour). Deploy once runs leave the specification stage. Six live: notes-api java/js/php/ruby, tasks-api, numerals-lib.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

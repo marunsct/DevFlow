@@ -65,6 +65,53 @@ LITERAL = "As the brief states it; nothing added."
 AT_RELEASE = "Assumed at intake where the brief does not say:"
 
 
+#: The answer to an open question about leaving a value the brief requires empty (LF.2296). Measured on one run: the
+#: question whether an edit may leave the required title empty was answered "as the brief states it, nothing added", the
+#: architect read that as "the brief's rule is for adding only", and the product stored an empty title. The harness's
+#: rule on required values answers it; it is no addition to the brief.
+REQUIRED_STAYS_REQUIRED = (
+    "The {field} is a value the brief requires (\"{said}\"), and it stays required whenever it is changed: a change "
+    "that leaves the {field} empty or only whitespace is refused exactly as a missing {field} is, with the same status "
+    "and message, and nothing is stored or changed. This is the harness's rule on required values, not an addition to "
+    "the brief."
+)
+#: A question about a change to, or the acceptance of, a value - not about how it is shown or what follows it.
+_A_CHANGE = re.compile(r"\b(?:edit\w*|chang\w*|updat\w*|sav\w*|renam\w*|modif\w*|replac\w*|allow\w*|accept\w*|"
+                       r"stor\w*|permit\w*|apply|applies)\b", re.I)
+
+
+def _leaves_it_empty(question: str, field: str) -> bool:
+    """Whether `question` asks about `field` left empty or only whitespace."""
+    named = rf"{re.escape(field)}s?"
+    return bool(re.search(
+        rf"\b{named}\b[^.?!;,]{{0,40}}?\b(?:empty|emptied|blank|white[- ]?space|only\s+spaces)\b"
+        rf"|\b(?:empty|blank|whitespace[- ]only|no)\s+{named}\b|\bwithout\s+(?:a|an|the|its|any)\s+{named}\b",
+        question, re.I))
+
+
+def with_required_values_kept(questions: list[str] | None, brief: str) -> list[str]:
+    """`questions` with each one that asks whether a change may leave a value the brief requires empty answered by the
+    harness's rule (`REQUIRED_STAYS_REQUIRED`), whatever answer it carried; the others as they were. Nothing changes
+    where the brief lets that value be empty (`values_the_brief_requires`, LF.2295). Pure (LF.2296)."""
+    from app.graph.specification_consistency import values_the_brief_requires
+
+    questions = list(questions or [])
+    required = values_the_brief_requires(brief) if questions else {}
+    if not required:
+        return questions
+    kept = []
+    for raw in questions:
+        question = _ASSUMED.split(" ".join(str(raw).split()), maxsplit=1)[0].strip(" -")
+        field = next((name for name in required if _A_CHANGE.search(question) and _leaves_it_empty(question, name)),
+                     "")
+        if not field:
+            kept.append(raw)
+            continue
+        answer = REQUIRED_STAYS_REQUIRED.format(field=field, said=required[field].replace('"', "'"))
+        kept.append(f"{question} -> assumed: {answer}")
+    return kept
+
+
 def enabled() -> bool:
     return is_on("ASSUMPTIONS_GATE", ON_BY_DEFAULT)
 
@@ -130,7 +177,9 @@ def record(state: Any, update: dict[str, Any]) -> None:
         record_decision(
             state, update, point="product_intake", question=question, decision=answer,
             options=[answer, "the owner answers otherwise"],
-            rationale=f"{MARK}: the brief does not say, and the specification needs an answer to build to.",
+            rationale=(f"{MARK}: the brief requires the value, and the harness's rule on required values answers the "
+                       "rest." if answer.endswith(REQUIRED_STAYS_REQUIRED[-60:]) else
+                       f"{MARK}: the brief does not say, and the specification needs an answer to build to."),
         )
 
 
@@ -177,9 +226,9 @@ def at_release(state: Any) -> list[str]:
         return []
 
 
-__all__ = ["ASKING_RULE", "AT_RELEASE", "LITERAL", "MARK", "MOST_ASKED", "ON_BY_DEFAULT", "RULE", "SIMPLEST",
-           "a_person_answers", "active", "asking", "assumed", "at_release", "block", "enabled", "record",
-           "waits_for_answers", "with_the_rule"]
+__all__ = ["ASKING_RULE", "AT_RELEASE", "LITERAL", "MARK", "MOST_ASKED", "ON_BY_DEFAULT", "REQUIRED_STAYS_REQUIRED",
+           "RULE", "SIMPLEST", "a_person_answers", "active", "asking", "assumed", "at_release", "block", "enabled",
+           "record", "waits_for_answers", "with_required_values_kept", "with_the_rule"]
 
 
 class _IntakeAsksFirst:

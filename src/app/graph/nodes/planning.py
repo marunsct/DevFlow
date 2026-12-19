@@ -103,6 +103,12 @@ def _product_manager(state: WorkflowGraphState, config: RunnableConfig, ctx: Gra
     update["product_intake"] = with_what_the_brief_requires_marked_in_deferred_scope(
         update["product_intake"], getattr(state.get("document"), "text", "") or ""
     )
+    # An open question whether a change may leave a value the brief requires empty is answered by the harness's rule,
+    # never "nothing added": the architect built that answer into a product storing an empty required value (LF.2296).
+    questions = getattr(update["product_intake"], "open_questions", None) or []
+    kept = assumptions.with_required_values_kept(questions, getattr(state.get("document"), "text", "") or "")
+    if kept != list(questions):
+        update["product_intake"] = update["product_intake"].model_copy(update={"open_questions": kept})
 
     _record_document(
         state,

@@ -680,6 +680,54 @@ def optional_fields(lines: Any) -> frozenset[str]:
     return frozenset(name for name in found if name)
 
 
+# --- a value the brief requires stays required when it is changed (LF.2296) -----------------------------------------
+#
+# Measured on one run: the brief said a record "cannot be added without a title" and that its title can be edited. The
+# intake asked whether an edit may leave the title empty and answered "as the brief states it, nothing added"; the
+# architect built to that recorded answer - "Save stores the value exactly as typed, including an empty value, because
+# the brief states the rule for adding only" - every later stage cited it, and the product stored an empty title. The
+# brief names the value as required; the harness's rule says such a value is refused when empty, whatever changes it.
+
+#: Where a brief says a value is required: "cannot be added without a title", "a title is required", "each entry
+#: requires a name", "the name must not be empty", "a required title".
+_THE_BRIEF_REQUIRES = (
+    re.compile(r"\b(?:cannot|can't|can\s+not|must\s+not|may\s+not|is\s+not|are\s+not|never)\s+(?:be\s+)?[A-Za-z]+\s+"
+               r"without\s+(?:a|an|the|its|their|any)\s+(?:non-empty\s+)?([A-Za-z_]\w*)", re.I),
+    re.compile(r"\b([A-Za-z_]\w*)['\"`]?\s+(?:is|are)\s+(?:always\s+)?(?:required|mandatory)\b", re.I),
+    re.compile(r"\b(?:requires?|must\s+have|needs?)\s+(?:a|an)\s+(?:non-empty\s+)?([A-Za-z_]\w*)", re.I),
+    re.compile(r"\b([A-Za-z_]\w*)['\"`]?\s+(?:must\s+not|cannot|can't|may\s+not)\s+be\s+(?:empty|blank)\b", re.I),
+    re.compile(r"\brequired\s+([A-Za-z_]\w*)", re.I),
+)
+#: Where a brief lets such a value be emptied: "an empty title is allowed", "the title may be cleared".
+_THE_BRIEF_LETS_IT_EMPTY = re.compile(
+    r"\b(?:empty|blank)\s+([A-Za-z_]\w*)['\"`]?\s+(?:is|are)\s+(?:allowed|accepted|permitted|valid|fine)\b"
+    r"|\b([A-Za-z_]\w*)['\"`]?\s+(?:may|can)\s+be\s+(?:cleared|emptied|removed|left\s+out)\b", re.I)
+_A_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")
+
+
+def values_the_brief_requires(brief: str) -> dict[str, str]:
+    """{field: the brief's sentence saying it is required} for each value `brief` itself requires, unless the brief
+    also lets that value be empty (marks it optional, says an empty one is allowed, or gives a result for a blank input:
+    `blank_results_the_brief_gives`, LF.2295). Such a value is refused when empty or only whitespace whatever changes
+    it, as the harness's rule says (LF.2296). Pure."""
+    text = str(brief or "")
+    if not text.strip() or blank_results_the_brief_gives(text):
+        return {}
+    sentences = [" ".join(part.split()) for part in _A_SENTENCE_END.split(text) if part.strip()]
+    let_empty = set(optional_fields(sentences))
+    for sentence in sentences:
+        for match in _THE_BRIEF_LETS_IT_EMPTY.finditer(sentence):
+            let_empty.add(_a_field(next(group for group in match.groups() if group)))
+    found: dict[str, str] = {}
+    for sentence in sentences:
+        for pattern in _THE_BRIEF_REQUIRES:
+            for match in pattern.finditer(sentence):
+                name = _a_field(match.group(1))
+                if name and name not in let_empty:
+                    found.setdefault(name, sentence.strip(" -*#")[:200])
+    return found
+
+
 def accepts_a_blank_required_value(
     line: str, optional: frozenset[str] = frozenset(), refused: frozenset[str] = frozenset(),
 ) -> str:
@@ -1276,4 +1324,5 @@ def _with_the_line_rewritten(value: Any, old: str, new: str) -> tuple[Any, int]:
 __all__ = ["HARNESS_RULE", "HELD_TO_THE_RULE", "Disagreement", "SAID", "accepts_a_blank_required_value",
            "asks_to_accept_a_blank_value", "blank_results_the_brief_gives", "disagreements",
            "harness_rule_disagreements", "optional_fields", "the_brief",
-           "refuses_a_blank_value", "review_held_to_the_harness_rule", "rule_stated_for", "settle_request", "settled"]
+           "refuses_a_blank_value", "review_held_to_the_harness_rule", "rule_stated_for", "settle_request", "settled",
+           "values_the_brief_requires"]

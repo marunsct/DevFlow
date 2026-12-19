@@ -826,7 +826,7 @@ _NOT_A_FRAMEWORK = re.compile(
     r"html5?|css3?|python3?|cpython|go|golang|java|jdk|jvm|kotlin|c#|csharp|\.net|dotnet|rust|"
     r"ruby|php|v?\d+(?:\.\d+)*(?:\+|\.x)?|lts|latest|"
     r"none|n/a|na|no|vanilla|plain|native|pure|standard|library|stdlib|std|built-in|builtin|core|"
-    r"runtime|only|framework|frameworks|with|and|on|the|its|own|of|for|a|an|"
+    r"runtime|only|framework|frameworks|with|and|on|the|its|own|of|for|a|an|third-party|external|dependency|dependencies|"
     r"http|https|net|net/http|server|web|api|rest|module|modules|package|packages|"
     r"[-+/.#]+)"
 )

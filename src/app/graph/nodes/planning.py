@@ -310,6 +310,13 @@ def stack_selector_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
     # the stage just gave.
     chosen = update.get("stack_selection")
     stack = getattr(chosen, "technology_stack", None)
+    # The stage before decided what kind of product this is. A selection that names none keeps that answer: left
+    # empty, the kind is guessed from the brief's words, and a library a website will use was set up as a browser app.
+    decided = getattr(getattr(state.get("tools_models"), "technology_stack", None), "product_kind", "")
+    if stack is not None and decided and not stack.product_kind:
+        stack = stack.model_copy(update={"product_kind": decided})
+        chosen = chosen.model_copy(update={"technology_stack": stack})
+        update["stack_selection"] = chosen
     corrected = the_browser_runner_this_stack_forgot(stack)
     if corrected is not None:
         logger.warning(

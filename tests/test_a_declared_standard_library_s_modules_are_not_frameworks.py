@@ -30,6 +30,10 @@ def _stack(language, framework, kind):
     ("Python", "none - stdlib only: argparse and pathlib", "library"),
     ("Go", "None (standard library: net/http, encoding/json)", "http_api"),
     ("JavaScript", "None; built-in modules: node:http, node:fs", "http_api"),
+    # Measured on one library run: "third-party dependency" was read as a framework's name.
+    ("Python", "None - Python standard library only (datetime, re, dataclasses, enum); no runtime framework and no "
+               "third-party dependency", "library"),
+    ("Python", "Standard library only, no external dependencies", "library"),
 ])
 def test_a_listed_standard_library_gets_the_same_pack_as_none(language, framework, kind):
     plain = choose_pack(_stack(language, "None", kind), "")

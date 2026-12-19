@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 03:52 JST (written by `loop.sh state`). Harness f94f1232 committed; d4a48a13 deployed (not the same).
-**Live, and stopped in the last day:** run-fd0543f9 running at principal_architect; run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect
-**Last scored:** run-87182eee notes-api-stale-knowledge 9/9 (completed, mixed, 133 active min, handoff 1.0; scored 12-20 03:47 JST); run-508ffb68 hours-cli 9/9 (completed, mixed, 115 active min, handoff 1.0; scored 12-20 03:46 JST); run-c8d2691f fullstack-bookmarks 8/8 (completed, mixed, 93 active min, handoff 1.0; scored 12-20 03:41 JST).
+**As of:** 12-20 05:07 JST (written by `loop.sh state`). Harness 72d084db committed; 72d084db deployed.
+**Live, and stopped in the last day:** run-7443dc3b running at product_manager; run-2d4fa8c1 running at defect_remediation; run-fd0543f9 running at acceptance_review_2; run-dabc1f4e running at escalation; run-7d3d76e8 running at architecture_review; run-168eb4ec running at technical_lead
+**Last scored:** run-05650102 isbn-lib 9/9 (completed, handoff 1.0; scored 12-20 05:07 JST); run-87182eee notes-api-stale-knowledge 9/9 (completed, mixed, 133 active min, handoff 1.0; scored 12-20 03:47 JST); run-508ffb68 hours-cli 9/9 (completed, mixed, 115 active min, handoff 1.0; scored 12-20 03:46 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | f94f1232 committed; d4a48a13 deployed (not the same); the fix log's latest row LF.2306. |
-| Runs | 6 live: run-fd0543f9 running at principal_architect; run-168eb4ec running at principal_architect; run-6a7b7bfe running at principal_architect; run-05650102 running at principal_architect; run-2d4fa8c1 running at principal_architect; run-dabc1f4e running at principal_architect. |
+| Harness | 72d084db committed; 72d084db deployed; the fix log's latest row LF.2307. |
+| Runs | 6 live: run-7443dc3b running at product_manager; run-2d4fa8c1 running at defect_remediation; run-fd0543f9 running at acceptance_review_2; run-dabc1f4e running at escalation; run-7d3d76e8 running at architecture_review; run-168eb4ec running at technical_lead. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 90664dfa (dirty tree, 2026-12-20 02:11 JST); `suite-production` green on 90664dfa (dirty tree, 2026-12-20 02:14 JST). |
+| Suites | `suite` green on 1fe46b70 (dirty tree, 2026-12-20 04:57 JST); `suite-production` green on 1fe46b70 (dirty tree, 2026-12-20 05:00 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -51,6 +51,7 @@ Kept by hand (the table above is written by `loop.sh state`):
   only 5-7 of 12 deliberate changes, expenses-api 2 of 12).
 - 12-20 03:54 JST: hours-cli 9/9, 6/6 and notes-api-stale-knowledge 9/9, 9/9, both delivered with cuts (mixed). Six runs live: csvsum-cli, shortlinks-api, web-todo, roombook-api, isbn-lib, fullstack-bookmarks-py.
 - 12-20 04:53 JST: web-todo failed before development (its runner configuration set `reporters`, not `reporter`; LF.2307 names it, both suites green). notes-api-go started in its slot.
+- 12-20 05:12 JST: LF.2307 deployed (72d084db) into the live runs. isbn-lib 9/9, 6/6, delivered (mixed). notes-api-ruby started. csvsum-cli escalated on unit tests alone (its spec example contradicts itself). Six live.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

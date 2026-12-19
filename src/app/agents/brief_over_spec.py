@@ -136,18 +136,21 @@ def review_section(brief: str) -> str:
         + THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE
         + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "
         "carry out what the brief says, and anything the setup decides.\n"
-        + harness_rule_review_rule()
+        + harness_rule_review_rule(text)
     )
 
 
-def harness_rule_review_rule() -> str:
-    """The harness's rule on required values, told to the design review as no addition (LF.2136).
+def harness_rule_review_rule(brief: str = "") -> str:
+    """The harness's rule on required values, told to the design review as no addition (LF.2136); "" where `brief`
+    gives a result for a blank input, which is the standard then (LF.2295).
 
     Measured on one run: the review read "a missing or empty value is refused" plainly, raised the specification's
     refusal of a value of only whitespace as a rule the brief never states, and the run built a product accepting
     one; the release's probe refused it, and the hidden edge was lost."""
-    from app.graph.specification_consistency import HARNESS_RULE
+    from app.graph.specification_consistency import HARNESS_RULE, blank_results_the_brief_gives
 
+    if blank_results_the_brief_gives(brief):
+        return ""
     return (
         f"The harness's own rule is no addition either: {HARNESS_RULE}. A value of only whitespace is empty once "
         "trimmed, so a specification refusing it as the brief refuses an empty one follows the brief: never raise that "

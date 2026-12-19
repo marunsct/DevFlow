@@ -447,6 +447,32 @@ def _the_briefs_own_constraints(document: Any) -> str:
         return ""
 
 
+#: Told to the architect where the brief gives a result for an empty or whitespace-only input (LF.2295): the
+#: `error_catalogue` description states the harness's rule on required values, and the brief is the standard over it.
+#: Measured on one run: a string library's brief gave the result of a call on empty text, the specification refused
+#: empty text in every function as that description says, and the product failed the hidden tests of the brief's own
+#: example.
+THE_BRIEF_GIVES_BLANK_RESULTS = (
+    "--- The brief gives results for empty or whitespace-only input ---\n"
+    "The brief itself says what these calls give: {calls}. The brief is the standard: for this product the rule in the "
+    "`error_catalogue` description - a value the product requires is refused when it is empty or only whitespace - "
+    "does not hold. Each input the brief gives a result for is accepted and gives that result, in every section, "
+    "example and test; an empty or whitespace-only value is refused only where the brief itself refuses it.\n\n"
+)
+
+
+def blank_results_note(brief: str) -> str:
+    """`THE_BRIEF_GIVES_BLANK_RESULTS` with the brief's calls, or "" when the brief gives no result for a blank
+    input. Told to the architect and to every call that writes or settles its sections. Never raises."""
+    try:
+        from app.graph.specification_consistency import blank_results_the_brief_gives
+
+        calls = blank_results_the_brief_gives(brief)
+        return THE_BRIEF_GIVES_BLANK_RESULTS.format(calls="; ".join(f"`{call}`" for call in calls[:6])) if calls else ""
+    except Exception:  # noqa: BLE001 - an architect without this still writes
+        return ""
+
+
 def _the_specialists_advice(advice: dict[str, list[str]] | None) -> str:
     """The specialists' numbered advice and what to do with it, or "". See `app.agents.specialist_advice`."""
     from app.agents.specialist_advice import advice_block
@@ -481,6 +507,7 @@ def build_architecture_request(
         # basic HTML/CSS/JS". The specialists that installed jsdom were
         # building to spec; this is where that choice is made.
         + _the_briefs_own_constraints(document)
+        + blank_results_note(getattr(document, "text", "") or "")
         + f"--- Approved product intake (/docs/product_intake.md) ---\n{product_intake_text}\n\n"
         f"--- Approved tools and models plan (/docs/tools_and_models.md) ---\n{tools_and_models_text}\n\n"
         f"--- Approved stack selection (/docs/technology_stack.md) ---\n{stack_selection_text}\n\n"
@@ -541,6 +568,7 @@ def build_architecture_revision_request(
         # basic HTML/CSS/JS". The specialists that installed jsdom were
         # building to spec; this is where that choice is made.
         + _the_briefs_own_constraints(document)
+        + blank_results_note(getattr(document, "text", "") or "")
         + f"--- Approved product intake (/docs/product_intake.md) ---\n{product_intake_text}\n\n"
         f"--- Approved tools and models plan (/docs/tools_and_models.md) ---\n{tools_and_models_text}\n\n"
         f"--- Approved stack selection (/docs/technology_stack.md) ---\n{stack_selection_text}\n\n"
@@ -704,7 +732,9 @@ def create_principal_architect_agent(
 
 
 __all__ = [
+    "THE_BRIEF_GIVES_BLANK_RESULTS",
     "ArchitectureDecisionRecord",
+    "blank_results_note",
     "TechnicalSpecificationOutput",
     "build_architecture_request",
     "build_architecture_revision_request",

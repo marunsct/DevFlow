@@ -15,7 +15,9 @@ The values sections repeat are compared mechanically (`disagreements`):
 - each line against the harness's rule on required values: one that accepts a required value of only whitespace
   (`harness_rule_disagreements`, also the only check a revision gets). The pattern is only the first filter: one
   call reads the statements for that rule too (`specification_meaning.accepting_blank_values`), draft and revision.
-  A line both rewrites leave breaking it is followed by the rule, mechanically (LF.2096).
+  A line both rewrites leave breaking it is followed by the rule, mechanically (LF.2096). Where the brief itself gives
+  a result for a blank input (`blank_results_the_brief_gives`), the brief is the standard and none of this applies
+  (LF.2295).
 
 Statements that contradict each other in different words, which no comparison of values finds, are named by one
 call first (`specification_meaning`, a draft long enough that its reviewer would not read it whole).
@@ -422,6 +424,115 @@ def _distinctive_names(text: str) -> set[str]:
 HARNESS_RULE = ("a value the product requires is refused when it is empty or only whitespace once trimmed, exactly "
                 "as when it is missing, with the same status and message as the missing or empty case")
 
+
+# --- the brief over the harness's rule (LF.2295) --------------------------------------------------------------------
+#
+# Measured on one run: the brief of a string library gave `word_count("")` as 0 in so many words; the specification
+# was written and settled to refuse empty text in every function, a ruling had the brief's line give way, the review's
+# blocking finding that this contradicts the brief was refused as the harness's rule, the suite locked the refusal and
+# the product failed the hidden tests of the brief's own example. The rule only stands in for what a brief does not
+# say: where the brief itself gives a result for a literal call on an empty or whitespace-only text, the brief is the
+# standard and the rule stands down for that product - in every place it is applied or told to a model.
+
+#: A text literal that is empty or only whitespace: "", '', "   ", "\n", ' \t '.
+_A_BLANK_LITERAL = re.compile(r"""^(?:"(?:[ \t]|\\[ntr])*"|'(?:[ \t]|\\[ntr])*')$""")
+#: A call's name and its opening parenthesis: `word_count(`, `strings.word_count(`.
+_A_CALL = re.compile(r"(?<![\w.])([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)*)\(")
+#: What follows a call to give its result: "is 0", "== 0", "-> 0", "returns 0", "gives []", "# => 0", "evaluates to".
+_GIVES = re.compile(
+    r"""^[`*_'"]*\s*(?:(?:\#|//)\s*)?(?:=>|->|→|==?=?|:(?!:)|\bis\b|\bequals?\b|\breturns?\b|\bgives?\b|\byields?\b|"""
+    r"""\bproduces?\b|\bprints?\b|\boutputs?\b|\bevaluates\s+to\b)""", re.I)
+#: What the result says when it is a refusal, not a result: "raises ValueError", "is an error", "is refused".
+_A_REFUSAL = re.compile(
+    r"\b(?:rais\w*|throw\w*|errors?|exceptions?|refus\w*|reject\w*|fail\w*|panic\w*|invalid|disallowed|forbidden|"
+    r"not\s+(?:allowed|accepted|permitted|valid)|Err|Traceback)\b|\w(?:Error|Exception)\b", re.I)
+#: Where the result a call gives ends: a sentence's end, a line's end, a comma or a clause of its own.
+_RESULT_END = re.compile(r"[.;!?](?:\s|$)|\n|,|\b(?:and|but|while|whereas|so)\b|`\s|$")
+
+
+def _the_call_s_arguments(text: str, start: int) -> tuple[list[str], int] | None:
+    """The arguments of the call whose "(" is at `start - 1`, split at its top-level commas, and where its ")" ends;
+    None when it does not close on its line."""
+    depth, quote, args, current = 1, "", [], []
+    at = start
+    while at < len(text):
+        char = text[at]
+        if quote:
+            current.append(char)
+            if char == "\\" and at + 1 < len(text):
+                current.append(text[at + 1])
+                at += 1
+            elif char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+            current.append(char)
+        elif char == "\n":
+            return None
+        elif char in "([{":
+            depth += 1
+            current.append(char)
+        elif char in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append("".join(current))
+                return args, at + 1
+            current.append(char)
+        elif char == "," and depth == 1:
+            args.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+        at += 1
+    return None
+
+
+def blank_results_the_brief_gives(brief: str) -> list[str]:
+    """Each literal call of `brief` on an empty or whitespace-only text for which the brief gives a result that is no
+    refusal - `word_count("") is 0`, `split("   ") -> []`, `>>> f("")` followed by `0` - in the brief's words, in
+    order; [] when there is none. Where there is one, the brief is the standard and the harness's rule on required
+    values stands down for that product (LF.2295). A call the brief says raises, is refused or is an error is no
+    result, and keeps the rule. Pure."""
+    text = str(brief or "")
+    found: list[str] = []
+    for call in _A_CALL.finditer(text):
+        read = _the_call_s_arguments(text, call.end())
+        if read is None:
+            continue
+        args, end = read
+        if not any(_A_BLANK_LITERAL.match(re.sub(r"^\w+\s*=\s*", "", arg.strip())) for arg in args):
+            continue
+        after = text[end:end + 300]
+        gives = _GIVES.match(after)
+        line_start = text.rfind("\n", 0, call.start()) + 1
+        if gives:
+            rest = after[gives.end():]
+        elif text[line_start:call.start()].lstrip().startswith(">>>") and after.lstrip(" \t`").startswith("\n"):
+            rest = after.lstrip(" \t`")[1:]  # a session's prompt: the result is the next line
+        else:
+            continue
+        rest = rest.lstrip(" \t:`*_")
+        # A quoted result is a value, whatever its words: read with its quotes' insides hidden, at the same length.
+        masked = re.sub(r'"[^"\n]*"|\'[^\'\n]*\'', lambda quoted: "'" + "x" * (len(quoted.group()) - 2) + "'", rest)
+        cut = _RESULT_END.search(masked).start()
+        result = masked[:cut].strip(" \t`*_")
+        if not result or _A_REFUSAL.search(result):
+            continue
+        said = f"{text[call.start():end]} {after[:gives.end()].strip(' `*_') if gives else '->'} {rest[:cut].strip(' `*_')}"
+        found.append(re.sub(r"\s*\n\s*", " ", said).strip()[:200])
+    return list(dict.fromkeys(found))
+
+
+def the_brief(state: Any) -> str:
+    """The brief's text in a run's state; "" when there is none. Never raises."""
+    try:
+        document = state.get("document") if hasattr(state, "get") else None
+        return str(getattr(document, "text", None) or (document.get("text") if isinstance(document, dict) else "")
+                   or "")
+    except Exception:  # noqa: BLE001 - no brief read is no brief
+        return ""
+
+
 _OF_ONLY = (r"(?:only|solely|entirely|just|nothing but|all)\s+(?:of\s+)?"
             r"(?:whitespace|white space|spaces|blanks|space characters)")
 #: The field named after the words: "a whitespace-only title", "a blank title", "space-only titles".
@@ -699,8 +810,11 @@ def review_held_to_the_harness_rule(state: Any, update: dict[str, Any], review: 
     """`review` (the architecture review) with each gating finding that asks the specification to accept a value of
     only whitespace (`asks_to_accept_a_blank_value`) made a note that asks for no revision, each recorded as a
     decision stating the harness's rule (LF.2136). A finding about fields the specification marks optional is kept.
-    Unchanged otherwise. Never raises."""
+    Unchanged otherwise, and wholly unchanged where the brief gives a result for a blank input (LF.2295). Never
+    raises."""
     try:
+        if blank_results_the_brief_gives(the_brief(state)):
+            return review
         findings = list(getattr(review, "findings", None) or [])
         optional = optional_fields(line for lines in _sections(state.get("technical_specification")).values()
                                    for line in lines)
@@ -794,16 +908,19 @@ def harness_rule_disagreements(specification: Any) -> list[Disagreement]:
 
 def disagreements(
     specification: Any, advice: dict[str, list[str]] | None = None, kept: Callable[[str], bool] | None = None,
+    the_rule_holds: bool = True,
 ) -> list[Disagreement]:
     """The values the specification's sections repeat differently, found mechanically. Never raises.
 
     `kept` says whether a path is a file the harness keeps (`app.stacks.contract.owned_by_the_harness`).
+    `the_rule_holds`: False where the brief gives a result for a blank input, so no line is held to the harness's rule
+    on required values (LF.2295).
     """
     try:
         sections = _sections(specification)
         found = [
             # The harness's rule first: it is never one of those cut at `MOST_DISAGREEMENTS`.
-            *_harness_rule_disagreements(sections, _record_lines(specification)),
+            *(_harness_rule_disagreements(sections, _record_lines(specification)) if the_rule_holds else []),
             *_route_disagreements(sections), *_file_disagreements(sections, kept or (lambda path: False)),
             *_start_disagreements(sections),
             *_limit_disagreements(sections), *_advice_disagreements(sections, advice),
@@ -891,7 +1008,7 @@ def _normal(text: str) -> str:
 
 def settled(
     specification: Any, model: Any, context: str = "", advice: dict[str, list[str]] | None = None,
-    kept: Callable[[str], bool] | None = None, only_the_harness_rule: bool = False,
+    kept: Callable[[str], bool] | None = None, only_the_harness_rule: bool = False, brief: str = "",
 ) -> Any:
     """`specification` with the lines that disagree rewritten by one call, every other line as it was.
 
@@ -903,12 +1020,17 @@ def settled(
     that still breaks that rule is not taken. Lines still breaking it after the call are asked for once more, alone;
     a line the reading call named or the pattern still finds after that - or after a call that failed - keeps its
     words and is followed by the rule for its field (`rule_stated_for`), so none reaches the build as it was (LF.2096).
+    Where `brief` gives a result for a blank input (`blank_results_the_brief_gives`), the brief is the standard: no line
+    is held to that rule, read for it or kept from a rewrite by it, and a revision is left as it was (LF.2295).
     Never raises.
     """
+    the_rule_holds = not blank_results_the_brief_gives(brief)
+    if only_the_harness_rule and not the_rule_holds:
+        return specification
     if only_the_harness_rule:
         found = _capped(harness_rule_disagreements(specification))
     else:
-        found = disagreements(specification, advice, kept)
+        found = disagreements(specification, advice, kept, the_rule_holds=the_rule_holds)
     if not hasattr(specification, "model_dump"):
         return specification
     from app.graph.specification_meaning import (
@@ -919,7 +1041,8 @@ def settled(
         sum(len(line) for _, line in statements(specification)) >= FEWEST_CHARACTERS)
     # The harness's rule read by the model, the pattern above being only its first filter (LF.2092 follow-up 3): only
     # when the pattern found a line or some statement speaks of whitespace, blanks, spaces or trimming.
-    audited = any(entry.kind == "harness rule" for entry in found) or speaks_of_blank_values(specification)
+    audited = the_rule_holds and (
+        any(entry.kind == "harness rule" for entry in found) or speaks_of_blank_values(specification))
     if not found and not long_enough and not audited:
         return specification
     if callable(model) and not hasattr(model, "invoke"):
@@ -940,6 +1063,13 @@ def settled(
                   *(line for _, line in _record_lines(specification))]
     optional, refused = optional_fields(every_line), fields_refused_when_blank(every_line)
     settled_so_far, changed = specification, 0
+    if not the_rule_holds:
+        if rewrites is None:
+            return specification
+        settled_so_far, changed = _applied(specification, rewrites, found, optional, refused, the_rule_holds=False)
+        if changed:
+            logger.info("%s: %d line(s) rewritten to agree", SAID, changed)
+        return settled_so_far if changed else specification
     if rewrites is not None:
         settled_so_far, changed = _applied(specification, rewrites, found, optional, refused)
         # A line still breaking the harness's rule is asked for once more, alone (measured: a reply rewrote some of
@@ -1068,7 +1198,7 @@ def _asked(model: Any, request: str) -> list[dict[str, str]] | None:
 
 def _applied(
     specification: Any, rewrites: list[dict[str, str]], found: list[Disagreement], optional: frozenset[str],
-    refused: frozenset[str],
+    refused: frozenset[str], the_rule_holds: bool = True,
 ) -> tuple[Any, int]:
     """`specification` with each rewrite of a line `found` shows put in, and how many lines changed.
 
@@ -1102,7 +1232,7 @@ def _applied(
             continue
         if whole != old and whole.startswith(old) and not cut_short_by_the_reply:
             new = _normal(new + whole[len(old):])  # shown cut short here: the part not shown is kept
-        if accepts_a_blank_required_value(new, optional, refused):
+        if the_rule_holds and accepts_a_blank_required_value(new, optional, refused):
             logger.info("%s: a rewrite still accepts a required value of only whitespace, not taken: %s", SAID,
                         new[:200])
             continue
@@ -1144,5 +1274,6 @@ def _with_the_line_rewritten(value: Any, old: str, new: str) -> tuple[Any, int]:
 
 
 __all__ = ["HARNESS_RULE", "HELD_TO_THE_RULE", "Disagreement", "SAID", "accepts_a_blank_required_value",
-           "asks_to_accept_a_blank_value", "disagreements", "harness_rule_disagreements", "optional_fields",
+           "asks_to_accept_a_blank_value", "blank_results_the_brief_gives", "disagreements",
+           "harness_rule_disagreements", "optional_fields", "the_brief",
            "refuses_a_blank_value", "review_held_to_the_harness_rule", "rule_stated_for", "settle_request", "settled"]

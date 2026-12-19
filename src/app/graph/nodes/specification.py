@@ -128,10 +128,17 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
         from app.agents.specialist_advice import advice_block
 
         advice = advice_block(state.get("specialist_advice")) if state.get("specialist_advice") else ""
+        # The section writers and the settling call are shown the `error_catalogue` description, which states the
+        # harness's rule on required values: where the brief gives a result for a blank input, it is the standard
+        # (LF.2295). "" otherwise.
+        from app.agents.principal_architect import blank_results_note
+
+        blank_results = blank_results_note(getattr(state.get("document"), "text", "") or "").strip()
         return "\n\n".join([
             *(f"--- {title} ---\n{_as_text(state.get(key))[:20_000]}"
               for title, key in (("Product intake", "product_intake"), ("Stack", "stack_selection"))
               if state.get(key)),
+            *([blank_results] if blank_results else []),
             *([advice[:20_000]] if advice else []),
             # The pack's design tokens, for the section calls that write the interface design (SK.2 with PQ.6).
             *([tokens.rstrip()] if tokens else []),
@@ -194,16 +201,19 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
         update["technical_specification"] = settled(
             update["technical_specification"], lambda: _a_model_to_revise_with(ctx.judgement_model), parts_context(),
             state.get("specialist_advice"), kept=lambda path: bool(owned_by_the_harness(root, path)),
+            brief=getattr(state.get("document"), "text", "") or "",
         )
     elif not _hand_back(update, "technical_specification"):
         # A revision is held to the harness's rule on required values too: a line accepting one of only whitespace
         # is settled to a refusal, at no call when there is none (LF.2092). Read whole: the sections a revision left
         # empty are the previous specification's below, so they are put back first and held to the rule too (LF.2096).
+        # Not where the brief gives a result for a blank input: the brief is the standard (LF.2295).
         from app.graph.specification_consistency import settled
 
         update["technical_specification"] = settled(
             _with_the_sections_it_dropped(update["technical_specification"], previous_specification),
             lambda: _a_model_to_revise_with(ctx.judgement_model), parts_context(), only_the_harness_rule=True,
+            brief=getattr(state.get("document"), "text", "") or "",
         )
     if not _hand_back(update, "technical_specification"):
         # Every contract line one the readers can check, while the specification can still change (Fable deep review
@@ -541,7 +551,8 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
     from app.agents import held_to_the_brief
 
     review = held_to_the_brief.review_held_to_the_brief(state, update, review)
-    # And one asking the specification to accept a value of only whitespace is held to the harness's rule (LF.2136).
+    # And one asking the specification to accept a value of only whitespace is held to the harness's rule (LF.2136),
+    # unless the brief gives a result for a blank input (LF.2295).
     from app.graph.specification_consistency import review_held_to_the_harness_rule
 
     review = review_held_to_the_harness_rule(state, update, review)

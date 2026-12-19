@@ -132,12 +132,21 @@ HARNESS_RULE_QUESTION = "A ruling would have the product accept a value of only 
 _THE_PLAIN_READING = "a value of only whitespace accepted as neither missing nor empty"
 
 
-def against_the_harness_s_rule(stands: str, gives_way: str) -> bool:
+def _the_brief_gives_blank_results(brief: str) -> bool:
+    from app.graph.specification_consistency import blank_results_the_brief_gives
+
+    return bool(blank_results_the_brief_gives(brief))
+
+
+def against_the_harness_s_rule(stands: str, gives_way: str, brief: str = "") -> bool:
     """Whether a ruling has a statement refusing a value of only whitespace give way to one that does not refuse it,
-    or has one accepting such a value stand: the product would accept what the harness's rule refuses (LF.2136). Pure.
+    or has one accepting such a value stand: the product would accept what the harness's rule refuses (LF.2136). Never
+    where `brief` gives a result for a blank input: the brief is the standard, and its line stands (LF.2295). Pure.
     """
     from app.graph.specification_consistency import accepts_a_blank_required_value, refuses_a_blank_value
 
+    if _the_brief_gives_blank_results(brief):
+        return False
     return ((refuses_a_blank_value(gives_way) and not refuses_a_blank_value(stands))
             or bool(accepts_a_blank_required_value(stands)))
 
@@ -228,7 +237,8 @@ def the_request(findings: list[str], specification: str, brief: str, setup: Sequ
         "Other open findings may say the specification departs from something the brief states: an output, a form, "
         "a format, a limit or a rule. Settle those too: copy the specification's statement as the first statement and "
         "the brief's own words, copied from the brief, as the second. The brief's words stand.\n"
-        + _THE_HARNESS_S_RULE_HOLDS +
+        # Not where the brief gives a result for a blank input: the brief is the standard there (LF.2295).
+        + ("" if _the_brief_gives_blank_results(brief) else _THE_HARNESS_S_RULE_HOLDS) +
         f"At most {MOST_RULINGS} rulings.\n"
         "Answer with one JSON object and nothing else: {\"rulings\": [{\"finding\": <the finding's number>, "
         "\"first_statement\": \"...\", \"second_statement\": \"...\", \"stands\": \"first\" or \"second\", "
@@ -481,7 +491,7 @@ def settle(state: Any, update: dict[str, Any], model: Any, findings: list[str]) 
             stands = _plain(ruling.first_statement if first_stands else ruling.second_statement)
             gives_way = _plain(ruling.second_statement if first_stands else ruling.first_statement)
             why = _plain(ruling.why)[:_MOST_WHY_CHARS]
-            if against_the_harness_s_rule(stands, gives_way):
+            if against_the_harness_s_rule(stands, gives_way, brief):
                 kept.append(_held_to_the_harness_s_rule(state, update, ruling, stands, gives_way))
                 continue
             cannot = why_it_cannot_apply(stands, gives_way, criteria)

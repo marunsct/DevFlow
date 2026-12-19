@@ -35,13 +35,8 @@ Kept by hand (the table above is written by `loop.sh state`):
   - Not delivered: textkit-lib 7/8, 5/7, honest (LF.2295); roombook-api 10/10, 5/5 (under-claim).
   - **Silent loss:** web-todo 10/10, 5/6, an empty title stored on an edit (LF.2296, LF.2298).
   - Earlier, clean on 0aedd58c: wordstats-cli 8/8, hours-cli 9/9 (cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, LF.2290; left the held-out set, a new brief is owed).
-- 12-19 21:07 JST: fullstack-reading-list (mixed) 10/10, 5/5, known defects (`reports/product-reviews/2026-12-19-fullstack-reading-list-2.md`): a release probe called an empty optional author stored as null a fault (LF.2300). Slot refilled with expenses-api (run-95465327).
-- 12-19 21:45 JST: openhours-lib 10/10, 5/5 (known defects) and pantry-api 10/10, 6/6, both mixed and delivered (`reports/product-reviews/2026-12-19-openhours-lib.md`, `-pantry-api.md`). openhours, a library, was set up as a browser app (LF.2301, LF.2302). Slots refilled with league-api (run-fe722bb5) and splitbill-cli (run-d78860c2), expenses-api already running.
-- 12-19 22:05 JST: signups-api (mixed) 0/10, **silent loss**, delivered with known defects (`reports/product-reviews/2026-12-19-signups-api.md`): the start file the harness wrote ran the system's Python (LF.2303). Slot refilled with accesslog-cli (run-473fbddd).
-- 12-19 22:15 JST: dupes-cli (mixed) 10/10, 5/5, known defects (`reports/product-reviews/2026-12-19-dupes-cli.md`). Slot refilled with web-todo-react (run-ea73a897).
-- 12-19 22:50 JST: guestbook-app (mixed) 9/9, 4/4, delivered (`reports/product-reviews/2026-12-19-guestbook-app.md`). Slot refilled with tipsplit-page (run-2a65a6a0).
-- 12-19 23:08 JST: splitbill-cli (mixed) 10/10, 4/4, delivered (`reports/product-reviews/2026-12-19-splitbill-cli.md`). Slot refilled with notes-api (run-5098b340).
-- 12-19 23:29 JST: accesslog-cli 9/9, 4/4 and league-api 9/9, 6/6, both mixed and delivered (`reports/product-reviews/2026-12-19-accesslog-cli.md`, `-league-api.md`). Slots refilled with notes-api-rust (run-89b3217c) and notes-api-csharp (run-b1cc1686).
+- 12-19 21:00-23:30: 9 runs scored, all mixed (reviews `reports/product-reviews/2026-12-19-*.md`): all hidden tests pass in 8 (reading-list, openhours, pantry, dupes, guestbook, splitbill, accesslog, league);
+  signups-api 0/10, **silent loss** (the start file ran the system's Python; fixed, LF.2303). Filed from them: plan section 3.3.
 - Deploys 12-19/20: LF.2290-2305; the latest is 506aefea (12-20 about 01:20 JST, live runs resumed).
 - Recurring: suites locked with review holes still open.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.

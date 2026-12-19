@@ -55,7 +55,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 05:24 JST: csvsum-cli 9/9, 6/6, delivered with cuts (mixed). notes-api-java started; six live. LF.2308 (a read that names its file `path` is read) committed, both suites green, held for the next deploy.
 - 12-20 05:37 JST: LF.2309 (a failed start's excerpt keeps the line naming the exception; `RuntimeError:` and the like were dropped, seen on roombook-api) in the suites; deploys with LF.2308.
 - 12-20 05:57 JST: LF.2308 and LF.2309 deployed (4bd3b538). shortlinks-api completed (scoring); notes-api-js started. Six live: bookmarks-py, notes-api go/java/ruby/js, roombook-api.
-- 12-20 06:01 JST: shortlinks-api 8/8, 4/4, delivered (mixed). LF.2310 (a file plan entry's denial is that file's) in the suites; held for the next deploy.
+- 12-20 06:01 JST: shortlinks-api 8/8, 4/4, delivered (mixed). LF.2310 (a file plan entry's denial is that file's) committed, both suites green, held for the next deploy.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

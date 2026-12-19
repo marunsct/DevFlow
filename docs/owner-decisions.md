@@ -12,6 +12,14 @@ Status words:
 - **Owner action**: only the owner can do it. The harness never changes the owner's models, machine or accounts.
 - **Waiting**: blocked on something named.
 
+## 2026-12-19 11:42 JST: pause all the runs
+
+Owner: "pause all the runs".
+
+| # | Decision | Status |
+|---|---|---|
+| 1 | Every run is paused; none is resumed or started until the owner says. The six-run rule below applies when runs resume. | Paused 11:43 JST. |
+
 ## 2026-12-19 09:30 JST: six runs at once
 
 Owner: "note going forward run 6 run simultaneously", and "if needed docker restart wait for the runs to finish

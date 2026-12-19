@@ -789,7 +789,7 @@ suite-production)
   "$PY" "$HERE/rc.py" mark suite-production "$rc_started" "$log" --expected "$ROOT/tests/production_defaults_expected.txt" \
       --allow-dirty docker-compose.yml 2>/dev/null || true
   tail -1 "$log"
-  new=$(grep -E "^(FAILED|ERROR) " "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u \
+  new=$(grep -E "^(FAILED|ERROR) tests/" "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u \
         | grep -vxF -f <(grep -v '^#' "$ROOT/tests/production_defaults_expected.txt") || true)
   if [ -n "$new" ]; then echo "$new" | sed 's/^/NEW with production defaults: /'; exit 1; fi
   echo "production defaults: no failure beyond the $(grep -vc '^#' "$ROOT/tests/production_defaults_expected.txt") known"
@@ -926,7 +926,7 @@ suite)
   # went stale unseen.
   PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" timeout 900 "$PY" -m pytest tests/ -q --no-cov -p no:cacheprovider \
       $workers -o console_output_style=count > "$log" 2>&1 || true
-  grep -E "^(FAILED|ERROR)" "$log" | head -20 || true
+  grep -E "^(FAILED|ERROR) tests/" "$log" | head -20 || true
   tail -1 "$log"
   # The UI's type check as well (LR.24): the image build runs `tsc -b` and fails on a type error a fixture left behind,
   # which no test of the server sees - a deploy failed on one after a green suite.
@@ -938,10 +938,10 @@ suite)
   # flaky tests fail only beside others in the parallel run. Reported apart, so
   # a flaky test is never mistaken for a fix's breakage, nor the other way round.
   # `|| true`: a green suite has nothing to collect, and under pipefail the empty grep would end the script with 1.
-  again=$(grep -E "^(FAILED|ERROR) " "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u || true)
+  again=$(grep -E "^(FAILED|ERROR) tests/" "$log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u || true)
   if [ -n "$again" ]; then
     PATH="$ROOT/.venv/bin:$PATH" ENV=development SANDBOX_MOST_PROCESSES="$(test_process_ceiling)" timeout 600 "$PY" -m pytest -q --no-cov -p no:cacheprovider $again > "$STATE/suite-again.log" 2>&1 || true
-    still=$(grep -E "^(FAILED|ERROR) " "$STATE/suite-again.log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u || true)
+    still=$(grep -E "^(FAILED|ERROR) tests/" "$STATE/suite-again.log" | sed -E 's/^(FAILED|ERROR) //; s/ - .*//' | sort -u || true)
     for t in $again; do
       if echo "$still" | grep -qxF "$t"; then echo "FAILED alone too: $t"; else echo "flaky (passed alone): $t"; fi
     done

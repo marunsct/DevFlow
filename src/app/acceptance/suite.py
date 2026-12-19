@@ -1586,6 +1586,24 @@ _NOT_THE_SUITE_S = NOT_THE_PRODUCT
 _TESTS_COUNTED = re.compile(r"\b\d+\s+(?:passed|failed|tests?)\b", re.I)
 
 
+#: The sandbox's exit status for a command it ended at its time limit.
+_TIME_LIMIT_EXIT = 124
+
+
+def _ended_at_the_limit(report_path: str) -> str:
+    """Why a run ended at its time limit left no report.
+
+    Measured on one run: a suite written before its product waited out every test's own limit and was ended at the
+    command's; its writer was told the report setting was at fault.
+    """
+    return (
+        f"the run was ended at its time limit, so the runner never wrote its report at `{report_path}`. The report "
+        "setting is not at fault: shorten how long a failing test waits (the time limit of each test and of each "
+        "expectation in it), so that the whole suite ends within the command's limit even when every test fails; "
+        "its output is below"
+    )
+
+
 def _no_report(project_dir: Path, report_path: str, started: float, command: str = "", output: str = "") -> str:
     """Why a run left no report: where it was looked for and the JUnit files this run did write.
 
@@ -1799,7 +1817,7 @@ def _run_once(repo_root: str | Path, runner: Runner | None, save: bool) -> Accep
         output=output[-OUTPUT_TAIL_CHARS:],
         server_log=what_the_server_logged(output),
         repairs=repairs,
-        problem="" if report.found else _no_report(
+        problem="" if report.found else _ended_at_the_limit(report_path) if code == _TIME_LIMIT_EXIT else _no_report(
             Path(repo_root) / project, report_path, started, unwritten_by, output
         ),
     )

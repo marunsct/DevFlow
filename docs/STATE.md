@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 16:05 JST (written by `loop.sh state`). Harness fae76796 committed; cae608c3 deployed (not the same).
-**Live, and stopped in the last day:** run-77a8c05d running at acceptance_review_3; run-d0315d4e running at defect_remediation; run-283d290e running at acceptance_review_2; run-a43e9025 running at technical_lead; run-3f81fff8 running at principal_architect; run-22523ee7 failed at failed
-**Last scored:** run-c29bca7d textkit-lib 7/8 (completed, FALSE ACCEPTANCE, mixed, 0 active min, handoff 1.0; scored 12-19 15:58 JST); run-703c86c2 fullstack-bookmarks 8/8 (completed, mixed, 0 active min, handoff 1.0; scored 12-19 15:22 JST); run-4666f1e5 notes-api-hono 9/9 (completed, 106 active min, handoff 1.0; scored 12-19 11:38 JST).
+**As of:** 12-19 16:11 JST (written by `loop.sh state`). Harness b28358e9 committed; cae608c3 deployed (not the same).
+**Live, and stopped in the last day:** run-db74c58e running at consult_database; run-a43e9025 running at defect_fix_4_1; run-283d290e running at acceptance_author_3; run-d0315d4e running at acceptance_dispute; run-77a8c05d running at technical_lead; run-3f81fff8 running at principal_architect
+**Last scored:** run-dcd002fe fullstack-bookmarks-py 8/8 (completed, mixed, 0 active min, handoff 1.0; scored 12-19 16:07 JST); run-c29bca7d textkit-lib 7/8 (completed, FALSE ACCEPTANCE, mixed, 0 active min, handoff 1.0; scored 12-19 15:58 JST); run-703c86c2 fullstack-bookmarks 8/8 (completed, mixed, 0 active min, handoff 1.0; scored 12-19 15:22 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | fae76796 committed; cae608c3 deployed (not the same); the fix log's latest row LF.2294. |
-| Runs | 6 live: run-77a8c05d running at acceptance_review_3; run-d0315d4e running at defect_remediation; run-283d290e running at acceptance_review_2; run-a43e9025 running at technical_lead; run-3f81fff8 running at principal_architect; run-22523ee7 failed at failed. |
+| Harness | b28358e9 committed; cae608c3 deployed (not the same); the fix log's latest row LF.2294. |
+| Runs | 6 live: run-db74c58e running at consult_database; run-a43e9025 running at defect_fix_4_1; run-283d290e running at acceptance_author_3; run-d0315d4e running at acceptance_dispute; run-77a8c05d running at technical_lead; run-3f81fff8 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on fae76796 (dirty tree, 2026-12-19 16:01 JST); `suite-production` green on fae76796 (dirty tree, 2026-12-19 16:04 JST). |
@@ -33,6 +33,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Deployed 60c0ce2b (12-19 about 15:10 JST; both suites green, 19271 passed): LF.2290 (a list the brief names no key for is answered as the array), LF.2291 (a suite ended at its time limit says so). The build took 185 s: the image cache had been cleared.
 - 12-19 scored on 0aedd58c, all clean: wordstats-cli 8/8, hours-cli 9/9 (with cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, fixed by LF.2290; left the held-out set, a new brief is owed). Before the 09:39 deploy, mixed: reading-list 10/10, stale-knowledge 9/9, tasks-api-change 15/15; hono failed on an unfixable finding (9/9 hidden; LF.2288-2289). Reviews: `reports/product-reviews/2026-12-19-*.md`; earlier 12-19 and 12-18 results in the fix log and `reports/`.
 - 12-19 15:57 JST: deployed cae608c3 (LF.2293) into five live runs, all resumed. textkit-lib (mixed) 7/8, 5/7, not deliverable, honest (`reports/product-reviews/2026-12-19-textkit-lib.md`): the harness's blank-value rule overrode the brief (LF.2295 being built). LF.2294 committed, not deployed; both go together. Slot refilled with notes-api-go (run-3f81fff8).
+- 12-19 16:10 JST: fullstack-bookmarks-py (mixed) 8/8, 7/7, delivered, but its locked suite caught only 2 of 12 changes (`reports/product-reviews/2026-12-19-fullstack-bookmarks-py.md`). Slot refilled with notes-api-java (run-db74c58e).
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)
 - 12-19 15:22 JST: fullstack-bookmarks (mixed) 8/8, 7/7, delivered (`reports/product-reviews/2026-12-19-fullstack-bookmarks.md`); slot refilled with roombook-api (run-77a8c05d). Recurring: suites locked with review holes still open (bookmarks, tasks-api-change).

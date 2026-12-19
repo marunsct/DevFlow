@@ -145,6 +145,10 @@ UI-only steps keep the release-candidate count; WS.4 and WS.6 add a service and 
 | Per-role audit items still "not built" (11-10): `specification_rulings.verified` rejects a weak quote; QA lead reviews every suite once before the lock; no hand-typed count upstream of a test; write spec part 2 after part 1 with `function_contracts`; run-wide defect budget across cycles | false acceptances, 200-250 min per 30 runs | M each | none | per item, as the audit states | unverified: many may have shipped under LF.8xx-10xx; recheck each against code before building |
 | Reasoning-cost review: record `salvage_requests` and `salvage_output_tokens`; count continuation calls in usage | tokens are undercounted | S | none | totals match the server | unverified |
 
+- **Suites locked with review holes still open (12-19).** 29 of the last 100 scored runs locked after five review
+  rounds with holes open (112 holes); they lost a hidden test in 4 of 29, against 4 of 71 without. To do: per round,
+  find which findings repeat and why the author's change does not close them.
+
 ### 3.4 HR2 switched items (harness-review section 10, bundle 8). None of these switch names exist in src; they were planned, each needs own switch and 2+2 arms.
 `PLANNING_THINK_BOUND` (P.2, 48% of planning minutes); `DESIGN_REVIEW_IN_ONE_CALL` (D.3; ONE_DESIGN_REVIEW partly covers); `SUITE_PASSES_TWICE` (Q.3); `ADVICE_ONE_CALL` (G.6, 6 min a run); G.2 security as spec conformance; `SPEC_SLICES_BY_STAGE` (D.5); `CONTRACT_LIST_PROBE` (Q.8); `STOP_WHEN_OWN_TESTS_PASS` (fix.8); `REVIEW_THE_SUITE_DELTA` (Q.7); `SURRENDER_AFTER_A_FAILED_WRITE` (fix.5); `MUTATION_SURVIVORS_TO_QA` (Q.6b); `PRODUCT_LINT` (PR.6); `SETUP_PROOF_FEEDBACK` (SS.7); G.5 scanner note; D.8; `EDIT_FORMAT_BY_SIZE` (P.9, low); `MEMORY_BY_NEED` (C.2); `CAPS_FROM_THE_DIAGNOSIS` (C.4b); C.5 schema-first; C.1 estimated cache; E.2 stage forks. Size M each. Rule: build only if the measured cost is still present (re-measure first); several may be covered by 11-17/11-18 work. Source: archive `reviews/harness-review.md` section 10.
 

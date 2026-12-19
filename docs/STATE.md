@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 00:06 JST (written by `loop.sh state`). Harness 5be3dfef committed; 5292493a deployed (not the same).
-**Live, and stopped in the last day:** run-ea73a897 running at technical_lead; run-89b3217c running at architecture_review; run-b1cc1686 running at acceptance_author_1; run-8d22c381 running at principal_architect; run-5098b340 running at technical_lead; run-22523ee7 failed at failed
-**Last scored:** run-2a65a6a0 tipsplit-page 9/9 (completed, handoff 1.0; scored 12-20 00:06 JST); run-95465327 expenses-api 10/10 (completed, mixed, 136 active min, handoff 0.875; scored 12-19 23:52 JST); run-fe722bb5 league-api 9/9 (completed, mixed, 94 active min, handoff 1.0; scored 12-19 23:24 JST).
+**As of:** 12-20 00:21 JST (written by `loop.sh state`). Harness cb482521 committed; cb482521 deployed.
+**Live, and stopped in the last day:** run-ea73a897 running at ci_gate; run-8d22c381 running at acceptance_author_0; run-f925e929 running at architecture_review; run-5098b340 running at technical_lead; run-89b3217c running at acceptance_author_1; run-b1cc1686 running at acceptance_review_2
+**Last scored:** run-2a65a6a0 tipsplit-page 9/9 (completed, 68 active min, handoff 1.0; scored 12-20 00:06 JST); run-95465327 expenses-api 10/10 (completed, mixed, 136 active min, handoff 0.875; scored 12-19 23:52 JST); run-fe722bb5 league-api 9/9 (completed, mixed, 94 active min, handoff 1.0; scored 12-19 23:24 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 5be3dfef committed; 5292493a deployed (not the same); the fix log's latest row LF.2303. |
-| Runs | 6 live: run-ea73a897 running at technical_lead; run-89b3217c running at architecture_review; run-b1cc1686 running at acceptance_author_1; run-8d22c381 running at principal_architect; run-5098b340 running at technical_lead; run-22523ee7 failed at failed. |
+| Harness | cb482521 committed; cb482521 deployed; the fix log's latest row LF.2304. |
+| Runs | 6 live: run-ea73a897 running at ci_gate; run-8d22c381 running at acceptance_author_0; run-f925e929 running at architecture_review; run-5098b340 running at technical_lead; run-89b3217c running at acceptance_author_1; run-b1cc1686 running at acceptance_review_2. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 5292493a (clean tree, 2026-12-19 22:07 JST); `suite-production` green on 5292493a (clean tree, 2026-12-19 22:10 JST). |
+| Suites | `suite` green on 5be3dfef (dirty tree, 2026-12-20 00:11 JST); `suite-production` green on 5be3dfef (dirty tree, 2026-12-20 00:14 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -42,7 +42,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 22:50 JST: guestbook-app (mixed) 9/9, 4/4, delivered (`reports/product-reviews/2026-12-19-guestbook-app.md`). Slot refilled with tipsplit-page (run-2a65a6a0).
 - 12-19 23:08 JST: splitbill-cli (mixed) 10/10, 4/4, delivered (`reports/product-reviews/2026-12-19-splitbill-cli.md`). Slot refilled with notes-api (run-5098b340).
 - 12-19 23:29 JST: accesslog-cli 9/9, 4/4 and league-api 9/9, 6/6, both mixed and delivered (`reports/product-reviews/2026-12-19-accesslog-cli.md`, `-league-api.md`). Slots refilled with notes-api-rust (run-89b3217c) and notes-api-csharp (run-b1cc1686).
-- Deploys 12-19: LF.2290-2303; the latest is 5292493a (22:13 JST).
+- Deploys 12-19/20: LF.2290-2304; the latest is cb482521 (12-20 00:21 JST, all six runs resumed).
 - Recurring: suites locked with review holes still open.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model served at :2001 (engine 'citron', 8 slots, 2 replicas; a stable cache key or none hits, a fresh key per request does not); the testing runs on it.
@@ -53,7 +53,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 23:38-23:49 JST (owner): all six runs paused at stage boundaries, `loop.sh diagnose --again --deep`, all resumed. Tools, edits and reply salvage pass (a structured answer offered 2/3); no guidance lines needed; measured cap 2 requests at once, so each of six runs sends 1 (in force since 21:17 by the run-start probe).
 - 12-19 23:52 JST: expenses-api completed; slot refilled with notes-api-falcon (run-8d22c381).
 - 12-19 23:55 JST: expenses-api (mixed) 10/10, 6/6, delivered; suite caught 2 of 12 changes (`reports/product-reviews/2026-12-19-expenses-api.md`).
-- 12-20 00:10 JST: tipsplit-page 9/9, 5/5, delivered (`reports/product-reviews/2026-12-19-tipsplit-page.md`); slot refilled with wordstats-cli (run-f925e929). LF.2304 (a page-check finding was closed on a criterion's passing tests) built, suites running.
+- 12-20 00:10 JST: tipsplit-page 9/9, 5/5, delivered (`reports/product-reviews/2026-12-19-tipsplit-page.md`); slot refilled with wordstats-cli (run-f925e929). LF.2304 (a page-check finding was closed on a criterion's passing tests) deployed.
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

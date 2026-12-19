@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-20 06:07 JST (written by `loop.sh state`). Harness c417014e committed; 4bd3b538 deployed (not the same).
-**Live, and stopped in the last day:** run-f7afbdbc running at scaffold; run-d10d71e0 running at product_manager; run-7443dc3b running at principal_architect; run-e90373a0 running at principal_architect; run-2d4fa8c1 running at defect_remediation; run-168eb4ec running at technical_lead
-**Last scored:** run-7d3d76e8 notes-api-go 9/9 (completed, handoff 1.0; scored 12-20 06:07 JST); run-fd0543f9 shortlinks-api 8/8 (completed, mixed, 125 active min, handoff 1.0; scored 12-20 05:57 JST); run-dabc1f4e csvsum-cli 9/9 (completed, mixed, 90 active min, handoff 1.0; scored 12-20 05:22 JST).
+**As of:** 12-20 06:52 JST (written by `loop.sh state`). Harness cb04c48f committed; 4bd3b538 deployed (not the same).
+**Live, and stopped in the last day:** run-f7afbdbc running at specialist_backend_0; run-692ae03e running at product_manager; run-2d4fa8c1 running at release; run-7443dc3b running at principal_architect; run-d10d71e0 running at principal_architect; run-e90373a0 running at principal_architect
+**Last scored:** run-168eb4ec roombook-api 10/10 (completed, handoff 1.0; scored 12-20 06:52 JST); run-7d3d76e8 notes-api-go 9/9 (completed, mixed, 60 active min, handoff 1.0; scored 12-20 06:07 JST); run-fd0543f9 shortlinks-api 8/8 (completed, mixed, 125 active min, handoff 1.0; scored 12-20 05:57 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | c417014e committed; 4bd3b538 deployed (not the same); the fix log's latest row LF.2310. |
-| Runs | 6 live: run-f7afbdbc running at scaffold; run-d10d71e0 running at product_manager; run-7443dc3b running at principal_architect; run-e90373a0 running at principal_architect; run-2d4fa8c1 running at defect_remediation; run-168eb4ec running at technical_lead. |
+| Harness | cb04c48f committed; 4bd3b538 deployed (not the same); the fix log's latest row LF.2310. |
+| Runs | 6 live: run-f7afbdbc running at specialist_backend_0; run-692ae03e running at product_manager; run-2d4fa8c1 running at release; run-7443dc3b running at principal_architect; run-d10d71e0 running at principal_architect; run-e90373a0 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4bd3b538 (dirty tree, 2026-12-20 06:03 JST); `suite-production` green on 4bd3b538 (dirty tree, 2026-12-20 06:06 JST). |
@@ -57,6 +57,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 05:57 JST: LF.2308 and LF.2309 deployed (4bd3b538). shortlinks-api completed (scoring); notes-api-js started. Six live: bookmarks-py, notes-api go/java/ruby/js, roombook-api.
 - 12-20 06:01 JST: shortlinks-api 8/8, 4/4, delivered (mixed). LF.2310 (a file plan entry's denial is that file's) committed, both suites green, held for the next deploy.
 - 12-20 06:09 JST: notes-api-go 9/9, 8/8, delivered with cuts (mixed). tasks-api started. Six live: bookmarks-py, notes-api java/ruby/js, roombook-api, tasks-api.
+- 12-20 06:59 JST: roombook-api 10/10, 5/5, delivered (mixed; mutation 6 of 12). notes-api-php started; six live. LF.2310 also covers the component list's entries (held for the next deploy).
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

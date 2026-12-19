@@ -738,17 +738,18 @@ def _subjects(statement: str, sections: list[str]) -> list[str]:
                   and not _A_KIND_OF_CASE.fullmatch(subject) and not _A_DENIAL_PHRASE.fullmatch(subject))
 
 
-#: An entry of the file plan opens with the file it describes, in code quotes or as a path.
+#: The sections whose every entry describes one file, and opens with it, in code quotes or as a path.
+_ONE_FILE_AN_ENTRY = frozenset({"file_plan", "component_boundaries"})
 _ABOUT_A_FILE = re.compile(
     r"^\s*(?:(?:[-*•]|\d{1,2}[.)])\s+)?(?:[A-Za-z][\w /&-]{0,40}:\s*)?"
     r"(?:`(?P<quoted>[\w./-]+\.[A-Za-z]{1,6})`|(?P<path>[\w.-]+/[\w./-]*\.[A-Za-z]{1,6}))")
 
 
 def _about_another_file(section: str, denying: str, other: str) -> bool:
-    """A denial in the file plan's entry for one file is that file's: only a statement naming the file can contradict
+    """A denial in the entry for one file is that file's: only a statement naming the file can contradict
     it. Measured over four days: "this module has no such import" was set against the section naming the library the
     product uses. Elsewhere a file named beside a denial ("`notes.json` - no relational database") is the product's."""
-    led = _ABOUT_A_FILE.match(denying) if section == "file_plan" else None
+    led = _ABOUT_A_FILE.match(denying) if section in _ONE_FILE_AN_ENTRY else None
     if not led:
         return False
     return (led.group("quoted") or led.group("path")).rsplit("/", 1)[-1] not in other

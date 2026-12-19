@@ -39,3 +39,9 @@ def test_a_statement_naming_the_same_file_still_contradicts_it():
     other = {"data_contracts": ["The types in models.py need a FastAPI import for every field."]}
 
     assert len(opposite_statements({"file_plan": [denial]}, other)) == 1
+
+
+def test_a_component_s_entry_is_one_file_s_too():
+    denial = "app/storage.py - the only module that opens the database. It has no FastAPI import."
+
+    assert opposite_statements({"component_boundaries": [denial]}, USED) == []

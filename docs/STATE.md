@@ -54,7 +54,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 23:52 JST: expenses-api completed; slot refilled with notes-api-falcon (run-8d22c381).
 - 12-19 23:55 JST: expenses-api (mixed) 10/10, 6/6, delivered; suite caught 2 of 12 changes (`reports/product-reviews/2026-12-19-expenses-api.md`).
 - 12-20 00:10 JST: tipsplit-page 9/9, 5/5, delivered (`reports/product-reviews/2026-12-19-tipsplit-page.md`); slot refilled with wordstats-cli (run-f925e929). LF.2304 (a page-check finding was closed on a criterion's passing tests) deployed.
-- 12-20 00:44 JST: web-todo-react (mixed) 10/10, 6/6, delivered with known defects: the list's name "Tasks" is still on its section (`reports/product-reviews/2026-12-20-web-todo-react.md`). Slot refilled with tasks-api-change (run-0bf9662c).
+- 12-20 00:42 JST: web-todo-react (mixed) 10/10, 6/6, delivered with known defects: the list's name "Tasks" is still on its section (`reports/product-reviews/2026-12-20-web-todo-react.md`). Slot refilled with tasks-api-change (run-0bf9662c).
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

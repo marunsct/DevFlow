@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 23:52 JST (written by `loop.sh state`). Harness a3becc22 committed; 5292493a deployed (not the same).
-**Live, and stopped in the last day:** run-ea73a897 running at technical_lead; run-b1cc1686 running at principal_architect; run-5098b340 running at defect_remediation; run-2a65a6a0 running at milestone_review; run-89b3217c running at principal_architect; run-22523ee7 failed at failed
-**Last scored:** run-95465327 expenses-api 10/10 (completed, handoff 0.875; scored 12-19 23:52 JST); run-fe722bb5 league-api 9/9 (completed, mixed, 94 active min, handoff 1.0; scored 12-19 23:24 JST); run-473fbddd accesslog-cli 9/9 (completed, mixed, 65 active min, handoff 1.0; scored 12-19 23:22 JST).
+**As of:** 12-19 23:54 JST (written by `loop.sh state`). Harness daa1be27 committed; 5292493a deployed (not the same).
+**Live, and stopped in the last day:** run-5098b340 running at defect_fix_3_2; run-8d22c381 running at consult_database; run-ea73a897 running at technical_lead; run-b1cc1686 running at principal_architect; run-89b3217c running at principal_architect; run-22523ee7 failed at failed
+**Last scored:** run-95465327 expenses-api 10/10 (completed, mixed, 136 active min, handoff 0.875; scored 12-19 23:52 JST); run-fe722bb5 league-api 9/9 (completed, mixed, 94 active min, handoff 1.0; scored 12-19 23:24 JST); run-473fbddd accesslog-cli 9/9 (completed, mixed, 65 active min, handoff 1.0; scored 12-19 23:22 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | a3becc22 committed; 5292493a deployed (not the same); the fix log's latest row LF.2303. |
-| Runs | 6 live: run-ea73a897 running at technical_lead; run-b1cc1686 running at principal_architect; run-5098b340 running at defect_remediation; run-2a65a6a0 running at milestone_review; run-89b3217c running at principal_architect; run-22523ee7 failed at failed. |
+| Harness | daa1be27 committed; 5292493a deployed (not the same); the fix log's latest row LF.2303. |
+| Runs | 6 live: run-5098b340 running at defect_fix_3_2; run-8d22c381 running at consult_database; run-ea73a897 running at technical_lead; run-b1cc1686 running at principal_architect; run-89b3217c running at principal_architect; run-22523ee7 failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 5292493a (clean tree, 2026-12-19 22:07 JST); `suite-production` green on 5292493a (clean tree, 2026-12-19 22:10 JST). |
@@ -52,6 +52,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 - 12-19 23:38-23:49 JST (owner): all six runs paused at stage boundaries, `loop.sh diagnose --again --deep`, all resumed. Tools, edits and reply salvage pass (a structured answer offered 2/3); no guidance lines needed; measured cap 2 requests at once, so each of six runs sends 1 (in force since 21:17 by the run-start probe).
 - 12-19 23:52 JST: expenses-api completed; slot refilled with notes-api-falcon (run-8d22c381).
+- 12-19 23:55 JST: expenses-api (mixed) 10/10, 6/6, delivered; suite caught 2 of 12 changes (`reports/product-reviews/2026-12-19-expenses-api.md`).
 
 ## Off until measured
 BATCH_ACCEPTANCE_AUTHOR (web tools are on since 11-23, measured from there). Hosted-model

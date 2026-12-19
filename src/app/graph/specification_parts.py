@@ -342,6 +342,27 @@ def grouped_by_finding(chosen: list[str], required_changes: str) -> list[tuple[s
     return [tuple(group) for group in groups]
 
 
+#: Characters of current section text one revising reply can write again. Measured on three runs: replies asked for 7
+#: to 13 sections at once were cut at the reply limit, continued, and lost whole every time.
+REVISION_CHARACTERS = 40_000
+
+
+def in_replies(group: tuple[str, ...], sizes: dict[str, int]) -> list[tuple[str, ...]]:
+    """`group` as the calls that write it, in order: whole when one reply holds it, else a few sections at a time."""
+    if sum(sizes.get(name, 0) for name in group) <= REVISION_CHARACTERS:
+        return [group]
+    calls: list[list[str]] = [[]]
+    held = 0
+    for name in group:
+        size = sizes.get(name, 0)
+        if calls[-1] and (len(calls[-1]) == SECTIONS_PER_REVISION or held + size > REVISION_CHARACTERS):
+            calls.append([])
+            held = 0
+        calls[-1].append(name)
+        held += size
+    return [tuple(call) for call in calls]
+
+
 def _the_form_of(parameters: dict[str, Any], names: Any) -> str:
     """The schema of the named sections, so a section that holds nothing yet still has a form to be written in.
 
@@ -411,7 +432,7 @@ def revised_in_place(specification: Any, required_changes: str, model: Any, cont
     core = _sections_as_json(specification, CORE)
     cross_checked = cross.enabled()
 
-    def revise(names: tuple[str, ...]) -> dict[str, Any] | None:
+    def revise(names: tuple[str, ...], rewritten: dict[str, Any]) -> dict[str, Any] | None:
         current = _sections_as_json(specification, names)
         request = "\n\n".join(part for part in (
             "A software product's technical specification was reviewed. Rewrite the sections below so "
@@ -423,14 +444,28 @@ def revised_in_place(specification: Any, required_changes: str, model: Any, cont
             # What the sections left as they are say on the same subjects (DESIGN_REVISION_CROSS_CHECKED).
             cross.related_block(specification, names, (*chosen, *CORE), required_changes) if cross_checked else "",
             _the_form_of(parameters, names),
+            "--- Rewritten just now for the same changes: keep every path, name, signature and message as these "
+            "have it ---\n" + json.dumps(rewritten, indent=1, default=str) if rewritten else "",
             "--- The sections to rewrite, as they stand ---\n" + json.dumps(current, indent=1, default=str),
             "Reply with one JSON object and nothing else. Its keys are exactly: " + ", ".join(names)
             + ". Each value has the form its schema gives, whatever the section holds now.",
         ) if part)
         return revision_reply(model, request, names, parameters, current)
 
+    sizes = {name: len(json.dumps(_sections_as_json(specification, (name,)), default=str)) for name in chosen}
+
+    def revise_group(group: tuple[str, ...]) -> dict[str, Any] | None:
+        # Sections one finding ties together must agree: too large for one reply, each call sees the ones before.
+        rewritten: dict[str, Any] = {}
+        for names in in_replies(group, sizes):
+            part = revise(names, rewritten)
+            if part is None:
+                return None
+            rewritten.update(part)
+        return rewritten
+
     with ThreadPoolExecutor(max_workers=len(groups)) as pool:
-        written = mapped_in_this_context(pool, revise, groups)
+        written = mapped_in_this_context(pool, revise_group, groups)
     if any(part is None for part in written):
         return None
     update = {k: v for part in written for k, v in part.items()}

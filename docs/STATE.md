@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 15:11 JST (written by `loop.sh state`). Harness 60c0ce2b committed; 60c0ce2b deployed.
-**Live, and stopped in the last day:** run-283d290e running at principal_architect; run-d0315d4e running at principal_architect; run-c29bca7d running at principal_architect; run-a43e9025 running at acceptance_author_3; run-dcd002fe running at defect_remediation; run-703c86c2 running at release
-**Last scored:** run-4666f1e5 notes-api-hono 9/9 (completed, 106 active min, handoff 1.0; scored 12-19 11:38 JST); run-cc964805 hours-cli 9/9 (completed, 112 active min, handoff 1.0; scored 12-19 11:37 JST); run-6e7acae1 polls-api 8/9 (completed, FALSE ACCEPTANCE, 98 active min, handoff 1.0; scored 12-19 11:23 JST).
+**As of:** 12-19 15:26 JST (written by `loop.sh state`). Harness 22aad73c committed; 60c0ce2b deployed (not the same).
+**Live, and stopped in the last day:** run-c29bca7d running at acceptance_author_0; run-77a8c05d running at principal_architect; run-d0315d4e running at architecture_review; run-283d290e running at principal_architect; run-dcd002fe running at technical_lead; run-a43e9025 running at technical_lead
+**Last scored:** run-703c86c2 fullstack-bookmarks 8/8 (completed, mixed, 0 active min, handoff 1.0; scored 12-19 15:22 JST); run-4666f1e5 notes-api-hono 9/9 (completed, 106 active min, handoff 1.0; scored 12-19 11:38 JST); run-cc964805 hours-cli 9/9 (completed, 112 active min, handoff 1.0; scored 12-19 11:37 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 60c0ce2b committed; 60c0ce2b deployed; the fix log's latest row LF.2292. |
-| Runs | 6 live: run-283d290e running at principal_architect; run-d0315d4e running at principal_architect; run-c29bca7d running at principal_architect; run-a43e9025 running at acceptance_author_3; run-dcd002fe running at defect_remediation; run-703c86c2 running at release. |
+| Harness | 22aad73c committed; 60c0ce2b deployed (not the same); the fix log's latest row LF.2292. |
+| Runs | 6 live: run-c29bca7d running at acceptance_author_0; run-77a8c05d running at principal_architect; run-d0315d4e running at architecture_review; run-283d290e running at principal_architect; run-dcd002fe running at technical_lead; run-a43e9025 running at technical_lead. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on dbfaf921 (dirty tree, 2026-12-19 12:02 JST); `suite-production` green on dbfaf921 (dirty tree, 2026-12-19 12:05 JST). |
@@ -34,6 +34,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 scored on 0aedd58c, all clean: wordstats-cli 8/8, hours-cli 9/9 (with cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, fixed by LF.2290; left the held-out set, a new brief is owed). Before the 09:39 deploy, mixed: reading-list 10/10, stale-knowledge 9/9, tasks-api-change 15/15; hono failed on an unfixable finding (9/9 hidden; LF.2288-2289). Reviews: `reports/product-reviews/2026-12-19-*.md`; earlier 12-19 and 12-18 results in the fix log and `reports/`.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model now served at :2001 (engine 'citron', 8 slots, 2 replicas; stable or no cache key hit 4 of 4, a fresh key per request 0 of 4); the four-run testing runs on it (26672a3a, 12-18: textkit-lib delivered 8/8, 7/7, cache 62%; web-todo delivered 10/10, 6/6; polls-api 8/9 not_deliverable, an honest hold (an empty vote option answered 409, one hidden test lost, no silent loss)
+- 12-19 15:22 JST: fullstack-bookmarks (mixed) 8/8, 7/7, delivered (`reports/product-reviews/2026-12-19-fullstack-bookmarks.md`); slot refilled with roombook-api (run-77a8c05d). Recurring: suites locked with review holes still open (bookmarks, tasks-api-change).
 - Found: a textkit stub reached 9 runs of other products through the old library entries.
 - Filed: `SWITCHES_OFF` accepts a built-in switch name and ignores it (a falsely labelled off arm; refuse it in `loop.sh bench` and the start API); `ON_BY_DEFAULT = False` in `verify_after_write` misleads (it is built in, on since LF.439); the concurrency probe is to re-run when no run is live; silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-19 22:49 JST (written by `loop.sh state`). Harness 4f3d700b committed; 5292493a deployed (not the same).
-**Live, and stopped in the last day:** run-fe722bb5 running at specialist_testing_4; run-ea73a897 running at acceptance_author_1; run-d78860c2 running at defect_fix_1_1; run-2a65a6a0 running at architecture_review; run-95465327 running at technical_lead; run-473fbddd running at technical_lead
-**Last scored:** run-d911865c guestbook-app 9/9 (completed, mixed, 157 active min, handoff 1.0; scored 12-19 22:37 JST); run-8a04f371 dupes-cli 10/10 (completed, mixed, 92 active min, handoff 1.0; scored 12-19 22:14 JST); run-eae226a3 signups-api 0/10 (completed, FALSE ACCEPTANCE, mixed, 83 active min, handoff 1.0; scored 12-19 22:01 JST).
+**As of:** 12-19 23:08 JST (written by `loop.sh state`). Harness f435d7d5 committed; 5292493a deployed (not the same).
+**Live, and stopped in the last day:** run-fe722bb5 running at defect_fix_3_2; run-2a65a6a0 running at acceptance_author_1; run-5098b340 running at tools_models; run-ea73a897 running at technical_lead; run-95465327 running at specialist_dispatch; run-22523ee7 failed at failed
+**Last scored:** run-d78860c2 splitbill-cli 10/10 (completed, mixed, 79 active min, handoff 1.0; scored 12-19 23:07 JST); run-d911865c guestbook-app 9/9 (completed, mixed, 157 active min, handoff 1.0; scored 12-19 22:37 JST); run-8a04f371 dupes-cli 10/10 (completed, mixed, 92 active min, handoff 1.0; scored 12-19 22:14 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 4f3d700b committed; 5292493a deployed (not the same); the fix log's latest row LF.2303. |
-| Runs | 6 live: run-fe722bb5 running at specialist_testing_4; run-ea73a897 running at acceptance_author_1; run-d78860c2 running at defect_fix_1_1; run-2a65a6a0 running at architecture_review; run-95465327 running at technical_lead; run-473fbddd running at technical_lead. |
+| Harness | f435d7d5 committed; 5292493a deployed (not the same); the fix log's latest row LF.2303. |
+| Runs | 6 live: run-fe722bb5 running at defect_fix_3_2; run-2a65a6a0 running at acceptance_author_1; run-5098b340 running at tools_models; run-ea73a897 running at technical_lead; run-95465327 running at specialist_dispatch; run-22523ee7 failed at failed. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 5292493a (clean tree, 2026-12-19 22:07 JST); `suite-production` green on 5292493a (clean tree, 2026-12-19 22:10 JST). |
@@ -40,6 +40,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-19 22:05 JST: signups-api (mixed) 0/10, **silent loss**, delivered with known defects (`reports/product-reviews/2026-12-19-signups-api.md`): the start file the harness wrote ran the system's Python (LF.2303). Slot refilled with accesslog-cli (run-473fbddd).
 - 12-19 22:15 JST: dupes-cli (mixed) 10/10, 5/5, known defects (`reports/product-reviews/2026-12-19-dupes-cli.md`). Slot refilled with web-todo-react (run-ea73a897).
 - 12-19 22:50 JST: guestbook-app (mixed) 9/9, 4/4, delivered (`reports/product-reviews/2026-12-19-guestbook-app.md`). Slot refilled with tipsplit-page (run-2a65a6a0).
+- 12-19 23:08 JST: splitbill-cli (mixed) 10/10, 4/4, delivered (`reports/product-reviews/2026-12-19-splitbill-cli.md`). Slot refilled with notes-api (run-5098b340).
 - Deploys 12-19: LF.2290-2303; the latest is 5292493a (22:13 JST).
 - Recurring: suites locked with review holes still open.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.

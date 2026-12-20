@@ -544,7 +544,7 @@ _A_NAMED_VARIABLE = re.compile(
     r"^\s*[-*]\s*`?([A-Z][A-Z0-9_]*)`?\s*:\s*(.*?)\s*(?i:environment\s+variable)\s*:\s*`?\1`?\.?\s*$")
 #: Any other phrasing: a line that calls an upper-case name an environment variable or a setting. Three forms were
 #: added one release at a time (LF.756, LF.797, LF.809); this reads the next one without a fourth.
-_ANY_NAMED_SETTING = re.compile(r"(?<![\w`])`?([A-Z][A-Z0-9]*_[A-Z0-9_]+|[A-Z]{3,}[A-Z0-9]*)`?(?![\w])")
+_ANY_NAMED_SETTING = re.compile(r"(?<![\w`.])`?([A-Z][A-Z0-9]*_[A-Z0-9_]+|[A-Z]{3,}[A-Z0-9]*)`?(?![\w])")
 #: A bullet of the Configuration section that opens with an upper-case name and a dash or colon: `- DATA_DIR - the
 #: directory holding the file; defaulting to "data"`. Under that heading it is a setting though no word calls it one;
 #: measured on three releases, the line was read for no variable and the README named no setting.
@@ -1153,6 +1153,11 @@ def complete_the_handoff(repo_root: str | Path) -> list[str]:
         declared = [(name, default or given.get(name, ""), meaning)
                     for name, default, meaning in specified if read is None or name in read or name in given] or started
         variables = [row for row in (_a_clean_row(*v) for v in declared if v[0] not in text) if row]
+        if not variables:
+            # Every description unreadable: the names still go, each with the start script's default. Measured on one
+            # release, long sentences for `PORT`, `DATA_DIR` and `HOST` left a README naming no setting at all.
+            variables = [(name, given.get(name, ""), "a setting the product reads")
+                         for name, _, _ in declared if name not in text]
         if variables and not _A_CONFIGURATION_HEADING.search(text):
             # What the product reads, from the specification's own Configuration (HR2.PR.2): 3 of 63 READMEs named
             # `PORT` or `DATA_DIR`, though every specification listed them. A README with a section of its own on its

@@ -435,6 +435,8 @@ def lock(repo_root: str | Path) -> dict[str, str]:
     # A test the runner would never collect - in a definition a later one of the same name replaces - is renamed into
     # view before the suite is frozen with it (LF.2204).
     rename_definitions_a_later_one_replaces(repo_root)
+    # A browser test's one-off read of the page is retried, not raced: frozen in that form (LF.2316).
+    retry_reads_made_once(repo_root)
     snapshot = root / SNAPSHOT_DIR
     before = _the_files_of(snapshot)
     shutil.rmtree(snapshot, ignore_errors=True)
@@ -477,6 +479,26 @@ def rename_definitions_a_later_one_replaces(repo_root: str | Path) -> list[str]:
     except Exception:  # noqa: BLE001 - the suite stays as written
         logger.debug("Could not rename replaced suite definitions", exc_info=True)
         return []
+
+
+def retry_reads_made_once(repo_root: str | Path) -> int:
+    """Assert each one-off page read of the browser suite by retrying it (`stacks.page_reads`); how many. Never raises."""
+    from app.stacks import page_reads
+
+    rewritten = 0
+    try:
+        for path in suite_files(repo_root):
+            if path.suffix.lower() not in (".js", ".ts", ".mjs", ".cjs"):
+                continue
+            text, count = page_reads.retrying(path.read_text(encoding="utf-8"))
+            if count:
+                path.write_text(text, encoding="utf-8")
+                rewritten += count
+        if rewritten:
+            logger.info("%d one-off page read(s) in the suite are now retried until they match", rewritten)
+    except (OSError, UnicodeDecodeError):
+        logger.debug("Could not rewrite the suite's one-off reads", exc_info=True)
+    return rewritten
 
 
 #: The mark in `repairing` for a repair that adds criterion ids to the names of tests it could not list first.
@@ -854,7 +876,7 @@ def _assertions_in(block: str) -> int:
 #: An error a program raises in its own code - not an assertion: a name, an attribute or a call it got wrong.
 _A_CODE_ERROR = re.compile(r"\b(?:AttributeError|TypeError|NameError|ReferenceError|UnboundLocalError|SyntaxError)\b")
 #: A line that asserts, in the runners the packs use: `assert`, `expect(...)`, `assertEqual(...)`, `.should`.
-_ASSERTS = re.compile(r"\bassert\b|\bexpect\s*\(|\bassert[A-Z_]\w*\s*\(|\.should\b")
+_ASSERTS = re.compile(r"\bassert\b|\bexpect\s*(?:\.\s*poll\s*)?\(|\bassert[A-Z_]\w*\s*\(|\.should\b")
 
 
 def _failed_on_its_own_code(repo_root: str | Path, title: str, file_name: str) -> bool:
@@ -4424,7 +4446,7 @@ def tests_that_assert_an_unstated_order(repo_root: str | Path) -> list[str]:
 _A_FILTERING_SENTENCE = re.compile(r"[^.\n]*\bfilter[^.\n]*", re.I)
 #: A state-changing step on the page: ticking, unticking, typing and confirming, or a further press.
 _A_CHANGING_STEP = re.compile(r"\.(?:check|uncheck|setChecked|press|click|fill|dblclick)\s*\(")
-_AN_ASSERTION = re.compile(r"\bexpect(?:\.soft)?\s*\(")
+_AN_ASSERTION = re.compile(r"\bexpect(?:\.soft|\.poll)?\s*\(")
 
 
 def views_never_acted_within(repo_root: str | Path, brief_text: str) -> list[str]:
@@ -6882,7 +6904,7 @@ _SPEAKS_OF_THE_PRODUCT = re.compile(
     r"stopped|errors?|invalid|rejected|denied|unauthori[sz]ed|forbidden)\b", re.I)
 #: A line that raises, in the languages' own words; an assertion's message is the test checking, and is not here.
 _RAISES = re.compile(r"\b(?:raise|throw|panic!?|bail!?|\w*Fatal\w*)\b|\w*(?:Error|Exception)\s*\(")
-_AN_ASSERTION = re.compile(r"\b(?:assert\w*|expect\w*|\w*\.fail|fail)\s*\(|\bassert\b")
+_AN_ASSERTION = re.compile(r"\b(?:assert\w*|expect(?:\.poll)?\w*|\w*\.fail|fail)\s*\(|\bassert\b")
 #: Reading what the product answered, on or just above the line that raises.
 _READS_A_REPLY = re.compile(r"\b(?:status\w*|response|resp|res|reply|answer|fetch\w*|urlopen|ok|json)\b", re.I)
 _ONLY_COMMENTARY = re.compile(r"""^\s*(?:#|//|/\*|\*|["'`])""")

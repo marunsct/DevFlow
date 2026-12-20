@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-21 00:50 JST (written by `loop.sh state`). Harness 7354b7fa committed; 5f12ac57 deployed (not the same).
-**Live, and stopped in the last day:** run-38f720dc running at acceptance_author_0; run-503a4b12 running at tools_models; run-188876a0 running at defect_remediation; run-c76c4366 running at acceptance_author_2; run-064eeb1f running at escalation; run-4b255c8e running at principal_architect
-**Last scored:** run-f92c7e5b accesslog-cli 9/9 (completed, mixed, 83 active min, handoff 1.0; scored 12-21 00:49 JST); run-92dfb9e5 splitbill-cli 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-21 00:32 JST); run-4c48eaa0 signups-api 10/10 (completed, mixed, 113 active min, handoff 0.875; scored 12-21 00:21 JST).
+**As of:** 12-21 01:13 JST (written by `loop.sh state`). Harness 3c78855b committed; 5f12ac57 deployed (not the same).
+**Live, and stopped in the last day:** run-c76c4366 running at technical_lead; run-503a4b12 running at acceptance_author_1; run-188876a0 running at acceptance_review_2; run-4b255c8e running at acceptance_review_3; run-38f720dc running at technical_lead; run-5ff6100e running at principal_architect
+**Last scored:** run-064eeb1f guestbook-app 9/9 (completed, mixed, 144 active min, handoff 0.875; scored 12-21 01:04 JST); run-f92c7e5b accesslog-cli 9/9 (completed, mixed, 83 active min, handoff 1.0; scored 12-21 00:49 JST); run-92dfb9e5 splitbill-cli 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-21 00:32 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 7354b7fa committed; 5f12ac57 deployed (not the same); the fix log's latest row LF.2319. |
-| Runs | 6 live: run-38f720dc running at acceptance_author_0; run-503a4b12 running at tools_models; run-188876a0 running at defect_remediation; run-c76c4366 running at acceptance_author_2; run-064eeb1f running at escalation; run-4b255c8e running at principal_architect. |
+| Harness | 3c78855b committed; 5f12ac57 deployed (not the same); the fix log's latest row LF.2320. |
+| Runs | 6 live: run-c76c4366 running at technical_lead; run-503a4b12 running at acceptance_author_1; run-188876a0 running at acceptance_review_2; run-4b255c8e running at acceptance_review_3; run-38f720dc running at technical_lead; run-5ff6100e running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 8bd3617f (dirty tree, 2026-12-21 00:31 JST); `suite-production` green on 5f12ac57 (dirty tree, 2026-12-20 11:57 JST). |
+| Suites | `suite` green on 3c78855b (dirty tree, 2026-12-21 01:12 JST); `suite-production` green on 5f12ac57 (dirty tree, 2026-12-20 11:57 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -45,19 +45,9 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Filed: `SWITCHES_OFF` accepts a built-in switch name and ignores it (a falsely labelled off arm; refuse it in `loop.sh bench` and the start API); `ON_BY_DEFAULT = False` in `verify_after_write` misleads (it is built in, on since LF.439); the concurrency probe is to re-run when no run is live; silent-edge options 1-5 in `reports/audits/2026-12-18-silent-edge-loss.md`.
 - Models: build model only (`FRONTIER=false`: the settings name a hosted judgement model, not used by the loop); per-request sessions (`.env` MODEL_SESSION_SCOPE=request).
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
-- 12-19 23:38-23:49 JST (owner): all six runs paused at stage boundaries, `loop.sh diagnose --again --deep`, all resumed. Tools, edits and reply salvage pass (a structured answer offered 2/3); no guidance lines needed; measured cap 2 requests at once, so each of six runs sends 1 (in force since 21:17 by the run-start probe).
-- 12-19 23:50 to 12-20 03:47: 13 runs scored (`reports/product-reviews/2026-12-19-*.md`, `2026-12-20-*.md`): every hidden and quality test passes, no silent
-  loss; known defects in web-todo-react and notes-api-falcon, cuts in notes-api-rust; most mixed versions. The locked suites are the weak part (several caught
-  only 5-7 of 12 deliberate changes, expenses-api 2 of 12).
-- 12-20 04:00-07:08 JST, all delivered and passing every hidden and quality test: hours-cli, notes-api-stale-knowledge, isbn-lib 9/9, csvsum-cli 9/9,
-  shortlinks-api 8/8, notes-api-go 9/9, roombook-api 10/10 (mixed versions). web-todo failed (LF.2307). LF.2307-2309 deployed (4bd3b538).
-- 12-20 07:23 JST: bookmarks-py failed at 14 of 16, both failing tests faulty (LF.2312). Committed, not yet deployed: LF.2310, LF.2311 (oversized design
-  revisions failed and spec stages ran over an hour). Deploy once runs leave the specification stage. Six live: notes-api java/js/php/ruby, tasks-api, numerals-lib.
-- 12-20 07:42-10:54 JST, eight briefs delivered, each passing every hidden and quality test: notes-api java/js/php, numerals-lib, recipescale-cli, pantry-api, tasks-api, openhours-lib (all mixed by deploys). LF.2310-2315 built and live (13a429aa).
-- 12-20 11:26 JST: fullstack-reading-list 10/10, 5/5, known defects (mixed; a locked test raced the page). accesslog-cli started. LF.2316 (one-off page reads are retried from the lock on) committed, not yet deployed.
-- 12-20 11:52 JST: LF.2316 live (5f12ac57). The scorer's fixtures stopped a service that logged much (LF.2317): notes-api-ruby's two lost cases were that. 12 tasks-api and 2 other past scores have a timeout loss that may be the same. league-api started. notes-api-ruby rescored 9/9, 8/8.
+- 12-19 23:38 to 12-20 11:52 JST: after `diagnose --again --deep` (owner), about 30 briefs delivered, nearly all passing every hidden and quality test (mostly mixed; reviews in `reports/product-reviews/`). The locked suites are the weak part (as few as 2 of 12 deliberate changes caught). LF.2307-2316 live; LF.2317: some past timeout losses may be the scorer's own.
 - 12-20 11:54-23:46 JST: the owner had every run paused while the GPUs were in other use; 23:46 all six resumed on the owner's word (engine up, `ready` ALL READY); audit cron recreated.
-- 12-21 00:32 JST: dupes-cli 10/10, 5/5 and signups-api 10/10, 6/6; splitbill-cli 10/10, 4/4 (two major review findings open at release). accesslog-cli 9/9, 4/4. expenses-api, tipsplit-page, web-todo-react and wordstats-cli started. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) is in use. LF.2319 (a test run's database shipped) is committed, **not deployed**: it goes with the next bundle.
+- 12-21 00:00-01:15 JST: dupes-cli, signups-api, splitbill-cli, accesslog-cli and guestbook-app delivered, every hidden and quality test passing; each slot refilled. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) in use; LF.2319 (a test run's database shipped) and LF.2320 (contract commands run at the root with no stack record) deploying as one bundle.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

@@ -1834,6 +1834,14 @@ def _put_back_what_the_commands_wrote(root: Path, before: dict[str, str]) -> Non
         logger.debug("Could not put back what the contract's commands wrote", exc_info=True)
 
 
+def _the_folder_the_run_pinned(root: Path) -> str:
+    """The project folder of a run that has no stack record (a setup that could not be proven), "" when none."""
+    from app.tools.repository import pinned_project_directory
+
+    name = pinned_project_directory(root) or ""
+    return name if name and (root / name).is_dir() else ""
+
+
 def _the_commands_kept(checks: list[Check], root: Path, project: str, runner: Any,
                        brief: str | None = None) -> tuple[list[str], list[str]]:
     """(failures, unchecked) for the contract's command lines, each run as itself in the project; `brief` decides
@@ -3390,7 +3398,7 @@ def what_the_contract_checks_find(repo_root: str | Path, *, runner: Any = None, 
             )
         found = contract.the_pack(root)
         record = found[1] if found else (contract.read(root) or {})
-        project_name = str(record.get("project") or "")
+        project_name = str(record.get("project") or "") or _the_folder_the_run_pinned(root)
         project = root / project_name
         run = runner or suite._sandbox_runner(root)  # noqa: SLF001 - the suite's own runner
         probe = PROBE_RUNNERS.get(found[0].probe_runner) if found else None

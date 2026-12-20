@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-21 00:33 JST (written by `loop.sh state`). Harness d14de36e committed; 5f12ac57 deployed (not the same).
-**Live, and stopped in the last day:** run-188876a0 running at acceptance_author_5; run-f92c7e5b running at advice_review_ui_ux; run-4b255c8e running at product_manager; run-064eeb1f running at specialist_testing_1; run-c76c4366 running at principal_architect; run-38f720dc running at principal_architect
-**Last scored:** run-92dfb9e5 splitbill-cli 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-21 00:32 JST); run-4c48eaa0 signups-api 10/10 (completed, mixed, 113 active min, handoff 0.875; scored 12-21 00:21 JST); run-a7820fd2 dupes-cli 10/10 (completed, mixed, 93 active min, handoff 1.0; scored 12-21 00:20 JST).
+**As of:** 12-21 00:50 JST (written by `loop.sh state`). Harness 7354b7fa committed; 5f12ac57 deployed (not the same).
+**Live, and stopped in the last day:** run-38f720dc running at acceptance_author_0; run-503a4b12 running at tools_models; run-188876a0 running at defect_remediation; run-c76c4366 running at acceptance_author_2; run-064eeb1f running at escalation; run-4b255c8e running at principal_architect
+**Last scored:** run-f92c7e5b accesslog-cli 9/9 (completed, mixed, 83 active min, handoff 1.0; scored 12-21 00:49 JST); run-92dfb9e5 splitbill-cli 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-21 00:32 JST); run-4c48eaa0 signups-api 10/10 (completed, mixed, 113 active min, handoff 0.875; scored 12-21 00:21 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | d14de36e committed; 5f12ac57 deployed (not the same); the fix log's latest row LF.2319. |
-| Runs | 6 live: run-188876a0 running at acceptance_author_5; run-f92c7e5b running at advice_review_ui_ux; run-4b255c8e running at product_manager; run-064eeb1f running at specialist_testing_1; run-c76c4366 running at principal_architect; run-38f720dc running at principal_architect. |
+| Harness | 7354b7fa committed; 5f12ac57 deployed (not the same); the fix log's latest row LF.2319. |
+| Runs | 6 live: run-38f720dc running at acceptance_author_0; run-503a4b12 running at tools_models; run-188876a0 running at defect_remediation; run-c76c4366 running at acceptance_author_2; run-064eeb1f running at escalation; run-4b255c8e running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 8bd3617f (dirty tree, 2026-12-21 00:31 JST); `suite-production` green on 5f12ac57 (dirty tree, 2026-12-20 11:57 JST). |
@@ -57,7 +57,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 11:26 JST: fullstack-reading-list 10/10, 5/5, known defects (mixed; a locked test raced the page). accesslog-cli started. LF.2316 (one-off page reads are retried from the lock on) committed, not yet deployed.
 - 12-20 11:52 JST: LF.2316 live (5f12ac57). The scorer's fixtures stopped a service that logged much (LF.2317): notes-api-ruby's two lost cases were that. 12 tasks-api and 2 other past scores have a timeout loss that may be the same. league-api started. notes-api-ruby rescored 9/9, 8/8.
 - 12-20 11:54-23:46 JST: the owner had every run paused while the GPUs were in other use; 23:46 all six resumed on the owner's word (engine up, `ready` ALL READY); audit cron recreated.
-- 12-21 00:32 JST: dupes-cli 10/10, 5/5 and signups-api 10/10, 6/6; splitbill-cli 10/10, 4/4 (two major review findings open at release). expenses-api, tipsplit-page and web-todo-react started. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) is in use. LF.2319 (a test run's database shipped) is committed, **not deployed**: it goes with the next bundle.
+- 12-21 00:32 JST: dupes-cli 10/10, 5/5 and signups-api 10/10, 6/6; splitbill-cli 10/10, 4/4 (two major review findings open at release). accesslog-cli 9/9, 4/4. expenses-api, tipsplit-page, web-todo-react and wordstats-cli started. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) is in use. LF.2319 (a test run's database shipped) is committed, **not deployed**: it goes with the next bundle.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

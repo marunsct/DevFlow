@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-21 01:13 JST (written by `loop.sh state`). Harness 3c78855b committed; 5f12ac57 deployed (not the same).
-**Live, and stopped in the last day:** run-c76c4366 running at technical_lead; run-503a4b12 running at acceptance_author_1; run-188876a0 running at acceptance_review_2; run-4b255c8e running at acceptance_review_3; run-38f720dc running at technical_lead; run-5ff6100e running at principal_architect
+**As of:** 12-21 01:21 JST (written by `loop.sh state`). Harness 02e5e0b2 committed; 02e5e0b2 deployed.
+**Live, and stopped in the last day:** run-188876a0 running at milestone_review; run-c76c4366 running at advice_review_ui_ux; run-503a4b12 running at technical_lead; run-4b255c8e running at acceptance_review_4; run-5ff6100e running at architecture_review; run-38f720dc running at ci_gate
 **Last scored:** run-064eeb1f guestbook-app 9/9 (completed, mixed, 144 active min, handoff 0.875; scored 12-21 01:04 JST); run-f92c7e5b accesslog-cli 9/9 (completed, mixed, 83 active min, handoff 1.0; scored 12-21 00:49 JST); run-92dfb9e5 splitbill-cli 10/10 (completed, mixed, 90 active min, handoff 1.0; scored 12-21 00:32 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3c78855b committed; 5f12ac57 deployed (not the same); the fix log's latest row LF.2320. |
-| Runs | 6 live: run-c76c4366 running at technical_lead; run-503a4b12 running at acceptance_author_1; run-188876a0 running at acceptance_review_2; run-4b255c8e running at acceptance_review_3; run-38f720dc running at technical_lead; run-5ff6100e running at principal_architect. |
+| Harness | 02e5e0b2 committed; 02e5e0b2 deployed; the fix log's latest row LF.2320. |
+| Runs | 6 live: run-188876a0 running at milestone_review; run-c76c4366 running at advice_review_ui_ux; run-503a4b12 running at technical_lead; run-4b255c8e running at acceptance_review_4; run-5ff6100e running at architecture_review; run-38f720dc running at ci_gate. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 3c78855b (dirty tree, 2026-12-21 01:12 JST); `suite-production` green on 5f12ac57 (dirty tree, 2026-12-20 11:57 JST). |
+| Suites | `suite` green on 3c78855b (dirty tree, 2026-12-21 01:12 JST); `suite-production` green on 02e5e0b2 (clean tree, 2026-12-21 01:16 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -47,7 +47,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 - 12-19 23:38 to 12-20 11:52 JST: after `diagnose --again --deep` (owner), about 30 briefs delivered, nearly all passing every hidden and quality test (mostly mixed; reviews in `reports/product-reviews/`). The locked suites are the weak part (as few as 2 of 12 deliberate changes caught). LF.2307-2316 live; LF.2317: some past timeout losses may be the scorer's own.
 - 12-20 11:54-23:46 JST: the owner had every run paused while the GPUs were in other use; 23:46 all six resumed on the owner's word (engine up, `ready` ALL READY); audit cron recreated.
-- 12-21 00:00-01:15 JST: dupes-cli, signups-api, splitbill-cli, accesslog-cli and guestbook-app delivered, every hidden and quality test passing; each slot refilled. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) in use; LF.2319 (a test run's database shipped) and LF.2320 (contract commands run at the root with no stack record) deploying as one bundle.
+- 12-21 00:00-01:15 JST: dupes-cli, signups-api, splitbill-cli, accesslog-cli and guestbook-app delivered, every hidden and quality test passing; each slot refilled. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) in use; LF.2319 (a test run's database shipped) and LF.2320 (contract commands run at the root with no stack record) deployed 01:20 (02e5e0b2), all six resumed.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

@@ -51,7 +51,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-21 01:34-01:45 JST: league-api 9/9, 6/6, tipsplit-page 9/9, 5/5, wordstats-cli 8/8, 6/6; notes-api, notes-api-rust and notes-api-csharp started. LF.2321 (the whole page named as a region read as a broken contract) built; goes with the next bundle.
 - 12-21 02:34-03:16 JST: web-todo-react 10/10, 6/6; expenses-api 10/10, 6/6 (README install section missing, 5 unit tests set aside). tasks-api-change and textkit-lib started.
 - 12-21 03:17-03:30 JST: notes-api-csharp 9/9, 8/8 and notes-api-falcon 9/9, 8/8 (suite caught only 3 of 12 changes); notes-api 9/9, 8/8; polls-api, fullstack-bookmarks and notes-api-hono started. LF.2321 and LF.2322 (README naming no setting) built.
-- 12-21 03:49-04:05 JST: notes-api-rust 9/9, 8/8; hours-cli started. LF.2321 and LF.2322 deployed (49dff59b), all six resumed.
+- 12-21 03:49-04:00 JST: notes-api-rust 9/9, 8/8; hours-cli started. LF.2321 and LF.2322 deployed (49dff59b), all six resumed.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

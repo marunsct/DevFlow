@@ -55,7 +55,7 @@ Kept by hand (the table above is written by `loop.sh state`):
   revisions failed and spec stages ran over an hour). Deploy once runs leave the specification stage. Six live: notes-api java/js/php/ruby, tasks-api, numerals-lib.
 - 12-20 07:42 JST: notes-api-java 9/9, 8/8, delivered (mixed; mutation 12 of 12). recipescale-cli started. LF.2312 committed (9053f70a). Six live: notes-api js/php/ruby, tasks-api, numerals-lib, recipescale-cli.
 - 12-20 07:55-08:54 JST: LF.2310-2312 live; numerals-lib 8/8, 6/6, known defects (mixed; mutation 9 of 9). LF.2313 (a unit defect a failing criterion shares rewrites the product) and LF.2314 (PHP pack: make Slim log the exception) built.
-- 12-20 09:20 JST: LF.2313-2314 live (ff46f5ef, all runs resumed). notes-api-js 9/9, 8/8, with cuts (mixed; mutation 6 of 12). pantry-api and openhours-lib started; recipescale-cli finished, scoring.
+- 12-20 09:20 JST: LF.2313-2314 live (ff46f5ef, all runs resumed). notes-api-js 9/9, 8/8, with cuts (mixed; mutation 6 of 12). pantry-api and openhours-lib started. recipescale-cli 9/9, 4/4, known defects (mixed; mutation 6 of 6).
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

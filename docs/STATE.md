@@ -53,7 +53,7 @@ Kept by hand (the table above is written by `loop.sh state`):
   shortlinks-api 8/8, notes-api-go 9/9, roombook-api 10/10 (mixed versions). web-todo failed (LF.2307). LF.2307-2309 deployed (4bd3b538).
 - 12-20 07:23 JST: bookmarks-py failed at 14 of 16, both failing tests faulty (LF.2312). Committed, not yet deployed: LF.2310, LF.2311 (oversized design
   revisions failed and spec stages ran over an hour). Deploy once runs leave the specification stage. Six live: notes-api java/js/php/ruby, tasks-api, numerals-lib.
-- 12-20 07:42-10:54 JST, ten briefs delivered, each passing every hidden and quality test: notes-api java/js/php, numerals-lib, recipescale-cli, pantry-api, tasks-api, openhours-lib (all mixed by deploys). LF.2310-2315 built and live (13a429aa).
+- 12-20 07:42-10:54 JST, eight briefs delivered, each passing every hidden and quality test: notes-api java/js/php, numerals-lib, recipescale-cli, pantry-api, tasks-api, openhours-lib (all mixed by deploys). LF.2310-2315 built and live (13a429aa).
 - 12-20 11:26 JST: fullstack-reading-list 10/10, 5/5, known defects (mixed; a locked test raced the page). accesslog-cli started. LF.2316 (one-off page reads are retried from the lock on) committed, not yet deployed.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;

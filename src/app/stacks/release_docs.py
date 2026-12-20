@@ -558,6 +558,12 @@ _ITS_KIND_WORDS = re.compile(
     r"number|boolean)\s*[,;.]?\s*)+", re.IGNORECASE)
 
 
+#: A sentence made only of the words that say what kind of setting it is.
+_A_KIND_SENTENCE = re.compile(
+    r"^\s*(?:(?:an?\s+)?(?:environment\s+variable|env\s+var(?:iable)?|required|optional|no\s+default)\s*[,;]?\s*)+\.\s+",
+    re.IGNORECASE)
+
+
 def _the_configuration(root: Path) -> list[tuple[str, str, str]]:
     """(name, default, what it sets) for each variable the specification's Configuration section lists, uncut: the
     table's cells are made whole or left out where they are written (`_a_clean_row`, LF.2154)."""
@@ -573,6 +579,9 @@ def _the_configuration(root: Path) -> list[tuple[str, str, str]]:
             if (leading := _A_LEADING_NAME.match(line)) and not _A_NAMED_VARIABLE.match(line):
                 rest = leading.group(2)
                 default = _ITS_STATED_DEFAULT.search(rest)
+                # A leading sentence that only says what kind of setting it is ("environment variable, required, no
+                # default.") is no description: cut at "default" it left "environment variable, required, no".
+                rest = _A_KIND_SENTENCE.sub("", rest, count=1) or rest
                 meaning = re.split(r";|\s+(?:and\s+)?default(?:s|ing)?\b", rest, maxsplit=1, flags=re.I)[0]
                 found.append((leading.group(1), (default.group(1).rstrip(".") if default else "").replace("|", "/"),
                               " ".join(meaning.split()).rstrip(" .:").replace("|", "/")))

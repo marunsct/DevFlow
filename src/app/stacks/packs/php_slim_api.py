@@ -325,8 +325,12 @@ SLIM_KNOWN_ERRORS = {
     # and the product never started; the fixers rewrote the tests and the container set-up, not the route or its middleware.
     # Measured on one PHP run: a write with a blank or non-string title answered 500 with Slim's HTML error page - the
     # store threw `InvalidArgumentException` and the route never caught it - through two attempts of one sprint.
+    # Measured on one run: every request failed, the error middleware added with detail logging off, so the log said
+    # only this title; three rounds of fixers rewrote the service and the entry file without seeing the exception.
     "Slim Application Error": (
-        "an exception escaped a route handler and Slim answered its HTML error page with 500: a request the handler "
+        "Where the log names no type, message or file after this title, the error middleware's detail logging is off: "
+        "add it as `$app->addErrorMiddleware(false, true, true)`, send the request again and fix what it names. "
+        "Otherwise an exception escaped a route handler and Slim answered its HTML error page with 500: a request the handler "
         "did not expect (a field missing, of another type, or blank once trimmed) reached code that throws. Validate "
         "the body in the route before using it - each field present, of its type (`is_string`), and not blank after "
         "`trim()` - and answer 400 or 422 with a JSON error; catch what the store throws (`InvalidArgumentException`) "

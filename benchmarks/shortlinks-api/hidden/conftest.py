@@ -3,6 +3,7 @@
 import os
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -27,9 +28,11 @@ class Service:
 
     def start(self) -> None:
         env = {**os.environ, "PORT": str(self.port), "DATA_DIR": str(self.data_dir)}
+        # Kept in a file: a pipe nothing reads stops a service once it has logged about 64 KB.
+        self.log = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
             ["sh", "start.sh"], cwd=PRODUCT, env=env,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+            stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True,
         )
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -41,7 +44,7 @@ class Service:
             if self.process.poll() is not None:
                 break
             time.sleep(0.3)
-        output = self.process.stdout.read().decode(errors="replace") if self.process.poll() is not None else ""
+        output = self.log.seek(0) or self.log.read().decode(errors="replace") if self.process.poll() is not None else ""
         self.stop()
         pytest.fail(f"The service did not start with start.sh: {output[-1500:]}")
 

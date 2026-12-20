@@ -101,6 +101,11 @@ _ROLES_SHOWN_AFTER_AN_ACTION = frozenset({"alert", "status"})
 NAMES_NO_ROLE = "names no role a probe can find"
 
 
+#: Roles that hold a part of a page, and the names a line gives the whole page when it means all of it.
+_CONTAINER_ROLES = frozenset({"region", "main", "group", "document"})
+_THE_PAGE_ITSELF = frozenset({"document", "page", "body", "viewport"})
+
+
 def why_a_bare_visit_cannot_check(check: "Check") -> str:
     """Why a page line is never probed at a bare visit, or "" when it is.
 
@@ -115,6 +120,9 @@ def why_a_bare_visit_cannot_check(check: "Check") -> str:
         return NAMES_NO_ROLE
     if role in _ROLES_SHOWN_AFTER_AN_ACTION:
         return "a message shown after an action; a bare visit cannot provoke it"
+    # Measured: `region "document"` for "no sideways scrolling" read as a missing region on a product that kept it.
+    if role in _CONTAINER_ROLES and check.name.strip().casefold() in _THE_PAGE_ITSELF:
+        return "names the page itself, not a part of it"
     return ""
 
 

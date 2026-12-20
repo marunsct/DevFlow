@@ -845,7 +845,8 @@ def after_a_run_that_never_finished(
     """
     try:
         wanted = [str(part) for part in argv]
-        for entry in reversed(read_execution_ledger(str(repo_root), limit=400, by_the_agents=True)):
+        entries = read_execution_ledger(str(repo_root), limit=400, by_the_agents=True)
+        for entry in reversed(entries):
             if entry.get("command") != wanted or not _same_invocation(
                 entry, wanted, working_directory
             ):
@@ -858,8 +859,41 @@ def after_a_run_that_never_finished(
             ):
                 return max(SHORTEST_RETRY_TIMEOUT_SECONDS, int(timeout * RETRY_TIMEOUT_SHARE))
             return timeout
+        return _for_a_test_file_that_never_finished(entries, wanted, working_directory, timeout)
     except Exception:  # noqa: BLE001 - a timeout must not fail the command
         return timeout
+
+
+def _test_files_named(argv: Sequence[str]) -> set[str]:
+    """The test files a command's arguments name, without a `::` selector."""
+    from app.analysis.file_kinds import classify_file
+
+    named = (str(part).partition("::")[0] for part in list(argv)[1:] if not str(part).startswith("-"))
+    return {name for name in named if "." in name and " " not in name and classify_file(name) == "test"}
+
+
+def _for_a_test_file_that_never_finished(
+    entries: list[dict], argv: list[str], working_directory: str | None, timeout: int
+) -> int:
+    """The limit for a command not run before that names a test file: short while that file has never come back.
+
+    Measured on one run: a unit test that deadlocked was run again with another name filter each time, so no two
+    commands were the same, and each waited the whole 450-second limit - half an hour of one stage. A run naming the
+    file that finished, under any options, gives the full limit back.
+    """
+    files = _test_files_named(argv)
+    if not files:
+        return timeout
+    for entry in reversed(entries):
+        if (not files & _test_files_named(entry.get("command") or [])
+                or _where_it_ran(entry.get("working_directory")) != _where_it_ran(working_directory)):
+            continue
+        if not held_to_its_time_limit(entry):
+            if entry.get("returncode") is None:
+                continue
+            return timeout
+        if (entry.get("duration_seconds") or 0) >= timeout * 0.9:
+            return max(SHORTEST_RETRY_TIMEOUT_SECONDS, int(timeout * RETRY_TIMEOUT_SHARE))
     return timeout
 
 

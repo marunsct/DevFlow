@@ -82,3 +82,23 @@ def test_a_long_limit_is_cut_to_a_share_of_itself(workspace) -> None:
     _ran(workspace, _timed_out(900.0))
 
     assert after_a_run_that_never_finished(workspace, TEST, "the-app", 900) == 180
+
+
+FILTERED = [*TEST, "--test-name-pattern", "adds"]
+
+
+def test_the_same_test_file_under_other_options_is_held_short_while_it_never_comes_back(workspace) -> None:
+    """Measured: a deadlocked test file run again with another name filter waited the whole limit each time."""
+    _ran(workspace, _timed_out(300.2), _timed_out(60.1, argv=FILTERED))
+
+    again = [*TEST, "--test-name-pattern", "removes"]
+
+    assert after_a_run_that_never_finished(workspace, again, "the-app", 300) == SHORTEST_RETRY_TIMEOUT_SECONDS
+
+
+def test_a_run_of_the_file_that_finished_under_any_options_restores_the_limit(workspace) -> None:
+    _ran(workspace, _timed_out(300.2), _finished(1, argv=FILTERED))
+
+    again = [*TEST, "--test-name-pattern", "removes"]
+
+    assert after_a_run_that_never_finished(workspace, again, "the-app", 300) == 300

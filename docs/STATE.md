@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-21 01:44 JST (written by `loop.sh state`). Harness aa513bcb committed; 02e5e0b2 deployed (not the same).
-**Live, and stopped in the last day:** run-5ff6100e running at acceptance_author_1; run-4b255c8e running at defect_remediation; run-38f720dc running at technical_lead; run-9b0f5bb2 running at principal_architect; run-dbb08eb9 running at principal_architect; run-a7f90965 running at principal_architect
-**Last scored:** run-503a4b12 wordstats-cli 8/8 (completed, mixed, 37 active min, handoff 1.0; scored 12-21 01:40 JST); run-c76c4366 tipsplit-page 9/9 (completed, mixed, 62 active min, handoff 1.0; scored 12-21 01:36 JST); run-188876a0 league-api 9/9 (completed, mixed, 106 active min, handoff 1.0; scored 12-21 01:35 JST).
+**As of:** 12-21 02:47 JST (written by `loop.sh state`). Harness a1adc91f committed; 02e5e0b2 deployed (not the same).
+**Live, and stopped in the last day:** run-5ff6100e running at defect_remediation; run-a7f90965 running at technical_lead; run-dbb08eb9 running at test_and_triage; run-38f720dc running at technical_lead; run-9b0f5bb2 running at technical_lead; run-745fc606 running at principal_architect
+**Last scored:** run-4b255c8e web-todo-react 10/10 (completed, mixed, 112 active min, handoff 1.0; scored 12-21 02:40 JST); run-503a4b12 wordstats-cli 8/8 (completed, mixed, 37 active min, handoff 1.0; scored 12-21 01:40 JST); run-c76c4366 tipsplit-page 9/9 (completed, mixed, 62 active min, handoff 1.0; scored 12-21 01:36 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | aa513bcb committed; 02e5e0b2 deployed (not the same); the fix log's latest row LF.2321. |
-| Runs | 6 live: run-5ff6100e running at acceptance_author_1; run-4b255c8e running at defect_remediation; run-38f720dc running at technical_lead; run-9b0f5bb2 running at principal_architect; run-dbb08eb9 running at principal_architect; run-a7f90965 running at principal_architect. |
+| Harness | a1adc91f committed; 02e5e0b2 deployed (not the same); the fix log's latest row LF.2321. |
+| Runs | 6 live: run-5ff6100e running at defect_remediation; run-a7f90965 running at technical_lead; run-dbb08eb9 running at test_and_triage; run-38f720dc running at technical_lead; run-9b0f5bb2 running at technical_lead; run-745fc606 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on aa513bcb (dirty tree, 2026-12-21 01:44 JST); `suite-production` green on 02e5e0b2 (clean tree, 2026-12-21 01:16 JST). |
@@ -49,6 +49,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 11:54-23:46 JST: the owner had every run paused while the GPUs were in other use; 23:46 all six resumed on the owner's word (engine up, `ready` ALL READY); audit cron recreated.
 - 12-21 00:00-01:15 JST: dupes-cli, signups-api, splitbill-cli, accesslog-cli and guestbook-app delivered, every hidden and quality test passing; each slot refilled. LF.2318 (active minutes read 0 after a long pause; 46 ledger rows corrected) in use; LF.2319 (a test run's database shipped) and LF.2320 (contract commands run at the root with no stack record) deployed 01:20 (02e5e0b2), all six resumed.
 - 12-21 01:34-01:45 JST: league-api 9/9, 6/6, tipsplit-page 9/9, 5/5, wordstats-cli 8/8, 6/6; notes-api, notes-api-rust and notes-api-csharp started. LF.2321 (the whole page named as a region read as a broken contract) built; goes with the next bundle.
+- 12-21 02:34-02:48 JST: web-todo-react 10/10, 6/6; tasks-api-change started.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

@@ -57,6 +57,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 11:26 JST: fullstack-reading-list 10/10, 5/5, known defects (mixed; a locked test raced the page). accesslog-cli started. LF.2316 (one-off page reads are retried from the lock on) committed, not yet deployed.
 - 12-20 11:52 JST: LF.2316 live (5f12ac57). The scorer's fixtures stopped a service that logged much (LF.2317): notes-api-ruby's two lost cases were that. 12 tasks-api and 2 other past scores have a timeout loss that may be the same. league-api started. notes-api-ruby rescored 9/9, 8/8.
 - 12-20 11:54 JST: **the owner paused every run; the GPUs are wanted for other work.** Six paused (accesslog-cli, dupes-cli, guestbook-app, league-api, signups-api, splitbill-cli); the audit cron is removed. Start and resume nothing until the owner asks. notes-api-ruby rescored 9/9, 8/8.
+- 12-20 12:08 JST: all six runs paused at 11:54:48 by pause requests from the host that this session did not send; left paused until the owner says.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

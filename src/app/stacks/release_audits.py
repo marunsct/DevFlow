@@ -336,7 +336,13 @@ def _planned_where_it_lies(relative: Path, root: Path, project: str) -> bool:
         return True
     lies_in = "" if relative.parent == Path(".") else relative.parent.as_posix()
     data = set(data_folders(root, project))
-    for found in re.finditer(_A_FOLDER_BEFORE + rf"{re.escape(relative.name)}(?![\w-])", section.group(1), re.I):
+    named = _A_FOLDER_BEFORE + rf"{re.escape(relative.name)}(?![\w-])"
+    # A database the specification writes under a setting's folder lives there: a bare mention of its name (a
+    # constant, a sentence) then places no file at the top, and only a File Plan entry of that name does.
+    under_a_setting = any(found.group(1) and _A_SETTING.match(found.group(1).rstrip("/").split("/")[-1])
+                          for found in re.finditer(named, text, re.I))
+    entry = rf"\s*(?:[-*+]|\d+\.)?\s*[`*]*{re.escape(relative.name)}(?![\w-])"
+    for found in re.finditer(named, section.group(1), re.I):
         if found.start() and re.match(r"[\w.-]", section.group(1)[found.start() - 1]):
             continue  # part of a longer name
         parts = [part for part in found.group(1).split("/") if part]
@@ -346,7 +352,9 @@ def _planned_where_it_lies(relative: Path, root: Path, project: str) -> bool:
             if any("/".join([folder, *parts[1:]]).strip("/") == lies_in for folder in data):
                 return True
         elif "/".join(parts) == lies_in:
-            return True
+            line = section.group(1)[section.group(1).rfind("\n", 0, found.start()) + 1:]
+            if found.group(1) or not under_a_setting or re.match(entry, line, re.I):
+                return True
     return False
 
 

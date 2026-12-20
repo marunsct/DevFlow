@@ -20,6 +20,12 @@ def test_pauses_come_off_the_active_minutes_and_are_kept_apart():
     assert kpi.with_the_pauses({"active_minutes": 2.0}, 900)["active_minutes"] == 0.0
 
 
+def test_a_long_pause_already_left_out_as_a_silence_is_not_taken_off_twice():
+    """Measured: two runs paused for twelve hours read 0 active minutes after about a hundred minutes of work."""
+    out = kpi.with_the_pauses({"active_minutes": 100.0, "orphan_gap_minutes": 712.0}, 720 * 60)
+    assert out["active_minutes"] == 92.0 and out["paused_minutes"] == 720.0
+
+
 def test_only_a_rejected_request_counts_as_a_model_error():
     records = [
         {"kind": "model_error", "error": "RunCancelled: Run x was stopped; this stage's call is not made."},

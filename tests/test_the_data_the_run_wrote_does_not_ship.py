@@ -172,3 +172,22 @@ def test_a_database_lying_where_the_plan_places_it_stays(tmp_path, plan, where):
 
     assert release_audits.remove_the_run_s_own_data(root, "bookmarks", time.time() - 60) == []
     assert (root / "bookmarks" / where / "bookmarks.db").exists()
+
+
+def test_a_constant_naming_the_data_folder_s_database_does_not_keep_one_left_at_the_top(tmp_path):
+    """Measured (hidden 10/10, handoff 0.875): the plan's entry for the storage module named its constant
+    `"workshops.db"`, the specification put the database under `<DATA_DIR>`, and a test's leftover shipped."""
+    root = _planned(tmp_path, '- api/db.py: `DATABASE_FILENAME = "workshops.db"`\n\n'
+                              "## Data Model\nTables live in `<DATA_DIR>/workshops.db`.\n")
+    (root / "api").mkdir()
+    (root / "api" / "workshops.db").write_text("")
+
+    assert release_audits.remove_the_run_s_own_data(root, "api", time.time() - 60) == ["api/workshops.db"]
+
+
+def test_a_seed_the_plan_lists_as_a_file_stays_though_a_copy_lives_under_the_data_folder(tmp_path):
+    root = _planned(tmp_path, "- `seed.db`: the records it ships with, copied to `DATA_DIR/seed.db` at first start\n")
+    (root / "api").mkdir()
+    (root / "api" / "seed.db").write_text("")
+
+    assert release_audits.remove_the_run_s_own_data(root, "api", time.time() - 60) == []

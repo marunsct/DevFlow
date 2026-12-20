@@ -83,13 +83,15 @@ def with_the_pauses(numbers: dict, paused_seconds: float) -> dict:
     """`numbers` with the recorded pauses taken off `active_minutes` and kept as `paused_minutes` (HR2.R.1).
 
     Measured: `runs.paused_seconds` was kept and never read; 150 paused minutes on one day and 2,152 the week before
-    sat inside `active_minutes`, since only silences over ten minutes were ever taken off.
+    sat inside `active_minutes`, since only silences over ten minutes were ever taken off. A pause longer than that
+    is one of those silences (`orphan_gap_minutes`), so only what the silences have not taken is taken off here.
     """
     paused = round(max(float(paused_seconds or 0.0), 0.0) / 60, 1)
     active = numbers.get("active_minutes")
     out = {**numbers, "paused_minutes": paused}
     if isinstance(active, (int, float)):
-        out["active_minutes"] = round(max(float(active) - paused, 0.0), 1)
+        silent = float(numbers.get("orphan_gap_minutes") or 0.0)
+        out["active_minutes"] = round(max(float(active) - max(paused - silent, 0.0), 0.0), 1)
     return out
 
 

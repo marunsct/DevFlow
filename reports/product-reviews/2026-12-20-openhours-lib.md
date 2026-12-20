@@ -15,7 +15,7 @@ deliberate changes (11 with the unit tests).
 ## What did not
 
 - The release lists 19 gaps, most of them points the suite review left open when it locked the suite.
-- About one file read in ten was a repeat of what the stage already held.
+- One suite-review file was read twice in a stage (a small number of reads, so the repeat rate looks high).
 
 ## Added value
 

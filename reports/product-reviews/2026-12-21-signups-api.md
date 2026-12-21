@@ -1,23 +1,24 @@
 # signups-api, 2026-12-21
 
-run-4c48eaa0, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. **Mixed** (deploys into it; paused 12 h while the
-GPUs were in other use). Finished 00:14 JST, about 113 active minutes.
+run-2f926c6b, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. Finished 18:15 JST, about 85 active minutes.
 
 | Hidden tests | Quality tests | Handoff | Silent loss |
 |---|---|---|---|
-| 10/10 | 6/6 | 7 of 8: a database file shipped | none |
+| 10/10 | 6/6 | all present | none |
 
 ## What worked
 
-Every hidden and quality test passes; with the unit tests, 11 of 12 deliberate changes were noticed.
+Every hidden and quality test passes, and the run was the fastest of the day's batch.
 
 ## What did not
 
-- `workshops.db`, left by a test run, shipped and was committed. The release kept it because a file plan entry
-  named the constant `"workshops.db"`; fixed (LF.2319).
-- The locked suite alone noticed only half of the deliberate changes.
-- One review stage re-read its earlier summary six times; the repeat guard answered each time.
+- The locked suite shipped with 2 of 20 tests failing (18 passed) and the verdict is "delivered with cuts": a test for
+  AC-7 (the schema is created again safely after a restart) cannot pass whatever is built, the dispute judged it wrong a
+  second time, and the run's allowance of such rulings was spent, so AC-7 ships deferred and the CI file leaves the test out.
+- Three locked tests were reclassified under dispute; the suite noticed 6 of 12 conclusive deliberate changes (0.50).
+- Three contract lines were not checked at release, among them the first sign-up's answer and its sequence number.
 
 ## Added value
 
-A working sign-up and waiting-list service with a start script, a README and a CI file.
+A working workshop sign-up service (waiting list, cancellation, persistence); the product is right and the locked suite is
+the weak part, as in the last tasks-api-change run.

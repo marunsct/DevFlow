@@ -1,7 +1,7 @@
-# expenses-api, 2026-12-21
+# expenses-api, 2026-12-21 (second run)
 
-run-38f720dc, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. **Mixed** (deploys into it). Finished 03:02 JST,
-about 162 active minutes.
+run-aa98831f, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. Finished 21:28 JST, about 99 active minutes. The first run of this
+family today scored 10/10, 6/6 as well.
 
 | Hidden tests | Quality tests | Handoff | Silent loss |
 |---|---|---|---|
@@ -9,16 +9,16 @@ about 162 active minutes.
 
 ## What worked
 
-Every hidden and quality test passes.
+Every hidden and quality test passes and all 14 locked tests pass; verdict delivered.
 
 ## What did not
 
-- A major review finding was still open at release: the README has no install section (the handoff check counts it
-  as complete).
-- Five of the product's own unit tests were set aside after failing while the locked suite passed.
-- The locked suite noticed only 5 of 12 deliberate changes (7 of 12 with the unit tests).
-- The design review left two major points open about the acceptance test cases.
+- The locked suite noticed 4 of 12 conclusive deliberate changes (0.33; 0.50 with the unit tests).
+- Tool failures ran at 3.7% against a five-run mean of 0.2%.
+- Locked tests pin more than the brief says: three refusal tests hard-code the 422 status and the code `validation_error`, and
+  the totals test compares against what the product itself lists, so it cannot disagree with it. Deleting a category is
+  accepted either as no entry or as a zero total.
 
 ## Added value
 
-A working expenses service with a start script and a CI file.
+A working expense-tracking service with README.

@@ -782,6 +782,11 @@ class CompatibleChatOpenAI(ChatOpenAI):
             from app.models.dose_response import with_the_profile
 
             with_the_profile(payload, self._served_by(), conversation)
+            # A call held by a budget that turns reasoning off keeps its conversation's effort name, where the server
+            # enforces that budget (`ONE_EFFORT_NAME_A_CONVERSATION`, off until measured).
+            from app.models.effort_kept import with_the_effort_kept
+
+            with_the_effort_kept(payload, self._served_by())
         except Exception:  # noqa: BLE001 - the request as it was
             pass
         # The answer tool by name on a call where only the answer is allowed, where the server honours that (PA.16);

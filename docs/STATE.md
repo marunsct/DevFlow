@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-21 18:37 JST (written by `loop.sh state`). Harness 3e37dd2a committed; 3a2803b2 deployed (not the same).
-**Live, and stopped in the last day:** run-0f1af766 running at specialist_testing_2; run-9d2b1b58 running at stack_selector; run-6077a0c2 running at acceptance_author_1; run-24eda624 running at principal_architect; run-6799edad running at tools_models; run-79dd7f09 running at technical_lead
-**Last scored:** run-30be9364 accesslog-cli 9/9 (completed, handoff 1.0; scored 12-21 18:37 JST); run-7732cfaf dupes-cli 10/10 (completed, mixed, 96 active min, handoff 1.0; scored 12-21 18:35 JST); run-2f926c6b signups-api 10/10 (completed, mixed, 85 active min, handoff 1.0; scored 12-21 18:19 JST).
+**As of:** 12-21 19:34 JST (written by `loop.sh state`). Harness c13802e1 committed; 3a2803b2 deployed (not the same).
+**Live, and stopped in the last day:** run-2f1016b5 running at product_manager; run-9d2b1b58 running at advice_review_ui_ux; run-6077a0c2 running at acceptance_author_0; run-79dd7f09 running at technical_lead; run-24eda624 running at specialist_dispatch; run-6799edad running at technical_lead
+**Last scored:** run-0f1af766 splitbill-cli 10/10 (completed, handoff 1.0; scored 12-21 19:34 JST); run-30be9364 accesslog-cli 9/9 (completed, mixed, 70 active min, handoff 1.0; scored 12-21 18:37 JST); run-7732cfaf dupes-cli 10/10 (completed, mixed, 96 active min, handoff 1.0; scored 12-21 18:35 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3e37dd2a committed; 3a2803b2 deployed (not the same); the fix log's latest row LF.2325. |
-| Runs | 6 live: run-0f1af766 running at specialist_testing_2; run-9d2b1b58 running at stack_selector; run-6077a0c2 running at acceptance_author_1; run-24eda624 running at principal_architect; run-6799edad running at tools_models; run-79dd7f09 running at technical_lead. |
+| Harness | c13802e1 committed; 3a2803b2 deployed (not the same); the fix log's latest row LF.2325. |
+| Runs | 6 live: run-2f1016b5 running at product_manager; run-9d2b1b58 running at advice_review_ui_ux; run-6077a0c2 running at acceptance_author_0; run-79dd7f09 running at technical_lead; run-24eda624 running at specialist_dispatch; run-6799edad running at technical_lead. |
 | Switches | 56 fixes built in (always on); 96 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on a0766006 (clean tree, 2026-12-21 17:07 JST); `suite-production` green on a0766006 (clean tree, 2026-12-21 17:10 JST). |
@@ -53,9 +53,9 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-21 03:17-03:30 JST: notes-api-csharp, notes-api-falcon (suite caught 3 of 12 changes) and notes-api 9/9, 8/8. LF.2321, LF.2322 built.
 - 12-21 03:49-04:00 JST: notes-api-rust 9/9, 8/8. LF.2321, LF.2322 deployed (49dff59b).
 - 12-21 04:34-04:38 JST: tasks-api-change 15/15, 7/7; textkit-lib 8/8, 7/7.
-- 12-21 05:04-05:14 JST: hours-cli 9/9, 6/6; notes-api-hono 9/9, 8/8; polls-api 9/9, 6/6; fullstack-bookmarks 8/8, 7/7 (all with every handoff check). isbn-lib, csvsum-cli, shortlinks-api and notes-api-go started. LF.2323 (a README settings table cut a description) built, not deployed.
-- 12-21 12:34-17:00 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. Scored, all passing every hidden and quality test: shortlinks-api, isbn-lib (a one-input special case matching a wrong test example), notes-api-stale-knowledge, notes-api-go, csvsum-cli (mutation score unreadable until LF.2325), web-todo, roombook-api, notes-api-java, notes-api-js, recipescale-cli, notes-api-php (review severity filtered in 4 runs today), fullstack-bookmarks-py (12 defects open), tasks-api, openhours-lib, pantry-api (8 defects open), notes-api-ruby 9/9, 8/8, signups-api 10/10, 6/6 (a locked test that cannot pass shipped failing, AC-7 deferred), dupes-cli 10/10, 5/5, accesslog-cli 9/9, 4/4.
-- 12-21 now: notes-api-ruby, fullstack-reading-list, dupes-cli, signups-api, splitbill-cli, guestbook-app, league-api, tipsplit-page, wordstats-cli live. Both suites green on a0766006 (19,433); LF.2323 and LF.2324 deployed 17:20 (3a2803b2), all six resumed. LF.2324 (a stop counted as the model working; ledger rows corrected) and LF.2323 deployed.
+- 12-21 05:04-05:14 JST: hours-cli, notes-api-hono, polls-api and fullstack-bookmarks scored, 9/9 or 8/8 each. LF.2323 built.
+- 12-21 12:34-17:00 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. Scored, all passing every hidden and quality test: shortlinks-api, isbn-lib (a one-input special case matching a wrong test example), notes-api-stale-knowledge, notes-api-go, csvsum-cli (mutation score unreadable until LF.2325), web-todo, roombook-api, notes-api-java, notes-api-js, recipescale-cli, notes-api-php (review severity filtered in 4 runs today), fullstack-bookmarks-py (12 defects open), tasks-api, openhours-lib, pantry-api (8 defects open), notes-api-ruby 9/9, 8/8, signups-api 10/10, 6/6 (a locked test that cannot pass shipped failing, AC-7 deferred), dupes-cli 10/10, 5/5, accesslog-cli 9/9, 4/4, splitbill-cli 10/10, 4/4.
+- 12-21 now: notes-api-ruby, fullstack-reading-list, dupes-cli, signups-api, splitbill-cli, guestbook-app, league-api, tipsplit-page, wordstats-cli, web-todo-react live. Both suites green on a0766006 (19,433); LF.2323 and LF.2324 deployed 17:20 (3a2803b2), all six resumed. LF.2324 (a stop counted as the model working; ledger rows corrected) and LF.2323 deployed.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

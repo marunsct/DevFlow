@@ -40,6 +40,7 @@ from pathlib import Path
 # The changes and where they apply are the harness's own: `app.acceptance.mutation`
 # runs the same probe at release, over fewer changes.
 from app.acceptance.mutation import (  # noqa: E402 - run inside the worker, where `app` imports
+    _seen_as_new,
     OPERATORS,
     apply,
     passing as _passing,
@@ -117,7 +118,12 @@ def _mutate_the_copy(workspace: Path, copy: Path, out: Path, count: int, redraws
             after = suite.run(copy, save=False)
             unit_after = mutation_guided._passing(mutation_guided._run_the_unit_tests(copy)) if unit_held else None
         finally:
-            (project / site["file"]).write_bytes(original)
+            path = project / site["file"]
+            changed_at = path.stat().st_mtime
+            path.write_bytes(original)
+            # Past both the change and now: a runtime that trusts a file's size and time to the second (Python's
+            # bytecode) would otherwise run the change just undone for every change after it.
+            _seen_as_new(path, changed_at)
         turned_red = sorted(held - _passing(after))
         unit_red = sorted(unit_held - unit_after) if unit_after is not None else []
         return {

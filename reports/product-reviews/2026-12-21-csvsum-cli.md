@@ -19,8 +19,8 @@ Every hidden and quality test passes and all 19 locked tests pass.
 - Eleven interface-contract lines were not checked.
 - **The mutation check measured nothing:** all 37 deliberate changes turned all 19 locked acceptance tests red at once
   (0 conclusive), though the same kind of change run by hand against the product's own unit tests leaves them green.
-  Open question for the next check: the copy the mutation step runs the acceptance suite in fails as a whole for this
-  product (a copied `.venv`, or a command that still points at the original folder).
+  Cause found and fixed (LF.2325): the scoring script put a changed file back without moving its time, so a stale
+  compiled copy of the entry module made every later change fail everything. Its stored mutation file is left as it was.
 
 ## Added value
 

@@ -22,13 +22,17 @@ the model needs on each call, not a message that should accumulate.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
 import re
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+from app.switches import declare_switch
 
 logger = logging.getLogger(__name__)
 
@@ -701,6 +705,11 @@ def build_workspace_digest_middleware(repo_root: str) -> Any:
 
         name = "WorkspaceDigestMiddleware"
 
+        def __init__(self) -> None:
+            super().__init__()
+            # Behind `UNCHANGED_LISTING_AS_ONE_LINE`: where each conversation's listing was last sent in full.
+            self._listings = KeptListings()
+
         def wrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
             messages = getattr(request, "messages", None)
             if not isinstance(messages, list):
@@ -708,10 +717,16 @@ def build_workspace_digest_middleware(repo_root: str) -> Any:
             if os.environ.get("WORKSPACE_DIGEST", "1").lower() in ("0", "false", "off"):
                 return handler(request)
             digest = render_workspace_digest(repo_root, refresh=_a_refresh(messages))
+            known = ""
             if os.environ.get("ALREADY_KNOWN", "1").lower() not in ("0", "false", "off"):
                 known = already_known(messages)
-                if known:
-                    digest = f"{digest}\n\n{known}" if digest else known
+            if digest and listing_once_switch.enabled():
+                try:
+                    return handler(request.override(messages=self._listings.sent_with(messages, digest, known)))
+                except Exception:  # noqa: BLE001 - the call as it was below
+                    logger.debug("Could not keep the workspace listing in place", exc_info=True)
+            if known:
+                digest = f"{digest}\n\n{known}" if digest else known
             if not digest:
                 return handler(request)
             try:
@@ -725,10 +740,114 @@ def build_workspace_digest_middleware(repo_root: str) -> Any:
     return WorkspaceDigestMiddleware()
 
 
+#: The switch that sends an unchanged listing as one line (citron review item 4).
+LISTING_ONCE_NAME = "UNCHANGED_LISTING_AS_ONE_LINE"
+#: How the one line opens: also its firing signal, in the model's request.
+UNCHANGED_SAID = "The workspace is unchanged since the listing above"
+#: The conversations whose listing's place is kept, per middleware.
+MOST_CONVERSATIONS_KEPT = 8
+
+
+class _ListingOnce:
+    """`UNCHANGED_LISTING_AS_ONE_LINE` as the switch registry reads one: off in code, off in the compose file."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("The workspace listing sent with every call is kept where it was first sent in a conversation, and "
+                   "while the workspace is unchanged the call ends with one line pointing to it instead of the whole "
+                   "listing again, so the request's opening stays the same and is not computed again. Measured: the "
+                   "note averaged 1,460 tokens and was new on each of about 6,200 follow-up calls a day.")
+
+    @staticmethod
+    def enabled() -> bool:
+        from app.switches import is_on
+
+        return is_on(LISTING_ONCE_NAME, _ListingOnce.ON_BY_DEFAULT)
+
+
+listing_once_switch = _ListingOnce()
+
+
+def _fingerprint(messages: list[Any]) -> str:
+    """One digest of `messages`' roles, text and calls: equal only for the same messages."""
+    hashed = hashlib.sha256()
+    for message in messages:
+        hashed.update(json.dumps([
+            _get(message, "type") or _get(message, "role"), _get(message, "content"),
+            [(c.get("id"), c.get("name"), c.get("args")) for c in (_get(message, "tool_calls") or []) if isinstance(c, dict)],
+            _get(message, "tool_call_id"),
+        ], default=str, sort_keys=True).encode("utf-8", "replace"))
+    return hashed.hexdigest()
+
+
+def _calls_in(messages: list[Any]) -> int:
+    return sum(len(_get(message, "tool_calls") or []) for message in messages
+               if _get(message, "type") == "ai" or _get(message, "role") == "assistant")
+
+
+def unchanged_line(calls_before: int) -> str:
+    """The line a call ends with while the workspace is as the listing kept above it showed."""
+    where = f"given after call {calls_before}" if calls_before else "given before your first call"
+    return (f"{UNCHANGED_SAID}, {where}: the same files and line counts, read from disk again for this call. That "
+            "listing is still current, so there is no need to list the directories.")
+
+
+class KeptListings:
+    """Where each conversation's workspace listing was last sent whole (behind `UNCHANGED_LISTING_AS_ONE_LINE`).
+
+    The listing was a last message of every call, never stored in the conversation, so the next call's request
+    parted from the last one's where the old listing had been, and the listing was computed again each call: measured
+    on one server, 1,460 tokens on average, new on each of about 6,200 follow-up calls a day. Here a listing is sent
+    whole when it changed, as its own message, and while it stays the same it is sent again at that same place,
+    followed by the conversation since, and the call ends with one line saying it is unchanged and where it is. The
+    model still has the whole listing in every request (it was added to stop repeated listing calls); the request's
+    opening through the listing is the same as the last call's. Kept only while the conversation before the listing
+    is the same messages and a reply follows it; anything else - a summary, a folded result, a reply not yet given -
+    sends the listing whole at the end, as before.
+    """
+
+    def __init__(self) -> None:
+        self._kept: dict[str, tuple[int, str, str]] = {}
+        self._lock = threading.Lock()
+
+    def sent_with(self, messages: list[Any], listing: str, known: str) -> list[Any]:
+        """The messages this call is sent: `messages` with the listing and what the conversation already holds."""
+        key = _fingerprint(messages[:1])
+        with self._lock:
+            kept = self._kept.get(key)
+        if kept is not None:
+            place, before, was = kept
+            if (was == listing and 0 < place < len(messages)
+                    and (_get(messages[place], "type") == "ai" or _get(messages[place], "role") == "assistant")
+                    and _fingerprint(messages[:place]) == before):
+                line = unchanged_line(_calls_in(messages[:place]))
+                return [*messages[:place], {"role": "user", "content": listing}, *messages[place:],
+                        {"role": "user", "content": f"{line}\n\n{known}" if known else line}]
+        with self._lock:
+            self._kept[key] = (len(messages), _fingerprint(messages), listing)
+            while len(self._kept) > MOST_CONVERSATIONS_KEPT:
+                self._kept.pop(next(iter(self._kept)))
+        return [*messages, {"role": "user", "content": listing},
+                *([{"role": "user", "content": known}] if known else [])]
+
+
 __all__ = [
     "FIRST_CALL_MESSAGES",
+    "KeptListings",
+    "LISTING_ONCE_NAME",
     "MAX_FILES",
+    "UNCHANGED_SAID",
     "build_workspace_digest_middleware",
     "holds_nothing_yet",
+    "listing_once_switch",
     "render_workspace_digest",
+    "unchanged_line",
 ]
+
+
+declare_switch(
+    "UNCHANGED_LISTING_AS_ONE_LINE", "Context and cost",
+    reader="listing_once_switch",
+    signal=UNCHANGED_SAID,
+    review_by="2027-02-15",
+)

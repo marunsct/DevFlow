@@ -181,6 +181,14 @@ x-app-env: &app-env
   REASONING_BUDGET: ${REASONING_BUDGET:-on}
   # LF.1593: a smaller reasoning budget for a working stage's steps after tool results; measured.
   STEP_SIZED_REASONING_BUDGET: ${STEP_SIZED_REASONING_BUDGET:-on}
+  # Citron review item 2: a tool-loop step held to 4,000 tokens of reasoning instead of 8,000 where budgets are enforced; off until measured.
+  TIGHTER_STEP_REASONING_BUDGET: ${TIGHTER_STEP_REASONING_BUDGET:-off}
+  # Citron review item 4: an unchanged workspace listing kept where it was sent, the call ending with one line; off until measured.
+  UNCHANGED_LISTING_AS_ONE_LINE: ${UNCHANGED_LISTING_AS_ONE_LINE:-off}
+  # Citron review item 5: compaction as for twice the window and folds in larger steps on a self-hosted server with large slots; off until measured.
+  FEWER_REWRITES_ON_A_LARGE_WINDOW: ${FEWER_REWRITES_ON_A_LARGE_WINDOW:-off}
+  # Citron review item 6: a call held by a reasoning-off budget keeps its conversation's effort name where budgets are enforced; off until measured.
+  ONE_EFFORT_NAME_A_CONVERSATION: ${ONE_EFFORT_NAME_A_CONVERSATION:-off}
   # OR.15: the product's own start not run again on code unchanged since it last ran; off until measured.
   OWN_START_REUSED_ON_UNCHANGED_CODE: ${OWN_START_REUSED_ON_UNCHANGED_CODE:-off}
   # OR.17: the product's own start ended 20 s after it first listens on its port, not at the limit; off until measured.

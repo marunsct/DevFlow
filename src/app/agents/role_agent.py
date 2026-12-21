@@ -434,10 +434,19 @@ def _compaction_middleware(agent_name: str, model: Any = None, role: str = "", r
     from app.models import environment_of
 
     own = environment_of(model)
+    # A self-hosted server with a large window: compacted as for twice the window, folded in larger steps
+    # (`FEWER_REWRITES_ON_A_LARGE_WINDOW`, off until measured; `app.agents.large_window`).
+    from app.agents import large_window
+
+    wider = large_window.applies(model)
+    if wider:
+        own = large_window.widened(own)
     policy = ContextPolicy.from_environment(dict(own) if own is not None else None)
     budget = ContextBudget.resolve(own)
     if not policy.enabled:
         return []
+    if wider:
+        large_window.note(agent_name, budget.window_tokens, large_window.fold_step())
 
     try:
         from app.config import load_settings
@@ -492,6 +501,7 @@ def _compaction_middleware(agent_name: str, model: Any = None, role: str = "", r
                 # Past the stage's measured opening, a share of the room beside it (LF.1606).
                 soft_trigger_ratio=policy.soft_trigger_ratio,
                 trim_tokens_to_summarize=policy.trim_tokens_to_summarize,
+                **({"fold_step": large_window.fold_step()} if wider else {}),
                 # Shorten large tool-call arguments in older messages before
                 # resorting to summarisation. Left unset - which it was - the
                 # trigger defaults to None and this never fires at all, so the

@@ -391,7 +391,8 @@ class RequestKeepingSummarization(SummarizationMiddleware):
     def __init__(self, *args: Any, most_kept_tokens: int | None = None, usual_trigger_tokens: int | None = None,
                  reply_room: tuple[str, int, int] | None = None, role: str = "", repo_root: str | None = None,
                  fix_stage_trigger_tokens: int | None = None, reply_reserve_tokens: int | None = None,
-                 window_tokens: int | None = None, soft_trigger_ratio: float | None = None, **kwargs: Any) -> None:
+                 window_tokens: int | None = None, soft_trigger_ratio: float | None = None,
+                 fold_step: int | None = None, **kwargs: Any) -> None:
         # The summary is the stage's work note (PA.2): asked for what was found, decided, changed and is left.
         kwargs.setdefault("summary_prompt", WORK_NOTE_PROMPT)
         super().__init__(*args, **kwargs)
@@ -424,6 +425,9 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         self._soft_ratio = float(soft_trigger_ratio)
         # How many messages the last cutoff left whole, set where it is chosen and kept on its summary (LF.1499).
         self._kept_tail: int | None = None
+        # How many messages the shortened part grows by at a time; None is `observation_folding.FOLD_STEP` (a larger one
+        # on a server with a large window, `large_window`).
+        self._fold_step = fold_step
 
     def _prepare(self, messages: list[AnyMessage]) -> list[AnyMessage]:
         """What the summariser is handed; records the request and the files for the message."""
@@ -567,7 +571,7 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         kept_from = self._determine_truncate_cutoff_index(messages)
         if kept_from >= len(messages):
             return messages, stubbed
-        cutoff = observation_folding.boundary(kept_from)
+        cutoff = observation_folding.boundary(kept_from, self._fold_step)
         if cutoff <= 0:
             return messages, stubbed
         shortened: list[AnyMessage] = []
@@ -609,7 +613,8 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         trigger = self._the_trigger()
         before = 0
         if trigger and total_tokens >= trigger:
-            before = observation_folding.boundary(min(self._determine_cutoff_index(messages), len(messages)))
+            before = observation_folding.boundary(min(self._determine_cutoff_index(messages), len(messages)),
+                                                  self._fold_step)
         out, repeated, masked = old_reads_stubbed.stubbed(messages, self._repo_root, before)
         old_reads_stubbed.note(repeated, masked)
         return (out, True) if repeated or masked else (messages, False)

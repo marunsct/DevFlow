@@ -45,9 +45,11 @@ def enabled() -> bool:
     return is_on("OBSERVATION_FOLDING", ON_BY_DEFAULT)
 
 
-def boundary(cutoff: int) -> int:
-    """`cutoff` moved back to the last whole `FOLD_STEP`: what is before it is handled the same way for that many calls."""
-    return max(0, cutoff - cutoff % FOLD_STEP)
+def boundary(cutoff: int, step: int | None = None) -> int:
+    """`cutoff` moved back to the last whole `step` (`FOLD_STEP` unless given): what is before it is handled the same
+    way for that many calls."""
+    step = int(step or FOLD_STEP)
+    return max(0, cutoff - cutoff % step)
 
 
 def _text(content: Any) -> str | None:

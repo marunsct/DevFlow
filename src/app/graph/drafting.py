@@ -499,7 +499,15 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
     of all, so it wires to what they declare instead of declaring it again.
     `advice` is the specialists' advice (`specialist_advice`): the items the specification adopted for the file's
     domain, and that domain's guidance, are shown with the work order (`domain_advice`, SK.1).
+
+    What differs comes last (LF.2326): the parts every file of the run is given (the facts, the naming standard, where
+    dependencies go, the pinned releases, the product's API), then those of its languages (the reference code, the
+    builder's facts), then its work order, then the file's own - its sentence, its rules, its entries, the files it
+    works with, the reply it is asked for. Measured: the file was named at character 179 of a ~17,000-token request,
+    so sibling drafts shared no opening a server's prompt cache could serve (4.6% of 10.7M drafting tokens cached,
+    though over half of each request's lines were in its sibling's). The same words, in this order.
     """
+    from app.acceptance.api_reference import api_reference
     from app.agents import domain_advice, domain_craft
     from app.agents.encoding_mark_rule import for_a_draft as _a_text_file_s_mark
     from app.agents.normal_form import for_a_draft as _a_group_in_its_normal_form
@@ -519,7 +527,29 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
             now = ""
     criteria = "\n".join(f"- {c}" for c in getattr(task, "acceptance_criteria", None) or [])
     neighbours = _neighbours(root, path, task, detail, code_under_test, written_before)
+    # The product's API opens `detail` and is the same for every file: shown with the shared parts, the rest after.
+    api = api_reference(specification)
+    shared_api, own_detail = (api, detail[len(api):]) if api and detail.startswith(api) else ("", detail)
     return "\n\n".join(part for part in (
+        # What every file of the run is given.
+        # The layout every builder and judge reads (plan CM.1).
+        the_facts_section(root, built=False).strip(),
+        _the_naming_standard(stack),
+        _where_dependencies_go(root),
+        _the_pinned_releases(root),
+        shared_api.strip(),
+        # What every file in its languages is given.
+        # The pack's golden example, for a file in its languages (deep review 2026-11-18, item E4).
+        the_reference_code(root, path),
+        # What a fixer is told after a failure, told before the file is written (BUILDER_FACTS).
+        _the_builder_s_facts(root, path),
+        # What every file of its work order is given.
+        f"--- The work order it belongs to ---\n{getattr(task, 'task_description', '')}"
+        + (f"\nDone when:\n{criteria}" if criteria else ""),
+        # The adopted advice of the file's domain and its guidance (SK.1); a craft checklist (SK.2, off until measured).
+        domain_advice.for_a_draft(advice, specification, task, path),
+        domain_craft.for_a_draft(root, task, path),
+        # The file's own, last.
         f"Write the file `{path}` of this product, exactly as its specification says. "
         f"The stack: {_stack_line(stack)}.",
         (WRITTEN_BEFORE + " " + ", ".join(f"`{p}`" for p in written_before)) if written_before else "",
@@ -541,24 +571,10 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
         _a_group_in_its_normal_form(path),
         # A product file is told a byte order mark opening a text file it reads is not part of the text (LF.2083).
         _a_text_file_s_mark(path, stack),
-        detail.strip(),
-        f"--- The work order it belongs to ---\n{getattr(task, 'task_description', '')}"
-        + (f"\nDone when:\n{criteria}" if criteria else ""),
-        # The adopted advice of the file's domain and its guidance (SK.1); a craft checklist (SK.2, off until measured).
-        domain_advice.for_a_draft(advice, specification, task, path),
-        domain_craft.for_a_draft(root, task, path),
+        own_detail.strip(),
         f"--- The files it works with ---\n{neighbours}" if neighbours else "",
         f"--- `{path}` as it is now; keep what still holds ---\n{now}" if now.strip() else "",
         ("--- The compiler reports, in the draft above ---\n" + "\n".join(diagnostics)) if diagnostics else "",
-        # The layout every builder and judge reads (plan CM.1).
-        the_facts_section(root, built=False).strip(),
-        # The pack's golden example, for a file in its languages (deep review 2026-11-18, item E4).
-        the_reference_code(root, path),
-        # What a fixer is told after a failure, told before the file is written (BUILDER_FACTS).
-        _the_builder_s_facts(root, path),
-        _the_naming_standard(stack),
-        _where_dependencies_go(root),
-        _the_pinned_releases(root),
         # The registry's current releases, before a dependency manifest is written (plan WL.4 T4).
         _the_registry_s_releases(root, path, specification, stack),
         # The installed API of libraries newer than the model, when this file uses one (plan HK.7).

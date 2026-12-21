@@ -225,6 +225,9 @@ def kpis(records: list[dict]) -> dict:
                 opened[stage].pop(0)  # no reply: the next one is timed from its own request
         elif kind == "resumed":
             count["resumes"] += 1
+            # A request still open when the worker stopped never gets its reply; pairing it with the first reply
+            # after the resume would count the whole stop as the model working.
+            opened.clear()
         elif kind == "steering_applied":
             count["steering_notes"] += 1
         elif kind in ("server_changed", "server_unreachable"):

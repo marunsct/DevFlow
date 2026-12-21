@@ -348,15 +348,27 @@ def _max_concurrent_runs() -> int:
     Off by default, because a deployment with a worker pool sized for the work
     already has its answer and a second ceiling underneath the first is a
     surprise.
+
+    With `RUNS_SIZED_FROM_SERVER_SLOTS` on and nothing set here, the limit is
+    the model server's own slots (`app.server.run_slots`, LF.2326); a number
+    set here always wins.
     """
+    return _run_limit()[0]
+
+
+def _run_limit() -> tuple[int, bool]:
+    """(how many runs may execute at once, whether that came from the model server's slots); 0 is no limit."""
     raw = os.environ.get("MAX_CONCURRENT_RUNS", "").strip()
     if not raw:
-        return 0
+        from app.server import run_slots
+
+        sized = run_slots.limit()
+        return sized, sized > 0
     try:
-        return int(float(raw))
+        return int(float(raw)), False
     except (TypeError, ValueError):
         logger.warning("MAX_CONCURRENT_RUNS is not a number: %r; ignoring it", raw)
-        return 0
+        return 0, False
 
 
 def _max_run_cost_usd() -> float:
@@ -1613,7 +1625,7 @@ class WorkflowRunner:
         """
         from app.server.tasks import execute_workflow_run
 
-        limit = _max_concurrent_runs()
+        limit, from_the_server = _run_limit()
         if limit > 0:
             try:
                 in_flight = self.run_store.count_in_flight(excluding=run_id)
@@ -1632,6 +1644,10 @@ class WorkflowRunner:
         async_result = execute_workflow_run.delay(
             run_id=run_id, resume=resume, decision_payload=decision_payload
         )
+        if from_the_server:
+            from app.server import run_slots
+
+            run_slots.note(run_id, limit)
         try:
             self.run_store.set_task_id(run_id, async_result.id)
         except Exception:  # noqa: BLE001 - dispatch succeeded; cancel is just less precise

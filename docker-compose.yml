@@ -197,6 +197,10 @@ x-app-env: &app-env
   PULL_REQUEST_DELIVERY: ${PULL_REQUEST_DELIVERY:-off}
   EQUIVALENT_MUTANTS_REMEMBERED: ${EQUIVALENT_MUTANTS_REMEMBERED:-on}
   MUTATION_GUIDED_TESTS_CHANGES: ${MUTATION_GUIDED_TESTS_CHANGES:-6}
+  # LF.2326: with no MAX_CONCURRENT_RUNS set, as many runs at once as the model server reports slots, held to the
+  # worker's pool (the worker's --concurrency below, which the app reads here too); off until measured.
+  RUNS_SIZED_FROM_SERVER_SLOTS: ${RUNS_SIZED_FROM_SERVER_SLOTS:-off}
+  CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
   # Switches set on the admin page (/admin) beat the values above, in every process (`app.switches`).
   SWITCH_OVERRIDES_FROM_SETTINGS: ${SWITCH_OVERRIDES_FROM_SETTINGS:-on}
   PAGE_VIEW_ENABLED: ${PAGE_VIEW_ENABLED:-true}

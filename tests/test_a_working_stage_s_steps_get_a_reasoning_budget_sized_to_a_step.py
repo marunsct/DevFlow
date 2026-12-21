@@ -186,3 +186,79 @@ def test_the_effects_line_reads_the_step_budget_a_stage_was_sent_with_the_switch
     assert f"{NAME} on" in lines[0] and "step budgets sent: 1" in lines[0]
     assert lines[1].split() == ["acceptance_author:", "1", "replies,", "8,000", "reasoning,", "8,100", "output,",
                                 "1", "at", "their", "budget"]
+
+
+# A tighter step budget (`TIGHTER_STEP_REASONING_BUDGET`): measured on one server's request log, 564 high-effort replies
+# reasoned past 4,000 tokens and then only made a tool call under 300 tokens, 14.5% of all output.
+TIGHTER = "TIGHTER_STEP_REASONING_BUDGET"
+
+
+@pytest.mark.parametrize(("replies", "tools", "budget"), [
+    ((1, 2, 3, 4), WORKING, 4_000),
+    ((), WORKING, 20_000),
+    ((1, 2, 3, 4), READING, 20_000),
+    ((1, 2, 3, 4, 5), WORKING, 4_000),
+], ids=[
+    "a step that follows tool results is held to the tighter budget",
+    "the stage's first call keeps the stage's budget",
+    "a stage offered only reads and its answer keeps the stage's budget",
+    "a step after one that acted is back at the tighter budget",
+])
+def test_with_the_tighter_switch_on_a_step_s_reasoning_budget(monkeypatch, replies, tools, budget):
+    monkeypatch.setenv(TIGHTER, "on")
+
+    assert _budget(_after(*replies), tools=tools) == budget
+
+
+def test_a_tighter_step_budget_still_climbs_to_where_the_step_budget_did(monkeypatch):
+    """The stage's first reply was cut at 4,000 and only read, then three replies whose reasoning the server ended, each
+    before one listing: the budget climbs 8,000, 16,000, 32,000 - the most the 8,000-token step budget reached."""
+    monkeypatch.setenv(TIGHTER, "on")
+    ended = ("x" * 400 + "\n\nI have reasoned enough about this. I will give my answer now, from what I have worked out "
+             "above.")
+    messages = _after(1)
+    budgets = []
+    for number in range(3):
+        call = {"name": "ls", "args": {"path": "."}, "id": f"ended-{number}", "type": "tool_call"}
+        messages += [AIMessage(content="", tool_calls=[call], additional_kwargs={"reasoning_content": ended}),
+                     ToolMessage(content="No files found", tool_call_id=call["id"], name="ls")]
+        budgets.append(_budget(messages, cap=64_000))
+
+    assert budgets == [8_000, 16_000, 32_000]
+
+
+def test_with_the_tighter_switch_off_the_request_is_today_s(monkeypatch):
+    monkeypatch.setenv("MODEL_SESSION_HEADER", "")  # a fresh session id each request is not the change
+    messages, client = _after(1, 2, 3, 4), _client()
+    monkeypatch.delenv(TIGHTER, raising=False)
+    today = client._get_request_payload(messages, tools=WORKING)
+    monkeypatch.setenv(TIGHTER, "off")
+
+    payload = client._get_request_payload(messages, tools=WORKING)
+
+    assert json.dumps(payload, sort_keys=True, default=str) == json.dumps(today, sort_keys=True, default=str)
+    assert payload["extra_body"]["reasoning_budget_tokens"] == 8_000
+
+
+def test_a_server_not_measured_to_enforce_a_budget_is_sent_nothing_new_with_the_tighter_switch_on(monkeypatch):
+    from app.models import reasoning_budget
+
+    monkeypatch.setenv(TIGHTER, "on")
+    monkeypatch.setattr(reasoning_budget, "ENFORCED", set())
+
+    payload = _client()._get_request_payload(_after(1, 2, 3, 4), tools=WORKING)
+
+    assert "reasoning_budget_tokens" not in (payload.get("extra_body") or {})
+
+
+def test_the_run_s_transcript_says_the_tighter_step_budget_acted(monkeypatch, tmp_path):
+    from app.observability import switch_firing, transcript
+
+    monkeypatch.setenv(TIGHTER, "on")
+    with transcript.asked_for("acceptance_author_0", "run-t"):
+        _budget(_after(1, 2, 3, 4))
+
+    records = [json.loads(line) for line in (tmp_path / "transcripts" / "run-t.jsonl").read_text().splitlines()]
+    steps = [r for r in records if r["kind"] == "step_reasoning_budget"]
+    assert [r["budget"] for r in steps] == [4_000]
+    assert {TIGHTER, NAME} <= set(switch_firing.fired(steps))

@@ -23,6 +23,13 @@ brings the next step back to `STEP_BUDGET`. Each budget a stage is sent leaves o
 (`RECORD_KIND`, the firing signal), and `loop.sh effects` reads each stage kind's step replies, tokens and budget hits.
 
 Off in code until measured (owner's rule for efficiency changes): a step held to less reasoning may act worse.
+
+Behind `TIGHTER_STEP_REASONING_BUDGET` as well (off in code), the step's budget is `TIGHTER_STEP_BUDGET` (4,000), with
+one raise more, so a step cut at its budget that only read still climbs to the stage's (4,000, 8,000, 16,000, then the
+stage's). Measured on one server's request log: 564 high-effort replies reasoned past 4,000 tokens and then only made a
+tool call under 300 tokens, 4.2M reasoning tokens, 14.5% of all output. Like the step budget it acts only where the
+diagnosis measured the server to enforce a budget (`reasoning_budget.ENFORCED`, self-hosted): a server without
+budgets is sent nothing new, and a hosted API (Anthropic's current models refuse a thinking budget) is not reached.
 """
 from __future__ import annotations
 
@@ -40,6 +47,12 @@ NAME = "STEP_SIZED_REASONING_BUDGET"
 STEP_BUDGET = 8_000
 #: How many times a step cut at its budget with nothing done raises the next one (8,000, 16,000, then the stage's).
 MOST_RAISES = 2
+#: The step budget behind `TIGHTER_STEP_REASONING_BUDGET`: a tool-loop step past 4,000 tokens of reasoning mostly ended
+#: in one small call (module docstring).
+TIGHTER_STEP_BUDGET = 4_000
+TIGHTER_NAME = "TIGHTER_STEP_REASONING_BUDGET"
+#: The words the step budget's record adds while the tighter budget is on (its firing signal).
+TIGHTER_SAID = "the tighter step budget"
 #: A reply counts as cut at its budget when its reasoning reached this share of it: reasoning is estimated from its
 #: characters (4 to a token) where the server reports no reasoning tokens, and one model writes 3.6 to a token.
 CUT_SHARE = 0.8
@@ -76,6 +89,33 @@ class _StepSized:
 
 
 step_sized_switch = _StepSized()
+
+
+class _Tighter:
+    """`TIGHTER_STEP_REASONING_BUDGET` as the switch registry reads one: off in code, off in the compose file."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("Where a step budget is sent (a server whose diagnosis found it enforces a reasoning budget), a "
+                   "working stage's step after tool results is held to 4,000 tokens of reasoning instead of 8,000, "
+                   "and may still climb to the stage's budget after steps cut at it that only read. Measured: 564 "
+                   "replies reasoned past 4,000 tokens and then made only a small tool call, 14.5% of all output.")
+
+    @staticmethod
+    def enabled() -> bool:
+        from app.switches import is_on
+
+        return is_on(TIGHTER_NAME, _Tighter.ON_BY_DEFAULT)
+
+
+tighter_switch = _Tighter()
+
+
+def _step_budget() -> tuple[int, int]:
+    """(the step budget, the most raises) as the switches set them."""
+    if tighter_switch.enabled():
+        return TIGHTER_STEP_BUDGET, MOST_RAISES + 1
+    return STEP_BUDGET, MOST_RAISES
 
 
 def _read_tools() -> frozenset[str]:
@@ -121,8 +161,10 @@ def _acted(message: Any) -> bool:
 def budget_for_the_step(base: int, messages: Iterable[Any]) -> int:
     """The reasoning budget of the next step of a loop whose conversation is `messages`, the stage's budget `base`.
 
-    `STEP_BUDGET`, doubled for each reply in a row, from the last, that was cut at its budget and did nothing but
-    read, at most `MOST_RAISES` times, never past `base`."""
+    `STEP_BUDGET` (`TIGHTER_STEP_BUDGET` behind its switch), doubled for each reply in a row, from the last, that was
+    cut at its budget and did nothing but read, at most `MOST_RAISES` times (one more behind the tighter switch),
+    never past `base`."""
+    step, most = _step_budget()
     raises = 0
     seen_a_result = False
     for message in messages or ():
@@ -132,12 +174,12 @@ def budget_for_the_step(base: int, messages: Iterable[Any]) -> int:
             continue
         if kind != "ai" or not seen_a_result:
             continue
-        sent = min(int(base), STEP_BUDGET * 2 ** raises)
+        sent = min(int(base), step * 2 ** raises)
         if _was_cut(message, sent) and not _acted(message):
-            raises = min(raises + 1, MOST_RAISES)
+            raises = min(raises + 1, most)
         else:
             raises = 0
-    return min(int(base), STEP_BUDGET * 2 ** raises)
+    return min(int(base), step * 2 ** raises)
 
 
 def _is_a_working_step(payload: dict, messages: list[Any]) -> bool:
@@ -179,9 +221,11 @@ def _note(budget: int, base: int) -> None:
             if _LAST_SENT.get((str(run), str(stage))) == budget:
                 return
             _LAST_SENT[(str(run), str(stage))] = budget
-        raised = "" if budget <= STEP_BUDGET else ", raised after replies cut at their budget that only read"
+        step, _ = _step_budget()
+        raised = "" if budget <= step else ", raised after replies cut at their budget that only read"
+        tighter = f" ({TIGHTER_SAID})" if step == TIGHTER_STEP_BUDGET else ""
         record(run, stage, RECORD_KIND, switch=NAME, budget=budget, stage_budget=base,
-               message=f"{SAID} {budget:,} tokens of the stage's {base:,}{raised}")
+               message=f"{SAID} {budget:,} tokens of the stage's {base:,}{tighter}{raised}")
     except Exception:  # noqa: BLE001
         logger.debug("Could not record the step budget", exc_info=True)
 
@@ -252,8 +296,9 @@ def effects_lines(records: Any) -> list[str]:
     return lines
 
 
-__all__ = ["CUT_SHARE", "MOST_RAISES", "NAME", "RECORD_KIND", "SAID", "STEP_BUDGET", "budget_for_the_step",
-           "effects_lines", "sized_to_the_step", "step_sized_switch"]
+__all__ = ["CUT_SHARE", "MOST_RAISES", "NAME", "RECORD_KIND", "SAID", "STEP_BUDGET", "TIGHTER_NAME", "TIGHTER_SAID",
+           "TIGHTER_STEP_BUDGET", "budget_for_the_step", "effects_lines", "sized_to_the_step", "step_sized_switch",
+           "tighter_switch"]
 
 
 declare_switch(
@@ -270,4 +315,13 @@ declare_switch(
     signal=SAID,
     record=RECORD_KIND,
     review_by="2027-01-15",
+)
+
+
+declare_switch(
+    "TIGHTER_STEP_REASONING_BUDGET", "Efficiency",
+    reader="tighter_switch",
+    signal=TIGHTER_SAID,
+    record=RECORD_KIND,
+    review_by="2027-02-15",
 )

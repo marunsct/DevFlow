@@ -1,6 +1,7 @@
 # tipsplit-page, 2026-12-21
 
-run-c76c4366, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. **Mixed** (deploys into it). Finished 01:24 JST, about 62 active minutes.
+run-6799edad, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. Finished 20:41 JST, about 127 active minutes. The second run of this
+family today; the first scored 9/9, 5/5 as well.
 
 | Hidden tests | Quality tests | Handoff | Silent loss |
 |---|---|---|---|
@@ -8,14 +9,16 @@ run-c76c4366, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. **Mixed** (deploy
 
 ## What worked
 
-Every hidden and quality test passes, and the locked suite noticed all 12 deliberate changes tried.
+Every hidden and quality test passes, all 10 locked tests pass and the locked suite noticed 11 of 12 conclusive deliberate
+changes (0.92; all with the unit tests), the strongest suite of the day.
 
 ## What did not
 
-- The delivery notes say the product breaks its contract on AC-11. That is wrong: the line asked for a region named
-  "document", meaning the whole page; fixed (LF.2321).
-- The locked suite finds a control on a few lines by something no person sees.
+- Verdict "delivered with known defects". Tool failures (6.3% against 1.2%) and identical calls ran above their means.
+- Locked tests ask less than the criteria: every invalid case checks only that a message is non-blank, nothing shows a valid
+  entry clears a shown message, the two-decimal check runs on one input, and a test of the mobile width passes before
+  anything is built.
 
 ## Added value
 
-A working bill-splitting page with a README and a CI file.
+A working tip-splitting page, no server needed, with README.

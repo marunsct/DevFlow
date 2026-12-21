@@ -242,8 +242,8 @@ def test_a_file_drafted_whole_is_handed_its_domain_s_adopted_items(tmp_path, mon
     draft_work_orders([order], SPEC, None, str(tmp_path), drafter, write=lambda root, path, content: None,
                       advice=ADVICE)
 
-    models = next(text for text in drafter.asked if "`notes/app/models.py`" in text.split("\n", 1)[0])
-    routes = next(text for text in drafter.asked if "`notes/app/routes.py`" in text.split("\n", 1)[0])
+    models = next(text for text in drafter.asked if "Write the file `notes/app/models.py`" in text)
+    routes = next(text for text in drafter.asked if "Write the file `notes/app/routes.py`" in text)
     assert "DB-1: Every note is identified by a UUID" in models and "database specialist would" in models
     assert "BE-1: Every error answers with one JSON shape" in routes
     assert "DB-1" not in routes

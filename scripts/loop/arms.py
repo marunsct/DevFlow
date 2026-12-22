@@ -1,0 +1,460 @@
+"""The frozen week's arms: a balanced queue of switch settings, the start's check of switch names, and the paired
+analysis per switch (combined plan 2026-12-22, items 1 and section 4).
+
+    scripts/loop/loop.sh arms queue --switches A,B,C,D,E [--families all|a,b] [--per-family 8] [--seed 1]
+    scripts/loop/loop.sh arms analyse [--commit SHA] [--write]
+    ARM_QUEUE=1 scripts/loop/loop.sh bench [family]      takes the next line of the queue
+    scripts/loop/loop.sh arms status                     lines taken, started and left
+
+Nothing measured the loop's changes at a size that could show an effect: 365 runs over 41 harness versions, "two runs
+per family on and off". The week instead runs one version, and each start takes the next line of a queue written and
+committed before the first run. Each line names a family and sets every arm switch on or off, so that:
+
+- every switch is on in exactly half of each family's runs (a family's runs come in complementary pairs);
+- every pair of switches meets in all four on/off combinations equally often over the queue (the pairs are taken in
+  turn from a strength-2 orthogonal array of eight rows and its fold-over, so each combination of two switches is met
+  four times in sixteen rows);
+- the families are taken in rotation, in a seeded order within each round.
+
+`check` is what `loop.sh start` asks first: a name in SWITCHES_ON or SWITCHES_OFF that is no switch, a built-in fix
+(no longer switchable) or set both ways is refused, where before it was silently ignored and an off arm ran on.
+
+`analyse` compares each arm switch on against off within family over the ledger and the scored records: for each
+headline measure (`headline.py`) the difference of the means, weighted by family (n_on * n_off / (n_on + n_off)), with
+a 95% interval from the pooled within-family spread; and the must-hold check, that the share of runs passing every
+hidden and quality test is not more than 5 points lower with the switch on. Interactions: clean delivery in the four
+combinations of each pair. Runs of one harness commit only, a mixed-version run left out; a run's switches are the
+ones its queue line set when it took one, else its ledger row's.
+
+The queue is committed (`reports/arms/arm-queue.json`); which lines were taken is the loop's state
+(`data/loop/arm-queue-taken.json`, under a lock). No model, no network.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import fcntl
+import json
+import math
+import os
+import random
+import shlex
+import sys
+from collections import defaultdict
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import headline  # noqa: E402
+
+QUEUE = ROOT / "reports" / "arms" / "arm-queue.json"
+TAKEN = ROOT / "data" / "loop" / "arm-queue-taken.json"
+JST = timezone(timedelta(hours=9))
+#: The most a switch may cost the share of runs passing every hidden and quality test (plan section 4).
+MUST_HOLD_POINTS = 0.05
+#: A strength-2 orthogonal array of eight rows for up to seven two-level factors (columns A, B, C, AB, AC, BC, ABC):
+#: any two columns meet in each of the four combinations twice.
+_BASE = [(a, b, c) for a in (0, 1) for b in (0, 1) for c in (0, 1)]
+_ARRAY = [(a, b, c, a ^ b, a ^ c, b ^ c, a ^ b ^ c) for a, b, c in _BASE]
+MOST_SWITCHES = len(_ARRAY[0])
+
+
+# --- switch names ----------------------------------------------------------------------------------------------------
+
+def _registry() -> tuple[set[str], set[str]]:
+    """(the names a run may set, the built-in fixes) from the switch declarations in `src/app`."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from app import switches
+
+    settable = {name for name in switches.DECLARED if name not in switches.BUILT_IN} | set(switches.BUNDLE_NAMES)
+    return settable, set(switches.BUILT_IN)
+
+
+def refusals(on: list[str], off: list[str], settable: set[str] | None = None,
+             built_in: set[str] | None = None) -> list[str]:
+    """Why these per-run switch settings cannot be honoured; [] when every name is a switch a run may set."""
+    if settable is None or built_in is None:
+        settable, built_in = _registry()
+    out = []
+    for name in dict.fromkeys([*on, *off]):
+        if name in built_in:
+            out.append(f"{name} is built in: it is always on and no run setting changes it")
+        elif name not in settable:
+            out.append(f"{name} is no switch (not declared in src/app)")
+    for name in sorted(set(on) & set(off)):
+        out.append(f"{name} is set both on and off")
+    return out
+
+
+# --- the queue -------------------------------------------------------------------------------------------------------
+
+def _families(benchmarks: Path = ROOT / "benchmarks") -> list[str]:
+    return sorted(folder.name for folder in benchmarks.iterdir() if (folder / "brief.md").is_file())
+
+
+def pairs(switches: list[str]) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
+    """The eight complementary pairs of on/off settings, one per row of the orthogonal array."""
+    if not 1 <= len(switches) <= MOST_SWITCHES:
+        raise ValueError(f"between 1 and {MOST_SWITCHES} switches, not {len(switches)}")
+    rows = [row[: len(switches)] for row in _ARRAY]
+    return [(row, tuple(1 - bit for bit in row)) for row in rows]
+
+
+def queue(families: list[str], switches: list[str], per_family: int, seed: int = 1) -> list[dict]:
+    """The queue's lines: `per_family` runs of each family (even), families in rotation, each line setting every switch.
+
+    A family's runs are complementary pairs taken in turn from `pairs`, the next pair after the last one used, so each
+    switch is on in half of each family's runs and, over every eight pairs, each two switches meet in all four
+    combinations equally often."""
+    if per_family < 2 or per_family % 2:
+        raise ValueError("runs per family must be even and at least 2: a family's runs come in complementary pairs")
+    chooser = random.Random(seed)
+    settings = pairs(switches)
+    next_pair = 0
+    by_family: dict[str, list[tuple[int, ...]]] = {}
+    for family in families:
+        rows: list[tuple[int, ...]] = []
+        for _ in range(per_family // 2):
+            first, second = settings[next_pair % len(settings)]
+            next_pair += 1
+            rows += [first, second] if chooser.random() < 0.5 else [second, first]
+        by_family[family] = rows
+    lines = []
+    for turn in range(per_family):
+        order = list(families)
+        chooser.shuffle(order)
+        for family in order:
+            row = by_family[family][turn]
+            lines.append({"line": len(lines) + 1, "family": family,
+                          "on": [name for name, bit in zip(switches, row) if bit],
+                          "off": [name for name, bit in zip(switches, row) if not bit]})
+    return lines
+
+
+def balance(lines: list[dict], switches: list[str]) -> dict:
+    """What the queue holds: per switch and family, runs on and off; per pair of switches, runs in each combination."""
+    per_family: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    combos: dict[tuple[str, str], dict[tuple[int, int], int]] = {}
+    for line in lines:
+        state = {name: name in line["on"] for name in switches}
+        for name in switches:
+            per_family[name][line["family"]][0 if state[name] else 1] += 1
+        for i, a in enumerate(switches):
+            for b in switches[i + 1:]:
+                key = (int(state[a]), int(state[b]))
+                combos.setdefault((a, b), {(1, 1): 0, (1, 0): 0, (0, 1): 0, (0, 0): 0})[key] += 1
+    return {"per_family": {k: dict(v) for k, v in per_family.items()}, "pairs": combos}
+
+
+def write_queue(path: Path, lines: list[dict], switches: list[str], families: list[str], per_family: int,
+                seed: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "written": datetime.now(JST).isoformat(timespec="minutes"), "switches": switches, "families": families,
+        "per_family": per_family, "seed": seed, "lines": lines}, indent=1) + "\n", encoding="utf-8")
+
+
+# --- taking a line ---------------------------------------------------------------------------------------------------
+
+@contextmanager
+def _locked(path: Path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_suffix(path.suffix + ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def _read(path: Path) -> dict:
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+        return found if isinstance(found, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(path: Path, taken: dict) -> None:
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(taken, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def take(queue_path: Path, taken_path: Path, family: str = "") -> dict | None:
+    """Claim the next line not yet taken (of `family`, when given) and return it; None when none is left."""
+    lines = json.loads(queue_path.read_text(encoding="utf-8"))["lines"]
+    with _locked(taken_path):
+        taken = _read(taken_path)
+        for line in lines:
+            if str(line["line"]) in taken or (family and line["family"] != family):
+                continue
+            taken[str(line["line"])] = {"run": "", "family": line["family"], "on": line["on"], "off": line["off"],
+                                        "at": datetime.now(JST).isoformat(timespec="seconds")}
+            _write(taken_path, taken)
+            return line
+    return None
+
+
+def started(taken_path: Path, line: int, run: str) -> None:
+    """Name the run a claimed line started."""
+    with _locked(taken_path):
+        taken = _read(taken_path)
+        if str(line) in taken:
+            taken[str(line)]["run"] = run
+            _write(taken_path, taken)
+
+
+def release(taken_path: Path, line: int) -> None:
+    """Give back a line whose start was refused before any run existed: the next start takes it again."""
+    with _locked(taken_path):
+        taken = _read(taken_path)
+        if str(line) in taken and not taken[str(line)].get("run"):
+            del taken[str(line)]
+            _write(taken_path, taken)
+
+
+def assigned(taken_path: Path) -> dict[str, set[str]]:
+    """Run -> the switches its queue line set on."""
+    return {entry["run"]: set(entry.get("on") or ()) for entry in _read(taken_path).values() if entry.get("run")}
+
+
+# --- the paired analysis ---------------------------------------------------------------------------------------------
+
+def stratified(groups: dict[str, tuple[list[float], list[float]]]) -> tuple[float | None, float | None, float | None,
+                                                                             int, int, int]:
+    """(on - off, low, high, families, runs on, runs off): the difference of means within each family, weighted by
+    n_on * n_off / (n_on + n_off), with a 95% interval from the spread pooled within every family and arm."""
+    weights, differences, squares, cells, runs = [], [], 0.0, 0, 0
+    on_runs = off_runs = 0
+    for on, off in groups.values():
+        for values in (on, off):
+            if values:
+                mean = sum(values) / len(values)
+                squares += sum((v - mean) ** 2 for v in values)
+                cells += 1
+                runs += len(values)
+        on_runs += len(on)
+        off_runs += len(off)
+        if on and off:
+            weights.append(len(on) * len(off) / (len(on) + len(off)))
+            differences.append(sum(on) / len(on) - sum(off) / len(off))
+    if not weights:
+        return None, None, None, 0, on_runs, off_runs
+    estimate = sum(w * d for w, d in zip(weights, differences)) / sum(weights)
+    df = runs - cells
+    if df < 1:
+        return estimate, None, None, len(weights), on_runs, off_runs
+    half = headline.t975(df) * math.sqrt(squares / df) / math.sqrt(sum(weights))
+    return estimate, estimate - half, estimate + half, len(weights), on_runs, off_runs
+
+
+#: The measures compared per switch: (key, label, a point's unit for printing).
+COMPARED = (("clean", "clean delivery", "share"), ("full_pass", "every hidden and quality test passed", "share"),
+            ("mutation", "locked-suite mutation score", "score"), ("closed", "defects closed (per run)", "share"),
+            ("open", "defects left open per run", "count"), ("second_pass", "second-pass minutes", "count"))
+
+
+def _value(measure: dict, key: str) -> float | None:
+    value = measure.get(key)
+    return None if value is None else float(value)
+
+
+def runs_of(bench: Path, ledger: Path, commit: str = "", taken: dict[str, set[str]] | None = None) -> list[dict]:
+    """{family, on: set of switches, measures} per scored record whose ledger row is on one harness commit (`commit`,
+    a prefix, when given) and not mixed."""
+    taken = taken or {}
+    try:
+        with ledger.open(encoding="utf-8", newline="") as handle:
+            rows = {row.get("run", ""): row for row in csv.DictReader(handle) if row.get("run")}
+    except OSError:
+        rows = {}
+    out = []
+    for path in sorted(bench.glob("run-*.json")):
+        row = rows.get(path.stem)
+        if row is None:
+            continue
+        commits = str(row.get("harness_commits") or "").split()
+        if len(commits) != 1 or str(row.get("mixed_versions") or "") == "True":
+            continue
+        if commit and not commits[0].lower().startswith(commit.lower()):
+            continue
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        on = taken.get(path.stem)
+        if on is None:
+            on = set(str(row.get("switches_on") or "").split())
+        out.append({"run": path.stem, "family": str(record.get("benchmark") or row.get("benchmark") or "?"),
+                    "on": on, "measures": headline.measures(record, row)})
+    return out
+
+
+def compare(runs: list[dict], switch: str) -> dict[str, tuple]:
+    """{measure key: `stratified`} for one switch over these runs."""
+    out = {}
+    for key, _, _ in COMPARED:
+        groups: dict[str, tuple[list[float], list[float]]] = defaultdict(lambda: ([], []))
+        for run in runs:
+            value = _value(run["measures"], key)
+            if value is not None:
+                groups[run["family"]][0 if switch in run["on"] else 1].append(value)
+        out[key] = stratified(dict(groups))
+    return out
+
+
+def must_hold(figures: dict[str, tuple]) -> str:
+    """`holds`, `FAILS` or `not measured`: the share of runs passing every hidden and quality test is no more than
+    `MUST_HOLD_POINTS` lower with the switch on."""
+    estimate = figures["full_pass"][0]
+    if estimate is None:
+        return "not measured"
+    return "holds" if estimate >= -MUST_HOLD_POINTS else "FAILS"
+
+
+def _difference(figure: tuple, unit: str) -> str:
+    estimate, low, high, families, on, off = figure
+    if estimate is None:
+        return f"- (on {on}, off {off})"
+    scale, digits, suffix = (100, 0, " pts") if unit == "share" else (1, 2, "")
+    said = f"{estimate * scale:+.{digits}f}{suffix}"
+    if low is not None:
+        clear = " clear of zero" if low > 0 or high < 0 else ""
+        said += f" ({low * scale:+.{digits}f} to {high * scale:+.{digits}f}{clear})"
+    return f"{said}; {families} families, on {on}, off {off}"
+
+
+def interactions(runs: list[dict], switches: list[str]) -> list[str]:
+    """Clean delivery in the four combinations of each pair of switches."""
+    out = ["| Pair | both on | first only | second only | both off |", "|---|---|---|---|---|"]
+    for i, a in enumerate(switches):
+        for b in switches[i + 1:]:
+            cells = []
+            for want in ((True, True), (True, False), (False, True), (False, False)):
+                group = [r["measures"]["clean"] for r in runs
+                         if ((a in r["on"]), (b in r["on"])) == want and r["measures"]["clean"] is not None]
+                cells.append(f"{sum(group)}/{len(group)}" if group else "-")
+            out.append(f"| `{a}` x `{b}` | " + " | ".join(cells) + " |")
+    return out
+
+
+def analysis(runs: list[dict], switches: list[str], commit: str = "") -> list[str]:
+    out = [f"# Arms, {datetime.now(JST).date().isoformat()}", "",
+           f"{len(runs)} scored runs on {'commit ' + commit if commit else 'one harness commit each'}, none mixed. "
+           "Each figure is on minus off within family (shares in points), with its 95% interval. Must hold: every "
+           f"hidden and quality test passed is no more than {MUST_HOLD_POINTS * 100:.0f} points lower with the switch "
+           "on.", ""]
+    for switch in switches:
+        figures = compare(runs, switch)
+        out += [f"## `{switch}`", "", f"Must hold: {must_hold(figures)}", ""]
+        out += [f"- {label}: {_difference(figures[key], unit)}" for key, label, unit in COMPARED]
+        out.append("")
+    if len(switches) > 1:
+        out += ["## Clean delivery by pair", "", *interactions(runs, switches), ""]
+    return out
+
+
+# --- command line ----------------------------------------------------------------------------------------------------
+
+def _names(text: str) -> list[str]:
+    return [name for name in text.replace(",", " ").split() if name]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    made = sub.add_parser("queue", help="write the balanced queue")
+    made.add_argument("--switches", required=True)
+    made.add_argument("--families", default="all")
+    made.add_argument("--per-family", type=int, default=8)
+    made.add_argument("--seed", type=int, default=1)
+    made.add_argument("--out", type=Path, default=QUEUE)
+    sub.add_parser("check", help="refuse unknown or built-in names in SWITCHES_ON / SWITCHES_OFF")
+    took = sub.add_parser("take", help="claim the next line; prints shell assignments")
+    took.add_argument("family", nargs="?", default="")
+    took.add_argument("--queue", type=Path, default=QUEUE)
+    took.add_argument("--taken", type=Path, default=TAKEN)
+    for name in ("started", "release"):
+        step = sub.add_parser(name)
+        step.add_argument("line", type=int)
+        if name == "started":
+            step.add_argument("run")
+        step.add_argument("--taken", type=Path, default=TAKEN)
+    status = sub.add_parser("status")
+    status.add_argument("--queue", type=Path, default=QUEUE)
+    status.add_argument("--taken", type=Path, default=TAKEN)
+    read = sub.add_parser("analyse", help="each arm switch on against off, within family")
+    read.add_argument("--switches", default="")
+    read.add_argument("--commit", default="")
+    read.add_argument("--bench", type=Path, default=ROOT / "data" / "bench")
+    read.add_argument("--ledger", type=Path, default=ROOT / "data" / "kpi" / "ledger.csv")
+    read.add_argument("--queue", type=Path, default=QUEUE)
+    read.add_argument("--taken", type=Path, default=TAKEN)
+    read.add_argument("--write", action="store_true", help="also write reports/arms/<JST date>-analysis.md")
+    args = parser.parse_args(argv)
+
+    if args.command == "check":
+        problems = refusals(_names(os.environ.get("SWITCHES_ON", "")), _names(os.environ.get("SWITCHES_OFF", "")))
+        for line in problems:
+            print(f"refused: {line}", file=sys.stderr)
+        return 2 if problems else 0
+    if args.command == "queue":
+        switches = _names(args.switches)
+        problems = refusals(switches, [])
+        if problems:
+            print("\n".join(f"refused: {p}" for p in problems), file=sys.stderr)
+            return 2
+        families = _families() if args.families == "all" else _names(args.families)
+        lines = queue(families, switches, args.per_family, args.seed)
+        write_queue(args.out, lines, switches, families, args.per_family, args.seed)
+        print(f"{len(lines)} lines for {len(families)} families x {args.per_family} runs, {len(switches)} switches: "
+              f"{args.out}")
+        return 0
+    if args.command == "take":
+        line = take(args.queue, args.taken, args.family)
+        if line is None:
+            print("the arm queue has no line left" + (f" for {args.family}" if args.family else ""), file=sys.stderr)
+            return 1
+        print(f"arm_line={line['line']} arm_family={shlex.quote(line['family'])} "
+              f"arm_on={shlex.quote(' '.join(line['on']))} arm_off={shlex.quote(' '.join(line['off']))}")
+        return 0
+    if args.command == "started":
+        started(args.taken, args.line, args.run)
+        return 0
+    if args.command == "release":
+        release(args.taken, args.line)
+        return 0
+    if args.command == "status":
+        lines = json.loads(args.queue.read_text(encoding="utf-8"))["lines"]
+        taken = _read(args.taken)
+        begun = sum(1 for entry in taken.values() if entry.get("run"))
+        print(f"{len(lines)} lines: {begun} started, {len(taken) - begun} claimed and not started, "
+              f"{len(lines) - len(taken)} left")
+        return 0
+    switches = _names(args.switches)
+    if not switches:
+        try:
+            switches = list(json.loads(args.queue.read_text(encoding="utf-8")).get("switches") or [])
+        except (OSError, ValueError):
+            switches = []
+    if not switches:
+        print("name the switches (--switches) or write the queue first", file=sys.stderr)
+        return 2
+    text = "\n".join(analysis(runs_of(args.bench, args.ledger, args.commit, assigned(args.taken)), switches,
+                              args.commit))
+    print(text)
+    if args.write:
+        target = ROOT / "reports" / "arms" / f"{datetime.now(JST).date().isoformat()}-analysis.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text + "\n", encoding="utf-8")
+        print(f"written: {target}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
+from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on, switch_fired
 
 #: `REVIEWS_WITHOUT_REASONING` set to on or off overrides this.
 ON_BY_DEFAULT = False
@@ -24,6 +24,7 @@ def the_review_model(model: Any) -> Any:
     """`model` as the acceptance review should use it: without reasoning when the switch is on."""
     if not enabled():
         return model
+    switch_fired("REVIEWS_WITHOUT_REASONING", "the acceptance review asked without reasoning")
     from app.agents.thinking import without_reasoning
 
     if model is None:

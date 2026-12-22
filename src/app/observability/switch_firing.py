@@ -2,17 +2,20 @@
 
 `switches_on` in a KPI row says a switch was deployed, not that it did anything: of 66 switches on in the last measured
 run, a handful ever reach their condition. A switch that was on and never acted cannot have moved a KPI, so the gate
-(`scripts/loop/switch_gate.py`) must tell "never acted" from "acted and changed nothing". Only a switch with text of
-its own in a request or a tool's answer can be told apart; any other is reported as having no signal, never as idle.
+(`scripts/loop/switch_gate.py`) must tell "never acted" from "acted and changed nothing". A switch is told apart by
+text of its own in a request or a tool's answer, or by a `switch_fired` record its code writes where it acts
+(`firing_signatures`); any other is reported as having no signature, never as idle. Whether a switch was asked while
+on at all is its `switch_reached` record (`reached`).
 """
 from __future__ import annotations
 
 import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Iterable
 
-from app.switches import DECLARED, REACHED_RECORD
+from app.switches import BUNDLES, DECLARED, FIRED_RECORD, REACHED_RECORD
 
 #: Switch -> text only that switch puts in a model request, a tool's answer or a harness record: the `signal` of its
 #: declaration in its own module (`app.switches.declare_switch`).
@@ -61,6 +64,10 @@ def fired(records: Iterable[Any], decisions: str = "") -> list[str]:
         if not isinstance(record, dict):
             continue
         kind = record.get("kind")
+        if kind == FIRED_RECORD:
+            # Said by the switch's own code where it acts (`app.switches.switch_fired`).
+            seen.add(str(record.get("switch") or ""))
+            continue
         if kind == "model_request":
             text = _text(record.get("messages"))
         elif kind == "tool_result":
@@ -70,7 +77,37 @@ def fired(records: Iterable[Any], decisions: str = "") -> list[str]:
         else:
             continue
         seen.update(name for name, needle in SIGNALS.items() if name not in seen and needle in text)
-    return sorted(seen)
+    return sorted(seen - {""})
+
+
+#: `app.switches.switch_fired("NAME"` in the source: a switch that says where it acts.
+_SAYS_IT_FIRED = re.compile(r"""\bswitch_fired\(\s*["']([A-Z][A-Z0-9_]*)["']""")
+
+
+def firing_signatures(package: Path | None = None) -> frozenset[str]:
+    """The switches whose acting a run's records can show: a text of their own (`SIGNALS`), a chance in the decision log
+    (`CHANCES`), or a `switch_fired` call in the source; and each premium bundle with a member among them (a bundle
+    acts through its members). Read from the source once per process."""
+    global _SIGNATURES
+    if _SIGNATURES is not None and package is None:
+        return _SIGNATURES
+    root = package or Path(__file__).resolve().parents[1]
+    said: set[str] = set()
+    for path in root.rglob("*.py"):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if "switch_fired(" in text:
+            said.update(_SAYS_IT_FIRED.findall(text))
+    found = {*SIGNALS, *CHANCES, *(said & set(DECLARED))}
+    found |= {bundle for bundle, members in BUNDLES.items() if found & set(members)}
+    if package is None:
+        _SIGNATURES = frozenset(found)
+    return frozenset(found)
+
+
+_SIGNATURES: frozenset[str] | None = None
 
 
 def on_throughout(records: Iterable[Any]) -> list[str]:
@@ -113,7 +150,8 @@ def reached(records: Iterable[Any]) -> list[str]:
 def without_a_signal(records: Iterable[Any]) -> list[str]:
     """The switches on throughout the run that have no firing signal here at all, sorted: whether they acted cannot be
     told from the run's records, so the switch gate can say nothing of them (90 of 125 when measured)."""
-    return sorted(name for name in on_throughout(records) if name not in SIGNALS and name not in CHANCES)
+    signatures = firing_signatures()
+    return sorted(name for name in on_throughout(records) if name not in signatures)
 
 
 def no_signal_line(records: Iterable[Any]) -> str:
@@ -131,5 +169,5 @@ def no_signal_line(records: Iterable[Any]) -> str:
             + (f" ({' '.join(never)})" if never else ""))
 
 
-__all__ = ["CHANCES", "Chance", "HARNESS_RECORDS", "SIGNALS", "chance_lines", "fired", "no_signal_line",
-           "on_throughout", "reached", "silent", "without_a_signal"]
+__all__ = ["CHANCES", "Chance", "HARNESS_RECORDS", "SIGNALS", "chance_lines", "fired",
+           "firing_signatures", "no_signal_line", "on_throughout", "reached", "silent", "without_a_signal"]

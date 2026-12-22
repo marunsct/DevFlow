@@ -4,7 +4,8 @@
 
 Hand-kept, the register named 5 of 58 switches: the rest sat in group rows whose state read "see `loop.sh
 switches`". Each switch's row here says its group, whether it is on by default, how many scored runs had it on and
-off and how often it fired, and the mean hidden score and active minutes on each side - "not measured" until both
+off, in how many its code asked it while on (reached) and how many it acted in (fired), and the mean hidden score and
+active minutes on each side - "not measured" until both
 sides have at least `LEAST_RUNS` runs on one harness commit or more. No model, no secrets.
 """
 from __future__ import annotations
@@ -46,20 +47,35 @@ def _runs(ledger: Path, bench: Path, families: set[str] | None = None) -> list[d
             minutes = float(row.get("active_minutes") or "nan")
         except ValueError:
             minutes = float("nan")
+        reached = str(row.get("switches_reached") or "").strip()
         out.append({"on": set((row.get("switches_on") or "").split()), "fired": set((row.get("switches_fired") or "").split()),
+                    # None: the run was scored before the reached record was kept, so it says nothing either way.
+                    "reached": set(reached.split()) - {"none"} if reached else None,
                     "score": float(result.get("score") or 0.0), "minutes": minutes})
     return out
 
 
 def _signalled() -> set[str]:
-    """The switches whose acting leaves a text of their own in a transcript; the rest cannot be counted as fired."""
+    """The switches whose acting a run's records can show (`switch_firing.firing_signatures`); the rest cannot be
+    counted as fired."""
     try:
         sys.path.insert(0, str(ROOT / "src"))
-        from app.observability.switch_firing import SIGNALS
+        from app.observability.switch_firing import firing_signatures
 
-        return set(SIGNALS)
-    except Exception:  # noqa: BLE001 - every switch then reads as having no signal
+        return set(firing_signatures())
+    except Exception:  # noqa: BLE001 - every switch then reads as having no signature
         return set()
+
+
+def _members() -> dict[str, tuple[str, ...]]:
+    """Each premium bundle's member switches: a bundle is on, reached or fired in a run where one of its members is."""
+    try:
+        sys.path.insert(0, str(ROOT / "src"))
+        from app.switches import BUNDLES
+
+        return dict(BUNDLES)
+    except Exception:  # noqa: BLE001 - a bundle then counts as itself only
+        return {}
 
 
 def _mean(values: list[float]) -> str:
@@ -68,20 +84,26 @@ def _mean(values: list[float]) -> str:
 
 
 def rows(switches: dict[str, tuple[str, bool]], runs: list[dict]) -> list[str]:
-    """`switches`: name -> (group, on by default). One markdown row each."""
+    """`switches`: name -> (group, on by default). One markdown row each: runs on, runs whose code asked it while on
+    (`switch_reached`) of those that kept the record, runs it fired in, runs off, and the verdict."""
     lines = []
+    signatures, members = _signalled(), _members()
     for name in sorted(switches, key=lambda n: (switches[n][0], n)):
         group, default = switches[name]
+        names = {name, *members.get(name, ())}
         # Off only after the switch first ran: a run from before it existed is another harness, not its off arm.
-        first = next((i for i, r in enumerate(runs) if name in r["on"]), None)
-        on = [r for r in runs if name in r["on"]]
-        off = [] if first is None else [r for r in runs[first:] if name not in r["on"]]
-        fired = sum(name in r["fired"] for r in on) if name in _signalled() else "no signal"
+        first = next((i for i, r in enumerate(runs) if names & r["on"]), None)
+        on = [r for r in runs if names & r["on"]]
+        off = [] if first is None else [r for r in runs[first:] if not names & r["on"]]
+        kept = [r for r in on if r.get("reached") is not None]
+        reached = f"{sum(bool(names & r['reached']) for r in kept)} of {len(kept)}"
+        fired = sum(bool(names & r["fired"]) for r in on) if name in signatures else "no signature"
         verdict = ("measured: hidden " + _mean([r["score"] for r in on]) + " on / " + _mean([r["score"] for r in off])
                    + " off; minutes " + _mean([r["minutes"] for r in on]) + " / " + _mean([r["minutes"] for r in off])
                    if len(on) >= LEAST_RUNS and len(off) >= LEAST_RUNS else
                    f"not measured: needs {max(0, LEAST_RUNS - len(on))} more on and {max(0, LEAST_RUNS - len(off))} more off")
-        lines.append(f"| `{name}` | {group} | {'on' if default else 'off'} | {len(on)} | {fired} | {len(off)} | {verdict} |")
+        lines.append(f"| `{name}` | {group} | {'on' if default else 'off'} | {len(on)} | {reached} | {fired} | {len(off)} "
+                     f"| {verdict} |")
     return lines
 
 
@@ -103,10 +125,16 @@ def render(switches: dict[str, tuple[str, bool]], runs: list[dict], today: str =
     import time
 
     due = due_line(today or time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600)))
+    unsigned = sorted(name for name in switches if name not in _signalled())
     return [START, f"Written by `loop.sh measuring` from {len(runs)} scored runs in the ledger. On and off counts are "
-            "over every run, across commits: a verdict here says where to look, not that a pair on one commit was run.",
+            "over every run, across commits: a verdict here says where to look, not that a pair on one commit was run. "
+            "Reached: runs whose code asked the switch while it was on, of the runs on that kept the record. Fired: runs "
+            "it acted in, from its own text in a request or its `switch_fired` record (a bundle through its members).",
             *([due] if due else []),
-            "", "| Switch | Group | Default | Runs on | Fired | Runs off | Verdict |", "| --- | --- | --- | --- | --- | --- | --- |",
+            *([f"No firing signature yet ({len(unsigned)}): " + ", ".join(f"`{n}`" for n in unsigned) + "."]
+              if unsigned else []),
+            "", "| Switch | Group | Default | Runs on | Reached | Fired | Runs off | Verdict |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
             *rows(switches, runs), END]
 
 

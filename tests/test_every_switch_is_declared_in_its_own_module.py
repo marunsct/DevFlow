@@ -18,15 +18,16 @@ from app.observability import provenance, switch_firing
 ROOT = Path(__file__).resolve().parents[1]
 
 #: The operated switches that had no firing signal when declarations began (2026-11-29). The list may only shrink: a
-#: switch given a signal leaves it, and a new switch is not let in without one.
+#: switch given a signal, or a `switch_fired` call where it acts (combined plan 2026-12-22, item 7), leaves it, and a
+#: new switch is not let in without one.
 WITHOUT_A_SIGNAL_BEFORE_DECLARATIONS = frozenset("""
-ASK_SPECIFICATION BATCH_ACCEPTANCE_AUTHOR BUILDER_FACTS CANONICAL_MEMORY CHANGE_REQUEST_RUNS DECISION_LEDGER
+ASK_SPECIFICATION BUILDER_FACTS CANONICAL_MEMORY CHANGE_REQUEST_RUNS DECISION_LEDGER
 EQUIVALENT_MUTANTS_REMEMBERED FIX_STAGE_REPLY_CAP GUIDE_ANSWER_IN_SCHEMA GUIDE_EXACT_ARGUMENTS GUIDE_HEED_REFUSALS
 GUIDE_KEEP_TO_ROLE GUIDE_NO_REPETITION GUIDE_ONE_PROGRAM_A_COMMAND GUIDE_PATHS_AS_GIVEN GUIDE_STOP_WHEN_DONE
 HARNESS_FINDINGS_RECHECKED LEAN_PROMPTS_FOR_STRONG_MODELS MILESTONE_EVIDENCE_GATE MODEL_GUIDANCE MUTATION_GUIDED_TESTS
-NAMING_STANDARD OBSERVATION_FOLDING PLAN_REVIEW_REPLY_CAP PRODUCT_PREVIEW REASONING_KEPT_AFTER_AN_ANSWER RELEASE_AUDITS
-RELEASE_DOCS_REQUIRED REVIEWS_WITHOUT_REASONING SALVAGED_PLANNING_THINKING_OFF SALVAGED_REPLIES_TURN_THINKING_OFF
-SCREENSHOT_RUBRIC SETUP_SCOPE_GUARD STABLE_STAGE_PREFIX STATE_AT_DISPATCH STEERING_AT_THE_TAIL STRUCTURED_EXTRACTION
+NAMING_STANDARD PLAN_REVIEW_REPLY_CAP PRODUCT_PREVIEW REASONING_KEPT_AFTER_AN_ANSWER
+RELEASE_DOCS_REQUIRED SALVAGED_PLANNING_THINKING_OFF SALVAGED_REPLIES_TURN_THINKING_OFF
+SETUP_SCOPE_GUARD STABLE_STAGE_PREFIX STATE_AT_DISPATCH STEERING_AT_THE_TAIL
 THINKING_OFF_REPLY_CAP UNIT_TEST_QUARANTINE WEB_LOOKUP_WHEN_STUCK WEB_TOOLS_OFFERED
 """.split())
 
@@ -105,9 +106,10 @@ def test_every_switch_in_the_register_has_a_declaration():
 
 
 def test_a_switch_an_operator_sets_has_a_firing_signal():
-    """Only a switch with text of its own can be told "never acted" from "acted and changed nothing"."""
+    """Only a switch with text of its own, or a `switch_fired` record where it acts, can be told "never acted" from
+    "acted and changed nothing"."""
     operated = {name for name in switches.DECLARED if name not in switches.BUILT_IN}
-    silent = {name for name in operated if not switches.DECLARED[name].signal}
+    silent = operated - switch_firing.firing_signatures()
 
     assert silent - WITHOUT_A_SIGNAL_BEFORE_DECLARATIONS == set()
     assert WITHOUT_A_SIGNAL_BEFORE_DECLARATIONS <= silent

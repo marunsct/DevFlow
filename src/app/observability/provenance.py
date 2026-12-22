@@ -16,7 +16,7 @@ import logging
 import os
 from typing import Any
 
-from app.switches import DECLARED
+from app.switches import DECLARED, listing
 
 logger = logging.getLogger(__name__)
 
@@ -40,14 +40,15 @@ def switch(spec: str) -> Any:
 
 
 def switches_on() -> list[str]:
-    """The group 2 switches that are on in this process, by name."""
+    """The group 2 switches that are on in this process, by name. Listing them reaches none (`switches.listing`)."""
     on = []
-    for name, module in SWITCHES.items():
-        try:
-            if switch(module).enabled():
-                on.append(name)
-        except Exception:  # noqa: BLE001 - a switch that cannot be read is not on
-            continue
+    with listing():
+        for name, module in SWITCHES.items():
+            try:
+                if switch(module).enabled():
+                    on.append(name)
+            except Exception:  # noqa: BLE001 - a switch that cannot be read is not on
+                continue
     return on
 
 

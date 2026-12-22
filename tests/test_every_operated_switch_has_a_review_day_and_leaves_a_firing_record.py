@@ -76,12 +76,12 @@ def test_an_operated_switch_asked_while_off_and_a_built_in_fix_leave_none(a_run,
 
 
 def test_the_report_tells_a_switch_reached_from_one_never_asked():
-    on = {"kind": "provenance", "switches_on": ["BATCH_ACCEPTANCE_AUTHOR", "OBSERVATION_FOLDING"]}
-    asked = {"kind": "switch_reached", "switch": "BATCH_ACCEPTANCE_AUTHOR", "message": "x"}
+    on = {"kind": "provenance", "switches_on": ["UNIT_TEST_QUARANTINE", "WEB_LOOKUP_WHEN_STUCK"]}
+    asked = {"kind": "switch_reached", "switch": "UNIT_TEST_QUARANTINE", "message": "x"}
 
     line = switch_firing.no_signal_line([on, asked])
 
-    assert "reached while on 1 (BATCH_ACCEPTANCE_AUTHOR)" in line and "never asked 1 (OBSERVATION_FOLDING)" in line
+    assert "reached while on 1 (UNIT_TEST_QUARANTINE)" in line and "never asked 1 (WEB_LOOKUP_WHEN_STUCK)" in line
 
 
 def test_the_register_names_the_switches_past_their_review_day():

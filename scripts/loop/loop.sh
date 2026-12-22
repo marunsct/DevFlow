@@ -8,7 +8,11 @@
 #   scripts/loop/loop.sh lookups               whether each outside lookup source answers (also shown by ready)
 #   scripts/loop/loop.sh measuring             one row per switch in docs/measuring.md, from the ledger and scores
 #   scripts/loop/loop.sh pin on|off [run-id] keep a run on its model / let it follow the settings (PIN_URL, PIN_MODEL_NAME pin it to an endpoint); PIN_MODEL=1 on start/bench pins at the start; RUN_NAME="..." on start/bench names the run
-#                                            SWITCHES_OFF="A B" / SWITCHES_ON="C" on start/bench set this run's own switches (an arm on one SHA, HR2.E.1)
+#                                            SWITCHES_OFF="A B" / SWITCHES_ON="C" on start/bench set this run's own switches (an arm on one SHA, HR2.E.1);
+#                                            a name that is no switch, a built-in fix, or set both ways is refused (arms.py check)
+#                                            ARM_QUEUE=1 on bench [family] takes the next line of reports/arms/arm-queue.json: its family and every arm switch
+#   scripts/loop/loop.sh arms queue|status|analyse ...  the frozen week's balanced arm queue, and each arm switch on against off
+#                                            within family with 95% intervals and the must-hold check (arms.py)
 #                                            CONFIRM_LARGE=1 on start/bench confirms a brief the fit check calls too large (red): the start refuses one without it (HTTP 428)
 #   scripts/loop/loop.sh wait [minutes] [run] block until the run (default: current) ends or N minutes pass (default 18),
 #                                            then print status, key log lines and the audit
@@ -165,6 +169,11 @@ status)
 
 start)
   brief="${2:-tests/brief_low.md}"
+  # A run's own switch settings name switches a run may set (combined plan 2026-12-22, item 1): an unknown name or a
+  # built-in fix was silently ignored before, and an off arm ran on.
+  if [ -n "${SWITCHES_ON:-}${SWITCHES_OFF:-}" ] && ! "$PY" "$HERE/arms.py" check; then
+    echo "not starting: SWITCHES_ON / SWITCHES_OFF name a switch no run can set" >&2; exit 2
+  fi
   # Never a run on a model that does not answer: the readiness check is part
   # of starting, so a pipeline around `ready` cannot swallow its verdict.
   # A run given a server or a model is pinned to it, and it is that server that must answer, with its own key.
@@ -223,8 +232,19 @@ start)
   ;;
 
 bench)
-  name="${2:?name a benchmark under benchmarks/}"
-  [ -f "benchmarks/$name/brief.md" ] || { echo "no benchmark named $name" >&2; exit 2; }
+  arm_line=""
+  if [ "${ARM_QUEUE:-0}" = 1 ]; then
+    # The frozen week (combined plan 2026-12-22, section 4): the next line of the committed arm queue names the family
+    # (or the next line of the family named) and sets every arm switch for this run. Arm runs are Measure runs.
+    taken=$("$PY" "$HERE/arms.py" take ${2:+"$2"}) || exit 1
+    eval "$taken"
+    name="$arm_family"
+    export SWITCHES_ON="$arm_on" SWITCHES_OFF="$arm_off" MEASURE=1 RUN_NAME="${RUN_NAME:-ARM $arm_line $arm_family}"
+    echo "arm queue line $arm_line: $name, on: ${arm_on:-none}; off: ${arm_off:-none}"
+  else
+    name="${2:?name a benchmark under benchmarks/}"
+  fi
+  [ -f "benchmarks/$name/brief.md" ] || { [ -z "$arm_line" ] || "$PY" "$HERE/arms.py" release "$arm_line"; echo "no benchmark named $name" >&2; exit 2; }
   # A held-out family (bench.json "held_out_since") is for Measure runs only (HR2.E.4): a static set is tuned to,
   # and a learning run's fixes would be written after its hidden failures. MEASURE=1 runs it; the first fix that
   # cites one of its hidden tests retires it to the learning set (remove the key and write the next held-out brief).
@@ -234,12 +254,23 @@ bench)
   fi
   # A brownfield bench names its previous product in bench.json's "base"; the run starts from it.
   base=$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1])).get('base') or '')" "benchmarks/$name/bench.json")
-  if [ -n "$base" ]; then
-    SEED="benchmarks/$name/$base" "$0" start "benchmarks/$name/brief.md"
-  else
+  [ -z "$base" ] || export SEED="benchmarks/$name/$base"
+  if [ -z "$arm_line" ]; then
     "$0" start "benchmarks/$name/brief.md"
+  elif said=$("$0" start "benchmarks/$name/brief.md"); then
+    echo "$said"
+    "$PY" "$HERE/arms.py" started "$arm_line" "$(echo "$said" | sed -n 's/^started \(run-[^ ]*\) from.*/\1/p' | tail -1)"
+  else
+    # Refused before a run existed (not ready, a bad setting): the line goes back for the next start.
+    echo "$said"
+    "$PY" "$HERE/arms.py" release "$arm_line"
+    exit 1
   fi
   ;;
+
+arms)
+  # The frozen week's balanced arm queue and the paired analysis per switch (arms.py; combined plan 2026-12-22).
+  shift; "$PY" "$HERE/arms.py" "$@" ;;
 
 score)
   run="${2:-$(current)}"
@@ -307,7 +338,7 @@ score)
   # STATE.md's generated block names the newest scores (HR2.O.2).
   "$PY" "$HERE/state_blocks.py" >/dev/null 2>&1 || true
   # The score alone - no test names - for the outcome dashboard (app.server.outcomes).
-  "$PY" -c 'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d.get(k) for k in ("benchmark","passed","total","score","quality_passed","quality_total","completion_gaps","brief_mismatch","model","endpoint","silent_loss","hidden_lost","edges_lost")}))' "data/bench/$run.json" \
+  "$PY" -c 'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d.get(k) for k in ("benchmark","passed","total","score","quality_passed","quality_total","completion_gaps","brief_mismatch","model","endpoint","silent_loss","hidden_lost","edges_lost","rig_miss","hidden_outcome")}))' "data/bench/$run.json" \
     | docker compose exec -T worker sh -c "mkdir -p /app/data/outcomes && cat > /app/data/outcomes/$run.json" || true
   # The hidden tests and the copy they ran against leave the worker at once:
   # it is the container the harness's agents work in.

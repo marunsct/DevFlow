@@ -19,7 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, create_model
 
-from app.switches import declare_switch, is_on
+from app.switches import declare_switch, is_on, switch_fired
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +68,7 @@ def score(repo_root: str | Path, model: Any, run_id: str | None = None) -> dict[
     """The page's scores and their mean, recorded; None when off, unseen or unscored. Never raises."""
     if not enabled() or model is None:
         return None
+    switch_fired("SCREENSHOT_RUBRIC", "the delivered page put to the checklist")
     try:
         from app.agents.answered_in_parts import _read
         from app.agents.page_screenshots import _the_screenshots

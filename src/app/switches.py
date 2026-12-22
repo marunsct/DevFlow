@@ -20,6 +20,7 @@ test or a script outside the services never queries a database for a switch.
 from __future__ import annotations
 
 import ast
+import contextlib
 import io
 import logging
 import os
@@ -27,6 +28,7 @@ import re
 import sys
 import threading
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -378,6 +380,19 @@ _REACHED: set[tuple[str, str]] = set()
 _REACHING = threading.local()
 
 
+@contextlib.contextmanager
+def listing() -> Iterator[None]:
+    """`with switches.listing():` asks switches whether they are on without that counting as reached: a record of
+    which switches are on (each run segment's provenance) is not the run's code asking one where it acts. Measured:
+    404 of 413 runs that kept the record had every switch they had on "reached" at their first segment."""
+    was = getattr(_REACHING, "busy", False)
+    _REACHING.busy = True
+    try:
+        yield
+    finally:
+        _REACHING.busy = was
+
+
 def _reached(name: str) -> None:
     """Record, once a run and process, that operated switch `name` was asked inside a run and is on. Never raises."""
     if getattr(_REACHING, "busy", False):
@@ -397,6 +412,32 @@ def _reached(name: str) -> None:
         pass
     finally:
         _REACHING.busy = False
+
+
+#: The transcript record an operated switch leaves, once a run, where its code acts (combined plan 2026-12-22, item
+#: 7): 89 switches on in 100 or more runs had no firing record, so "never acted" and "acted and changed nothing" could
+#: not be told apart. A switch with no text of its own in a request (`Declaration.signal`) says it acted this way.
+FIRED_RECORD = "switch_fired"
+#: What the record's message says after the switch's name.
+FIRED_SAID = "acted"
+_FIRED: set[tuple[str, str]] = set()
+
+
+def switch_fired(name: str, what: str = "") -> None:
+    """Record, once a run and process, that switch `name` acted in this run (`FIRED_RECORD`), with `what` it did in a
+    few words. Called at the place the switch's own code changes what the run does, not where it is read. Cheap after
+    the first call of a run; never raises."""
+    try:
+        pin = sys.modules.get("app.models.model_pin")
+        run = pin.current_run_id() if pin is not None else ""
+        if not run or (run, name) in _FIRED:
+            return
+        _FIRED.add((run, name))
+        from app.observability.transcript import record
+
+        record(run, "", FIRED_RECORD, message=f"{name} {FIRED_SAID}" + (f": {what}" if what else ""), switch=name)
+    except Exception:  # noqa: BLE001 - a record never changes what a switch does
+        pass
 
 
 def is_on(name: str, default: bool) -> bool:
@@ -439,6 +480,8 @@ def _decided(name: str, default: bool) -> bool:
 
 
 __all__ = ["BUILT", "BUILT_IN", "BUILT_SWITCHES_GO_ON", "BUNDLES", "BUNDLE_NAMES", "DECLARED", "Declaration",
-           "EXPERIMENTS", "EXPERIMENTS_ON", "GROUPS", "GROUP_NAMES", "REACHED_RECORD", "REACHED_SAID",
+           "EXPERIMENTS", "EXPERIMENTS_ON", "FIRED_RECORD", "FIRED_SAID", "GROUPS", "GROUP_NAMES", "REACHED_RECORD",
+           "REACHED_SAID",
            "WEB_TOOLS_ON_FOR_EVERY_RUN", "bundle_of", "declarations", "declare_switch", "for_the_run",
-           "from_the_environment", "group_of", "is_on", "operated", "past_its_review", "stored"]
+           "from_the_environment", "group_of", "is_on", "listing", "operated", "past_its_review", "stored",
+           "switch_fired"]

@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Sequence
 
-from app.switches import declare_switch, is_on
+from app.switches import declare_switch, is_on, switch_fired
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,8 @@ def plan(criteria: Sequence[Any], *, model: str = "") -> list[list[Any]]:
         logger.info("Work split planned, not made (BATCH_ACCEPTANCE_AUTHOR is off): %d criteria in %d batches",
                     len(list(criteria)), len(wanted))
         return [list(criteria)]
+    if len(wanted) > 1:
+        switch_fired("BATCH_ACCEPTANCE_AUTHOR", f"the suite written in {len(wanted)} batches")
     return wanted
 
 

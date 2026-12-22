@@ -139,7 +139,10 @@ All are `scripts/loop/loop.sh <subcommand>`. Those marked L need `LOOP_USER`/`LO
 | `bench-report` | False acceptances across scored runs. |
 | `measuring` | One row per switch in `docs/measuring.md` from ledger and scores. |
 | `patterns [since]`, `impact [N]`, `lessons [distil <run>\|N]`, `blind-spots`, `gap-precision`, `gate-replay [--without KIND]`, `disputes`, `stack-misses`, `suite-checks`, `checks [labels] [--write]` | Cross-run analyses: recurring failures, did the last N changes worsen their families, lesson candidates, etc. Read-only. |
-| `scorecard [--write]` | The weekly scorecard (per week, per family, per harness version, blocking-check precision) from `data/bench` and the ledger; `--write` keeps it in `reports/scorecard/<date>.md`. Read-only otherwise. |
+| `scorecard [--write] [--arm NAME]` | The weekly scorecard from `data/bench` and the ledger: first the headline (clean delivery, locked-suite mutation score, defects closed, second-pass minutes, each with a 95% interval, rig misses apart) per week and per arm switch, then per week, per family, per harness version, blocking-check precision; `--write` keeps it in `reports/scorecard/<date>.md`. Read-only otherwise. |
+| `arms queue --switches A,B,C,D,E [--families all] [--per-family 8] [--seed N]` | Writes the frozen week's balanced queue `reports/arms/arm-queue.json` (commit it before the first run): each switch on in half of each family's runs, each pair in all four combinations equally often, families in rotation. Refuses a name that is no switch or is built in. |
+| `ARM_QUEUE=1 bench [family]` | Takes the next line of the queue (of that family, when named): its family, every arm switch as SWITCHES_ON/OFF, a Measure run named `ARM <line> <family>`; the line is kept against the run in `data/loop/arm-queue-taken.json`, or given back when the start is refused. `arms status` counts lines started, claimed and left. |
+| `arms analyse [--commit SHA] [--write]` | Each arm switch on against off within family over the ledger and the scored records of one harness commit: the difference per headline measure with a 95% interval, the must-hold line (every hidden and quality test passed no more than 5 points lower with it on) and clean delivery by pair; `--write` keeps it in `reports/arms/<date>-analysis.md`. |
 | `state` | Regenerate STATE.md's generated block (score also does). |
 | `cancel [run]` L | Cancel a run. |
 | `pin on\|off [run]` L | Keep a run on its model or let it follow settings; `PIN_URL`/`PIN_MODEL_NAME` re-pin to an endpoint. |
@@ -186,7 +189,9 @@ FRONTIER=false PIN_MODEL=1 PIN_URL=$P PIN_MODEL_NAME=$M RUN_NAME="<family> <n>" 
 
 Env on `start`/`bench`: `FRONTIER=false` (all local, no paid model; always for local tests), `PIN_MODEL=1` (pin at
 start; implied by `PIN_URL`/`PIN_MODEL_NAME`), `RUN_NAME`, `DELIVERY=fast|...`, `SWITCHES_OFF="A B"` /
-`SWITCHES_ON="C"` (this run's own arm on one SHA), `SEED=<dir>` (brownfield), `MEASURE=1` (held-out family).
+`SWITCHES_ON="C"` (this run's own arm on one SHA; a name that is no switch, a built-in fix or set both ways is
+refused before any run is made), `ARM_QUEUE=1` (bench only: the next line of the arm queue), `SEED=<dir>`
+(brownfield), `MEASURE=1` (held-out family).
 Benchmarks: `ls benchmarks/` (e.g. web-todo, tasks-api, notes-api-<lang>, fullstack-bookmarks-py, textkit-lib).
 The gate can take ~50 s per server; do not use short timeouts. A model server that was just reloaded: `ready deep`.
 

@@ -198,8 +198,22 @@ def test_a_test_s_text_ends_where_its_own_block_closes(tmp_path):
 
     [found] = step.tests_added(tmp_path, "a.spec.ts")
 
-    assert found.text.splitlines()[0].strip().startswith('// "A person')
-    assert found.text.splitlines()[-1] == "  });"
+    first, last = found.lines
+    assert text.splitlines()[first].strip().startswith('// "A person') and text.splitlines()[last] == "  });"
+
+
+def test_a_quote_at_the_head_of_a_file_holds_each_of_its_tests(tmp_path):
+    """Seen in an offline trial: the writer quoted the contract and the brief, word for word and wrapped over lines,
+    in the module docstring of the file it added, not beside each test."""
+    (tmp_path / "test_adults.py").write_text(
+        '"""Held to the brief, word for word:\n\n    "A person counts as an adult\n     from their 18th birthday."\n"""\n'
+        "from calc.rules import is_adult\n\n\n"
+        "def test_ac2_adult_at_18():\n    assert is_adult(18)\n\n\n"
+        "def test_ac2_child_at_17():\n    assert not is_adult(17)\n")
+
+    found = step.tests_added(tmp_path, "test_adults.py")
+
+    assert [bool(step.quoted(test.text, step.sources(BRIEF))) for test in found] == [True, True]
 
 
 BANNED = ("task", "tasks", "to-do", "todo", "button", "click", "checkbox")

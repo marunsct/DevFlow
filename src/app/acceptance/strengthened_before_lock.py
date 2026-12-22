@@ -18,8 +18,9 @@ So, once per run, when the whole locked suite first passes in full on the built 
    unnoticed and may add test files beside the suite's. It may not change any file already locked: a changed one is
    put back. Nor the product's code: a change there is put back too.
 3. Each added test is kept only when it passes on the product as built, fails with one of the changes applied, and
-   quotes, in its own text or the comment lines just above it, a sentence of the brief or a line of the interface
-   contract (`quoted`: checked against the texts themselves). Any other is cut from its file, and counted by why.
+   quotes, in its own text, the comment lines just above it or its file's head, a sentence of the brief or a line of
+   the interface contract (`quoted`: checked against the texts themselves). Any other is cut from its file, and
+   counted by why.
 4. What is kept joins the locked suite: the suite is locked again, as a new version (`suite.lock`), so the release and
    every later run of the suite run it.
 
@@ -209,17 +210,18 @@ def tests_added(root: Path, relative: str) -> list[Offered]:
     found = tests_in(relative, text)
     lines = text.splitlines()
     starts = [text.count("\n", 0, test.start) for test in found]
-    offered = []
-    for at, test in enumerate(found):
-        start = starts[at]
+    regions = []
+    for at, start in enumerate(starts):
         end = starts[at + 1] if at + 1 < len(starts) else len(lines)
         last = _own_lines(lines, start, end) if start < len(lines) else start
         first = start
         while first > 0 and lines[first - 1].strip() and _A_LEADING_LINE.match(lines[first - 1]):
             first -= 1
-        offered.append(Offered(file=relative, name=test.name, text="\n".join(lines[first:last + 1]),
-                               lines=(first, last)))
-    return offered
+        regions.append((first, last))
+    # The file's head - its docstring or comments before the first test - holds what every test in it is held to.
+    head = "\n".join(lines[:regions[0][0]]) if regions else ""
+    return [Offered(file=relative, name=test.name, text=f"{head}\n" + "\n".join(lines[first:last + 1]),
+                    lines=(first, last)) for test, (first, last) in zip(found, regions)]
 
 
 def _same_test(declared: str, reported: str) -> bool:
@@ -263,8 +265,8 @@ def request_text(round_: int, changes: Sequence[dict], *, brief: str, contract: 
         "remove any file already in the suite, and do not change the product's code: such a change is put back and "
         "counts for nothing. A new file that holds no test and that no kept test uses is removed.",
         "2. Each new test must pass on the product as it is now, and fail when one of the changes above is made.",
-        "3. Each new test quotes, word for word, in a comment or docstring inside it or just above it, the sentence of "
-        "the brief or the line of the interface contract it holds the product to. Hold the product only to what the "
+        "3. Each new test quotes, word for word, in a comment or docstring inside it, just above it or at the top of "
+        "its file, the sentence of the brief or the line of the interface contract it holds the product to. Hold the product only to what the "
         "brief or the contract says, never to what its code happens to do: a test that quotes neither is refused.",
         "4. When a change cannot alter anything the brief or the contract describes, write no test for it.",
         "5. Name each test with the criterion it belongs to, as the suite's tests are named (for example `[AC-3]`).",

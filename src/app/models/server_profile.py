@@ -17,9 +17,11 @@ Behind a load balancer the profile is the pool's (LF.1579): its slots are the su
 takes requests and serves the model, and its per-slot context the smallest among them (`app.models.balancer`).
 
 No engine is named or special-cased by what reads these facts. Two answers are read where a server publishes one: a
-`/props` body and the model lists of `/api/v0/models` and `/api/v1/models`. A server that publishes neither, or leaves
-a fact out, takes the operator's declaration for the default endpoint (`MODEL_SERVER_SLOTS`,
-`MODEL_SERVER_SLOT_CONTEXT`, LF.2332): a fact the server reports always wins, and a hosted API is never given one.
+`/props` body and the model lists of `/api/v0/models` and `/api/v1/models`. Where neither names the tokens a request
+gets, the window the server publishes in its standard model list or a documented self-description is read
+(`_WINDOW_PLACES`, LF.2333). A fact still unsaid takes the operator's declaration for the default endpoint
+(`MODEL_SERVER_SLOTS`, `MODEL_SERVER_SLOT_CONTEXT`, LF.2332): a fact the server reports always wins, and a hosted API
+is never given one nor read for a published window.
 """
 
 from __future__ import annotations
@@ -154,7 +156,8 @@ def read(base_url: str, api_key: str = "", model: str = "", *, settings: Any = N
         headers = {**auth, **naming}
     except Exception:  # noqa: BLE001
         return None
-    single, answered = _read_one_said(root, headers)
+    generic = not _hosted_default(base_url, settings)
+    single, answered = _read_one_said(root, headers, base=reached if generic else "", model=model)
     if single is not None:
         try:
             single = _pooled(single, base_url.rstrip("/"), auth, model)
@@ -165,25 +168,95 @@ def read(base_url: str, api_key: str = "", model: str = "", *, settings: Any = N
     return _with_declared(single, base_url, settings)
 
 
-def _read_one(root: str, headers: dict[str, str]) -> ServerProfile | None:
-    """The profile of the one server at `root`: its `/props`, else LM Studio's model lists; None when neither."""
-    return _read_one_said(root, headers)[0]
+def _read_one(root: str, headers: dict[str, str], base: str = "", model: str = "") -> ServerProfile | None:
+    """The profile of the one server at `root`: its `/props`, else LM Studio's model lists, else what its standard
+    model list or self-description says of the window (`_published_window`, read when `base` is given); None when
+    none of them says anything."""
+    return _read_one_said(root, headers, base, model)[0]
 
 
-def _read_one_said(root: str, headers: dict[str, str]) -> tuple[ServerProfile | None, bool]:
-    """(the profile of the one server at `root`, or None; whether the server answered at all, even with an error)."""
+def _read_one_said(root: str, headers: dict[str, str], base: str = "",
+                   model: str = "") -> tuple[ServerProfile | None, bool]:
+    """(the profile of the one server at `root`, or None; whether the server answered at all, even with an error).
+
+    `base` is the server's OpenAI-compatible base (its model list is `<base>/models`); "" reads no published window.
+    """
     answered = False
+    profile: ServerProfile | None = None
     if root not in _WITHOUT_PROPS:
         props = _get_json(root + "/props", headers)
         if isinstance(props, dict) and any(key in props for key in _PROPS_KEYS):
-            return from_props(props), True
+            profile, answered = from_props(props), True
         # An answer without one (LM Studio says 200 with an error body, and logs an ERROR each time). A server that
         # did not answer at all is asked again: one down when first read was never read again once it was back.
-        if props is not None:
+        elif props is not None:
             _WITHOUT_PROPS.add(root)
             answered = True
-    models, instances = _get_json(root + "/api/v0/models", headers), _get_json(root + "/api/v1/models", headers)
-    return _from_lm_studio(models, instances), answered or models is not None or instances is not None
+    if profile is None:
+        models, instances = _get_json(root + "/api/v0/models", headers), _get_json(root + "/api/v1/models", headers)
+        profile = _from_lm_studio(models, instances)
+        answered = answered or models is not None or instances is not None
+    if base and (profile is None or not profile.slot_context):
+        window, name, said = _published_window(root, base, headers, model)
+        answered = answered or said
+        if window:
+            profile = replace(profile, slot_context=window) if profile is not None else ServerProfile(
+                slot_context=window, model=name)
+    return profile, answered
+
+
+#: Where a server publishes how many tokens one request may hold, read when neither `/props` nor the model lists
+#: above say it, in this order: (the path, beside the OpenAI-compatible base or the server's root; the list the
+#: entries are under, "" for the body itself; the field names, first found wins). Every field is a documented one
+#: (docs/PRODUCT.md, "Engines") and names a per-request window: the tokens one sequence may hold, prompt and reply
+#: together. A figure shared by the requests served at once, a window the model was trained for and an admission
+#: limit are not read: none is the tokens one request gets.
+_WINDOW_PLACES: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("base", "/models", "data", ("max_model_len", "context_length", "context_window", "max_context_length")),
+    ("root", "/api/ps", "models", ("context_length",)),
+    ("root", "/info", "", ("max_total_tokens",)),
+)
+#: The fields a listed entry names its model by.
+_ENTRY_NAMES = ("id", "name", "model")
+
+
+def _published_window(root: str, base: str, headers: dict[str, str], model: str) -> tuple[int | None, str, bool]:
+    """(the tokens one request of `model` may hold, as the server publishes it in `_WINDOW_PLACES`, or None; the name
+    the server gives the model there, or ""; whether any place answered). Never raises; asks each place once, and
+    stops at the first that names a window."""
+    said = False
+    for where, path, listed, fields in _WINDOW_PLACES:
+        try:
+            body = _get_json((base if where == "base" else root).rstrip("/") + path, headers)
+            said = said or body is not None
+            entry = _the_entry(body.get(listed) if listed and isinstance(body, dict) else None, model) if listed \
+                else body
+            if not isinstance(entry, dict):
+                continue
+            for field in fields:
+                window = _whole(entry.get(field))
+                if window:
+                    names = [str(entry.get(key) or "").strip() for key in _ENTRY_NAMES if listed]
+                    return window, next((n for n in names if n), ""), True
+        except Exception:  # noqa: BLE001 - an odd answer is no answer
+            logger.debug("Could not read a published window at %s", path, exc_info=True)
+    return None, "", said
+
+
+def _the_entry(entries: Any, model: str) -> dict[str, Any] | None:
+    """The entry of `entries` (a model list) that serves `model` by any of its names; the only entry when the list
+    holds one, whatever its name; None otherwise."""
+    entries = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    for entry in entries:
+        names = tuple(str(entry.get(key) or "") for key in _ENTRY_NAMES)
+        if model and serves(ServerProfile(model=names[0], aliases=names[1:]), model):
+            return entry
+    return entries[0] if len(entries) == 1 else None
+
+
+def _whole(value: Any) -> int | None:
+    """`value` when it is a positive whole number (not a yes or no); else None."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
 #: Providers that are hosted APIs: no server of the owner's to read, and nothing of one to declare.
@@ -209,6 +282,26 @@ def declared_facts(environment: Any = None) -> dict[str, int]:
     return out
 
 
+def _the_settings(settings: Any = None) -> Any:
+    if settings is None:
+        from app.models import _runtime_settings
+
+        settings = _runtime_settings()
+    return settings
+
+
+def _hosted_default(base_url: str, settings: Any = None) -> bool:
+    """Whether `base_url` is the default endpoint while the provider is a hosted API (`HOSTED_PROVIDERS`): no server
+    of the owner's, so nothing is read of it beyond what was read before. False when it cannot be told."""
+    try:
+        settings = _the_settings(settings)
+        provider = str(getattr(settings, "llm_provider", "") or "").strip().lower()
+        default = str(getattr(settings, "openai_base_url", "") or "").strip().rstrip("/").lower()
+        return provider in HOSTED_PROVIDERS and bool(default) and default == base_url.strip().rstrip("/").lower()
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _with_declared(profile: ServerProfile | None, base_url: str, settings: Any = None) -> ServerProfile | None:
     """`profile` with the facts it lacks from the operator's declaration, where `base_url` is the default endpoint of
     a self-hosted provider; `profile` itself otherwise, or when nothing usable is declared. Never raises."""
@@ -216,10 +309,7 @@ def _with_declared(profile: ServerProfile | None, base_url: str, settings: Any =
         facts = declared_facts()
         if not facts:
             return profile
-        if settings is None:
-            from app.models import _runtime_settings
-
-            settings = _runtime_settings()
+        settings = _the_settings(settings)
         provider = str(getattr(settings, "llm_provider", "") or "").strip().lower()
         default = str(getattr(settings, "openai_base_url", "") or "").strip().rstrip("/").lower()
         if provider in HOSTED_PROVIDERS or not default or default != base_url.strip().rstrip("/").lower():
@@ -253,7 +343,8 @@ def _pooled(single: ServerProfile, base_url: str, auth: dict[str, str], model: s
         reached, naming = reached_from_here(address.rstrip("/"))
         root = reached[:-3] if reached.endswith("/v1") else reached
         # The balancer's key goes only to its own machine.
-        profile = _read_one(root, {**(auth if same_host else {}), **naming})
+        # A balancer names its endpoints by their roots; their model lists are where OpenAI-compatible ones keep them.
+        profile = _read_one(root, {**(auth if same_host else {}), **naming}, root.rstrip("/") + "/v1", model)
         if profile is not None and serves(profile, model):
             serving.append(profile)
     if not serving:

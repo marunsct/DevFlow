@@ -65,6 +65,16 @@ _LIMIT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r">\s*(\d+)\s*maximum", re.I),
     # Some gateways: "context window of 32768"
     re.compile(r"context window (?:of|is) (\d+)", re.I),
+    # "Input length (9000) exceeds model's maximum context length (8192)." and "input length (9000 tokens) exceeds the
+    # model's maximum context length (8192 tokens)"
+    re.compile(r"exceeds (?:the )?model'?s maximum context length \((\d+)(?: tokens?)?\)", re.I),
+    # "`inputs` tokens + `max_new_tokens` must be <= 32768. Given: ..." and "`inputs` must have less than 1024 tokens"
+    re.compile(r"`?inputs`? tokens \+ `?max_new_tokens`? must be <= (\d+)", re.I),
+    re.compile(r"`?inputs`? must have less than (\d+) tokens", re.I),
+    # "The input token count (35868) exceeds the maximum number of tokens allowed (32768)."
+    re.compile(r"exceeds the maximum number of tokens allowed \((\d+)\)", re.I),
+    # "Prompt contains 65673 tokens, too large for model with 32768 maximum context length"
+    re.compile(r"too large for model with (\d+) maximum context length", re.I),
 )
 
 

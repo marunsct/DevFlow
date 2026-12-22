@@ -66,10 +66,37 @@ _LAST_INPUT: dict[str, int] = {}
 #: The room each stage's last request had, in tokens (the slot less that request's reply reserve).
 _LAST_ROOM: dict[str, int] = {}
 
-#: llama.cpp and LM Studio: "request (96754 tokens) exceeds the available context size (93184 tokens)".
-_LLAMA = re.compile(r"request \((\d+) tokens?\) exceeds the available context size \((\d+) tokens?\)", re.I)
-#: OpenAI and vLLM: "maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens".
-_OPENAI = re.compile(r"maximum context length is (\d+) tokens?.*?(?:resulted in|requested) (\d+) tokens?", re.I | re.S)
+#: A refusal for size that names both numbers, as (the wording, which group is the tokens sent, which the limit), most
+#: specific first. Each is a server's own wording (docs/PRODUCT.md, "Engines"); the tokens sent are the request's
+#: input, where a wording splits it from the reply's.
+_NAMED: tuple[tuple[re.Pattern[str], int, int], ...] = (
+    # "request (96754 tokens) exceeds the available context size (93184 tokens)".
+    (re.compile(r"request \((\d+) tokens?\) exceeds the available context size \((\d+) tokens?\)", re.I), 1, 2),
+    # "Input length (9000) exceeds model's maximum context length (8192)." and "input length (9000 tokens) exceeds the
+    # model's maximum context length (8192 tokens)", "Input length (59376 tokens) exceeds the maximum allowed length
+    # (18487 tokens)".
+    (re.compile(r"input length \((\d+)(?: tokens?)?\) exceeds (?:the )?(?:model'?s )?maximum (?:context|allowed) "
+                r"length \((\d+)(?: tokens?)?\)", re.I), 1, 2),
+    # "maximum context length is 8192 tokens ... You requested a total of 9100 tokens: 9000 tokens from the input".
+    (re.compile(r"maximum context length is (\d+) tokens?.*?requested a total of \d+ tokens?: (\d+) tokens? from the "
+                r"input", re.I | re.S), 2, 1),
+    # "maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens", "... you requested 9000
+    # tokens", "... your prompt contains 9000 input tokens".
+    (re.compile(r"maximum context length is (\d+) tokens?.*?(?:resulted in|requested|contains (?:at least )?)(\d+) "
+                r"(?:input )?tokens?", re.I | re.S), 2, 1),
+    # "`inputs` tokens + `max_new_tokens` must be <= 32768. Given: 32760 `inputs` tokens and 1024 `max_new_tokens`".
+    (re.compile(r"`?inputs`? tokens \+ `?max_new_tokens`? must be <= (\d+)\. Given: (\d+) `?inputs`? tokens", re.I),
+     2, 1),
+    # "`inputs` must have less than 1024 tokens. Given: 2000".
+    (re.compile(r"`?inputs`? must have less than (\d+) tokens\. Given: (\d+)", re.I), 2, 1),
+    # "The input token count (35868) exceeds the maximum number of tokens allowed (32768)."
+    (re.compile(r"input token count \((\d+)\) exceeds the maximum number of tokens allowed \((\d+)\)", re.I), 1, 2),
+    # "Prompt contains 65673 tokens, too large for model with 32768 maximum context length".
+    (re.compile(r"prompt contains (\d+) tokens?.*?too large for model with (\d+) maximum context length",
+                re.I | re.S), 1, 2),
+    # "prompt is too long: 215400 tokens > 200000 maximum".
+    (re.compile(r"prompt is too long: (\d+) tokens? > (\d+) maximum", re.I), 1, 2),
+)
 #: Wordings that name no numbers.
 _SAID = ("exceed_context_size_error", "exceeds the available context size", "context size has been exceeded",
          "context_length_exceeded", "maximum context length", "prompt is too long", "input is too long",
@@ -86,12 +113,10 @@ def refused_for_size(error: BaseException | str) -> tuple[int | None, int | None
     except ImportError:  # pragma: no cover - older langchain-core
         typed = False
     text = str(error)
-    found = _LLAMA.search(text)
-    if found:
-        return int(found.group(1)), int(found.group(2))
-    found = _OPENAI.search(text)
-    if found:
-        return int(found.group(2)), int(found.group(1))
+    for wording, sent, limit in _NAMED:
+        found = wording.search(text)
+        if found:
+            return int(found.group(sent)), int(found.group(limit))
     lowered = text.lower()
     if typed or any(said in lowered for said in _SAID):
         from app.models.window_probe import limit_from_error

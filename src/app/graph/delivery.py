@@ -656,6 +656,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.acceptance.probes_at_release import what_the_probes_still_find
 
     gaps.extend(what_the_probes_still_find(root))
+    # With BRIEF_ONLY_EXAMPLES_AT_RELEASE: examples a reader shown only the brief wrote, run against the product; a
+    # disagreement is ruled for the brief and names the locked test making the same case (combined plan item 5).
+    from app.acceptance import brief_examples
+
+    gaps.extend(brief_examples.at_release(root, lambda: a_model_to_call(ctx)))
     # What someone who did not write it needs to test and ship it, from the
     # stack pack's own verified commands. See `app.stacks.release`.
     from app.stacks import release as release_files

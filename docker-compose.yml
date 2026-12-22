@@ -178,6 +178,9 @@ x-app-env: &app-env
   AWKWARD_DATA_IN_THE_SUITE: ${AWKWARD_DATA_IN_THE_SUITE:-off}
   # LF.2230: the suite read against the brief before the lock (one judgement call a lock); on for the measured arm.
   SUITE_JUDGED_AGAINST_THE_BRIEF: ${SUITE_JUDGED_AGAINST_THE_BRIEF:-on}
+  # LF.2350 (combined plan 12-22, item 5, arm B): examples written from the brief alone, run at release; off until
+  # the offline replay passes its gate.
+  BRIEF_ONLY_EXAMPLES_AT_RELEASE: ${BRIEF_ONLY_EXAMPLES_AT_RELEASE:-off}
   # Per-role audit 2026-11-20 (items 4, 7, 8): smaller prompts, each read once per run, off until measured.
   QA_PROMPT_TRIMMED: ${QA_PROMPT_TRIMMED:-off}
   REVIEWER_SHAPED_PLUGIN_CONTENT: ${REVIEWER_SHAPED_PLUGIN_CONTENT:-off}

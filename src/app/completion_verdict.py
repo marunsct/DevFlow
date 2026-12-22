@@ -260,6 +260,9 @@ _BLOCKS = re.compile(_AT_AN_ESCALATION + "(?:" + "|".join((
     r"A review finding that the product destroys stored data is still open at release",
     # The brief's own example, tried against the product (the request is sent, not read).
     r"Brief check: ",
+    # An example written from the brief alone and confirmed by a second blind reading, run against the product
+    # (`acceptance.brief_examples`, only with BRIEF_ONLY_EXAMPLES_AT_RELEASE on).
+    r"An example the brief states fails at release",
     # No suite stood behind the sprints, the release's own files could not be added, or the last sprint's suite still
     # said the product is not ready: the product is unproven or not complete.
     r"No acceptance suite was locked",

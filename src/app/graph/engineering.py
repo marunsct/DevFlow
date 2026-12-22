@@ -700,8 +700,11 @@ def code_review(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                                                           since)
     # And what the design review approved the specification on, as the builders were told (LF.1512).
     from app.agents.design_review_conditions import with_the_conditions
+    from app.graph import findings_on_a_check
 
     request = with_the_conditions(request, state)
+    # Each blocking or major finding asked for the check that shows it (plan item 3, off until measured).
+    request = findings_on_a_check.with_checks_asked(request)
     update = _run_gated_agent(
         state, config,
         stage_name=stage_name,
@@ -729,7 +732,11 @@ def code_review(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # Only what a test or a check shows becomes a defect; the rest is advice for
     # the milestone review. See `what_shows_it`.
     shown = [(finding, what_shows_it(state, finding)) for finding in serious]
-    found = [review_defect(finding, why, _owner_of(state, finding.work_order)) for finding, why in shown if why]
+    # One nothing measured is shown by its own check when that fails now; the check goes with its defect (plan item 3).
+    shown, carried = findings_on_a_check.code_review_shown(state, shown, stage=stage_name)
+    found = [findings_on_a_check.carrying(review_defect(finding, why, _owner_of(state, finding.work_order)),
+                                          carried.get(id(finding)))
+             for finding, why in shown if why]
     advice = [
         f"{finding.file or finding.work_order}: {' '.join(str(finding.problem).split())}"
         + (f" Suggested: {' '.join(str(finding.fix).split())}" if finding.fix else "")

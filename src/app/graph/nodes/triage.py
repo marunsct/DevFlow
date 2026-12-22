@@ -535,6 +535,12 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     # against the sprint as still open.
     cycle = _closed_by_this_round_s_measurement(state, cycle, test_round)
     cycle = foundation_first.settled_by_the_round(cycle, smoke, test_round, state.get("current_sprint_index", 0))
+    # A defect raised from a failing check is closed when that check passes and the locked suite holds (plan item 3,
+    # `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, off until measured); what each check said joins the round's state below.
+    from app.graph import findings_on_a_check
+
+    cycle, check_states = findings_on_a_check.closed_by_their_checks(
+        state, cycle, test_round, acceptance_nodes._failing_due(state)[0] if findings_on_a_check.enabled() else ())
     # The test command this round left failing, if it left one. See
     # `_needs_a_new_test`.
     caught_by, _ = _the_test_command_this_stage_left_failing(
@@ -695,6 +701,12 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
         ):
             logger.warning("test_round_%d: %s", test_round, unchanged_fix_round.SAID)
             return _replan_or_escalate(state, base_update, cycle, unchanged_fix_round.SAID)
+        # Two fix rounds in a row changed no test's or check's state: the attempt ends (plan item 3, off until measured).
+        if findings_on_a_check.rounds_changed_nothing(
+            state["repository"].root_path, attempt=_this_attempt(state), test_round=test_round, checks=check_states,
+        ):
+            logger.warning("test_round_%d: %s", test_round, findings_on_a_check.NOTHING_CHANGED)
+            return _replan_or_escalate(state, base_update, cycle, findings_on_a_check.NOTHING_CHANGED)
         # The product keeps changing and the count does not (`FLAT_MEASUREMENTS_END_THE_SPRINT`): no further fix
         # round; the sprint's end decides, which stops a flat sprint rather than planning it again.
         from app.graph import flat_sprint

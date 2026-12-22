@@ -218,6 +218,13 @@ def _the_fix_request(
     touches = lean_fixer.bearing_on(touched, shape.routes_called([
         str((brief_args[8] or {}).get("output") or ""), str(getattr(shown, "actual_behavior", "") or ""),
         str(getattr(shown, "reproduction_steps", "") or "")]), tags_in(str(defect.description or "")))
+    # A defect raised from a failing check: that check first, the one that closes it (plan item 3, off until measured).
+    from app.graph import findings_on_a_check
+
+    first = findings_on_a_check.for_a_fixer(defect)
+    if first:
+        request["messages"][-1]["content"] = first + request["messages"][-1]["content"]
+        parts.insert(0, Part(EVIDENCE, first))
     request = _sized_to_its_target(request, parts, state, cycle, defect_index, model, framing=framing,
                                    touches=touches)
     # The page as a person sees it, for a build model that reads images:

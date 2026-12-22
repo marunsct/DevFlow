@@ -98,4 +98,39 @@ def shown(stage: str, defect: Any, request: Any, *, round_: int | None = None, i
         pass
 
 
-__all__ = ["defect_id", "note", "shown"]
+#: The events of a finding judged by its check, and of a work order's proof (plan item 3,
+#: `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, `app.graph.findings_on_a_check`).
+FINDING_CHECK_FAILS = "finding with a failing check"
+FINDING_MADE_A_NOTE = "finding made a note"
+CLOSED_BY_ITS_CHECK = "closed by its check"
+ROUNDS_CHANGED_NOTHING = "rounds stopped: no test or check changed"
+ORDER_NOT_PERFORMED = "work order not performed"
+
+
+def finding_check_counts(records: Any) -> dict[str, Any]:
+    """A run's count of findings judged by their checks, from its transcript records. Pure.
+
+    Findings with a failing check, notes by reason, defects closed by their check, attempts whose fix rounds stopped
+    because nothing changed, and work orders not performed, sent back or recorded."""
+    counts: dict[str, Any] = {"failing check": 0, "notes": {}, "closed by check": 0, "rounds stopped": 0,
+                              "orders sent back": 0, "orders recorded": 0}
+    for row in records or ():
+        if not isinstance(row, dict) or row.get("kind") != "defect":
+            continue
+        event = row.get("event")
+        if event == FINDING_CHECK_FAILS:
+            counts["failing check"] += 1
+        elif event == FINDING_MADE_A_NOTE:
+            reason = str(row.get("reason") or "unknown")
+            counts["notes"][reason] = counts["notes"].get(reason, 0) + 1
+        elif event == CLOSED_BY_ITS_CHECK:
+            counts["closed by check"] += 1
+        elif event == ROUNDS_CHANGED_NOTHING:
+            counts["rounds stopped"] += 1
+        elif event == ORDER_NOT_PERFORMED:
+            counts["orders sent back" if row.get("outcome") == "sent back" else "orders recorded"] += 1
+    return counts
+
+
+__all__ = ["CLOSED_BY_ITS_CHECK", "FINDING_CHECK_FAILS", "FINDING_MADE_A_NOTE", "ORDER_NOT_PERFORMED",
+           "ROUNDS_CHANGED_NOTHING", "defect_id", "finding_check_counts", "note", "shown"]

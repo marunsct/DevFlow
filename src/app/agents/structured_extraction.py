@@ -25,7 +25,7 @@ import logging
 import uuid
 from typing import Any
 
-from app.switches import declare_switch, is_on
+from app.switches import declare_switch, is_on, switch_fired
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +62,7 @@ def answered_in_its_schema(request: Any, schema: Any, stage_name: str = "") -> A
     """The stage's answer, asked of its conversation with only its schema allowed; None when it cannot be had. Never raises."""
     if not enabled() or not isinstance(schema, type):
         return None
+    switch_fired("STRUCTURED_EXTRACTION", "an answer asked again with only its schema allowed")
     try:
         from langchain.agents.middleware.types import ModelResponse
         from langchain_core.messages import AIMessage, HumanMessage

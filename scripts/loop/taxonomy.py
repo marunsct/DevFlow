@@ -10,7 +10,7 @@ first that applies:
 | Class | Severity |
 |---|---|
 | failed start: the run ended failed or cancelled (its stage and reason listed) | 3, a run lost |
-| rig disputed: the batch or the record marks the score disputed | 1, an audit and fix cycle on the instrument |
+| rig disputed: the batch or the record marks the score disputed, or the rig could not find the product's shape (`rig_miss`) | 1, an audit and fix cycle on the instrument |
 | silent loss: a hidden or quality test lost under a plain delivered verdict | 3, a wrong product delivered |
 | hidden/quality loss: a test lost under a verdict that warned (cuts, known defects) or held | 1, short, said so |
 | false hold: not deliverable, nothing lost | 2, a right product withheld |
@@ -60,7 +60,7 @@ def class_of(row: qualify.Row, budget: float = TIME_BUDGET_MINUTES) -> str:
     record = row.record or {}
     if row.outcome == starts.FAILED:
         return FAILED_START
-    if row.disputed:
+    if row.disputed or starts.rig_miss(record):
         return RIG_DISPUTED
     lost = starts.lost_something(record)
     verdict = starts.verdict_of(record)

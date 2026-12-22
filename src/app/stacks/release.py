@@ -95,6 +95,9 @@ def ci_workflow(pack: StackPack, project: str, title: str, package: str | None =
     from app.stacks import release_audits
 
     if release_audits.enabled() and release_audits.audit_command(pack):
+        from app.switches import switch_fired
+
+        switch_fired("RELEASE_AUDITS", "the pack's audit command written into the release check")
         lines.append(_run(release_audits.audit_command(pack)))
     return "\n".join(lines) + "\n"
 

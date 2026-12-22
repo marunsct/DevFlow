@@ -9,9 +9,10 @@ criteria (`qualify.py`) and the failure taxonomy (`taxonomy.py`) share:
   record that names no status);
 - `wilson`: the 95% Wilson score interval of k of n, the interval the review asks every rate to carry;
 - `pass_twice`: pass^2, briefs whose two runs were both delivered with full hidden marks;
+- `rig_miss`: the hidden rig could not find the product's shape, so the tests it lost are no loss;
 - `percentile`: nearest-rank, for the time criterion.
 
-Pure; no model, no network, no file.
+No model, no network; reads no file but `scripts/bench/score.py`'s own code.
 """
 from __future__ import annotations
 
@@ -65,10 +66,36 @@ def quality_lost(record: dict) -> bool:
     return int(record.get("quality_total") or 0) > int(record.get("quality_passed") or 0)
 
 
+def _score_module():
+    """`scripts/bench/score.py`, whose `hidden_outcome` is the one reading of a rig miss."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    if "bench_score_for_starts" not in sys.modules:
+        path = Path(__file__).resolve().parents[1] / "bench" / "score.py"
+        spec = importlib.util.spec_from_file_location("bench_score_for_starts", path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["bench_score_for_starts"] = module
+        spec.loader.exec_module(module)
+    return sys.modules["bench_score_for_starts"]
+
+
+def rig_miss(record: dict) -> bool:
+    """Whether the run lost tests only because the hidden rig could not find the product's shape (combined plan
+    2026-12-22, item 1): the record's own `rig_miss`, or for a record scored before it was kept, read from its tests'
+    messages the same way. Neither a loss nor a pass; the scorecards count it apart."""
+    if isinstance(record.get("rig_miss"), bool):
+        return record["rig_miss"]
+    if record.get("brief_mismatch") or not (record.get("tests") or record.get("notes")):
+        return False
+    return _score_module().hidden_outcome(record) == "rig_miss"
+
+
 def lost_something(record: dict) -> bool:
-    """A scored run that lost a hidden or a quality test."""
+    """A scored run that lost a hidden or a quality test; a rig miss lost none (`rig_miss`)."""
     scored = not record.get("unscored") and not record.get("brief_mismatch") and record.get("score") is not None
-    return scored and (not full_marks(record) or quality_lost(record))
+    return scored and (not full_marks(record) or quality_lost(record)) and not rig_miss(record)
 
 
 def wilson(k: int, n: int, z: float = Z95) -> tuple[float, float] | None:
@@ -117,4 +144,4 @@ def percentile(values: list[float], share: float) -> float | None:
 
 
 __all__ = ["DELIVERED", "FAILED", "HELD", "UNFINISHED", "full_marks", "lost_something", "outcome", "pass_twice",
-           "percentile", "quality_lost", "rate", "status_of", "verdict_of", "wilson"]
+           "percentile", "quality_lost", "rate", "rig_miss", "status_of", "verdict_of", "wilson"]

@@ -202,6 +202,9 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
             row["silent_loss"] = 1 if scored.get("silent_loss") else 0
         if isinstance(scored.get("edges_lost"), int):
             row["edges_lost"] = scored["edges_lost"]
+        # The rig could not find the product's shape (combined plan 2026-12-22, item 1): no loss, counted apart.
+        if "rig_miss" in scored:
+            row["rig_miss"] = 1 if scored.get("rig_miss") else 0
         if scored.get("quality_total"):
             row["quality_score"] = round(scored["quality_passed"] / scored["quality_total"], 3)
     except (OSError, ValueError, TypeError, ZeroDivisionError):

@@ -5,6 +5,10 @@
 Reads every scored run in `data/bench/run-*.json` and the KPI ledger (wall minutes, and the harness commits of runs
 scored before the record named its own) and prints Markdown tables:
 
+- the headline first (combined plan 2026-12-22, item 1): clean delivery, the locked suite's mutation score, defects
+  closed and second-pass minutes, each with a 95% interval, per week and per arm switch (`--arm NAME`, else the
+  switches of `reports/arms/arm-queue.json`), rig misses counted apart (`headline.py`);
+
 - per week from Tuesday 2026-10-20: runs, hidden marks, the verdicts, the not-deliverable runs that passed every hidden
   test (false alarms), median wall minutes, harness versions and runs on mixed versions;
 - per family: its last five runs;
@@ -108,6 +112,8 @@ def run_of(name: str, record: dict, mtime: float, ledger_row: dict | None = None
         "mixed_versions": mixed,
         "model": record.get("model"),
         "wall_minutes": _float(row.get("wall_minutes")),
+        "switches_on": set(str(row.get("switches_on") or "").split()),
+        "ledger": row,
         "record": record,
     }
 
@@ -342,7 +348,45 @@ def precision_lines(runs: list[dict]) -> list[str]:
     return out
 
 
-def render(runs: list[dict], today: date, origin: date = ORIGIN) -> str:
+def _headline():
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import headline
+
+    return headline
+
+
+def headline_lines(runs: list[dict], origin: date = ORIGIN, arms: tuple[str, ...] = ()) -> list[str]:
+    """The headline (combined plan 2026-12-22, item 1): clean delivery, the locked suite's mutation score, defects
+    closed and second-pass minutes, each with its 95% interval, per week and, for each arm switch, on against off."""
+    h = _headline()
+    each = {r["run"]: h.measures(r["record"], r["ledger"]) for r in runs}
+    out = ["## Headline", "",
+           "Clean delivery: plain `delivered` and every hidden and quality test passed, over finished starts (a failed "
+           "start counts, a rig miss is counted apart). Mutation score: the locked suite's, runs resting on fewer than "
+           f"{h.FEWEST_CONCLUSIVE_MUTANTS} conclusive changes left out. Defects closed: fixed of raised, the run the "
+           "unit. 95% intervals: Wilson, Student's t, delta method.", "",
+           "| Week from | Runs " + h.HEADER, "|---|---|---|---|---|---|---|"]
+    weeks: dict[date, list[dict]] = defaultdict(list)
+    for run in runs:
+        week = week_of(run["day"], origin)
+        if week is not None:
+            weeks[week].append(each[run["run"]])
+    for week in sorted(weeks):
+        out.append(f"| {week.isoformat()} | {len(weeks[week])} | " + " | ".join(h.cells(h.headline(weeks[week])))
+                   + " |")
+    if arms:
+        out += ["", "### Per arm (every run that recorded its switches; the paired reading is `loop.sh arms`)", "",
+                "| Switch | Arm | Runs " + h.HEADER, "|---|---|---|---|---|---|---|---|"]
+        recorded = [r for r in runs if r["switches_on"]]
+        for name in arms:
+            for label, state in (("on", True), ("off", False)):
+                group = [each[r["run"]] for r in recorded if (name in r["switches_on"]) == state]
+                out.append(f"| `{name}` | {label} | {len(group)} | " + " | ".join(h.cells(h.headline(group))) + " |")
+    return out
+
+
+def render(runs: list[dict], today: date, origin: date = ORIGIN, arms: tuple[str, ...] = ()) -> str:
     by_file = sum(r["dated_by"] == "file time" for r in runs)
     starts = _starts()
     unproduced = sum(r["record"].get("outcome") in ("failed", "cancelled") and r["score"] is None for r in runs)
@@ -358,7 +402,8 @@ def render(runs: list[dict], today: date, origin: date = ORIGIN) -> str:
         out.append(f"{by_file} of them carry no `started_at` and are dated by their file's time instead, which moves "
                    f"when a run is rescored: their weeks are approximate.")
     out.append("")
-    for block in (weekly_lines(runs, origin), family_lines(runs), version_lines(runs), precision_lines(runs)):
+    for block in (headline_lines(runs, origin, arms), weekly_lines(runs, origin), family_lines(runs),
+                  version_lines(runs), precision_lines(runs)):
         out += block + [""]
     return "\n".join(out)
 
@@ -369,9 +414,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ledger", type=Path, default=ROOT / "data" / "kpi" / "ledger.csv")
     parser.add_argument("--write", action="store_true", help="also write reports/scorecard/<JST date>.md")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "reports" / "scorecard")
+    parser.add_argument("--arm", action="append", default=[],
+                        help="a switch to show on against off (default: the arm queue's switches, when there is one)")
+    parser.add_argument("--queue", type=Path, default=ROOT / "reports" / "arms" / "arm-queue.json")
     args = parser.parse_args(argv)
     today = datetime.now(JST).date()
-    text = render(load(args.bench, args.ledger), today)
+    arms = tuple(args.arm)
+    if not arms:
+        try:
+            arms = tuple(json.loads(args.queue.read_text(encoding="utf-8")).get("switches") or ())
+        except (OSError, ValueError, AttributeError):
+            arms = ()
+    text = render(load(args.bench, args.ledger), today, arms=arms)
     print(text)
     if args.write:
         args.out_dir.mkdir(parents=True, exist_ok=True)

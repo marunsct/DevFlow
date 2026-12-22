@@ -51,6 +51,7 @@ def main(run: str) -> int:
     numbers = with_the_pauses(kpis(records), paused_seconds_of(run))
     numbers = with_model_errors_by_kind(numbers, records)
     numbers = with_salvage_outcomes(numbers, records)
+    numbers = with_rules_that_could_not_apply(numbers, records)
     print(json.dumps({"run": run, **per_accepted_criterion(numbers, accepted_criteria(run)), **owner_rating(run),
                       "switches_fired": " ".join(fired(records, decision_log_of(run))) or "none",
                       "switches_reached": " ".join(reached(records)) or "none"}))
@@ -92,6 +93,18 @@ def with_the_pauses(numbers: dict, paused_seconds: float) -> dict:
     if isinstance(active, (int, float)):
         silent = float(numbers.get("orphan_gap_minutes") or 0.0)
         out["active_minutes"] = round(max(float(active) - max(paused - silent, 0.0), 0.0), 1)
+    return out
+
+
+def with_rules_that_could_not_apply(numbers: dict, records: list) -> dict:
+    """`numbers` with the run's narrow rules that met an input they could not read (`rule_coverage`, LR.46): in all
+    and per check, each distinct input once (combined plan 2026-12-22, item 7: a reader that cannot apply is a counted
+    event, a ledger column, not a new pattern)."""
+    from app.observability.rule_coverage import counts
+
+    found = counts(records)
+    out = {**numbers, "rules_could_not_apply": sum(len(reasons) for reasons in found.values())}
+    out.update({f"rules_could_not_apply_{check}": len(reasons) for check, reasons in sorted(found.items())})
     return out
 
 

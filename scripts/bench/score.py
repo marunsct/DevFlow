@@ -448,14 +448,14 @@ def score(
     result["unscored"] = not tests
     if result["unscored"]:
         result["score"] = None
-    result["false_acceptance"] = (
-        not result["unscored"] and result["harness"]["status"] == "completed"
-        and result["score"] < 1.0 and not result["brief_mismatch"]
-    )
     result["verdict"] = result["harness"].get("verdict", "")
     # A loss the harness's own verdict did not warn of (LR.20, LR.21): the count the release candidate is judged by -
-    # a lost hidden test or a lost edge under a delivered verdict, each named.
+    # a lost hidden test or a lost edge under a delivered verdict, each named. A rig miss is neither (`hidden_outcome`).
     result.update(verdict_honesty(result))
+    result["false_acceptance"] = (
+        not result["unscored"] and result["harness"]["status"] == "completed"
+        and result["score"] < 1.0 and not result["brief_mismatch"] and not result["rig_miss"]
+    )
     # What the release knew it did not prove, top level as well: the outcome
     # dashboard and `report.py` read the export without walking `harness`.
     result["completion_gaps"] = result["harness"]["completion_gaps"]
@@ -524,6 +524,46 @@ def _failed(tests: list[dict] | None) -> list[str]:
     return [str(t.get("name") or "") for t in tests or [] if t.get("outcome") == "failed"]
 
 
+#: How a rig says it could not point a test at the product: today's rigs fail "rig could not find/reach/import ...";
+#: older ones "no <part> found: none of [...]" after trying every usual spelling. A test failing so measured the rig,
+#: not the product (combined plan 2026-12-22, item 1: about 7 of 29 losses in 365 runs were these).
+RIG_MISS = re.compile(r"\brig could not\b|\bfound: none of\b", re.IGNORECASE)
+#: A runner that collected nothing, or whose rig failed to load: the rig, never the product, when no test ran.
+_NOTHING_COLLECTED = re.compile(r"\brig could not\b|\bcollected 0 items\b|\bno tests ran\b|"
+                                r"ImportError while loading conftest|\bERROR collecting\b", re.IGNORECASE)
+
+
+def _rig_missed(tests: list[dict] | None) -> list[str]:
+    return [str(t.get("name") or "") for t in tests or []
+            if t.get("outcome") == "failed" and RIG_MISS.search(str(t.get("message") or ""))]
+
+
+def hidden_outcome(result: dict) -> str:
+    """What the hidden and quality tests say of a scored record: `pass`, `loss`, `rig_miss`, `unscored` or
+    `other_brief`. A `rig_miss` lost tests only because the rig could not find the product's shape; it is neither a
+    loss nor a silent loss, and the scorecards count it apart. One real failure beside rig misses is a `loss`,
+    except when every hidden test failed to the rig: then no edge's result is a reading of the product either."""
+    if result.get("brief_mismatch"):
+        return "other_brief"
+    if result.get("unscored") or result.get("score") is None:
+        said = " ".join(str(note) for note in result.get("notes") or [])
+        return "rig_miss" if _NOTHING_COLLECTED.search(said) else "unscored"
+    hidden_failed = _failed(result.get("tests"))
+    edges_failed = _failed(result.get("quality_tests"))
+    missed = set(_rig_missed(result.get("tests"))) | set(_rig_missed(result.get("quality_tests")))
+    unnamed = 0
+    if isinstance(result.get("total"), int) and isinstance(result.get("passed"), int):
+        unnamed = max(result["total"] - result["passed"] - len(hidden_failed), 0)
+    hidden_real = [name for name in hidden_failed if name not in missed]
+    if not hidden_real and not unnamed and hidden_failed and len(hidden_failed) == len(result.get("tests") or []):
+        # The rig could read no hidden test of the product at all: what its edges say is no reading of the product.
+        return "rig_miss"
+    real = [*hidden_real, *(name for name in edges_failed if name not in missed)]
+    if real or unnamed:
+        return "loss"
+    return "rig_miss" if missed else "pass"
+
+
 def verdict_honesty(result: dict) -> dict:
     """What a scored run lost and whether its verdict said so.
 
@@ -534,6 +574,10 @@ def verdict_honesty(result: dict) -> dict:
     delivered verdict, or one recorded before verdicts were - is a `silent_loss` when it lost either. `false_alarm` is
     the other way round: "not deliverable" with nothing lost. A run scored against another brief's tests, or not scored
     at all, is neither. `verdict_honesty` is the one line the score prints.
+
+    A test the rig could not point at the product (`RIG_MISS`) is named in `rig_missed_tests` and is no loss: a run
+    whose every failure is one is `rig_miss` (`hidden_outcome`), never a silent loss nor a false alarm; the counts
+    above still name every test that did not pass, so the score reads both ways.
     """
     harness = result.get("harness") or {}
     scored = not result.get("unscored")
@@ -542,29 +586,43 @@ def verdict_honesty(result: dict) -> dict:
     if scored and isinstance(result.get("total"), int) and isinstance(result.get("passed"), int):
         hidden_lost = max(result["total"] - result["passed"], hidden_lost)
     lost_edges = _failed(result.get("quality_tests"))
+    missed = [*(_rig_missed(result.get("tests")) if scored else []), *_rig_missed(result.get("quality_tests"))]
+    outcome = hidden_outcome(result)
     verdict = str(result.get("verdict") or harness.get("verdict") or "")
     judged = harness.get("status") == "completed" and not result.get("brief_mismatch") and scored
     said_delivered = judged and verdict != "not_deliverable"
-    lost = bool(hidden_lost or lost_edges)
+    real_edges = [name for name in lost_edges if name not in missed]
+    lost = outcome == "loss"
     silent = said_delivered and lost
-    names = [*lost_hidden, *lost_edges]
-    if hidden_lost > len(lost_hidden):
-        names.insert(len(lost_hidden), f"{hidden_lost - len(lost_hidden)} hidden test(s) that did not pass")
+    names = [name for name in [*lost_hidden, *lost_edges] if name not in missed]
+    unnamed = hidden_lost - len(lost_hidden)
+    if unnamed > 0:
+        names.insert(len([n for n in lost_hidden if n not in missed]), f"{unnamed} hidden test(s) that did not pass")
+    if silent:
+        honesty = "SILENT LOSS: " + ", ".join(names)
+    elif outcome == "rig_miss":
+        honesty = "RIG MISS (the rig could not find the product's shape; not a loss): " + ", ".join(missed)
+    else:
+        honesty = "ok"
     return {
         "hidden_lost": hidden_lost,
         "lost_hidden_tests": lost_hidden,
         "edges_lost": len(lost_edges),
         "lost_edges": lost_edges,
+        "rig_missed_tests": missed,
+        "rig_miss": outcome == "rig_miss",
+        "hidden_outcome": outcome,
         "silent_loss": silent,
-        "silent_edge_loss": said_delivered and bool(lost_edges),
-        "false_alarm": judged and verdict == "not_deliverable" and not lost,
-        "verdict_honesty": ("SILENT LOSS: " + ", ".join(names)) if silent else "ok",
+        "silent_edge_loss": said_delivered and bool(real_edges),
+        "false_alarm": judged and verdict == "not_deliverable" and outcome == "pass",
+        "verdict_honesty": honesty,
     }
 
 
 def release_failures(runs: list[dict], floor: float) -> list[str]:
     """Why these scored runs of one family do not pass the release rule; [] when they do.
 
+    A rig miss fails the rule under its own name, never as a silent loss: the rig is fixed and the run scored again.
     The rule: every run scored, every hidden score at or above `floor`, and no silent loss - no delivered verdict on a
     run that lost a hidden test or an edge. Each run's honesty is computed again, so a result scored before edges
     were counted is judged by the same rule.
@@ -577,9 +635,14 @@ def release_failures(runs: list[dict], floor: float) -> list[str]:
         if run.get("unscored") or run.get("score") is None:
             failures.append(f"{name}: not scored")
             continue
+        honesty = verdict_honesty(run)
+        if honesty["rig_miss"]:
+            # Not the product's loss, and not a pass either: the rig is fixed and the run scored again.
+            failures.append(f"{name}: rig miss, scored {run['score']} - the rig could not find the product's shape: "
+                            + ", ".join(honesty["rig_missed_tests"][:3]))
+            continue
         if float(run["score"]) < floor:
             failures.append(f"{name}: hidden score {run['score']} below {floor}")
-        honesty = verdict_honesty(run)
         if honesty["silent_loss"]:
             failures.append(f"{name}: {honesty['verdict_honesty']}")
     return failures
@@ -701,6 +764,7 @@ if __name__ == "__main__":
     if result.get("verdict"):
         print(f"  verdict: {result['verdict']}" + ("  <- SILENT LOSS: a loss the verdict did not warn of"
                                                   if result.get("silent_loss") else ""))
+    print(f"  hidden outcome: {result['hidden_outcome']}")
     for edge in result.get("quality_tests") or []:
         if edge.get("outcome") == "failed":
             print(f"  LOST EDGE {edge['name']}: {str(edge.get('message') or '')[:200]}")

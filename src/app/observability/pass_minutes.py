@@ -14,7 +14,8 @@ How a call is placed, from records every run already writes:
   next request: work done alone in between. Calls side by side interleave and stay one visit each;
 - a kind's first visit in a sprint is the first pass; a later visit of it in that sprint is the second, and so is
   every call of a fixing, dispute or escalation stage, and a lead's plan after any fixing;
-- a call's reasoning is its reasoning characters at four a token, as a share of its output tokens, of its seconds.
+- a call's reasoning is its reasoning characters at four a token, as a share of its output tokens, of its seconds;
+- a fixing call's minutes go to the defect it was shown and how that defect ended (`fixing_calls`).
 
 An estimate: two runs on one server stretch each other's calls. Read-only: nothing in a run reads it. Nothing here
 names a language, a framework or a runner.
@@ -27,7 +28,6 @@ from collections import Counter
 from datetime import datetime
 from typing import Any, Iterable
 
-from app.observability.fixing_visits import visits as fixing_visits
 
 #: Stage kinds whose every call is a second pass: work on something already made.
 ALWAYS_SECOND = frozenset({"defect_fix", "fix", "defect_remediation", "acceptance_dispute", "escalation",
@@ -115,6 +115,82 @@ def _column(text: str) -> str:
     return _NOT_A_WORD.sub("_", text.lower()).strip("_") or "none"
 
 
+_FIXING = re.compile(r"^defect_fix")
+_ROUND = re.compile(r"^test_round_\d+$")
+#: A defect's events that say how it ended, the first after a call standing as that call's outcome.
+_ENDINGS = frozenset(OUTCOMES) - {""} | {"closed without a fixer", "deferred", "closed by the round's measurement"}
+
+
+def fixing_calls(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each answered model call of a fixing stage: its seconds, its defect's source and how that defect ended.
+
+    A call is put to the defect the first record after its reply names (`rewrite reply`), else the one the stage last
+    showed before its request (`defect` records carry `defect_id`), and takes that
+    defect's first ending written after the call, under whichever stage wrote it: the rewrite path answers a whole
+    batch under one stage name and the outcome is written under the defect's own. A call no record names a defect for
+    takes its stage's own records: the source of the last defect record before it (else the next), and the next
+    ending on its stage before a test round or a new sprint.
+    """
+    shown: dict[str, tuple[str, str]] = {}
+    answered: dict[str, dict[str, Any]] = {}
+    asked: dict[str, list[tuple[float | None, tuple[str, str] | None]]] = {}
+    calls: list[dict[str, Any]] = []
+    for index, r in enumerate(records):
+        stage = str(r.get("stage") or "")
+        if not _FIXING.match(stage):
+            continue
+        kind = r.get("kind")
+        if kind == "defect" and r.get("defect_id"):
+            named = (str(r["defect_id"]), str(r.get("source") or ""))
+            if r.get("event") == "shown":
+                shown[stage] = named
+            elif stage in answered:
+                # What the reply was about (`rewrite reply`): fixers side by side share a stage name, so a reply
+                # answers the request asked before it in order only approximately; the record after it says.
+                answered.pop(stage)["defect"] = named
+        elif kind == "model_request":
+            asked.setdefault(stage, []).append((_at(r), shown.get(stage)))
+        elif kind == "model_error" and asked.get(stage):
+            asked[stage].pop(0)
+        elif kind == "model_response" and asked.get(stage):
+            began, defect = asked[stage].pop(0)
+            ended = _at(r)
+            if began is not None and ended is not None:
+                calls.append({"index": index, "stage": stage, "seconds": max(ended - began, 0.0), "defect": defect})
+                answered[stage] = calls[-1]
+    endings: dict[str, list[tuple[int, str]]] = {}
+    for index, r in enumerate(records):
+        if r.get("kind") == "defect" and r.get("defect_id") and r.get("event") in _ENDINGS:
+            endings.setdefault(str(r["defect_id"]), []).append((index, str(r["event"])))
+    for call in calls:
+        call["source"], call["outcome"] = _attributed(records, call, endings)
+    return calls
+
+
+def _attributed(records: list[dict[str, Any]], call: dict[str, Any],
+                endings: dict[str, list[tuple[int, str]]]) -> tuple[str, str]:
+    """(source, outcome) of one fixing call, as `fixing_calls` says; `endings` is each defect's endings by position."""
+    defect = call["defect"]
+    if defect is not None:
+        defect_id, source = defect
+        found = endings.get(defect_id) or []
+        at = bisect.bisect_right([index for index, _ in found], call["index"])
+        return source, (found[at][1] if at < len(found) else "")
+    stage = call["stage"]
+    source = next((str(r.get("source") or "") for r in reversed(records[: call["index"]])
+                   if r.get("kind") == "defect" and r.get("stage") == stage and r.get("source")), "")
+    outcome = ""
+    for r in records[call["index"] + 1:]:
+        if _ROUND.match(str(r.get("stage") or "")):
+            break
+        if r.get("kind") == "defect" and r.get("stage") == stage:
+            source = source or str(r.get("source") or "")
+            if r.get("event") in _ENDINGS:
+                outcome = str(r.get("event"))
+                break
+    return source, outcome
+
+
 def summary(records: Iterable[Any]) -> dict[str, float]:
     """The ledger's scalars: first-pass, second-pass and reasoning minutes, and the fixing visits' minutes by the
     source of the defect they were shown and by how it ended."""
@@ -129,9 +205,9 @@ def summary(records: Iterable[Any]) -> dict[str, float]:
     }
     by_source: Counter = Counter()
     by_outcome: Counter = Counter()
-    for visit in fixing_visits(records):
-        by_source[_column(visit["source"])] += visit["seconds"]
-        by_outcome[OUTCOMES.get(visit["outcome"], "other")] += visit["seconds"]
+    for call in fixing_calls(records):
+        by_source[_column(call["source"])] += call["seconds"]
+        by_outcome[OUTCOMES.get(call["outcome"], "other")] += call["seconds"]
     for name, total in sorted(by_source.items()):
         out[f"fix_minutes_source_{name}"] = round(total / 60, 1)
     for name, total in sorted(by_outcome.items()):
@@ -139,4 +215,4 @@ def summary(records: Iterable[Any]) -> dict[str, float]:
     return out
 
 
-__all__ = ["ALWAYS_SECOND", "OUTCOMES", "SECOND_AFTER_FIXING", "kind_of", "summary"]
+__all__ = ["ALWAYS_SECOND", "OUTCOMES", "SECOND_AFTER_FIXING", "fixing_calls", "kind_of", "summary"]

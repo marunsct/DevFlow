@@ -748,9 +748,23 @@ for (const c of CASES) {
   } else if (c.kind === 'page') {
     test(c.title, async ({ page }) => {
       await page.goto(c.open);
+      // An item is found by its text once and then kept by its place: a step may take that text off it (an edit
+      // field shown in place of the title), and the next step acts on the same item.
+      let pinned = {};
+      const items = page.getByRole('listitem');
+      async function itemShowing(text) {
+        if (pinned[text] === undefined) {
+          await expect(items.filter({ hasText: text }).first()).toBeVisible();
+          const count = await items.count();
+          for (let n = 0; n < count && pinned[text] === undefined; n++) {
+            if ((await items.nth(n).innerText()).includes(text)) pinned[text] = n;
+          }
+        }
+        return items.nth(pinned[text]);
+      }
       for (const s of c.steps) {
-        if (s.reload) { await page.reload(); continue; }
-        const scope = s.in ? page.getByRole('listitem').filter({ hasText: s.in }) : page;
+        if (s.reload) { await page.reload(); pinned = {}; continue; }
+        const scope = s.in ? await itemShowing(s.in) : page;
         const control = scope.getByRole(s.role, { name: s.name, exact: true });
         if (s.fill !== undefined) await control.fill(s.fill);
         else if (s.check === true) await control.check();

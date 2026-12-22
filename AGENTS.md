@@ -27,6 +27,8 @@ Rules that are never optional (details and reasons in the handover):
   run. If it does not exit 0 with `ALL READY`, start nothing. Never load a
   model or change the owner's model or settings.
 - **Fixes are technology-, framework- and product-agnostic.**
+  - Also inference-engine-agnostic (owner 2026-12-22): no engine is named or special-cased; capacity comes from
+    what the server reports or an operator-declared setting.
   - Stack-specific guidance goes only in `src/app/plugins/seed.py` or a stack
     pack.
   - No run ids in code, comments, prompts or tests.

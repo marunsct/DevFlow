@@ -287,3 +287,7 @@ Owner: the two GPUs currently serve independently behind a single API with no ca
 ## 2026-12-18 12:10 JST: merge and deploy the cache fix now; continue with four-run testing
 
 Owner (after the new inference engine was in at :2001, where a fresh `prompt_cache_key` per request still read 0 of 4 from the cache, a stable key or none 4 of 4): "yes merge the cache fix and deploy it as this doesn't affect the harness function, deploy it now and continue with 4 run testing." Supersedes the 11:15 hold. LF.2275 merged; deployed with the paused repeat row 6 revived by the restart (that run is then `mixed_versions`); four runs then live on the new engine.
+
+## 2026-12-22 10:20 JST: the harness stays inference-engine agnostic
+
+Owner, about the serving-efficiency bundle (LF.2326-LF.2331): "i want this to be inference engine agnostic ... i dont want my harness to be fixed to a single inference engine." In force: no engine is named or special-cased in code or tests; capacity (slots, per-slot window, budget enforcement) is read from what the server says, from the harness's own diagnosis, or from an operator-declared setting when the server publishes nothing; a server-reported value wins; hosted APIs are not touched by a declaration; changes to what a model reads stay behind default-off switches.

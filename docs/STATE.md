@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-22 12:05 JST (written by `loop.sh state`). Harness 2c678b5d committed; 65a3733c deployed (not the same).
-**Live, and stopped in the last day:** run-2a9ba929 running at acceptance_author_2; run-5fed55ea running at product_manager; run-acca53d5 running at acceptance_author_3; run-52d8039c running at principal_architect; run-230c7ded running at technical_lead; run-e70fee26 running at principal_architect
-**Last scored:** run-4c0bf083 notes-api-falcon 9/9 (completed, handoff 1.0; scored 12-22 12:05 JST); run-ee66ba14 expenses-api 10/10 (completed, mixed, 164 active min, handoff 1.0; scored 12-22 11:53 JST); run-7285f644 textkit-lib 8/8 (completed, mixed, 44 active min, handoff 1.0; scored 12-22 11:52 JST).
+**As of:** 12-22 13:04 JST (written by `loop.sh state`). Harness 5686685a committed; 65a3733c deployed (not the same).
+**Live, and stopped in the last day:** run-e70fee26 running at specialist_dispatch; run-acca53d5 running at defect_fix_1_0; run-230c7ded running at specialist_database_0; run-da48d0e9 running at principal_architect; run-52d8039c running at milestone_review
+**Last scored:** run-2a9ba929 notes-api-js 9/9 (completed, handoff 1.0; scored 12-22 13:04 JST); run-5fed55ea numerals-lib 8/8 (completed, 35 active min, handoff 1.0; scored 12-22 12:49 JST); run-4c0bf083 notes-api-falcon 9/9 (completed, mixed, 152 active min, handoff 1.0; scored 12-22 12:05 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 2c678b5d committed; 65a3733c deployed (not the same); the fix log's latest row LF.2335. |
-| Runs | 6 live: run-2a9ba929 running at acceptance_author_2; run-5fed55ea running at product_manager; run-acca53d5 running at acceptance_author_3; run-52d8039c running at principal_architect; run-230c7ded running at technical_lead; run-e70fee26 running at principal_architect. |
+| Harness | 5686685a committed; 65a3733c deployed (not the same); the fix log's latest row LF.2335. |
+| Runs | 5 live: run-e70fee26 running at specialist_dispatch; run-acca53d5 running at defect_fix_1_0; run-230c7ded running at specialist_database_0; run-da48d0e9 running at principal_architect; run-52d8039c running at milestone_review. |
 | Switches | 56 fixes built in (always on); 101 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 65a3733c (changed during the run tree, 2026-12-22 10:56 JST); `suite-production` green on d3b66226 (clean tree, 2026-12-22 10:59 JST). |
@@ -50,7 +50,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-21 00:00-01:45 JST: eight runs scored; LF.2319, LF.2320 deployed 01:20 (02e5e0b2).
 - 12-21 02:34-05:14 JST: twelve runs scored; LF.2321, LF.2322 deployed (49dff59b), LF.2323 built.
 - 12-21 12:34-12-22 00:34 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. runs scored since, all passing every hidden and quality test (reviews in `reports/product-reviews/`); notable: isbn-lib (a special case matching a wrong test example), csvsum-cli (mutation score unreadable until LF.2325), notes-api-php (review severity filtered in 5 runs), fullstack-bookmarks-py and pantry-api (many defects open), fullstack-reading-list (not deliverable: empty author stored as null), league-api (22 unit tests set aside), guestbook-app (suite caught 2 of 12).
-- 12-22 12:35 JST: notes-api-falcon 9/9, 8/8 (known defects: 7 unit tests set aside). live: polls-api, notes-api, notes-api-js, notes-api-go, notes-api-stale-knowledge, numerals-lib. LF.2335 (scorer only, no deploy): a library under `src/` is imported by the hidden tests; textkit-lib rescored 0/1 to 8/8, 7/7 (two earlier textkit-lib records read the same way, left as is). Owner: stay inference-engine agnostic; LF.2332 (operator-declared capacity), LF.2333 (a server's published window), LF.2334 (refusal wordings of any server) deployed ~11:03 (65a3733c, both suites green 19,550). splitbill-cli silent loss (uneven split rounding), verdict delivered. Scorecard `reports/scorecard/2026-12-22.md`. Deployed 01:49 (87479da7, suites green 19,483): LF.2326 slot-sized runs, LF.2327 drafting prompt reorder (on), LF.2328-2331 four citron switches (off, need an A/B).
+- 12-22 13:05 JST: notes-api-falcon 9/9, 8/8 (known defects: 7 unit tests set aside); numerals-lib 8/8, 6/6 (filed: handoff test results show 10 failures the code lacks). live: polls-api, notes-api, notes-api-go, notes-api-stale-knowledge, fullstack-bookmarks, tasks-api-change. LF.2335 (scorer only, no deploy): a library under `src/` is imported by the hidden tests; textkit-lib rescored 0/1 to 8/8, 7/7 (two earlier textkit-lib records read the same way, left as is). Owner: stay inference-engine agnostic; LF.2332 (operator-declared capacity), LF.2333 (a server's published window), LF.2334 (refusal wordings of any server) deployed ~11:03 (65a3733c, both suites green 19,550). splitbill-cli silent loss (uneven split rounding), verdict delivered. Scorecard `reports/scorecard/2026-12-22.md`. Deployed 01:49 (87479da7, suites green 19,483): LF.2326 slot-sized runs, LF.2327 drafting prompt reorder (on), LF.2328-2331 switches (off, need an A/B).
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).

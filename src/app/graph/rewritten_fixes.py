@@ -197,15 +197,21 @@ def files_to_fix(
 
     diagnosed = cause_journal.diagnosed_files(root, defect)
 
-    def files(mentioned: list[str]) -> list[str]:
-        return _the_files(root, named, mentioned, judged_by_the_suite, tests_from_the_text, may_write, refused,
-                          first=diagnosed)
-
     # The defect's own words name files too, the words other checks merged into it not. Measured on one run: a failing
     # unit run named its test file only in the description, a cross-file finding merged into the defect brought the
     # manifest as its one affected file, and six fixes in a row rewrote the manifest and nothing else.
-    described = said.partition(SAME_PROBLEM_ELSEWHERE)[0]
-    own_words = mentioned_in(_relative_to_the_workspace(described, root))
+    described = _relative_to_the_workspace(said.partition(SAME_PROBLEM_ELSEWHERE)[0], root)
+    own_words = mentioned_in(described)
+    # A unit test file that does not build or load, by the unit run's own words, comes first, whatever criteria were
+    # merged in: the protection above is for a test that ran and failed on what the product does. Measured on one run:
+    # a unit test file called a function that does not exist, a failing criterion merged in left out every test file,
+    # three rewrites went to the manifest and the product, and the test file was set aside at release.
+    not_building = unit_test_files_that_do_not_build(root, described, code) if the_unit_tests else []
+
+    def files(mentioned: list[str]) -> list[str]:
+        return _the_files(root, named, mentioned, judged_by_the_suite, tests_from_the_text, may_write, refused,
+                          first=diagnosed, not_building=not_building)
+
     # The product's files a failing criterion leaves unnamed: those changed since it last passed the most tests.
     if with_a_criterion:
         from app.graph import best_attempt
@@ -402,13 +408,94 @@ def _a_manifest(relative: str) -> bool:
     return name in {m for names in MANIFESTS.values() for m in names}
 
 
+def _the_file_named(root: Path, name: str) -> Path | None:
+    """The workspace file `name` stands for - at the root, one folder down, or the one file whose path ends so - or a
+    TypeScript source its compiled name stands for; None when there is none."""
+    from app.analysis.walk import the_file_ending
+    from app.tools.repository import IGNORED_DIRECTORIES
+
+    for spelling in (name, *_its_typescript_sources(name)):
+        candidates = [root / spelling, *root.glob(f"*/{spelling}")]
+        target = next((c for c in candidates if c.is_file()), None)
+        if target is None:
+            # Deeper than one folder: the one file whose path ends so (see `the_file_ending`).
+            target = the_file_ending(root, spelling, IGNORED_DIRECTORIES)
+        if target is not None:
+            return target
+    return None
+
+
+#: A line that says a file does not build or load: a compiler's code beside "error" (`error[E0599]`, `error CS0103`,
+#: `error TS2345`), a compiler's own lower-case `error:`, a syntax or import error, a test file its runner could not
+#: collect or a fixture it could not find, a name or module that cannot be resolved, a build that failed. Not an
+#: assertion: a test that ran and failed on what the product did says nothing of its own file not building.
+_DOES_NOT_BUILD = re.compile(
+    r"\berror\s*\[?\s*[A-Z]{1,4}\d{3,5}\b|(?<!\w)error:|\b(?:Syntax|Indentation|Import|ModuleNotFound)Error\b"
+    r"|(?i:\berror collecting\b|\bwhile importing test module\b|\bfixture '[^'\n]*' not found"
+    r"|\bcannot find (?:symbol|module|name)\b|\bunresolved (?:reference|import)\b|\bundefined:\s"
+    r"|\b(?:could not|failed to|does not|did not) compile\b|\bcompilation (?:failed|error)\b"
+    r"|\[(?:build|setup) failed\])"
+)
+#: The harness's own wording of an error a compiler or language service reported: "<file> line 207: <message>"
+#: (`engineering`, `ci.what_the_unit_run_said`), the file maybe in backticks.
+_A_REPORTED_ERROR_AT = re.compile(r"`?([\w./@-]+\.[A-Za-z0-9]{1,8})`? line \d+(?:, ?\d+)*:")
+#: Lines around a diagnostic that still place it: a compiler names the place on the lines after its error
+#: (`--> tests/x.rs:207:30`), a test runner the file before its error (`file tests/x.py, line 10` ... `fixture ...`).
+_LINES_A_DIAGNOSTIC_PLACES = 3
+
+
+def _a_unit_test_file(root: Path, relative: str) -> bool:
+    """Whether the workspace file is one of the project's own unit tests: by the pack where there is one (never an
+    acceptance test), else by its name."""
+    from app.analysis.file_kinds import classify_file
+
+    if classify_file(relative) != "test":
+        return False
+    try:
+        from app.stacks import contract, unit_test_home
+
+        return contract.the_pack(root) is None or unit_test_home.is_a_unit_test_file(root, relative)
+    except Exception:  # noqa: BLE001 - its name says it is a test
+        return True
+
+
+def unit_test_files_that_do_not_build(root: str | Path, words: str, code: Sequence[str] = ()) -> list[str]:
+    """The unit test files `words` - a defect's own words, workspace-relative - say do not build or load; [] unless
+    every workspace file the words name is a unit test file with such a diagnostic at it.
+
+    A test file that does not compile or cannot be collected is the test's own fault whatever else fails: no change to
+    the product makes it build. An assertion that fails names a test file too, but says the product may be wrong, so it
+    is never read as one (see `files_to_fix`).
+    """
+    root = Path(root)
+    lines = str(words or "").splitlines()
+    diagnostic_lines = {index for index, line in enumerate(lines) if _DOES_NOT_BUILD.search(line)}
+    named: dict[str, bool] = {}
+    for index, line in enumerate(lines):
+        reported = {m.group(1).lstrip("./") for m in _A_REPORTED_ERROR_AT.finditer(line)}
+        near = any(index + step in diagnostic_lines
+                   for step in range(-_LINES_A_DIAGNOSTIC_PLACES, _LINES_A_DIAGNOSTIC_PLACES + 1))
+        for name in files_mentioned_in(line, code):
+            target = _the_file_named(root, name)
+            if target is None:
+                continue
+            relative = target.relative_to(root).as_posix()
+            named[relative] = named.get(relative, False) or near or name in reported
+    if not named or not all(named.values()) or not all(_a_unit_test_file(root, name) for name in named):
+        return []
+    return list(named)
+
+
 def _the_files(
     root: Path, named: list[str], mentioned: list[str], judged_by_the_suite: bool, tests_from_the_text: bool,
     may_write: Callable[[str], bool], refused: dict[str, str] | None = None, first: Sequence[str] = (),
+    not_building: Sequence[str] = (),
 ) -> list[str]:
-    """The workspace files to rewrite: `first` (a diagnosis's), then those the defect names, then those its failure
-    text mentions. `first` is held to the rules a mentioned file is.
+    """The workspace files to rewrite: `not_building`, then `first` (a diagnosis's), then those the defect names, then
+    those its failure text mentions. `first` is held to the rules a mentioned file is.
 
+    `not_building`: unit test files the defect's own words say do not build or load
+    (`unit_test_files_that_do_not_build`); a test rule never leaves them out.
     `refused`, when given, is told each name left out and the rule that left it out.
     """
     from app.analysis.file_kinds import classify_file, is_scratch
@@ -419,19 +506,11 @@ def _the_files(
             refused.setdefault(name, why)
 
     own = set(named)
+    broken = {str(f).strip().lstrip("./") for f in not_building}
     found: list[str] = []
-    for name in dict.fromkeys([*(str(f).strip().lstrip("./") for f in first if str(f).strip()), *named, *mentioned]):
-        target = None
-        for spelling in (name, *_its_typescript_sources(name)):
-            candidates = [root / spelling, *root.glob(f"*/{spelling}")]
-            target = next((c for c in candidates if c.is_file()), None)
-            if target is None:
-                # Deeper than one folder: the one file whose path ends so (see `the_file_ending`).
-                from app.analysis.walk import the_file_ending
-
-                target = the_file_ending(root, spelling, IGNORED_DIRECTORIES)
-            if target is not None:
-                break
+    for name in dict.fromkeys([*broken, *(str(f).strip().lstrip("./") for f in first if str(f).strip()), *named,
+                               *mentioned]):
+        target = _the_file_named(root, name)
         if target is None:
             left_out(name, "no such file in the workspace")
             continue
@@ -443,7 +522,8 @@ def _the_files(
         # one fixer's `tmp-check-*.py` failed, its traceback reached two later
         # fixes as what failed, and each rewrote the probe and was recorded
         # as having fixed its defect.
-        is_a_test = classify_file(relative) == "test"
+        # A unit test file that does not build is its own to fix, whatever criteria fail beside it (`files_to_fix`).
+        is_a_test = classify_file(relative) == "test" and relative not in broken
         why = ("a stage's scratch file" if is_scratch(relative, root)
                else "a test, and the acceptance suite judges this criterion" if judged_by_the_suite and is_a_test
                else "the project's ignore rules leave it out" if _the_project_ignores(root, relative)

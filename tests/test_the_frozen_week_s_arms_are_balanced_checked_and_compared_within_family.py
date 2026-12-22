@@ -232,3 +232,37 @@ def test_a_line_whose_start_was_refused_goes_back_to_the_queue(loop):
 
     assert done.returncode != 0
     assert json.loads((loop.root / "data" / "loop" / "arm-queue-taken.json").read_text()) == {}
+
+
+#: A switch the operator keeps on in every run of the frozen week, beside the arms (owner 12-22: LF.2338 on every run).
+KEPT_ON = "UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE"
+
+
+def _two_line_queue(root):
+    queue = root / "reports" / "arms" / "arm-queue.json"
+    queue.parent.mkdir(parents=True)
+    queue.write_text(json.dumps({"switches": list(SETTABLE), "lines": [
+        {"line": 1, "family": "some-api", "on": [SETTABLE[0]], "off": [SETTABLE[1]]},
+        {"line": 2, "family": "some-api", "on": [SETTABLE[1]], "off": [SETTABLE[0]]}]}))
+
+
+def test_a_switch_kept_on_beside_the_arms_is_on_in_a_run_from_the_queue(loop):
+    """The queue line set every switch the run had: a switch the owner wants on in every run went off in arm runs."""
+    _two_line_queue(loop.root)
+
+    done, calls = loop("bench", ARM_QUEUE="1", ARMS_KEPT_ON=KEPT_ON)
+
+    assert done.returncode == 0, done.stderr
+    assert f'"{KEPT_ON}": true' in calls
+    assert f'"{SETTABLE[0]}": true' in calls and f'"{SETTABLE[1]}": false' in calls
+
+
+def test_a_switch_kept_on_that_is_also_an_arm_is_refused(loop):
+    """Kept on in every run, an arm switch would have no off half to compare against."""
+    _two_line_queue(loop.root)
+
+    done, calls = loop("bench", ARM_QUEUE="1", ARMS_KEPT_ON=SETTABLE[1])
+
+    assert done.returncode != 0
+    assert "api/runs" not in calls
+    assert json.loads((loop.root / "data" / "loop" / "arm-queue-taken.json").read_text()) == {}

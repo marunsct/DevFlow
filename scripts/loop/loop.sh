@@ -251,6 +251,15 @@ bench)
     taken=$("$PY" "$HERE/arms.py" take ${2:+"$2"}) || exit 1
     eval "$taken"
     name="$arm_family"
+    # ARMS_KEPT_ON: switches the operator keeps on in every run beside the arms (owner 12-22: LF.2338 on every run).
+    # One that is also an arm would have no off half to compare against: refused, and the line goes back.
+    for kept in ${ARMS_KEPT_ON:-}; do
+      case " $arm_on $arm_off " in *" $kept "*)
+        "$PY" "$HERE/arms.py" release "$arm_line"
+        echo "not starting: $kept is kept on in every run and is also an arm of the queue" >&2; exit 2;;
+      esac
+    done
+    arm_on="$arm_on${ARMS_KEPT_ON:+ $ARMS_KEPT_ON}"
     export SWITCHES_ON="$arm_on" SWITCHES_OFF="$arm_off" MEASURE=1 RUN_NAME="${RUN_NAME:-ARM $arm_line $arm_family}"
     echo "arm queue line $arm_line: $name, on: ${arm_on:-none}; off: ${arm_off:-none}"
   else

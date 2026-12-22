@@ -471,8 +471,16 @@ def what_the_suite_does_not_notice(repo_root: str | Path, count: int = CHANGES_A
             _restore_and_close_the_journal(root, project / site["file"], original)
         return {**site, "noticed": bool(noticed), "everything_failed": noticed == held}
 
-    measured = until_conclusive(candidates, count, redraws, measure)
-    conclusive = [m for m in measured if not m["everything_failed"]]
+    # Each probe's run rewrites the runner's report; the project is handed over with the report of the product as it
+    # is, never of the last deliberate change tried (a library was delivered with a report of 10 failures it lacked).
+    report = suite._the_report(root)
+    kept = report.read_bytes() if report is not None and report.is_file() else None
+    try:
+        measured = until_conclusive(candidates, count, redraws, measure)
+    finally:
+        if kept is not None:
+            report.write_bytes(kept)
+    conclusive =[m for m in measured if not m["everything_failed"]]
     survived = [m for m in conclusive if not m["noticed"]]
     base = f"one of {len(conclusive)} conclusive change(s) of {len(measured)} tried"
     gaps = [

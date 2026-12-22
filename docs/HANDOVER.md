@@ -456,6 +456,17 @@ answers `starting`; `GET /api/runs/<id>/preview` turns `ready` within `PRODUCT_P
 /api/runs/<id>/preview` answers `stopped`, and `docker ps --filter label=devflow.preview=1` lists nothing. A refusal
 naming Docker means the worker's `docker version` above failed; a "container did not start" names the broker's reason.
 
+Check one product of each shape, one preview at a time (LF.2360-2363): a page with no start of its own (a proven setup
+of kind `browser_app`; its status `command` reads `its files, served as they are (<folder>/index.html)`), a service or
+page-and-service started by `sh start.sh` (its toolchain is in the pack's language's image), and a JavaScript pack's
+`npm start`. Use `{"source": "live"}` for runs finished before LF.2362: a run whose sprints were all accepted at an
+escalation has no `sprint-<n>` tag, and `accepted` answers "No sprint has been accepted yet". **Reading a failed
+preview's log**: the product's output is in the status's `error`; the scratch copy (`/app/data/workspaces/.previews/
+<hash>-<instance>/.preview/output.log` and `exit-code` in the worker) is removed as soon as anyone looks at a failed
+preview (the app's `GET` and the worker's 30 s sweep both stop it), so to read the whole log, copy it in a loop in the
+worker from just before the `POST` (`while :; do cp -f /app/data/workspaces/.previews/*/.preview/output.log /tmp/ ...`).
+Exit code 127 is a program missing from the image; exit code 0 at once is a command that is not a server.
+
 **Commands in containers of their own (U2), the operator's switch.** Off: `.env` keeps
 `SANDBOX_EXECUTION_MODE=in-container`. On, for the shakedown:
 

@@ -430,6 +430,7 @@ def _defer_and_continue(
     from app.graph import engineering
 
     open_unit_tests = engineering.accepted_state(root)
+    _record_the_sprint_accepted(state, root, error)
     record_decision(
         state, update, point="escalation",
         question="The sprint could not be finished: how does the run go on?",
@@ -457,6 +458,24 @@ def _defer_and_continue(
             *([] if to_defer else open_unit_tests or []),
         }),
     )
+
+
+def _record_the_sprint_accepted(state: Any, root: str, error: str) -> None:
+    """The sprint goes on as it stands, so its end is recorded as an accepted sprint's is (`commit_milestone`: a commit
+    and its `sprint-<n>` tag). Measured on the live app: runs whose every sprint was accepted at an escalation released
+    with no `sprint-<n>` tag at all, so the preview of the accepted sprint answered "No sprint has been accepted yet",
+    and "what changed since the last accepted sprint" compared against the scaffold. Never fails the run."""
+    try:
+        from app.tools.version_control import commit_milestone
+
+        index = int(state.get("current_sprint_index") or 0)
+        sprints = list(getattr(state.get("sprint_plan"), "sprints", None) or [])
+        goal = str(getattr(sprints[index], "goal", "") or "") if index < len(sprints) else ""
+        reason = (error.strip().splitlines() or [""])[0][:300]
+        commit_milestone(root, sprint=index + 1, goal=goal or "accepted at an escalation",
+                         summary=f"Accepted at an escalation, as it stands: {reason}".strip().rstrip(":"))
+    except Exception:  # noqa: BLE001 - history is a convenience, not the run
+        logger.warning("Could not record the sprint accepted at an escalation", exc_info=True)
 
 
 def _the_fixer_s_model(state: Any, ctx: Any) -> Any:

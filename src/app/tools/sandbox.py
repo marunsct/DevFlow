@@ -1634,7 +1634,8 @@ def _run_and_watch_the_tree(
 
 
 def _image_for(executable: str, workspace: str | Path | None = None) -> str:
-    """The image a command runs in: its pack's image, else the version this workspace pinned, else the configured one.
+    """The image a command runs in: its pack's image, else the version this workspace pinned, else the image of its
+    pack's language (the language table's), else the configured one for its executable.
 
     Only container mode asks. A pack's image comes first (LR.30): chosen by executable alone, a service whose
     acceptance suite runs under Playwright started its product (`cargo`, `dotnet`, `mvn`, `php`, `ruby`) inside the
@@ -1654,6 +1655,15 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     pinned = image_tag(workspace, executable)
     if pinned:
         return pinned
+    # A pack that names no image (a proven setup) still names its language: that row's image holds the toolchain for
+    # every command of the run, a shell's included. Chosen by executable alone, the product's `sh start.sh` of a
+    # preview ran in a bare Debian and its `exec node server.js` found no Node (exit code 127).
+    from app.stacks.languages import image_of, language
+
+    row = language(str(getattr(found[0], "language", "") or "")) if found is not None else None
+    tabled_for_the_pack = image_of(row) if row is not None else None
+    if tabled_for_the_pack:
+        return tabled_for_the_pack
     if executable in {"npm", "npx", "node", "yarn", "pnpm"}:
         return os.environ.get("SANDBOX_NODE_IMAGE", "node:24-slim")
     if executable in {"python", "python3", "pip", "pip3", "pytest", "uv", "django-admin", "alembic"}:

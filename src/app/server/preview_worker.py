@@ -18,6 +18,9 @@ ended by a time limit, and its network is the preview network, which the app is 
 (compose `internal: true`): a product that fetches packages when it starts fails there and says so. The product is
 given an inner port (`inner_port`, the public one + 1000) and a small Node forwarder (`preview_forwarder.js`) takes
 the public port on every address, so a product that listens on 127.0.0.1 only is still reached from the app.
+A page that is nothing more - no server of its own and no start of its own (`start_output.page_served_as_files`) - is
+started as its user opens it: its files, served as they are by the harness's file server (`preview_files.js`). The
+image is the one the run's commands would run in (`sandbox._image_for`): the pack's, else its language's.
 
 The container sees only a scratch copy, never the run's workspace: `accepted` is the last accepted sprint's commit,
 `live` the workspace's files now; both get the installed folders (git-ignored, such as `node_modules` or `.venv`)
@@ -50,9 +53,14 @@ _RECORDS_KEPT = (".harness/stack-pack.json", ".harness/runtimes.json")
 _WAIT_SECONDS = 5
 #: Seconds one docker command may take.
 _DOCKER_SECONDS = 60
-#: The port forwarder the preview's container runs beside the product (`docker_command`), and its name in the copy.
+#: The port forwarder the preview's container runs beside the product (`docker_command`), and its name in the copy:
+#: `.cjs`, so it runs as the script it is wherever it lands, even below a project whose manifest declares ES modules
+#: (as `forward.js` at the root of such a project, Node refused its `require` and the product was never reached).
 _FORWARDER = Path(__file__).with_name("preview_forwarder.js")
-_FORWARDER_NAME = "forward.js"
+_FORWARDER_NAME = "forward.cjs"
+#: The file server a page that is nothing more is started with (`page_served_as_files`), and its name in the copy.
+_FILES_SERVER = Path(__file__).with_name("preview_files.js")
+_FILES_SERVER_NAME = "serve-files.cjs"
 #: How often the worker says it serves previews (`keep_saying_it_serves`): well inside `preview.WORKER_SECONDS`.
 _BEAT_SECONDS = 5
 #: How long the worker's answer to "does Docker answer me" is kept: the heartbeat asks every few seconds.
@@ -206,6 +214,7 @@ def docker_command(state: dict[str, Any], argv: list[str], project: str, repo_ro
     # forwarder takes the public one on every address. Both are children of the one shell, so they end with the
     # container. An image without Node starts the product on the public port itself, and says so.
     shutil.copyfile(_FORWARDER, output / _FORWARDER_NAME)
+    shutil.copyfile(_FILES_SERVER, output / _FILES_SERVER_NAME)
     port, inner, log = int(state["port"]), inner_port(int(state["port"])), f"{logs}/{preview.OUTPUT_FILE}"
     script = (
         "if command -v node >/dev/null 2>&1; then "
@@ -248,12 +257,7 @@ def start(request: dict[str, Any], client: Any = None,
     repo_root = str(state.get("repo_root") or "")
     try:
         copy_the_product(repo_root, str(state.get("source")), Path(state["scratch"]), str(state.get("commit") or ""))
-        from app.acceptance.start_output import command_for
-
-        found = command_for(state["scratch"])
-        if found is None:
-            raise CannotStart("The product says of no way to start it (no start script, start command or entry file).")
-        argv, project = found
+        argv, project, shown = how_it_starts(state["scratch"])
         command = docker_command(state, argv, project, repo_root)
         done = (run or (lambda c: subprocess.run(c, capture_output=True, text=True, errors="replace", timeout=_DOCKER_SECONDS,
                                                  check=False)))(command)
@@ -268,8 +272,24 @@ def start(request: dict[str, Any], client: Any = None,
     if not _still_wanted(state, client):
         stop({"run_id": state["run_id"], "instance": state["instance"]}, client, state=state)
         return
-    preview.write({**(preview.read(state["run_id"], client) or state), "running": True,
-                   "command": " ".join(argv)}, client)
+    preview.write({**(preview.read(state["run_id"], client) or state), "running": True, "command": shown}, client)
+
+
+def how_it_starts(scratch: str) -> tuple[list[str], str, str]:
+    """(the command the preview's container runs, its folder from the copy, what the run page says of it): a page that
+    is nothing more (`start_output.page_served_as_files`) as its files, served as they are; anything else by its
+    delivered start (`start_output.command_for`). `CannotStart` when the product says of no way to start it."""
+    from app.acceptance import start_output
+    from app.tools.sandbox import CONTAINER_WORKSPACE
+
+    page = start_output.page_served_as_files(scratch)
+    if page is not None:
+        server = f"{CONTAINER_WORKSPACE}/{preview.OUTPUT_DIR}/{_FILES_SERVER_NAME}"
+        return ["node", server], page, f"its files, served as they are ({page or '.'}/{start_output.PAGE_FILE})"
+    found = start_output.command_for(scratch)
+    if found is None:
+        raise CannotStart("The product says of no way to start it (no start script, start command or entry file).")
+    return found[0], found[1], " ".join(found[0])
 
 
 def stop(request: dict[str, Any], client: Any = None, state: dict[str, Any] | None = None,
@@ -403,5 +423,5 @@ def serve_in_the_background(stop_when: Callable[[], bool] = lambda: False) -> th
     return thread
 
 
-__all__ = ["CannotStart", "copy_the_product", "docker_answers", "docker_command", "end_the_idle", "handle", "inner_port",
-           "keep_saying_it_serves", "say_it_serves", "serve_for_ever", "serve_in_the_background", "start", "stop"]
+__all__ = ["CannotStart", "copy_the_product", "docker_answers", "docker_command", "end_the_idle", "handle",
+           "how_it_starts", "inner_port", "keep_saying_it_serves", "say_it_serves", "serve_for_ever", "serve_in_the_background", "start", "stop"]

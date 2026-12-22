@@ -36,7 +36,7 @@ import shlex
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from app.observability.degraded import degraded
 from app.switches import declare_switch, is_on
@@ -165,80 +165,35 @@ def _unsigned(check: Any) -> bool:
     return check.expect_status in (401, 403)
 
 
-_PYTEST_TAIL = '''
-
-FINDING_CHECKS = json.loads(%r)
-
-
-@pytest.mark.parametrize("check", FINDING_CHECKS, ids=[check["id"] for check in FINDING_CHECKS])
-def test_finding_check(check, base_url):
-    extra = {} if check["unsigned"] else _signed_in(base_url)
-    status, raw = _call(base_url, check["method"], check["path"], check["body"], extra)
-    text = (raw or b"").decode("utf-8", "replace")
-    said = " It said: " + " ".join(text[:300].split())
-    if check["status"]:
-        assert status == check["status"], f"Received: {status}." + said
-    if check["output"]:
-        assert check["output"] in text, f"Received: {status}." + said
-'''
-
-
 def _case(number: int, check: Any) -> dict[str, Any]:
     return {"id": f"finding check {number}: {check.method or 'GET'} {check.path}", "method": check.method or "GET",
             "path": check.path or "/", "body": _body(check.body), "status": check.expect_status or 0,
             "output": check.expect_output or "", "unsigned": _unsigned(check)}
 
 
-def pytest_finding_checks(checks: list[Any], plan: dict[str, Any] | None = None) -> str:
-    """A pytest module sending each request, held to its status and text; signed in as the contract probe signs in."""
-    from app.acceptance import interface_contract as ic
+def finding_checks_module(runner: str, checks: list[Any], plan: dict[str, Any] | None = None) -> str:
+    """The runner's module sending each check's request, held to its status and text, signed in as the contract probe
+    signs in; what each runner's module holds is the stack layer's (`app.stacks.probe_modules`)."""
+    from app.stacks import probe_modules
 
-    cases = [_case(n, c) for n, c in enumerate(checks, start=1)]
-    return ic._pytest_module([], plan) + _PYTEST_TAIL % json.dumps(cases)  # noqa: SLF001 - its sign-in and call
-
-
-def playwright_finding_checks(checks: list[Any], plan: dict[str, Any] | None = None) -> str:
-    """A Playwright spec sending each request, held to its status and text; signed in as the contract probe signs in."""
-    from app.acceptance import interface_contract as ic
-
-    tests = []
-    for number, check in enumerate(checks, start=1):
-        case = _case(number, check)
-        signed = "" if case["unsigned"] else "headers: await signedIn(request), "
-        data = "" if case["body"] is None else f"data: {json.dumps(case['body'])}, "
-        tests.append(
-            f"test({json.dumps(case['id'])}, async ({{ request }}) => {{\n"
-            f"  const answer = await request.fetch({json.dumps(case['path'])}, {{ method: {json.dumps(case['method'])}, "
-            f"{data}{signed}failOnStatusCode: false }});\n"
-            "  const text = await answer.text();\n"
-            f"  const said = {json.dumps(ic.IT_SAID)} + text.slice(0, 300).replace(/\\s+/g, ' ');\n"
-            + (f"  expect(answer.status(), said).toBe({case['status']});\n" if case["status"] else "")
-            + (f"  expect(text, said).toContain({json.dumps(case['output'])});\n" if case["output"] else "")
-            + "});\n"
-        )
-    source = "import { test, expect } from '@playwright/test';\n\n" + "\n".join(tests)
-    if plan is None:
-        return source.replace("headers: await signedIn(request), ", "")
-    return ic._with_sign_in_js(source, plan)  # noqa: SLF001 - the contract probe's own sign-in
-
-
-_GENERATORS: dict[str, Callable[..., str]] = {"pytest": pytest_finding_checks, "playwright": playwright_finding_checks}
+    return probe_modules.finding_checks(runner, [_case(n, c) for n, c in enumerate(checks, start=1)], plan)
 
 
 def _a_request(check: Any, root: Path, run: Any) -> Outcome:
     from functools import partial
 
     from app.acceptance import interface_contract as ic
+    from app.stacks import probe_modules
 
     pack, project = _project(root)
     name = str(getattr(pack, "probe_runner", "") or "")
     probe = ic.PROBE_RUNNERS.get(name)
-    if probe is None or name not in _GENERATORS:
+    if probe is None or not probe_modules.sends_finding_checks(name):
         return Outcome(False, said="no runner on this stack sends a request to the product")
     plan = ic.sign_in_plan(ic.the_locked_contract(root), ic.bodies_for_the_probes(root))
     report = ic._the_probe_s_report(  # noqa: SLF001 - the contract probe's own way of sending requests
-        root / project, project, {**probe, "finding_check": partial(_GENERATORS[name], plan=plan)}, [check], run,
-        "finding_check")
+        root / project, project, {**probe, "finding_check": partial(finding_checks_module, name, plan=plan)}, [check],
+        run, "finding_check")
     test = next((t for t in (getattr(report, "tests", None) or []) if "finding check 1" in str(t.name)), None)
     if test is None or test.outcome not in ("passed", "failed"):
         return Outcome(False, said="the request's report holds no outcome")
@@ -839,9 +794,9 @@ def orders_not_performed(state: Any, changed: Iterable[str], *, most_revisions: 
 __all__ = ["CANNOT_RUN", "MOST_CHECKS", "NAME", "NOTHING_CHANGED", "NOT_THE_BRIEF", "NO_CHECK", "ON_BY_DEFAULT",
            "ORDERS", "Outcome", "PASSES_NOW", "REASONS", "RECORD", "RECORD_KIND", "ROUNDS", "SAID", "Verdict", "carrying",
            "check_in", "check_key", "closed_by_their_checks", "code_review_schema", "code_review_shown", "enabled",
-           "explanation", "for_a_fixer", "judged", "milestone_findings_judged", "milestone_review_schema",
-           "names_stated", "orders_not_performed", "playwright_finding_checks", "pytest_finding_checks",
-           "quoted_from", "recorded", "rounds_changed_nothing", "run_check", "state_fingerprint", "the_interface",
+           "explanation", "finding_checks_module", "for_a_fixer", "judged", "milestone_findings_judged",
+           "milestone_review_schema", "names_stated", "orders_not_performed", "quoted_from", "recorded",
+           "rounds_changed_nothing", "run_check", "state_fingerprint", "the_interface",
            "the_tests_now", "two_rounds_changed_nothing", "why_not_performed", "with_checks_asked"]
 
 

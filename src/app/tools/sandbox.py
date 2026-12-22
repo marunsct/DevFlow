@@ -45,7 +45,7 @@ from pathlib import Path
 from app.analysis.walk import files_under
 from app.tools.bounded_output import HeadAndTail, read_into
 from app.tools.repository import IGNORED_DIRECTORIES, NOT_SEARCHED_FOR_A_STAGE, pinned_project_directory
-from typing import Any, Callable, Dict, Iterable, Iterator, Sequence
+from typing import Any, Callable, Dict, Iterable, Iterator, Mapping, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -1052,21 +1052,23 @@ def fetching_network() -> str:
     return str(os.environ.get("SANDBOX_INSTALL_NETWORK") or "").strip() or "bridge"
 
 
-def fetching_proxy_environment() -> Dict[str, str]:
+def fetching_proxy_environment(environment: Mapping[str, str] | None = None) -> Dict[str, str]:
     """The proxy settings a fetching command's container gets: `SANDBOX_INSTALL_PROXY` (the egress proxy's address) in
-    the spellings package managers read, and in a JVM's system properties; none when it is not set. A toolchain that
-    reads none of them cannot reach a registry on the internal network, and fails saying so: its pack sets its own."""
+    the spellings package managers read, and in the variables the language table says other toolchains read it from
+    (`languages.proxy_environment`), after what `environment` already holds in them; none when it is not set. A
+    toolchain that reads none of them cannot reach a registry on the internal network, and fails saying so."""
     proxy = str(os.environ.get("SANDBOX_INSTALL_PROXY") or "").strip()
     if not proxy:
         return {}
     found = re.match(r"^[a-z]+://([^/:]+)(?::(\d+))?", proxy)
     host, port = (found.group(1), found.group(2) or "80") if found else ("", "")
-    environment = {name: proxy for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")}
-    environment.update({"NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1"})
+    settings = {name: proxy for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")}
+    settings.update({"NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1"})
     if host:
-        environment["JAVA_PROXY_OPTIONS"] = (f"-Dhttp.proxyHost={host} -Dhttp.proxyPort={port} "
-                                             f"-Dhttps.proxyHost={host} -Dhttps.proxyPort={port}")
-    return environment
+        from app.stacks import languages
+
+        settings.update(languages.proxy_environment(host, port, environment or {}))
+    return settings
 
 
 def _a_network_for(category: str, workspace: str | Path | None) -> str:
@@ -6243,11 +6245,7 @@ class SandboxExecutor:
             stand_ins)
         if network != "none":
             # Through the egress proxy when the operator set one (plan U2): the network then has no other way out.
-            proxied = fetching_proxy_environment()
-            java = proxied.pop("JAVA_PROXY_OPTIONS", "")
-            environment.update(proxied)
-            if java:
-                environment["JAVA_TOOL_OPTIONS"] = f"{environment.get('JAVA_TOOL_OPTIONS', '')} {java}".strip()
+            environment.update(fetching_proxy_environment(environment))
         for key, value in environment.items():
             docker_cmd += ["--env", f"{key}={value}"]
         docker_cmd.append(_image_for(os.path.basename(argv[0]), workspace))

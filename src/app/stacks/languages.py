@@ -239,6 +239,10 @@ class LanguageSupport:
     #: The arguments arrive as data on the command line, never as code. Measured: a text library whose brief writes
     #: `slugify("Hello, World!")` is `"hello-world"` and turns every other character into a hyphen kept underscores.
     calls_a_function: tuple[str, ...] | Gap = Gap("no program calls a library's function by name in this language")
+    #: Variables its toolchain reads a proxy from beyond `HTTP(S)_PROXY`, each with its value for `{host}` and `{port}`
+    #: (`proxy_environment`): a command fetching through the sandbox's egress proxy, on a network whose only way out is
+    #: that proxy, reaches no registry when its toolchain reads none of the variables it was given.
+    through_a_proxy: Mapping[str, str] | Gap = Gap("its toolchain reads the HTTP_PROXY and HTTPS_PROXY variables")
 
 
 _NODE_INSTALLED = ("node_modules",)
@@ -257,6 +261,9 @@ _JVM_BESIDE = {"target": ("pom.xml",), "build": ("build.gradle", "build.gradle.k
 _JVM_MANIFESTS = ("pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
                   "gradle.properties")
 _JVM_TESTS = (r"(^|/)src/test/", r"Test\.(java|kt|scala)$")
+#: A JVM reads a proxy only from its system properties, which every JVM a command starts takes from this variable.
+_JVM_PROXY = {"JAVA_TOOL_OPTIONS": "-Dhttp.proxyHost={host} -Dhttp.proxyPort={port} "
+                                   "-Dhttps.proxyHost={host} -Dhttps.proxyPort={port}"}
 _NO_RUNTIME_PIN = "runtimes pins node, go, java and python; the pack's sandbox image carries this toolchain's version"
 _NO_IMPORT_GRAPH = ("unreached modules are found for Python and JavaScript/TypeScript only; the code graph follows its "
                     "imports through its `tree` resolver")
@@ -974,6 +981,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             type_declarations=_JVM_TYPES,
             fresh_store=_JVM_FRESH_STORE,
             package_markers=("package-info.java", "module-info.java"),
+            through_a_proxy=_JVM_PROXY,
         ),
         LanguageSupport(
             name="kotlin",
@@ -1003,6 +1011,7 @@ def _rows() -> tuple[LanguageSupport, ...]:
             assertion_lines=_JVM_CHECKS,
             type_declarations=_KOTLIN_TYPES,
             fresh_store=_JVM_FRESH_STORE,
+            through_a_proxy=_JVM_PROXY,
         ),
         LanguageSupport(
             name="csharp",
@@ -1255,6 +1264,24 @@ def image_for_executable(executable: str) -> str | None:
     """The image the table names for a command run by `executable`, or None when no row names that executable."""
     row = next((row for row in LANGUAGES if executable in row.executables), None)
     return image_of(row) if row is not None else None
+
+
+def proxy_environment(host: str, port: str, environment: Mapping[str, str]) -> dict[str, str]:
+    """The variables every toolchain reads a proxy at `host`:`port` from beyond `HTTP(S)_PROXY` (`through_a_proxy`),
+    each added after what `environment` already holds in it, and once however many languages share it."""
+    out: dict[str, str] = {}
+    for row in LANGUAGES:
+        if isinstance(row.through_a_proxy, Gap):
+            continue
+        for variable, options in row.through_a_proxy.items():
+            value, held = options.format(host=host, port=port), out.get(variable, environment.get(variable, ""))
+            if value not in held:
+                out[variable] = f"{held} {value}".strip()
+    return out
+
+
+#: Every source suffix a language of the table is written in, in the table's order.
+SOURCE_SUFFIXES = tuple(dict.fromkeys(suffix for row in LANGUAGES for suffix in row.suffixes))
 
 
 def helper_readings_by_suffix() -> dict[str, object]:

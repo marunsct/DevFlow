@@ -356,3 +356,22 @@ def test_an_example_kept_and_read_again_is_the_same_example(item):
     again = examples.from_dicts([e.as_dict() for e in first], brief)
 
     assert len(first) == 1 and again == first
+
+
+@pytest.mark.parametrize("returns, again, kept", [
+    ('"chapter-2-the-return"', "chapter-2-the-return", True),
+    ("'A  B\\nC'", "A  B\nC", True),
+    ("3", 3, True),
+    ("3", "3", True),
+    ("True", 1, False),
+    ("[1, 2]", [1, 2], True),
+    ('"Hello, W..."', "Hello, ...", False),
+], ids=["a string as a JSON value", "an escaped newline", "a number", "a number as text", "true is not 1", "a list",
+        "another string"])
+def test_the_second_reading_confirms_a_result_written_as_a_value_or_a_literal(returns, again, kept):
+    """Measured on the replay: the second reading answered strings as JSON values, and nine of fifteen results - the
+    one that caught a lost slug among them - were dropped against the first reading's quoted literals."""
+    first = written(SLUG_BRIEF, an_example("returns the text's letters and digits in lower case",
+                                           call={"call": 'textkit.slugify("x")', "returns": returns}))
+
+    assert bool(examples.confirmed(first, json.dumps({"results": {"1": {"returns": again}}}))) is kept

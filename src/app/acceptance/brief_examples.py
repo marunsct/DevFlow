@@ -369,18 +369,48 @@ def verify_request(brief: str, examples: Sequence[Example]) -> str:
     )
 
 
-def _same_literal(one: str, other: str) -> bool:
-    """Whether two written values are the same value: as literals where both read as one, else as text with the
-    quotes and spacing aside."""
+def _same_value(literal: str, other: Any) -> bool:
+    """Whether the second reading's result is the value `literal` writes: a JSON value (`"hello-world"` read as the
+    text hello-world, `3`) or a literal of the language as text; else the two as text, quotes and spacing aside.
+    Measured on the replay: the second reading answered strings as JSON values and every confirmation of a string
+    result failed against the first reading's quoted literal."""
     import ast
 
-    try:
-        return ast.literal_eval(one) == ast.literal_eval(other)
-    except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
-        def plain(text: str) -> str:
-            return re.sub(r"\s+", "", str(text)).replace("'", '"')
+    def value(text: str) -> Any:
+        try:
+            return ast.literal_eval(text)
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            return _NOT_A_LITERAL
 
-        return plain(one) == plain(other)
+    mine = value(literal)
+    if mine is not _NOT_A_LITERAL:
+        if not isinstance(other, str):
+            return _equal(mine, other)
+        if _equal(mine, other) or (value(other) is not _NOT_A_LITERAL and _equal(mine, value(other))):
+            return True
+    if not isinstance(other, str):
+        other = json.dumps(other)
+
+    def plain(text: str) -> str:
+        return re.sub(r"\s+", "", str(text)).replace("'", '"')
+
+    return plain(literal) == plain(other)
+
+
+_NOT_A_LITERAL = object()
+
+
+def _equal(one: Any, other: Any) -> bool:
+    """Equal as values: true is not 1, a whole number equals its decimal, lists and objects item by item."""
+    if isinstance(one, bool) or isinstance(other, bool):
+        return one is other
+    if isinstance(one, (int, float)) and isinstance(other, (int, float)):
+        return abs(float(one) - float(other)) < 1e-9
+    if isinstance(one, (list, tuple)) and isinstance(other, (list, tuple)):
+        return len(one) == len(other) and all(_equal(a, b) for a, b in zip(one, other))
+    if isinstance(one, dict) and isinstance(other, dict):
+        return one.keys() == other.keys() and all(_equal(one[key], other[key]) for key in one)
+    return one == other
 
 
 def _confirmed_texts(texts: Sequence[str], again: Any) -> list[str]:
@@ -410,8 +440,7 @@ def _confirmed_form(example: Example, again: Any) -> Any:
             named = _text(again.get("raises")).strip().rsplit(".", 1)[-1].lower()
             return form if named and named == form["raises"].rsplit(".", 1)[-1].lower() else None
         other = again.get("returns")
-        other = other if isinstance(other, str) else json.dumps(other) if other is not None else ""
-        return form if other.strip() and _same_literal(form["returns"], other) else None
+        return form if other not in (None, "") and _same_value(form["returns"], other) else None
     if example.kind == "command":
         kept = {**form, "exit": form["exit"] if form["exit"] is not None and _an_int(again.get("exit")) == form["exit"]
                 else None,

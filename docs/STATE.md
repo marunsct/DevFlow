@@ -70,6 +70,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    egress proxy up, deployed); `escape-check` HELD on all four; `verify_packs` 38 of 38 green in container mode. 02:34: six
    sealed runs (textkit-lib, polls-api, notes-api, notes-api-js, notes-api-go, notes-api-stale-knowledge) with arms A, C,
    D, E and LF.2338. Pass (no run broken) keeps U2 on; then freeze the SHA, `arms queue`, `measuring`, the frozen week.
+   03:00: notes-api failed at its scaffold on a quoted project title (LF.2364, not U2; numerals-lib took its slot);
+   the suite now ignores `.env`'s command settings (U2's `.env` leaked into it). Both suites green; ebfe6317 shipping.
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

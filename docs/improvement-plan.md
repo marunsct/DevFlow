@@ -90,6 +90,14 @@ two medium briefs (LF.2351-2352); (h) host watchdog and encrypted backup (LF.235
 (j) money guards in the UI and API (LF.2355); (k) the medium chained-parts lane (LF.2356). One merge, both suites, one deploy at a
 boundary, a shakedown, then the frozen week (no deploys but an outcome-changing fix); switches stay until release (owner).
 
+**Filed during the shakedown, to build after the frozen week** (reviews 12-22 and 12-23 in `reports/product-reviews/`):
+1. A review finding still open should block the suite's lock. Six of eight runs on 12-22/23 were locked against their own
+   review's open findings.
+2. A locked test sending a header its HTTP client refuses (an empty token) is a test fault, not a product defect.
+3. "The suite re-run after release changes failed" should re-run once before it blocks (one false alarm).
+4. A locked test the dispute judge has called wrong stops driving fix rounds and escalations at once. One run whose
+   product passed every hidden test was failed on its budget while fighting such tests.
+
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),
 `reports/research/2026-11-25-preview-and-workspace-ux.md` (UX), the owner's thorough-mode rule (TG) and the specialist

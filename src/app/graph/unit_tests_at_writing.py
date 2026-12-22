@@ -104,12 +104,12 @@ def does_not_load(message: str) -> bool:
     """Whether a failing test's words say its file did not build or load: a compiler's error, a test module the runner
     could not import or collect. An assertion that was reached never reads so."""
     from app.analysis.unit_failure_side import assertion_reached
-    from app.graph.rewritten_fixes import _DOES_NOT_BUILD
+    from app.graph.rewritten_fixes import DOES_NOT_BUILD
 
     text = str(message or "")
     if not text.strip() or assertion_reached(text):
         return False
-    return bool(_DOES_NOT_BUILD.search(text)) or "collection failure" in text.lower()
+    return bool(DOES_NOT_BUILD.search(text)) or "collection failure" in text.lower()
 
 
 @dataclass

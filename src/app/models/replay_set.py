@@ -161,7 +161,8 @@ def leaks(item: Item, hidden_lines: Iterable[str]) -> list[str]:
 def hidden_lines(benchmarks: Path) -> list[str]:
     """Every line of every benchmark's hidden tests long enough to mean something, JSON-escaped as it would appear."""
     lines: set[str] = set()
-    for path in benchmarks.glob("*/hidden/**/*"):
+    # The capability set is held out as the hidden tests are, so a request that quotes it leaks it too.
+    for path in [*benchmarks.glob("*/hidden/**/*"), *benchmarks.glob("*/capability/**/*")]:
         if not path.is_file():
             continue
         try:

@@ -436,6 +436,8 @@ _DOES_NOT_BUILD = re.compile(
     r"|\b(?:could not|failed to|does not|did not) compile\b|\bcompilation (?:failed|error)\b"
     r"|\[(?:build|setup) failed\])"
 )
+#: The same pattern for other modules that tell a file that does not build from a test that ran and failed.
+DOES_NOT_BUILD = _DOES_NOT_BUILD
 #: The harness's own wording of an error a compiler or language service reported: "<file> line 207: <message>"
 #: (`engineering`, `ci.what_the_unit_run_said`), the file maybe in backticks.
 _A_REPORTED_ERROR_AT = re.compile(r"`?([\w./@-]+\.[A-Za-z0-9]{1,8})`? line \d+(?:, ?\d+)*:")

@@ -419,6 +419,7 @@ _NODE_NAMES = frozenset(
         "user_review_sprint",
         "sprint_advance",
         "change_request",
+        "strengthen_locked_suite",
         "release",
         "user_review_release",
         "escalation",
@@ -446,6 +447,8 @@ _ITERATED_STAGE_OWNERS = {
     "code_review_": "code_review",
     "consult_": "specialist_consultation",
     "advice_review_": "advice_review",
+    # Each round of the locked suite's strengthening before its last lock (LF.2347).
+    "strengthen_locked_suite_": "strengthen_locked_suite",
     # A resume inside the reviews' fan-out re-enters the node that started it.
     "review_parallel": "security_review",
     # And inside the consultations' fan-out, the node that started it.
@@ -1810,6 +1813,17 @@ def _route_from_stage(state: WorkflowGraphState) -> str:
             return "defect_fix_gather"
         return [Send("defect_fix_worker", {**state, "__fix_index": index}) for index in pending]
 
+    return _through_the_strengthening(state, stage)
+
+
+def _through_the_strengthening(state: WorkflowGraphState, stage: str) -> str:
+    """A run on its way to the release first has its locked suite strengthened once, when the switch is on (LF.2347).
+    The step hands back `release`, and `wanted` is false once it has run on that measurement, so this cannot loop."""
+    if stage == "release":
+        from app.graph import suite_strengthened
+
+        if suite_strengthened.wanted(state):
+            return "strengthen_locked_suite"
     return stage
 
 
@@ -1858,7 +1872,7 @@ def _entry_router(state: WorkflowGraphState) -> str:
     # resume died. `_owning_node` passes a node through unchanged, maps an
     # iterated stage to the node that runs it, and answers `failed` for
     # anything it does not know, which is a stop rather than a crash.
-    return _owning_node(stage)
+    return _through_the_strengthening(state, _owning_node(stage))
 
 
 #: State belonging to a stage's pause, which must not outlive that stage.
@@ -10752,6 +10766,13 @@ def build_workflow_graph(
     graph.add_node("user_review_escalation", gates.user_review_escalation_node)
     graph.add_node("escalation_accept", _a_stage(stuck, "accept", ctx))
     graph.add_node("escalation_retry", _a_stage(stuck, "retry", ctx))
+    from app.graph import suite_strengthened
+
+    graph.add_node(
+        "strengthen_locked_suite",
+        _a_node(suite_strengthened.strengthen_locked_suite_node, ctx),
+        retry_policy=agent_retry_policy,
+    )
     graph.add_node("release", _a_stage(delivery, "release", ctx))
     graph.add_node("user_review_release", gates.user_review_release_node)
     graph.add_node("complete", closing.complete_node)
@@ -10794,6 +10815,7 @@ def build_workflow_graph(
         "user_review_sprint",
         "sprint_advance",
         "change_request",
+        "strengthen_locked_suite",
         "release",
         "user_review_release",
         "escalation",

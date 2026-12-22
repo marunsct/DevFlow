@@ -80,6 +80,16 @@ PREMIUM_MODEL_TUNING (guides, reply caps, thinking-off rules), PREMIUM_PROJECT_I
 ## 3. To build, in priority order
 Size S under a day, M a few days, L a week or more. "Proof" is the measurement that keeps it.
 
+### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
+Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
+reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,
+LF.2357); (b) measuring tools and switch reached/fired telemetry (LF.2345-2346); (c) strengthen the locked suite once before
+the final lock, arm A (LF.2347); (d) a finding closes on a failing check, arm C (LF.2348); (e) unit tests run when written,
+arm D (LF.2349); (f) a brief-only reader with an offline replay gate, arm B (LF.2350); (g) capability rigs, change-request rigs,
+two medium briefs (LF.2351-2352); (h) host watchdog and encrypted backup (LF.2353); (i) three whole-graph tests and CI (LF.2354);
+(j) money guards in the UI and API (LF.2355); (k) the medium chained-parts lane (LF.2356). One merge, both suites, one deploy at a
+boundary, a shakedown, then the frozen week (no deploys but an outcome-changing fix); switches stay until release (owner).
+
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),
 `reports/research/2026-11-25-preview-and-workspace-ux.md` (UX), the owner's thorough-mode rule (TG) and the specialist

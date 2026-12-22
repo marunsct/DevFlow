@@ -290,7 +290,9 @@ def _page(form: Any) -> dict[str, Any] | None:
             made["fill"] = str(step["fill"])
         elif isinstance(step.get("check"), bool):
             made["check"] = step["check"]
-        elif step.get("press") is not True:
+        elif step.get("press") is True:
+            made["press"] = True
+        else:
             return None
         steps.append(made)
     return {"open": opened, "steps": steps, "shows": shows, "hides": hides}
@@ -821,6 +823,16 @@ def spec_for(runner_name: str, examples: list[tuple[int, Example]]) -> str:
     return _SPEC_JS % (json.dumps(cases), json.dumps(NOT_MADE))
 
 
+#: The names a Playwright suite's own configuration takes, in the order looked for.
+_PLAYWRIGHT_CONFIGURATIONS = ("playwright.config.js", "playwright.config.mjs", "playwright.config.cjs",
+                              "playwright.config.ts", "playwright.config.mts")
+
+
+def _a_playwright_configuration(project: Path) -> str:
+    """The project's own Playwright configuration file, "" when it has none."""
+    return next((name for name in _PLAYWRIGHT_CONFIGURATIONS if (project / name).is_file()), "")
+
+
 def _served(examples: list[tuple[int, Example]], root: Path, project: str, found: Any,
             runner: Any) -> dict[int, tuple[str, str]]:
     """The request and page examples run through the pack's probe runner (`interface_contract.PROBE_RUNNERS`)."""
@@ -831,6 +843,11 @@ def _served(examples: list[tuple[int, Example]], root: Path, project: str, found
         return {}
     name = found[0].probe_runner if found else ""
     base = contract_lines.PROBE_RUNNERS.get(name)
+    if base is None and (config := _a_playwright_configuration(root / project)):
+        # A setup no pack covers, proven with a Playwright suite of its own (a `.ts` configuration): its examples go
+        # through that configuration as a pack's would. Measured on the first replay: a page product's fifteen
+        # examples were all unchecked for want of a runner.
+        name, base = "playwright", {**contract_lines.PROBE_RUNNERS["playwright"], "base_config": config}
     if base is None:
         return {number: ("unchecked", "no runner on this stack sends a request or opens a page")
                 for number, _ in examples}

@@ -334,3 +334,25 @@ def test_a_disagreement_at_release_makes_the_product_not_deliverable(tmp_path, m
     found = examples.at_release(root, lambda: model, brief=WORDS_BRIEF, runner=a_local_runner(root))
 
     assert completion_verdict.verdict(found) == completion_verdict.NOT_DELIVERABLE
+
+
+@pytest.mark.parametrize("item", [
+    an_example("It prints `words: <n>`.", command={"run": "wc a.txt", "files": {"a.txt": "a b"}, "exit": 0,
+                                                   "prints": ["words: 2"]}),
+    an_example("`GET /polls` lists every poll.", http=[{"method": "GET", "path": "/polls", "status": 200,
+                                                        "json": []}]),
+    an_example("returns the text's letters and digits in lower case",
+               call={"call": 'textkit.slugify("A b")', "returns": '"a-b"'}),
+    an_example("It prints `words: <n>`.", page={"open": "/", "steps": [
+        {"role": "textbox", "name": "Title", "fill": "Milk"}, {"role": "listitem", "name": "Add", "press": True},
+        {"role": "switch", "name": "Done", "in": "Milk", "check": True}, {"reload": True}], "shows": ["Milk"]}),
+], ids=["command", "requests", "call", "page"])
+def test_an_example_kept_and_read_again_is_the_same_example(item):
+    """Measured on the replay: a page example's pressing steps were written back without `press` and every one was
+    dropped when the release read the kept examples again, so fourteen of fifteen were never run."""
+    brief = WORDS_BRIEF + POLLS_BRIEF + SLUG_BRIEF
+    first = written(brief, item)
+
+    again = examples.from_dicts([e.as_dict() for e in first], brief)
+
+    assert len(first) == 1 and again == first

@@ -190,6 +190,8 @@ def effects(records: list[dict], decisions: str = "") -> list[str]:
         ("LF.2338", "app.graph.unit_tests_repaired", lambda m: m.effects_lines(records)),
         # LF.2349: the unit tests run when written: files checked, did not load, sent back, fixed, drift after rewrites.
         ("LF.2349", "app.graph.unit_tests_at_writing", lambda m: m.effects_lines(records)),
+        # LF.2347: the locked suite strengthened by added, quoted tests before its last lock - offered, kept, refused.
+        ("LF.2347", "app.acceptance.strengthened_before_lock", lambda m: m.effects_lines(records)),
         ("PA.4", "app.graph.suite_by_file", lambda m: m.effects_lines(records)),
         # TR.2 and TR.6: reads while reading was withheld, refused by class against run; writes at the call budget.
         ("TR.2/TR.6", "app.agents.withheld_records", lambda m: m.effects_lines(records)),

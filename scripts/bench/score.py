@@ -406,7 +406,9 @@ def score(
             "BENCH_MODULE": str(spec.get("module", "")),
         }
         if kind == "library":
-            env["PYTHONPATH"] = str(target)
+            # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
+            # own layout) imports from there once installed, and was scored 0 as a collection failure before.
+            env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
         ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider"], work, env, timeout=1200)
     tests = _junit(report)
     if not tests:

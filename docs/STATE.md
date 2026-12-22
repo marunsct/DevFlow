@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-22 19:59 JST (written by `loop.sh state`). Harness 6cb3c2b5 committed; 606c17a0 deployed (not the same).
-**Live, and stopped in the last day:** run-32e80a73 running at specialist_backend_0; run-258cce26 running at technical_lead; run-8d8aed69 running at defect_remediation; run-5d809427 running at principal_architect; run-3e2169d0 running at principal_architect; run-42d457ca running at principal_architect
-**Last scored:** run-368cb3ef splitbill-cli 10/10 (completed, handoff 1.0; scored 12-22 19:59 JST); run-ba9a8774 signups-api 10/10 (completed, 118 active min, handoff 1.0; scored 12-22 19:57 JST); run-52becdb4 fullstack-bookmarks-py 8/8 (completed, mixed, 180 active min, handoff 1.0; scored 12-22 19:51 JST).
+**As of:** 12-22 21:20 JST (written by `loop.sh state`). Harness 3f2d3336 committed; 3f2d3336 deployed.
+**Live, and stopped in the last day:** run-0b9da261 running at acceptance_review_3; run-9243c6fa running at acceptance_author_2; run-ec3efa71 running at product_manager; run-c9a7929d running at acceptance_author_0; run-5d809427 running at acceptance_author_2; run-3e2169d0 running at technical_lead
+**Last scored:** run-42d457ca wordstats-cli 8/8 (completed, handoff 1.0; scored 12-22 21:20 JST); run-8d8aed69 fullstack-reading-list 10/10 (completed, mixed, 194 active min, handoff 1.0; scored 12-22 20:51 JST); run-32e80a73 accesslog-cli 9/9 (completed, mixed, 67 active min, handoff 1.0; scored 12-22 20:40 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 6cb3c2b5 committed; 606c17a0 deployed (not the same); the fix log's latest row LF.2359. |
-| Runs | 6 live: run-32e80a73 running at specialist_backend_0; run-258cce26 running at technical_lead; run-8d8aed69 running at defect_remediation; run-5d809427 running at principal_architect; run-3e2169d0 running at principal_architect; run-42d457ca running at principal_architect. |
+| Harness | 3f2d3336 committed; 3f2d3336 deployed; the fix log's latest row LF.2363. |
+| Runs | 6 live: run-0b9da261 running at acceptance_review_3; run-9243c6fa running at acceptance_author_2; run-ec3efa71 running at product_manager; run-c9a7929d running at acceptance_author_0; run-5d809427 running at acceptance_author_2; run-3e2169d0 running at technical_lead. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` RED on 4e7bdd19 (clean tree, 2026-12-22 19:37 JST); `suite-production` green on 606c17a0 (dirty tree, 2026-12-22 16:32 JST). |
+| Suites | `suite` green on c012d8e3 (dirty tree, 2026-12-22 20:55 JST); `suite-production` green on c012d8e3 (changed during the run tree, 2026-12-22 21:00 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -50,7 +50,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-21 00:00-05:14 JST: twenty runs scored; LF.2319-2322 deployed (02e5e0b2, 49dff59b).
 - 12-21 12:34-12-22 00:34 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. runs scored since, all passing every hidden and quality test (reviews in `reports/product-reviews/`); notable: isbn-lib (a special case matching a wrong test example), csvsum-cli (mutation score unreadable until LF.2325), notes-api-php (review severity filtered in 5 runs), fullstack-bookmarks-py and pantry-api (many defects open), fullstack-reading-list (not deliverable: empty author stored as null), league-api (22 unit tests set aside), guestbook-app (suite caught 2 of 12).
 - 12-22 14:05 JST: eight more runs at full hidden marks. LF.2337 merged; LF.2338 `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` ON for every run started from 17:30 (owner; `SWITCHES_ON`, measuring.md M23); Fable quality-plateau review running; LF.2336-2339 deployed 15:09 (ffaa4998, both suites green 19,576): 24 of 294 runs escalated on own unit tests alone (reports/research).
-- 12-22 evening: **combined plan deployed 20:28 JST at 4667f630** (11 bundles + LF.2358-2359; both suites green on 6cb3c2b5, production 20,002). New switches off; sandbox broker running (enforcing). Escape check: ESCAPED (in-container, expected until the shakedown turns U2 on; agent code now reaches the broker too). Preview: no longer refused, but fails on real products (static page started as `node app.js`; full-stack start script exit 127); fix in progress (LF.2360+). Live 20:40: fullstack-reading-list, guestbook-app, league-api, wordstats-cli, tipsplit-page, web-todo-react. Scored since 19:25: tasks-api 10/10 with cuts (empty-token header test escalated twice; filed); signups-api, splitbill-cli 10/10 (LF.2338 on); fullstack-bookmarks-py 8/8 not deliverable (suite re-run false alarm; filed); dupes-cli, accesslog-cli scoring.
+- 12-22 evening: **combined plan deployed 20:28 JST at 4667f630** (11 bundles + LF.2358-2359; both suites green). New switches off; sandbox broker running (enforcing). Escape check ESCAPED (in-container, expected until the shakedown turns U2 on; agent code now reaches the broker too). Preview fixed and checked end to end (LF.2357, LF.2360-2363; 21:09 at 3f2d3336; `reports/audits/2026-12-22-preview-through-the-broker.md`). Live 21:25: guestbook-app, league-api, tipsplit-page, web-todo-react, expenses-api, notes-api-rust. Scored since 19:25, all full hidden marks: tasks-api (empty-token header test escalated twice; filed), fullstack-bookmarks-py not deliverable (suite re-run false alarm; filed), signups-api, splitbill-cli, dupes-cli, accesslog-cli, fullstack-reading-list.
 - 12-22 earlier: LF.2335, LF.2339 scoring only. Owner: stay inference-engine agnostic; LF.2332 (operator-declared capacity), LF.2333 (a server's published window), LF.2334 (refusal wordings of any server) deployed ~11:03 (65a3733c, both suites green 19,550). Scorecard `reports/scorecard/2026-12-22.md`. Deployed 01:49 (87479da7, suites green 19,483): LF.2326 slot-sized runs, LF.2327 drafting prompt reorder (on), LF.2328-2331 switches (off, need an A/B).
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
@@ -78,7 +78,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    (`docs/improvement-plan.md` 3.1). Owner action: enter a free Stack Apps key and a no-scope GitHub token on /admin (Lookup keys); a paid key optional.
    Web tools ON for every run (owner 2026-11-23: `WEB_LOOKUP_WHEN_STUCK`, `WEB_TOOLS_OFFERED`, `WEB_TOOLS_AFTER_TWO_FAILED_FIXES`, new-run form default "always"); measured from here, medium and high briefs not counted.
 3. Workspace view: WS.1-WS.5 and WS.7 built (LF.1164-1181); next WS.6 take over (last, a service, measured): `docs/improvement-plan.md` 3.2.
-   Preview: on, but refused in the live stack until the broker path (LF.2357) is deployed.
+   Preview: on and working through the broker (checked 12-22 on three product shapes).
 4. Backlog (plan 3.3): stack-decision check
    for a database named as one engine "via" another; the restart re-read pattern; Rust routing (owner).
 5. Per-role audit done (`reports/audits/2026-11-20-per-role-audit.md`); sure fixes deployed (LF.1176-1179), doubtful ones built behind

@@ -1,5 +1,5 @@
 """A call held by a budget that turns reasoning off keeps its conversation's effort name, where the server enforces
-that budget (citron review item 6, behind `ONE_EFFORT_NAME_A_CONVERSATION`).
+that budget (the serving review of 2026-12-21, item 6, behind `ONE_EFFORT_NAME_A_CONVERSATION`).
 
 Measured on one self-hosted server: 62 switches from "high" to "low" inside one conversation recomputed 2.65M tokens
 (a chat template that writes the effort into the prompt's opening), while the calls sent "low" already carried a

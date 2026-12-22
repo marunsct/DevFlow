@@ -21,7 +21,7 @@ from app.server.models import ServerHealth
 CACHE_SECONDS = 60
 
 #: Providers that are hosted APIs: they have no server status to read.
-HOSTED = frozenset({"anthropic", "gemini"})
+HOSTED = server_profile.HOSTED_PROVIDERS
 
 _CACHE: tuple[float, ServerHealth] | None = None
 

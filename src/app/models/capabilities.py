@@ -302,7 +302,9 @@ def from_the_server() -> dict[str, dict]:
         profile = current() or record()
         if profile is not None:
             if profile.slot_context:
-                out["context_window"] = _found(profile.slot_context, "server", "tokens a request gets (the server's own report)")
+                declared = "slot_context" in getattr(profile, "declared", ())
+                said = "declared by the operator (MODEL_SERVER_SLOT_CONTEXT)" if declared else "the server's own report"
+                out["context_window"] = _found(profile.slot_context, "server", f"tokens a request gets ({said})")
             if profile.quantisation:
                 out["quantisation"] = _found(profile.quantisation, "server", f"from the file {profile.model}")
             if profile.reads_images is not None:

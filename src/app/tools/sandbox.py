@@ -1658,17 +1658,9 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     # A pack that names no image (a proven setup) still names its language: that row's image holds the toolchain for
     # every command of the run, a shell's included. Chosen by executable alone, the product's `sh start.sh` of a
     # preview ran in a bare Debian and its `exec node server.js` found no Node (exit code 127).
-    from app.stacks.languages import image_of, language, language_of_files
+    from app.stacks.languages import image_of, language
 
     row = language(str(getattr(found[0], "language", "") or "")) if found is not None else None
-    if row is None and found is None and workspace is not None:
-        # No pack record at all (a run started from an earlier product): the language its own files are written in.
-        # Chosen by executable alone, such a run's `sh start.sh` ran in a bare image: `python3: not found`, a correct
-        # product refused at release.
-        try:
-            row = language_of_files(workspace)
-        except OSError:
-            row = None
     tabled_for_the_pack = image_of(row) if row is not None else None
     if tabled_for_the_pack:
         return tabled_for_the_pack
@@ -1688,6 +1680,19 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
         return os.environ.get("SANDBOX_GO_IMAGE", tabled)
     if tabled:
         return tabled
+    if found is None and workspace is not None:
+        # No pack record at all (a run started from an earlier product) and an executable no image is named for (`sh`,
+        # `.venv/bin/pytest`): the image of the language the workspace's own files are written in. In the bare base a
+        # run's `sh start.sh` found no `python3`, and a correct product was refused at release.
+        from app.stacks.languages import language_of_files
+
+        try:
+            written_in = language_of_files(workspace)
+        except OSError:
+            written_in = None
+        by_its_files = image_of(written_in) if written_in is not None else None
+        if by_its_files:
+            return by_its_files
     return os.environ.get("SANDBOX_BASE_IMAGE", "debian:12-slim")
 
 

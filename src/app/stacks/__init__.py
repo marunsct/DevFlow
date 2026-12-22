@@ -527,10 +527,21 @@ class StackPack:
         }
 
 
+def a_title_safe_in_any_file(title: str) -> str:
+    """The project's display name with nothing that ends a string literal, opens markup or starts a substitution.
+
+    A pack pastes the title into source strings, markup and comments alike; a title holding a quote once left the
+    scaffold's own application file unable to compile, so the run ended before anything was built. Its words stay.
+    """
+    kept = re.sub(r"[\"'`\\<>&{}$\r\n\t]", " ", title or "")
+    return re.sub(r"\s+", " ", kept).strip()
+
+
 def _filled(
     files: Mapping[str, str], project: str, title: str, package: str | None = None
 ) -> dict[str, str]:
-    values = {"project": project, "title": title or project, "package": package or python_package_name(project)}
+    values = {"project": project, "title": a_title_safe_in_any_file(title) or project,
+              "package": package or python_package_name(project)}
 
     def fill(text: str) -> str:
         return re.sub(r"\{\{(\w+)\}\}", lambda m: values.get(m.group(1), m.group(0)), text)

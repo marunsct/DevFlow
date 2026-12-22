@@ -116,6 +116,15 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     milestone = state["milestone_plan"]
     test_round = state.get("test_round", 0)
     outputs = state.get("specialist_outputs", {})
+
+    def repaired_beside_a_green_suite(unit_ok: bool | None, unit_output: str) -> tuple[bool | None, str]:
+        """The unit run after its failing test files were rewritten on their own, before any defect is raised
+        (LF.2338, `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE`); as it was when the switch is off."""
+        from app.graph import unit_tests_repaired
+
+        return unit_tests_repaired.before_raising(
+            state, ctx.model or ctx.building_model, unit_ok, unit_output, stage=f"test_round_{test_round}",
+            measure=lambda: _run_unit_tests_procedurally(state["repository"].root_path))
     # A worker that died with a deliberate change in the product left it
     # there; the round must not measure it (plan QM.2, off until measured).
     _put_back_a_deliberate_change(state)
@@ -172,7 +181,9 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
         and not state.get("review_defects")
     )
     if skip_agent:
-        unit_ok, _ = _run_unit_tests_procedurally(state["repository"].root_path)
+        unit_ok, unit_output = _run_unit_tests_procedurally(state["repository"].root_path)
+        if int(saved_run.get("failed") or 0) == 0:
+            unit_ok, unit_output = repaired_beside_a_green_suite(unit_ok, unit_output)
         skip_agent = unit_ok is True
     still_proven: list[str] = []
     if skip_agent:
@@ -221,6 +232,8 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
         if not delivery.fast():
             measured_round.note(f"test_round_{test_round}", failing_due)
         beside_a_green_suite = not failing_due and int(saved_run.get("failed") or 0) == 0
+        if beside_a_green_suite:
+            unit_ok, unit_output = repaired_beside_a_green_suite(unit_ok, unit_output)
         # Beside a green locked suite, a unit test failing in two product states is set aside, not raised (B6).
         from app.graph import unit_test_quarantine
 
@@ -322,8 +335,10 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
             from app.graph import unit_causes_carried, unit_test_quarantine
 
             unit_ok, unit_output = _run_unit_tests_procedurally(root)
+            beside = not failing_due and int(saved_run.get("failed") or 0) == 0
+            if beside:
+                unit_ok, unit_output = repaired_beside_a_green_suite(unit_ok, unit_output)
             if unit_ok is False:
-                beside = not failing_due and int(saved_run.get("failed") or 0) == 0
                 failing = _the_failing_unit_tests(root)
                 own = (lambda: _the_unit_tests_fail(milestone, unit_output, beside_a_green_suite=beside, failing=failing)) \
                     if not beside or unit_test_quarantine.raised_beside_a_green_suite(root) else None

@@ -130,6 +130,7 @@ Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off co
 | `DISPUTE_SEES_EVERY_CAUSE` | Suite disputes | off | 0 | 0 | 0 | not measured: multi-sprint and medium runs only (a dispute with more than six failing tests in more than six ways); count the suite faults reopened per dispute and the disputes' shown/called-wrong counts in `dispute-outcomes.jsonl`; hidden score and false acceptances must hold (LF.2142) |
 | `UNIT_TEST_QUARANTINE` | Unit test signal | on | 91 | no signal | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` | Unit test signal | off | 0 | 0 | 0 | not measured: 2 on, 2 off on the families that ended "only the unit tests fail" (LF.2338): runs ending so, verdict delivered, wall minutes, fix attempts spent on unit-test defects, files kept and put back (`loop.sh effects` LF.2338); hidden score and red unit tests shipped must hold |
 | `CHANGE_REQUEST_RUNS` | bundle PREMIUM_CHANGE_REQUESTS | on | 496 | no signal | 1 | not measured: needs 0 more on and 1 more off |
 | `ASK_SPECIFICATION` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
 | `ASSUMPTIONS_GATE` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | 390 | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |

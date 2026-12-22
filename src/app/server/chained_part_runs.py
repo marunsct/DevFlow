@@ -6,7 +6,9 @@ from the previous part's run. Nothing sent it, so a chain stopped after its firs
 `start_the_next_part` is called at a run's end (`WorkflowRunner._handle_state`, after the part's ending is settled)
 and starts that run by the API's own steps, without the HTTP layer: the part's brief stored as the run's document,
 the run registered under its previous part's owner and tenant with that run's settings (review policy and reviewer,
-auto-approve, delivery mode, frontier model or not, gate timeout, model overrides and pin, per-run switch settings),
+auto-approve, delivery mode, frontier model or not, gate timeout, model overrides and pin, per-run switch settings, and
+the confirmation its person gave the whole brief, so a part whose plan grows past the envelope has its budget scaled by
+that plan rather than being stopped to ask again),
 its workspace allocated and seeded from the previous part's product as a change request is
 (`server.change_request_runs`), the plan carried into it (`chained_parts.started`), and the run started
 (`WorkflowRunner.start_run`).
@@ -14,8 +16,10 @@ its workspace allocated and seeded from the previous part's product as a change 
 Started once: the next part's run id is derived from the previous part's run and the part's number, so a repeated
 end, a restarted worker or the sweep finds the run already there and starts nothing. With every run slot taken
 (`MAX_CONCURRENT_RUNS`) the part is registered and waits, `created`, as a start refused for a full queue is left;
-the worker's recurring sweep (`start_the_parts_waiting`) starts it when a slot is free. Never raises: the previous
-run's ending stands whatever happens here.
+the worker's recurring sweep (`start_the_parts_waiting`) starts it when a slot is free. The sweep reads the switch as
+each part's run has it, so a chain started with the switch on for its own run only (`loop.sh start` with
+`SWITCHES_ON`) is swept as one started with it on for the deployment. Never raises: the previous run's ending stands
+whatever happens here.
 """
 
 from __future__ import annotations
@@ -194,6 +198,10 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
         switches = await asyncio.to_thread(store.switch_overrides, previous.run_id)
         if switches:
             await asyncio.to_thread(store.set_switch_overrides, run_id, switches)
+        # The person confirmed the whole brief, past the envelope: every part of it runs on that confirmation.
+        confirmed = await asyncio.to_thread(store.fit_confirmation, previous.run_id)
+        if confirmed:
+            await asyncio.to_thread(store.set_fit_confirmation, run_id, confirmed)
         from app.server.auth import record_audit
 
         await asyncio.to_thread(lambda: record_audit(
@@ -239,12 +247,9 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
 async def start_the_parts_waiting(runner: Any, *, newest: int = SWEPT_RUNS) -> int:
     """Start every next part whose previous part was delivered and that is not running yet (a part that waited for a
     slot, or one a stopped worker never started); how many delivered parts among the newest runs have their next
-    part's run (started now, waiting, or already running). Never raises. Nothing with the switch off."""
+    part's run (started now, waiting, or already running). Never raises. Nothing for a run whose own switch setting,
+    or the deployment's, is off (`start_the_next_part` reads it as that run has it)."""
     try:
-        from app.graph import chained_parts
-
-        if not chained_parts.enabled():
-            return 0
         records = await asyncio.to_thread(runner.run_store.list_all, limit=newest)
     except Exception as error:  # noqa: BLE001 - the sweep goes on without it
         degraded("chained_part_runs.sweep", error)

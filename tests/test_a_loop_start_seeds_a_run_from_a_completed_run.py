@@ -43,8 +43,11 @@ FAKE_CURL = textwrap.dedent("""\
 def _start(tmp_path: Path, **env: str) -> tuple[subprocess.CompletedProcess, dict]:
     tree = tmp_path / "repo"
     (tree / "scripts" / "loop").mkdir(parents=True)
-    for name in ("loop.sh", "disk_ready.py", "model_ready.py"):
-        shutil.copy(ROOT / "scripts" / "loop" / name, tree / "scripts" / "loop" / name)
+    # The start checks the switch names it is given against the harness's own register (arms.py), so the copy
+    # carries that check and reads the real source.
+    for source in [ROOT / "scripts" / "loop" / "loop.sh", *(ROOT / "scripts" / "loop").glob("*.py")]:
+        shutil.copy(source, tree / "scripts" / "loop" / source.name)
+    (tree / "src").symlink_to(ROOT / "src")
     (tree / "brief.md").write_text("# Part B\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

@@ -266,6 +266,7 @@ export interface ModelSummary {
 export interface NewUser {
   password?: string | null;
   role?: "admin" | "operator" | "viewer";
+  same_tenant?: boolean;
   username: string;
 }
 

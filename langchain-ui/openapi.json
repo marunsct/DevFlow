@@ -1249,6 +1249,11 @@
       "title": "Role",
       "type": "string"
      },
+     "same_tenant": {
+      "default": false,
+      "title": "Same Tenant",
+      "type": "boolean"
+     },
      "username": {
       "maxLength": 64,
       "minLength": 2,
@@ -10424,7 +10429,7 @@
   },
   "/api/users": {
    "get": {
-    "description": "The users of the administrator's tenant.",
+    "description": "Every user, with their tenant: an administrator sees every tenant's runs, and so every tenant's people, who\neach get a tenant of their own when added (plan U3).",
     "operationId": "list_users_api_users_get",
     "responses": {
      "200": {
@@ -10454,7 +10459,7 @@
     ]
    },
    "post": {
-    "description": "Add a user to the administrator's tenant; a password is generated and shown once when none is given.",
+    "description": "Add a user in a tenant of their own, or the administrator's when asked (`same_tenant`); a password is generated\nand shown once when none is given.",
     "operationId": "add_user_api_users_post",
     "requestBody": {
      "content": {
@@ -10505,7 +10510,7 @@
   },
   "/api/users/{username}": {
    "patch": {
-    "description": "Change a user's role, or disable or enable them; an administrator never disables or demotes themself.",
+    "description": "Change a user's role, or disable or enable them, in any tenant (an administrator sees every tenant's runs);\nan administrator never disables or demotes themself.",
     "operationId": "change_user_api_users__username__patch",
     "parameters": [
      {

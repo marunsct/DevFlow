@@ -136,6 +136,7 @@ _STAGE_MEANINGS: dict[str, str] = {
     "security_review": "Reviewing the milestone's code for security problems.",
     "advice_review": "Checking the specialists' adopted advice against this sprint.",
     "acceptance_dispute": "Judging whether the locked acceptance tests that still fail are right.",
+    "strengthen_locked_suite": "Adding tests for the changes the locked acceptance tests did not notice, before the release.",
     "sprint_advance": "Recording the finished sprint and moving to the next.",
     "change_request": "Turning a requested change into its own acceptance test.",
     "release": "Checking every criterion passes before the run completes.",
@@ -151,6 +152,7 @@ _STAGE_MEANINGS: dict[str, str] = {
 _FAMILY_MEANINGS: dict[str, str] = {
     "consult_": "A specialist is advising on the technology the build will use.",
     "advice_review_": "Reviewing the specialists' advice on the technology.",
+    "strengthen_locked_suite_": "Adding tests for the changes the locked acceptance tests did not notice.",
     "stack_setup_": "Setting the project up on the chosen technology.",
     "acceptance_author_": "Writing the acceptance tests from the criteria.",
     "acceptance_review_": "Checking the acceptance tests against the criteria.",

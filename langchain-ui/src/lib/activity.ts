@@ -96,6 +96,10 @@ const STAGE_COPY: Record<string, StageCopy> = {
     title: "Checking the specialists' advice",
     blurb: 'Each specialist asked before the design checks its advice was built this sprint.',
   },
+  strengthen_locked_suite: {
+    title: 'Strengthening the acceptance tests',
+    blurb: 'Before the release, adding tests that notice changes the locked tests missed, each quoting the brief.',
+  },
   acceptance_dispute: {
     title: 'Judging the failing tests',
     blurb: 'Before a failed sprint is planned again, the QA lead says which locked tests no right product could pass.',
@@ -236,6 +240,10 @@ const NUMBERED_COPY: Array<[RegExp, (match: RegExpExecArray) => StageCopy]> = [
     blurb: 'Turning each acceptance criterion into a test that proves the product does it.',
   })],
   [/^acceptance_review_(\d+)$/, () => ({ title: 'Checking the acceptance tests', blurb: 'Reading the tests against the criteria before they are locked.' })],
+  [/^strengthen_locked_suite_(\d+)$/, (m) => ({
+    title: `Strengthening the acceptance tests (round ${Number(m[1]) + 1})`,
+    blurb: 'Adding tests that notice changes the locked tests missed, each quoting the brief.',
+  })],
   [/^advice_review_(.+)$/, (m) => ({
     title: `Checking the ${m[1].replace(/_/g, ' ').replace(/\bui ux\b/, 'interface')} advice`,
     blurb: 'Reading this specialist’s advice against the brief before the plan relies on it.',

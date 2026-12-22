@@ -254,12 +254,12 @@ x-app-env: &app-env
   # Execution is opt-in.
   ALLOW_COMMAND_EXECUTION: ${ALLOW_COMMAND_EXECUTION:-false}
   # Where a validated command runs.
-  #   container    - one throwaway container per command. Strongest containment
-  #                  of the command, but needs the Docker socket mounted below,
-  #                  and that socket is root-equivalent on the host.
+  #   container    - one throwaway container per command, made through the
+  #                  sandbox broker below: none of the worker's environment,
+  #                  only the run's workspace, no capabilities (plan U2).
   #   in-container - directly in the worker, as the unprivileged user, in the
   #                  run's workspace. The command reaches what the worker
-  #                  reaches; the host is not exposed at all.
+  #                  reaches, its secrets included (docs/HANDOVER.md, "Sandbox").
   SANDBOX_EXECUTION_MODE: ${SANDBOX_EXECUTION_MODE:-container}
   LLM_PROVIDER: ${LLM_PROVIDER:-local}
   OPENAI_BASE_URL: "${OPENAI_BASE_URL:-http://host.docker.internal:1234/v1}"
@@ -476,19 +476,23 @@ services:
         condition: service_healthy
       # minio:
       #   condition: service_healthy
+      sandbox-broker:
+        condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - appdata:/app/data
-      # Only mounted when ALLOW_COMMAND_EXECUTION is enabled. Note that access to
-      # the Docker socket is equivalent to root on the host: run workers on
-      # dedicated nodes, or swap this for a rootless runtime, before enabling
-      # execution in a shared environment.
-      - ${DOCKER_SOCKET:-/dev/null}:/var/run/docker.sock
+    # The worker reaches Docker only through the sandbox broker (LF.2357), never the host's socket, which is root on
+    # the host: product previews in every mode, and each command's own container in container mode.
+    networks: [default, sandbox-broker]
     environment:
       <<: *app-env
       CELERY_TASK_TIME_LIMIT: ${CELERY_TASK_TIME_LIMIT:-43500}
       CELERY_TASK_SOFT_TIME_LIMIT: ${CELERY_TASK_SOFT_TIME_LIMIT:-43200}
+      DOCKER_HOST: tcp://sandbox-broker:2375
+      # A container made through the broker mounts its run's folder as a sub-path of this volume: the worker's
+      # `/app/data` paths are not paths the host's Docker has.
+      SANDBOX_WORKSPACE_VOLUME: "${COMPOSE_PROJECT_NAME:-langchain}_appdata"
     command:
       - celery
       - -A
@@ -520,6 +524,33 @@ services:
           # below so several concurrent children still fit inside it.
           memory: 8g
 
+  # The worker's only way to Docker (deep review 2026-11-18 E1b; LF.2357): a Docker API endpoint that passes on only a
+  # command's container and a product preview's, each shaped as the harness makes it (deploy/sandbox-broker/
+  # validator.py): no host path, no privilege, no other network, no build, nothing of the volume but a run's folder.
+  # Only the worker reaches it, on a network of its own with no way out; it reaches nothing but the socket.
+  sandbox-broker:
+    build: ./deploy/sandbox-broker
+    restart: unless-stopped
+    environment:
+      BROKER_WORKSPACE_VOLUME: "${COMPOSE_PROJECT_NAME:-langchain}_appdata"
+      BROKER_SUBPATH_PREFIX: workspaces/
+      BROKER_PREVIEW_NETWORK: ${PRODUCT_PREVIEW_NETWORK:-devflow-preview}
+      # A command's container: none, or the network its installs use (docker-compose.sandbox.yml narrows it).
+      BROKER_ALLOWED_NETWORKS: ${SANDBOX_BROKER_NETWORKS:-none,bridge}
+      # 1 refuses; 0 only logs what it would refuse (a trial of a new layout; see docs/HANDOVER.md "Sandbox").
+      BROKER_ENFORCE: ${SANDBOX_BROKER_ENFORCE:-1}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [sandbox-broker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128m
+
 volumes:
   # pgdata: replaced by ./data/postgres (see the `db` service). Not declared, so
   # `docker compose down -v` cannot remove the old volume or the new directory.
@@ -532,4 +563,7 @@ networks:
   # the app proxies to it. Internal: a product reaches no address outside it, and none of db, redis or the worker.
   preview:
     name: ${PRODUCT_PREVIEW_NETWORK:-devflow-preview}
+    internal: true
+  # The worker and the sandbox broker only (LF.2357). Internal: the broker has no way out but the Docker socket.
+  sandbox-broker:
     internal: true

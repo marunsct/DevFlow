@@ -15,9 +15,11 @@ def test_an_administrator_adds_lists_and_disables_a_user(client):
     added = client.post("/api/users", json={"username": name, "role": "viewer"})
     assert added.status_code == 201 and len(added.json()["password"]) >= 12
     assert client.post("/api/users", json={"username": name}).status_code == 409
-    assert {"username": name, "role": "viewer", "disabled": False} in client.get("/api/users").json()
+    listed = {person["username"]: person for person in client.get("/api/users").json()}
+    assert listed[name]["role"] == "viewer" and listed[name]["disabled"] is False
     assert client.patch(f"/api/users/{name}", json={"disabled": True}).status_code == 200
-    assert {"username": name, "role": "viewer", "disabled": True} in client.get("/api/users").json()
+    listed = {person["username"]: person for person in client.get("/api/users").json()}
+    assert listed[name]["disabled"] is True
     assert client.patch("/api/users/testuser", json={"disabled": True}).status_code == 409
 
 

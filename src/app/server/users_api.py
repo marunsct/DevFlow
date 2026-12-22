@@ -36,6 +36,8 @@ class NewUser(BaseModel):
     username: str = Field(..., min_length=2, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
     role: Literal["admin", "operator", "viewer"] = "operator"
     password: Optional[str] = Field(default=None, min_length=SHORTEST_PASSWORD, max_length=512)
+    #: Join the administrator's tenant and share its runs; by default a person gets a tenant of their own (plan U3).
+    same_tenant: bool = False
 
 
 class UserChange(BaseModel):
@@ -66,49 +68,53 @@ async def change_password(body: PasswordChange, user: UserInDB = Depends(get_cur
 
 @users_router.get("/api/users")
 async def list_users(admin: UserInDB = Depends(require_admin)) -> list[dict]:
-    """The users of the administrator's tenant."""
+    """Every user, with their tenant: an administrator sees every tenant's runs, and so every tenant's people, who
+    each get a tenant of their own when added (plan U3)."""
     with get_db_connection() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT username, role, disabled FROM users WHERE tenant_id = %s ORDER BY username",
-                        (admin.tenant_id,))
+            cur.execute("SELECT username, role, disabled, tenant_id FROM users ORDER BY username")
             rows = cur.fetchall()
-    return [{"username": r[0], "role": r[1], "disabled": bool(r[2])} for r in rows]
+    return [{"username": r[0], "role": r[1], "disabled": bool(r[2]), "tenant": r[3]} for r in rows]
 
 
 @users_router.post("/api/users", status_code=201)
 async def add_user(body: NewUser, admin: UserInDB = Depends(require_admin)) -> dict[str, str]:
-    """Add a user to the administrator's tenant; a password is generated and shown once when none is given."""
+    """Add a user in a tenant of their own, or the administrator's when asked (`same_tenant`); a password is generated
+    and shown once when none is given."""
+    from app.server.workspaces import a_tenant_of_their_own
+
     password = body.password or secrets.token_urlsafe(18)
+    tenant = admin.tenant_id if body.same_tenant else a_tenant_of_their_own(body.username)
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM users WHERE username = %s", (body.username,))
             if cur.fetchone():
                 raise HTTPException(status_code=409, detail=f"A user named {body.username} already exists.")
             cur.execute("INSERT INTO users (username, hashed_password, disabled, role, tenant_id) VALUES (%s, %s, FALSE, %s, %s)",
-                        (body.username, get_password_hash(password), body.role, admin.tenant_id))
+                        (body.username, get_password_hash(password), body.role, tenant))
         conn.commit()
     record_audit(actor=admin.username, tenant_id=admin.tenant_id, action="user.create", subject=body.username,
-                 detail={"role": body.role})
-    return {"username": body.username, "role": body.role, **({} if body.password else {"password": password})}
+                 detail={"role": body.role, "tenant": tenant})
+    return {"username": body.username, "role": body.role, "tenant": tenant,
+            **({} if body.password else {"password": password})}
 
 
 @users_router.patch("/api/users/{username}")
 async def change_user(username: str, body: UserChange, admin: UserInDB = Depends(require_admin)) -> dict[str, str]:
-    """Change a user's role, or disable or enable them; an administrator never disables or demotes themself."""
+    """Change a user's role, or disable or enable them, in any tenant (an administrator sees every tenant's runs);
+    an administrator never disables or demotes themself."""
     if username == admin.username and (body.disabled or (body.role and body.role != "admin")):
         raise HTTPException(status_code=409, detail="You cannot disable or demote yourself.")
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             if body.role is not None:
-                cur.execute("UPDATE users SET role = %s WHERE username = %s AND tenant_id = %s",
-                            (body.role, username, admin.tenant_id))
+                cur.execute("UPDATE users SET role = %s WHERE username = %s", (body.role, username))
             if body.disabled is not None:
-                cur.execute("UPDATE users SET disabled = %s WHERE username = %s AND tenant_id = %s",
-                            (body.disabled, username, admin.tenant_id))
+                cur.execute("UPDATE users SET disabled = %s WHERE username = %s", (body.disabled, username))
             if body.disabled or body.role is not None:
                 # A disabled or re-roled person's tokens end at once, not when they expire (LR.36).
-                cur.execute("UPDATE users SET token_version = COALESCE(token_version, 0) + 1 "
-                            "WHERE username = %s AND tenant_id = %s", (username, admin.tenant_id))
+                cur.execute("UPDATE users SET token_version = COALESCE(token_version, 0) + 1 WHERE username = %s",
+                            (username,))
             if cur.rowcount == 0:
                 raise HTTPException(status_code=404, detail=f"No user named {username}.")
         conn.commit()

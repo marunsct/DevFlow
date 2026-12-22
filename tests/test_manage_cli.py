@@ -58,7 +58,7 @@ def test_creating_a_user(users):
 
     alice = get_user("alice")
     assert alice.role == "operator"
-    assert alice.tenant_id == "default"
+    assert alice.tenant_id not in ("", "default")  # a tenant of their own (plan U3)
     assert verify_password("pw", alice.hashed_password)
 
 

@@ -12,7 +12,9 @@ Settings (environment):
     BROKER_LISTEN                  host:port to listen on (0.0.0.0:2375)
     DOCKER_SOCKET                  the Docker socket (/var/run/docker.sock)
     BROKER_ALLOWED_IMAGE_PREFIXES  comma-separated (validator.DEFAULT_IMAGE_PREFIXES)
-    BROKER_ALLOWED_NETWORKS        comma-separated (none,bridge)
+    BROKER_ALLOWED_NETWORKS        comma-separated (none,bridge): the networks a command's container may have
+    BROKER_PREVIEW_NETWORK         the network product previews run on; empty refuses every preview (LF.2357)
+    BROKER_SUBPATH_PREFIX          the volume's workspace folder (`workspaces/`); empty allows any sub-path
     BROKER_MOST_MEMORY_BYTES, BROKER_MOST_NANO_CPUS, BROKER_MOST_PIDS   upper bounds, 0 for none
     BROKER_ENFORCE                 1 refuses (the default); 0 only logs what it would refuse, to verify a deployment
 """
@@ -211,6 +213,8 @@ def policy_from_the_environment(environment: dict[str, str]) -> Policy:
         workspace_volume=volume,
         allowed_image_prefixes=listed("BROKER_ALLOWED_IMAGE_PREFIXES", DEFAULT_IMAGE_PREFIXES),
         allowed_networks=listed("BROKER_ALLOWED_NETWORKS", ("none", "bridge")),
+        preview_network=environment.get("BROKER_PREVIEW_NETWORK", "").strip(),
+        subpath_prefix=environment.get("BROKER_SUBPATH_PREFIX", "").strip(),
         most_memory_bytes=int(environment.get("BROKER_MOST_MEMORY_BYTES", "0") or 0),
         most_nano_cpus=int(environment.get("BROKER_MOST_NANO_CPUS", "0") or 0),
         most_pids=int(environment.get("BROKER_MOST_PIDS", "0") or 0),

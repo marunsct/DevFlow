@@ -24,13 +24,15 @@ def test_without_a_volume_or_outside_it_the_host_path_is_bound_as_before(monkeyp
     assert sandbox._workspace_mount("/elsewhere/ws") == ["-v", "/elsewhere/ws:/workspace"]
 
 
-def test_the_shared_deployment_file_runs_commands_in_containers_through_a_limited_proxy():
+def test_the_shared_deployment_file_runs_commands_in_containers_through_the_broker():
+    """The socket proxy that passed any create by endpoint is gone (deep review 12-22, U1/U2): the worker's only way to
+    Docker is the body-checking broker, which mounts no socket in the worker."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
     sandbox_file = (root / "docker-compose.sandbox.yml").read_text()
-    assert "SANDBOX_EXECUTION_MODE: container" in sandbox_file and "DOCKER_HOST: tcp://docker-proxy:2375" in sandbox_file
-    assert "SANDBOX_WORKSPACE_VOLUME:" in sandbox_file and "volumes: !override" in sandbox_file
-    for refused in ("EXEC: 0", "BUILD: 0", "VOLUMES: 0", "SECRETS: 0"):
-        assert refused in sandbox_file
+    base = (root / "docker-compose.yml").read_text()
+    assert "SANDBOX_EXECUTION_MODE: container" in sandbox_file
+    assert "docker-proxy" not in sandbox_file and "docker-socket-proxy" not in base + sandbox_file
+    assert "DOCKER_HOST: tcp://sandbox-broker:2375" in base and "SANDBOX_WORKSPACE_VOLUME:" in base
     assert "docker-cli" in (root / "Dockerfile").read_text()

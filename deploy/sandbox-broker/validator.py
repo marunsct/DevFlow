@@ -37,6 +37,16 @@ The other calls: `GET/HEAD /_ping`, `GET /version`, `GET /info`; `attach`, `star
 `json` (inspect), `resize` and `DELETE` of a container the broker created or one whose name matches
 `container_name`; `POST /images/create` and `GET /images/<name>/json` for an allowed image. Everything else is
 refused.
+
+A product preview (plan WS.4, LF.2357) is the one other container the worker makes
+(`app.server.preview_worker.docker_command`): `docker run -d --rm --name devflow-preview-<12 hex>-<8 hex>
+--label devflow.preview=1 --network <the preview network>` with the same caps, limits, user and one volume mount as a
+command's. A create named like a preview passes only on `preview_network` (and only when one is set), and a
+command's create never does: the preview network is the one the app is on. With `subpath_prefix` set (the data
+volume's workspace folder, `workspaces/`), a command's mount is a folder under it at least two deep (a tenant's
+run) and a preview's is under its `.previews/` folder: never the volume's other data. Listing containers
+(`GET /containers/json`, `docker ps`) passes only filtered to the sandbox's names or to the preview label, as the
+worker's sweeps ask (`sandbox.end_the_commands_nobody_waits_for`, `preview_worker.end_the_orphans`).
 """
 from __future__ import annotations
 
@@ -60,6 +70,11 @@ class Policy:
     allowed_image_prefixes: tuple[str, ...] = DEFAULT_IMAGE_PREFIXES
     allowed_networks: tuple[str, ...] = ("none", "bridge")
     container_name: str = r"^sandbox-[0-9a-f]{12}$"
+    #: The network product previews run on ("" for none: then no preview create passes) and their names.
+    preview_network: str = ""
+    preview_name: str = r"^devflow-preview-[0-9a-f]{12}-[0-9a-f]{8}$"
+    #: The folder of the data volume the workspaces are in ("" for anywhere in the volume, as before).
+    subpath_prefix: str = ""
     #: Upper bounds, 0 for none: a create past them is refused.
     most_memory_bytes: int = 0
     most_nano_cpus: int = 0
@@ -118,7 +133,7 @@ def _no_new_privileges(options: Iterable[Any]) -> bool:
         ["no-new-privileges"], ["no-new-privileges:true"], ["no-new-privileges=true"])
 
 
-def _the_workspace_mount(mounts: Any, policy: Policy) -> str:
+def _the_workspace_mount(mounts: Any, policy: Policy, for_a_preview: bool = False) -> str:
     """Why the mounts are not the one workspace volume mount the sandbox makes; "" when they are."""
     if not isinstance(mounts, list) or len(mounts) != 1 or not isinstance(mounts[0], dict):
         return "exactly one mount, the run's workspace, is allowed"
@@ -138,13 +153,21 @@ def _the_workspace_mount(mounts: Any, policy: Policy) -> str:
     parts = subpath.split("/")
     if not subpath or subpath.startswith("/") or ".." in parts or "" in parts:
         return f"a volume sub-path of {subpath!r}: a run's workspace, relative and inside the volume, is required"
+    if policy.subpath_prefix:
+        prefix = policy.subpath_prefix.rstrip("/") + "/"
+        wanted = prefix + ".previews/" if for_a_preview else prefix
+        rest = subpath[len(wanted):].split("/") if subpath.startswith(wanted) else []
+        if not rest or (not for_a_preview and (len(rest) < 2 or rest[0] == ".previews")):
+            return (f"a volume sub-path of {subpath!r}: only a "
+                    + ("preview's copy under " + wanted if for_a_preview else "run's workspace under " + prefix))
     if not _zero(mount.get("BindOptions")) or not _zero(mount.get("TmpfsOptions")):
         return "bind or tmpfs options on the workspace mount"
     return ""
 
 
-def create_problem(body: Any, policy: Policy) -> str:
-    """Why this create body is not one the sandbox makes; "" when it is."""
+def create_problem(body: Any, policy: Policy, for_a_preview: bool = False) -> str:
+    """Why this create body is not one the sandbox makes (a command's container, or with `for_a_preview` a product
+    preview's); "" when it is."""
     if not isinstance(body, dict):
         return "the body is not a JSON object"
     image = str(body.get("Image") or "")
@@ -172,11 +195,14 @@ def create_problem(body: Any, policy: Policy) -> str:
         return f"tmpfs mounts {sorted(tmpfs) if isinstance(tmpfs, dict) else tmpfs!r}: only /tmp is allowed"
     if not _zero(host.get("Binds")):
         return f"Binds {host.get('Binds')!r}: no path of the host may be mounted"
-    problem = _the_workspace_mount(host.get("Mounts"), policy)
+    problem = _the_workspace_mount(host.get("Mounts"), policy, for_a_preview)
     if problem:
         return problem
     network = str(host.get("NetworkMode") or "")
-    if network not in policy.allowed_networks:
+    if for_a_preview:
+        if not policy.preview_network or network != policy.preview_network:
+            return f"a preview on network {network!r}: only the preview network {policy.preview_network!r}"
+    elif network not in policy.allowed_networks or (policy.preview_network and network == policy.preview_network):
         return f"network mode {network!r}: only {', '.join(policy.allowed_networks)}"
     endpoints = ((body.get("NetworkingConfig") or {}).get("EndpointsConfig") or {})
     if not isinstance(endpoints, dict) or set(endpoints) - {network}:
@@ -223,8 +249,10 @@ def _image_allowed(reference: str, policy: Policy) -> bool:
 
 
 def _a_sandbox_container(identifier: str, policy: Policy) -> bool:
-    """A name the sandbox gives, or an id (or a 12-character-or-longer prefix of one) the broker created."""
-    if re.match(policy.container_name, identifier):
+    """A name the sandbox or a preview gives, or an id (or a 12-character-or-longer prefix of one) the broker
+    created."""
+    if re.match(policy.container_name, identifier) or (policy.preview_network
+                                                       and re.match(policy.preview_name, identifier)):
         return True
     return len(identifier) >= 12 and any(created.startswith(identifier) for created in policy.created)
 
@@ -239,14 +267,17 @@ def decide(method: str, target: str, body: bytes, policy: Policy) -> Decision:
         return allow()
     if method == "POST" and path == "/containers/create":
         name = query.get("name", "")
-        if not re.match(policy.container_name, name):
+        for_a_preview = bool(policy.preview_network) and bool(re.match(policy.preview_name, name))
+        if not for_a_preview and not re.match(policy.container_name, name):
             return refuse(f"a container named {name!r}: only the sandbox's own names")
         try:
             parsed = json.loads(body.decode("utf-8") or "null")
         except (UnicodeDecodeError, ValueError):
             return refuse("the create body is not JSON")
-        problem = create_problem(parsed, policy)
+        problem = create_problem(parsed, policy, for_a_preview)
         return refuse(problem) if problem else allow(name=name)
+    if method == "GET" and path == "/containers/json":
+        return _a_listing(query.get("filters", ""), policy)
     found = _CONTAINER_CALL.match(path)
     if found and ((method == "POST" and found.group(2) not in ("json", "logs"))
                   or (method == "GET" and found.group(2) in ("json", "logs"))):
@@ -267,6 +298,26 @@ def decide(method: str, target: str, body: bytes, policy: Policy) -> Decision:
         reference = path[len("/images/"):-len("/json")]
         return allow() if _image_allowed(reference, policy) else refuse(f"image {reference!r} is not a sandbox image")
     return refuse(f"{method} {path} is not a call the sandbox makes")
+
+
+def _a_listing(filters: str, policy: Policy) -> Decision:
+    """`docker ps` only as the worker's sweeps ask it: filtered to the sandbox's names, or to the preview label."""
+    try:
+        parsed = json.loads(filters) if filters else {}
+    except ValueError:
+        return refuse("a container listing with unreadable filters")
+
+    def named(key: str) -> set[str]:
+        value = parsed.get(key) if isinstance(parsed, dict) else None
+        return set(value) if isinstance(value, (dict, list)) else set()
+
+    if not isinstance(parsed, dict) or set(parsed) - {"name", "label", "status"}:
+        return refuse("a container listing filtered other than by the sandbox's names or the preview label")
+    if named("name") and named("name") <= {"^sandbox-", "sandbox-"} and not named("label"):
+        return allow()
+    if policy.preview_network and named("label") == {"devflow.preview=1"} and not named("name"):
+        return allow()
+    return refuse("a container listing not filtered to the sandbox's names or the preview label")
 
 
 __all__ = ["DEFAULT_IMAGE_PREFIXES", "Decision", "Policy", "create_problem", "decide"]

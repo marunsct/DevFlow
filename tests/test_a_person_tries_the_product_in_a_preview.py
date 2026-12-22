@@ -196,14 +196,20 @@ def test_another_tenant_s_operator_cannot_start_read_or_stop_it(tmp_path, previe
     assert _worker_requests(run_id) == []
 
 
-def test_a_worker_that_runs_commands_in_itself_has_no_container_for_a_preview(tmp_path, preview_on, monkeypatch,
-                                                                              audited):
+def test_a_worker_that_runs_commands_in_itself_and_reaches_no_docker_has_no_container_for_a_preview(
+        tmp_path, preview_on, monkeypatch, audited):
+    """A worker whose commands run in itself serves previews only through Docker (LF.2357): with none, refused."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "docker").write_text("#!/bin/sh\necho 'Cannot connect to the Docker daemon' >&2\nexit 1\n")
+    (bin_dir / "docker").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{__import__('os').environ['PATH']}")
     _the_worker_serves(monkeypatch, "in-container")
     run_id = _a_run()
 
     refused = _client(_workspace(tmp_path), run_id).post(f"/api/runs/{run_id}/preview")
 
-    assert refused.status_code == 409 and "SANDBOX_EXECUTION_MODE" in refused.json()["detail"]
+    assert refused.status_code == 409 and "Docker" in refused.json()["detail"]
     assert _worker_requests(run_id) == []
 
 

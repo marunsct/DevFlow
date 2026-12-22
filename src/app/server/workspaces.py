@@ -55,6 +55,15 @@ def tenant_segment(tenant_id: str | None) -> str:
     return cleaned[:48] or "shared"
 
 
+def a_tenant_of_their_own(username: str) -> str:
+    """A new tenant for a person joining the deployment (plan U3): their name and a random part, so a later account of
+    the same name never inherits it. Found in the deep review of 2026-12-22: every added person joined the
+    administrator's tenant, saw and ran its runs, and had their workspaces in its folder."""
+    import secrets
+
+    return f"{tenant_segment(username)}-{secrets.token_hex(4)}"
+
+
 def allocate_workspace(
     run_id: str, label: str | None = None, tenant_id: str | None = None
 ) -> Path:
@@ -124,6 +133,7 @@ __all__ = [
     "delete_workspace",
     "resolve_within_workspace",
     "safe_label",
+    "a_tenant_of_their_own",
     "tenant_segment",
     "workspace_root",
 ]

@@ -68,12 +68,17 @@ def reset_password(username: str, password: str | None) -> int:
     return 0
 
 
-def create_user(username: str, password: str | None, role: str, tenant: str) -> int:
+def create_user(username: str, password: str | None, role: str, tenant: str | None) -> int:
+    """`tenant` None gives the person a tenant of their own (plan U3); name one to join it."""
     if role not in VALID_ROLES:
         print(f"Role must be one of: {', '.join(VALID_ROLES)}", file=sys.stderr)
         return 1
 
     new_password = password or _generate_password()
+    if not tenant:
+        from app.server.workspaces import a_tenant_of_their_own
+
+        tenant = a_tenant_of_their_own(username)
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT 1 FROM users WHERE username = %s", (username,))
@@ -1208,7 +1213,8 @@ def main(argv: list[str] | None = None) -> int:
     create.add_argument("username")
     create.add_argument("--password", help="Password to set; generated if omitted")
     create.add_argument("--role", default="operator", choices=VALID_ROLES)
-    create.add_argument("--tenant", default="default")
+    create.add_argument("--tenant", default=None,
+                        help="Join this tenant (e.g. default, the first administrator's); omitted: one of their own")
 
     role_cmd = sub.add_parser("set-role", help="Change a user's role")
     role_cmd.add_argument("username")

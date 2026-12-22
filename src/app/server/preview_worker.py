@@ -3,8 +3,11 @@
 Only the worker reaches Docker, and its pool may be busy with runs for hours, so previews are not Celery tasks: a
 daemon thread on the Celery parent takes the app's requests from a Redis list (`preview.REQUESTS_KEY`) and ends
 previews nobody has used for a while. A second thread says every few seconds in Redis (`preview.WORKER_KEY`, lapsing
-in seconds) that the worker serves previews and whether its commands run in containers of their own: the app refuses a start on that word,
-since only the worker carries `SANDBOX_EXECUTION_MODE`.
+in seconds) that the worker serves previews, whether its commands run in containers of their own, and whether it can
+start a preview's container: the app refuses a start on that word, since only the worker carries
+`SANDBOX_EXECUTION_MODE` and `DOCKER_HOST`. A preview needs Docker, not container mode for every product command
+(LF.2357): a worker whose commands run in itself starts previews through the sandbox broker (`deploy/sandbox-broker`),
+which passes on only a preview's or a command's own container.
 
 The product is started as the delivered start starts it (`acceptance.start_output`): its own start command
 (`command_for`), a fresh home, the plain PATH, a data directory of its own, the restored package cache where its
@@ -52,6 +55,10 @@ _FORWARDER = Path(__file__).with_name("preview_forwarder.js")
 _FORWARDER_NAME = "forward.js"
 #: How often the worker says it serves previews (`keep_saying_it_serves`): well inside `preview.WORKER_SECONDS`.
 _BEAT_SECONDS = 5
+#: How long the worker's answer to "does Docker answer me" is kept: the heartbeat asks every few seconds.
+_REACH_SECONDS = 60
+#: That answer, by the Docker it asked (the program and `DOCKER_HOST`): (when, answered).
+_REACHED: dict[tuple[str, str], tuple[float, bool]] = {}
 
 
 class CannotStart(Exception):
@@ -324,12 +331,39 @@ def handle(raw: str, client: Any = None) -> None:
         stop(request, client)
 
 
+def docker_answers(now: float | None = None) -> bool:
+    """Whether this worker can start a preview's container: a Docker program, and a daemon that answers it (through
+    the sandbox broker in a deployment). Asked at most once a minute of each Docker; never raises."""
+    from app.tools.sandbox import SandboxUnavailable, _docker_binary
+
+    try:
+        binary = _docker_binary()
+    except SandboxUnavailable:
+        return False
+    key = (binary, os.environ.get("DOCKER_HOST", ""))
+    now = time.monotonic() if now is None else now
+    asked = _REACHED.get(key)
+    if asked is not None and now - asked[0] < _REACH_SECONDS:
+        return asked[1]
+    try:
+        done = subprocess.run([binary, "version", "--format", "{{.Server.Version}}"], capture_output=True, text=True,
+                              errors="replace", timeout=15, check=False)
+        answered = done.returncode == 0 and bool(str(done.stdout or "").strip())
+    except (OSError, subprocess.SubprocessError):
+        answered = False
+    _REACHED[key] = (now, answered)
+    return answered
+
+
 def say_it_serves(client: Any = None) -> None:
-    """Tell the app this worker serves previews and whether its commands run in containers of their own: the app
-    cannot know, since only the worker carries `SANDBOX_EXECUTION_MODE`."""
+    """Tell the app this worker serves previews, whether its commands run in containers of their own, and whether it
+    can start a preview's container: the app cannot know, since only the worker carries `SANDBOX_EXECUTION_MODE` and
+    `DOCKER_HOST`. Container mode reaches Docker for every command already; a worker running commands in itself
+    asks Docker (`docker_answers`)."""
     from app.tools.sandbox import product_code_runs_in_its_own_container
 
-    preview.say_the_worker_serves(product_code_runs_in_its_own_container(), client)
+    contained = product_code_runs_in_its_own_container()
+    preview.say_the_worker_serves(contained, client, containers=contained or docker_answers())
 
 
 def serve_for_ever(stop_when: Callable[[], bool] = lambda: False) -> None:
@@ -369,5 +403,5 @@ def serve_in_the_background(stop_when: Callable[[], bool] = lambda: False) -> th
     return thread
 
 
-__all__ = ["CannotStart", "copy_the_product", "docker_command", "end_the_idle", "handle", "inner_port",
+__all__ = ["CannotStart", "copy_the_product", "docker_answers", "docker_command", "end_the_idle", "handle", "inner_port",
            "keep_saying_it_serves", "say_it_serves", "serve_for_ever", "serve_in_the_background", "start", "stop"]

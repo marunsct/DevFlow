@@ -2432,7 +2432,33 @@ def interface_defects(state: Any) -> list[Any]:
             owner="ui_ux",
             regression_test_required=False,
         ))
-    inert = [str(item) for item in saved.get("inert_parts") or [] if str(item).strip()]
+    # A control that appears only once there are records is not on the page as loaded: read the page's code (LF.2340).
+    relabelled = interface_checks.controls_renamed_in_the_page_s_code(brief, str(saved.get("shows") or ""), root)
+    if relabelled:
+        named = ", ".join(dict.fromkeys(f'"{name}"' for name, _, _ in relabelled))
+        defects.append(ReportedDefect(
+            description=(
+                f"A control the brief names is given a longer accessible name in the page's code: {named}. "
+                "`aria-label` replaces the name its text gives it, so a person who asks for it by the brief's name "
+                "- a screen reader, a voice command, a customer's own check - finds nothing, or several at once."
+            ),
+            severity="major",
+            reproduction_steps=(
+                "Read the lines named below in the product's page and script files: each sets `aria-label` to the "
+                "brief's name and more, such as the record's own title."
+            ),
+            expected_behavior=(
+                "Each control the brief names has exactly that accessible name, on every record. Anything that tells "
+                "one record's control from another's - the record's title - goes outside the name: in "
+                "`aria-describedby`, or in text beside the control."
+            ),
+            actual_behavior="; ".join(
+                f'"{name}" is renamed by `aria-label` at {where}: {written}' for name, where, written in relabelled),
+            affected_files=sorted({where.rsplit(":", 1)[0] for _, where, _ in relabelled}),
+            owner="ui_ux",
+            regression_test_required=False,
+        ))
+    inert =[str(item) for item in saved.get("inert_parts") or [] if str(item).strip()]
     if inert:
         defects.append(ReportedDefect(**INERT_PARTS_DEFECT, actual_behavior="; ".join(inert) + "."))
     overflow = int(saved.get("phone_overflow") or 0)

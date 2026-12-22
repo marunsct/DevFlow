@@ -306,3 +306,26 @@ def test_a_strengthening_that_keeps_tests_is_read_as_the_switch_firing(workspace
     path = data / "transcripts" / "run-strengthened.jsonl"
     records = [json.loads(line) for line in path.read_text().splitlines()] if path.is_file() else []
     assert "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK" in fired(records)
+
+
+def test_a_strengthening_that_keeps_nothing_is_not_read_as_the_switch_firing(workspace, monkeypatch, tmp_path_factory):
+    """Measured on the shakedown: a suite that already noticed every change got no test added, and the run's switch
+    record still listed the arm as fired. Fired means it changed the suite; a step that added nothing only reached it."""
+    import json
+
+    from app.observability import transcript
+    from app.observability.switch_firing import fired
+
+    data = tmp_path_factory.mktemp("data")
+    monkeypatch.setenv("DATA_DIR", str(data))
+    monkeypatch.setenv("RUN_TRANSCRIPT", "true")
+    ask, _ = _writes(workspace)  # the writer writes nothing in every round
+
+    with transcript.asked_for("strengthen_locked_suite", "run-nothing-kept"):
+        record = step.strengthen(workspace, brief=BRIEF, ask=ask, run=_run(workspace))
+
+    path = data / "transcripts" / "run-nothing-kept.jsonl"
+    records = [json.loads(line) for line in path.read_text().splitlines()] if path.is_file() else []
+    assert record["kept"] == 0
+    assert any(one.get("kind") == "suite_strengthened" for one in records)
+    assert "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK" not in fired(records)

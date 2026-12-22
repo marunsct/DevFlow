@@ -816,7 +816,9 @@ def _recorded(record: dict[str, Any]) -> None:
         # The product's kind under a name of its own: as `kind` it collided with the record's kind, the write raised,
         # and every strengthening went unrecorded, read as the switch never firing.
         fields["product_kind"] = fields.pop("kind", "")
-        write(_run_id_from_config(), "strengthen_locked_suite", RECORD_KIND, message=SAID, **fields)
+        # Its firing signal only when it changed the suite: a step that kept no test reached the suite, nothing more.
+        said = SAID if record.get("kept") else "The locked suite was checked before its last lock; no test was added"
+        write(_run_id_from_config(), "strengthen_locked_suite", RECORD_KIND, message=said, **fields)
     except Exception:  # noqa: BLE001 - the step stands unrecorded
         logger.debug("Could not record the suite's strengthening", exc_info=True)
 

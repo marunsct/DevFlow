@@ -22,6 +22,7 @@ this one; the mechanisms read it from here.
 from __future__ import annotations
 
 import fnmatch
+from pathlib import Path
 import re
 from dataclasses import dataclass, replace
 from typing import Iterable, Mapping
@@ -1258,6 +1259,32 @@ def image_of(row: LanguageSupport) -> str | None:
     from app.stacks.packs import _sandbox
 
     return _sandbox.PLAYWRIGHT_IMAGE if row.sandbox_toolchain == "node" else _sandbox.built_image(row.sandbox_toolchain)
+
+
+def language_of_files(root: str | Path, most_files: int = 2000) -> LanguageSupport | None:
+    """The row most of a workspace's own source files are written in, or None when it holds none.
+
+    For a workspace with no pack record (a run started from an earlier product): chosen by its executable alone, its
+    `sh start.sh` ran in a bare image with no toolchain. Hidden folders and installed or built ones are not counted.
+    """
+    import os
+
+    counts: dict[str, int] = {}
+    by_suffix = {suffix: row.name for row in LANGUAGES for suffix in row.suffixes}
+    seen = 0
+    for _folder, folders, files in os.walk(Path(root)):
+        # Pruned before they are entered: an installed tree is the largest part of a workspace.
+        folders[:] = [f for f in folders if not f.startswith(".") and f not in NOT_THE_PRODUCT and f not in BUILT_BY_NAME]
+        for file in files:
+            name = by_suffix.get(Path(file).suffix.lower())
+            if name:
+                counts[name] = counts.get(name, 0) + 1
+                seen += 1
+        if seen >= most_files:
+            break
+    if not counts:
+        return None
+    return language(max(sorted(counts), key=lambda name: counts[name]))
 
 
 def image_for_executable(executable: str) -> str | None:

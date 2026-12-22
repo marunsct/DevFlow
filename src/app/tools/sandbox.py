@@ -1658,9 +1658,17 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     # A pack that names no image (a proven setup) still names its language: that row's image holds the toolchain for
     # every command of the run, a shell's included. Chosen by executable alone, the product's `sh start.sh` of a
     # preview ran in a bare Debian and its `exec node server.js` found no Node (exit code 127).
-    from app.stacks.languages import image_of, language
+    from app.stacks.languages import image_of, language, language_of_files
 
     row = language(str(getattr(found[0], "language", "") or "")) if found is not None else None
+    if row is None and found is None and workspace is not None:
+        # No pack record at all (a run started from an earlier product): the language its own files are written in.
+        # Chosen by executable alone, such a run's `sh start.sh` ran in a bare image: `python3: not found`, a correct
+        # product refused at release.
+        try:
+            row = language_of_files(workspace)
+        except OSError:
+            row = None
     tabled_for_the_pack = image_of(row) if row is not None else None
     if tabled_for_the_pack:
         return tabled_for_the_pack

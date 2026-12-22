@@ -225,6 +225,26 @@ show what it did with it.
   fails alone. A suite that fell without a code change (host load, a stale compile cache, a changed port) is
   investigated at once.
 - Tests do not read the developer's model server (`tests/conftest.py` stubs `server_profile.read`).
+- **Whole runs on a scripted model** (plan item 10, LF.2354): `tests/test_a_whole_run_goes_from_the_brief_to_its_end_on_a_scripted_model.py`
+  runs the real compiled graph from intake to its end on a tiny Python library brief - a clean run to its release, a
+  defect found and fixed, a sprint its fixers cannot finish escalated to a person - in about 40 s for the three
+  (`PYTHONPATH=src ENV=development .venv/bin/python -m pytest <that file> -q --no-cov -p no:cacheprovider`; the suite
+  runs them too). The model is `ScriptedModel` (`tests/a_scripted_run.py`): each stage's conversation, read from the
+  thread the harness opened for it, gets the turns `tests/whole_run_replies.py` writes for that stage - files through
+  `write_artifact`/`edit_artifact`, then its answer in its schema. The package registry is stood in for (a venv with
+  the test interpreter's packages, an install fetches nothing); every other command (the product's tests, the
+  locked suite, git) runs for real in the sandbox's in-container mode. The run goes as the product ships: built-in
+  fixes on, thorough delivery, linear mode, no judgement model. When a change adds a stage or a new answer schema the
+  run waits on, the test fails with `the script has no turns for stage ...`: add that stage's reply to
+  `wordcount_script`, never loosen the assertions. A failure prints the node path, the stage the model last
+  answered and the last tool results it was given (`dump`).
+- **CI on the working branch:** `.github/workflows/working-branch.yml` runs on every push to
+  `harness-hardening-session` that touches `src/`, `tests/`, `pyproject.toml` or `uv.lock` (documents alone start
+  nothing; a newer push cancels an older run): one job runs the three whole runs, one the rest of the suite across
+  the runner's cores, both on Python 3.12 with no coverage, as `loop.sh suite`. No test needs the model or the
+  sandbox's Docker; the suite's own Postgres and Redis come from the runner's Docker (testcontainers), as in
+  `ci.yml`, which still runs on `main` only. Read a red run with `gh run list --branch harness-hardening-session` and
+  `gh run view <id> --log-failed`.
 
 ## 5. Watching and auditing a run
 

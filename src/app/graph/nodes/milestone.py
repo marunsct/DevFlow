@@ -68,6 +68,15 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     milestone = state["milestone_plan"]
     outputs = state.get("specialist_outputs", {})
     changed_files = _the_files_this_milestone_changed(state, outputs)
+    # Each work order's stated change looked for before the review: one not performed is sent back once, then
+    # recorded (plan item 3, `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, off until measured). On the review's first entry.
+    from app.graph import findings_on_a_check
+
+    if not state.get("pending_inner_thread_id"):
+        not_performed = findings_on_a_check.orders_not_performed(
+            state, changed_files, most_revisions=FAST_MILESTONE_REVISIONS if _fast_delivery() else MAX_MILESTONE_REVISIONS)
+        if not_performed is not None:
+            return not_performed
     test_evidence = "\n".join(test for output in outputs.values() for test in output.tests) or "(none recorded)"
     cycle = state.get("remediation")
     defect_report = build_defect_report(cycle) if cycle else "No remediation cycle data."
@@ -129,6 +138,8 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     request = with_the_conditions(request, state)
     request["messages"][-1]["content"] += _fixes_a_review_must_not_undo(state)
     request["messages"][-1]["content"] += _the_code_review_s_advice(state)
+    # Each blocking or major finding asked for the check that shows it (plan item 3, off until measured).
+    request = findings_on_a_check.with_checks_asked(request)
     # The contract the code is held to, whole: a service that drifted from
     # it (`username` where the specification said `full_name`) is the
     # review's to catch, and it saw only the specification's headings.
@@ -193,6 +204,10 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     review = _through("the_command_record_contradicts", review, _findings_the_command_record_contradicts(review, root))
     review = _through("a_present_file_disproves", review, _findings_a_present_file_disproves(review, root))
     review = _through("no_measure_holds", review, _findings_no_measure_holds(review, root))
+    # A gating finding whose own check does not fail now is a note, not a send-back (plan item 3, off until measured);
+    # the review leaves here as the workflow's own schema either way.
+    review = _through("without_a_failing_check", review,
+                      findings_on_a_check.milestone_findings_judged(review, state, root, review_round))
     review = _through("a_pass_over_its_own_findings", review,
                       _a_pass_over_its_own_findings(review, root, "accepted", "milestone_review"))
     review = _through("nothing_in_it_gates", review, _accepted_when_nothing_in_it_gates(review, root))

@@ -88,7 +88,19 @@ except Exception:
     pass
 events = [record for record in records if record.get("kind") == "defect"]
 notes = run_notes(events)
-events = joined_by_id([event for event in events if event not in notes])
+# Findings judged by their checks and work orders proved (FINDINGS_CLOSE_ON_A_FAILING_CHECK): counted, not stories.
+JUDGED = {"finding with a failing check", "finding made a note", "work order not performed",
+          "rounds stopped: no test or check changed"}
+judged = [e for e in events if e.get("event") in JUDGED
+          or (e.get("event") == "closed by its check" and e.get("index") is None)]
+if judged or any(e.get("event") == "closed by its check" for e in events):
+    try:
+        from app.observability.defect_ledger import finding_check_counts
+
+        print(f"== findings judged by their checks: {finding_check_counts(events)}")
+    except Exception:
+        pass
+events = joined_by_id([event for event in events if event not in notes and event not in judged])
 if notes:
     print(f"== notes about the run, not one defect ({len(notes)})")
     for note in notes:

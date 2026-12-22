@@ -120,6 +120,8 @@ x-app-env: &app-env
   FAST_DESIGN_GATE_ON_PRODUCT_BREAKING: ${FAST_DESIGN_GATE_ON_PRODUCT_BREAKING:-on}
   # LF.2107: a review finding of a gating severity still open holds the release once (off until measured).
   GATING_FINDING_HOLDS_RELEASE: ${GATING_FINDING_HOLDS_RELEASE:-on}
+  # LF.2348 (plan item 3, arm C): a gating review finding closes on a check, a work order on a proof (off until measured).
+  FINDINGS_CLOSE_ON_A_FAILING_CHECK: ${FINDINGS_CLOSE_ON_A_FAILING_CHECK:-off}
   # LF.1395: in thorough delivery a red test round takes the harness's own round (off until measured).
   MEASURED_ROUND_WHEN_RED: ${MEASURED_ROUND_WHEN_RED:-off}
   # LF.1406: fix stages keep the files they were reading after a summary (off until measured).

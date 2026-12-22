@@ -209,6 +209,8 @@ def drive(script: Script, root: Path, brief: str, monkeypatch, *, a_person_decid
     monkeypatch.setenv("EXECUTION_MODE", "linear")
     monkeypatch.setenv("DELIVERY_MODE", "thorough")
     monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "in-container")
+    # The scaffold, builds and suites run for real: this run's own setting, not one a developer's `.env` lends it.
+    monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
     offline_installs(monkeypatch)
     monkeypatch.setenv("DATA_DIR", str(root.parent / "data"))
     model = ScriptedModel(script=script, calls=[])

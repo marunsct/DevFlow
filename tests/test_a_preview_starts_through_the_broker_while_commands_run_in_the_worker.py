@@ -164,6 +164,16 @@ def test_the_preview_s_own_create_passes_the_broker():
     assert _decide(_preview_create()).allowed
 
 
+def test_a_preview_in_any_image_the_language_table_names_passes_the_broker():
+    """A preview runs in its pack's language's image when its pack names none (LF.2361): each must pass."""
+    from app.stacks import languages
+
+    images = {languages.image_of(row) for row in languages.LANGUAGES} - {None}
+    assert images
+    for image in sorted(images):
+        assert _decide(_preview_create(Image=image)).allowed, image
+
+
 @pytest.mark.parametrize("changes", [
     {"HostConfig__NetworkMode": "bridge", "NetworkingConfig__EndpointsConfig": {"bridge": {}}},
     {"HostConfig__NetworkMode": "langchain_default", "NetworkingConfig__EndpointsConfig": {"langchain_default": {}}},

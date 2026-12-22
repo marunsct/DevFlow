@@ -94,21 +94,9 @@ def command_for(repo_root: str | Path) -> tuple[list[str], str] | None:
         where = suite.location(repo_root)
         project_name = where[0] if where else ""
         project = Path(repo_root) / project_name
-        if (project / "start.sh").is_file():
-            return ["sh", "start.sh"], project_name
-        if (project / "package.json").is_file():
-            data = json.loads((project / "package.json").read_text(encoding="utf-8"))
-            scripts = data.get("scripts") if isinstance(data, dict) else None
-            if isinstance(scripts, dict) and str(scripts.get("start") or "").strip():
-                return ["npm", "start"], project_name
-        if (project / "Procfile").is_file():
-            line = _A_PROCFILE_LINE.search((project / "Procfile").read_text(encoding="utf-8", errors="replace"))
-            if line:
-                return ["sh", "-c", line.group(1).strip()], project_name
-        if (project / "Makefile").is_file():
-            target = _A_MAKE_TARGET.search((project / "Makefile").read_text(encoding="utf-8", errors="replace"))
-            if target:
-                return ["make", target.group(1)], project_name
+        stated = _a_stated_start(project)
+        if stated:
+            return stated, project_name
         for name, argv in _ENTRY_FILES:
             if (project / name).is_file():
                 return _with_its_python(project, argv), project_name
@@ -116,6 +104,89 @@ def command_for(repo_root: str | Path) -> tuple[list[str], str] | None:
     except Exception:  # noqa: BLE001 - nothing known to run
         logger.debug("Could not find the project's start command", exc_info=True)
         return None
+
+
+def _a_stated_start(project: Path) -> list[str] | None:
+    """The start the project states itself: its `start.sh`, its manifest's start script, a `Procfile`'s web process
+    or a `Makefile` target; None when it states none."""
+    if (project / "start.sh").is_file():
+        return ["sh", "start.sh"]
+    if (project / "package.json").is_file():
+        data = json.loads((project / "package.json").read_text(encoding="utf-8"))
+        scripts = data.get("scripts") if isinstance(data, dict) else None
+        if isinstance(scripts, dict) and str(scripts.get("start") or "").strip():
+            return ["npm", "start"]
+    if (project / "Procfile").is_file():
+        line = _A_PROCFILE_LINE.search((project / "Procfile").read_text(encoding="utf-8", errors="replace"))
+        if line:
+            return ["sh", "-c", line.group(1).strip()]
+    if (project / "Makefile").is_file():
+        target = _A_MAKE_TARGET.search((project / "Makefile").read_text(encoding="utf-8", errors="replace"))
+        if target:
+            return ["make", target.group(1)]
+    return None
+
+
+#: Kinds of product that are a page and nothing more: no server of their own beyond serving their files.
+_A_PAGE_ONLY = frozenset({"browser_app"})
+#: The page a browser opens first in a folder of files.
+PAGE_FILE = "index.html"
+#: How many folders below the project the page is looked for when the project's own folder has none.
+_PAGE_DEPTH = 2
+
+
+def page_served_as_files(repo_root: str | Path) -> str | None:
+    """The folder, from the workspace, whose `index.html` is the product, when the product is a page with no server
+    of its own (by its pack's kind and the run's own) and states no start of its own; None otherwise. Never raises.
+
+    Its user opens the page's files, so they are served as they are. Measured on a preview of a page-only product
+    whose setup stated no start: `command_for` fell to its entry-file guess and started the page's own script as a
+    server, which ended at once ("the product stopped by itself with exit code 0"), so no page was ever shown.
+    """
+    try:
+        from app.acceptance import suite
+        from app.stacks import contract
+
+        found = contract.the_pack(repo_root)
+        if not found:
+            return None
+        pack, record = found
+        kinds = {str(getattr(pack, "kind", "") or ""), str((record or {}).get("product_kind") or "")} - {""}
+        if not kinds or not kinds <= _A_PAGE_ONLY:
+            return None
+        where = suite.location(repo_root)
+        project_name = where[0] if where else ""
+        project = Path(repo_root) / project_name
+        if _a_stated_start(project):
+            return None
+        skipped = {str(getattr(pack, name, "") or "") for name in ("unit_dir", "acceptance_dir", "evidence_dir")}
+        folder = _the_page_folder(project, skipped - {""})
+        if folder is None:
+            return None
+        relative = folder.relative_to(Path(repo_root)).as_posix()
+        return "" if relative == "." else relative
+    except Exception:  # noqa: BLE001 - started as `command_for` says, as before
+        logger.debug("Could not tell whether the product is a page served as its files", exc_info=True)
+        return None
+
+
+def _the_page_folder(project: Path, skipped: set[str]) -> Path | None:
+    """The project's own folder when it holds the page, else the shallowest folder below it that does, leaving out
+    what a tool filled, hidden folders and the test folders."""
+    from app.stacks.languages import NOT_THE_PRODUCT
+
+    if (project / PAGE_FILE).is_file():
+        return project
+    level = [project]
+    for _ in range(_PAGE_DEPTH):
+        below = sorted(child for folder in level for child in folder.iterdir()
+                       if child.is_dir() and not child.is_symlink() and not child.name.startswith(".")
+                       and child.name not in NOT_THE_PRODUCT and child.name not in skipped)
+        found = [child for child in below if (child / PAGE_FILE).is_file()]
+        if found:
+            return found[0]
+        level = below
+    return None
 
 
 def _data_variable(repo_root: str | Path) -> str:
@@ -361,5 +432,6 @@ def add_to(repo_root: str | Path, result: Any) -> None:
         logger.debug("Could not add what the start wrote", exc_info=True)
 
 
-__all__ = ["START_MARK", "STILL_RUNNING", "add_to", "command_for", "has_nothing_to_start", "how_it_is_used_fails", "in_text",
-           "the_suite_could_not_reach_it", "what_it_wrote", "what_proves_the_start"]
+__all__ = ["PAGE_FILE", "START_MARK", "STILL_RUNNING", "add_to", "command_for", "has_nothing_to_start",
+           "how_it_is_used_fails", "in_text", "page_served_as_files", "the_suite_could_not_reach_it", "what_it_wrote",
+           "what_proves_the_start"]

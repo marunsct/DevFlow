@@ -1,0 +1,12 @@
+# Every 5 minutes, from 2 minutes after the user manager starts (login, or boot with lingering on): see devflow-watchdog.service.
+[Unit]
+Description=DevFlow harness watchdog every 5 minutes
+
+[Timer]
+OnStartupSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=devflow-watchdog.service
+
+[Install]
+WantedBy=timers.target

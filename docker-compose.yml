@@ -80,6 +80,8 @@ x-app-env: &app-env
   UNIT_TEST_FIX_BY_FAILURE: ${UNIT_TEST_FIX_BY_FAILURE:-on}
   # LF.2338: a failing unit test file beside a green locked suite rewritten on its own before it is raised; off until measured.
   UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE: ${UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE:-off}
+  # LF.2349 (combined plan item 4, arm D): the unit tests run when written and after each rewrite while building; off until measured.
+  UNIT_TESTS_RUN_WHEN_WRITTEN: ${UNIT_TESTS_RUN_WHEN_WRITTEN:-off}
   DRAFTING_IN_WAVES: ${DRAFTING_IN_WAVES:-on}
   DIAGNOSE_A_RECURRING_CAUSE: ${DIAGNOSE_A_RECURRING_CAUSE:-on}
   # Deep review 2026-11-29 item 2: no third fixer of a defect without something new in hand (off until measured).

@@ -188,6 +188,8 @@ def effects(records: list[dict], decisions: str = "") -> list[str]:
         ("PA.15", "app.analysis.unit_failure_side", lambda m: m.effects_lines(records)),
         # LF.2338: failing unit test files rewritten on their own beside a green suite, kept and put back.
         ("LF.2338", "app.graph.unit_tests_repaired", lambda m: m.effects_lines(records)),
+        # LF.2349: the unit tests run when written: files checked, did not load, sent back, fixed, drift after rewrites.
+        ("LF.2349", "app.graph.unit_tests_at_writing", lambda m: m.effects_lines(records)),
         ("PA.4", "app.graph.suite_by_file", lambda m: m.effects_lines(records)),
         # TR.2 and TR.6: reads while reading was withheld, refused by class against run; writes at the call budget.
         ("TR.2/TR.6", "app.agents.withheld_records", lambda m: m.effects_lines(records)),

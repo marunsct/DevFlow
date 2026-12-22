@@ -284,3 +284,25 @@ def test_the_stage_strengthens_the_suite_then_hands_on_to_the_release(workspace,
     assert update["stage"] == "release"
     assert mutation.what_the_suite_does_not_notice(workspace, run=_run(workspace)) == []
     assert suite_strengthened.wanted(state) is False
+
+
+def test_a_strengthening_that_keeps_tests_is_read_as_the_switch_firing(workspace, monkeypatch, tmp_path_factory):
+    """Measured on a sealed shakedown run: the step kept 2 added tests, and the run's switch record still read
+    `LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK` as never fired - its transcript record was never written. An arm that
+    reads as never acting is judged on nothing in the frozen week."""
+    import json
+
+    from app.observability import transcript
+    from app.observability.switch_firing import fired
+
+    data = tmp_path_factory.mktemp("data")
+    monkeypatch.setenv("DATA_DIR", str(data))
+    monkeypatch.setenv("RUN_TRANSCRIPT", "true")
+    ask, _ = _writes(workspace, HOLDS)
+
+    with transcript.asked_for("strengthen_locked_suite", "run-strengthened"):
+        step.strengthen(workspace, brief=BRIEF, ask=ask, run=_run(workspace))
+
+    path = data / "transcripts" / "run-strengthened.jsonl"
+    records = [json.loads(line) for line in path.read_text().splitlines()] if path.is_file() else []
+    assert "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK" in fired(records)

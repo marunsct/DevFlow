@@ -812,7 +812,11 @@ def _recorded(record: dict[str, Any]) -> None:
     try:
         from app.observability.transcript import _run_id_from_config, record as write
 
-        write(_run_id_from_config(), "strengthen_locked_suite", RECORD_KIND, message=SAID, **summary(record))
+        fields = summary(record)
+        # The product's kind under a name of its own: as `kind` it collided with the record's kind, the write raised,
+        # and every strengthening went unrecorded, read as the switch never firing.
+        fields["product_kind"] = fields.pop("kind", "")
+        write(_run_id_from_config(), "strengthen_locked_suite", RECORD_KIND, message=SAID, **fields)
     except Exception:  # noqa: BLE001 - the step stands unrecorded
         logger.debug("Could not record the suite's strengthening", exc_info=True)
 

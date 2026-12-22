@@ -183,7 +183,8 @@ def static_problems(bench: Path) -> list[str]:
             problems.append(f"{name} quotes words that are not in brief.md: {quote[:120]!r}")
     if source_of(spec):
         source = BENCHMARKS / source_of(spec) / "capability"
-        for path in sorted(p for p in source.rglob("*") if p.is_file()):
+        # The files a person wrote, not what an interpreter left beside them (`__pycache__` differs by run and host).
+        for path in sorted(p for p in source.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
             mine = folder / path.relative_to(source)
             if not mine.is_file() or mine.read_bytes() != path.read_bytes():
                 problems.append(f"{mine.relative_to(ROOT)} is not {path.relative_to(ROOT)} unchanged")

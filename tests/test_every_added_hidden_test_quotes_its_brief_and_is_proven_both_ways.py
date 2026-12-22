@@ -113,3 +113,22 @@ def test_a_quote_may_join_parts_of_one_sentence_in_order():
     brief = "It reads only numbers from 1 to 3999, and only the **form** to_roman\n writes."
     assert CHECKER.quote_in_brief("It reads only numbers ... the form to_roman writes.", brief)
     assert not CHECKER.quote_in_brief("the form to_roman writes ... It reads only numbers", brief)
+
+
+def test_a_sibling_holds_its_source_s_set_and_compiled_leftovers_are_not_compared(tmp_path, monkeypatch):
+    """Measured on the first full check: a source set's `__pycache__` (written when it ran on its own reference)
+    differed from each sibling's, and all ten siblings of one family were refused for it."""
+    source = _family(tmp_path, monkeypatch)
+    sibling = source.parent / "kit-lib-other"
+    (sibling / "capability").mkdir(parents=True)
+    (sibling / "brief.md").write_text(_BRIEF)
+    (sibling / "bench.json").write_text(json.dumps({"kind": "library", "runner": "pytest", "module": "kit", "tests": 1,
+                                                    "tests_from": "kit-lib",
+                                                    "capability": {"runner": "pytest", "tests": 2, "any_size": True}}))
+    (sibling / "capability" / "test_kit_capability.py").write_text(_TESTS)
+    (source / "capability" / "__pycache__").mkdir()
+    (source / "capability" / "__pycache__" / "test_kit_capability.cpython-314.pyc").write_bytes(b"compiled here")
+
+    assert CHECKER.static_problems(sibling) == []
+    (sibling / "capability" / "test_kit_capability.py").write_text(_TESTS.replace("== 6", "== 6.0"))
+    assert any("is not" in p and "unchanged" in p for p in CHECKER.static_problems(sibling))

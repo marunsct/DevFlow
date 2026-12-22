@@ -620,18 +620,33 @@ export const RunDashboard: React.FC = () => {
     if (!runId) return;
     setActionLoading(true);
     try {
-      try {
-        await startRun(runId, {});
-      } catch (err: any) {
-        // A brief too large for what has been measured starts only on the person's confirmation (owner, 2026-12-04).
-        if (err.response?.status !== 428) throw err;
-        const yes = await askConfirm({
-          title: 'Start a brief larger than what has been measured?',
-          message: `${String(err.response?.data?.detail ?? '').split(' To start it anyway')[0]} It may end in a partial delivery.`,
-          confirmLabel: 'Start it anyway',
-        });
-        if (!yes) return;
-        await startRun(runId, { confirm_large_brief: true });
+      // Each confirmation the server asks for is asked here and sent with the next try: a brief too large for what
+      // has been measured (owner, 2026-12-04), and a paid model (combined plan item 11), each named in the server's words.
+      const confirmed: { confirm_large_brief?: boolean; confirm_paid_model?: boolean } = {};
+      for (;;) {
+        try {
+          await startRun(runId, confirmed);
+          break;
+        } catch (err: any) {
+          if (err.response?.status !== 428) throw err;
+          const said = String(err.response?.data?.detail ?? '');
+          const paid = said.includes('confirm_paid_model');
+          const flag = paid ? 'confirm_paid_model' : 'confirm_large_brief';
+          if (confirmed[flag]) throw err;
+          const yes = await askConfirm(paid
+            ? {
+                title: 'Start this run on a paid model?',
+                message: said.split(' To start it anyway')[0],
+                confirmLabel: 'Spend on it',
+              }
+            : {
+                title: 'Start a brief larger than what has been measured?',
+                message: `${said.split(' To start it anyway')[0]} It may end in a partial delivery.`,
+                confirmLabel: 'Start it anyway',
+              });
+          if (!yes) return;
+          confirmed[flag] = true;
+        }
       }
       await fetchState();
     } catch (err: any) {

@@ -21,10 +21,10 @@ interface Props {
  *
  * On: the run's requests keep going to its own server, whatever the settings become. Off: from the next request
  * it follows the settings. Either way it works while the run is running: a request already sent finishes where
- * it was sent. The switch moves at once and goes back if the server refuses.
+ * it was sent. It asks first, naming the model; then the switch moves at once and goes back if the server refuses.
  */
 export const ModelPinSwitch: React.FC<Props> = ({ runId, pinned, model, endpoint, onChanged, compact }) => {
-  const { notify } = useFeedback();
+  const { notify, confirm } = useFeedback();
   const [on, setOn] = useState(pinned);
   const [busy, setBusy] = useState(false);
 
@@ -42,6 +42,22 @@ export const ModelPinSwitch: React.FC<Props> = ({ runId, pinned, model, endpoint
   const flip = async () => {
     if (busy) return;
     const wanted = !on;
+    // Either way the run's next requests may go to another model, a paid one included: asked first (combined plan
+    // item 11 - one unconfirmed click on this switch ended a hosted run's credit).
+    const yes = await confirm(
+      wanted
+        ? {
+            title: `Keep this run on ${where || 'the model it last ran on'}?`,
+            message: `From its next request the run stays on ${where || 'that model'}, whatever the model settings become. A paid model keeps spending until the run ends or its spending ceiling pauses it.`,
+            confirmLabel: 'Keep it on this model',
+          }
+        : {
+            title: 'Let this run follow the model settings?',
+            message: `From its next request the run leaves ${where || 'its model'} for whatever model the settings name, which may be another model, a paid one included.`,
+            confirmLabel: 'Follow the settings',
+          },
+    );
+    if (!yes) return;
     setOn(wanted);
     setBusy(true);
     try {

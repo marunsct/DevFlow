@@ -234,6 +234,15 @@ class StartRunRequest(BaseModel):
             "it is kept on the run. Green and amber briefs need none."
         ),
     )
+    confirm_paid_model: bool = Field(
+        default=False,
+        description=(
+            "The person's confirmation that this run may spend money on a paid (hosted) model: the frontier model "
+            "when it is used (asked for, or left unsaid), or a per-run provider override that is hosted. Without it "
+            "such a start is refused with HTTP 428 (header X-Confirmation-Needed: paid-model), naming the model and "
+            "the run's spending ceiling. use_frontier_model: false needs none."
+        ),
+    )
 
 
 class RunStage(BaseModel):

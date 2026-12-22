@@ -478,6 +478,23 @@ def create_runs_router(
             if frontier["problem"]:
                 raise HTTPException(status_code=409, detail=frontier["problem"])
 
+        # A paid model only on the person's explicit yes (combined plan item 11): one unconfirmed click spent a
+        # hosted run's whole credit. Unsaid is the frontier model, so a script that leaves the choice out must
+        # confirm too; `use_frontier_model: false` (the operator loop's FRONTIER=false) needs nothing.
+        from app.models import paid_models
+
+        unpaid_for = await asyncio.to_thread(
+            lambda: paid_models.start_refused(
+                use_frontier_model=body.use_frontier_model,
+                local_only=bool(getattr(record, "local_only", False)),
+                llm_provider=body.llm_provider,
+                openai_base_url=body.openai_base_url,
+                confirmed=body.confirm_paid_model,
+            )
+        )
+        if unpaid_for:
+            raise HTTPException(status_code=428, detail=unpaid_for, headers={"X-Confirmation-Needed": "paid-model"})
+
         # On a single node the files are already here and this is a no-op. On
         # more than one, the upload may have landed on a different replica's
         # disk, so pull it back from object storage before reading.
@@ -588,6 +605,7 @@ def create_runs_router(
                 "reviewer": body.reviewer,
                 "workspace_source": seeded.provenance,
                 **({"large_brief_confirmed": True, "fit_reasons": list(fit.get("reasons") or [])} if confirmed else {}),
+                **({"paid_model_confirmed": True} if body.confirm_paid_model else {}),
             },
         )
         return {"message": f"Run {run_id} started."}
@@ -768,6 +786,7 @@ def create_runs_router(
             reviewer=record.reviewer,
             auto_approve=record.auto_approve,
             model_overrides=record.model_overrides,
+            local_only=bool(getattr(record, "local_only", False)),
         )
         record_audit(
             actor=user.username, tenant_id=user.tenant_id, action="run.clone",

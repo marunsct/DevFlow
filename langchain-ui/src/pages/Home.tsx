@@ -1,5 +1,5 @@
 import { browserCanNotify, wantNotifications } from '../lib/notify';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { UploadCloud, FileText, PlayCircle, FolderOpen } from 'lucide-react';
 import { api, createRun, deleteRun, startRun, getFrontierStatus, getOperatorHealth, getOutcomes, pullRequestDeliveryOn, uploadCodebase, type FrontierStatus, type RunForecast, type WaitingRun } from '../api';
@@ -77,6 +77,12 @@ const Choice: React.FC<{ id: string; on: boolean; onPick: () => void; title: str
   </button>
 );
 
+/** The run's spending ceiling in words, for the paid-model confirmation. */
+const ceilingWords = (ceiling: number | null | undefined) =>
+  ceiling
+    ? `The run is paused when its known spend reaches ${'$'}${ceiling.toFixed(2)} (MAX_RUN_COST_USD).`
+    : 'No spending ceiling is set (MAX_RUN_COST_USD): the run spends until it ends.';
+
 export const Home: React.FC = () => {
   const [files, setFiles] = useState<File[]>([]);
   const [workspaceLabel, setWorkspaceLabel] = useState<string>('');
@@ -92,14 +98,17 @@ export const Home: React.FC = () => {
   // How this run delivers. Chosen per run: it is not a setting of the models.
   const [deliveryMode, setDeliveryMode] = useState<'fast' | 'thorough'>('fast');
   // Whether the stages that need judgement use the frontier model. Off, every
-  // stage runs on the local build model.
-  const [useFrontierModel, setUseFrontierModel] = useState<boolean>(true);
+  // stage runs on the local build model. Off by default and never ticked by a saved
+  // default (combined plan item 11): a paid model is a choice made for each run.
+  const [useFrontierModel, setUseFrontierModel] = useState<boolean>(false);
+  // The person's yes to spending on a paid frontier model for this run, asked beside the box.
+  const [paidConfirmed, setPaidConfirmed] = useState(false);
+  // The server's refusal of a paid start the form did not know to ask about (its words name the model and ceiling).
+  const [paidRefused, setPaidRefused] = useState<string | null>(null);
   // What the agents may look up on the internet in this run (plan WL.3); kept with the run.
   const [internetLookups, setInternetLookups] = useState<InternetLookups>('always');
   // Consent to product research (plan HK.10): asked afresh for every run, never kept with the form's defaults.
   const [productResearch, setProductResearch] = useState<boolean>(false);
-  // Set once the server says no frontier model is configured. See the check below.
-  const noFrontierModel = useRef(false);
   // Minutes a review gate waits for a person before approving itself; blank
   // waits however long it takes.
   const [approvalTimeout, setApprovalTimeout] = useState<string>('');
@@ -126,7 +135,6 @@ export const Home: React.FC = () => {
       if (!live || !saved) return;
       if (saved.delivery_mode) setDeliveryMode(saved.delivery_mode);
       if (saved.internet_lookups && INTERNET_LOOKUPS.some(([id]) => id === saved.internet_lookups)) setInternetLookups(saved.internet_lookups);
-      if (saved.use_frontier_model !== undefined) setUseFrontierModel(saved.use_frontier_model && !noFrontierModel.current);
       if (saved.unattended !== undefined) setUnattended(saved.unattended);
       if (saved.auto_approve !== undefined) setAutoApprove(saved.auto_approve);
       if (saved.approval_timeout_minutes) setApprovalTimeout(String(saved.approval_timeout_minutes));
@@ -193,18 +201,11 @@ export const Home: React.FC = () => {
   const [largeConfirmed, setLargeConfirmed] = useState(false);
   // Whether the frontier model is configured and answering, asked when the box is ticked.
   const [frontier, setFrontier] = useState<FrontierStatus | null>(null);
-  // With no frontier model configured the box starts unticked (owner, 2026-10-20):
-  // a ticked box could only block the start. Asked once; a saved default cannot
-  // tick it back. One that is configured and not answering stays ticked and says why.
+  // Asked once on opening, so the box can say at once whether the model is paid and what bounds the spend.
   useEffect(() => {
     let live = true;
     getFrontierStatus()
-      .then((found) => {
-        if (!live || !found || found.configured) return;
-        noFrontierModel.current = true;
-        setFrontier(found);
-        setUseFrontierModel(false);
-      })
+      .then((found) => { if (live && found) setFrontier(found); })
       .catch(() => undefined);
     return () => {
       live = false;
@@ -245,6 +246,14 @@ export const Home: React.FC = () => {
     setRefusedForSize(null);
   };
   const needsConfirmation = Boolean(fit?.needs_confirmation) || refusedForSize !== null;
+  // A paid frontier model needs the person's yes; one whose status is not known yet is treated as paid.
+  const paidModel = useFrontierModel && (paidRefused !== null || frontier?.paid !== false);
+  const paidUnconfirmed = paidModel && !paidConfirmed;
+  const chooseFrontier = (on: boolean) => {
+    setUseFrontierModel(on);
+    setPaidConfirmed(false);
+    if (!on) setPaidRefused(null);
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -294,6 +303,10 @@ export const Home: React.FC = () => {
         return;
       }
     }
+    if (paidUnconfirmed) {
+      setError('The frontier model is paid: confirm the spend beside it, or untick it to run on the local model.');
+      return;
+    }
 
     if (notifyMe && involvement !== 'hands_off') void wantNotifications(true);
     setIsUploading(true);
@@ -330,6 +343,7 @@ export const Home: React.FC = () => {
         approval_timeout_minutes:
           !unattended && parseInt(approvalTimeout, 10) > 0 ? parseInt(approvalTimeout, 10) : undefined,
         confirm_large_brief: needsConfirmation && largeConfirmed ? true : undefined,
+        confirm_paid_model: useFrontierModel && paidConfirmed ? true : undefined,
         review_policy: unattended
           ? { product_intake: false, technical_specification: false, acceptance_tests: false, sprint_plan: false, sprint: false, release: false, escalation: false }
           : {
@@ -382,7 +396,12 @@ export const Home: React.FC = () => {
       // The message only: a request error carries the request it failed on, tokens included.
       console.error(err?.message ?? 'The run could not start.');
       if (created) await deleteRun(created).catch(() => undefined);
-      if (err.response?.status === 428) {
+      if (err.response?.status === 428 && String(err.response?.data?.detail ?? '').includes('confirm_paid_model')) {
+        // A paid model the form did not know to ask about: the server's words name it and the ceiling; asked beside the box.
+        setPaidRefused(String(err.response?.data?.detail ?? '').split(' To start it anyway')[0]);
+        setPaidConfirmed(false);
+        setError(null);
+      } else if (err.response?.status === 428) {
         // Too large to start unconfirmed: the confirm step below the preview says why and asks.
         setRefusedForSize(String(err.response?.data?.detail ?? '').split(' To start it anyway')[0]);
         setLargeConfirmed(false);
@@ -422,7 +441,8 @@ export const Home: React.FC = () => {
   const estimate = typicalTime(forecast[deliveryMode], criteriaCount);
   const unconfirmed = needsConfirmation && !largeConfirmed;
   const whyNotYet = !hasBrief ? 'Write the brief or add its documents to start.'
-    : unconfirmed ? 'This brief is larger than what has been measured: confirm it above to start.' : null;
+    : unconfirmed ? 'This brief is larger than what has been measured: confirm it above to start.'
+    : paidUnconfirmed ? 'The frontier model is paid: confirm the spend under Model, or untick it, to start.' : null;
   const summary = [
     deliveryMode === 'fast' ? 'Fast' : 'Thorough',
     estimate || null,
@@ -608,8 +628,24 @@ export const Home: React.FC = () => {
             label="Use the frontier model"
             hint="The specification, the reviews and escalated fixes run on the frontier model set in Settings. Off, every stage runs on the local model."
             checked={useFrontierModel}
-            onChange={(e) => setUseFrontierModel(e.target.checked)}
+            onChange={(e) => chooseFrontier(e.target.checked)}
           />
+          {paidModel && (
+            <div role="group" aria-labelledby="paid-model" className="rounded-xl border border-warning/40 bg-warning/5 p-4 space-y-2" data-testid="paid-model-confirm">
+              <h3 id="paid-model" className="text-sm font-semibold text-text-primary">
+                {frontier?.model ? `${frontier.model} is a paid model` : 'The frontier model may be a paid model'}
+              </h3>
+              <p className="text-sm text-text-secondary">
+                {paidRefused ?? `${frontier?.model ? `${frontier.model} on ${frontier.provider}` : 'The frontier model set in Settings'} is billed for every request the specification, the reviews and escalated fixes send. ${ceilingWords(frontier?.ceiling_usd)}`}
+              </p>
+              <Checkbox
+                label={`Spend on ${frontier?.model || 'the frontier model'} for this run`}
+                hint="Asked for every run. Untick the frontier model above to run every stage on the local model at no cost."
+                checked={paidConfirmed}
+                onChange={(e) => setPaidConfirmed(e.target.checked)}
+              />
+            </div>
+          )}
           {useFrontierModel && frontier && (
             frontier.problem ? (
               <p role="alert" className="text-xs text-warning">
@@ -732,7 +768,7 @@ export const Home: React.FC = () => {
                 <p className="truncate text-text-secondary" title={summary}>{whyNotYet ?? summary}</p>
               )}
             </div>
-            <Button type="submit" variant="primary" disabled={!hasBrief || isUploading || commandsOff || unconfirmed} loading={isUploading} icon={<PlayCircle className="h-5 w-5" />} className="px-6 py-2.5 text-base">
+            <Button type="submit" variant="primary" disabled={!hasBrief || isUploading || commandsOff || unconfirmed || paidUnconfirmed} loading={isUploading} icon={<PlayCircle className="h-5 w-5" />} className="px-6 py-2.5 text-base">
               {isUploading ? 'Starting...' : 'Start Workflow Run'}
             </Button>
           </div>

@@ -966,6 +966,7 @@ class WorkflowRunner:
         reviewer: str | None = None,
         auto_approve: bool = False,
         model_overrides: dict[str, Any] | None = None,
+        local_only: bool = False,
     ) -> RunRecord:
         """Register a new run without starting it.
 
@@ -992,6 +993,8 @@ class WorkflowRunner:
         record.auto_approve = bool(auto_approve)
         if model_overrides is not None:
             record.model_overrides = dict(model_overrides)
+        # A clone of a run kept to the build model stays so when it is started with the choice left unsaid.
+        record.local_only = bool(local_only)
         self._persist(record)
         return record
 
@@ -1251,9 +1254,12 @@ class WorkflowRunner:
 
         chosen = str(delivery_mode or record.delivery_mode or "").strip().lower()
         record.delivery_mode = chosen if chosen in delivery.MODES else delivery.mode()
-        # Unsaid is the frontier model as configured; only an explicit no
-        # keeps every stage on the build model.
-        record.local_only = use_frontier_model is False
+        # Unsaid keeps what the run was registered with: the frontier model as
+        # configured for a new run, the build model only for the clone of a run
+        # kept to it (a clone's Start sends nothing, and turned a local run into a
+        # paid one). Only an explicit no keeps every stage on the build model.
+        if use_frontier_model is not None:
+            record.local_only = use_frontier_model is False
         record.approval_timeout_minutes = approval_timeout_minutes
         # Overrides are persisted so the worker can apply them. They were
         # previously built here and then dropped, so choosing a model in the UI

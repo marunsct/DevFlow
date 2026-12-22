@@ -43,7 +43,7 @@ def _script(path: Path, text: str) -> None:
 def loop(tmp_path):
     scripts = tmp_path / "scripts" / "loop"
     scripts.mkdir(parents=True)
-    for name in ("loop.sh", "production_ready.py", "backup_coverage.py"):
+    for name in ("loop.sh", "production_ready.py", "backup_coverage.py", "evidence_backup.py"):
         shutil.copy(SOURCE / name, scripts / name)
     # The model's check and the others `ready` runs, as stand-ins: this is about the lines beside the verdict.
     (scripts / "disk_ready.py").write_text("print('DISK ok')\n")

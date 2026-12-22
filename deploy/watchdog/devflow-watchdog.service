@@ -1,0 +1,17 @@
+# One check of the harness watchdog (scripts/loop/watchdog.py), run by devflow-watchdog.timer every 5 minutes.
+# A systemd *user* unit: install with the steps in docs/HANDOVER.md ("The watchdog"). It reads health, writes
+# data/loop/alerts.log, and resumes only what is safe through `loop.sh resume`; it never kills, deploys or starts a run.
+[Unit]
+Description=DevFlow harness watchdog (one check)
+Documentation=file://%h/Desktop/langchain/docs/HANDOVER.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Desktop/langchain
+# The operator login for `loop.sh resume` (LOOP_USER, LOOP_PASSWORD), mode 600, not in git. Without it the watchdog
+# alerts only. data/loop/ops.env (BACKUP_DIR, WATCHDOG_* settings) is read by loop.sh itself.
+EnvironmentFile=-%h/Desktop/langchain/data/loop/watchdog.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/Desktop/langchain/scripts/loop/loop.sh watchdog
+TimeoutStartSec=900
+Nice=10

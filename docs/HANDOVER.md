@@ -109,7 +109,10 @@ export LOOP_USER=harness-test LOOP_PASSWORD=loop-test-only-pw-2026   # operator-
 - Host needs `.venv` (`uv sync --extra test --inexact`; plain `uv add/remove` drops pytest) and Node (some tests run
   `node --check`). Host Pyright is pinned to the Dockerfile's version (`npm install -g pyright@1.1.414`; change both
   together) so the language-service tests run instead of skipping.
-- Machine settings not in git: `data/loop/ops.env` (`BACKUP_DIR`, `RETENTION_DAYS`), read by `loop.sh`.
+- Machine settings not in git: `data/loop/ops.env` (`BACKUP_DIR`, `RETENTION_DAYS`, `BACKUP_KEY_FILE`, the
+  `WATCHDOG_*` settings), read by `loop.sh`; `data/loop/watchdog.env` (mode 600: the operator login the watchdog
+  resumes with); the backup key file itself (mode 600, kept off the backup disk and also somewhere safe: without
+  it no product archive can be read).
 - Git remote is `main`; branch `harness-hardening-session`.
 
 ## 3. Commands
@@ -168,7 +171,8 @@ All are `scripts/loop/loop.sh <subcommand>`. Those marked L need `LOOP_USER`/`LO
 | `rc status [--floor 0.9] [--per-family N] [--any-commit]` | The scored `RC ` runs per family: scored, hidden-pass, edges, silent losses, false alarms, and `score.release_failures` plus the run count; last line `RC PASS` or `RC FAIL: ...` (exit 1). After `rc tag`, only runs on exactly the tagged commit count. |
 | `rc tag <name>` | Annotated tag `rc-<name>` at HEAD and `data/loop/rc.json` (sha, JST time, highest LF row); refused unless the tree is clean (the owner's compose edit excepted), HEAD is on its remote branch, both suites' last result (`data/loop/suite-marks.json`, written by `suite`/`suite-production`) is green on HEAD on a clean tree, and `ready` says ALL READY. Push the tag yourself. |
 | `canary [--floor 0.9]` L | A cheap smoke after a deploy, not the RC: textkit-lib, wordstats-cli, notes-api (`CANARY_FAMILIES`) one at a time through the gated `bench` (same `PIN_URL`/`PIN_MODEL_NAME`/`FRONTIER` env), each scored with `MUTATE=0`; `CANARY PASS`/`CANARY FAIL`. Refuses (exit 2) beside a live run; `CANARY_MINUTES` (240) caps each. Hours: run it in the background. |
-| `backup [--check]` / `restore <dir> <new-db>` | Dump the run database to `data/backups/<date>` (3 kept, plus `BACKUP_DIR` copies); `--check` restores into a scratch db; restore never overwrites `langchain`. |
+| `backup [--check]` / `restore <dir> <new-db>` | Dump the run database to `data/backups/<date>` (mode 600; 3 kept, plus `BACKUP_DIR` copies, encrypted as `langchain.dump.gpg` when `BACKUP_KEY_FILE` is declared), then each finished run's product and transcripts encrypted (`evidence_backup.py`; refused and said, never plain, with no key); `--check` restores the dump into a scratch db and one product into a scratch folder; restore never overwrites `langchain` and decrypts a `.gpg` copy on the way in. |
+| `watchdog [--dry-run]` | One watchdog check (`watchdog.py`); a host timer runs it every 5 min, see "The watchdog" below. `--dry-run` decides and writes nothing. |
 
 Also: `scripts/loop/verify_packs.py` (every stack pack scaffolds; run after any pack template change, via
 `nightly` or in the worker), `scripts/loop/pack_conformance.py` (on the host, no model: the failing direction of each
@@ -176,6 +180,57 @@ pack against captured outputs, and the runners and languages with none), `script
 (compose up that unsticks containers left at `Created`), `scripts/loop/restart_watch.sh [report]` (machine
 state sampler for host crashes), `python -m app.server.manage` in the worker (`failed-tasks`, `recover-orphans`,
 `workspaces`, `checkpoints`, `list-users`, `create-user`, `--help`).
+
+**The watchdog** (combined plan 12-22, item 9; `scripts/loop/watchdog.py`, units in `deploy/watchdog/`). One check
+every 5 minutes from a systemd user timer, outside any chat session: worker container up, the model (`model_ready.py`,
+as `ready`), both disks (`disk_ready.py`), available memory, each running run's last transcript write, each run failed
+in the last 12 h. Alerts go to `data/loop/alerts.log` (`<JST time> ALERT|OK|DID <key>: <text>`; the same alert at most
+hourly, its end said as `OK ... cleared`), and each new one to `WATCHDOG_NOTIFY_WEBHOOK_URL` or `NOTIFY_WEBHOOK_URL`
+(environment, or that one key of `.env`) when declared - else the file alone. `data/loop/watchdog-last.json` is the last
+check's summary. It resumes (via `loop.sh resume`) only an operator-started run failed 10 min to 12 h ago with a
+cause a resume cures (stopped worker, model unreachable or not serving the model, task time limit, endpoint
+502/503/504), at most twice in 12 h, never one held (a run id on a STATE.md / owner-decisions.md line that speaks of
+the owner or a hold, or in `data/loop/watchdog-hold.txt`), paused, asked to cancel or OOM-killed, and never during a
+deploy/build/ship-live/rollback/rewind, a held call gate, a model not ready (busy with our runs is fine), a disk under
+its floor or memory under `WATCHDOG_MIN_MEMORY_GB` (6). A `running` run quiet for `WATCHDOG_STALL_MINUTES` (30) is
+told, never resumed. It starts a model server only when `WATCHDOG_MODEL_START_COMMAND` is declared (it must end in
+`start`; the owner's is `/home/arun/aiengine/manage-dp-citron.sh start`), after two unreachable checks in a row, at
+most once in 30 min; unset (the default), it alerts only. It never kills, deploys, starts a run or changes a setting.
+Other settings: `WATCHDOG_GRACE_MINUTES` (10), `WATCHDOG_WINDOW_HOURS` (12), `WATCHDOG_MAX_RESUMES` (2),
+`WATCHDOG_REPEAT_MINUTES` (60).
+
+Install (main session, after review; nothing is installed by the build):
+
+```sh
+cd /home/arun/Desktop/langchain
+# the operator login for resumes, never printed
+scripts/loop/operator_login.sh | sed -E 's/^export //; s/ *# operator-login$//' | tr ' ' '\n' > data/loop/watchdog.env
+chmod 600 data/loop/watchdog.env
+scripts/loop/loop.sh watchdog --dry-run          # one check, nothing written: expect worker_up/model_ready true
+mkdir -p ~/.config/systemd/user
+ln -sf "$PWD/deploy/watchdog/devflow-watchdog.service" "$PWD/deploy/watchdog/devflow-watchdog.timer" ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now devflow-watchdog.timer
+systemctl --user list-timers devflow-watchdog.timer; tail data/loop/alerts.log
+loginctl enable-linger "$USER"                    # optional: keep checking with nobody logged in (owner's call)
+# optional, owner's call: let it start a stopped model server (default: alert only)
+#   echo 'WATCHDOG_MODEL_START_COMMAND=/home/arun/aiengine/manage-dp-citron.sh start' >> data/loop/ops.env
+```
+
+**The encrypted backup** (item 9; `scripts/loop/evidence_backup.py`). Declare a key once (owner or main session; the
+key is a passphrase file read by `gpg --symmetric`, AES256; `age` is not installed on this host):
+
+```sh
+umask 077; mkdir -p ~/.config/devflow; head -c 48 /dev/urandom | base64 > ~/.config/devflow/backup.key
+echo "BACKUP_KEY_FILE=$HOME/.config/devflow/backup.key" >> data/loop/ops.env   # keep a copy of the key elsewhere too
+```
+
+Then the nightly `backup` writes `$BACKUP_DIR/evidence/<run>/{product,transcript}.tar.gz.gpg` and `manifest.json`
+(BACKUP_DIR is `/mnt/Backup/DevFlowBackup` on this host): a run's product leaves out `BACKUP_EXCLUDE` (default
+`node_modules .venv venv __pycache__ .pytest_cache .mypy_cache .ruff_cache .gradle .m2 .cache`), live runs wait,
+a run is archived again only when its record changed, at most `BACKUP_EVIDENCE_MAX_RUNS` (200) a night, newest first
+(about 1,100 workspaces: the first week catches up). An archive goes when its workspace is gone and it is older than
+`RETENTION_DAYS` (60). Restore one by hand: `python3 scripts/loop/evidence_backup.py decrypt <archive.gpg> | tar -xzf -
+-C <new empty folder>`.
 
 **Gated start.** `start` and `bench` refuse unless disk and model are ready (they run the `ready` gate against the
 pinned target). Every Measure run is pinned to its port. Ready check for a port, then the start in a call of its own:

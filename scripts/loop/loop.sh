@@ -75,10 +75,14 @@
 #   scripts/loop/loop.sh ready               is the model the settings name served where they name it?
 #                                            last line ALL READY, or start nothing (model_ready.py); above it WARN
 #                                            lines for production settings and notification channels (production_ready.py)
-#   scripts/loop/loop.sh backup [--check]    the nightly database backup; --check restores it and says whether the
-#                                            products and transcripts are covered, with their size (backup_coverage.py)
+#   scripts/loop/loop.sh backup [--check]    the nightly database backup, then the products and transcripts encrypted
+#                                            with BACKUP_KEY_FILE (refused, never plain, without one; evidence_backup.py);
+#                                            --check restores the dump and one product, and says what is covered (backup_coverage.py)
 #   scripts/loop/loop.sh resumed             after a deploy while a run was live: wait up to 10 minutes
 #                                            for orphan recovery to resume it (await_resume.sh)
+#   scripts/loop/loop.sh watchdog [--dry-run]  one watchdog check (watchdog.py; a host timer runs it every 5 minutes):
+#                                            model, disks, memory, each run's activity; alerts to data/loop/alerts.log,
+#                                            resumes only what is safe; --dry-run decides and writes nothing
 #   scripts/loop/loop.sh freshness           pins in the stack packs a major version behind their registry
 #                                            (pack_freshness.py, on the host)
 #   scripts/loop/loop.sh diagnose [--again] [--deep]  the served model's tools, reasoning, reply salvage and (--deep) guidance, kept with it
@@ -635,6 +639,8 @@ fitness) shift; in_worker model_fitness.py "$@" ;;
 reasoning-probe) shift; in_worker reasoning_probe.py "${@:-plan}" ;;
 diagnose) shift; in_worker model_diagnose.py "$@" ;;
 resumed) sh "$HERE/await_resume.sh" ;;
+# One check of the watchdog (watchdog.py; a host timer runs it every 5 minutes): health, alerts, safe resumes.
+watchdog) shift; "$PY" "$HERE/watchdog.py" "$@" ;;
 resume)
   # Resume a failed, paused or cancelled run in place from its last checkpoint (refused while the model is unreachable).
   run="${2:-$(current)}"
@@ -854,11 +860,17 @@ backup)
   # The run database and the lessons, kept under data/backups/<date> (plan OP.3).
   # `backup --check` restores the newest into a scratch database and counts its runs:
   # a backup nobody has restored is a hope, not a backup.
-  # What it keeps, for the coverage check (L10): the products and transcripts are not in it - see backup_coverage.py.
-  BACKUP_SET="database,lessons"
+  # What it keeps, for the coverage check (L10): the products and transcripts only when a key is declared and an
+  # encrypted archive is held (evidence_backup.py, combined plan item 9); never written unencrypted.
+  # Readable by this user alone: the dump holds password hashes and briefs.
+  umask 077
+  BACKUP_SET="database,lessons$("$PY" "$HERE/evidence_backup.py" covered 2>/dev/null || true)"
   if [ "${2:-}" = "--check" ]; then
     # Whether the delivered products and the transcripts are covered, with their size; WARN lines, never a failure.
     in_worker backup_coverage.py "backed_up=$BACKUP_SET" 2>/dev/null || echo "WARN backup: coverage not checked (the worker did not answer)"
+    # One product (and its transcript) decrypted and unpacked into a scratch folder: a declared backup that does not
+    # restore fails the check; with no key declared it says so and the coverage lines above warn.
+    evidence_ok=1; "$PY" "$HERE/evidence_backup.py" check || evidence_ok=0
     dump=$(ls -1d data/backups/*/ 2>/dev/null | sort | tail -1)
     [ -n "$dump" ] && [ -f "$dump/langchain.dump" ] || { echo "no backup to check" >&2; exit 1; }
     scratch="restore_check_$(date +%s)"
@@ -868,7 +880,7 @@ backup)
     live=$("${DB[@]}" "select count(*) from runs" | tr -d '[:space:]')
     docker exec "$DB_C" psql -U postgres -qc "drop database $scratch" >/dev/null
     echo "restore check of $dump: ${restored:-0} run(s) restored, ${live:-?} in the live database"
-    [ "${restored:-0}" -gt 0 ] || exit 1
+    [ "${restored:-0}" -gt 0 ] && [ "$evidence_ok" = 1 ] || exit 1
     exit 0
   fi
   dir="data/backups/$(date +%F)"
@@ -881,16 +893,29 @@ backup)
   echo "backup -> $dir ($(du -sh "$dir" | cut -f1))"
   # A copy off the disk the database lives on (LR.61): one disk lost both the database and its backups. Seven daily
   # copies and four weekly ones (Sundays) kept there.
+  # With a key declared (BACKUP_KEY_FILE) that copy is encrypted (`langchain.dump.gpg`; `restore` reads it).
   if [ -n "${BACKUP_DIR:-}" ]; then
-    if mkdir -p "$BACKUP_DIR/daily" "$BACKUP_DIR/weekly" 2>/dev/null && cp -r "$dir" "$BACKUP_DIR/daily/" ; then
-      [ "$(date +%u)" = 7 ] && cp -r "$dir" "$BACKUP_DIR/weekly/"
-      ls -1d "$BACKUP_DIR"/daily/*/ 2>/dev/null | sort | head -n -7 | xargs -r rm -rf
-      ls -1d "$BACKUP_DIR"/weekly/*/ 2>/dev/null | sort | head -n -4 | xargs -r rm -rf
-      echo "backup copied -> $BACKUP_DIR/daily/$(basename "$dir")"
+    copied=""
+    if mkdir -p "$BACKUP_DIR/daily" "$BACKUP_DIR/weekly" 2>/dev/null; then
+      if "$PY" "$HERE/evidence_backup.py" has-key; then
+        "$PY" "$HERE/evidence_backup.py" seal "$dir" "$BACKUP_DIR/daily/$(basename "$dir")" >/dev/null && copied=encrypted
+      else
+        cp -r "$dir" "$BACKUP_DIR/daily/" && copied=plain
+      fi
+    fi
+    if [ -n "$copied" ]; then
+      [ "$(date +%u)" = 7 ] && cp -r "$BACKUP_DIR/daily/$(basename "$dir")" "$BACKUP_DIR/weekly/"
+      # `|| true`: an empty folder (the first week) makes `ls` fail, and under pipefail that ended the backup there.
+      { ls -1d "$BACKUP_DIR"/daily/*/ 2>/dev/null || true; } | sort | head -n -7 | xargs -r rm -rf
+      { ls -1d "$BACKUP_DIR"/weekly/*/ 2>/dev/null || true; } | sort | head -n -4 | xargs -r rm -rf
+      echo "backup copied ($copied) -> $BACKUP_DIR/daily/$(basename "$dir")"
     else
       echo "BACKUP COPY FAILED: $BACKUP_DIR is not writable; the backup stays only on the data disk" >&2
     fi
   fi
+  # The delivered products and the transcripts, encrypted, or refused and said (evidence_backup.py). A failure here
+  # is said and leaves the database's backup standing.
+  "$PY" "$HERE/evidence_backup.py" backup || echo "EVIDENCE BACKUP INCOMPLETE: see the lines above; the next night tries again" >&2
   ;;
 restore)
   # Into a database of its own, never over the live one (plan OP.3):
@@ -898,6 +923,13 @@ restore)
   # then point DATABASE_URL at it, or rename it over the live one by hand.
   src="${2:?usage: loop.sh restore <backup-dir> <new-database>}"; target="${3:?name a new database to restore into}"
   [ "$target" != "langchain" ] || { echo "not over the live database; name a new one" >&2; exit 1; }
+  # An encrypted copy (from BACKUP_DIR, when a key is declared) is decrypted on the way in, never to a file.
+  if [ ! -f "$src/langchain.dump" ] && [ -f "$src/langchain.dump.gpg" ]; then
+    docker exec "$DB_C" psql -U postgres -qc "create database $target" && \
+      "$PY" "$HERE/evidence_backup.py" decrypt "$src/langchain.dump.gpg" | docker exec -i "$DB_C" pg_restore -U postgres --no-owner -d "$target" >/dev/null && \
+      echo "restored $src (decrypted) into database $target"
+    exit $?
+  fi
   docker exec "$DB_C" psql -U postgres -qc "create database $target" && \
     docker exec -i "$DB_C" pg_restore -U postgres --no-owner -d "$target" < "$src/langchain.dump" >/dev/null && \
     echo "restored $src into database $target"

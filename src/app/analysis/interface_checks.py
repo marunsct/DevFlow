@@ -321,7 +321,8 @@ def named_controls_renamed(brief_text: str, shows: str) -> list[tuple[str, str]]
     holds it as a whole word: the brief's "All" shown as "All (0)". Measured on one run: the filters read "All (0)",
     "Active (0)" and "Completed (0)", the suite found them some other way, and every customer check that asked for
     "All", "Active" or "Completed" by name timed out. A name the page does not show at all - a control that appears
-    only once there are records - is not judged.
+    only once there are records - is not judged here; `controls_renamed_in_the_page_s_code` reads the page's code
+    for it.
     """
     shown = [(role, " ".join(name.split())) for role, name in _A_SHOWN_CONTROL.findall(shows or "")]
     renamed: list[tuple[str, str]] = []
@@ -335,10 +336,79 @@ def named_controls_renamed(brief_text: str, shows: str) -> list[tuple[str, str]]
     return renamed
 
 
+#: An accessible-name override and what it is set to: the attribute (`aria-label="..."`), a binding of it
+#: (`aria-label={...}`, `:aria-label="..."`, `[attr.aria-label]="..."`), a call (`setAttribute('aria-label', ...)`),
+#: the property (`.ariaLabel = ...`) or an object's key (`'aria-label': ...`). Not `aria-labelledby`, and not a
+#: selector that reads one (`[aria-label="..."]`).
+_A_LABEL_SET = re.compile(
+    r"""(?:\[(?:attr\.)?aria-label\]|(?<![\w\[-])(?:aria-label|ariaLabel))(?![\w-])["']?\s*(?:=(?!=)|:|,)\s*"""
+)
+#: What opens a value before its text: a binding's brace, a quote, a template's backtick, `${`, a parenthesis.
+_OPENS_A_VALUE = re.compile(r"""^[\s{("'`$]*""")
+#: What closes a value's text, and a concatenation that adds to it after: `'Edit ' + entry.title`.
+_CLOSES_A_VALUE = re.compile(r"""^\s*(?:["'`}\])]|$)""")
+_ADDS_TO_IT = re.compile(r"""^\s*["'`]\s*\+""")
+
+
+def the_brief_s_name_an_aria_label_extends(line: str, names: list[str]) -> str:
+    """The name of `names` that an accessible-name override on `line` starts with and adds to, else "".
+
+    `setAttribute('aria-label', `Edit ${entry.title}`)` extends "Edit"; `aria-label="Edit"` is "Edit" exactly and
+    extends nothing. Where the value is another of `names` exactly ("Edit title" beside "Edit"), it extends nothing.
+    """
+    longest_first = sorted({name for name in names if name.strip()}, key=len, reverse=True)
+    for found in _A_LABEL_SET.finditer(line or ""):
+        value = line[found.end():]
+        value = value[_OPENS_A_VALUE.match(value).end():]
+        for name in longest_first:
+            if not value.startswith(name) or re.match(r"\w", value[len(name):len(name) + 1]):
+                continue
+            rest = value[len(name):]
+            if not _CLOSES_A_VALUE.match(rest) or _ADDS_TO_IT.match(rest):
+                return name
+            break
+    return ""
+
+
+def controls_renamed_in_the_page_s_code(
+    brief_text: str, shows: str, repo_root: str | Path | None, most: int = 8,
+) -> list[tuple[str, str, str]]:
+    """(the brief's name, `path:line`, the line as written) for each override in the product's page and script
+    files that gives a control the brief names a longer accessible name - `aria-label` set to the name and more.
+
+    `aria-label` replaces the name a control's text gives it, so the control is no longer found by the brief's name.
+    Measured on one run: each record's "Edit" and "Delete" read so on the page, with `aria-label` set to the name
+    and the record's title; three hidden checks asking for "Edit" by name timed out or matched several, and no
+    defect was raised, because `named_controls_renamed` reads the page as loaded, before any record exists. A name a
+    control on the page already has exactly is not judged here. Never raises.
+    """
+    names = controls_the_brief_names(brief_text)
+    if not names:
+        return []
+    shown = [" ".join(name.split()) for _, name in _A_SHOWN_CONTROL.findall(shows or "")]
+    judged = [name for name in names if not any(_same(name, other) for other in shown)]
+    extended: list[str] = []
+
+    def renames(line: str) -> bool:
+        name = the_brief_s_name_an_aria_label_extends(line, names)
+        if name and name in judged:
+            extended.append(name)
+            return True
+        return False
+
+    found = _product_lines(repo_root, _PAGE_SOURCES, renames, most)
+    renamed: list[tuple[str, str, str]] = []
+    for name, entry in zip(extended, found):
+        where, _, written = entry.partition(": ")
+        renamed.append((name, where, written))
+    return renamed
+
+
 __all__ = [
     "a_fixed_order_through",
     "a_value_said",
     "asks_for_small_screens",
+    "controls_renamed_in_the_page_s_code",
     "controls_the_brief_names",
     "named_controls_disabled_on_load",
     "named_controls_renamed",

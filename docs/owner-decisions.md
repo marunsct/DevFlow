@@ -291,3 +291,13 @@ Owner (after the new inference engine was in at :2001, where a fresh `prompt_cac
 ## 2026-12-22 10:20 JST: the harness stays inference-engine agnostic
 
 Owner, about the serving-efficiency bundle (LF.2326-LF.2331): "i want this to be inference engine agnostic ... i dont want my harness to be fixed to a single inference engine." In force: no engine is named or special-cased in code or tests; capacity (slots, per-slot window, budget enforcement) is read from what the server says, from the harness's own diagnosis, or from an operator-declared setting when the server publishes nothing; a server-reported value wins; hosted APIs are not touched by a declaration; changes to what a model reads stay behind default-off switches.
+
+## 2026-12-22 17:50 JST: build the combined plan, then freeze for a week of testing; switches stay until release
+
+Owner, after the Fable quality-plateau review (`reports/reviews/2026-12-22-fable-quality-plateau-review.md`): a deep review of
+the whole harness and a landscape research run, combined with every earlier recommendation into one plan, shown to the
+owner. "After the recommendations are built I will freeze the harness for testing a week." "Keep the switch for now; I
+will decide it when I officially release the product." In force: build the combined plan's items; then one frozen
+harness version for a week of testing (no deploys into it, except a bug that changes a run's outcome); the 91 unmeasured
+switches are not removed before the official release, when the owner decides them. Until the freeze, verified fixes
+still deploy as before. LF.2338 stays on for every new run (`SWITCHES_ON`).

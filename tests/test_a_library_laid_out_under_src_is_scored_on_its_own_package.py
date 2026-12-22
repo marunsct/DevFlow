@@ -43,3 +43,12 @@ def test_a_library_under_src_is_imported_and_its_hidden_test_passes(tmp_path, mo
 def test_a_library_at_the_project_root_is_still_imported(tmp_path, monkeypatch):
     result = _scored(tmp_path, monkeypatch, ".")
     assert (result["passed"], result["total"]) == (1, 1)
+
+
+def test_two_scores_of_one_family_in_the_same_second_each_get_their_own_work_folder(tmp_path, monkeypatch):
+    """Measured: two scores of the same family started in one second shared `/tmp/bench-work/<family>-<second>`, and
+    the second failed with FileExistsError copying the product in."""
+    monkeypatch.setattr("time.time", lambda: 1_700_000_000.0)
+    first = _scored(tmp_path / "one", monkeypatch, ".")
+    second = _scored(tmp_path / "two", monkeypatch, ".")
+    assert [(r["passed"], r["total"]) for r in (first, second)] == [(1, 1), (1, 1)]

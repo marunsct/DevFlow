@@ -36,6 +36,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -386,7 +387,10 @@ def score(
     spec = json.loads((bench / "bench.json").read_text())
     kind, runner = spec["kind"], spec["runner"]
     notes: list[str] = []
-    work = Path(f"/tmp/bench-work/{bench.name}-{int(time.time())}")
+    # A folder of its own: two scores of one family started in the same second once shared `<family>-<second>` and the
+    # second failed copying the product in (FileExistsError).
+    Path("/tmp/bench-work").mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{bench.name}-{int(time.time())}-", dir="/tmp/bench-work"))
     shutil.copytree(product, work / "product", symlinks=True)
     shutil.copytree(bench / "hidden", work / "hidden")
     target = work / "product"

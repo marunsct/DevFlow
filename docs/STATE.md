@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-22 21:20 JST (written by `loop.sh state`). Harness 3f2d3336 committed; 3f2d3336 deployed.
-**Live, and stopped in the last day:** run-0b9da261 running at acceptance_review_3; run-9243c6fa running at acceptance_author_2; run-ec3efa71 running at product_manager; run-c9a7929d running at acceptance_author_0; run-5d809427 running at acceptance_author_2; run-3e2169d0 running at technical_lead
-**Last scored:** run-42d457ca wordstats-cli 8/8 (completed, handoff 1.0; scored 12-22 21:20 JST); run-8d8aed69 fullstack-reading-list 10/10 (completed, mixed, 194 active min, handoff 1.0; scored 12-22 20:51 JST); run-32e80a73 accesslog-cli 9/9 (completed, mixed, 67 active min, handoff 1.0; scored 12-22 20:40 JST).
+**As of:** 12-22 23:20 JST (written by `loop.sh state`). Harness 8315164e committed; 3f2d3336 deployed (not the same).
+**Live, and stopped in the last day:** run-0b9da261 running at defect_fix_2_1; run-ec3efa71 running at test_round_1; run-31b7da13 running at product_manager; run-20aba271 running at principal_architect; run-1a710259 running at technical_lead; run-819f8d26 running at defect_remediation
+**Last scored:** run-c9a7929d expenses-api 10/10 (completed, handoff 1.0; scored 12-22 23:20 JST); run-5d809427 guestbook-app 9/9 (completed, mixed, 190 active min, handoff 1.0; scored 12-22 23:05 JST); run-9243c6fa tipsplit-page 9/9 (completed, mixed, 90 active min, handoff 1.0; scored 12-22 22:20 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3f2d3336 committed; 3f2d3336 deployed; the fix log's latest row LF.2363. |
-| Runs | 6 live: run-0b9da261 running at acceptance_review_3; run-9243c6fa running at acceptance_author_2; run-ec3efa71 running at product_manager; run-c9a7929d running at acceptance_author_0; run-5d809427 running at acceptance_author_2; run-3e2169d0 running at technical_lead. |
+| Harness | 8315164e committed; 3f2d3336 deployed (not the same); the fix log's latest row LF.2363. |
+| Runs | 6 live: run-0b9da261 running at defect_fix_2_1; run-ec3efa71 running at test_round_1; run-31b7da13 running at product_manager; run-20aba271 running at principal_architect; run-1a710259 running at technical_lead; run-819f8d26 running at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c012d8e3 (dirty tree, 2026-12-22 20:55 JST); `suite-production` green on c012d8e3 (changed during the run tree, 2026-12-22 21:00 JST). |
@@ -66,10 +66,10 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-00. **Combined plan of 12-22 approved by the owner; building** (eleven worktree bundles, LF.2341-2357, `docs/improvement-plan.md`
-   3.00). Then one merge, both suites, one deploy at a boundary, shakedown, a frozen week. The orphaned socket proxy and eight
-   stale stopped containers were removed 12-22. Preview refuses today (the worker runs commands in itself, no Docker reach);
-   bundle (a) moves it onto the broker (LF.2357).
+00. **Shakedown (owner 12-22 23:35 JST), draining.** Sandbox images rebuilt (all seven, 23:30); no new runs; the six live
+   runs finish, then with none live: U2 on (`docs/HANDOVER.md` "Commands in containers of their own"), `escape-check` HELD x4,
+   `verify_packs` every pack, then six sealed runs with arms A, C, D, E and LF.2338. Pass keeps U2 on; then freeze the SHA,
+   `arms queue`, `measuring`, the frozen week. Combined plan built and deployed (`docs/improvement-plan.md` 3.00).
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

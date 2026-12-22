@@ -28,146 +28,155 @@ Rules (owner 2026-11-05 and 2026-11-07):
 ## Every switch (generated)
 
 <!-- switches:generated -->
-Written by `loop.sh measuring` from 505 scored runs in the ledger. On and off counts are over every run, across commits: a verdict here says where to look, not that a pair on one commit was run.
+Written by `loop.sh measuring` from 1190 scored runs in the ledger. On and off counts are over every run, across commits: a verdict here says where to look, not that a pair on one commit was run. Reached: runs whose code asked the switch while it was on, of the runs on that kept the record. Fired: runs it acted in, from its own text in a request or its `switch_fired` record (a bundle through its members).
+No switch is past its review day (2026-12-23).
+No firing signature yet (36): `ASK_SPECIFICATION`, `BUILDER_FACTS`, `CANONICAL_MEMORY`, `CHANGE_REQUEST_RUNS`, `DECISION_LEDGER`, `EQUIVALENT_MUTANTS_REMEMBERED`, `FIX_STAGE_REPLY_CAP`, `GUIDE_ANSWER_IN_SCHEMA`, `GUIDE_EXACT_ARGUMENTS`, `GUIDE_HEED_REFUSALS`, `GUIDE_KEEP_TO_ROLE`, `GUIDE_NO_REPETITION`, `GUIDE_ONE_PROGRAM_A_COMMAND`, `GUIDE_PATHS_AS_GIVEN`, `GUIDE_STOP_WHEN_DONE`, `HARNESS_FINDINGS_RECHECKED`, `LEAN_PROMPTS_FOR_STRONG_MODELS`, `MILESTONE_EVIDENCE_GATE`, `MODEL_GUIDANCE`, `MUTATION_GUIDED_TESTS`, `NAMING_STANDARD`, `PLAN_REVIEW_REPLY_CAP`, `PREMIUM_CHANGE_REQUESTS`, `PRODUCT_PREVIEW`, `REASONING_KEPT_AFTER_AN_ANSWER`, `RELEASE_DOCS_REQUIRED`, `SALVAGED_PLANNING_THINKING_OFF`, `SALVAGED_REPLIES_TURN_THINKING_OFF`, `SETUP_SCOPE_GUARD`, `STABLE_STAGE_PREFIX`, `STATE_AT_DISPATCH`, `STEERING_AT_THE_TAIL`, `THINKING_OFF_REPLY_CAP`, `UNIT_TEST_QUARANTINE`, `WEB_LOOKUP_WHEN_STUCK`, `WEB_TOOLS_OFFERED`.
 
-| Switch | Group | Default | Runs on | Fired | Runs off | Verdict |
-| --- | --- | --- | --- | --- | --- | --- |
-| `PREMIUM_CHANGE_REQUESTS` | Bundles | on | 0 | no signal | 0 | not measured: needs 2 more on and 2 more off |
-| `PREMIUM_DEEP_VERIFICATION` | Bundles | on | 0 | no signal | 0 | not measured: needs 2 more on and 2 more off |
-| `PREMIUM_MODEL_TUNING` | Bundles | on | 0 | no signal | 0 | not measured: needs 2 more on and 2 more off |
-| `PREMIUM_PROJECT_INTELLIGENCE` | Bundles | on | 0 | no signal | 0 | not measured: needs 2 more on and 2 more off |
-| `CO_DEVELOPMENT` | Co-development | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `DEFINITIONS_BEFORE_FILES` | Code graph answers | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `GRAPH_IN_SEARCH_ANSWERS` | Code graph answers | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `REVIEWS_HOLD_THE_CHANGE_AND_ITS_USES` | Code graph answers | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `USES_NAMED_AT_THE_WRITE` | Code graph answers | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `CANDIDATE_FIXES_WHEN_STUCK` | Fix and reading speed | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `FIRST_TRY_CANDIDATES` | Fix and reading speed | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `RANGES_CHOSEN_BEFORE_A_READING_STAGE` | Fix and reading speed | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `TESTS_REACHED_FIRST` | Fix and reading speed | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `BATCH_ACCEPTANCE_AUTHOR` | Context and cost | off | 1 | no signal | 112 | not measured: needs 1 more on and 0 more off |
-| `DOCUMENTATION_EXCERPTS_BOUNDED` | Context and cost | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `LEAD_REPLAN_REQUEST_SMALLER` | Context and cost | off | 3 | 3 | 50 | measured: hidden 1.00 on / 0.96 off; minutes 118.60 / 89.45 |
-| `LEAN_PROMPTS_FOR_STRONG_MODELS` | Context and cost | on | 91 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `LEAN_TOOL_LISTS` | Context and cost | on | 91 | 91 | 0 | not measured: needs 0 more on and 2 more off |
-| `OBSERVATION_FOLDING` | Context and cost | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `OPENING_ROOM_FOR_REVIEWS` | Context and cost | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `QA_PROMPT_TRIMMED` | Context and cost | off | 3 | 2 | 50 | measured: hidden 1.00 on / 0.96 off; minutes 118.60 / 89.45 |
-| `READS_SIZED_TO_THE_ROOM` | Context and cost | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `READ_WINDOWS_SIZED_TO_THE_ROOM` | Context and cost | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `REASONING_KEPT_AFTER_AN_ANSWER` | Context and cost | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `REQUEST_BUDGET_FOR_EVERY_STAGE` | Context and cost | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `REVIEWER_SHAPED_PLUGIN_CONTENT` | Context and cost | off | 3 | 3 | 50 | measured: hidden 1.00 on / 0.96 off; minutes 118.60 / 89.45 |
-| `SLICED_MEMORY` | Context and cost | on | 91 | 85 | 0 | not measured: needs 0 more on and 2 more off |
-| `STABLE_STAGE_PREFIX` | Context and cost | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `TOOL_LISTS_BY_ROLE_KIND` | Context and cost | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `CONCURRENT_WRITE_PROBE` | Contract probes | on | 112 | 10 | 1 | not measured: needs 0 more on and 1 more off |
-| `CONTRACT_EXAMPLE_JUDGED` | Contract probes | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `EDGE_PROBE` | Contract probes | on | 91 | 22 | 0 | not measured: needs 0 more on and 2 more off |
-| `PAGE_PROBE` | Contract probes | on | 91 | 2 | 0 | not measured: needs 0 more on and 2 more off |
-| `WRONG_SHAPE_BODY_PROBE` | Contract probes | on | 112 | 21 | 1 | not measured: needs 0 more on and 1 more off |
-| `DRAFTING_IN_WAVES` | Drafting order | on | 91 | 72 | 0 | not measured: needs 0 more on and 2 more off |
-| `EQUIVALENT_MUTANTS_REMEMBERED` | Efficiency | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `FIX_ORDER_CRITERIA_FIRST` | Efficiency | off | 2 | 2 | 45 | measured: hidden 1.00 on / 0.96 off; minutes 81.35 / 86.66 |
-| `FIX_STAGES_THAT_CLOSE_NOTHING` | Efficiency | on | 112 | 16 | 1 | not measured: needs 0 more on and 1 more off |
-| `HARNESS_FINDINGS_RECHECKED` | Efficiency | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `LONG_REASONING_BEFORE_A_READ` | Efficiency | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `MUTANT_CHECK_IN_THE_FIX_STAGE` | Efficiency | on | 112 | 28 | 1 | not measured: needs 0 more on and 1 more off |
-| `MUTATION_GAPS_BUNDLED` | Efficiency | off | 1 | 0 | 53 | not measured: needs 1 more on and 0 more off |
-| `NEAR_GREEN_REPAIR_TO_ROUND` | Efficiency | on | 112 | 0 | 1 | not measured: needs 0 more on and 1 more off |
-| `NEAR_GREEN_REPLANNED_ONCE` | Efficiency | on | 48 | 2 | 72 | measured: hidden 0.91 on / 0.88 off; minutes 101.86 / 104.42 |
-| `ONE_DESIGN_REVIEW` | Efficiency | on | 112 | 0 | 1 | not measured: needs 0 more on and 1 more off |
-| `REPLY_ROOM_SIZED_PER_ROLE` | Efficiency | off | 1 | 1 | 35 | not measured: needs 1 more on and 0 more off |
-| `REVIEWS_WITHOUT_REASONING` | Efficiency | on | 117 | no signal | 146 | measured: hidden 0.89 on / 0.98 off; minutes 98.01 / 87.95 |
-| `SPRINT_TIME_BUDGET` | Efficiency | on | 112 | 0 | 1 | not measured: needs 0 more on and 1 more off |
-| `STABLE_MEMORY_ORDER` | Efficiency | on | 112 | 108 | 1 | not measured: needs 0 more on and 1 more off |
-| `SUMMARISE_LATER_WITH_HEADROOM` | Efficiency | off | 3 | 1 | 37 | measured: hidden 0.74 on / 0.97 off; minutes 88.47 / 75.21 |
-| `PULL_REQUEST_DELIVERY` | Existing projects | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `INTERFACE_STATES_AS_CRITERIA` | Interface design | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `API_CARDS_FOR_NEWER_RELEASES` | Internet lookups | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `FRAMEWORK_GUIDANCE_FOR_ADVISERS` | Internet lookups | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `WEB_TOOLS_BY_MEASURED_TIER` | Internet lookups | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `WEB_LOOKUP_WHEN_STUCK` | Internet lookups | on | 54 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` | Internet lookups | on | 53 | 11 | 1 | not measured: needs 0 more on and 1 more off |
-| `WEB_TOOLS_OFFERED` | Internet lookups | on | 52 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `PRODUCT_PREVIEW` | Product preview | off | 53 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `DIAGNOSE_A_RECURRING_CAUSE` | Recurring causes | on | 91 | 2 | 0 | not measured: needs 0 more on and 2 more off |
-| `THIRD_ATTEMPT_NEEDS_SOMETHING_NEW` | Recurring causes | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `DESIGN_REVISION_CROSS_CHECKED` | Review gates | on | 112 | 103 | 1 | not measured: needs 0 more on and 1 more off |
-| `SPEC_BOUNDS_NOT_IN_THE_BRIEF` | Review gates | on | 0 | 0 | 0 | not measured: on for the measured arm, review by 2027-01-15; 2 on, 2 off on hours-cli, csvsum-cli and openhours-lib (the families whose specifications rounded a JSON number or cut a search the brief never bounds): hidden score (JSON-number and next-opening tests), the finding (`a bound the brief never states`) and whether the revision keeps the value whole, extra design rounds and minutes, false findings (a reader judges the bound the brief's own or display only). Replayed on 782 stored specifications: 14 named, all real (LF.2253) |
-| `INTAKE_ASKS_FIRST` | Review gates | on | 91 | 91 | 0 | not measured: needs 0 more on and 2 more off |
-| `SPECIALIST_DOMAIN_REVIEW` | Review gates | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `FAST_DESIGN_GATE_ON_PRODUCT_BREAKING` | Review gates | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `FIT_CHECK_BLOCKS` | Run scope | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `ADVICE_SIZED_TO_THE_BRIEF` | Specialist advice | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `MEASURED_ROUND_WHEN_RED` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `FIXERS_HOLD_WHAT_THEY_READ` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `LOOKUP_AT_FIRST_SIGHT` | Internet lookups | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `USAGE_NOTES_FROM_THE_INSTALLED_PACKAGE` | Internet lookups | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `FIX_STAGES_STUB_OLD_READS` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `READS_PER_FILE_IN_READ_ONLY_STAGES` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `REREAD_AFTER_A_SUMMARY` | Efficiency | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `THINKING_OFF_KEEPS_LOOKING_TOOLS` | Efficiency | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `REASONING_BUDGET` | Efficiency | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `STEP_SIZED_REASONING_BUDGET` | Efficiency | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `OWN_START_REUSED_ON_UNCHANGED_CODE` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `OWN_START_ENDS_WHEN_IT_LISTENS` | Efficiency | off | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `PROFILE_FROM_DIAGNOSIS` | Model profile | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `MILESTONE_EVIDENCE_GATE` | Review gates | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `SETUP_SCOPE_GUARD` | Setup scope | on | 112 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `FINDINGS_CLOSE_ON_A_FAILING_CHECK` | Review gates | off | 0 | 0 | 0 | not measured: arm C of the frozen week (combined plan 12-22, item 3), about 55 runs a side: defects left open per run (baseline 2.3-3.1), share fixed (42%), second-pass minutes; per run (`loop.sh defects`): findings with a failing check, notes by reason, closed by check, attempts stopped by unchanged rounds, work orders sent back and recorded; hidden and quality must hold. Offline first: `scripts/loop/finding_checks_offline.py` over about 50 stored runs (LF.2348) |
-| `GATING_FINDING_HOLDS_RELEASE` | Review gates | on | 0 | 0 | 0 | on by owner decision 12-09 (the review ranked it adopt-now); measure the cost: one extra sprint pass, and whether the finding is fixed (LF.2107) |
-| `FEWER_OVERLAPPING_CRITERIA` | Acceptance criteria | off | 0 | 0 | 0 | not measured: 2 on, 2 off per small family (textkit, notes-api, tasks-api, web-todo): hidden score, minutes, criteria and locked-test counts, send-backs (LF.2115) |
-| `CROSS_CUTTING_CRITERIA_BY_SPRINT` | Acceptance criteria | off | 0 | 0 | 0 | not measured: multi-sprint runs only; deferrals for work not yet built should be 0 (LF.2116) |
-| `AWKWARD_DATA_IN_THE_SUITE` | Acceptance criteria | off | 0 | 0 | 0 | not measured: 2 on, 2 off on computing/parsing families (csvsum, wordstats, textkit): quality/edge score, disputes, rounds (LF.2117); since LF.2132 it also changes the edge probe: edge-probe findings of kinds `not_kept` and `server_error` on the new forms, edge and quality scores, probe seconds |
-| `SUITE_JUDGED_AGAINST_THE_BRIEF` | Acceptance criteria | on | 0 | 0 | 0 | not measured: on for the measured arm; 2 on, 2 off on textkit, openhours, countdown (the families where a brief rule was lost to a wrongly held or unheld locked test): hidden score, the line sent back (`Held to the brief's own rule`) and whether the next version holds it, extra review rounds and minutes to lock, false send-backs (a line a reader judges wrong) (LF.2230) |
-| `MEDIUM_BRIEF_AS_CHAINED_PARTS` | Run scope | off | 0 | 0 | 0 | not measured: wired end to end (LF.2127 starts the next part, LF.2356 holds a part with a deferred criterion, carries the confirmation, sweeps a run's own switch); first a hand cut of the medium brief (part A small run, part B with `SEED_RUN` on A), then red briefs with the switch on, on a medium rig with hidden tests (plan item 6) |
-| `LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK` | Acceptance criteria | off | 0 | 0 | 0 | not measured: arm A of the frozen week (combined plan 12-22, item 2; M-LF.2347): locked-suite mutation score on and off, tests offered, kept and refused by reason (`loop.sh effects` LF.2347); hidden score and clean delivery must hold |
-| `BRIEF_ONLY_EXAMPLES_AT_RELEASE` | Acceptance criteria | off | 0 | 0 | 0 | not measured: offline replay first (`scripts/bench/brief_examples_replay.py`, the 22 stored losing products and 50 clean ones); it enters the frozen week as arm B only if it catches 8 or more losers with at most 3 false alarms; then hidden score, disagreements raised (`An example the brief states fails at release`) and how many a reader judges right, two model calls a release (LF.2350) |
-| `FLAT_MEASUREMENTS_END_THE_SPRINT` | Efficiency | off | 0 | 0 | 0 | not measured: replay past runs' `acceptance-history.jsonl` through `flat_sprint.states_without_gain` to set the 10; count minutes after the point it would fire and any later gain it would cut; then medium or red briefs on (LF.2126) |
-| `RUNS_SIZED_FROM_SERVER_SLOTS` | Efficiency | off | 0 | 0 | 0 | not measured: on with MAX_CONCURRENT_RUNS unset on a server of 8 slots (8 runs) against the 6-run baseline: slots busy on average, server queue wait, runs finished per day; hidden score and active minutes per run must hold (LF.2326) |
-| `SPECIFICATION_SIZED_TO_THE_BRIEF` | Specification and test size | off | 0 | 0 | 0 | not measured: 2 on, 2 off on textkit, csvsum, tasks-api: spec words (expect a third to a half fewer), review rounds, minutes to lock; hidden and quality must hold (LF.2122). Baseline 12-20 (48 runs): the specification and design review take a median 33% of a run's output tokens (quartiles 24-42%, about 150k tokens) |
-| `UNIT_TESTS_BESIDE_THE_SUITE` | Specification and test size | off | 0 | 0 | 0 | not measured: 2 on, 2 off on tasks-api, textkit: unit-test lines against code lines, rewrite rounds; hidden score and fix rounds per defect must hold (LF.2123) |
-| `DELETION_PASS_AT_RELEASE` | Release clean-up | off | 0 | 0 | 0 | not measured: files shipped holding no code that nothing names (the note counts them in both arms); handoff and hidden must hold; watch for a put-back note (LF.2124) |
-| `CONTESTED_TESTS_CONFIRMED` | Suite disputes | off | 2 | 0 | 53 | measured: hidden 1.00 on / 0.96 off; minutes 123.35 / 89.90 |
-| `DISPUTE_SEES_EVERY_CAUSE` | Suite disputes | off | 0 | 0 | 0 | not measured: multi-sprint and medium runs only (a dispute with more than six failing tests in more than six ways); count the suite faults reopened per dispute and the disputes' shown/called-wrong counts in `dispute-outcomes.jsonl`; hidden score and false acceptances must hold (LF.2142) |
-| `UNIT_TEST_QUARANTINE` | Unit test signal | on | 91 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` | Unit test signal | off | 0 | 0 | 0 | not measured: 2 on, 2 off on the families that ended "only the unit tests fail" (LF.2338): runs ending so, verdict delivered, wall minutes, fix attempts spent on unit-test defects, files kept and put back (`loop.sh effects` LF.2338); hidden score and red unit tests shipped must hold |
-| `UNIT_TESTS_RUN_WHEN_WRITTEN` | Unit test signal | off | 0 | 0 | 0 | not measured: arm D of the frozen week (combined plan 2026-12-22, item 4; LF.2349): runs ending "only the unit tests fail" (baseline 24 of 294 in the week to 12-22) and the unit shortfall share (21%), verdict delivered, wall minutes; files checked at writing, did not load, sent back, fixed at writing, drift after rewrites (`loop.sh effects` LF.2349); hidden score and red unit tests shipped must hold |
-| `CHANGE_REQUEST_RUNS` | bundle PREMIUM_CHANGE_REQUESTS | on | 496 | no signal | 1 | not measured: needs 0 more on and 1 more off |
-| `ASK_SPECIFICATION` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `ASSUMPTIONS_GATE` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | 390 | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `MUTATION_GUIDED_TESTS` | bundle PREMIUM_DEEP_VERIFICATION | on | 489 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `RELEASE_AUDITS` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `RELEASE_DOCS_REQUIRED` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `SCREENSHOT_RUBRIC` | bundle PREMIUM_DEEP_VERIFICATION | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `FIX_STAGE_REPLY_CAP` | bundle PREMIUM_MODEL_TUNING | on | 414 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_ANSWER_IN_SCHEMA` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_EXACT_ARGUMENTS` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_HEED_REFUSALS` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_KEEP_TO_ROLE` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_NO_REPETITION` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_ONE_PROGRAM_A_COMMAND` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_PATHS_AS_GIVEN` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `GUIDE_STOP_WHEN_DONE` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `MODEL_GUIDANCE` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `PLAN_REVIEW_REPLY_CAP` | bundle PREMIUM_MODEL_TUNING | on | 407 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `SALVAGED_PLANNING_THINKING_OFF` | bundle PREMIUM_MODEL_TUNING | on | 231 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `SALVAGED_REPLIES_TURN_THINKING_OFF` | bundle PREMIUM_MODEL_TUNING | on | 407 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `STEERING_AT_THE_TAIL` | bundle PREMIUM_MODEL_TUNING | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `STRUCTURED_EXTRACTION` | bundle PREMIUM_MODEL_TUNING | on | 488 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `THINKING_OFF_REPLY_CAP` | bundle PREMIUM_MODEL_TUNING | on | 231 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `BUILDER_FACTS` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 451 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `CANONICAL_MEMORY` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `DECISION_LEDGER` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `LESSON_DISTILLER` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 496 | 277 | 1 | not measured: needs 0 more on and 1 more off |
-| `NAMING_STANDARD` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 471 | no signal | 0 | not measured: needs 0 more on and 2 more off |
-| `PROJECT_GRAPH_BUILDERS` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `PROJECT_GRAPH_FIXES` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `SHARED_FACTS` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | 377 | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `STATE_AT_DISPATCH` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | no signal | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
-| `WHERE_THINGS_STAND` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 495 | 362 | 2 | measured: hidden 0.92 on / 0.70 off; minutes 90.41 / 206.75 |
+| Switch | Group | Default | Runs on | Reached | Fired | Runs off | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `AWKWARD_DATA_IN_THE_SUITE` | Acceptance criteria | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `BRIEF_ONLY_EXAMPLES_AT_RELEASE` | Acceptance criteria | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `CROSS_CUTTING_CRITERIA_BY_SPRINT` | Acceptance criteria | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `FEWER_OVERLAPPING_CRITERIA` | Acceptance criteria | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK` | Acceptance criteria | off | 13 | 13 of 13 | 7 | 0 | not measured: needs 0 more on and 2 more off |
+| `SUITE_JUDGED_AGAINST_THE_BRIEF` | Acceptance criteria | on | 344 | 344 of 344 | 203 | 0 | not measured: needs 0 more on and 2 more off |
+| `DOMAIN_CRAFT_CHECKLISTS` | Builder craft | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `PREMIUM_CHANGE_REQUESTS` | Bundles | on | 1181 | 414 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `PREMIUM_DEEP_VERIFICATION` | Bundles | on | 1180 | 434 of 443 | 1074 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `PREMIUM_MODEL_TUNING` | Bundles | on | 1180 | 434 of 443 | 0 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `PREMIUM_PROJECT_INTELLIGENCE` | Bundles | on | 1181 | 434 of 443 | 1072 | 1 | not measured: needs 0 more on and 1 more off |
+| `CO_DEVELOPMENT` | Co-development | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `DEFINITIONS_BEFORE_FILES` | Code graph answers | on | 654 | 431 of 442 | 196 | 0 | not measured: needs 0 more on and 2 more off |
+| `GRAPH_IN_SEARCH_ANSWERS` | Code graph answers | on | 654 | 434 of 442 | 469 | 0 | not measured: needs 0 more on and 2 more off |
+| `REVIEWS_HOLD_THE_CHANGE_AND_ITS_USES` | Code graph answers | on | 654 | 427 of 442 | 4 | 0 | not measured: needs 0 more on and 2 more off |
+| `USES_NAMED_AT_THE_WRITE` | Code graph answers | on | 654 | 434 of 442 | 44 | 0 | not measured: needs 0 more on and 2 more off |
+| `BATCH_ACCEPTANCE_AUTHOR` | Context and cost | off | 1 | 0 of 0 | 0 | 797 | not measured: needs 1 more on and 0 more off |
+| `DOCUMENTATION_EXCERPTS_BOUNDED` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `FEWER_REWRITES_ON_A_LARGE_WINDOW` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `LEAD_REPLAN_REQUEST_SMALLER` | Context and cost | off | 3 | 0 of 0 | 3 | 735 | measured: hidden 1.00 on / 0.97 off; minutes 118.60 / 95.80 |
+| `LEAN_PROMPTS_FOR_STRONG_MODELS` | Context and cost | on | 776 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `LEAN_TOOL_LISTS` | Context and cost | on | 776 | 434 of 443 | 768 | 0 | not measured: needs 0 more on and 2 more off |
+| `OBSERVATION_FOLDING` | Context and cost | on | 797 | 429 of 443 | 20 | 1 | not measured: needs 0 more on and 1 more off |
+| `OPENING_ROOM_FOR_REVIEWS` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `QA_PROMPT_TRIMMED` | Context and cost | off | 3 | 0 of 0 | 2 | 735 | measured: hidden 1.00 on / 0.97 off; minutes 118.60 / 95.80 |
+| `READS_SIZED_TO_THE_ROOM` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `READ_WINDOWS_SIZED_TO_THE_ROOM` | Context and cost | on | 654 | 434 of 442 | 640 | 0 | not measured: needs 0 more on and 2 more off |
+| `REASONING_KEPT_AFTER_AN_ANSWER` | Context and cost | on | 797 | 426 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `REQUEST_BUDGET_FOR_EVERY_STAGE` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `REVIEWER_SHAPED_PLUGIN_CONTENT` | Context and cost | off | 3 | 0 of 0 | 3 | 735 | measured: hidden 1.00 on / 0.97 off; minutes 118.60 / 95.80 |
+| `SLICED_MEMORY` | Context and cost | on | 776 | 434 of 443 | 640 | 0 | not measured: needs 0 more on and 2 more off |
+| `STABLE_STAGE_PREFIX` | Context and cost | on | 797 | 434 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `TOOL_LISTS_BY_ROLE_KIND` | Context and cost | on | 654 | 434 of 442 | 654 | 0 | not measured: needs 0 more on and 2 more off |
+| `UNCHANGED_LISTING_AS_ONE_LINE` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `CONCURRENT_WRITE_PROBE` | Contract probes | on | 797 | 434 of 443 | 25 | 1 | not measured: needs 0 more on and 1 more off |
+| `CONTRACT_EXAMPLE_JUDGED` | Contract probes | on | 402 | 401 of 402 | 1 | 0 | not measured: needs 0 more on and 2 more off |
+| `EDGE_PROBE` | Contract probes | on | 776 | 434 of 443 | 215 | 0 | not measured: needs 0 more on and 2 more off |
+| `PAGE_PROBE` | Contract probes | on | 776 | 434 of 443 | 7 | 0 | not measured: needs 0 more on and 2 more off |
+| `WRONG_SHAPE_BODY_PROBE` | Contract probes | on | 797 | 434 of 443 | 35 | 1 | not measured: needs 0 more on and 1 more off |
+| `DRAFTING_IN_WAVES` | Drafting order | on | 776 | 434 of 443 | 654 | 0 | not measured: needs 0 more on and 2 more off |
+| `EQUIVALENT_MUTANTS_REMEMBERED` | Efficiency | on | 797 | 429 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `FIXERS_HOLD_WHAT_THEY_READ` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `FIX_ORDER_CRITERIA_FIRST` | Efficiency | on | 515 | 433 of 442 | 133 | 217 | measured: hidden 0.98 on / 0.95 off; minutes 93.16 / 101.49 |
+| `FIX_STAGES_STUB_OLD_READS` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `FIX_STAGES_THAT_CLOSE_NOTHING` | Efficiency | on | 797 | 433 of 443 | 46 | 1 | not measured: needs 0 more on and 1 more off |
+| `FLAT_MEASUREMENTS_END_THE_SPRINT` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `HARNESS_FINDINGS_RECHECKED` | Efficiency | on | 797 | 414 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `LONG_REASONING_BEFORE_A_READ` | Efficiency | on | 684 | 434 of 443 | 614 | 0 | not measured: needs 0 more on and 2 more off |
+| `MEASURED_ROUND_WHEN_RED` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `MUTANT_CHECK_IN_THE_FIX_STAGE` | Efficiency | on | 797 | 430 of 443 | 274 | 1 | not measured: needs 0 more on and 1 more off |
+| `MUTATION_GAPS_BUNDLED` | Efficiency | off | 1 | 0 of 0 | 0 | 738 | not measured: needs 1 more on and 0 more off |
+| `NEAR_GREEN_REPAIR_TO_ROUND` | Efficiency | on | 797 | 416 of 443 | 11 | 1 | not measured: needs 0 more on and 1 more off |
+| `NEAR_GREEN_REPLANNED_ONCE` | Efficiency | on | 704 | 423 of 442 | 47 | 101 | measured: hidden 0.97 on / 0.89 off; minutes 96.34 / 104.87 |
+| `ONE_DESIGN_REVIEW` | Efficiency | on | 797 | 434 of 443 | 357 | 1 | not measured: needs 0 more on and 1 more off |
+| `ONE_EFFORT_NAME_A_CONVERSATION` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `OWN_START_ENDS_WHEN_IT_LISTENS` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `OWN_START_REUSED_ON_UNCHANGED_CODE` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `READS_PER_FILE_IN_READ_ONLY_STAGES` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `REASONING_BUDGET` | Efficiency | on | 654 | 434 of 442 | 325 | 0 | not measured: needs 0 more on and 2 more off |
+| `REPLY_ROOM_SIZED_PER_ROLE` | Efficiency | off | 1 | 0 of 0 | 1 | 720 | not measured: needs 1 more on and 0 more off |
+| `REREAD_AFTER_A_SUMMARY` | Efficiency | on | 535 | 414 of 442 | 1 | 0 | not measured: needs 0 more on and 2 more off |
+| `REVIEWS_WITHOUT_REASONING` | Efficiency | on | 802 | 434 of 443 | 23 | 146 | measured: hidden 0.96 on / 0.98 off; minutes 96.60 / 92.92 |
+| `RUNS_SIZED_FROM_SERVER_SLOTS` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `SPRINT_TIME_BUDGET` | Efficiency | on | 797 | 433 of 443 | 0 | 1 | not measured: needs 0 more on and 1 more off |
+| `STABLE_MEMORY_ORDER` | Efficiency | on | 797 | 434 of 443 | 756 | 1 | not measured: needs 0 more on and 1 more off |
+| `STEP_SIZED_REASONING_BUDGET` | Efficiency | on | 652 | 434 of 442 | 321 | 0 | not measured: needs 0 more on and 2 more off |
+| `SUMMARISE_LATER_WITH_HEADROOM` | Efficiency | off | 3 | 0 of 0 | 1 | 722 | measured: hidden 0.74 on / 0.97 off; minutes 88.47 / 95.18 |
+| `THINKING_OFF_KEEPS_LOOKING_TOOLS` | Efficiency | on | 535 | 434 of 442 | 8 | 0 | not measured: needs 0 more on and 2 more off |
+| `TIGHTER_STEP_REASONING_BUDGET` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `PULL_REQUEST_DELIVERY` | Existing projects | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `CANDIDATE_FIXES_WHEN_STUCK` | Fix and reading speed | on | 654 | 429 of 442 | 4 | 0 | not measured: needs 0 more on and 2 more off |
+| `FIRST_TRY_CANDIDATES` | Fix and reading speed | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `RANGES_CHOSEN_BEFORE_A_READING_STAGE` | Fix and reading speed | on | 654 | 434 of 442 | 627 | 0 | not measured: needs 0 more on and 2 more off |
+| `TESTS_REACHED_FIRST` | Fix and reading speed | on | 654 | 429 of 442 | 67 | 0 | not measured: needs 0 more on and 2 more off |
+| `INTERFACE_STATES_AS_CRITERIA` | Interface design | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `API_CARDS_FOR_NEWER_RELEASES` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `FRAMEWORK_GUIDANCE_FOR_ADVISERS` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `LOOKUP_AT_FIRST_SIGHT` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `PRODUCT_RESEARCH` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `STUCK_LOOKUP_CONDENSED` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `USAGE_NOTES_FROM_THE_INSTALLED_PACKAGE` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `WEB_LOOKUP_WHEN_STUCK` | Internet lookups | on | 739 | 430 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` | Internet lookups | on | 738 | 430 of 443 | 93 | 1 | not measured: needs 0 more on and 1 more off |
+| `WEB_TOOLS_BY_MEASURED_TIER` | Internet lookups | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `WEB_TOOLS_OFFERED` | Internet lookups | on | 737 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `PROFILE_FROM_DIAGNOSIS` | Model profile | on | 650 | 434 of 442 | 625 | 0 | not measured: needs 0 more on and 2 more off |
+| `PRODUCT_PREVIEW` | Product preview | off | 738 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `DIAGNOSE_A_RECURRING_CAUSE` | Recurring causes | on | 776 | 433 of 443 | 80 | 0 | not measured: needs 0 more on and 2 more off |
+| `THIRD_ATTEMPT_NEEDS_SOMETHING_NEW` | Recurring causes | off | 2 | 0 of 0 | 2 | 512 | measured: hidden 1.00 on / 0.98 off; minutes 67.55 / 93.30 |
+| `DELETION_PASS_AT_RELEASE` | Release clean-up | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `DESIGN_REVISION_CROSS_CHECKED` | Review gates | on | 797 | 434 of 443 | 750 | 1 | not measured: needs 0 more on and 1 more off |
+| `FAST_DESIGN_GATE_ON_PRODUCT_BREAKING` | Review gates | on | 654 | 434 of 442 | 229 | 0 | not measured: needs 0 more on and 2 more off |
+| `FINDINGS_CLOSE_ON_A_FAILING_CHECK` | Review gates | off | 13 | 13 of 13 | 1 | 0 | not measured: needs 0 more on and 2 more off |
+| `GATING_FINDING_HOLDS_RELEASE` | Review gates | on | 477 | 432 of 442 | 64 | 0 | not measured: needs 0 more on and 2 more off |
+| `INTAKE_ASKS_FIRST` | Review gates | on | 776 | 434 of 443 | 776 | 0 | not measured: needs 0 more on and 2 more off |
+| `MILESTONE_EVIDENCE_GATE` | Review gates | on | 797 | 414 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `SPECIALIST_DOMAIN_REVIEW` | Review gates | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `SPEC_BOUNDS_NOT_IN_THE_BRIEF` | Review gates | on | 326 | 326 of 326 | 29 | 0 | not measured: needs 0 more on and 2 more off |
+| `FIT_CHECK_BLOCKS` | Run scope | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `MEDIUM_BRIEF_AS_CHAINED_PARTS` | Run scope | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `SETUP_SCOPE_GUARD` | Setup scope | on | 797 | 416 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `ADVICE_SIZED_TO_THE_BRIEF` | Specialist advice | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `SPECIFICATION_SIZED_TO_THE_BRIEF` | Specification and test size | off | 13 | 13 of 13 | 13 | 0 | not measured: needs 0 more on and 2 more off |
+| `UNIT_TESTS_BESIDE_THE_SUITE` | Specification and test size | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `CONTESTED_TESTS_CONFIRMED` | Suite disputes | off | 4 | 0 of 0 | 0 | 736 | measured: hidden 1.00 on / 0.97 off; minutes 106.00 / 95.82 |
+| `DISPUTE_SEES_EVERY_CAUSE` | Suite disputes | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` | Unit test signal | off | 27 | 14 of 27 | 6 | 1 | not measured: needs 0 more on and 1 more off |
+| `UNIT_TESTS_RUN_WHEN_WRITTEN` | Unit test signal | off | 13 | 13 of 13 | 12 | 0 | not measured: needs 0 more on and 2 more off |
+| `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 654 | 421 of 442 | 1 | 0 | not measured: needs 0 more on and 2 more off |
+| `UNIT_TEST_QUARANTINE` | Unit test signal | on | 776 | 433 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `CHANGE_REQUEST_RUNS` | bundle PREMIUM_CHANGE_REQUESTS | on | 1181 | 414 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
+| `ASK_SPECIFICATION` | bundle PREMIUM_DEEP_VERIFICATION | on | 524 | 0 of 1 | no signature | 658 | measured: hidden 0.92 on / 0.97 off; minutes 92.32 / 97.02 |
+| `ASSUMPTIONS_GATE` | bundle PREMIUM_DEEP_VERIFICATION | on | 1180 | 434 of 443 | 1074 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `MUTATION_GUIDED_TESTS` | bundle PREMIUM_DEEP_VERIFICATION | on | 1174 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `RELEASE_AUDITS` | bundle PREMIUM_DEEP_VERIFICATION | on | 1180 | 433 of 443 | 25 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `RELEASE_DOCS_REQUIRED` | bundle PREMIUM_DEEP_VERIFICATION | on | 1180 | 434 of 443 | no signature | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `SCREENSHOT_RUBRIC` | bundle PREMIUM_DEEP_VERIFICATION | on | 1180 | 432 of 443 | 24 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `FIX_STAGE_REPLY_CAP` | bundle PREMIUM_MODEL_TUNING | on | 1099 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_ANSWER_IN_SCHEMA` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_EXACT_ARGUMENTS` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_HEED_REFUSALS` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_KEEP_TO_ROLE` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_NO_REPETITION` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_ONE_PROGRAM_A_COMMAND` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_PATHS_AS_GIVEN` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `GUIDE_STOP_WHEN_DONE` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `MODEL_GUIDANCE` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `PLAN_REVIEW_REPLY_CAP` | bundle PREMIUM_MODEL_TUNING | on | 1092 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `SALVAGED_PLANNING_THINKING_OFF` | bundle PREMIUM_MODEL_TUNING | on | 916 | 432 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `SALVAGED_REPLIES_TURN_THINKING_OFF` | bundle PREMIUM_MODEL_TUNING | on | 1092 | 430 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `STEERING_AT_THE_TAIL` | bundle PREMIUM_MODEL_TUNING | on | 1180 | 434 of 443 | no signature | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `STRUCTURED_EXTRACTION` | bundle PREMIUM_MODEL_TUNING | on | 1173 | 414 of 443 | 0 | 0 | not measured: needs 0 more on and 2 more off |
+| `THINKING_OFF_REPLY_CAP` | bundle PREMIUM_MODEL_TUNING | on | 916 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `BUILDER_FACTS` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1136 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `CANONICAL_MEMORY` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 434 of 443 | no signature | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `DECISION_LEDGER` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 434 of 443 | no signature | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `LESSON_DISTILLER` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1181 | 414 of 443 | 925 | 1 | not measured: needs 0 more on and 1 more off |
+| `NAMING_STANDARD` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1156 | 434 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
+| `PROJECT_GRAPH_BUILDERS` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 428 of 443 | 342 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `PROJECT_GRAPH_FIXES` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 430 of 443 | 51 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `SHARED_FACTS` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 434 of 443 | 1051 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `STATE_AT_DISPATCH` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 431 of 443 | no signature | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
+| `WHERE_THINGS_STAND` | bundle PREMIUM_PROJECT_INTELLIGENCE | on | 1180 | 431 of 443 | 988 | 2 | measured: hidden 0.95 on / 0.70 off; minutes 94.74 / 206.75 |
 <!-- /switches:generated -->
 
 ## Held-out families for the release go/no-go

@@ -1,0 +1,3758 @@
+{
+ "written": "2026-12-23T08:49+09:00",
+ "switches": [
+  "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+  "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+  "UNIT_TESTS_RUN_WHEN_WRITTEN",
+  "SPECIFICATION_SIZED_TO_THE_BRIEF"
+ ],
+ "families": [
+  "accesslog-cli",
+  "csvsum-cli",
+  "dupes-cli",
+  "expenses-api",
+  "fullstack-bookmarks",
+  "fullstack-bookmarks-py",
+  "fullstack-reading-list",
+  "guestbook-app",
+  "hours-cli",
+  "isbn-lib",
+  "league-api",
+  "notes-api",
+  "notes-api-change",
+  "notes-api-csharp",
+  "notes-api-falcon",
+  "notes-api-go",
+  "notes-api-hono",
+  "notes-api-java",
+  "notes-api-js",
+  "notes-api-php",
+  "notes-api-ruby",
+  "notes-api-rust",
+  "notes-api-stale-knowledge",
+  "numerals-lib",
+  "openhours-lib",
+  "pantry-api",
+  "polls-api",
+  "recipescale-cli",
+  "roombook-api",
+  "shortlinks-api",
+  "signups-api",
+  "splitbill-cli",
+  "tasks-api",
+  "tasks-api-change",
+  "textkit-lib",
+  "tipsplit-page",
+  "web-todo",
+  "web-todo-react",
+  "wordstats-cli"
+ ],
+ "per_family": 8,
+ "seed": 1,
+ "lines": [
+  {
+   "line": 1,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 2,
+   "family": "expenses-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 3,
+   "family": "guestbook-app",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 4,
+   "family": "notes-api-php",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 5,
+   "family": "wordstats-cli",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 6,
+   "family": "hours-cli",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 7,
+   "family": "accesslog-cli",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 8,
+   "family": "notes-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 9,
+   "family": "openhours-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 10,
+   "family": "notes-api-go",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 11,
+   "family": "web-todo-react",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 12,
+   "family": "notes-api-hono",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 13,
+   "family": "notes-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 14,
+   "family": "polls-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 15,
+   "family": "tipsplit-page",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 16,
+   "family": "shortlinks-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 17,
+   "family": "notes-api-java",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 18,
+   "family": "dupes-cli",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 19,
+   "family": "notes-api-stale-knowledge",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 20,
+   "family": "numerals-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 21,
+   "family": "fullstack-reading-list",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 22,
+   "family": "fullstack-bookmarks",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 23,
+   "family": "isbn-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 24,
+   "family": "tasks-api",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 25,
+   "family": "notes-api-csharp",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 26,
+   "family": "notes-api-ruby",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 27,
+   "family": "signups-api",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 28,
+   "family": "league-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 29,
+   "family": "splitbill-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 30,
+   "family": "notes-api-js",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 31,
+   "family": "notes-api-rust",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 32,
+   "family": "pantry-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 33,
+   "family": "csvsum-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 34,
+   "family": "web-todo",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 35,
+   "family": "roombook-api",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 36,
+   "family": "tasks-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 37,
+   "family": "notes-api-falcon",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 38,
+   "family": "textkit-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 39,
+   "family": "recipescale-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 40,
+   "family": "pantry-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 41,
+   "family": "recipescale-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 42,
+   "family": "guestbook-app",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 43,
+   "family": "polls-api",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 44,
+   "family": "hours-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 45,
+   "family": "csvsum-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 46,
+   "family": "notes-api-php",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 47,
+   "family": "notes-api-ruby",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 48,
+   "family": "notes-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 49,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 50,
+   "family": "numerals-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 51,
+   "family": "web-todo",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 52,
+   "family": "notes-api-java",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 53,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 54,
+   "family": "notes-api-falcon",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 55,
+   "family": "tasks-api-change",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 56,
+   "family": "wordstats-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 57,
+   "family": "accesslog-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 58,
+   "family": "tipsplit-page",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 59,
+   "family": "notes-api-hono",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 60,
+   "family": "isbn-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 61,
+   "family": "textkit-lib",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 62,
+   "family": "shortlinks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 63,
+   "family": "expenses-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 64,
+   "family": "notes-api-go",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 65,
+   "family": "web-todo-react",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 66,
+   "family": "signups-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 67,
+   "family": "splitbill-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 68,
+   "family": "roombook-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 69,
+   "family": "notes-api-rust",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 70,
+   "family": "notes-api-js",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 71,
+   "family": "notes-api-csharp",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 72,
+   "family": "fullstack-reading-list",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 73,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 74,
+   "family": "notes-api-change",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 75,
+   "family": "openhours-lib",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 76,
+   "family": "dupes-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 77,
+   "family": "tasks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": []
+  },
+  {
+   "line": 78,
+   "family": "league-api",
+   "on": [],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 79,
+   "family": "recipescale-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 80,
+   "family": "web-todo",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 81,
+   "family": "notes-api-js",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 82,
+   "family": "shortlinks-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 83,
+   "family": "roombook-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 84,
+   "family": "accesslog-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 85,
+   "family": "notes-api-falcon",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 86,
+   "family": "csvsum-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 87,
+   "family": "notes-api-rust",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 88,
+   "family": "tasks-api-change",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 89,
+   "family": "tipsplit-page",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 90,
+   "family": "notes-api-ruby",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 91,
+   "family": "notes-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 92,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 93,
+   "family": "notes-api-csharp",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 94,
+   "family": "guestbook-app",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 95,
+   "family": "isbn-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 96,
+   "family": "expenses-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 97,
+   "family": "numerals-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 98,
+   "family": "pantry-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 99,
+   "family": "notes-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 100,
+   "family": "polls-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 101,
+   "family": "notes-api-hono",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 102,
+   "family": "notes-api-php",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 103,
+   "family": "league-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 104,
+   "family": "openhours-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 105,
+   "family": "web-todo-react",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 106,
+   "family": "fullstack-reading-list",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 107,
+   "family": "notes-api-java",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 108,
+   "family": "signups-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 109,
+   "family": "tasks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 110,
+   "family": "hours-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 111,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 112,
+   "family": "dupes-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 113,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 114,
+   "family": "notes-api-go",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 115,
+   "family": "wordstats-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 116,
+   "family": "splitbill-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 117,
+   "family": "textkit-lib",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 118,
+   "family": "tasks-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 119,
+   "family": "web-todo",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 120,
+   "family": "numerals-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 121,
+   "family": "textkit-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 122,
+   "family": "web-todo-react",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 123,
+   "family": "league-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 124,
+   "family": "tipsplit-page",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 125,
+   "family": "polls-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 126,
+   "family": "fullstack-reading-list",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 127,
+   "family": "notes-api-ruby",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 128,
+   "family": "signups-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 129,
+   "family": "notes-api-go",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 130,
+   "family": "recipescale-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 131,
+   "family": "notes-api-change",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 132,
+   "family": "notes-api-hono",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 133,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 134,
+   "family": "notes-api-csharp",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 135,
+   "family": "dupes-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 136,
+   "family": "notes-api-php",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 137,
+   "family": "accesslog-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 138,
+   "family": "shortlinks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 139,
+   "family": "csvsum-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 140,
+   "family": "pantry-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 141,
+   "family": "wordstats-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 142,
+   "family": "tasks-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 143,
+   "family": "expenses-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 144,
+   "family": "splitbill-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 145,
+   "family": "notes-api-js",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 146,
+   "family": "isbn-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 147,
+   "family": "roombook-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 148,
+   "family": "notes-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 149,
+   "family": "notes-api-java",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 150,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 151,
+   "family": "notes-api-falcon",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 152,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 153,
+   "family": "openhours-lib",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 154,
+   "family": "guestbook-app",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 155,
+   "family": "notes-api-rust",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 156,
+   "family": "hours-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 157,
+   "family": "hours-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 158,
+   "family": "pantry-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 159,
+   "family": "notes-api-java",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 160,
+   "family": "tipsplit-page",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 161,
+   "family": "tasks-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 162,
+   "family": "notes-api-go",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 163,
+   "family": "notes-api-csharp",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 164,
+   "family": "notes-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 165,
+   "family": "expenses-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 166,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 167,
+   "family": "wordstats-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 168,
+   "family": "guestbook-app",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 169,
+   "family": "web-todo-react",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 170,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 171,
+   "family": "shortlinks-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 172,
+   "family": "web-todo",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 173,
+   "family": "dupes-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 174,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 175,
+   "family": "notes-api-rust",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 176,
+   "family": "notes-api-change",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 177,
+   "family": "notes-api-falcon",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 178,
+   "family": "roombook-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 179,
+   "family": "notes-api-php",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 180,
+   "family": "numerals-lib",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 181,
+   "family": "isbn-lib",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 182,
+   "family": "polls-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 183,
+   "family": "accesslog-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 184,
+   "family": "csvsum-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 185,
+   "family": "league-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 186,
+   "family": "tasks-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 187,
+   "family": "splitbill-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 188,
+   "family": "fullstack-reading-list",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 189,
+   "family": "notes-api-ruby",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 190,
+   "family": "signups-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 191,
+   "family": "notes-api-hono",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 192,
+   "family": "notes-api-js",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 193,
+   "family": "textkit-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 194,
+   "family": "openhours-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 195,
+   "family": "recipescale-cli",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 196,
+   "family": "signups-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 197,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 198,
+   "family": "recipescale-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 199,
+   "family": "fullstack-reading-list",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 200,
+   "family": "notes-api-hono",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 201,
+   "family": "web-todo",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 202,
+   "family": "accesslog-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 203,
+   "family": "notes-api-csharp",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 204,
+   "family": "expenses-api",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 205,
+   "family": "notes-api-falcon",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 206,
+   "family": "notes-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 207,
+   "family": "openhours-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 208,
+   "family": "tasks-api-change",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 209,
+   "family": "hours-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 210,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 211,
+   "family": "wordstats-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 212,
+   "family": "pantry-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 213,
+   "family": "tipsplit-page",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 214,
+   "family": "splitbill-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 215,
+   "family": "notes-api-rust",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 216,
+   "family": "tasks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 217,
+   "family": "polls-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 218,
+   "family": "csvsum-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 219,
+   "family": "isbn-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 220,
+   "family": "web-todo-react",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 221,
+   "family": "guestbook-app",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 222,
+   "family": "league-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 223,
+   "family": "shortlinks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 224,
+   "family": "notes-api-js",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 225,
+   "family": "notes-api-ruby",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 226,
+   "family": "dupes-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 227,
+   "family": "roombook-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 228,
+   "family": "textkit-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 229,
+   "family": "notes-api-java",
+   "on": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ]
+  },
+  {
+   "line": 230,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 231,
+   "family": "numerals-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 232,
+   "family": "notes-api-go",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 233,
+   "family": "notes-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 234,
+   "family": "notes-api-php",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+   ],
+   "off": [
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 235,
+   "family": "notes-api-php",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 236,
+   "family": "notes-api-go",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 237,
+   "family": "tipsplit-page",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 238,
+   "family": "fullstack-reading-list",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 239,
+   "family": "guestbook-app",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 240,
+   "family": "notes-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 241,
+   "family": "web-todo-react",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 242,
+   "family": "notes-api-csharp",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 243,
+   "family": "notes-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 244,
+   "family": "numerals-lib",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 245,
+   "family": "web-todo",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 246,
+   "family": "hours-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 247,
+   "family": "notes-api-falcon",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 248,
+   "family": "roombook-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 249,
+   "family": "recipescale-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 250,
+   "family": "notes-api-java",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 251,
+   "family": "tasks-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 252,
+   "family": "tasks-api-change",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 253,
+   "family": "polls-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 254,
+   "family": "notes-api-ruby",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 255,
+   "family": "wordstats-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 256,
+   "family": "textkit-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 257,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 258,
+   "family": "notes-api-rust",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 259,
+   "family": "shortlinks-api",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 260,
+   "family": "dupes-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 261,
+   "family": "league-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 262,
+   "family": "pantry-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 263,
+   "family": "openhours-lib",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 264,
+   "family": "notes-api-hono",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 265,
+   "family": "expenses-api",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 266,
+   "family": "isbn-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 267,
+   "family": "signups-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 268,
+   "family": "splitbill-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 269,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 270,
+   "family": "notes-api-js",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 271,
+   "family": "accesslog-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 272,
+   "family": "csvsum-cli",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 273,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 274,
+   "family": "signups-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 275,
+   "family": "tipsplit-page",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 276,
+   "family": "tasks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 277,
+   "family": "tasks-api-change",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 278,
+   "family": "numerals-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 279,
+   "family": "expenses-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 280,
+   "family": "guestbook-app",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 281,
+   "family": "notes-api-php",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 282,
+   "family": "dupes-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 283,
+   "family": "notes-api-rust",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 284,
+   "family": "isbn-lib",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 285,
+   "family": "fullstack-reading-list",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 286,
+   "family": "notes-api-falcon",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 287,
+   "family": "notes-api-stale-knowledge",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 288,
+   "family": "pantry-api",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 289,
+   "family": "textkit-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 290,
+   "family": "notes-api-java",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 291,
+   "family": "web-todo-react",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 292,
+   "family": "notes-api",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 293,
+   "family": "csvsum-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 294,
+   "family": "openhours-lib",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 295,
+   "family": "notes-api-js",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 296,
+   "family": "notes-api-csharp",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 297,
+   "family": "notes-api-ruby",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 298,
+   "family": "splitbill-cli",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 299,
+   "family": "notes-api-go",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 300,
+   "family": "hours-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 301,
+   "family": "fullstack-bookmarks-py",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 302,
+   "family": "league-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 303,
+   "family": "polls-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 304,
+   "family": "notes-api-change",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 305,
+   "family": "accesslog-cli",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 306,
+   "family": "shortlinks-api",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ],
+   "off": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 307,
+   "family": "web-todo",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 308,
+   "family": "wordstats-cli",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 309,
+   "family": "recipescale-cli",
+   "on": [
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK",
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN"
+   ]
+  },
+  {
+   "line": 310,
+   "family": "roombook-api",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  },
+  {
+   "line": 311,
+   "family": "fullstack-bookmarks",
+   "on": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ],
+   "off": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ]
+  },
+  {
+   "line": 312,
+   "family": "notes-api-hono",
+   "on": [
+    "FINDINGS_CLOSE_ON_A_FAILING_CHECK",
+    "UNIT_TESTS_RUN_WHEN_WRITTEN",
+    "SPECIFICATION_SIZED_TO_THE_BRIEF"
+   ],
+   "off": [
+    "LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK"
+   ]
+  }
+ ]
+}

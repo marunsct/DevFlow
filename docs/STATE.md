@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-22 17:20 JST (written by `loop.sh state`). Harness c49271ab committed; 606c17a0 deployed (not the same).
-**Live, and stopped in the last day:** run-e5330b28 running at acceptance_dispute; run-adc3af44 running at defect_remediation; run-52becdb4 running at acceptance_author_0; run-0b8fc424 running at defect_fix_2_1; run-2136e1c7 running at technical_lead
-**Last scored:** run-809e9209 notes-api-java 9/9 (completed, handoff 1.0; scored 12-22 17:20 JST); run-a20ff859 notes-api-php 9/9 (completed, mixed, 86 active min, handoff 1.0; scored 12-22 16:34 JST); run-534fae84 recipescale-cli 9/9 (completed, mixed, 71 active min, handoff 1.0; scored 12-22 16:23 JST).
+**As of:** 12-22 17:36 JST (written by `loop.sh state`). Harness 39c6c102 committed; 606c17a0 deployed (not the same).
+**Live, and stopped in the last day:** run-52becdb4 running at acceptance_author_1; run-2136e1c7 running at defect_remediation; run-0b8fc424 running at acceptance_author_2; run-adc3af44 running at technical_lead; run-8d8aed69 running at principal_architect
+**Last scored:** run-e5330b28 openhours-lib 10/10 (completed, handoff 1.0; scored 12-22 17:36 JST); run-809e9209 notes-api-java 9/9 (completed, mixed, 146 active min, handoff 1.0; scored 12-22 17:20 JST); run-a20ff859 notes-api-php 9/9 (completed, mixed, 86 active min, handoff 1.0; scored 12-22 16:34 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | c49271ab committed; 606c17a0 deployed (not the same); the fix log's latest row LF.2340. |
-| Runs | 5 live: run-e5330b28 running at acceptance_dispute; run-adc3af44 running at defect_remediation; run-52becdb4 running at acceptance_author_0; run-0b8fc424 running at defect_fix_2_1; run-2136e1c7 running at technical_lead. |
+| Harness | 39c6c102 committed; 606c17a0 deployed (not the same); the fix log's latest row LF.2340. |
+| Runs | 5 live: run-52becdb4 running at acceptance_author_1; run-2136e1c7 running at defect_remediation; run-0b8fc424 running at acceptance_author_2; run-adc3af44 running at technical_lead; run-8d8aed69 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 102 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 606c17a0 (dirty tree, 2026-12-22 16:28 JST); `suite-production` green on 606c17a0 (dirty tree, 2026-12-22 16:32 JST). |
@@ -49,7 +49,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-20 11:54-23:46 JST: the owner had every run paused while the GPUs were in other use; 23:46 all six resumed on the owner's word (engine up, `ready` ALL READY); audit cron recreated.
 - 12-21 00:00-05:14 JST: twenty runs scored; LF.2319-2322 deployed (02e5e0b2, 49dff59b).
 - 12-21 12:34-12-22 00:34 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. runs scored since, all passing every hidden and quality test (reviews in `reports/product-reviews/`); notable: isbn-lib (a special case matching a wrong test example), csvsum-cli (mutation score unreadable until LF.2325), notes-api-php (review severity filtered in 5 runs), fullstack-bookmarks-py and pantry-api (many defects open), fullstack-reading-list (not deliverable: empty author stored as null), league-api (22 unit tests set aside), guestbook-app (suite caught 2 of 12).
-- 12-22 14:05 JST: eight more runs at full hidden marks. LF.2336 built, held for the next bundle (release probe left a deliberate change's suite report in the handoff). LF.2337 merged; LF.2338 `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` ON for every run started from 17:30 (owner; `SWITCHES_ON`, measuring.md M23); Fable quality-plateau review running; LF.2336-2339 deployed 15:09 (ffaa4998, both suites green 19,576): 24 of 294 runs escalated on own unit tests alone (reports/research). live: notes-api-java, notes-api-ruby, pantry-api, openhours-lib, tasks-api, fullstack-bookmarks-py (16:35; web-todo 7/10, 5/6 silent: per-record controls renamed by aria-label, LF.2340 deployed 16:41 (606c17a0, suites green 19,594); recipescale-cli 9/9, roombook-api 10/10, notes-api-php 9/9 delivered; isbn-lib 9/9, 6/6; csvsum-cli 9/9, 5/6 silent; others full marks).
+- 12-22 14:05 JST: eight more runs at full hidden marks. LF.2337 merged; LF.2338 `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` ON for every run started from 17:30 (owner; `SWITCHES_ON`, measuring.md M23); Fable quality-plateau review running; LF.2336-2339 deployed 15:09 (ffaa4998, both suites green 19,576): 24 of 294 runs escalated on own unit tests alone (reports/research). live: pantry-api, tasks-api, notes-api-ruby, fullstack-bookmarks-py, fullstack-reading-list, signups-api (LF.2338 on) (17:50; notes-api-java 9/9, openhours-lib 10/10 delivered; web-todo 7/10, 5/6 silent: per-record controls renamed by aria-label, LF.2340 deployed 16:41 (606c17a0, suites green 19,594); recipescale-cli 9/9, roombook-api 10/10, notes-api-php 9/9 delivered; isbn-lib 9/9, 6/6; csvsum-cli 9/9, 5/6 silent; others full marks).
 - 12-22 earlier: LF.2335, LF.2339 scoring only. Owner: stay inference-engine agnostic; LF.2332 (operator-declared capacity), LF.2333 (a server's published window), LF.2334 (refusal wordings of any server) deployed ~11:03 (65a3733c, both suites green 19,550). Scorecard `reports/scorecard/2026-12-22.md`. Deployed 01:49 (87479da7, suites green 19,483): LF.2326 slot-sized runs, LF.2327 drafting prompt reorder (on), LF.2328-2331 switches (off, need an A/B).
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;

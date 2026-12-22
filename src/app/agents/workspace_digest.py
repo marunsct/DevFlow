@@ -740,7 +740,7 @@ def build_workspace_digest_middleware(repo_root: str) -> Any:
     return WorkspaceDigestMiddleware()
 
 
-#: The switch that sends an unchanged listing as one line (citron review item 4).
+#: The switch that sends an unchanged listing as one line (the serving review of 2026-12-21, item 4, LF.2329).
 LISTING_ONCE_NAME = "UNCHANGED_LISTING_AS_ONE_LINE"
 #: How the one line opens: also its firing signal, in the model's request.
 UNCHANGED_SAID = "The workspace is unchanged since the listing above"

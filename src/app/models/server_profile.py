@@ -15,6 +15,11 @@ records nothing and changes nothing.
 
 Behind a load balancer the profile is the pool's (LF.1579): its slots are the sum of the slots of every endpoint that
 takes requests and serves the model, and its per-slot context the smallest among them (`app.models.balancer`).
+
+No engine is named or special-cased by what reads these facts. Two answers are read where a server publishes one: a
+`/props` body and the model lists of `/api/v0/models` and `/api/v1/models`. A server that publishes neither, or leaves
+a fact out, takes the operator's declaration for the default endpoint (`MODEL_SERVER_SLOTS`,
+`MODEL_SERVER_SLOT_CONTEXT`, LF.2332): a fact the server reports always wins, and a hosted API is never given one.
 """
 
 from __future__ import annotations
@@ -56,6 +61,8 @@ class ServerProfile:
     #: of what a diagnosis was measured on (`diagnosis_fingerprint`, DX.5): one name, another template, other habits.
     template_hash: str = ""
     build: str = ""
+    #: The facts taken from the operator's declaration rather than the server (`slots`, `slot_context`); () when none.
+    declared: tuple[str, ...] = ()
 
     @property
     def bits(self) -> int | None:
@@ -126,11 +133,15 @@ def template_default_effort(template: str) -> str:
     return ""
 
 
-def read(base_url: str, api_key: str = "", model: str = "") -> ServerProfile | None:
+def read(base_url: str, api_key: str = "", model: str = "", *, settings: Any = None) -> ServerProfile | None:
     """GET `/props` beside the OpenAI-compatible `base_url`; None when the server has none. Never raises.
 
     When `base_url` is a load balancer, the profile is its pool's: the slots of every endpoint it routes to that serves
     `model` (any model when "") summed, and the smallest per-slot context among them (LF.1579).
+
+    A server that answers but leaves its slots or per-slot context unsaid has them from the operator's declaration
+    when `base_url` is the default endpoint (`declared_facts`, LF.2332); `settings` are the ones to tell the default
+    endpoint by, the runtime ones when None.
     """
     if not base_url:
         return None
@@ -143,27 +154,84 @@ def read(base_url: str, api_key: str = "", model: str = "") -> ServerProfile | N
         headers = {**auth, **naming}
     except Exception:  # noqa: BLE001
         return None
-    single = _read_one(root, headers)
-    if single is None:
-        return None
-    try:
-        return _pooled(single, base_url.rstrip("/"), auth, model)
-    except Exception:  # noqa: BLE001 - a balancer that cannot be read leaves the one server's profile
-        logger.debug("Could not read the balancer's endpoints", exc_info=True)
+    single, answered = _read_one_said(root, headers)
+    if single is not None:
+        try:
+            single = _pooled(single, base_url.rstrip("/"), auth, model)
+        except Exception:  # noqa: BLE001 - a balancer that cannot be read leaves the one server's profile
+            logger.debug("Could not read the balancer's endpoints", exc_info=True)
+    if not answered:
         return single
+    return _with_declared(single, base_url, settings)
 
 
 def _read_one(root: str, headers: dict[str, str]) -> ServerProfile | None:
     """The profile of the one server at `root`: its `/props`, else LM Studio's model lists; None when neither."""
+    return _read_one_said(root, headers)[0]
+
+
+def _read_one_said(root: str, headers: dict[str, str]) -> tuple[ServerProfile | None, bool]:
+    """(the profile of the one server at `root`, or None; whether the server answered at all, even with an error)."""
+    answered = False
     if root not in _WITHOUT_PROPS:
         props = _get_json(root + "/props", headers)
         if isinstance(props, dict) and any(key in props for key in _PROPS_KEYS):
-            return from_props(props)
+            return from_props(props), True
         # An answer without one (LM Studio says 200 with an error body, and logs an ERROR each time). A server that
         # did not answer at all is asked again: one down when first read was never read again once it was back.
         if props is not None:
             _WITHOUT_PROPS.add(root)
-    return _from_lm_studio(_get_json(root + "/api/v0/models", headers), _get_json(root + "/api/v1/models", headers))
+            answered = True
+    models, instances = _get_json(root + "/api/v0/models", headers), _get_json(root + "/api/v1/models", headers)
+    return _from_lm_studio(models, instances), answered or models is not None or instances is not None
+
+
+#: Providers that are hosted APIs: no server of the owner's to read, and nothing of one to declare.
+HOSTED_PROVIDERS = frozenset({"anthropic", "gemini"})
+#: The operator's declaration of the default endpoint's capacity, by fact: for a server that does not publish it.
+DECLARATIONS = {"slots": "MODEL_SERVER_SLOTS", "slot_context": "MODEL_SERVER_SLOT_CONTEXT"}
+
+
+def declared_facts(environment: Any = None) -> dict[str, int]:
+    """The capacity facts the operator declared (`DECLARATIONS`), each a positive whole number; others left out."""
+    import os
+
+    values = os.environ if environment is None else environment
+    out: dict[str, int] = {}
+    for fact, name in DECLARATIONS.items():
+        raw = str(values.get(name) or "").strip()
+        try:
+            number = int(raw) if raw else 0
+        except ValueError:
+            number = 0
+        if number > 0:
+            out[fact] = number
+    return out
+
+
+def _with_declared(profile: ServerProfile | None, base_url: str, settings: Any = None) -> ServerProfile | None:
+    """`profile` with the facts it lacks from the operator's declaration, where `base_url` is the default endpoint of
+    a self-hosted provider; `profile` itself otherwise, or when nothing usable is declared. Never raises."""
+    try:
+        facts = declared_facts()
+        if not facts:
+            return profile
+        if settings is None:
+            from app.models import _runtime_settings
+
+            settings = _runtime_settings()
+        provider = str(getattr(settings, "llm_provider", "") or "").strip().lower()
+        default = str(getattr(settings, "openai_base_url", "") or "").strip().rstrip("/").lower()
+        if provider in HOSTED_PROVIDERS or not default or default != base_url.strip().rstrip("/").lower():
+            return profile
+        base = profile if profile is not None else ServerProfile()
+        filled = {fact: number for fact, number in facts.items() if not getattr(base, fact)}
+        if not filled:
+            return profile
+        return replace(base, **filled, declared=tuple(filled))
+    except Exception:  # noqa: BLE001 - what the server said stands
+        logger.debug("Could not apply the declared server capacity", exc_info=True)
+        return profile
 
 
 def _pooled(single: ServerProfile, base_url: str, auth: dict[str, str], model: str) -> ServerProfile:
@@ -311,7 +379,7 @@ def record() -> ServerProfile | None:
 
         settings = _runtime_settings()
         _DESTINATION = (settings.openai_base_url or "", settings.model_name or "")
-        if (settings.llm_provider or "") in {"anthropic", "gemini"}:
+        if (settings.llm_provider or "") in HOSTED_PROVIDERS:
             _RECORDED = None
             return None
         _RECORDED = read(settings.openai_base_url or "", settings.openai_api_key or "", settings.model_name or "")
@@ -320,11 +388,12 @@ def record() -> ServerProfile | None:
         _RECORDED = None
     if _RECORDED is not None:
         logger.info(
-            "Model server: %s slot(s)%s, %s tokens per slot%s",
+            "Model server: %s slot(s)%s, %s tokens per slot%s%s",
             _RECORDED.slots or "?",
             f" across {_RECORDED.endpoints} endpoint(s)" if _RECORDED.endpoints else "",
             _RECORDED.slot_context or "?",
             f", {_RECORDED.quantisation}" if _RECORDED.quantisation else "",
+            f" ({', '.join(_RECORDED.declared)} declared by the operator)" if _RECORDED.declared else "",
         )
     return _RECORDED
 
@@ -478,4 +547,4 @@ def forget() -> None:
     _UNREACHABLE = False
 
 
-__all__ = ["PAGE_MAX_AGE_SECONDS", "ServerProfile", "asked", "check_again", "current", "forget", "from_props", "read", "recent", "record", "serves", "what_changed"]
+__all__ = ["DECLARATIONS", "HOSTED_PROVIDERS", "PAGE_MAX_AGE_SECONDS", "ServerProfile", "asked", "check_again", "current", "declared_facts", "forget", "from_props", "read", "recent", "record", "serves", "what_changed"]

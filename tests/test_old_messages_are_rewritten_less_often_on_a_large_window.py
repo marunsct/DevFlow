@@ -1,5 +1,5 @@
-"""On a self-hosted server with a large window, a stage's old messages are rewritten less often (citron review item 5,
-behind `FEWER_REWRITES_ON_A_LARGE_WINDOW`).
+"""On a self-hosted server with a large window, a stage's old messages are rewritten less often (the serving review
+of 2026-12-21, item 5, behind `FEWER_REWRITES_ON_A_LARGE_WINDOW`).
 
 Measured on one self-hosted server's request log: 476 follow-up calls (7%) rewrote six or more earlier messages and
 computed 21,000 tokens each, while the server's decode speed did not depend on the context's length and each slot held

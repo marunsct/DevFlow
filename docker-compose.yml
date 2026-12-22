@@ -181,13 +181,13 @@ x-app-env: &app-env
   REASONING_BUDGET: ${REASONING_BUDGET:-on}
   # LF.1593: a smaller reasoning budget for a working stage's steps after tool results; measured.
   STEP_SIZED_REASONING_BUDGET: ${STEP_SIZED_REASONING_BUDGET:-on}
-  # Citron review item 2: a tool-loop step held to 4,000 tokens of reasoning instead of 8,000 where budgets are enforced; off until measured.
+  # Serving review 2026-12-21, item 2: a tool-loop step held to 4,000 tokens of reasoning instead of 8,000 where budgets are enforced; off until measured.
   TIGHTER_STEP_REASONING_BUDGET: ${TIGHTER_STEP_REASONING_BUDGET:-off}
-  # Citron review item 4: an unchanged workspace listing kept where it was sent, the call ending with one line; off until measured.
+  # Serving review 2026-12-21, item 4: an unchanged workspace listing kept where it was sent, the call ending with one line; off until measured.
   UNCHANGED_LISTING_AS_ONE_LINE: ${UNCHANGED_LISTING_AS_ONE_LINE:-off}
-  # Citron review item 5: compaction as for twice the window and folds in larger steps on a self-hosted server with large slots; off until measured.
+  # Serving review 2026-12-21, item 5: compaction as for twice the window and folds in larger steps on a self-hosted server with large slots; off until measured.
   FEWER_REWRITES_ON_A_LARGE_WINDOW: ${FEWER_REWRITES_ON_A_LARGE_WINDOW:-off}
-  # Citron review item 6: a call held by a reasoning-off budget keeps its conversation's effort name where budgets are enforced; off until measured.
+  # Serving review 2026-12-21, item 6: a call held by a reasoning-off budget keeps its conversation's effort name where budgets are enforced; off until measured.
   ONE_EFFORT_NAME_A_CONVERSATION: ${ONE_EFFORT_NAME_A_CONVERSATION:-off}
   # OR.15: the product's own start not run again on code unchanged since it last ran; off until measured.
   OWN_START_REUSED_ON_UNCHANGED_CODE: ${OWN_START_REUSED_ON_UNCHANGED_CODE:-off}
@@ -209,6 +209,10 @@ x-app-env: &app-env
   # worker's pool (the worker's --concurrency below, which the app reads here too); off until measured.
   RUNS_SIZED_FROM_SERVER_SLOTS: ${RUNS_SIZED_FROM_SERVER_SLOTS:-off}
   CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-2}
+  # LF.2332: the default endpoint's capacity, for a server of any engine that does not publish it: requests served at
+  # once and tokens each holds. A fact the server reports wins; a hosted API ignores these; empty changes nothing.
+  MODEL_SERVER_SLOTS: ${MODEL_SERVER_SLOTS:-}
+  MODEL_SERVER_SLOT_CONTEXT: ${MODEL_SERVER_SLOT_CONTEXT:-}
   # Switches set on the admin page (/admin) beat the values above, in every process (`app.switches`).
   SWITCH_OVERRIDES_FROM_SETTINGS: ${SWITCH_OVERRIDES_FROM_SETTINGS:-on}
   PAGE_VIEW_ENABLED: ${PAGE_VIEW_ENABLED:-true}

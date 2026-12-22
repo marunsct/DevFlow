@@ -1,5 +1,5 @@
-"""An unchanged workspace listing is kept where it was sent and the call ends with one line (citron review item 4,
-behind `UNCHANGED_LISTING_AS_ONE_LINE`).
+"""An unchanged workspace listing is kept where it was sent and the call ends with one line (the serving review of
+2026-12-21, item 4, behind `UNCHANGED_LISTING_AS_ONE_LINE`).
 
 Measured on one model server's request log: the note appended to every call (the listing and the files already read)
 averaged 1,460 tokens and was new on each of about 6,200 follow-up calls a day, and each follow-up's request parted

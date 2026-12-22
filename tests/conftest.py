@@ -45,6 +45,12 @@ os.environ["JUDGEMENT_BASE_URL"] = ""
 # The deployment's run cap (`.env`, read by `load_dotenv` in `app.config`) is not the tests': set empty here, so the
 # dotenv load (override=False) cannot fill it in and the API tests are refused at dispatch (`_max_concurrent_runs`).
 os.environ["MAX_CONCURRENT_RUNS"] = ""
+# Nor are the deployment's command settings: once `.env` said `SANDBOX_EXECUTION_MODE=container` (U2), every test
+# after the first dotenv load started real containers for a product's own start, and three failed on the host's
+# Docker only in the suite's full order. Empty here, so the load cannot fill them in: a test wanting commands run, or
+# a mode, sets its own.
+os.environ["ALLOW_COMMAND_EXECUTION"] = ""
+os.environ["SANDBOX_EXECUTION_MODE"] = ""
 
 
 @pytest.fixture(autouse=True)

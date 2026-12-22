@@ -375,3 +375,17 @@ def test_the_second_reading_confirms_a_result_written_as_a_value_or_a_literal(re
                                            call={"call": 'textkit.slugify("x")', "returns": returns}))
 
     assert bool(examples.confirmed(first, json.dumps({"results": {"1": {"returns": again}}}))) is kept
+
+
+def test_the_whole_examples_of_a_reply_that_does_not_parse_are_kept():
+    """Measured on the replay: one step written `{"checkbox", "name": "Done"}` broke the reply's JSON, and none of the
+    whole examples around it was kept."""
+    good = json.dumps(an_example("It prints `words: <n>`.", command={"run": "wc a.txt", "prints": ["words: 1"]}))
+    broken = ('{"sentence": "It prints `words: <n>`.", "page": {"open": "/", "steps": [{"checkbox", "name": "Done"}],'
+              ' "shows": ["x"]}}')
+    reply = '{\n  "examples": [\n    ' + good + ",\n    " + broken + ",\n    " + good.replace("words: 1", "words: 2") \
+        + "\n  ]\n}"
+
+    found = examples.read(reply, WORDS_BRIEF)
+
+    assert [e.form["prints"] for e in found] == [["words: 1"], ["words: 2"]]

@@ -54,8 +54,9 @@ MOST_EXAMPLES = 15
 MOST_STEPS = 8
 #: The most of the brief the reader is sent; briefs are short, this is a ceiling.
 MOST_BRIEF_CHARS = 12_000
-#: The most tokens the reply may take, its reasoning included.
-REPLY_TOKENS = 12_000
+#: The most tokens the reply may take, its reasoning included. Measured on the replay: at 12,000 two briefs of five
+#: reasoned to the end of it, one cut off as it began its JSON.
+REPLY_TOKENS = 20_000
 #: The examples kept by the brief they were written from, so a release asked again does not ask the model again.
 KEPT = ".harness/brief-examples.json"
 #: Where a command example's input files go inside the project, and removed after.
@@ -86,7 +87,9 @@ def request(brief: str) -> str:
         "outright. Each example is one concrete use of the product with its exact input and the exact result the "
         "brief's words give for it. Prefer the rules a careless reading gets wrong: the exact form of an output, "
         "rounding, what counts as a word or a separator, empty or blank input, letter case, spacing, order, what is "
-        "refused and how, what is kept over a restart or a reload. Where the brief states a rule for any input "
+        "refused and how, what is kept over a restart or a reload. Choose inputs that tell a right reading from a "
+        "careless one: amounts whose result does not come out round, text mixing several kinds of characters and "
+        "separators, the edges of a range. Where the brief states a rule for any input "
         "(every run of characters, any spacing, whichever order), write it as a property and give two or three "
         "concrete examples of it, each its own example with the same property text.\n\n"
         "Write an example only when the brief's own words decide its result. Never guess a field name, a message's "
@@ -171,17 +174,33 @@ _THINKING = re.compile(r"<think>.*?</think>", re.S | re.I)
 
 
 def _the_object_in(text: str) -> dict[str, Any] | None:
-    """The first JSON object in a reply holding an "examples" list, reasoning and code fences aside; None."""
+    """The first JSON object in a reply holding an "examples" list, reasoning and code fences aside; when the whole
+    reply does not parse, each example object in it that does, as such a list; None when there is none.
+
+    Measured on the replay: a reply of fifteen page examples wrote one step as `{"checkbox", "name": ...}`, the whole
+    object failed to parse, and none of the fourteen whole examples was kept."""
     text = _THINKING.sub("", str(text or ""))
     decoder = json.JSONDecoder()
-    for at in [m.start() for m in re.finditer(r"\{", text)]:
+    starts = [m.start() for m in re.finditer(r"\{", text)]
+    for at in starts:
         try:
             found, _ = decoder.raw_decode(text, at)
         except ValueError:
             continue
         if isinstance(found, dict) and isinstance(found.get("examples"), list):
             return found
-    return None
+    salvaged, past = [], 0
+    for at in starts:
+        if at < past:
+            continue
+        try:
+            found, end = decoder.raw_decode(text, at)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and "sentence" in found:
+            salvaged.append(found)
+            past = end
+    return {"examples": salvaged} if salvaged else None
 
 
 def _text(value: Any) -> str:

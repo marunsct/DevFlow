@@ -39,6 +39,11 @@ import uuid
 from pathlib import Path
 
 
+#: The writer's steps a round, and the gated writes it may have approved, at most.
+RECURSION_LIMIT = 200
+MOST_APPROVALS = 60
+
+
 def _copy(workspace: Path, tag: str) -> Path:
     from mutate import _neither_a_file_nor_a_folder  # noqa: PLC0415 - beside this script
 
@@ -58,11 +63,17 @@ def _the_writer(copy: Path):
                                     repo_root=str(copy), writing_the_suite=True)
 
     def ask(text: str, round_: int) -> None:
+        from app.agents.approval import approve_write_decision, resume_with_decision
+
+        thread = f"strengthen-{round_}-{uuid.uuid4().hex[:8]}"
         result = agent.invoke({"messages": [{"role": "user", "content": text}]},
-                              config={"configurable": {"thread_id": f"strengthen-{round_}-{uuid.uuid4().hex[:8]}"},
-                                      "recursion_limit": 200})
-        if result.get("__interrupt__"):
-            raise RuntimeError("the writer stopped for an approval; offline there is no one to give it")
+                              config={"configurable": {"thread_id": thread}, "recursion_limit": RECURSION_LIMIT})
+        # Every gated write stops for an approval; a run's own setting approves them, and so does this, on the copy.
+        for _ in range(MOST_APPROVALS):
+            if not result.get("__interrupt__"):
+                return
+            result = resume_with_decision(agent, thread, approve_write_decision(), recursion_limit=RECURSION_LIMIT)
+        raise RuntimeError(f"the writer was still asking for approvals after {MOST_APPROVALS}")
 
     return ask
 

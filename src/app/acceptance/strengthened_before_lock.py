@@ -261,7 +261,7 @@ def request_text(round_: int, changes: Sequence[dict], *, brief: str, contract: 
         "1. Add new test files only, in the suite's folder beside the files below, named as they are so that the "
         "suite's runner collects them, and use the product the way those tests already do. Do not change, rename or "
         "remove any file already in the suite, and do not change the product's code: such a change is put back and "
-        "counts for nothing.",
+        "counts for nothing. A new file that holds no test and that no kept test uses is removed.",
         "2. Each new test must pass on the product as it is now, and fail when one of the changes above is made.",
         "3. Each new test quotes, word for word, in a comment or docstring inside it or just above it, the sentence of "
         "the brief or the line of the interface contract it holds the product to. Hold the product only to what the "
@@ -565,6 +565,7 @@ def _a_round(ctx: _Context, record: dict[str, Any], round_: int, quotable: Seque
     if not kept:
         for relative in new_files:
             (root / relative).unlink(missing_ok=True)
+    _without_files_no_kept_test_uses(root, new_files, offered)
     for test in offered:
         if test.refused:
             refused[test.refused] = refused.get(test.refused, 0) + 1
@@ -592,6 +593,19 @@ def _keep_what_holds(root: Path, new_files: list[str], offered: list[Offered]) -
                 test.refused = test.refused or COULD_NOT_BE_CUT
             continue
         _cut(root, relative, refused)
+
+
+def _without_files_no_kept_test_uses(root: Path, new_files: list[str], offered: list[Offered]) -> None:
+    """A new file that holds no test is kept only when a file with a kept test names it (a helper it uses); a script
+    the writer left behind to try the product out is not locked into the suite."""
+    holding = {test.file for test in offered if not test.refused}
+    texts = [(root / f).read_text(encoding="utf-8", errors="replace") for f in holding if (root / f).is_file()]
+    for relative in new_files:
+        if relative in {test.file for test in offered} or not (root / relative).is_file():
+            continue
+        stem = re.escape(Path(relative).stem)
+        if not any(re.search(rf"(?<![\w-]){stem}(?![\w-])", text) for text in texts):
+            (root / relative).unlink(missing_ok=True)
 
 
 def _verify_the_cut(ctx: _Context, new_files: list[str], offered: list[Offered], held: set[str]) -> None:

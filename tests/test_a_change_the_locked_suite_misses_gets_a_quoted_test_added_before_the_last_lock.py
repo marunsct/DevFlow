@@ -118,16 +118,19 @@ def test_only_a_test_that_passes_notices_a_change_and_quotes_the_brief_is_kept(w
     )
     locked_file = workspace / "calc" / "acceptance" / "test_rules.py"
 
+    scratch = workspace / "calc" / "acceptance" / "try_the_product.py"
+
     def ask(request, round_):
         (workspace / "calc" / ADDED).write_text(offered)
         locked_file.write_text(LOCKED + "\n\ndef test_ac1_loosened():\n    assert True\n")
+        scratch.write_text("from calc.rules import is_adult\nprint(is_adult(18))\n")  # a try-out left behind
 
     record = step.strengthen(workspace, brief=BRIEF, ask=ask, run=_run(workspace))
 
     assert record["kept"] == 1 and record["offered"] == 4
     assert record["refused"] == {"quotes_nothing": 1, "fails_on_the_product": 1, "notices_no_change": 1,
                                  "changed_a_locked_file": 1}
-    assert locked_file.read_text() == LOCKED
+    assert locked_file.read_text() == LOCKED and not scratch.exists()
     assert mutation.passing(_run(workspace)()) == {"test_ac1_greets_by_name", "test_ac2_adult_at_18"}
 
 

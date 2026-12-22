@@ -1,0 +1,78 @@
+name: Working branch
+
+# The loop pushes `harness-hardening-session`; `ci.yml` runs only on `main` (deep review 2026-12-22, plan item 10).
+# Nothing here needs the model or the sandbox's Docker: the model is scripted in the whole runs and stubbed
+# everywhere else, product commands run in-process (the sandbox's in-container mode). The suite's own Postgres and
+# Redis come from the runner's Docker through testcontainers (`tests/conftest.py`), as in `ci.yml`.
+on:
+  push:
+    branches: [harness-hardening-session]
+    # A push of documents or reports alone starts nothing.
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/working-branch.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The loop often pushes several commits in a row: only the newest is tested.
+concurrency:
+  group: working-branch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  whole-runs:
+    name: Whole runs on a scripted model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install uv
+          uv pip install --system ".[test]"
+
+      - name: Three runs from the brief to their end
+        # A clean run to its release, a defect found and fixed, a sprint escalated to a person
+        # (`tests/a_scripted_run.py`). About 40 s on a workstation.
+        run: >-
+          pytest tests/test_a_whole_run_goes_from_the_brief_to_its_end_on_a_scripted_model.py
+          -q --no-cov -p no:cacheprovider --durations=3
+        env:
+          PYTHONPATH: src
+          ENV: development
+
+  suite:
+    name: Python suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install uv
+          uv pip install --system ".[test]"
+
+      - name: Every other test, across the runner's cores
+        # As `loop.sh suite` runs it (no coverage); the whole runs are the job above. Tests needing Node or a browser
+        # driver skip themselves where there is none.
+        run: >-
+          pytest tests/ -n auto --no-cov -q -p no:cacheprovider
+          --ignore=tests/test_a_whole_run_goes_from_the_brief_to_its_end_on_a_scripted_model.py
+        env:
+          PYTHONPATH: src
+          ENV: development

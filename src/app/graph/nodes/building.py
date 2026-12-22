@@ -727,7 +727,8 @@ def _on_to_the_ci_gate(state: Any, **fields: Any) -> dict[str, Any]:
     """Every builder has finished: on to CI, unless a work order is not finished - then back to its builder, once
     an attempt, before any test runs (`app.graph.unfinished_build`, LF.1299) - or a testing stage was refused a
     change in a builder's files - then that builder is sent it, once an attempt (`app.tools.testing_blockers`,
-    LF.1310)."""
+    LF.1310) - or, behind `UNIT_TESTS_RUN_WHEN_WRITTEN`, a unit test file written does not load or fails - then its
+    writer is sent it, once a file (`app.graph.unit_tests_at_writing`, LF.2349)."""
     from app.graph import unfinished_build
     from app.tools import testing_blockers
     from app.graph.workflow import _handing_on
@@ -737,6 +738,12 @@ def _on_to_the_ci_gate(state: Any, **fields: Any) -> dict[str, Any]:
     sent = testing_blockers.joined(unfinished_build.after_the_build(state), testing_blockers.to_their_builders(state))
     # A change refused in another work order's file that no running owner received goes to its next visit (LF.1548).
     sent = testing_blockers.joined(sent, foreign_file_handoffs.to_their_owners(state))
+    if not sent:
+        # The product's unit tests run as soon as they are written and after each rewrite (LF.2349, off until
+        # measured): a file that does not build or load, or fails, goes back to its writer once.
+        from app.graph import unit_tests_at_writing
+
+        sent = unit_tests_at_writing.checked(state)
     if sent:
         return _handing_on(**{**fields, **sent, "specialist_task_index": 0}, stage="specialist_dispatch")
     return _handing_on(**fields, stage="ci_gate")

@@ -749,8 +749,10 @@ async def frontier_status(user: UserInDB = Depends(get_current_active_user)) -> 
     from starlette.concurrency import run_in_threadpool
 
     from app.models.frontier_check import check_frontier
+    from app.models.paid_models import status_fields
 
-    return await run_in_threadpool(check_frontier)
+    # With whether it is paid and the run's spending ceiling, which the start form names before a paid model is used.
+    return {**(await run_in_threadpool(check_frontier)), **(await run_in_threadpool(status_fields))}
 
 
 @settings_router.get("/model/steering")

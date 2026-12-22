@@ -295,15 +295,21 @@ describe('a first run that stops for a person', () => {
 });
 
 describe('the frontier model', () => {
+  const box = () => screen.getByLabelText(/Use the frontier model/) as HTMLInputElement;
+  const sent = () => (mocks.startRun.mock.calls.at(-1) as unknown as [string, Record<string, any>])[1];
+
   it('says it is ready when ticked', async () => {
     show();
+    await userEvent.click(box());
     expect(await screen.findByText('Ready: claude-x on anthropic answers.')).toBeTruthy();
   });
 
   it('blocks the start with the reason when it is configured and not answering', async () => {
     mocks.getFrontierStatus.mockResolvedValue({ configured: true, active: false, model: 'claude-x', provider: 'anthropic', problem: 'The frontier model claude-x on anthropic could not be reached.' });
     show();
+    await userEvent.click(box());
     expect(await screen.findByText(/could not be reached\./)).toBeTruthy();
+    await userEvent.click(screen.getByLabelText(/Spend on claude-x for this run/));
 
     await userEvent.type(screen.getByLabelText(/Write the brief/), 'A brief');
     await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
@@ -316,11 +322,58 @@ describe('the frontier model', () => {
     mocks.getFrontierStatus.mockResolvedValue({ configured: false, active: false, model: '', provider: '', problem: 'No frontier model is configured.' });
     show();
     // Looked up each time: the page renders its checkboxes afresh.
-    const box = () => screen.getByLabelText(/Use the frontier model/) as HTMLInputElement;
     await waitFor(() => expect(box().checked).toBe(false));
 
     await userEvent.click(box());
     expect(await screen.findByText(/No frontier model is configured\./)).toBeTruthy();
+  });
+
+  // Combined plan item 11: the paid box was ticked by default, and one unconfirmed click spent a hosted run's credit.
+  it('opens with a paid frontier model unticked, and a run starts on the local model', async () => {
+    mocks.getFrontierStatus.mockResolvedValue({ configured: true, active: true, model: 'claude-x', provider: 'anthropic', problem: null, paid: true, ceiling_usd: 8 } as any);
+    show();
+    await waitFor(() => expect(mocks.getFrontierStatus).toHaveBeenCalled());
+    expect(box().checked).toBe(false);
+
+    await userEvent.type(screen.getByLabelText(/Write the brief/), 'A brief');
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalled());
+    expect(sent().use_frontier_model).toBe(false);
+    expect(sent().confirm_paid_model).toBeUndefined();
+  });
+
+  it('starts on a paid model only once the spend is confirmed, naming the model and the ceiling', async () => {
+    mocks.getFrontierStatus.mockResolvedValue({ configured: true, active: true, model: 'claude-x', provider: 'anthropic', problem: null, paid: true, ceiling_usd: 8 } as any);
+    show();
+    await userEvent.type(screen.getByLabelText(/Write the brief/), 'A brief');
+    await userEvent.click(box());
+
+    const asked = await screen.findByTestId('paid-model-confirm');
+    expect(asked.textContent).toContain('claude-x');
+    expect(asked.textContent).toContain('$8.00');
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+    expect(mocks.createRun).not.toHaveBeenCalled();
+    expect(mocks.startRun).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByLabelText(/Spend on claude-x for this run/));
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalled());
+    expect(sent().use_frontier_model).toBe(true);
+    expect(sent().confirm_paid_model).toBe(true);
+  });
+
+  it('asks nothing for a frontier model that is not paid', async () => {
+    mocks.getFrontierStatus.mockResolvedValue({ configured: true, active: true, model: 'big', provider: 'local', problem: null, paid: false, ceiling_usd: null } as any);
+    show();
+    await userEvent.type(screen.getByLabelText(/Write the brief/), 'A brief');
+    await waitFor(() => expect(mocks.getFrontierStatus).toHaveBeenCalled());
+    await userEvent.click(box());
+    await screen.findByText('Ready: big on local answers.');
+
+    expect(screen.queryByTestId('paid-model-confirm')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Start Workflow Run/ }));
+    await waitFor(() => expect(mocks.startRun).toHaveBeenCalled());
+    expect(sent().use_frontier_model).toBe(true);
   });
 });
 

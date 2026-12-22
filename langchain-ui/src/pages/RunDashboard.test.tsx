@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { RunDashboard } from './RunDashboard';
@@ -240,7 +240,7 @@ describe('the run page', () => {
     await waitFor(() => expect(known.getRun.mock.calls.length).toBe(3), { timeout: 3000 });
   });
 
-  it('offers to keep a running run on its model, naming the model and its port, and sends the choice', async () => {
+  it('offers to keep a running run on its model, naming the model and its port, and sends the choice once confirmed', async () => {
     renderPage();
     await screen.findByText('Fixing problem 4 (test round 2)');
     const toggle = await screen.findByRole('switch', { name: 'Keep this run on its model' });
@@ -248,8 +248,42 @@ describe('the run page', () => {
     expect(screen.getByText('(model-a @ 127.0.0.1:8888)')).toBeTruthy();
 
     toggle.click();
+    (await screen.findByRole('button', { name: 'Keep it on this model' })).click();
 
     await waitFor(() => expect(known.setModelPin).toHaveBeenCalledWith('run-1', true));
+  });
+});
+
+describe('starting a registered run', () => {
+  // Combined plan item 11: the Start of a clone sent nothing, and a paid model was used with nobody asked.
+  const paidRefusal = {
+    response: { status: 428, data: { detail: 'This run would spend money on the frontier model claude-x on anthropic (specification, reviews, escalated fixes). The run is paused when its known spend reaches $8.00 (MAX_RUN_COST_USD). To start it anyway, confirm the paid model (confirm_paid_model: true); to keep every stage on the local build model, start it with use_frontier_model: false.' } },
+  };
+
+  it('asks before a paid model is used, naming it and the ceiling, and starts it only on a yes', async () => {
+    Object.assign(run, { status: 'created' });
+    known.startRun = vi.fn().mockRejectedValueOnce(paidRefusal).mockResolvedValueOnce({ message: 'started' });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Start$/ }));
+    const asked = await screen.findByRole('dialog');
+    expect(asked.textContent).toContain('claude-x on anthropic');
+    expect(asked.textContent).toContain('$8.00');
+    await userEvent.click(screen.getByRole('button', { name: 'Spend on it' }));
+
+    await waitFor(() => expect(known.startRun).toHaveBeenCalledTimes(2));
+    expect(known.startRun.mock.calls[1][1]).toEqual({ confirm_paid_model: true });
+  });
+
+  it('starts nothing when the person declines the paid model', async () => {
+    Object.assign(run, { status: 'created' });
+    known.startRun = vi.fn().mockRejectedValue(paidRefusal);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Start$/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(known.startRun).toHaveBeenCalledTimes(1);
   });
 });
 

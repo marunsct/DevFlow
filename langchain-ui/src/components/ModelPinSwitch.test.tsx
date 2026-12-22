@@ -29,11 +29,12 @@ describe('the model pin switch', () => {
     expect(screen.getByText('(model-a @ 127.0.0.1:8888)')).toBeTruthy();
   });
 
-  it('moves at once, sends the choice for its own run and reports the new state', async () => {
+  it('moves once confirmed, sends the choice for its own run and reports the new state', async () => {
     const changed = vi.fn();
     show({ onChanged: changed });
 
     await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it on this model' }));
 
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('Kept on its model')).toBeTruthy();
@@ -46,6 +47,7 @@ describe('the model pin switch', () => {
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
 
     await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Follow the settings' }));
 
     await waitFor(() => expect(known.setModelPin).toHaveBeenCalledWith('run-1', false));
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
@@ -56,8 +58,21 @@ describe('the model pin switch', () => {
     show();
 
     await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it on this model' }));
 
     await waitFor(() => expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false'));
+  });
+
+  // Combined plan item 11: one unconfirmed click on this switch moved a hosted run and ended its credit.
+  it('asks first, naming the model, and changes nothing when the person cancels', async () => {
+    show({ pinned: true });
+
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.getByRole('dialog').textContent).toContain('model-a @ 127.0.0.1:8888');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(known.setModelPin).not.toHaveBeenCalled();
   });
 
   it('shrinks to the state in a table row and keeps the model in the tooltip', () => {

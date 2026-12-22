@@ -326,6 +326,10 @@ export interface FrontierStatus {
   provider: string;
   /** Why a run asking for it would be refused; null when it is ready. */
   problem: string | null;
+  /** Whether it is billed per use (a hosted provider or a public address): a run on it needs the person's yes. */
+  paid?: boolean;
+  /** The per-run spending ceiling in US dollars (MAX_RUN_COST_USD), or null when none is set. */
+  ceiling_usd?: number | null;
 }
 
 export const getFrontierStatus = async (): Promise<FrontierStatus> => {

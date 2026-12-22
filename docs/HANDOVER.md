@@ -245,7 +245,8 @@ FRONTIER=false PIN_MODEL=1 PIN_URL=$P PIN_MODEL_NAME=$M RUN_NAME="<family> <n>" 
 # move a paused run to it: PIN_URL=$P PIN_MODEL_NAME=$M scripts/loop/loop.sh pin on <run>
 ```
 
-Env on `start`/`bench`: `FRONTIER=false` (all local, no paid model; always for local tests), `PIN_MODEL=1` (pin at
+Env on `start`/`bench`: `FRONTIER=false` (all local, no paid model; always for local tests; the default),
+`FRONTIER=true CONFIRM_PAID=1` (a paid frontier model: the API refuses it unconfirmed with HTTP 428), `PIN_MODEL=1` (pin at
 start; implied by `PIN_URL`/`PIN_MODEL_NAME`), `RUN_NAME`, `DELIVERY=fast|...`, `SWITCHES_OFF="A B"` /
 `SWITCHES_ON="C"` (this run's own arm on one SHA; a name that is no switch, a built-in fix or set both ways is
 refused before any run is made), `ARM_QUEUE=1` (bench only: the next line of the arm queue), `SEED=<dir>`

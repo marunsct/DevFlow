@@ -887,6 +887,8 @@ export interface StartRunRequest {
   auto_approve?: boolean | null;
   /** The person's confirmation that a brief the fit check calls too large (red) should be run anyway. A red brief started without it is refused with HTTP 428, naming the reasons and the run's budget; it is kept on the run. Green and amber briefs need none. */
   confirm_large_brief?: boolean;
+  /** The person's confirmation that this run may spend money on a paid (hosted) model: the frontier model when it is used (asked for, or left unsaid), or a per-run provider override that is hosted. Without it such a start is refused with HTTP 428 (header X-Confirmation-Needed: paid-model), naming the model and the run's spending ceiling. use_frontier_model: false needs none. */
+  confirm_paid_model?: boolean;
   /** Fast: fewer, leaner stages. Thorough: every stage in full. Omit to keep what the run was registered with, else the deployment's default. */
   delivery_mode?: "fast" | "thorough" | null;
   /** What the agents may look up on the internet in this run. 'off': nothing - no lookup of a stuck error and no web search or page reader (the package registries and official documentation stay: they are package metadata). 'when_stuck': the harness looks up an error a fix did not close. 'always': that, and the web search and page reader offered to every stage that reads documentation. Kept as the run's own switch settings; a switch named in `switches` beats it. Omitted, the run follows the deployment's switches. */

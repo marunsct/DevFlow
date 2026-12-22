@@ -221,12 +221,13 @@ start)
   for name in ${SWITCHES_ON:-}; do switches="$switches${switches:+, }\"$name\": true"; done
   [ -z "$switches" ] || switches=", \"switches\": {$switches}"
   answer=$(curl -s -w '\n%{http_code}' -X POST "$API/api/runs/$run/start" -H "Authorization: Bearer $token" \
-       -H "Content-Type: application/json" -d "{\"auto_approve\": true${DELIVERY:+, \"delivery_mode\": \"$DELIVERY\"}, \"use_frontier_model\": ${FRONTIER:-false}${RUN_NAME:+, \"name\": \"$RUN_NAME\"}${PIN_MODEL:+, \"pin_model\": true}${PIN_MODEL:+${PIN_URL:+, \"pin_base_url\": \"$PIN_URL\"}}${PIN_MODEL:+${PIN_MODEL_NAME:+, \"pin_model_name\": \"$PIN_MODEL_NAME\"}}${CONFIRM_LARGE:+, \"confirm_large_brief\": true}$switches$source}")
+       -H "Content-Type: application/json" -d "{\"auto_approve\": true${DELIVERY:+, \"delivery_mode\": \"$DELIVERY\"}, \"use_frontier_model\": ${FRONTIER:-false}${RUN_NAME:+, \"name\": \"$RUN_NAME\"}${PIN_MODEL:+, \"pin_model\": true}${PIN_MODEL:+${PIN_URL:+, \"pin_base_url\": \"$PIN_URL\"}}${PIN_MODEL:+${PIN_MODEL_NAME:+, \"pin_model_name\": \"$PIN_MODEL_NAME\"}}${CONFIRM_LARGE:+, \"confirm_large_brief\": true}${CONFIRM_PAID:+, \"confirm_paid_model\": true}$switches$source}")
   code=$(echo "$answer" | tail -n 1)
   echo "$answer" | sed '$d'
   if [ "$code" != "202" ]; then
     echo "not started: the server answered HTTP $code" >&2
-    [ "$code" != "428" ] || echo "the brief is red (too large): CONFIRM_LARGE=1 starts it anyway" >&2
+    # 428: a confirmation is missing - a red brief (CONFIRM_LARGE=1) or, with FRONTIER=true, a paid model (CONFIRM_PAID=1).
+    [ "$code" != "428" ] || echo "a confirmation is missing (said above): CONFIRM_LARGE=1 for a red brief, CONFIRM_PAID=1 for a paid model" >&2
     curl -s -X DELETE "$API/api/runs/$run" -H "Authorization: Bearer $token" >/dev/null
     exit 1
   fi

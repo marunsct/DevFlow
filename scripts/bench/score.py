@@ -435,6 +435,7 @@ def score(
         result["quality_passed"] = sum(t["outcome"] == "passed" for t in quality)
         result["quality_total"] = len(quality)
         result["quality_tests"] = quality
+    result.update(capability_fields(_the_capability_set(bench, work, spec, notes), spec))
     result["harness"] = harness_verdict(product, status, completion_gaps)
     try:
         result.update(handoff(product, kind, str(spec.get("module", ""))))
@@ -464,6 +465,59 @@ def score(
     result.update(the_run(started_at, transcript))
     out.write_text(json.dumps(result, indent=2))
     return result
+
+
+def _the_capability_set(bench: Path, work: Path, spec: dict, notes: list[str]) -> list[dict] | None:
+    """The benchmark's capability tests (`<bench>/capability`), run against `<work>/product`; None when it has none.
+
+    Combined plan 2026-12-22, item 6: 30 of 39 families sat at full hidden marks for weeks, so the hidden score could
+    show a regression and never an improvement. The capability set holds more of the brief - each test one rule the
+    brief states in one sentence that the hidden set does not check, proven to pass the family's reference and to fail
+    a copy of it with that rule broken (`scripts/bench/check_added_tests.py`). It is scored apart
+    (`capability_passed` / `capability_total`) so the hidden score stays comparable with every run before it, and it
+    is no part of the verdict's honesty: a run is not a silent loss for a rule its hidden set never held it to.
+
+    Self-contained (its own environment, data folder and report), so a rig check can run it alone.
+    `bench.json`'s `"capability": {"runner": ..., "tests": n}` names its runner (the family's own by default).
+    """
+    folder = bench / "capability"
+    if not folder.is_dir():
+        return None
+    entry = spec.get("capability") if isinstance(spec.get("capability"), dict) else {}
+    runner, kind = str(entry.get("runner") or spec["runner"]), spec["kind"]
+    tests, report, data = work / "capability", work / "capability.xml", work / "capability-data"
+    shutil.copytree(folder, tests)
+    data.mkdir(exist_ok=True)
+    target = work / "product"
+    if runner == "playwright":
+        ran = _playwright(work, tests, report, kind, target, data, notes)
+    else:
+        if not (tests / "conftest.py").exists() and (bench / "hidden" / "conftest.py").exists():
+            shutil.copy(bench / "hidden" / "conftest.py", tests / "conftest.py")
+        env = {"PRODUCT_DIR": str(target), "DATA_DIR": str(data), "BENCH_MODULE": str(spec.get("module", "")),
+               "BENCH_DIR": str(bench.resolve())}
+        if kind == "library":
+            env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
+        ran = _run([str(_python_runner()), "-m", "pytest", str(tests), "-q", f"--junitxml={report}",
+                    "-p", "no:cacheprovider"], work, env, timeout=1200)
+    found = _junit(report)
+    if not found:
+        notes.append("the capability tests produced no report: " + (ran.stdout + ran.stderr)[-800:])
+    return found
+
+
+def capability_fields(found: list[dict] | None, spec: dict) -> dict:
+    """`capability_passed`, `capability_total`, `capability_score` and each test, for the record; {} with no set.
+
+    A set that produced no report still has its total (from `bench.json`), so it reads as none passed, not as absent.
+    """
+    if found is None:
+        return {}
+    entry = spec.get("capability") if isinstance(spec.get("capability"), dict) else {}
+    passed = sum(t["outcome"] == "passed" for t in found)
+    total = len(found) or int(entry.get("tests") or 0)
+    return {"capability_passed": passed, "capability_total": total,
+            "capability_score": round(passed / total, 3) if total else None, "capability_tests": found}
 
 
 def _failed(tests: list[dict] | None) -> list[str]:
@@ -642,6 +696,8 @@ if __name__ == "__main__":
         print(f"{result['benchmark']}: {result['passed']}/{result['total']} hidden tests pass (score {result['score']})")
     if "quality_total" in result:
         print(f"  quality: {result['quality_passed']}/{result['quality_total']} of the brief's edges held")
+    if "capability_total" in result:
+        print(f"  capability: {result['capability_passed']}/{result['capability_total']} (scored apart)")
     if result.get("verdict"):
         print(f"  verdict: {result['verdict']}" + ("  <- SILENT LOSS: a loss the verdict did not warn of"
                                                   if result.get("silent_loss") else ""))

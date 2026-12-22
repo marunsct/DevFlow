@@ -85,7 +85,7 @@ Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree b
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,
 LF.2357); (b) measuring tools and switch reached/fired telemetry (LF.2345-2346); (c) strengthen the locked suite once before
 the final lock, arm A (LF.2347); (d) a finding closes on a failing check, arm C (LF.2348); (e) unit tests run when written,
-arm D (LF.2349); (f) a brief-only reader with an offline replay gate, arm B (LF.2350); (g) capability rigs, change-request rigs,
+arm D (LF.2349); (f) a brief-only reader with an offline replay gate, arm B (LF.2350; **gate failed 12-22**: 11 of 20 losses caught but 23 of 48 clean runs falsely flagged, `reports/research/2026-12-22-brief-examples-replay.md`; stays off, not an arm); (g) capability rigs, change-request rigs,
 two medium briefs (LF.2351-2352); (h) host watchdog and encrypted backup (LF.2353); (i) three whole-graph tests and CI (LF.2354);
 (j) money guards in the UI and API (LF.2355); (k) the medium chained-parts lane (LF.2356). One merge, both suites, one deploy at a
 boundary, a shakedown, then the frozen week (no deploys but an outcome-changing fix); switches stay until release (owner).

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-23 02:05 JST (written by `loop.sh state`). Harness f536c064 committed; 3f2d3336 deployed (not the same).
-**Live, and stopped in the last day:** run-0b9da261 failed at failed
-**Last scored:** run-1a710259 notes-api-falcon 9/9 (completed, handoff 1.0; scored 12-23 02:05 JST); run-0b9da261 web-todo-react 10/10 (failed, mixed, 252 active min, handoff 1.0; scored 12-23 01:04 JST); run-20aba271 notes-api-hono 9/9 (completed, 64 active min, handoff 1.0; scored 12-23 00:19 JST).
+**As of:** 12-23 04:04 JST (written by `loop.sh state`). Harness af324ec9 committed; ebfe6317 deployed (not the same).
+**Live, and stopped in the last day:** run-ebbfd9d3 running at technical_lead; run-5a21f341 running at product_manager; run-b56313eb running at test_and_triage; run-8eada3db running at strengthen_locked_suite_1; run-ea125a74 running at test_and_triage; run-df50b61e running at technical_lead
+**Last scored:** run-bce3a49a textkit-lib 8/8 (completed, handoff 1.0; scored 12-23 04:04 JST); run-1a710259 notes-api-falcon 9/9 (completed, handoff 1.0; scored 12-23 02:05 JST); run-0b9da261 web-todo-react 10/10 (failed, mixed, 252 active min, handoff 1.0; scored 12-23 01:04 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | f536c064 committed; 3f2d3336 deployed (not the same); the fix log's latest row LF.2363. |
-| Runs | 1 live: run-0b9da261 failed at failed. |
+| Harness | af324ec9 committed; ebfe6317 deployed (not the same); the fix log's latest row LF.2364. |
+| Runs | 6 live: run-ebbfd9d3 running at technical_lead; run-5a21f341 running at product_manager; run-b56313eb running at test_and_triage; run-8eada3db running at strengthen_locked_suite_1; run-ea125a74 running at test_and_triage; run-df50b61e running at technical_lead. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on c012d8e3 (dirty tree, 2026-12-22 20:55 JST); `suite-production` green on c012d8e3 (changed during the run tree, 2026-12-22 21:00 JST). |
+| Suites | `suite` green on ebfe6317 (clean tree, 2026-12-23 03:31 JST); `suite-production` green on ebfe6317 (clean tree, 2026-12-23 03:35 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):

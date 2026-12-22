@@ -24,6 +24,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.acceptance import brief_examples as examples
+from app.stacks import probe_modules
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
@@ -288,7 +289,7 @@ def test_a_request_example_runs_through_the_pack_s_own_runner_and_finds_a_list_w
 
     assert [o.verdict for o in outcomes] == ["agrees", "disagrees"]
     assert '"polls"' in outcomes[1].said
-    assert not (root / "polls" / "acceptance" / examples.PYTEST_FILE).exists()
+    assert not (root / "polls" / "acceptance" / probe_modules.BRIEF_EXAMPLES_FILES["pytest"]).exists()
 
 
 # --- the switch and what is kept --------------------------------------------------------------------------------------

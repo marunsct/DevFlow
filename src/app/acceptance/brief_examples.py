@@ -61,8 +61,6 @@ REPLY_TOKENS = 20_000
 KEPT = ".harness/brief-examples.json"
 #: Where a command example's input files go inside the project, and removed after.
 FILES_DIR = ".brief-examples"
-#: The pytest runner's spec file, inside the suite's own folder (its conftest gives `base_url`).
-PYTEST_FILE = "test_zz_harness_brief_examples.py"
 #: How a test of the runner's spec is titled, so its outcome is read back to its example.
 _TITLE = re.compile(r"\bbrief example (\d+):")
 #: What a test of the spec says first when it could not make what its example needs, so it is unchecked.
@@ -693,175 +691,6 @@ def _calls(examples: list[tuple[int, Example]], root: Path, project: str, found:
     return out
 
 
-_SPEC_JS = r"""// Written by the harness for the brief's own examples, then removed.
-import { test, expect } from '@playwright/test';
-
-const CASES = %s;
-const TOKEN_KEYS = ['token', 'access_token', 'accessToken', 'jwt', 'id_token'];
-
-function holds(want, got) {
-  if (want === null) return got === null;
-  if (typeof want === 'boolean' || typeof got === 'boolean') return want === got;
-  if (Array.isArray(want)) {
-    if (!Array.isArray(got)) return false;
-    let at = 0;
-    for (const item of want) {
-      while (at < got.length && !holds(item, got[at])) at++;
-      if (at >= got.length) return false;
-      at++;
-    }
-    return true;
-  }
-  if (typeof want === 'object') {
-    if (got === null || typeof got !== 'object' || Array.isArray(got)) return false;
-    return Object.keys(want).every((key) => Object.prototype.hasOwnProperty.call(got, key) && holds(want[key], got[key]));
-  }
-  if (typeof want === 'number') return typeof got === 'number' && Math.abs(want - got) < 1e-9;
-  return want === got;
-}
-
-function inner(body) {
-  return body && typeof body === 'object' && !Array.isArray(body) ? body : {};
-}
-
-for (const c of CASES) {
-  if (c.kind === 'http') {
-    test(c.title, async ({ request }) => {
-      let id, token;
-      for (const [n, r] of c.requests.entries()) {
-        if (r.path.includes('{id}') && id === undefined) test.skip(true, %s + ' no record was made before ' + r.path);
-        const path = r.path.split('{id}').join(encodeURIComponent(String(id)));
-        const options = { method: r.method, headers: token ? { authorization: 'Bearer ' + token } : {}, failOnStatusCode: false };
-        if (r.body !== null && r.body !== undefined) options.data = r.body;
-        const answer = await request.fetch(path, options);
-        const text = await answer.text();
-        let body;
-        try { body = JSON.parse(text); } catch (error) { body = undefined; }
-        const said = 'request ' + (n + 1) + ' ' + r.method + ' ' + path + ' answered ' + answer.status() + ': ' + text.slice(0, 300).replace(/\s+/g, ' ');
-        if (r.status !== null && r.status !== undefined) expect(answer.status(), said).toBe(r.status);
-        if (r.json !== null && r.json !== undefined) expect(holds(r.json, body), said + ' - which does not hold ' + JSON.stringify(r.json).slice(0, 300)).toBe(true);
-        const found = inner(body).id !== undefined ? inner(body).id : inner(inner(body).data).id;
-        if (found !== undefined && answer.status() < 300 && (r.method === 'POST' || r.method === 'PUT')) id = found;
-        for (const key of TOKEN_KEYS) if (typeof inner(body)[key] === 'string') token = inner(body)[key];
-      }
-    });
-  } else if (c.kind === 'page') {
-    test(c.title, async ({ page }) => {
-      await page.goto(c.open);
-      // An item is found by its text once and then kept by its place: a step may take that text off it (an edit
-      // field shown in place of the title), and the next step acts on the same item.
-      let pinned = {};
-      const items = page.getByRole('listitem');
-      async function itemShowing(text) {
-        if (pinned[text] === undefined) {
-          await expect(items.filter({ hasText: text }).first()).toBeVisible();
-          const count = await items.count();
-          for (let n = 0; n < count && pinned[text] === undefined; n++) {
-            if ((await items.nth(n).innerText()).includes(text)) pinned[text] = n;
-          }
-        }
-        return items.nth(pinned[text]);
-      }
-      for (const s of c.steps) {
-        if (s.reload) { await page.reload(); pinned = {}; continue; }
-        const scope = s.in ? await itemShowing(s.in) : page;
-        const control = scope.getByRole(s.role, { name: s.name, exact: true });
-        if (s.fill !== undefined) await control.fill(s.fill);
-        else if (s.check === true) await control.check();
-        else if (s.check === false) await control.uncheck();
-        else await control.click();
-      }
-      for (const text of c.shows) await expect(page.locator('body')).toContainText(text);
-      for (const text of c.hides) await expect(page.locator('body')).not.toContainText(text);
-    });
-  }
-}
-"""
-
-_SPEC_PY = r'''"""Written by the harness for the brief's own examples, then removed."""
-import json
-import urllib.error
-import urllib.parse
-import urllib.request
-
-import pytest
-
-CASES = json.loads(%r)
-NOT_MADE = %r
-TOKEN_KEYS = ("token", "access_token", "accessToken", "jwt", "id_token")
-
-
-def holds(want, got):
-    if want is None:
-        return got is None
-    if isinstance(want, bool) or isinstance(got, bool):
-        return want is got
-    if isinstance(want, dict):
-        return isinstance(got, dict) and all(k in got and holds(v, got[k]) for k, v in want.items())
-    if isinstance(want, list):
-        if not isinstance(got, list):
-            return False
-        at = 0
-        for item in want:
-            while at < len(got) and not holds(item, got[at]):
-                at += 1
-            if at >= len(got):
-                return False
-            at += 1
-        return True
-    if isinstance(want, (int, float)):
-        return isinstance(got, (int, float)) and abs(float(want) - float(got)) < 1e-9
-    return want == got
-
-
-def _call(base_url, method, path, body, token):
-    data, headers = None, {}
-    if body is not None:
-        data = json.dumps(body).encode()
-        headers["content-type"] = "application/json"
-    if token:
-        headers["authorization"] = "Bearer " + token
-    request = urllib.request.Request(base_url.rstrip("/") + path, data=data, method=method, headers=headers)
-    try:
-        with urllib.request.urlopen(request, timeout=30) as answer:
-            return answer.status, answer.read()
-    except urllib.error.HTTPError as answer:
-        return answer.code, answer.read()
-
-
-def _inner(body):
-    return body if isinstance(body, dict) else {}
-
-
-@pytest.mark.parametrize("case", CASES, ids=[case["title"] for case in CASES])
-def test_brief_example(case, base_url):
-    if case["kind"] != "http":
-        pytest.skip(NOT_MADE + " a page: this runner sends HTTP requests only")
-    made, token = None, None
-    for n, r in enumerate(case["requests"], start=1):
-        if "{id}" in r["path"] and made is None:
-            pytest.skip(NOT_MADE + " no record was made before " + r["path"])
-        path = r["path"].replace("{id}", urllib.parse.quote(str(made), safe=""))
-        status, raw = _call(base_url, r["method"], path, r["body"], token)
-        text = (raw or b"").decode("utf-8", "replace")
-        try:
-            body = json.loads(text)
-        except ValueError:
-            body = ValueError
-        said = "request %%d %%s %%s answered %%d: %%s" %% (n, r["method"], path, status, " ".join(text[:300].split()))
-        if r["status"] is not None:
-            assert status == r["status"], said
-        if r["json"] is not None:
-            assert holds(r["json"], body), said + " - which does not hold " + json.dumps(r["json"])[:300]
-        found = _inner(body).get("id", _inner(_inner(body).get("data")).get("id"))
-        if found is not None and status < 300 and r["method"] in ("POST", "PUT"):
-            made = found
-        for key in TOKEN_KEYS:
-            if isinstance(_inner(body).get(key), str):
-                token = _inner(body)[key]
-'''
-
-
 def _title(number: int, example: Example) -> str:
     return f"brief example {number}: {example.shown()}"[:240]
 
@@ -878,11 +707,11 @@ def _cases(examples: list[tuple[int, Example]]) -> list[dict[str, Any]]:
 
 
 def spec_for(runner_name: str, examples: list[tuple[int, Example]]) -> str:
-    """The runner's spec holding the request and page examples, one test each, titled by their number."""
-    cases = _cases(examples)
-    if runner_name == "pytest":
-        return _SPEC_PY % (json.dumps(cases), NOT_MADE)
-    return _SPEC_JS % (json.dumps(cases), json.dumps(NOT_MADE))
+    """The runner's spec holding the request and page examples, one test each, titled by their number; what each
+    runner's module holds is the stack layer's (`app.stacks.probe_modules`)."""
+    from app.stacks import probe_modules
+
+    return probe_modules.brief_examples(runner_name, _cases(examples), NOT_MADE)
 
 
 #: The names a Playwright suite's own configuration takes, in the order looked for.
@@ -900,6 +729,7 @@ def _served(examples: list[tuple[int, Example]], root: Path, project: str, found
     """The request and page examples run through the pack's probe runner (`interface_contract.PROBE_RUNNERS`)."""
     from app.acceptance import interface_contract as contract_lines
     from app.acceptance import suite
+    from app.stacks import probe_modules
 
     if not examples:
         return {}
@@ -917,9 +747,7 @@ def _served(examples: list[tuple[int, Example]], root: Path, project: str, found
     probe = {**base, "checks": lambda _web, _bodies=None: source}
     if probe.get("file"):
         where = suite.location(root)
-        probe["file"] = f"{where[1] if where else 'acceptance'}/{PYTEST_FILE}"
-        probe["command"] = tuple(probe["file"] if part == contract_lines.PYTEST_PROBE_FILE else part
-                                 for part in probe["command"])
+        probe = probe_modules.placed_for_brief_examples(name, probe, where[1] if where else "acceptance")
     report = contract_lines._the_probe_s_report(root / project, project, probe, [], runner)  # noqa: SLF001
     out = {number: ("unchecked", "the runner wrote no report") for number, _ in examples}
     for test in getattr(report, "tests", None) or []:
@@ -970,7 +798,6 @@ def run(repo_root: str | Path, examples: Sequence[Example], *, runner: Any = Non
 # --- the locked suite's lines that make the same case ----------------------------------------------------------------
 
 _A_QUOTED = re.compile(r"\"((?:[^\"\\\n]|\\.){3,})\"|'((?:[^'\\\n]|\\.){3,})'")
-_SUITE_FILES = ("*.py", "*.js", "*.mjs", "*.cjs", "*.ts", "*.mts", "*.go", "*.rs", "*.java", "*.cs", "*.php", "*.rb")
 #: The most suite lines one disagreement names.
 MOST_LOCKED_LINES = 3
 
@@ -997,6 +824,18 @@ def _literals(example: Example) -> list[str]:
     return [text for text in dict.fromkeys(found) if len(text.strip()) >= 3]
 
 
+def _the_suite_s_sources(folder: Path) -> list[Path]:
+    """The suite's source files, in any language the table knows (`languages.SOURCE_SUFFIXES`), by suffix in the
+    table's order, leaving out what a package manager or a tool filled (`languages.NOT_THE_PRODUCT`)."""
+    from app.stacks import languages
+
+    found: list[Path] = []
+    for suffix in languages.SOURCE_SUFFIXES:
+        found += [path for path in sorted(folder.rglob(f"*{suffix}"))
+                  if path.is_file() and not languages.NOT_THE_PRODUCT.intersection(path.relative_to(folder).parts)]
+    return found
+
+
 def the_locked_lines_making(repo_root: str | Path, example: Example) -> list[str]:
     """`file:line` of the locked suite's lines that give the product what `example` gives it - the test that holds
     the opposite of the brief, or makes the case and does not hold it. At most `MOST_LOCKED_LINES`. Never raises."""
@@ -1009,15 +848,12 @@ def the_locked_lines_making(repo_root: str | Path, example: Example) -> list[str
             return []
         out: list[str] = []
         project = folder.parent
-        for pattern in _SUITE_FILES:
-            for path in sorted(folder.rglob(pattern)):
-                if "node_modules" in path.parts:
-                    continue
-                for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-                    if any(literal in line for literal in literals):
-                        out.append(f"{path.relative_to(project).as_posix()}:{number}")
-                        if len(out) >= MOST_LOCKED_LINES:
-                            return out
+        for path in _the_suite_s_sources(folder):
+            for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if any(literal in line for literal in literals):
+                    out.append(f"{path.relative_to(project).as_posix()}:{number}")
+                    if len(out) >= MOST_LOCKED_LINES:
+                        return out
         return out
     except Exception:  # noqa: BLE001 - a line not named is said as none found
         logger.debug("Could not read the locked suite for an example", exc_info=True)

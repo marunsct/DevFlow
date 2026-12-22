@@ -235,7 +235,7 @@ def test_an_http_check_is_held_to_the_status_and_text_a_correct_product_answers(
               FindingCheck(kind="http", method="GET", path="/notes", expect_status=200, expect_output='"id": 1',
                            quote="the notes are listed")]
     (tmp_path / "conftest.py").write_text(_A_SERVICE, encoding="utf-8")
-    (tmp_path / "test_checks.py").write_text(arm.pytest_finding_checks(checks), encoding="utf-8")
+    (tmp_path / "test_checks.py").write_text(arm.finding_checks_module("pytest", checks), encoding="utf-8")
 
     subprocess.run([sys.executable, "-m", "pytest", "test_checks.py", "-q", "-p", "no:cacheprovider",
                     "--junitxml=report.xml"], cwd=tmp_path, capture_output=True, timeout=120)

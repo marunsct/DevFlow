@@ -1,1 +1,1 @@
-{"kind": "fullstack", "runner": "playwright", "tests": 8}
+{"kind": "fullstack", "runner": "playwright", "tests": 8, "capability": {"runner": "playwright", "tests": 7}}

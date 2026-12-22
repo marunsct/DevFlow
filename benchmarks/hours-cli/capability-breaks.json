@@ -1,0 +1,69 @@
+[
+  {
+    "name": "only-the-end-hour-is-checked",
+    "bug": "a time is refused only when its end hour is past 23; start hours and minutes are not checked",
+    "edits": [{"file": "bin/hours.js",
+               "old": "    for (const [h, min] of [[sh, sm], [eh, em]]) {\n      if (Number(h) > 23 || Number(min) > 59) throw new LogError(`line ${number}: no such time ${h}:${min}`);\n    }\n",
+               "new": "    if (Number(eh) > 23) throw new LogError(`line ${number}: no such time ${eh}:${em}`);\n"}],
+    "caught_by": ["test_every_impossible_time_is_a_wrong_line"]
+  },
+  {
+    "name": "a-backwards-line-is-skipped-with-a-warning",
+    "bug": "an end before its start is reported on stderr and skipped; the other lines are still totalled and printed, with a failing exit",
+    "edits": [{"file": "bin/hours.js",
+               "old": "    if (end < start) throw new LogError(`line ${number}: the end ${eh}:${em} is before the start ${sh}:${sm}`);\n",
+               "new": "    if (end < start) {\n      process.stderr.write(`hours: line ${number}: the end is before the start, skipped\\n`);\n      process.exitCode = 1;\n      return;\n    }\n"}],
+    "caught_by": ["test_a_wrong_line_gives_no_report"]
+  },
+  {
+    "name": "client-matched-by-its-start",
+    "bug": "--client counts every client whose name starts with the text given",
+    "edits": [{"file": "bin/hours.js",
+               "old": "if (options.client !== null && entry.client !== options.client) continue;",
+               "new": "if (options.client !== null && !entry.client.startsWith(options.client)) continue;"}],
+    "caught_by": ["test_the_client_option_matches_the_client_not_other_words"]
+  },
+  {
+    "name": "month-matched-by-its-number",
+    "bug": "--month compares the month's number only, so the same month of another year counts",
+    "edits": [{"file": "bin/hours.js",
+               "old": "if (options.month !== null && entry.month !== options.month) continue;",
+               "new": "if (options.month !== null && entry.month.slice(5) !== options.month.slice(5)) continue;"}],
+    "caught_by": ["test_the_month_option_matches_the_year_too"]
+  },
+  {
+    "name": "total-summed-before-the-options",
+    "bug": "the total is summed over every line of the file, not over what the options let through",
+    "edits": [{"file": "bin/hours.js",
+               "old": "  const total = clients.reduce((sum, client) => sum + minutes.get(client), 0);\n",
+               "new": "  const total = entries.reduce((sum, entry) => sum + entry.minutes, 0);\n"}],
+    "caught_by": ["test_the_total_counts_only_what_the_options_let_through",
+                  "test_the_client_option_matches_the_client_not_other_words",
+                  "test_the_month_option_matches_the_year_too",
+                  "test_the_readable_report_gives_the_same_numbers_as_the_json"]
+  },
+  {
+    "name": "readable-report-ignores-the-options",
+    "bug": "--client and --month are applied to the JSON only; the readable report sums the whole file",
+    "edits": [{"file": "bin/hours.js",
+               "old": "  const summary = summarise(parseLog(text), options);\n",
+               "new": "  const entries = parseLog(text);\n  const summary = summarise(entries, options);\n"},
+              {"file": "bin/hours.js",
+               "old": "  const width = Math.max(",
+               "new": "  Object.assign(summary, summarise(entries, { client: null, month: null }));\n  const width = Math.max("}],
+    "caught_by": ["test_the_readable_report_gives_the_same_numbers_as_the_json"]
+  },
+  {
+    "name": "any-line-holding-a-hash-is-a-note",
+    "bug": "a line is taken for a note when it holds a # anywhere",
+    "edits": [{"file": "bin/hours.js", "old": "if (line === '' || raw.startsWith('#')) return;",
+               "new": "if (line === '' || raw.includes('#')) return;"}],
+    "caught_by": ["test_a_hash_inside_a_line_does_not_make_it_a_note"]
+  },
+  {
+    "name": "a-line-of-spaces-is-a-wrong-line",
+    "bug": "only a line with nothing at all on it is empty; a line of spaces is read as a stretch of work and refused",
+    "edits": [{"file": "bin/hours.js", "old": "    const line = raw.trim();\n", "new": "    const line = raw;\n"}],
+    "caught_by": ["test_a_line_of_spaces_is_an_empty_line"]
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "name": "sorted-by-the-date-typed",
+    "bug": "entries still to come are sorted by the date typed in, so an every-year entry sorts by its first year",
+    "edits": [{"file": "index.html",
+               "old": "    return aGone ? b.days - a.days : a.days - b.days;\n",
+               "new": "    return aGone ? b.entry.date.localeCompare(a.entry.date) : a.entry.date.localeCompare(b.entry.date);\n"}],
+    "caught_by": ["an entry marked every year takes its place by its next time"]
+  },
+  {
+    "name": "next-time-fixed-when-added",
+    "bug": "an every-year entry is stored as its next time on the day it is added, and then counts down to that one day only",
+    "edits": [{"file": "index.html",
+               "old": "  entries.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: text, date: date.value,\n    yearly: yearly.checked });\n",
+               "new": "  entries.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: text,\n    date: yearly.checked ? iso(target({ date: date.value, yearly: true }, today())) : date.value, yearly: false });\n"}],
+    "caught_by": ["an entry marked every year moves on to the next year once its day has gone by",
+                  "an entry marked every year is still marked when the page is opened again"]
+  },
+  {
+    "name": "every-year-mark-not-saved",
+    "bug": "the page keeps each entry's name and date but not its every-year mark",
+    "edits": [{"file": "index.html",
+               "old": "  localStorage.setItem(KEY, JSON.stringify(entries));\n",
+               "new": "  localStorage.setItem(KEY, JSON.stringify(entries.map(({ id, name, date }) => ({ id, name, date }))));\n"}],
+    "caught_by": ["an entry marked every year is still marked when the page is opened again",
+                  "an entry marked every year moves on to the next year once its day has gone by"]
+  },
+  {
+    "name": "today-counted-as-gone-by",
+    "bug": "an entry is taken as gone by once its day has started, so today's entry moves below the ones to come",
+    "edits": [{"file": "index.html",
+               "old": "    const aGone = a.days < 0;\n    const bGone = b.days < 0;\n",
+               "new": "    const aGone = a.days <= 0;\n    const bGone = b.days <= 0;\n"}],
+    "caught_by": ["the entry for today stays above the ones gone by and comes first"]
+  },
+  {
+    "name": "a-blank-name-is-a-name",
+    "bug": "the name is checked as typed, so a name of spaces only is taken",
+    "edits": [{"file": "index.html", "old": "  const text = name.value.trim();\n", "new": "  const text = name.value;\n"}],
+    "caught_by": ["a name of spaces only is no name and the entry is not added"]
+  },
+  {
+    "name": "today-taken-from-utc",
+    "bug": "today is taken from the UTC date (toISOString), not the date where the page is opened",
+    "edits": [{"file": "index.html",
+               "old": "  const now = new Date();\n  return { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };\n",
+               "new": "  return parts(new Date().toISOString().slice(0, 10));\n"}],
+    "caught_by": ["the day is the day where the page is opened, not the day in UTC"]
+  }
+]

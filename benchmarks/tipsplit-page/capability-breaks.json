@@ -1,0 +1,105 @@
+[
+  {
+    "name": "tip-cents-truncated",
+    "bug": "the tip in cents is cut down instead of rounded, so the float error of 19.99 x 100 loses a cent",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "const tipCents = Math.round(bill * tip);",
+        "new": "const tipCents = Math.floor(bill * tip);"
+      }
+    ],
+    "caught_by": [
+      "the tip and the total are worked out exactly for many bills and tips"
+    ]
+  },
+  {
+    "name": "share-rounded-up-in-floating-point",
+    "bug": "each share is rounded up from the float total divided by the people, so an exact share such as 2.20 / 2 gains a cent",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "const eachCents = Math.ceil(totalCents / people - 1e-9);",
+        "new": "const eachCents = Math.ceil(totalCents / 100 / people * 100);"
+      }
+    ],
+    "caught_by": [
+      "each share is the total divided by the people, rounded up to the next cent, for many splits"
+    ]
+  },
+  {
+    "name": "bill-of-zero-refused",
+    "bug": "a bill of 0 is refused as if it were empty",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "!Number.isFinite(bill) || bill < 0) problem",
+        "new": "!Number.isFinite(bill) || bill <= 0) problem"
+      }
+    ],
+    "caught_by": [
+      "a bill of 0 is taken, since only a bill below zero is refused"
+    ]
+  },
+  {
+    "name": "only-zero-people-refused",
+    "bug": "People is checked only against 0 (to avoid dividing by it), so a negative number of people is taken",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "!Number.isInteger(people) || people < 1)",
+        "new": "!Number.isInteger(people) || people === 0)"
+      }
+    ],
+    "caught_by": [
+      "an empty or negative number of people leaves the results empty and says what is wrong"
+    ]
+  },
+  {
+    "name": "empty-people-counts-as-one",
+    "bug": "an empty People field falls back to 1 person instead of being refused",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "people = Number(peopleText);",
+        "new": "people = Number(peopleText) || 1;"
+      },
+      {
+        "file": "index.html",
+        "old": "else if (peopleText === '' || !Number.isInteger",
+        "new": "else if (!Number.isInteger"
+      }
+    ],
+    "caught_by": [
+      "an empty or negative number of people leaves the results empty and says what is wrong"
+    ]
+  },
+  {
+    "name": "tip-and-people-update-on-change",
+    "bug": "only the bill updates the results as it is typed; Tip % and People update on change, when the field is left",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "for (const id of ['bill', 'tip-percent', 'people']) $(id).addEventListener('input', update);",
+        "new": "$('bill').addEventListener('input', update);\n  for (const id of ['tip-percent', 'people']) $(id).addEventListener('change', update);"
+      }
+    ],
+    "caught_by": [
+      "the results follow Tip % and People while they are typed"
+    ]
+  },
+  {
+    "name": "large-results-never-wrap",
+    "bug": "the results are set large on one line that never wraps, so a long amount pushes the page sideways",
+    "edits": [
+      {
+        "file": "index.html",
+        "old": "dd { margin: 0; text-align: right; }",
+        "new": "dd { margin: 0; text-align: right; font-size: 3rem; white-space: nowrap; }"
+      }
+    ],
+    "caught_by": [
+      "a large bill still fits a 375 pixel wide screen"
+    ]
+  }
+]

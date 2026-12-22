@@ -1,2 +1,3 @@
 {"kind": "browser_app", "runner": "playwright", "tests": 10, "held_out_since": "2026-12-13", "customer_brief": true,
- "reference_pending": true}
+ "reference_pending": true,
+ "capability": {"runner": "playwright", "tests": 6}}

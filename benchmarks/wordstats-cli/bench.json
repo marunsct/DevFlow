@@ -1,1 +1,1 @@
-{"kind": "cli", "runner": "pytest", "module": "wordstats", "tests": 8}
+{"kind": "cli", "runner": "pytest", "module": "wordstats", "tests": 8, "capability": {"runner": "pytest", "tests": 6}}

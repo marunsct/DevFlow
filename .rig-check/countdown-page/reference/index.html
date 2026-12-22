@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Days until</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 18px/1.4 system-ui, sans-serif; background: #f6f3ee; color: #222; }
+    main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+    h1 { font-size: 1.6rem; margin: 0 0 1rem; }
+    form { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; background: #fff; padding: .8rem;
+           border-radius: .6rem; }
+    form label { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; font-size: .9rem; }
+    form label.yearly { flex: 0 0 auto; flex-direction: row; align-items: center; gap: .3rem; }
+    input[type=text], input[type=date] { font: inherit; padding: .4rem; width: 100%; min-width: 0; }
+    button { font: inherit; padding: .4rem .9rem; cursor: pointer; }
+    #message { color: #a40000; min-height: 1.4em; margin: .4rem 0; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; background: #fff; margin: .5rem 0;
+         padding: .6rem .8rem; border-radius: .6rem; }
+    li.past { opacity: .65; }
+    .what { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+    .when { color: #555; }
+    .left { margin-left: auto; font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Days until</h1>
+  <form id="add" novalidate>
+    <label>What are we looking forward to?
+      <input type="text" id="name" autocomplete="off">
+    </label>
+    <label>Date
+      <input type="date" id="date">
+    </label>
+    <label class="yearly"><input type="checkbox" id="yearly"> Every year</label>
+    <button type="submit">Add</button>
+  </form>
+  <p id="message" role="alert"></p>
+  <ul id="entries"></ul>
+</main>
+<script>
+'use strict';
+const KEY = 'days-until.entries';
+const DAY = 86400000;
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+let entries = load();
+
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(entries));
+}
+
+function parts(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { y, m, d };
+}
+
+// Days between two calendar dates, counted on the calendar so no clock change or time of day moves them.
+function calendarDays(from, to) {
+  return Math.round((Date.UTC(to.y, to.m - 1, to.d) - Date.UTC(from.y, from.m - 1, from.d)) / DAY);
+}
+
+function today() {
+  const now = new Date();
+  return { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+}
+
+function daysInMonth(y, m) {
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+// The date an entry counts to: its own, or for one marked every year its next time from today.
+function target(entry, now) {
+  const date = parts(entry.date);
+  if (!entry.yearly) return date;
+  for (const y of [now.y, now.y + 1]) {
+    const next = { y, m: date.m, d: Math.min(date.d, daysInMonth(y, date.m)) };
+    if (calendarDays(now, next) >= 0) return next;
+  }
+  return date;
+}
+
+function pad(n) {
+  return String(n).padStart(2, '0');
+}
+
+function iso(date) {
+  return `${date.y}-${pad(date.m)}-${pad(date.d)}`;
+}
+
+function describe(days) {
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days > 1) return `in ${days} days`;
+  return days === -1 ? '1 day ago' : `${-days} days ago`;
+}
+
+function render() {
+  const now = today();
+  const shown = entries.map((entry) => {
+    const when = target(entry, now);
+    return { entry, when, days: calendarDays(now, when) };
+  });
+  shown.sort((a, b) => {
+    const aGone = a.days < 0;
+    const bGone = b.days < 0;
+    if (aGone !== bGone) return aGone ? 1 : -1;
+    return aGone ? b.days - a.days : a.days - b.days;
+  });
+  const list = document.getElementById('entries');
+  list.replaceChildren();
+  for (const { entry, when, days } of shown) {
+    const item = document.createElement('li');
+    if (days < 0) item.className = 'past';
+    const what = document.createElement('span');
+    what.className = 'what';
+    what.textContent = entry.name;
+    const date = document.createElement('span');
+    date.className = 'when';
+    date.textContent = entry.yearly ? `${iso(when)} (every year)` : entry.date;
+    const left = document.createElement('span');
+    left.className = 'left';
+    left.textContent = describe(days);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${entry.name}`);
+    remove.addEventListener('click', () => {
+      entries = entries.filter((other) => other.id !== entry.id);
+      save();
+      render();
+    });
+    item.append(what, date, left, remove);
+    list.append(item);
+  }
+}
+
+document.getElementById('add').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = document.getElementById('name');
+  const date = document.getElementById('date');
+  const yearly = document.getElementById('yearly');
+  const message = document.getElementById('message');
+  const text = name.value.trim();
+  if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(date.value)) {
+    message.textContent = 'Please give both a name and a date.';
+    return;
+  }
+  message.textContent = '';
+  entries.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, name: text, date: date.value,
+    yearly: yearly.checked });
+  save();
+  name.value = '';
+  date.value = '';
+  yearly.checked = false;
+  render();
+  name.focus();
+});
+
+render();
+</script>
+</body>
+</html>

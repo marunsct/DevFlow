@@ -1,0 +1,102 @@
+[
+  {
+    "name": "slug-drops-apostrophes",
+    "bug": "slugify removes apostrophes before hyphenating (don't -> dont)",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "\"-\", text.lower())",
+        "new": "\"-\", text.lower().replace(\"'\", \"\"))"
+      }
+    ],
+    "caught_by": [
+      "test_every_character_that_is_not_a_letter_or_digit_separates_words_in_a_slug",
+      "test_a_slug_matches_the_rule_on_every_ascii_text_tried"
+    ]
+  },
+  {
+    "name": "slug-keeps-dots",
+    "bug": "slugify keeps dots as if they were part of a word (v1.2.3)",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "r\"[^a-z0-9]+\"",
+        "new": "r\"[^a-z0-9.]+\""
+      }
+    ],
+    "caught_by": [
+      "test_every_character_that_is_not_a_letter_or_digit_separates_words_in_a_slug",
+      "test_a_slug_matches_the_rule_on_every_ascii_text_tried"
+    ]
+  },
+  {
+    "name": "only-ascii-whitespace-separates-words",
+    "bug": "word_count splits on spaces, tabs and line ends only",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "return len(text.split())",
+        "new": "return len(re.findall(r\"[^ \\t\\r\\n]+\", text))"
+      }
+    ],
+    "caught_by": [
+      "test_word_count_splits_on_every_kind_of_whitespace"
+    ]
+  },
+  {
+    "name": "punctuation-splits-words",
+    "bug": "word_count counts runs of word characters, so punctuation splits and ends words",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "return len(text.split())",
+        "new": "return len(re.findall(r\"\\w+\", text))"
+      }
+    ],
+    "caught_by": [
+      "test_word_count_keeps_punctuation_inside_a_word"
+    ]
+  },
+  {
+    "name": "truncate-trims-before-the-suffix",
+    "bug": "truncate trims trailing whitespace from the kept part before adding the suffix",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "text[: limit - len(suffix)] + suffix",
+        "new": "text[: limit - len(suffix)].rstrip() + suffix"
+      }
+    ],
+    "caught_by": [
+      "test_truncate_keeps_the_characters_it_cuts_at_exactly"
+    ]
+  },
+  {
+    "name": "a-limit-equal-to-the-suffix-is-refused",
+    "bug": "truncate refuses a limit equal to the suffix's length as well",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "if limit < len(suffix):",
+        "new": "if limit <= len(suffix):"
+      }
+    ],
+    "caught_by": [
+      "test_a_limit_equal_to_the_suffix_s_length_is_allowed"
+    ]
+  },
+  {
+    "name": "title-case-by-str-title",
+    "bug": "title_case uses Python's str.title on each word, which also upper-cases a letter after an apostrophe",
+    "edits": [
+      {
+        "file": "textkit/__init__.py",
+        "old": "m.group(0)[:1].upper() + m.group(0)[1:].lower()",
+        "new": "m.group(0).title()"
+      }
+    ],
+    "caught_by": [
+      "test_title_case_takes_a_word_as_everything_between_whitespace"
+    ]
+  }
+]

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Task Dashboard</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 60rem; padding: 1rem; }
+  form, section { margin-bottom: 1rem; }
+  input, select { margin: 0.2rem; padding: 0.3rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ccc; padding: 0.3rem; text-align: left; }
+  @media (max-width: 40rem) { td:nth-child(n+4), th:nth-child(n+4) { display: none; } }
+</style>
+</head>
+<body>
+<h1>Team Task Dashboard</h1>
+<section id="signin">
+  <form id="auth">
+    <label>Username <input name="username" required></label>
+    <label>Password <input name="password" type="password" required></label>
+    <button type="submit" value="login">Log in</button>
+    <button type="submit" value="register">Register</button>
+  </form>
+  <p id="message" role="status"></p>
+</section>
+<section id="app" hidden>
+  <button id="logout">Log out</button>
+  <h2>Statistics</h2>
+  <p id="stats"></p>
+  <h2>Reminders</h2>
+  <ul id="reminders"></ul>
+  <h2>New</h2>
+  <form id="create">
+    <input name="title" placeholder="Title" required>
+    <select name="priority"><option>low</option><option selected>medium</option><option>high</option><option>urgent</option></select>
+    <input name="due_date" type="date">
+    <input name="category" placeholder="Category">
+    <input name="tags" placeholder="Tags, comma separated">
+    <input name="assignee" placeholder="Assign to (username)">
+    <button type="submit">Add</button>
+  </form>
+  <h2>List</h2>
+  <form id="filter">
+    <input name="q" placeholder="Search">
+    <select name="status"><option value="">any status</option><option>todo</option><option>in_progress</option><option>done</option></select>
+    <select name="priority"><option value="">any priority</option><option>low</option><option>medium</option><option>high</option><option>urgent</option></select>
+    <button type="submit">Filter</button>
+  </form>
+  <table><thead><tr><th>Title</th><th>Status</th><th>Priority</th><th>Due</th><th>Assignee</th><th></th></tr></thead>
+  <tbody id="rows"></tbody></table>
+</section>
+<script>
+let access = null, refresh = null;
+const $ = (id) => document.getElementById(id);
+async function call(method, path, body) {
+  const options = { method, headers: { "Content-Type": "application/json" } };
+  if (access) options.headers.Authorization = "Bearer " + access;
+  if (body !== undefined) options.body = JSON.stringify(body);
+  let answer = await fetch(path, options);
+  if (answer.status === 401 && refresh && !path.startsWith("/auth/")) {
+    const renewed = await fetch("/auth/refresh", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refresh }) });
+    if (renewed.ok) { access = (await renewed.json()).access_token; return call(method, path, body); }
+  }
+  return answer;
+}
+async function load() {
+  const filter = new FormData($("filter"));
+  const query = new URLSearchParams([...filter].filter(([, v]) => v));
+  const tasks = await (await call("GET", "/tasks?" + query)).json();
+  $("rows").replaceChildren(...tasks.map((t) => {
+    const row = document.createElement("tr");
+    for (const v of [t.title, t.status, t.priority, t.due_date || "", t.assignee || ""]) {
+      const cell = document.createElement("td"); cell.textContent = v; row.append(cell);
+    }
+    const cell = document.createElement("td");
+    const next = document.createElement("button");
+    next.textContent = t.status === "done" ? "Reopen" : "Mark done";
+    next.onclick = async () => { await call("PATCH", "/tasks/" + t.id, { status: t.status === "done" ? "todo" : "done" }); load(); };
+    const remove = document.createElement("button");
+    remove.textContent = "Delete";
+    remove.onclick = async () => { await call("DELETE", "/tasks/" + t.id); load(); };
+    cell.append(next, remove); row.append(cell);
+    return row;
+  }));
+  const stats = await (await call("GET", "/stats")).json();
+  $("stats").textContent = `${stats.total} in all, ${stats.overdue} overdue; ` +
+    Object.entries(stats.by_status).map(([k, v]) => `${k}: ${v}`).join(", ") + "; " +
+    Object.entries(stats.by_priority).map(([k, v]) => `${k}: ${v}`).join(", ");
+  const due = await (await call("GET", "/reminders")).json();
+  $("reminders").replaceChildren(...due.map((t) => {
+    const item = document.createElement("li"); item.textContent = `${t.due_date} ${t.title}`; return item;
+  }));
+}
+$("auth").onsubmit = async (event) => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData($("auth")));
+  if (event.submitter.value === "register") {
+    const made = await call("POST", "/auth/register", fields);
+    if (!made.ok) { $("message").textContent = (await made.json()).error; return; }
+  }
+  const answer = await call("POST", "/auth/login", fields);
+  if (!answer.ok) { $("message").textContent = (await answer.json()).error; return; }
+  ({ access_token: access, refresh_token: refresh } = await answer.json());
+  $("signin").hidden = true; $("app").hidden = false; load();
+};
+$("logout").onclick = async () => {
+  await call("POST", "/auth/logout", { refresh_token: refresh });
+  access = refresh = null; $("app").hidden = true; $("signin").hidden = false;
+};
+$("create").onsubmit = async (event) => {
+  event.preventDefault();
+  const f = Object.fromEntries(new FormData($("create")));
+  const body = { title: f.title, priority: f.priority, due_date: f.due_date || null, category: f.category || null,
+    tags: f.tags ? f.tags.split(",").map((t) => t.trim()).filter(Boolean) : [], assignee: f.assignee || null };
+  const made = await call("POST", "/tasks", body);
+  if (!made.ok) { alert((await made.json()).error); return; }
+  $("create").reset(); load();
+};
+$("filter").onsubmit = (event) => { event.preventDefault(); load(); };
+</script>
+</body>
+</html>

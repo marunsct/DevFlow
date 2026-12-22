@@ -1,0 +1,37 @@
+[
+  {
+    "name": "from-roman-answers-a-float",
+    "bug": "from_roman returns the number as a float",
+    "edits": [{"file": "numerals/__init__.py", "old": "    return total\n", "new": "    return float(total)\n"}],
+    "caught_by": ["test_from_roman_returns_an_int", "test_every_short_string_is_read_only_in_the_form_to_roman_writes"]
+  },
+  {
+    "name": "four-is-written-iiii",
+    "bug": "to_roman writes 4 as IIII (a clock face's form), and from_roman reads what to_roman writes",
+    "edits": [{"file": "numerals/__init__.py", "old": " (5, \"V\"), (4, \"IV\"), (1, \"I\"))", "new": " (5, \"V\"), (1, \"I\"))"}],
+    "caught_by": ["test_to_roman_writes_every_number_the_standard_way"]
+  },
+  {
+    "name": "only-a-bare-four-of-a-kind-is-refused",
+    "bug": "from_roman refuses IIII, XXXX, CCCC and MMMM alone and otherwise adds and subtracts any letters",
+    "edits": [{"file": "numerals/__init__.py",
+               "old": "if not 1 <= total <= 3999 or to_roman(total) != upper:",
+               "new": "if not 1 <= total <= 3999 or upper in (\"IIII\", \"XXXX\", \"CCCC\", \"MMMM\"):"}],
+    "caught_by": ["test_four_in_a_row_inside_a_longer_numeral_is_refused",
+                  "test_every_short_string_is_read_only_in_the_form_to_roman_writes"]
+  },
+  {
+    "name": "spaces-are-trimmed",
+    "bug": "from_roman trims the text and drops spaces before reading it",
+    "edits": [{"file": "numerals/__init__.py", "old": "    upper = text.upper()\n", "new": "    upper = text.strip().upper().replace(\" \", \"\")\n"}],
+    "caught_by": ["test_spaces_and_signs_around_a_numeral_are_refused"]
+  },
+  {
+    "name": "bytes-are-decoded",
+    "bug": "from_roman decodes bytes and reads them as text",
+    "edits": [{"file": "numerals/__init__.py",
+               "old": "def from_roman(text):\n",
+               "new": "def from_roman(text):\n    if isinstance(text, (bytes, bytearray)):\n        text = bytes(text).decode()\n"}],
+    "caught_by": ["test_bytes_are_not_text"]
+  }
+]

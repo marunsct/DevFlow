@@ -1,0 +1,167 @@
+[
+  {
+    "name": "only-the-first-place-is-passed-on",
+    "bug": "a place given up is passed to the first one waiting only when the first person with a place leaves",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if row[\"status\"] == \"placed\":\n        first = ",
+        "new": "    if row[\"status\"] == \"placed\" and row[\"id\"] == min(s[\"id\"] for s in rows_of(w) + [row] if s[\"status\"] == \"placed\"):\n        first = "
+      }
+    ],
+    "caught_by": [
+      "test_each_place_given_up_goes_to_the_next_one_waiting_in_turn"
+    ]
+  },
+  {
+    "name": "any-cancellation-passes-a-place-on",
+    "bug": "every cancellation, even of someone waiting, gives the first one waiting a place",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if row[\"status\"] == \"placed\":\n        first = ",
+        "new": "    if True:\n        first = "
+      }
+    ],
+    "caught_by": [
+      "test_each_place_given_up_goes_to_the_next_one_waiting_in_turn"
+    ]
+  },
+  {
+    "name": "a-second-cancellation-is-taken",
+    "bug": "cancelling is idempotent: a person who has already cancelled is answered as cancelled again",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if row is None:\n        raise Refused(404, \"not signed up for this workshop\")\n",
+        "new": "    if row is None and [w[\"id\"], name] in STATE.get(\"cancelled\", []):\n        return\n    if row is None:\n        raise Refused(404, \"not signed up for this workshop\")\n    STATE.setdefault(\"cancelled\", []).append([w[\"id\"], name])\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_sign_up_already_cancelled_cannot_be_cancelled_again"
+    ]
+  },
+  {
+    "name": "a-cancellation-ignores-the-workshop",
+    "bug": "a cancellation finds the person's sign-up by name alone, in whichever workshop comes first",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "s[\"workshop_id\"] == w[\"id\"] and s[\"name\"] == name), None)",
+        "new": "s[\"name\"] == name), None)"
+      }
+    ],
+    "caught_by": [
+      "test_cancelling_for_one_workshop_leaves_the_same_persons_other_sign_up"
+    ]
+  },
+  {
+    "name": "free-places-counted-over-every-workshop",
+    "bug": "the places still free are counted against the people placed in every workshop, not this one",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    return {**w, \"free\": w[\"places\"] - len(placed),",
+        "new": "    return {**w, \"free\": w[\"places\"] - sum(1 for s in STATE[\"signups\"] if s[\"status\"] == \"placed\"),"
+      }
+    ],
+    "caught_by": [
+      "test_sign_ups_for_one_workshop_leave_every_other_workshops_free_places"
+    ]
+  },
+  {
+    "name": "places-default-when-missing",
+    "bug": "a workshop given no places (or null) is made with a default number of places",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    places = check_places(fields.get(\"places\"))\n",
+        "new": "    places = check_places(fields.get(\"places\") or 10)\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_workshop_with_its_places_missing_or_not_a_number_is_refused"
+    ]
+  },
+  {
+    "name": "a-boolean-is-a-number-of-places",
+    "bug": "the places check takes true, which the language counts as the whole number 1",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if isinstance(value, bool) or not isinstance(value, int) or value < 1:\n",
+        "new": "    if not isinstance(value, int) or value < 1:\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_workshop_with_its_places_missing_or_not_a_number_is_refused"
+    ]
+  },
+  {
+    "name": "any-truthy-name-is-taken",
+    "bug": "a name is checked only for being present, so spaces or a list are taken (workshops and sign-ups)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if not isinstance(value, str) or not value.strip():\n",
+        "new": "    if not value:\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_workshop_name_of_spaces_or_not_text_is_refused",
+      "test_a_sign_up_with_a_name_of_spaces_or_not_text_is_refused_and_saves_nothing"
+    ]
+  },
+  {
+    "name": "a-cancellation-is-not-saved",
+    "bug": "a cancellation (and the place it passes on) is made in memory only",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            first[\"status\"] = \"placed\"\n    save()\n",
+        "new": "            first[\"status\"] = \"placed\"\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_place_passed_on_by_a_cancellation_survives_a_restart"
+    ]
+  },
+  {
+    "name": "sign-up-numbers-start-again",
+    "bug": "sign-ups are numbered (and so ordered) by a counter that starts again at each start",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "STATE = load()\n",
+        "new": "STATE = load()\nSIGNUP_NUMBERS = __import__(\"itertools\").count(1)\n"
+      },
+      {
+        "file": "server.py",
+        "old": "    row = {\"id\": new_id(), \"workshop_id\"",
+        "new": "    row = {\"id\": next(SIGNUP_NUMBERS), \"workshop_id\""
+      }
+    ],
+    "caught_by": [
+      "test_after_a_restart_a_new_sign_up_joins_the_back_of_the_line"
+    ]
+  },
+  {
+    "name": "workshop-numbers-start-again",
+    "bug": "workshops are numbered by a counter that starts again at each start",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "STATE = load()\n",
+        "new": "STATE = load()\nWORKSHOP_NUMBERS = __import__(\"itertools\").count(1)\n"
+      },
+      {
+        "file": "server.py",
+        "old": "    made = {\"id\": new_id(), \"name\": name, \"places\": places}",
+        "new": "    made = {\"id\": next(WORKSHOP_NUMBERS), \"name\": name, \"places\": places}"
+      }
+    ],
+    "caught_by": [
+      "test_a_workshop_added_after_a_restart_is_a_new_one"
+    ]
+  }
+]

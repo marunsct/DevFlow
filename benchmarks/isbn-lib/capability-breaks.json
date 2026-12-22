@@ -1,0 +1,39 @@
+[
+  {
+    "name": "isbn10-check-of-eleven-written-as-11",
+    "bug": "the ISBN-10 check digit is 11 minus the remainder, not reduced again, so a check digit of 0 comes out as 11",
+    "edits": [{"file": "isbn/__init__.py", "old": "    value = (11 - total % 11) % 11\n", "new": "    value = 11 - total % 11\n"}],
+    "caught_by": ["test_an_isbn10_is_valid_with_exactly_the_check_digit_its_weights_give",
+                  "test_a_978_isbn13_becomes_its_isbn10_with_the_isbn10_check_digit"]
+  },
+  {
+    "name": "isbn13-check-of-ten-written-as-10",
+    "bug": "the ISBN-13 check digit is 10 minus the remainder, not reduced again, so a check digit of 0 comes out as 10",
+    "edits": [{"file": "isbn/__init__.py", "old": "    return str((10 - total % 10) % 10)\n", "new": "    return str(10 - total % 10)\n"}],
+    "caught_by": ["test_an_isbn13_is_valid_with_exactly_the_check_digit_its_weights_give",
+                  "test_an_isbn10_becomes_978_its_nine_digits_and_a_new_check_digit"]
+  },
+  {
+    "name": "separators-only-between-digits",
+    "bug": "a separator at either end or two side by side makes the text invalid (a format check the brief does not ask for)",
+    "edits": [{"file": "isbn/__init__.py", "old": "        return \"\"\n    return text.replace(",
+               "new": "        return \"\"\n    if text[:1] in \"- \" or text[-1:] in \"- \" or \"--\" in text or \"  \" in text:\n        return \"\"\n    return text.replace("}],
+    "caught_by": ["test_hyphens_and_spaces_at_the_ends_and_side_by_side_are_ignored"]
+  },
+  {
+    "name": "small-x-kept-in-the-isbn10",
+    "bug": "a small x is read as ten but given back by to_isbn10 as written, not as a capital X",
+    "edits": [{"file": "isbn/__init__.py",
+               "old": "        s = s[:9] + s[9].upper()\n        return (10, s) if _check10(s[:9]) == s[9] else (None, s)\n",
+               "new": "        return (10, s) if _check10(s[:9]) == s[9].upper() else (None, s)\n"}],
+    "caught_by": ["test_to_isbn10_writes_a_capital_x_for_ten_even_when_given_a_small_x"]
+  },
+  {
+    "name": "to-isbn10-does-not-check-the-isbn13",
+    "bug": "to_isbn10 takes any 13 digits starting 978 and computes the ISBN-10 without checking the ISBN-13's check digit",
+    "edits": [{"file": "isbn/__init__.py",
+               "old": "    if kind == 10:\n        return s\n    if kind == 13:\n        if not s.startswith",
+               "new": "    if kind == 10:\n        return s\n    if len(s) == 13 and s.isdigit():\n        if not s.startswith"}],
+    "caught_by": ["test_both_conversions_refuse_every_kind_of_invalid_number"]
+  }
+]

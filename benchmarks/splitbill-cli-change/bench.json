@@ -1,0 +1,2 @@
+{"kind": "cli", "runner": "pytest", "program": "split", "language": "javascript", "tests": 15, "brownfield": true,
+ "base": "base", "lane": "capability", "held_out_since": "2026-12-22"}

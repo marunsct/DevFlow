@@ -1,0 +1,45 @@
+[
+  {
+    "name": "shares-forced-to-add-up-to-100",
+    "bug": "the rounded shares are adjusted so they add up to 100, the remainder given to the most voted option (1, 1, 1 gives 33.4, 33.3, 33.3)",
+    "edits": [{"file": "server.py",
+               "old": "    return {\"total\": total, \"results\": rows}\n",
+               "new": "    if total:\n        top = max(range(len(rows)), key=lambda i: rows[i][\"votes\"])\n        rows[top][\"percent\"] = round(rows[top][\"percent\"] + 100 - sum(r[\"percent\"] for r in rows), 1)\n    return {\"total\": total, \"results\": rows}\n"}],
+    "caught_by": ["test_every_share_is_its_exact_percent_rounded_to_one_decimal"]
+  },
+  {
+    "name": "options-any-sequence",
+    "bug": "options are checked by length and distinctness only, so a text such as \"AB\" is taken as the options A and B",
+    "edits": [{"file": "server.py", "old": "or not isinstance(options, list)\n", "new": "or not options\n"}],
+    "caught_by": ["test_a_poll_missing_its_question_or_its_list_of_options_is_refused_and_nothing_saved"]
+  },
+  {
+    "name": "closing-is-not-saved",
+    "bug": "closing a poll changes it in memory without saving, so a restart opens it again",
+    "edits": [{"file": "server.py", "old": "                    poll[\"open\"] = False\n                    save()\n",
+               "new": "                    poll[\"open\"] = False\n"}],
+    "caught_by": ["test_a_closed_poll_is_still_closed_after_a_restart"]
+  },
+  {
+    "name": "id-counter-kept-in-memory",
+    "bug": "poll ids come from a counter kept in memory, which starts again at 1 after a restart and overwrites old polls",
+    "edits": [{"file": "server.py", "old": "LOCK = threading.Lock()\n", "new": "LOCK = threading.Lock()\nNEXT = [0]\n"},
+              {"file": "server.py", "old": "                poll = {\"id\": uuid.uuid4().hex[:8],",
+               "new": "                NEXT[0] += 1\n                poll = {\"id\": str(NEXT[0]),"}],
+    "caught_by": ["test_a_poll_made_after_a_restart_does_not_take_the_place_of_an_old_one"]
+  },
+  {
+    "name": "list-cut-to-a-page",
+    "bug": "GET /polls answers only the first 100 polls, a default page size the brief does not ask for",
+    "edits": [{"file": "server.py", "old": "self.send(200, [public(p) for p in polls.values()])",
+               "new": "self.send(200, [public(p) for p in list(polls.values())[:100]])"}],
+    "caught_by": ["test_the_list_holds_every_poll_however_many_there_are"]
+  },
+  {
+    "name": "close-answers-only-the-state",
+    "bug": "closing answers {id, open} rather than the poll",
+    "edits": [{"file": "server.py", "old": "save()\n                    return self.send(200, public(poll))",
+               "new": "save()\n                    return self.send(200, {\"id\": poll[\"id\"], \"open\": False})"}],
+    "caught_by": ["test_closing_answers_with_the_whole_poll"]
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "name": "done-mark-by-shown-position",
+    "bug": "the Done box marks the task at its place in the shown (filtered) list, not the task it belongs to",
+    "edits": [{"file": "app.js", "old": "    .forEach((t) => {\n", "new": "    .forEach((t, i) => {\n"},
+              {"file": "app.js", "old": "{ t.done = done.checked; save(); render(); }", "new": "{ tasks[i].done = done.checked; save(); render(); }"}],
+    "caught_by": ["a task marked incomplete while filtered to completed leaves the completed list"]
+  },
+  {
+    "name": "one-id-for-every-done-box",
+    "bug": "every Done box has the same id, so each Done label names the first task's box and the others have no label",
+    "edits": [{"file": "app.js", "old": "done.id = `done-${t.id}`;", "new": "done.id = 'done';"}],
+    "caught_by": ["marking one task done leaves the other tasks as they were",
+                  "deleting a task leaves the other tasks with their own done marks"]
+  },
+  {
+    "name": "delete-by-shown-position",
+    "bug": "Delete removes the task at its place in the shown (filtered) list",
+    "edits": [{"file": "app.js", "old": "    .forEach((t) => {\n", "new": "    .forEach((t, i) => {\n"},
+              {"file": "app.js", "old": "{ tasks = tasks.filter((x) => x.id !== t.id); save(); render(); }", "new": "{ tasks.splice(i, 1); save(); render(); }"}],
+    "caught_by": ["deleting a task under a filter removes that task and no other"]
+  },
+  {
+    "name": "edit-by-shown-position",
+    "bug": "Save renames the task at the edited task's place in the shown (filtered) list",
+    "edits": [{"file": "app.js", "old": "    .forEach((t) => {\n", "new": "    .forEach((t, i) => {\n"},
+              {"file": "app.js", "old": "{ t.title = field.value.trim(); save(); }", "new": "{ tasks[i].title = field.value.trim(); save(); }"}],
+    "caught_by": ["editing a task under a filter renames that task and no other"]
+  },
+  {
+    "name": "edit-rebuilds-the-task-without-its-description",
+    "bug": "Save rebuilds the task from its id, the new title and its Done mark, dropping the description",
+    "edits": [{"file": "app.js", "old": "{ t.title = field.value.trim(); save(); }",
+               "new": "{ const title = field.value.trim(); tasks = tasks.map((x) => (x.id === t.id ? { id: x.id, title, done: x.done } : x)); save(); }"}],
+    "caught_by": ["an edited task still shows its description"]
+  }
+]

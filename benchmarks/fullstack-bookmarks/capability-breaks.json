@@ -1,0 +1,100 @@
+[
+  {
+    "name": "save-answers-only-the-id",
+    "bug": "POST answers 201 with only the new bookmark's id",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "db.items.push(item); store(db); send(res, 201, item);",
+        "new": "db.items.push(item); store(db); send(res, 201, { id: item.id });"
+      }
+    ],
+    "caught_by": [
+      "the API answers a save with the bookmark as saved"
+    ]
+  },
+  {
+    "name": "list-leaves-out-the-tag",
+    "bug": "GET /api/bookmarks lists each bookmark without its tag",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "send(res, 200, [...load().items].reverse())",
+        "new": "send(res, 200, [...load().items].reverse().map(({ id, title, url }) => ({ id, title, url })))"
+      }
+    ],
+    "caught_by": [
+      "the API list gives each bookmark its id, title, url and tag as saved"
+    ]
+  },
+  {
+    "name": "stored-before-it-is-checked",
+    "bug": "POST stores the bookmark and then checks it, so a refused bookmark is kept",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "      if (!title || !/^https?:\\/\\//.test(url)) return send(res, 422, { error: 'invalid' });\n      const db = load();\n      const item = { id: db.next++, title, url, tag };\n      db.items.push(item); store(db); send(res, 201, item);",
+        "new": "      const db = load();\n      const item = { id: db.next++, title, url, tag };\n      db.items.push(item); store(db);\n      if (!title || !/^https?:\\/\\//.test(url)) return send(res, 422, { error: 'invalid' });\n      send(res, 201, item);"
+      }
+    ],
+    "caught_by": [
+      "an invalid bookmark sent to the API is refused and nothing is stored"
+    ]
+  },
+  {
+    "name": "https-only",
+    "bug": "only URLs starting with https:// are saved",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "!/^https?:\\/\\//.test(url)",
+        "new": "!/^https:\\/\\//.test(url)"
+      }
+    ],
+    "caught_by": [
+      "a URL starting with http:// is saved like one starting with https://"
+    ]
+  },
+  {
+    "name": "any-url-starting-with-http",
+    "bug": "a URL is taken when it starts with the letters http",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "!/^https?:\\/\\//.test(url)",
+        "new": "!url.startsWith('http')"
+      }
+    ],
+    "caught_by": [
+      "a URL that does not start with http:// or https:// is refused"
+    ]
+  },
+  {
+    "name": "tag-required",
+    "bug": "a bookmark sent without a tag is refused as invalid",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "[b.title ?? '', b.url ?? '', b.tag ?? '']",
+        "new": "[b.title ?? '', b.url ?? '', b.tag]"
+      }
+    ],
+    "caught_by": [
+      "a bookmark sent without any tag is saved"
+    ]
+  },
+  {
+    "name": "filter-matches-part-of-a-tag",
+    "bug": "the tag filter shows bookmarks whose tag contains the typed text",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "b.tag === filter.value",
+        "new": "b.tag.includes(filter.value)"
+      }
+    ],
+    "caught_by": [
+      "the tag filter shows only exactly that tag, not tags that contain it"
+    ]
+  }
+]

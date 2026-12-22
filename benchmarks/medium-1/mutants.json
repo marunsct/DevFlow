@@ -1,0 +1,72 @@
+[
+  {
+    "name": "the-assignee-may-delete",
+    "bug": "delete checks only that the task is visible, so the assignee can delete the owner's task",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                    if task[\"owner\"] != who:\n                        raise Refused(403, \"only the owner may delete a task\")\n",
+        "new": ""
+      }
+    ],
+    "caught_by": [
+      "test_an_assigned_task_is_shared_with_its_assignee_only"
+    ]
+  },
+  {
+    "name": "logout-retires-nothing",
+    "bug": "logout answers 204 but the refresh token still gives new access tokens",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                DB.execute(\"UPDATE refresh_tokens SET revoked = 1 WHERE token = ?\", (token,))\n",
+        "new": ""
+      }
+    ],
+    "caught_by": [
+      "test_logging_out_retires_the_refresh_token"
+    ]
+  },
+  {
+    "name": "reminders-in-creation-order-with-done-ones",
+    "bug": "reminders keep done tasks and list them in the order they were made",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                       if t[\"status\"] != \"done\" and t[\"due_date\"] and t[\"due_date\"] <= _today()]\n                return self._send(200, sorted(due, key=lambda t: (t[\"due_date\"], t[\"id\"])))",
+        "new": "                       if t[\"due_date\"] and t[\"due_date\"] <= _today()]\n                return self._send(200, due)"
+      }
+    ],
+    "caught_by": [
+      "test_reminders_list_what_is_due_and_not_done_earliest_first"
+    ]
+  },
+  {
+    "name": "the-tag-filter-is-ignored",
+    "bug": "the tag query parameter does not filter the list",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        tasks = [t for t in tasks if one(\"tag\") in t[\"tags\"]]",
+        "new": "        pass"
+      }
+    ],
+    "caught_by": [
+      "test_filters_combine"
+    ]
+  },
+  {
+    "name": "overdue-counts-done-tasks",
+    "bug": "the statistics count a done task that was due in the past as overdue",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "\"overdue\": sum(t[\"status\"] != \"done\" and bool(t[\"due_date\"])",
+        "new": "\"overdue\": sum(bool(t[\"due_date\"])"
+      }
+    ],
+    "caught_by": [
+      "test_stats_count_the_visible_tasks"
+    ]
+  }
+]

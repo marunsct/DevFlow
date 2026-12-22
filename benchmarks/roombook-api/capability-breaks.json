@@ -1,0 +1,96 @@
+[
+  {
+    "name": "clash-checked-against-the-latest-booking-only",
+    "bug": "a new booking is checked for overlap against the room's most recently made booking only",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                if any(b[\"room\"] == room[\"id\"] and overlaps(b, start, end) for b in db[\"bookings\"]):\n",
+        "new": "                held = [b for b in db[\"bookings\"] if b[\"room\"] == room[\"id\"]]\n                if held and overlaps(held[-1], start, end):\n"
+      }
+    ],
+    "caught_by": [
+      "test_every_interval_is_refused_exactly_when_it_overlaps_one_of_several_bookings"
+    ]
+  },
+  {
+    "name": "only-a-day-s-list-is-sorted",
+    "bug": "the list is put in time order only when a date is given; without one it is in the order the bookings were made",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "return self.send(200, sorted(found, key=lambda b: b[\"start\"]))",
+        "new": "return self.send(200, sorted(found, key=lambda b: b[\"start\"]) if day else found)"
+      }
+    ],
+    "caught_by": [
+      "test_all_of_a_room_s_bookings_are_listed_earliest_first_whatever_order_they_were_made"
+    ]
+  },
+  {
+    "name": "hours-compared-without-the-dates",
+    "bug": "a booking is checked by its hours alone (end hour after start hour), so one ending at a later hour on another day is taken",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "end <= start or end.date() != start.date()",
+        "new": "end.time() <= start.time()"
+      }
+    ],
+    "caught_by": [
+      "test_a_booking_ending_on_another_day_is_refused_whatever_its_hours"
+    ]
+  },
+  {
+    "name": "cancel-marks-and-answers-204-again",
+    "bug": "a cancel marks the booking cancelled and keeps it, so cancelling it again answers 204, not 404",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                db[\"bookings\"].remove(found[0])\n",
+        "new": "                found[0][\"cancelled\"] = True\n"
+      },
+      {
+        "file": "server.py",
+        "old": "and overlaps(b, start, end) for b in db[\"bookings\"]",
+        "new": "and not b.get(\"cancelled\") and overlaps(b, start, end) for b in db[\"bookings\"]"
+      },
+      {
+        "file": "server.py",
+        "old": "found = [b for b in db[\"bookings\"] if b[\"room\"] == room[\"id\"]\n",
+        "new": "found = [b for b in db[\"bookings\"] if b[\"room\"] == room[\"id\"] and not b.get(\"cancelled\")\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_cancelled_booking_cannot_be_cancelled_again"
+    ]
+  },
+  {
+    "name": "cancel-is-not-saved",
+    "bug": "a cancel removes the booking in memory without saving, so a restart brings it back",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                db[\"bookings\"].remove(found[0])\n                save()\n",
+        "new": "                db[\"bookings\"].remove(found[0])\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_cancellation_is_kept_across_a_restart"
+    ]
+  },
+  {
+    "name": "id-counter-kept-in-memory",
+    "bug": "ids come from a counter kept in memory, which starts again at 1 after a restart and hands out ids already in use",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "def new_id():\n    db[\"next\"] += 1\n    return db[\"next\"] - 1\n",
+        "new": "NEXT = [0]\n\n\ndef new_id():\n    NEXT[0] += 1\n    return NEXT[0]\n"
+      }
+    ],
+    "caught_by": [
+      "test_rooms_made_after_a_restart_do_not_take_the_place_of_old_ones"
+    ]
+  }
+]

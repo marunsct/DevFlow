@@ -1,0 +1,61 @@
+[
+  {
+    "name": "each-share-rounded-to-a-cent",
+    "bug": "each payment's share is rounded to a whole cent before it is taken off, so the cents drift over many payments",
+    "edits": [{"file": "bin/split.js",
+               "old": "for (const person of sharers) cents[person] -= (amount * 100) / sharers.length;",
+               "new": "for (const person of sharers) cents[person] -= Math.round((amount * 100) / sharers.length);"}],
+    "caught_by": ["test_balances_over_many_payments_are_exact_shares_rounded_once"]
+  },
+  {
+    "name": "the-list-is-split-on-comma-space",
+    "bug": "the names after | are split on \", \" exactly, so \"ben,cara\" is read as one unknown name",
+    "edits": [{"file": "bin/split.js",
+               "old": "sharers = list.split(',').map((s) => s.trim()).filter(Boolean);",
+               "new": "sharers = list.trim().split(', ').filter(Boolean);"}],
+    "caught_by": ["test_a_list_is_read_whether_or_not_a_space_follows_each_comma"]
+  },
+  {
+    "name": "people-split-on-each-space",
+    "bug": "the people line is split on every single space, so two spaces make a person with no name",
+    "edits": [{"file": "bin/split.js",
+               "old": "const people = head[1].trim().split(/\\s+/);",
+               "new": "const people = head[1].trim().split(' ');"}],
+    "caught_by": ["test_names_on_the_people_line_may_be_separated_by_more_than_one_space"]
+  },
+  {
+    "name": "amount-read-with-parseFloat",
+    "bug": "the amount is read with parseFloat and only checked to be above 0, so \"12abc\" is 12 and \"1,50\" is 1",
+    "edits": [{"file": "bin/split.js",
+               "old": "  const amount = Number(amountText);\n  if (!/^\\d+(\\.\\d+)?$/.test(amountText || '') || !(amount > 0)) {",
+               "new": "  const amount = parseFloat(amountText);\n  if (!(amount > 0)) {"}],
+    "caught_by": ["test_an_amount_with_other_characters_in_it_is_refused_naming_the_line"]
+  },
+  {
+    "name": "a-missing-amount-crashes",
+    "bug": "the amount's text is trimmed before it is checked, so a line with no amount throws a TypeError with a stack trace",
+    "edits": [{"file": "bin/split.js",
+               "old": "  const amount = Number(amountText);\n",
+               "new": "  const amount = Number(amountText.trim());\n"}],
+    "caught_by": ["test_a_payment_with_no_amount_is_refused_naming_the_line"]
+  },
+  {
+    "name": "comments-before-the-people-line-are-skipped",
+    "bug": "the people line is the first line that is not empty or a comment, so a file opening with a comment is taken",
+    "edits": [{"file": "bin/split.js",
+               "old": "const head = /^people:\\s*(.*)$/.exec(lines[0] || '');",
+               "new": "const first = Math.max(0, lines.findIndex((l) => l.trim() && !l.trim().startsWith('#')));\nconst head = /^people:\\s*(.*)$/.exec(lines[first] || '');"},
+              {"file": "bin/split.js",
+               "old": "lines.slice(1).forEach((raw, index) => {\n  const number = index + 2;",
+               "new": "lines.slice(first + 1).forEach((raw, index) => {\n  const number = index + first + 2;"}],
+    "caught_by": ["test_a_first_line_that_is_a_comment_or_empty_is_not_a_people_line"]
+  },
+  {
+    "name": "the-readable-report-leaves-out-the-settled",
+    "bug": "the readable report prints only people who owe or are owed something",
+    "edits": [{"file": "bin/split.js",
+               "old": "    const value = balances[person];\n",
+               "new": "    const value = balances[person];\n    if (!value) continue;\n"}],
+    "caught_by": ["test_the_readable_report_lists_someone_with_a_balance_of_0"]
+  }
+]

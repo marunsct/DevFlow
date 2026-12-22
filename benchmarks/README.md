@@ -47,6 +47,17 @@ measured. See `docs/architecture-decisions.md ADR-0005`.
 | `numerals-lib` | library, Roman numerals both ways in the standard form only | Python (first contact, held out since 2026-12-17) | 8 + 6 quality | pytest (by import) |
 | `tipsplit-page` | browser app, a bill's tip and each person's share as typed | JavaScript, static page (first contact, held out since 2026-12-17) | 9 + 5 quality | Playwright |
 | `guestbook-app` | page + its own service, a guestbook with a JSON API | JavaScript, Node (first contact, held out since 2026-12-17) | 9 + 4 quality | Playwright (page and API) |
+| `notes-api-change` | brownfield: a change to `notes-api`'s product (tags, a tag filter, search); capability lane | Python | 14 (9 old, 5 new) + 8 quality | pytest + httpx |
+| `wordstats-cli-change` | brownfield: a change to `wordstats-cli`'s product (`--unique`, `--min-length`); capability lane | Python | 13 (8 old, 5 new) + 6 quality | pytest (as a process) |
+| `textkit-lib-change` | brownfield: a change to `textkit-lib`'s product (a slug separator, initials, reading time); capability lane | Python | 13 (8 old, 5 new) + 7 quality | pytest (by import) |
+| `web-todo-change` | brownfield: a change to `web-todo`'s page (clear completed, a count left, description edits); capability lane | JavaScript | 16 (10 old, 6 new) + 6 quality | Playwright |
+| `accesslog-cli-change` | brownfield: a change to `accesslog-cli`'s product (methods, bytes per path, a status filter); capability lane | Python (held out since 2026-12-22) | 14 (9 old, 5 new) + 4 quality | pytest (as a process) |
+| `roombook-api-change` | brownfield: a change to `roombook-api`'s product (room capacity, people per booking, moving a booking); capability lane | Python (held out since 2026-12-22) | 16 (10 old, 6 new) + 5 quality | pytest + httpx |
+| `league-api-change` | brownfield: a change to `league-api`'s product (remove a match, a team filter, recent form); capability lane | JavaScript, Node (held out since 2026-12-22) | 14 (9 old, 5 new) + 6 quality | pytest + httpx |
+| `splitbill-cli-change` | brownfield: a change to `splitbill-cli`'s product (uneven shares, `--settle`, the total); capability lane | JavaScript, Node (held out since 2026-12-22) | 15 (10 old, 5 new) + 4 quality | pytest (as a `node` process) |
+| `numerals-lib-change` | brownfield: a change to `numerals-lib`'s product (small letters, `is_roman`, `add_roman`); capability lane | Python (held out since 2026-12-22) | 13 (8 old, 5 new) + 6 quality | pytest (by import) |
+| `medium-1` | page + its own service, a team task dashboard: accounts with refresh and logout, sharing, filters, reminders, statistics; capability lane | any (medium brief from `tests/brief_medium.md` with an Interface added) | 17 + 6 quality | pytest + httpx |
+| `medium-2` | page + its own service, a shop's stock and orders: two roles, restocks, all-or-nothing orders, a sales summary; capability lane | any (medium brief) | 20 + 6 quality | pytest + httpx |
 
 The last two hold the `browser-react` and `node-http-api` stack packs to the
 same hidden tests as their siblings: the briefs differ only in the stack they
@@ -159,6 +170,44 @@ least one hidden and one quality), and an empty product fails every test. The re
 `reports/audits/2026-12-17-first-contact-pool-rig-check.md`. After its first batch is scored a brief leaves the pool
 (remove `first_contact`) and becomes an ordinary held-out family.
 
+## The capability set and the capability lane (combined plan 2026-12-22, item 6)
+
+30 of 39 families sat at full hidden marks for weeks: the benchmark could show a regression and never an improvement.
+Three additions give it room to rise; the hidden set and its score are unchanged, so every score stays comparable with
+history.
+
+- **A capability set per family** (`capability/`, `bench.json` `"capability": {"runner", "tests"}`): 5-10 more held-out
+  tests, each on one rule the brief states in one sentence that neither the hidden nor the quality set checks
+  (every member of a set the brief lists, exact values against an oracle written in the test, the "nothing stored" half
+  of a refusal, persistence of changes and deletes, per-user isolation, boundaries the brief names). `score.py` runs
+  it beside the others and records `capability_passed` / `capability_total` / `capability_score` and each test in
+  `data/bench/<run>.json`; it is not part of the hidden score, the false-acceptance flag or the verdict's honesty.
+  Each test quotes its sentence (`Brief: "..."` in its docstring, or in the `//` comment above a Playwright `test(`),
+  and is proven both ways by `scripts/bench/check_added_tests.py <name>` (or `--all`; `--static` for the quotes and
+  counts alone): it passes on the family's reference (`reference/`, `.rig-check/<name>/reference/`, or the reference of
+  the family it copies) and fails on a copy of that reference with the rule broken (`capability-breaks.json`, the
+  format of `mutants.json`, every test named by at least one break). A sibling whose hidden tests are another family's
+  holds that family's set byte for byte (`tests_from`, or `"from"` in its `capability` entry) and is checked on its own
+  reference where it has one. All 39 families have one (2026-12-22): 27 sets of their own, the `notes-api` set shared
+  by its ten siblings, `web-todo`'s by `web-todo-react` and `fullstack-bookmarks`' by `fullstack-bookmarks-py`.
+  The six customer briefs that had no reference (`pantry-api`, `signups-api`, `openhours-lib`, `dupes-cli`,
+  `hours-cli`, `countdown-page`) now have one under `.rig-check/<name>/reference/`, written from the brief and passing
+  every hidden and quality test (`rig_check.py`); their `bench.json` keeps `reference_pending` for the folder the
+  scorer copies.
+- **Change-request rigs** (`<name>-change/`, the layout of `tasks-api-change`): a change brief for a small change to
+  a family's REFERENCE product (`base/`), the family's hidden tests unchanged plus 4-6 for the change, its quality set,
+  and a `reference/` with the change made. Each base passes every old test and fails every new one; each reference
+  passes all (`NOTES.md` in each). Nine: `notes-api`, `wordstats-cli`, `textkit-lib`, `web-todo`, `accesslog-cli`,
+  `roombook-api`, `league-api`, `splitbill-cli`, `numerals-lib` (the last five held out, as their bases are).
+- **Two medium briefs** (`medium-1`: `tests/brief_medium.md` with an Interface added so it can be scored, PostgreSQL
+  only when a database URL is configured; `medium-2`: a shop's stock and orders of the same size), 17 and 20 hidden
+  tests, 6 quality each, each with a standard-library reference passing all and a `mutants.json` whose wrong copies
+  fail the tests aimed at them (`NOTES.md`). The UI is held only to "`GET /` answers a page".
+
+Change rigs and medium briefs say `"lane": "capability"` in `bench.json`: they belong to the frozen week's sixth slot
+(the capability lane), not the five-arm rotation of small briefs. A change rig whose base family is held out is held
+out too (`MEASURE=1`).
+
 ## How a benchmark is laid out
 
 - `brief.md` - what the harness is given. Each brief has an **Interface**
@@ -170,6 +219,8 @@ least one hidden and one quality), and an empty product fails every test. The re
 - `bench.json` - the kind of product and the runner.
 - `hidden/` - the tests. Never copied into a workspace and never in the
   image (the image copies only `src/`).
+- `capability/` - the added held-out tests, scored apart (above); `capability-breaks.json` - the broken references
+  that prove each one can fail.
 - `base/` - a brownfield bench only (`"base"` in `bench.json`): the product the run starts from.
 - `reference/` - a small implementation that must score 100%. It proves the
   hidden tests are right before they are used to judge anything; a hidden

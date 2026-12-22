@@ -1,0 +1,100 @@
+[
+  {
+    "name": "patch-due-defaults-to-null",
+    "bug": "PATCH starts from due = null, so a PATCH of done alone clears the item's due date",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "done, due = bool(row[2]), row[3]",
+        "new": "done, due = bool(row[2]), None"
+      }
+    ],
+    "caught_by": [
+      "test_marking_done_alone_keeps_the_due_date"
+    ]
+  },
+  {
+    "name": "patch-saves-done-before-reading-due",
+    "bug": "PATCH saves done as soon as it reads it, then refuses the bad due: the refusal has changed the item",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            done = body[\"done\"]\n",
+        "new": "            done = body[\"done\"]\n            with LOCK:\n                DB.execute(\"UPDATE items SET done = ? WHERE id = ?\", (int(done), item_id))\n                DB.commit()\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_bad_due_in_a_patch_changes_nothing_not_even_done"
+    ]
+  },
+  {
+    "name": "list-answers-items-as-before-the-change",
+    "bug": "GET /items still answers {id, title, done}: the due date shows on create and PATCH answers only",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "self._send(200, [_item(r) for r in rows])",
+        "new": "self._send(200, [{\"id\": r[0], \"title\": r[1], \"done\": bool(r[2])} for r in rows])"
+      }
+    ],
+    "caught_by": [
+      "test_the_list_shows_every_item_with_its_due_date"
+    ]
+  },
+  {
+    "name": "due-today-counts-as-overdue",
+    "bug": "the summary counts an item due today as overdue (<= today instead of before today)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "r[3] < today)})",
+        "new": "r[3] <= today)})"
+      }
+    ],
+    "caught_by": [
+      "test_an_item_due_today_is_not_overdue"
+    ]
+  },
+  {
+    "name": "filter-query-drops-the-owner",
+    "bug": "a done filter queries items by done alone, without the signed-in person",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            rows = [r for r in rows if bool(r[2]) == (wanted == \"true\")]\n",
+        "new": "            with LOCK:\n                rows = DB.execute(\"SELECT id, title, done, due FROM items WHERE done = ? ORDER BY id\",\n                                  (int(wanted == \"true\"),)).fetchall()\n"
+      }
+    ],
+    "caught_by": [
+      "test_the_done_filter_lists_only_the_signed_in_persons_items"
+    ]
+  },
+  {
+    "name": "summary-sums-in-sql",
+    "bug": "the summary is SQL COUNT/SUM, and SUM over no items is null: a person with no items gets done and overdue null",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            return self._send(200, {\"total\": len(rows), \"done\": sum(1 for r in rows if r[2]),\n                                    \"overdue\": sum(1 for r in rows if not r[2] and r[3] and r[3] < today)})\n",
+        "new": "            with LOCK:\n                total, done, overdue = DB.execute(\n                    \"SELECT COUNT(*), SUM(done), SUM(CASE WHEN done = 0 AND due < ? THEN 1 ELSE 0 END)\"\n                    \" FROM items WHERE owner = ?\", (today, who)).fetchone()\n            return self._send(200, {\"total\": total, \"done\": done, \"overdue\": overdue})\n"
+      }
+    ],
+    "caught_by": [
+      "test_the_summary_of_a_person_with_no_items_is_all_zero"
+    ]
+  },
+  {
+    "name": "due-read-by-fromisoformat-alone",
+    "bug": "due is read with date.fromisoformat alone, which also takes 20360405 and week dates such as 2036-W14-6",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if not isinstance(value, str) or not re.fullmatch(r\"[0-9]{4}-[0-9]{2}-[0-9]{2}\", value):\n",
+        "new": "    if not isinstance(value, str):\n"
+      }
+    ],
+    "caught_by": [
+      "test_only_a_real_date_written_yyyy_mm_dd_is_taken"
+    ]
+  }
+]

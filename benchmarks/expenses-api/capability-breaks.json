@@ -1,0 +1,110 @@
+[
+  {
+    "name": "a-fix-is-not-checked",
+    "bug": "a fix takes the fields it is sent as they are; only a new expense is checked",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            fields, error = checked(body, whole=whole)\n",
+        "new": "            fields = {(\"cents\" if k == \"amount\" else k): (int(Decimal(str(v)) * 100) if k == \"amount\" else v)\n                      for k, v in body.items() if k in (\"amount\", \"category\", \"date\", \"note\")}\n            error = None\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_fix_to_an_amount_that_makes_no_sense_is_refused_and_changes_nothing"
+    ]
+  },
+  {
+    "name": "true-is-an-amount",
+    "bug": "the amount is read with float(), so JSON true is taken as 1 euro",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if isinstance(value, bool) or not isinstance(value, (int, float)):\n        return None\n    try:\n        amount = Decimal(str(value))",
+        "new": "    if not isinstance(value, (int, float)):\n        return None\n    try:\n        amount = Decimal(str(float(value)))"
+      }
+    ],
+    "caught_by": [
+      "test_an_amount_that_is_not_a_number_in_any_form_is_refused_and_saves_nothing"
+    ]
+  },
+  {
+    "name": "a-null-category-is-a-category",
+    "bug": "only a missing or empty category is refused; null is stored as the text None",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        if not isinstance(category, str) or not category.strip():",
+        "new": "        if \"category\" not in body or (isinstance(category, str) and not category.strip()):"
+      },
+      {
+        "file": "server.py",
+        "old": "        fields[\"category\"] = category.strip()",
+        "new": "        fields[\"category\"] = str(category).strip()"
+      }
+    ],
+    "caught_by": [
+      "test_an_expense_whose_category_is_null_is_refused_and_saves_nothing"
+    ]
+  },
+  {
+    "name": "a-fix-ignores-the-category",
+    "bug": "a fix (PATCH) changes the amount, the date and the note, but not the category",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    if whole or \"category\" in body:",
+        "new": "    if whole:"
+      }
+    ],
+    "caught_by": [
+      "test_a_fix_to_the_category_moves_the_amount_between_the_totals"
+    ]
+  },
+  {
+    "name": "an-id-that-is-not-a-number-is-a-server-error",
+    "bug": "the id in the path is converted with int() unchecked, so a non-numeric id fails with no answer",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "r\"/expenses/(\\d+)/?\"",
+        "new": "r\"/expenses/([^/]+)/?\""
+      }
+    ],
+    "caught_by": [
+      "test_an_expense_that_never_existed_cannot_be_fixed_or_deleted"
+    ]
+  },
+  {
+    "name": "only-amount-and-category-are-saved",
+    "bug": "the data file keeps each expense's id, amount and category, not its date or note",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "    tmp.write_text(json.dumps(db))",
+        "new": "    tmp.write_text(json.dumps({**db, \"expenses\": [{k: e[k] for k in (\"id\", \"cents\", \"category\")} for e in db[\"expenses\"]]}))"
+      }
+    ],
+    "caught_by": [
+      "test_a_note_and_a_date_are_still_there_after_a_restart"
+    ]
+  },
+  {
+    "name": "fixes-and-deletes-kept-in-memory",
+    "bug": "a fix and a delete change the expenses in memory and are written to disk only with the next new expense",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            expense.update(fields)\n            store(DB)\n",
+        "new": "            expense.update(fields)\n"
+      },
+      {
+        "file": "server.py",
+        "old": "            DB[\"expenses\"].remove(expense)\n            store(DB)\n",
+        "new": "            DB[\"expenses\"].remove(expense)\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_fix_and_a_delete_are_still_there_after_a_restart"
+    ]
+  }
+]

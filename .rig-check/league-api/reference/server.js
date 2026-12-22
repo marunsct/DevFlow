@@ -32,7 +32,7 @@ function table() {
     }
   }
   return [...rows.values()].sort((a, b) => b.points - a.points || b.goal_difference - a.goal_difference
-    || b.goals_for - a.goals_for || (a.team < b.team ? -1 : a.team > b.team ? 1 : 0));
+    || b.goals_for - a.goals_for || a.team.localeCompare(b.team));
 }
 
 function send(res, code, body) {

@@ -1,1 +1,1 @@
-{"kind": "http_api", "runner": "pytest", "tests": 15, "brownfield": true, "base": "base"}
+{"kind": "http_api", "runner": "pytest", "tests": 15, "brownfield": true, "base": "base", "capability": {"runner": "pytest", "tests": 7}}

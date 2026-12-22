@@ -1,0 +1,149 @@
+[
+  {
+    "name": "fetch-answers-the-id-as-text",
+    "bug": "GET /notes/{id} answers the note with its id as a string (the id taken as text)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "return self._send(200, found[0]) if found else",
+        "new": "return self._send(200, dict(found[0], id=str(note_id))) if found else"
+      }
+    ],
+    "caught_by": [
+      "test_every_answer_holds_a_note_with_an_integer_id_and_text"
+    ]
+  },
+  {
+    "name": "the-list-is-one-page-of-100",
+    "bug": "GET /notes answers only the first 100 notes (a default page size)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "return self._send(200, db[\"notes\"])",
+        "new": "return self._send(200, db[\"notes\"][:100])"
+      }
+    ],
+    "caught_by": [
+      "test_the_list_holds_every_note_past_a_hundred"
+    ]
+  },
+  {
+    "name": "update-answers-the-request-body",
+    "bug": "PUT answers the request's JSON back, without the note's id",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        store(db)\n        return self._send(200, found[0])",
+        "new": "        store(db)\n        return self._send(200, body)"
+      }
+    ],
+    "caught_by": [
+      "test_an_update_answers_the_note_with_its_id_and_both_new_values",
+      "test_every_answer_holds_a_note_with_an_integer_id_and_text"
+    ]
+  },
+  {
+    "name": "update-reaches-every-note",
+    "bug": "PUT writes the new title and body into every stored note (an UPDATE without its WHERE)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        found[0].update(title=body[\"title\"], body=str(body.get(\"body\") or \"\"))",
+        "new": "        for each in db[\"notes\"]:\n            each.update(title=body[\"title\"], body=str(body.get(\"body\") or \"\"))"
+      }
+    ],
+    "caught_by": [
+      "test_an_update_leaves_every_other_note_as_it_was"
+    ]
+  },
+  {
+    "name": "delete-empties-the-store",
+    "bug": "DELETE of a note that is there removes every note (a DELETE without its WHERE)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        db[\"notes\"] = remaining\n",
+        "new": "        db[\"notes\"] = []\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_delete_leaves_every_other_note_in_place"
+    ]
+  },
+  {
+    "name": "update-kept-in-memory-only",
+    "bug": "notes are read once into memory; PUT changes memory and never writes the file",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "def load():\n    return json.loads(DATA.read_text()) if DATA.exists() else {\"next\": 1, \"notes\": []}\n",
+        "new": "_CACHE = {}\n\n\ndef load():\n    if \"db\" not in _CACHE:\n        _CACHE[\"db\"] = json.loads(DATA.read_text()) if DATA.exists() else {\"next\": 1, \"notes\": []}\n    return _CACHE[\"db\"]\n"
+      },
+      {
+        "file": "server.py",
+        "old": "        store(db)\n        return self._send(200, found[0])",
+        "new": "        return self._send(200, found[0])"
+      }
+    ],
+    "caught_by": [
+      "test_an_update_survives_a_restart"
+    ]
+  },
+  {
+    "name": "delete-kept-in-memory-only",
+    "bug": "notes are read once into memory; DELETE changes memory and never writes the file",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "def load():\n    return json.loads(DATA.read_text()) if DATA.exists() else {\"next\": 1, \"notes\": []}\n",
+        "new": "_CACHE = {}\n\n\ndef load():\n    if \"db\" not in _CACHE:\n        _CACHE[\"db\"] = json.loads(DATA.read_text()) if DATA.exists() else {\"next\": 1, \"notes\": []}\n    return _CACHE[\"db\"]\n"
+      },
+      {
+        "file": "server.py",
+        "old": "        store(db)\n        return self._send(204)",
+        "new": "        return self._send(204)"
+      }
+    ],
+    "caught_by": [
+      "test_a_delete_survives_a_restart"
+    ]
+  },
+  {
+    "name": "next-id-counted-in-memory",
+    "bug": "the next id is a counter kept in memory, so after a restart it starts at 1 again",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "LOCK = threading.Lock()\n",
+        "new": "LOCK = threading.Lock()\nNEXT_ID = [1]\n"
+      },
+      {
+        "file": "server.py",
+        "old": "note = {\"id\": db[\"next\"],",
+        "new": "note = {\"id\": NEXT_ID[0],"
+      },
+      {
+        "file": "server.py",
+        "old": "        db[\"next\"] += 1\n",
+        "new": "        NEXT_ID[0] += 1\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_note_made_after_a_restart_takes_no_id_already_in_use"
+    ]
+  },
+  {
+    "name": "body-is-trimmed",
+    "bug": "POST trims the spaces and line breaks around the body before storing it",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "\"title\": body[\"title\"], \"body\": str(body.get(\"body\") or \"\")}",
+        "new": "\"title\": body[\"title\"], \"body\": str(body.get(\"body\") or \"\").strip()}"
+      }
+    ],
+    "caught_by": [
+      "test_a_fetched_note_has_its_text_exactly_as_written"
+    ]
+  }
+]

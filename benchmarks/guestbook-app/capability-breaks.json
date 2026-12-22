@@ -1,0 +1,107 @@
+[
+  {
+    "name": "a-missing-name-signs-as-anonymous",
+    "bug": "the service refuses a name of spaces but takes an empty or missing name, signing the entry as Anonymous",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "  if (typeof body.name !== 'string' || !body.name.trim()) return 'a name is needed';\n",
+        "new": "  if (body.name && !String(body.name).trim()) return 'a name is needed';\n"
+      },
+      {
+        "file": "server.js",
+        "old": "name: body.name.trim(),",
+        "new": "name: String(body.name || 'Anonymous').trim(),"
+      }
+    ],
+    "caught_by": [
+      "the API refuses an entry with an empty or missing name with 400 and saves nothing"
+    ]
+  },
+  {
+    "name": "page-adds-the-entry-whatever-the-answer",
+    "bug": "the page checks only for empty fields and adds the entry to its list before reading the service's answer, keeping it when the service refuses",
+    "edits": [
+      {
+        "file": "public/index.html",
+        "old": "if (!name.trim() || !message.trim()) {",
+        "new": "if (!name || !message) {"
+      },
+      {
+        "file": "public/index.html",
+        "old": "    if (answer.status !== 201) { problem.textContent = (await answer.json()).error || 'That was not saved.'; return; }\n",
+        "new": "    const added = document.createElement('li'); added.textContent = name + ': ' + message; list.prepend(added);\n    if (answer.status !== 201) { problem.textContent = (await answer.json()).error || 'That was not saved.'; return; }\n"
+      }
+    ],
+    "caught_by": [
+      "the page adds no entry for a name of only spaces",
+      "the page adds no entry for a message over 280 characters"
+    ]
+  },
+  {
+    "name": "page-refuses-exactly-280",
+    "bug": "the page refuses a message of 280 characters or more, one too few",
+    "edits": [
+      {
+        "file": "public/index.html",
+        "old": "if (!name.trim() || !message.trim()) {",
+        "new": "if (!name.trim() || !message.trim() || message.length >= 280) {"
+      }
+    ],
+    "caught_by": [
+      "a message of exactly 280 characters signed on the page is taken"
+    ]
+  },
+  {
+    "name": "service-escapes-markup-when-saving",
+    "bug": "the service HTML-escapes a message when saving it, so the page shows &amp; and &quot; where the guest typed & and \"",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "message: body.message, created_at",
+        "new": "message: body.message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'), created_at"
+      }
+    ],
+    "caught_by": [
+      "a message with ampersands, quotes and other characters is shown exactly as typed"
+    ]
+  },
+  {
+    "name": "page-appends-the-new-entry-at-the-bottom",
+    "bug": "after signing, the page adds the new entry to the end of its list; only a reload puts it at the top",
+    "edits": [
+      {
+        "file": "public/index.html",
+        "old": "    await load();\n",
+        "new": "    const item = document.createElement('li'); item.textContent = name + ': ' + message; list.append(item);\n"
+      }
+    ],
+    "caught_by": [
+      "an entry signed on the page goes to the top at once, before any reload"
+    ]
+  },
+  {
+    "name": "entries-sorted-by-the-second",
+    "bug": "entries are kept oldest first and sorted newest first by a created_at written to the second, so entries signed in the same second stay oldest first",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "created_at: new Date().toISOString() };",
+        "new": "created_at: new Date().toISOString().slice(0, 19) + 'Z' };"
+      },
+      {
+        "file": "server.js",
+        "old": "      entries.unshift(entry);\n",
+        "new": "      entries.push(entry);\n"
+      },
+      {
+        "file": "server.js",
+        "old": "return send(res, 200, entries);",
+        "new": "return send(res, 200, [...entries].sort((a, b) => b.created_at.localeCompare(a.created_at)));"
+      }
+    ],
+    "caught_by": [
+      "the API lists five entries added in quick succession newest first"
+    ]
+  }
+]

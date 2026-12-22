@@ -1,0 +1,2 @@
+{"kind": "cli", "runner": "pytest", "module": "wordstats", "tests": 13, "brownfield": true, "base": "base",
+ "lane": "capability"}

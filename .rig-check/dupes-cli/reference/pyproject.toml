@@ -1,0 +1,12 @@
+[project]
+name = "dupes"
+version = "1.0.0"
+description = "Find files with exactly the same contents in a folder tree"
+requires-python = ">=3.9"
+
+[project.scripts]
+dupes = "dupes.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"

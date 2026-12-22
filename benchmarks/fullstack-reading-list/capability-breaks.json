@@ -1,0 +1,129 @@
+[
+  {
+    "name": "a-book-being-read-cannot-go-back",
+    "bug": "the service takes a book back only once it is finished: a book being read cannot return to want to read",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "      if (!body || !STATUSES.includes(body.status)) return send(res, 422, { error: `status must be one of ${STATUSES}` });\n",
+        "new": "      if (!body || !STATUSES.includes(body.status)) return send(res, 422, { error: `status must be one of ${STATUSES}` });\n      if (book.status === 'reading' && body.status === 'want') return send(res, 422, { error: 'finish it first' });\n"
+      }
+    ],
+    "caught_by": [
+      "a book moves between every pair of statuses, each kept after a reload"
+    ]
+  },
+  {
+    "name": "reading-filter-names-another-status",
+    "bug": "the filter's reading choice asks for a status the service never stores",
+    "edits": [
+      {
+        "file": "public/index.html",
+        "old": "<option value=\"reading\">Reading</option>",
+        "new": "<option value=\"read\">Reading</option>"
+      }
+    ],
+    "caught_by": [
+      "filtering to reading shows only the books being read"
+    ]
+  },
+  {
+    "name": "filtered-list-redrawn-only-when-the-filter-changes",
+    "bug": "under a filter the list is redrawn only when the filter is changed, so a book moved out of it stays shown",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "function render() {",
+        "new": "function render(filtering) {"
+      },
+      {
+        "file": "public/app.js",
+        "old": "list.replaceChildren(...books.filter((book) => filter.value === 'all' || book.status === filter.value).map(row));",
+        "new": "if (filtering || filter.value === 'all') list.replaceChildren(...books.filter((book) => filter.value === 'all' || book.status === filter.value).map(row));"
+      }
+    ],
+    "caught_by": [
+      "a book moved to another status while filtered leaves the filtered list"
+    ]
+  },
+  {
+    "name": "finished-count-of-the-shown-books",
+    "bug": "the finished count counts only the books the filter shows",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "const finished = books.filter((book) => book.status === 'finished').length;",
+        "new": "const finished = books.filter((book) => (filter.value === 'all' || book.status === filter.value) && book.status === 'finished').length;"
+      }
+    ],
+    "caught_by": [
+      "the finished count stays the same whichever filter is shown"
+    ]
+  },
+  {
+    "name": "status-kept-in-the-browser",
+    "bug": "a book's status is kept in the browser's storage, not sent to the service",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "value === book.status));",
+        "new": "value === (localStorage.getItem(`status-${book.id}`) || book.status)));"
+      },
+      {
+        "file": "public/app.js",
+        "old": "change(() => call('PATCH', `/api/books/${book.id}`, { status: status.value }))",
+        "new": "change(async () => localStorage.setItem(`status-${book.id}`, status.value))"
+      }
+    ],
+    "caught_by": [
+      "a status set on one computer shows on the other"
+    ]
+  },
+  {
+    "name": "removal-kept-in-the-browser",
+    "bug": "a removed book is hidden by the browser's storage and stays on the service",
+    "edits": [
+      {
+        "file": "public/app.js",
+        "old": "change(() => call('DELETE', `/api/books/${book.id}`))",
+        "new": "change(async () => localStorage.setItem(`hidden-${book.id}`, '1'))"
+      },
+      {
+        "file": "public/app.js",
+        "old": "list.replaceChildren(...books.filter((book) => filter.value === 'all' || book.status === filter.value).map(row));",
+        "new": "list.replaceChildren(...books.filter((book) => !localStorage.getItem(`hidden-${book.id}`)).filter((book) => filter.value === 'all' || book.status === filter.value).map(row));"
+      }
+    ],
+    "caught_by": [
+      "a book removed on one computer is gone on the other"
+    ]
+  },
+  {
+    "name": "author-not-stored",
+    "bug": "the service stores a book without its author",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "const book = { id: db.next++, title, author, status: 'want' };",
+        "new": "const book = { id: db.next++, title, status: 'want' };"
+      }
+    ],
+    "caught_by": [
+      "the author is kept after a reload and on the other computer"
+    ]
+  },
+  {
+    "name": "remove-by-place-in-the-list",
+    "bug": "the service reads the id in a removal as the book's place in its list",
+    "edits": [
+      {
+        "file": "server.js",
+        "old": "const kept = db.books.filter((b) => b.id !== Number(match[1]));",
+        "new": "const kept = db.books.filter((b, place) => place !== Number(match[1]));"
+      }
+    ],
+    "caught_by": [
+      "removing a book leaves every other book"
+    ]
+  }
+]

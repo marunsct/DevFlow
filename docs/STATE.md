@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-23 07:29 JST (written by `loop.sh state`). Harness 57de4b64 committed; 57de4b64 deployed.
-**Live, and stopped in the last day:** run-f2a7c6db running at product_manager; run-e22ead5d running at acceptance_review_3; run-211e30e8 running at acceptance_author_0; run-740461d9 running at strengthen_locked_suite_1; run-67c52784 running at architecture_review; run-645f9a93 running at architecture_review
-**Last scored:** run-5a21f341 fullstack-bookmarks 8/8 (completed, handoff 1.0; scored 12-23 07:29 JST); run-ef14932b tasks-api-change 15/15 (failed, mixed, 152 active min, handoff 0.875; scored 12-23 07:06 JST); run-acabcea6 web-todo 10/10 (completed, mixed, 110 active min, handoff 1.0; scored 12-23 06:52 JST).
+**As of:** 12-23 08:05 JST (written by `loop.sh state`). Harness b82d0043 committed; 57de4b64 deployed (not the same).
+**Live, and stopped in the last day:** run-67c52784 running at specialist_backend_4; run-06d6d339 running at tools_models; run-f2a7c6db running at acceptance_author_3; run-211e30e8 running at defect_fix_2_0; run-645f9a93 running at defect_fix_3_2; run-e22ead5d running at test_and_triage
+**Last scored:** run-740461d9 roombook-api 10/10 (completed, handoff 1.0; scored 12-23 08:05 JST); run-5a21f341 fullstack-bookmarks 8/8 (completed, mixed, 195 active min, handoff 1.0; scored 12-23 07:29 JST); run-ef14932b tasks-api-change 15/15 (failed, mixed, 152 active min, handoff 0.875; scored 12-23 07:06 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 57de4b64 committed; 57de4b64 deployed; the fix log's latest row LF.2367. |
-| Runs | 6 live: run-f2a7c6db running at product_manager; run-e22ead5d running at acceptance_review_3; run-211e30e8 running at acceptance_author_0; run-740461d9 running at strengthen_locked_suite_1; run-67c52784 running at architecture_review; run-645f9a93 running at architecture_review. |
+| Harness | b82d0043 committed; 57de4b64 deployed (not the same); the fix log's latest row LF.2367. |
+| Runs | 6 live: run-67c52784 running at specialist_backend_4; run-06d6d339 running at tools_models; run-f2a7c6db running at acceptance_author_3; run-211e30e8 running at defect_fix_2_0; run-645f9a93 running at defect_fix_3_2; run-e22ead5d running at test_and_triage. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 6 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 57de4b64 (clean tree, 2026-12-23 07:19 JST); `suite-production` green on 57de4b64 (clean tree, 2026-12-23 07:23 JST). |
+| Suites | `suite` green on b82d0043 (clean tree, 2026-12-23 07:55 JST); `suite-production` green on b82d0043 (clean tree, 2026-12-23 07:59 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -70,8 +70,11 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    egress proxy up, deployed); `escape-check` HELD on all four; `verify_packs` 38 of 38 green in container mode. 02:34: six
    sealed runs (textkit-lib, polls-api, notes-api, notes-api-js, notes-api-go, notes-api-stale-knowledge) with arms A, C,
    D, E and LF.2338. Pass (no run broken) keeps U2 on; then freeze the SHA, `arms queue`, `measuring`, the frozen week.
-   03:00: notes-api failed at its scaffold on a quoted project title (LF.2364, not U2; numerals-lib took its slot);
-   the suite now ignores `.env`'s command settings (U2's `.env` leaked into it). Both suites green; ebfe6317 shipping.
+   03:00: LF.2364 (quoted project title broke a scaffold); the suite ignores `.env`'s command settings.
+   07:28: LF.2367 live (57de4b64; a change-request workspace's commands run in its language's image). 14 sealed runs
+   scored so far, all full hidden marks but two refusals fixed (LF.2364, LF.2367); roombook-api arm A 0.4 -> 1.0, scorer
+   0.917 (earlier runs 0.667, 0.583). Freeze waits on notes-api-change (run-f2a7c6db) passing release sealed. Frozen-week
+   runs: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE loop.sh bench` (b82d0043, keeps LF.2338 on).
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

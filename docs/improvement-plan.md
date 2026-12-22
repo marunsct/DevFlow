@@ -97,6 +97,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
 3. "The suite re-run after release changes failed" should re-run once before it blocks (one false alarm).
 4. A locked test the dispute judge has called wrong stops driving fix rounds and escalations at once. One run whose
    product passed every hidden test was failed on its budget while fighting such tests.
+5. Arm A refuses an offered test that "could not be cut from its file" (4 of 13 in one run): take the quoted test out
+   of its file by its parsed span, not its text, so a good test is not lost to a mechanical cause.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

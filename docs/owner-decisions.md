@@ -301,3 +301,10 @@ will decide it when I officially release the product." In force: build the combi
 harness version for a week of testing (no deploys into it, except a bug that changes a run's outcome); the 91 unmeasured
 switches are not removed before the official release, when the owner decides them. Until the freeze, verified fixes
 still deploy as before. LF.2338 stays on for every new run (`SWITCHES_ON`).
+
+## 2026-12-22 23:35 JST: start the shakedown; sealed command containers stay on for the frozen week if they pass
+Owner: "yes start the shakedown, keep sealed containers on if they pass". The shakedown runs arms A, C and D (and
+`SPECIFICATION_SIZED_TO_THE_BRIEF`) on live runs and switches product commands into containers of their own (U2,
+`SANDBOX_EXECUTION_MODE=container` behind the broker). If the shakedown passes (no run broken by the switches or the
+containers, `verify_packs` green, the escape check HELD), U2 stays on for the whole frozen week and the version at its end
+is frozen. Arm B (brief-only examples) failed its replay gate and is not an arm.

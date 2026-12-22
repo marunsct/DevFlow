@@ -214,6 +214,12 @@ def _from_the_workspace(where: str, root: Path | None = None) -> str:
     return where
 
 
+def finder(root: str | Path, project: str) -> Callable[[str], Path | None]:
+    """The test file each unit outcome's key names, inside the repository (None when none on disk), found once per
+    place a key names: for a caller that reads many keys of one report."""
+    return _Finder(Path(root), project).file_of
+
+
 def _the_file(root: Path, project: str, key: str) -> Path | None:
     """The test file a unit outcome's key names, inside the repository; None when the key names none on disk."""
     return _Finder(root, project).file_of(key)
@@ -627,7 +633,7 @@ def release_note(repo_root: str | Path) -> list[str]:
 __all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "LEAVES_DATA", "LEFT_BEHIND", "MARKED",
            "MARKED_AT_RELEASE", "ON_BY_DEFAULT",
            "SET_ASIDE", "STORE", "TIMES", "WHY", "WHY_AT_RELEASE", "WHY_MARKED_AT_RELEASE", "after_a_green_measurement",
-           "enabled", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite",
+           "enabled", "finder", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite",
            "record_the_data_left_behind", "release_note", "set_aside",
            "set_aside_failing_at_release", "set_aside_what_does_not_compile", "the_file_a_name_points_to",
            "without_those_set_aside"]

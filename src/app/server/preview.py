@@ -334,11 +334,13 @@ def all_states(client: Any = None) -> list[dict[str, Any]]:
     return found
 
 
-def say_the_worker_serves(contained: bool, client: Any = None) -> None:
-    """The worker's word that its preview loop is alive, and whether product commands run in a container of their own
-    there; it lapses after `WORKER_SECONDS` unless said again."""
-    (client or _redis()).set(WORKER_KEY, json.dumps({"contained": bool(contained), "at": time.time()}),
-                             ex=WORKER_SECONDS)
+def say_the_worker_serves(contained: bool, client: Any = None, *, containers: bool | None = None) -> None:
+    """The worker's word that its preview loop is alive, whether product commands run in a container of their own
+    there, and whether it can start a preview's container (`containers`, which container mode implies); it lapses
+    after `WORKER_SECONDS` unless said again."""
+    can = bool(contained) if containers is None else bool(containers)
+    (client or _redis()).set(WORKER_KEY, json.dumps({"contained": bool(contained), "containers": can,
+                                                     "at": time.time()}), ex=WORKER_SECONDS)
 
 
 def the_worker_serving(client: Any = None) -> dict[str, Any] | None:
@@ -429,9 +431,12 @@ def start(run_id: str, repo_root: str, source: str, *, client: Any = None, now: 
     worker = the_worker_serving(client)
     if worker is None:
         raise PreviewRefused(503, "No worker is serving previews right now; try again once the worker is running.")
-    if not worker.get("contained"):
+    # A preview needs Docker, not container mode for every command (LF.2357): a worker that runs commands in itself
+    # starts previews through the sandbox broker. An older worker's word has only `contained`.
+    if not worker.get("containers", worker.get("contained")):
         raise PreviewRefused(409, "A preview runs the product in a container of its own, and this deployment's worker "
-                                  "runs commands in itself (SANDBOX_EXECUTION_MODE is not container).")
+                                  "cannot reach Docker to start one (DOCKER_HOST, the sandbox broker; "
+                                  "docs/HANDOVER.md, \"Product previews\").")
     label, sprint = "being built", None
     if source == "accepted":
         from app.tools.version_control import accepted_sprints

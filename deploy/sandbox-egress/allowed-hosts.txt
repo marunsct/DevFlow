@@ -1,0 +1,72 @@
+# The hosts a fetching command's container may reach through the egress proxy (plan U2), one a line.
+# A name matches itself; `.example.org` matches every name under example.org. HTTPS (443) only.
+# The first block is the harness's own registry list (`app.tools.install_egress.ALLOWED_HOSTS`, each with its
+# subdomains, as that check allows them; a test keeps the two together). This file is the deployment's: an
+# operator's registry (INSTALL_ALLOWED_HOSTS) needs a line here too, and a failed fetch names the host it wanted.
+# Rebuild the proxy after a change (docs/HANDOVER.md, "Sandbox").
+
+registry.npmjs.org
+.registry.npmjs.org
+npmjs.org
+.npmjs.org
+npmjs.com
+.npmjs.com
+registry.yarnpkg.com
+.registry.yarnpkg.com
+yarnpkg.com
+.yarnpkg.com
+jsr.io
+.jsr.io
+pypi.org
+.pypi.org
+pythonhosted.org
+.pythonhosted.org
+pypi.python.org
+.pypi.python.org
+crates.io
+.crates.io
+proxy.golang.org
+.proxy.golang.org
+sum.golang.org
+.sum.golang.org
+golang.org
+.golang.org
+go.dev
+.go.dev
+rubygems.org
+.rubygems.org
+packagist.org
+.packagist.org
+nuget.org
+.nuget.org
+repo.maven.apache.org
+.repo.maven.apache.org
+repo1.maven.org
+.repo1.maven.org
+maven.org
+.maven.org
+plugins.gradle.org
+.plugins.gradle.org
+gradle.org
+.gradle.org
+pub.dev
+.pub.dev
+hex.pm
+.hex.pm
+cocoapods.org
+.cocoapods.org
+github.com
+.github.com
+githubusercontent.com
+.githubusercontent.com
+gitlab.com
+.gitlab.com
+bitbucket.org
+.bitbucket.org
+
+# Where some of those registries send the package files themselves
+storage.googleapis.com
+static.rust-lang.org
+# Browsers for browser tests
+cdn.playwright.dev
+playwright.download.prss.microsoft.com

@@ -1044,19 +1044,45 @@ def with_a_stranger_s_network(granted: bool = True) -> Iterator[None]:
         _A_STRANGER_S_NETWORK.reset(token)
 
 
+def fetching_network() -> str:
+    """The network a command that fetches packages gets in its own container (plan U2): `SANDBOX_INSTALL_NETWORK`, an
+    operator setting, else Docker's `bridge` (an open way out, as before). Set to an internal network whose only
+    member is the egress proxy (`docker-compose.sandbox.yml`), a fetch reaches the package registries and nothing
+    else."""
+    return str(os.environ.get("SANDBOX_INSTALL_NETWORK") or "").strip() or "bridge"
+
+
+def fetching_proxy_environment() -> Dict[str, str]:
+    """The proxy settings a fetching command's container gets: `SANDBOX_INSTALL_PROXY` (the egress proxy's address) in
+    the spellings package managers read, and in a JVM's system properties; none when it is not set. A toolchain that
+    reads none of them cannot reach a registry on the internal network, and fails saying so: its pack sets its own."""
+    proxy = str(os.environ.get("SANDBOX_INSTALL_PROXY") or "").strip()
+    if not proxy:
+        return {}
+    found = re.match(r"^[a-z]+://([^/:]+)(?::(\d+))?", proxy)
+    host, port = (found.group(1), found.group(2) or "80") if found else ("", "")
+    environment = {name: proxy for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")}
+    environment.update({"NO_PROXY": "localhost,127.0.0.1", "no_proxy": "localhost,127.0.0.1"})
+    if host:
+        environment["JAVA_PROXY_OPTIONS"] = (f"-Dhttp.proxyHost={host} -Dhttp.proxyPort={port} "
+                                             f"-Dhttps.proxyHost={host} -Dhttps.proxyPort={port}")
+    return environment
+
+
 def _a_network_for(category: str, workspace: str | Path | None) -> str:
     """The network a command's own container gets: an install's always, any other command's when the project's pack
     says its toolchain fetches while it builds and tests (`StackPack.fetches_while_building`), or the harness's own
-    start of the delivered product for a toolchain that restores when it starts; none otherwise."""
+    start of the delivered product for a toolchain that restores when it starts; none otherwise. A network, when
+    given, is the fetching one (`fetching_network`)."""
     if category in NETWORK_CATEGORIES or (_A_STRANGER_S_NETWORK.get() and running_for_the_harness()):
-        return "bridge"
+        return fetching_network()
     try:
         from app.stacks import contract
 
         found = contract.the_pack(workspace)
     except Exception:  # noqa: BLE001 - then no network, as before
         return "none"
-    return "bridge" if found and getattr(found[0], "fetches_while_building", False) else "none"
+    return fetching_network() if found and getattr(found[0], "fetches_while_building", False) else "none"
 
 
 #: The data limit a toolchain that runs its tests on Node needs. Measured in the
@@ -6215,6 +6241,13 @@ class SandboxExecutor:
         environment, in_front = _container_environment(
             workspace, {**_the_acceptance_start_s_environment(workspace, category), **fresh_data, **(extra_env or {})},
             stand_ins)
+        if network != "none":
+            # Through the egress proxy when the operator set one (plan U2): the network then has no other way out.
+            proxied = fetching_proxy_environment()
+            java = proxied.pop("JAVA_PROXY_OPTIONS", "")
+            environment.update(proxied)
+            if java:
+                environment["JAVA_TOOL_OPTIONS"] = f"{environment.get('JAVA_TOOL_OPTIONS', '')} {java}".strip()
         for key, value in environment.items():
             docker_cmd += ["--env", f"{key}={value}"]
         docker_cmd.append(_image_for(os.path.basename(argv[0]), workspace))
@@ -6323,6 +6356,8 @@ __all__ = [
     "workspace_rooted_arguments",
     "execution_enabled",
     "execution_mode",
+    "fetching_network",
+    "fetching_proxy_environment",
     "product_code_runs_in_its_own_container",
     "validate_command",
 ]

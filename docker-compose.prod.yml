@@ -1,10 +1,16 @@
-# Production: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` (LR.11, launch review).
+# Production: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` (LR.11, launch review; plan U6).
 # The development setup the loop uses is unchanged; this file only adds to it:
 # - ENV=production, so missing or published secrets stop the server instead of being generated, and the API pages and
 #   unguarded metrics are off;
-# - the app is no longer published on the host - only Caddy, on 80 and 443, with TLS and security headers;
+# - the app is no longer published on the host - only Caddy, on 80 and 443 (and 443/udp for HTTP/3), with TLS and
+#   security headers; plain HTTP answers only with a redirect to HTTPS;
+# - Caddy and the app meet on a network of their own (`edge`, a fixed subnet), and the app trusts the client address
+#   Caddy forwards from that subnet alone (TRUSTED_PROXIES): without it every person reached the app from Caddy's one
+#   address, and the sign-in limit (five tries in five minutes) was shared by everyone;
 # - product previews (switch PRODUCT_PREVIEW) may be served from an origin of their own (plan UX.9): opt-in, since it
 #   needs DNS and TLS for that name; set PRODUCT_PREVIEW_ORIGIN (docs/HANDOVER.md, "Product previews in production").
+# Before the switch-over: SITE_ADDRESS set to the public name (DNS pointing here, ports 80 and 443 open), and the
+# secrets rotated (plan U5). The switch-over itself is the owner's (docs/HANDOVER.md, "Production").
 x-production: &production
   ENV: production
   PRODUCT_PREVIEW_ORIGIN: "${PRODUCT_PREVIEW_ORIGIN:-}"
@@ -12,8 +18,11 @@ x-production: &production
 
 services:
   app:
-    environment: *production
+    environment:
+      <<: *production
+      TRUSTED_PROXIES: "${EDGE_SUBNET:-172.31.250.0/24}"
     ports: !reset []
+    networks: [default, preview, edge]
   worker:
     environment: *production
   proxy:
@@ -24,6 +33,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     environment:
       SITE_ADDRESS: "${SITE_ADDRESS:-localhost}"
       PRODUCT_PREVIEW_ORIGIN: "${PRODUCT_PREVIEW_ORIGIN:-}"
@@ -31,7 +41,31 @@ services:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    # The edge alone: Caddy reaches the app and nothing else of the harness (not the database, the queue or the worker).
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256m
 
 volumes:
   caddy_data:
   caddy_config:
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: "${EDGE_SUBNET:-172.31.250.0/24}"

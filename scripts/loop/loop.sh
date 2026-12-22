@@ -22,6 +22,7 @@
 #   scripts/loop/loop.sh effects gate [N]       each switch on: runs on, runs fired, KPI movement against its off arm, candidates to park after N runs (default 3); report only
 #   scripts/loop/loop.sh lessons [distil <run>] the lessons awaiting the owner, or propose a run's (LESSON_DISTILLER)
 #   scripts/loop/loop.sh patterns [since]     across every run: where replies run out, fix outcome by bundle size, failures that recur
+#   scripts/loop/loop.sh escape-check        what a command could reach: secrets, database, Docker, another run (U4)
 #   scripts/loop/loop.sh ship-live           deploy into the live runs in one checked step: login, pause all, deploy, resume, churn check (ship_live.sh)
 #   scripts/loop/loop.sh impact [N]          whether the runs after each of the last N changes got worse, each against its own family (impact.py)
 #   scripts/loop/loop.sh suite-checks       per suite check: findings settled or raised again (harness review Q1)
@@ -616,6 +617,7 @@ resume)
   echo
   ;;
 ship) shift; "$HERE/ship.sh" "$@" ;;
+escape-check) in_worker escape_check.py ;;
 resume-when-ready) shift; "$PY" "$HERE/resume_when_ready.py" "$@" ;;
 stage)
   [ -n "${2:-}" ] || { echo "usage: loop.sh stage <stage> [HH:MM UTC]" >&2; exit 2; }
@@ -721,6 +723,10 @@ deploy)
     [ "$here" = "$there" ] || { echo "STALE in image: $f"; stale=1; }
   done
   [ "$stale" = 0 ] && echo "image matches ${built:0:7} (the commit built) for its files"
+  # The standing escape check (plan U4): what a command an agent writes could reach, run the way it runs. It reports
+  # and never blocks: a failure to run it is said, and the deploy stands.
+  timeout 300 docker compose exec -T worker python - < "$HERE/escape_check.py" 2>&1 \
+    || echo "escape check: could not run (the deploy stands)"
   echo "live runs after deploy:"
   "${DB[@]}" "select run_id, status from runs where status in ('running','queued','pending')"
   ;;

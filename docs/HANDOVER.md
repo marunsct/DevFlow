@@ -348,11 +348,65 @@ deploy wipes the worker's `/tmp` and `docker logs`.
 - Ordinals in guard messages count the whole run, not the stage. Two shell tools: `pgrep -f pytest` matches itself.
 - A session's waits, watchers and crons die with the session; start them again after a restart.
 
+### Sandbox, previews and production (plan U2-U6, LF.2357)
+
+**How the worker reaches Docker.** Only through the sandbox broker (`sandbox-broker` service, `deploy/sandbox-broker`),
+in the default `docker-compose.yml`: the worker has `DOCKER_HOST=tcp://sandbox-broker:2375` and no socket. The broker
+passes on only a command's container (`sandbox-<12 hex>`) and a product preview's (`devflow-preview-...`), shaped as
+the harness makes them, and the worker's two `docker ps` sweeps; everything else is a 403 with the reason, in the
+broker's log (`docker compose logs sandbox-broker | grep refused`). `SANDBOX_BROKER_ENFORCE=0` in `.env` makes it log
+"would refuse" and pass everything, for a trial of a new layout only.
+
+**Product previews (LF.2357).** A preview needs Docker, not container mode: with commands still running in the worker
+(`SANDBOX_EXECUTION_MODE=in-container`), the worker says it can start previews once Docker answers it through the
+broker (asked once a minute), and the preview runs on `devflow-preview` with a scratch copy mounted from the data volume
+(`SANDBOX_WORKSPACE_VOLUME`). First deploy of this layout (the main session, at a run boundary):
+
+    docker compose build sandbox-broker && docker compose up -d sandbox-broker   # the new service; nothing else moves
+    scripts/loop/loop.sh deploy                                                  # app + worker, as always
+    docker compose exec -T worker docker version --format '{{.Server.Version}}'  # answers through the broker
+
+End to end, with the operator login and a finished web run: `POST /api/runs/<id>/preview` `{"source": "accepted"}`
+answers `starting`; `GET /api/runs/<id>/preview` turns `ready` within `PRODUCT_PREVIEW_START_SECONDS` and carries `url`;
+`curl -s -o /dev/null -w '%{http_code}' "$API<url>"` answers 200 (the page through the app's proxy); `DELETE
+/api/runs/<id>/preview` answers `stopped`, and `docker ps --filter label=devflow.preview=1` lists nothing. A refusal
+naming Docker means the worker's `docker version` above failed; a "container did not start" names the broker's reason.
+
+**Commands in containers of their own (U2), the operator's switch.** Off: `.env` keeps
+`SANDBOX_EXECUTION_MODE=in-container`. On, for the shakedown:
+
+1. `scripts/loop/build_sandbox_images.sh` (the packs' images; the broker refuses builds).
+2. In `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml:docker-compose.sandbox.yml` (every
+   `docker compose` call of the loop then uses the overlay) and `SANDBOX_EXECUTION_MODE=container`.
+3. `docker compose build sandbox-egress && docker compose up -d sandbox-broker sandbox-egress`, then `loop.sh deploy`.
+4. `loop.sh escape-check` must say `HELD` on all four lines; then `verify_packs` on every pack (`loop.sh` nightly's
+   step) before the first run.
+
+The overlay gives a fetching command the internal `devflow-sandbox-egress` network, whose only way out is the egress
+proxy (`deploy/sandbox-egress`), HTTPS tunnels to the hosts in `allowed-hosts.txt` only; a toolchain that fetches
+elsewhere fails naming the host: add it there (and to `INSTALL_ALLOWED_HOSTS` if the install check refuses it), then
+`docker compose build sandbox-egress && docker compose up -d sandbox-egress`. The way back is the two `.env` lines
+removed and a deploy.
+
+**Escape check (U4).** `loop.sh deploy` ends with it; `loop.sh escape-check` runs it alone. It runs a program as a
+stage's command runs and reports, per check, HELD / ESCAPED / UNKNOWN: the harness's settings in the environment, the
+database and queue, any Docker endpoint, another tenant's folder. It never blocks. In in-container mode it says
+ESCAPED for the environment and the neighbour's folder: that is the design U2 replaces, not a regression.
+
+**Tenants (U3).** A person added from the Account page or `manage create-user` gets a tenant of their own; to share
+the administrator's runs, add them with `same_tenant` (API) or `--tenant default` (CLI). The loop's operator account
+and every existing account keep their tenant.
+
+**Production (U6), the owner's switch-over.** `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`
+(add the sandbox overlay too once U2 is on). Before it: `SITE_ADDRESS` set to the public name with DNS pointing here
+and ports 80/443 open, the secrets rotated (U5), `EDGE_SUBNET` changed only if `172.31.250.0/24` is taken on this host.
+Only Caddy is published (80, 443, 443/udp); the app trusts forwarded addresses from the edge subnet alone.
+
 ### Security notes carried from the old handover
 - Credentials in files removed long ago (`scratch/`) are still in git history: never repeat them, and recommend rotation to the owner.
 - GitHub tokens are the owner's: never create, store or use one; the owner pushes from their own terminal when asked.
 - Never route shell work through another command-running tool to get around an approval check.
-- Docker socket access is root-level: the harness services that hold it are trusted code only.
+- Docker socket access is root-level: only the sandbox broker holds it, and the worker reaches Docker only through it.
 
 ## 7. Where things live
 

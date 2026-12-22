@@ -1,70 +1,50 @@
-# Each agent command in a container of its own (LR.30, launch review), for a deployment several people share:
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.sandbox.yml up -d
-# Build the stack packs' images on this host first - `scripts/loop/build_sandbox_images.sh` - since the proxy below
-# refuses builds: each pack runs every command in one image holding its toolchain, runners, Node and the browsers.
-# A command's container has no network unless it installs, no Linux capabilities, a read-only root, process, memory
-# and CPU caps, none of the harness's environment, and only its run's workspace (a sub-path of the data volume).
-# The worker reaches Docker only through a proxy that allows running containers - never the host's socket itself,
-# which is root on the host.
+# Each agent command in a container of its own, and installs reaching only the package registries (plan U2; LR.30):
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.sandbox.yml up -d
+# or, so every `docker compose` call of the loop uses it, in .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.override.yml:docker-compose.sandbox.yml
+# (docs/HANDOVER.md, "Sandbox": the switch-over, the trial and the way back.)
+#
+# Build the stack packs' images on this host first - `scripts/loop/build_sandbox_images.sh` - since the broker refuses
+# builds: each pack runs every command in one image holding its toolchain, runners, Node and the browsers.
+#
+# What it adds to docker-compose.yml, where the worker already reaches Docker only through the sandbox broker (no
+# host path, no privilege, no other network, nothing of the data volume but a run's folder):
+# - SANDBOX_EXECUTION_MODE=container: a command's container has no network unless it fetches, no Linux capabilities,
+#   a read-only root, process, memory and CPU caps, none of the worker's environment (no signing secret, admin
+#   password, database address or provider key), and only its run's workspace mounted.
+# - A fetching command's network is `devflow-sandbox-egress`, internal: its only other member is the egress proxy,
+#   which opens HTTPS tunnels to the hosts in deploy/sandbox-egress/allowed-hosts.txt and to nothing else. The broker
+#   passes no command container on `bridge` any more.
 services:
   worker:
     environment:
       SANDBOX_EXECUTION_MODE: container
-      SANDBOX_WORKSPACE_VOLUME: "${COMPOSE_PROJECT_NAME:-langchain}_appdata"
-      DOCKER_HOST: tcp://docker-proxy:2375
+      SANDBOX_INSTALL_NETWORK: devflow-sandbox-egress
+      SANDBOX_INSTALL_PROXY: http://sandbox-egress:3128
       # Browser tests need Node and the browsers in one image.
       SANDBOX_NODE_IMAGE: "${SANDBOX_NODE_IMAGE:-mcr.microsoft.com/playwright:v1.64.0-noble}"
-    volumes: !override
-      - appdata:/app/data
     depends_on:
-      - docker-proxy
-  docker-proxy:
-    image: tecnativa/docker-socket-proxy:0.3.0
-    restart: unless-stopped
+      sandbox-egress:
+        condition: service_started
+  sandbox-broker:
     environment:
-      CONTAINERS: 1
-      POST: 1
-      IMAGES: 1
-      INFO: 1
-      VERSION: 1
-      NETWORKS: 0
-      VOLUMES: 0
-      EXEC: 0
-      BUILD: 0
-      SWARM: 0
-      SERVICES: 0
-      SECRETS: 0
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      BROKER_ALLOWED_NETWORKS: none,devflow-sandbox-egress
+  sandbox-egress:
+    build: ./deploy/sandbox-egress
+    restart: unless-stopped
+    # Its own way out, never the compose network the database and the queue are on.
+    networks: [sandbox-egress, egress-out]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128m
 
-# Not on yet (deep review 2026-11-18, item E1b). The proxy above filters by endpoint, not by body: a container create
-# with a bind mount of the host or `Privileged: true` passes it. The broker in deploy/sandbox-broker passes on only the
-# calls the sandbox makes and only a create shaped like the sandbox's (validator.py lists what it allows). To swap it
-# in: uncomment the `sandbox-broker` service and the `networks` block, point the worker at the broker (its
-# DOCKER_HOST and networks below replace the ones above), and remove `docker-proxy` and the worker's dependency on it.
-# Start with BROKER_ENFORCE: "0" (it logs what it would refuse and passes everything on), run one container-mode
-# run, check its log has no "would refuse", then set it to "1".
-#
-#  worker:
-#    environment:
-#      DOCKER_HOST: tcp://sandbox-broker:2375
-#    networks: [default, sandbox-broker]
-#    depends_on:
-#      - sandbox-broker
-#  sandbox-broker:
-#    build: ./deploy/sandbox-broker
-#    restart: unless-stopped
-#    environment:
-#      BROKER_WORKSPACE_VOLUME: "${COMPOSE_PROJECT_NAME:-langchain}_appdata"
-#      BROKER_ENFORCE: "0"
-#    volumes:
-#      - /var/run/docker.sock:/var/run/docker.sock
-#    # Only the worker reaches it, and it reaches nothing but the socket.
-#    networks: [sandbox-broker]
-#    read_only: true
-#    cap_drop: [ALL]
-#    security_opt: [no-new-privileges]
-#
-#networks:
-#  sandbox-broker:
-#    internal: true
+networks:
+  sandbox-egress:
+    name: devflow-sandbox-egress
+    internal: true
+  egress-out: {}

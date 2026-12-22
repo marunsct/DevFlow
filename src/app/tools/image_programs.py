@@ -67,13 +67,29 @@ def read_which(output: str, asked: Iterable[str]) -> set[str]:
     return {os.path.basename(line.strip()) for line in str(output or "").splitlines() if line.strip()} & wanted
 
 
-def _probe(image: str, names: list[str]) -> set[str] | None:
-    """The programs among `names` on the image's PATH, by one throwaway container; None when it cannot be asked."""
-    from app.tools.sandbox import _docker_binary
+def probe_command(image: str, names: list[str], workspace: str | Path) -> list[str]:
+    """The `docker run` that asks an image which of `names` it has: shaped as a command's own container is (a
+    `sandbox-` name, no network, no capabilities, a read-only root, limits, the run's workspace and the worker's
+    user), since the sandbox broker passes on no other create (plan U2). `which` is the command, not the entrypoint:
+    the packs' images set none."""
+    import uuid
 
-    docker = _docker_binary()
+    from app.tools.sandbox import _docker_binary, _workspace_mount
+
+    return [
+        _docker_binary(), "run", "--rm", "--name", f"sandbox-{uuid.uuid4().hex[:12]}", "--network", "none",
+        "--memory", "256m", "--memory-swap", "256m", "--cpus", "1", "--pids-limit", "64",
+        "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",  # nosec B108 - a tmpfs inside the container
+        *_workspace_mount(os.path.abspath(str(workspace))), "-w", "/workspace", "-u", f"{os.getuid()}:{os.getgid()}",
+        image, "which", *names,
+    ]
+
+
+def _probe(image: str, names: list[str], workspace: str | Path) -> set[str] | None:
+    """The programs among `names` on the image's PATH, by one throwaway container; None when it cannot be asked."""
     result = subprocess.run(
-        [docker, "run", "--rm", "--network", "none", "--entrypoint", "which", image, *names],
+        probe_command(image, names, workspace),
         capture_output=True, text=True, errors="replace", timeout=PROBE_TIMEOUT, check=False,
     )
     # `which` exits 1 when any one is missing, and prints the paths of the rest; nothing printed and a failure is
@@ -113,7 +129,7 @@ def ensure(workspace: str | Path | None) -> dict | None:
             if found is not None:
                 return found
             names = _every_program_named()
-            present = _probe(image, names)
+            present = _probe(image, names, workspace)
             if present is None:
                 return None
             record = {"image": image, "asked": names, "present": sorted(present)}

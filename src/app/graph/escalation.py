@@ -300,6 +300,14 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         if needed:
             return _the_foundation_first(state, update, failing, error, needed)
 
+    # A part of a brief built in parts accepts no sprint with a criterion deferred, last sprint included: the next
+    # part is built on it (`graph.chained_parts`, behind `MEDIUM_BRIEF_AS_CHAINED_PARTS`). Planned again once, then
+    # stopped, its partial delivery said.
+    from app.graph import chained_parts
+
+    if chained_parts.builds_a_part(state) and any(str(e.get("id", "")).startswith("AC-") for e in failing):
+        return _the_foundation_first(state, update, failing, error, [chained_parts.NO_DEFERRAL_SAID])
+
     return _defer_and_continue(state, update, failing, error, decided_by="auto", ctx=ctx)
 
 

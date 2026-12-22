@@ -16,6 +16,14 @@ The plan of the parts travels with the runs in `PLAN_FILE`: which run built whic
 what the next part's start request is (`next_part`), which the runner sends, once, when a part is delivered
 (`server.chained_part_runs`); each part's run is named after its part (`name_of`). The handover page lists every part and whether it was delivered
 (`said`), so a chain that stops part way says which parts the person has and which they do not.
+
+Each part is built on a green base (combined plan 2026-12-22, item 8; the medium runs had sprints accepted with sign-up
+itself deferred and nothing later built on green). A run building a part accepts no sprint with a criterion deferred:
+its escalation plans the stuck sprint again, once, and then stops, rather than defer and go on (`builds_a_part`,
+`graph.escalation`). A part released with any criterion still deferred is held, recorded as a partial delivery, and the
+next part is not started on it (`settle`). Each part's budget is its own measured fit's: green as cut, scaled by its
+plan's sprints when the plan grows past that, on the confirmation the person gave the whole brief, which every part
+carries (`server.chained_part_runs`).
 """
 from __future__ import annotations
 
@@ -42,6 +50,13 @@ PLAN_FILE = ".harness/chained-parts.json"
 #: The transcript record of a cut made or refused, and the words of a cut made (the switch's firing signal).
 RECORD_KIND = "chained_parts"
 CUT_SAID = "the brief past the measured envelope was cut into parts, each built as a small product on the last"
+
+#: Why a part released with criteria deferred is held: what its plan entry says after the deferred criteria.
+HELD_SAID = ("deferred, and the next part is built on this one, so this part is not delivered while any criterion of "
+             "it is deferred")
+#: Why a stuck sprint of a part is planned again rather than deferred: the lead's re-plan request carries it.
+NO_DEFERRAL_SAID = ("this product is one part of a brief built in parts, and the next part is built on it, so no "
+                    "criterion of it is deferred: each part is delivered on a green base")
 
 #: How a part ended.
 DELIVERED = "delivered"
@@ -92,6 +107,18 @@ class Cut:
 
 def enabled() -> bool:
     return is_on("MEDIUM_BRIEF_AS_CHAINED_PARTS", ON_BY_DEFAULT)
+
+
+def builds_a_part(state: Any) -> bool:
+    """Whether this run builds a part of a brief built in parts, with the switch on: then none of its sprints is
+    accepted with a criterion deferred. Never raises."""
+    try:
+        chained = state.get("chained_parts") if hasattr(state, "get") else None
+        return bool(isinstance(chained, dict) and chained.get("parts") and isinstance(chained.get("this_part"), int)
+                    and enabled())
+    except Exception as error:  # noqa: BLE001 - the run goes on as a whole run does
+        degraded("chained_parts.builds_a_part", error)
+        return False
 
 
 def request_for(brief: str) -> str:
@@ -303,15 +330,31 @@ def _on_the_part(state: Any, document: Any, plan: dict[str, Any], index: int) ->
     return update
 
 
+def _deferred_in(root: str | Path) -> list[str]:
+    """The criteria the part's product has deferred, in order; [] when none or when they cannot be read."""
+    try:
+        from app.acceptance import suite
+
+        return sorted(suite.deferred(root))
+    except Exception as error:  # noqa: BLE001 - read as none rather than fail the ending
+        degraded("chained_parts.deferred", error)
+        return []
+
+
 def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str, Any] | None = None,
            why: str = "") -> dict[str, Any] | None:
     """Record how run `run_id`'s part ended in the plan in its workspace; the plan, or None when the run is no part of
-    one. Never raises."""
+    one. A part released with a criterion still deferred is held: a partial delivery, so no next part starts on it.
+    Never raises."""
     try:
         plan = read(root)
         index = part_of(plan, run_id)
         if plan is None or index is None:
             return None
+        deferred = _deferred_in(root) if delivered else []
+        if deferred:
+            delivered, partial = False, {**(partial or {}), "deferred": deferred}
+            why = f"{', '.join(deferred)} {HELD_SAID}"
         outcome = DELIVERED if delivered else PARTIAL if partial else NOT_DELIVERED
         plan["parts"][index] = {**plan["parts"][index], "outcome": outcome,
                                 "why": "" if delivered else " ".join(str(why or "").split())[:300]}
@@ -428,9 +471,9 @@ def _record(run_id: str, message: str, **fields: Any) -> None:
         degraded("record.chained_parts", error)
 
 
-__all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED", "NOT_FINISHED",
-           "NOT_STARTED", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part", "RECORD_KIND", "asking", "at_intake",
-           "brief_of", "cut", "enabled", "name_of", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
+__all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED",
+           "NOT_FINISHED", "NOT_STARTED", "NO_DEFERRAL_SAID", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part",
+           "RECORD_KIND", "asking", "at_intake", "brief_of", "builds_a_part", "cut", "enabled", "name_of", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
            "request_for", "said", "settle", "started", "uncovered", "write"]
 
 

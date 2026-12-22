@@ -42,6 +42,8 @@
 #                                            (model_fitness.py); before a run, never beside a live one
 #   scripts/loop/loop.sh bench <name>        start a run from benchmarks/<name>/brief.md (needs LOOP_USER/LOOP_PASSWORD);
 #                                            a brownfield bench's bench.json "base" seeds the workspace (SEED=<dir> for start)
+#                                            SEED_RUN=<run-id> on start seeds the workspace from that completed run's product
+#                                            (a run seeded from a run, as the next part of a brief built in parts is)
 #   scripts/loop/loop.sh score [run] [name]  score a run's product against the benchmark's hidden tests
 #                                            (scripts/bench/score.py); the result lands in data/bench/<run>.json; a run
 #                                            that ended failed or cancelled with no product gets a start record there
@@ -197,6 +199,10 @@ start)
     rm -f "$archive"
     [ -n "$upload" ] || { echo "the base was not uploaded" >&2; curl -s -X DELETE "$API/api/runs/$run" -H "Authorization: Bearer $token" >/dev/null; exit 1; }
     source=", \"source\": {\"type\": \"archive\", \"upload_id\": \"$upload\"}"
+  elif [ -n "${SEED_RUN:-}" ]; then
+    # Seeded from a completed run's product (CHANGE_REQUEST_RUNS): a hand-cut part B starts from part A's run, as the
+    # chain itself starts its next part (MEDIUM_BRIEF_AS_CHAINED_PARTS).
+    source=", \"source\": {\"type\": \"run\", \"run_id\": \"$SEED_RUN\"}"
   fi
   # A refused start (a frontier model asked for and not answering, a run
   # already started) said "started" before; it names the refusal now, and the

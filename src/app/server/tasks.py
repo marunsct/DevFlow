@@ -398,16 +398,14 @@ def _keep_sweeping(*, sleep: Callable[[float], None] | None = None, stop: Callab
             logger.warning("The recurring orphan sweep failed; looking again later", exc_info=True)
             return
         # The next part of a brief built in parts that waited for a run slot (`server.chained_part_runs`); nothing
-        # with `MEDIUM_BRIEF_AS_CHAINED_PARTS` off. Never raises.
+        # for a run with `MEDIUM_BRIEF_AS_CHAINED_PARTS` off, read as each run has it (a run's own setting included).
+        # Never raises.
         try:
-            from app.graph import chained_parts
+            import asyncio
 
-            if chained_parts.enabled():
-                import asyncio
+            from app.server.chained_part_runs import start_the_parts_waiting
 
-                from app.server.chained_part_runs import start_the_parts_waiting
-
-                asyncio.run(start_the_parts_waiting(_get_runner()))
+            asyncio.run(start_the_parts_waiting(_get_runner()))
         except Exception:  # noqa: BLE001 - a sweep must never take a worker down
             logger.warning("Could not start the parts waiting for a run slot; looking again later", exc_info=True)
 

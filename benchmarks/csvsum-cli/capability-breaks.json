@@ -1,0 +1,87 @@
+[
+  {
+    "name": "the-first-value-is-taken-as-the-most-common",
+    "bug": "a text column's most common value is its first value",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "            top = counts.most_common(1)\n",
+        "new": "            top = [(filled[0], counts[filled[0]])] if filled else []\n"
+      }
+    ],
+    "caught_by": [
+      "test_the_most_common_value_is_the_one_seen_most_not_the_first_or_last"
+    ]
+  },
+  {
+    "name": "the-separator-counted-across-the-whole-file",
+    "bug": "the separator is the one the whole file uses most, quotes and all",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "    counts = {d: header.count(d) for d in DELIMITERS}",
+        "new": "    counts = {d: text.count(d) for d in DELIMITERS}"
+      }
+    ],
+    "caught_by": [
+      "test_a_semicolon_file_with_commas_in_its_quoted_names_is_still_read_by_semicolons",
+      "test_the_readable_summary_of_a_semicolon_file_shows_its_numbers"
+    ]
+  },
+  {
+    "name": "the-readable-summary-reads-commas-always",
+    "bug": "the readable summary is worked out on its own path, which reads the file with commas",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "        print(readable(args.file, delimiter, summary))",
+        "new": "        rows = [row for row in csv.reader(io.StringIO(read_text(args.file), newline=\"\")) if row]\n        print(readable(args.file, \",\", summarise(rows[0], rows[1:])))"
+      }
+    ],
+    "caught_by": [
+      "test_the_readable_summary_of_a_semicolon_file_shows_its_numbers"
+    ]
+  },
+  {
+    "name": "options-read-by-position",
+    "bug": "the command line is read by position: the file first, then --json",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "    args = parser.parse_args(argv)",
+        "new": "    arguments = sys.argv[1:] if argv is None else argv\n    args = parser.parse_args(arguments[:1])\n    args.json = \"--json\" in arguments[1:]"
+      }
+    ],
+    "caught_by": [
+      "test_json_asked_for_before_the_file_is_the_same_summary"
+    ]
+  },
+  {
+    "name": "only-a-missing-file-is-caught",
+    "bug": "only a file that is not there is caught; any other failure to open it is a traceback",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "    except OSError as error:",
+        "new": "    except FileNotFoundError as error:"
+      }
+    ],
+    "caught_by": [
+      "test_a_folder_given_as_the_file_is_a_short_error"
+    ]
+  },
+  {
+    "name": "json-errors-are-an-empty-summary",
+    "bug": "with --json an unreadable file prints an empty summary with an error field and exits 0",
+    "edits": [
+      {
+        "file": "csvsum/__main__.py",
+        "old": "        print(f\"csvsum: error: {error}\", file=sys.stderr)\n",
+        "new": "        if args.json:\n            print(json.dumps({\"error\": str(error), \"rows\": 0, \"columns\": {}}))\n            return 0\n        print(f\"csvsum: error: {error}\", file=sys.stderr)\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_missing_file_asked_for_as_json_is_still_an_error"
+    ]
+  }
+]

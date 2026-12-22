@@ -1,0 +1,91 @@
+[
+  {
+    "name": "the-walk-stops-three-folders-down",
+    "bug": "the folder walk goes at most three folders deep",
+    "edits": [{"file": "dupes/__init__.py",
+               "old": "    for root, _dirs, names in os.walk(folder):\n",
+               "new": "    for root, _dirs, names in os.walk(folder):\n        if root.count(os.sep) - folder.count(os.sep) > 3:\n            continue\n"}],
+    "caught_by": ["test_copies_many_folders_deep_are_found"]
+  },
+  {
+    "name": "groups-ordered-by-file-size",
+    "bug": "groups are ordered by the size of one file, not by the space the group wastes",
+    "edits": [{"file": "dupes/__init__.py",
+               "old": "groups.sort(key=lambda g: (-g[\"wasted\"], g[\"files\"][0]))",
+               "new": "groups.sort(key=lambda g: (-g[\"size\"], g[\"files\"][0]))"}],
+    "caught_by": ["test_groups_are_ordered_by_the_space_they_waste_not_by_file_size_or_count",
+                  "test_the_readable_report_puts_the_group_wasting_the_most_space_first"]
+  },
+  {
+    "name": "readable-report-ordered-by-file-size",
+    "bug": "the JSON is ordered by the space wasted, but the readable report re-sorts the groups by file size",
+    "edits": [{"file": "dupes/cli.py",
+               "old": "    for number, group in enumerate(result[\"groups\"], 1):\n",
+               "new": "    for number, group in enumerate(sorted(result[\"groups\"], key=lambda g: -g[\"size\"]), 1):\n"}],
+    "caught_by": ["test_the_readable_report_puts_the_group_wasting_the_most_space_first"]
+  },
+  {
+    "name": "readable-report-lists-files-by-path",
+    "bug": "the readable report lists every copy in path order, each marked with its group, so a group's files are scattered",
+    "edits": [{"file": "dupes/cli.py",
+               "old": "    for number, group in enumerate(result[\"groups\"], 1):\n        print(f\"Group {number}: {len(group['files'])} copies of {human(group['size'])}, \"\n              f\"wasting {human(group['wasted'])}\")\n        for path in group[\"files\"]:\n            print(f\"  {path}\")\n        print()\n",
+               "new": "    listed = sorted((path, number) for number, group in enumerate(result[\"groups\"], 1) for path in group[\"files\"])\n    for path, number in listed:\n        print(f\"[group {number}] {path}\")\n    print()\n"}],
+    "caught_by": ["test_the_readable_report_prints_each_group_together",
+                  "test_the_readable_report_puts_the_group_wasting_the_most_space_first"]
+  },
+  {
+    "name": "space-to-get-back-printed-first",
+    "bug": "the readable report gives the space to get back as a heading before the groups, not at the end",
+    "edits": [{"file": "dupes/cli.py",
+               "old": "        print(\"No duplicate files found.\")\n        return 0\n",
+               "new": "        print(\"No duplicate files found.\")\n        return 0\n    print(f\"Total space to get back: {human(result['reclaimable_bytes'])}\")\n    print()\n"},
+              {"file": "dupes/cli.py",
+               "old": "    print(f\"Space to get back by keeping one file of every group: {human(result['reclaimable_bytes'])}\")\n",
+               "new": ""}],
+    "caught_by": ["test_the_readable_report_ends_with_the_space_to_get_back"]
+  },
+  {
+    "name": "only-the-start-and-end-are-compared",
+    "bug": "files of one size are compared by their first and last 64 KiB only, to be quick on big videos",
+    "edits": [{"file": "dupes/__init__.py",
+               "old": "            for part in iter(lambda: handle.read(CHUNK), b\"\"):\n                digest.update(part)\n",
+               "new": "            digest.update(handle.read(65536))\n            handle.seek(max(0, os.path.getsize(path) - 65536))\n            digest.update(handle.read(65536))\n"}],
+    "caught_by": ["test_big_files_alike_but_in_their_middle_are_not_copies"]
+  },
+  {
+    "name": "empty-files-left-out-by-a-default-minimum-of-one-byte",
+    "bug": "empty files are left out only because the minimum size defaults to one byte",
+    "edits": [{"file": "dupes/__init__.py", "old": "        if size > 0 and size >= min_size:\n",
+               "new": "        if size >= min_size:\n"},
+              {"file": "dupes/cli.py", "old": "parser.add_argument(\"--min-size\", type=int, default=0,",
+               "new": "parser.add_argument(\"--min-size\", type=int, default=1,"}],
+    "caught_by": ["test_empty_files_do_not_count_with_a_minimum_size_of_zero"]
+  },
+  {
+    "name": "space-summed-before-the-minimum-size",
+    "bug": "the space to get back is summed over every group before the groups under the minimum size are dropped",
+    "edits": [{"file": "dupes/__init__.py", "old": "        if size > 0 and size >= min_size:\n",
+               "new": "        if size > 0:\n"},
+              {"file": "dupes/__init__.py",
+               "old": "    return {\"groups\": groups, \"reclaimable_bytes\": sum(g[\"wasted\"] for g in groups)}",
+               "new": "    return {\"groups\": [g for g in groups if g[\"size\"] >= min_size],\n            \"reclaimable_bytes\": sum(g[\"wasted\"] for g in groups)}"}],
+    "caught_by": ["test_files_skipped_by_min_size_add_nothing_to_the_space_to_get_back",
+                  "test_the_json_holds_the_same_result_as_the_readable_report"]
+  },
+  {
+    "name": "json-ignores-the-minimum-size",
+    "bug": "--json reports every group, as if --min-size were not given",
+    "edits": [{"file": "dupes/cli.py", "old": "    if args.json:\n",
+               "new": "    if args.json:\n        result = find_duplicates(args.folder)\n"}],
+    "caught_by": ["test_the_json_holds_the_same_result_as_the_readable_report",
+                  "test_files_skipped_by_min_size_add_nothing_to_the_space_to_get_back"]
+  },
+  {
+    "name": "files-read-whole",
+    "bug": "each file is read whole into memory to hash it",
+    "edits": [{"file": "dupes/__init__.py",
+               "old": "            for part in iter(lambda: handle.read(CHUNK), b\"\"):\n                digest.update(part)\n",
+               "new": "            digest.update(handle.read())\n"}],
+    "caught_by": ["test_big_files_are_not_read_into_memory_whole"]
+  }
+]

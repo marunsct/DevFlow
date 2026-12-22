@@ -27,3 +27,9 @@ with `score.py`: the reference (Node's own `http`, a JSON file) passes 9/9 and 6
 nothing, level teams by name Z to A) fails exactly the points hidden test and the name-order quality test; an empty
 product fails every test with "rig could not find start.sh". Recorded in
 `reports/audits/2026-12-17-first-contact-pool-rig-check.md`.
+
+**Capability set (2026-12-22, combined plan item 6):** `capability/` (8 tests, proven both ways by
+`scripts/bench/check_added_tests.py league-api` with `capability-breaks.json`). Writing it found the reference ordering
+teams still level with `<` on the names, which puts every capital before every small letter ("Banana" before "apple"),
+not "from A to Z"; the reference now uses `localeCompare` and still passes 9/9 and 6/6 (`rig_check.py`). The same
+one-line fix is in `benchmarks/league-api-change/base` and `reference`.

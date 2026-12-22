@@ -1,2 +1,2 @@
 {"kind": "http_api", "runner": "pytest", "language": "python", "tests": 9,
- "first_contact": true}
+ "first_contact": true, "capability": {"runner": "pytest", "tests": 6}}

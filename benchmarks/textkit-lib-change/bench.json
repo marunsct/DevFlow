@@ -1,0 +1,2 @@
+{"kind": "library", "runner": "pytest", "module": "textkit", "tests": 13, "brownfield": true, "base": "base",
+ "lane": "capability"}

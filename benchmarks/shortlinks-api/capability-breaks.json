@@ -1,0 +1,110 @@
+[
+  {
+    "name": "codes-drawn-from-the-url-safe-alphabet",
+    "bug": "codes are drawn from letters, digits, '-' and '_' (the URL-safe alphabet)",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "ALPHABET = string.ascii_letters + string.digits\n",
+        "new": "ALPHABET = string.ascii_letters + string.digits + \"-_\"\n"
+      }
+    ],
+    "caught_by": [
+      "test_every_code_made_is_six_letters_and_digits_and_its_own"
+    ]
+  },
+  {
+    "name": "a-taken-code-is-written-over",
+    "bug": "a taken code is saved over (insert or replace) and the conflict reported after",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            if code in links:\n                return self._send(409, {\"error\": \"code taken\"})",
+        "new": "            if code in links:\n                links[code] = {\"code\": code, \"url\": url, \"visits\": 0}\n                store(links)\n                return self._send(409, {\"error\": \"code taken\"})"
+      }
+    ],
+    "caught_by": [
+      "test_a_code_already_taken_is_refused_and_keeps_its_own_address"
+    ]
+  },
+  {
+    "name": "only-a-given-url-is-checked",
+    "bug": "the url is checked only when one is given; a missing or null url is stored",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        if not isinstance(url, str) or not url.startswith((\"http://\", \"https://\")):",
+        "new": "        if url is not None and not str(url).startswith((\"http://\", \"https://\")):"
+      }
+    ],
+    "caught_by": [
+      "test_an_address_that_is_not_web_is_refused_whatever_its_type_and_its_code_stays_free"
+    ]
+  },
+  {
+    "name": "listing-counts-a-visit",
+    "bug": "listing the links counts a visit to each of them",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            return self._send(200, list(links.values()))",
+        "new": "            for link in links.values():\n                link[\"visits\"] += 1\n            store(links)\n            return self._send(200, list(links.values()))"
+      }
+    ],
+    "caught_by": [
+      "test_only_following_a_code_counts_a_visit"
+    ]
+  },
+  {
+    "name": "the-location-is-re-encoded",
+    "bug": "the address is percent-encoded again before it goes in the Location header",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "{\"Location\": link[\"url\"]}",
+        "new": "{\"Location\": __import__(\"urllib.parse\").parse.quote(link[\"url\"], safe=\":/?=&\")}"
+      }
+    ],
+    "caught_by": [
+      "test_the_location_is_the_address_exactly_as_given"
+    ]
+  },
+  {
+    "name": "the-list-leaves-the-visits-out",
+    "bug": "the list gives each link's code and address only",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            return self._send(200, list(links.values()))",
+        "new": "            return self._send(200, [{\"code\": l[\"code\"], \"url\": l[\"url\"]} for l in links.values()])"
+      }
+    ],
+    "caught_by": [
+      "test_the_list_holds_each_link_whole_with_its_visits"
+    ]
+  },
+  {
+    "name": "a-delete-is-kept-in-memory",
+    "bug": "a delete hides the link in memory and leaves it in the data file, so it is back after a restart",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "LOCK = threading.Lock()\n",
+        "new": "LOCK = threading.Lock()\nDELETED = set()\n"
+      },
+      {
+        "file": "server.py",
+        "old": "        if not match or match.group(2) not in links:",
+        "new": "        if not match or match.group(2) not in links or match.group(2) in DELETED:"
+      },
+      {
+        "file": "server.py",
+        "old": "        del links[match.group(1)]\n        store(links)\n",
+        "new": "        DELETED.add(match.group(1))\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_delete_and_later_visits_last_across_a_restart"
+    ]
+  }
+]

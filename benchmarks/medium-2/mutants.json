@@ -1,0 +1,77 @@
+[
+  {
+    "name": "a-short-line-still-sells-the-others",
+    "bug": "stock is checked line by line while the order is written, so a line short of stock refuses the order after the order and the lines before it have taken their stock",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            for product_id, quantity in wanted.items():\n                if _product(product_id)[\"stock\"] < quantity:\n                    raise Refused(409, f\"not enough of product {product_id} in stock\")\n",
+        "new": ""
+      },
+      {
+        "file": "server.py",
+        "old": "                price = _product(line[\"product_id\"])[\"price_cents\"]\n",
+        "new": "                if _product(line[\"product_id\"])[\"stock\"] < line[\"quantity\"]:\n                    raise Refused(409, \"not enough in stock\")\n                price = _product(line[\"product_id\"])[\"price_cents\"]\n"
+      }
+    ],
+    "caught_by": [
+      "test_an_order_asking_for_more_than_the_stock_is_refused_whole"
+    ]
+  },
+  {
+    "name": "cancelling-keeps-the-stock-taken",
+    "bug": "a cancelled order changes its status but never puts its stock back",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            for line in order[\"lines\"]:\n                DB.execute(\"UPDATE products SET stock = stock + ? WHERE id = ?\", (line[\"quantity\"], line[\"product_id\"]))\n",
+        "new": ""
+      }
+    ],
+    "caught_by": [
+      "test_cancelling_an_order_puts_its_stock_back_once"
+    ]
+  },
+  {
+    "name": "orders-read-today-s-prices",
+    "bug": "an order's lines are priced from the product as it is now, so a price change rewrites old orders",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "\"SELECT product_id, quantity, unit_price_cents FROM order_lines WHERE order_id = ?\"",
+        "new": "\"SELECT order_lines.product_id, quantity, products.price_cents FROM order_lines JOIN products\"\n                       \" ON products.id = order_lines.product_id WHERE order_id = ?\""
+      }
+    ],
+    "caught_by": [
+      "test_an_order_keeps_the_prices_it_was_placed_at"
+    ]
+  },
+  {
+    "name": "a-clerk-may-restock",
+    "bug": "restocking checks only that the person is signed in, not that they are a manager",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            self._manager_only(role)\n            quantity = self._body().get(\"quantity\")",
+        "new": "            quantity = self._body().get(\"quantity\")"
+      }
+    ],
+    "caught_by": [
+      "test_a_clerk_cannot_change_the_catalogue"
+    ]
+  },
+  {
+    "name": "the-summary-counts-cancelled-orders",
+    "bug": "the sales summary adds up every order, cancelled ones too",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "\"SELECT id FROM orders WHERE status = 'placed'\"",
+        "new": "\"SELECT id FROM orders\""
+      }
+    ],
+    "caught_by": [
+      "test_the_summary_counts_placed_orders_only"
+    ]
+  }
+]

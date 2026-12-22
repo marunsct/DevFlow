@@ -1,0 +1,54 @@
+[
+  {
+    "name": "most-common-cut-before-the-tie-order",
+    "bug": "the top paths are cut with Counter.most_common(n), which keeps the first seen among ties at the cut, and only then put in alphabetical order",
+    "edits": [{"file": "accesslog/__main__.py",
+               "old": "    ranked = sorted(paths.items(), key=lambda item: (-item[1], item[0]))[:top]\n",
+               "new": "    ranked = sorted(paths.most_common(top), key=lambda item: (-item[1], item[0]))\n"}],
+    "caught_by": ["test_the_top_paths_are_ranked_by_count_then_alphabet_at_every_cut"]
+  },
+  {
+    "name": "bytes-only-for-successes",
+    "bug": "only the sizes of 2xx responses are added to bytes",
+    "edits": [{"file": "accesslog/__main__.py",
+               "old": "        size += 0 if match.group(8) == \"-\" else int(match.group(8))\n",
+               "new": "        size += 0 if match.group(8) == \"-\" or not match.group(7).startswith(\"2\") else int(match.group(8))\n"}],
+    "caught_by": ["test_bytes_are_totalled_over_every_status"]
+  },
+  {
+    "name": "only-get-requests-are-read",
+    "bug": "the line pattern is written from the example and reads only GET requests; every other method is skipped",
+    "edits": [{"file": "accesslog/__main__.py", "old": "\\] \"(\\S+) (\\S+)(?: [^\"]*)?\"", "new": "\\] \"(GET) (\\S+)(?: [^\"]*)?\""}],
+    "caught_by": ["test_requests_of_every_method_are_counted"]
+  },
+  {
+    "name": "identity-and-user-must-be-dashes",
+    "bug": "the line pattern is written from the example and asks for '- -' where the identity and the user go",
+    "edits": [{"file": "accesslog/__main__.py", "old": "^(\\S+) (\\S+) (\\S+) \\[", "new": "^(\\S+) (-) (-) \\["}],
+    "caught_by": ["test_lines_with_any_host_user_zone_or_protocol_are_requests"]
+  },
+  {
+    "name": "status-and-size-taken-unchecked",
+    "bug": "the status and size are taken as the last two words without checking they are numbers; a size that is not one counts as 0",
+    "edits": [{"file": "accesslog/__main__.py", "old": "\" (\\d{3}) (\\d+|-)$')", "new": "\" (\\S+) (\\S+)$')"},
+              {"file": "accesslog/__main__.py",
+               "old": "        size += 0 if match.group(8) == \"-\" else int(match.group(8))\n",
+               "new": "        size += int(match.group(8)) if match.group(8).isdigit() else 0\n"}],
+    "caught_by": ["test_a_line_whose_status_or_size_is_not_a_number_is_skipped_and_counts_for_nothing"]
+  },
+  {
+    "name": "readable-summary-ignores-top",
+    "bug": "--top is applied to the JSON only; the readable summary always shows five paths",
+    "edits": [{"file": "accesslog/__main__.py", "old": "            found = summarise(handle, args.top)\n",
+               "new": "            found = summarise(handle, args.top if args.json else 5)\n"}],
+    "caught_by": ["test_top_limits_the_paths_of_the_readable_summary_too"]
+  },
+  {
+    "name": "readable-summary-without-statuses",
+    "bug": "the readable summary leaves out the count of each status code",
+    "edits": [{"file": "accesslog/__main__.py",
+               "old": "    print(\"Status codes:\")\n    for code, count in sorted(found[\"statuses\"].items()):\n        print(f\"  {code}: {count}\")\n",
+               "new": ""}],
+    "caught_by": ["test_the_readable_summary_shows_how_many_of_each_status_code"]
+  }
+]

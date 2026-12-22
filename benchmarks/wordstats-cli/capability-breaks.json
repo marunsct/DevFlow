@@ -1,0 +1,86 @@
+[
+  {
+    "name": "a-word-is-a-run-of-word-characters",
+    "bug": "a word is a run of \\w (letters, digits and the underscore) and apostrophes",
+    "edits": [
+      {
+        "file": "wordstats/__main__.py",
+        "old": "WORD = re.compile(r\"[A-Za-z0-9']+\")",
+        "new": "WORD = re.compile(r\"[\\w']+\")"
+      }
+    ],
+    "caught_by": [
+      "test_underscores_and_other_symbols_end_a_word"
+    ]
+  },
+  {
+    "name": "characters-are-bytes",
+    "bug": "characters counts the UTF-8 bytes of the text",
+    "edits": [
+      {
+        "file": "wordstats/__main__.py",
+        "old": "\"characters\": len(text)}",
+        "new": "\"characters\": len(text.encode(\"utf-8\"))}"
+      }
+    ],
+    "caught_by": [
+      "test_characters_are_counted_not_bytes"
+    ]
+  },
+  {
+    "name": "blank-lines-are-not-counted",
+    "bug": "lines counts only the lines with something on them",
+    "edits": [
+      {
+        "file": "wordstats/__main__.py",
+        "old": "\"lines\": len(text.splitlines())",
+        "new": "\"lines\": len([line for line in text.splitlines() if line.strip()])"
+      }
+    ],
+    "caught_by": [
+      "test_blank_lines_are_lines"
+    ]
+  },
+  {
+    "name": "json-counts-newlines-for-lines",
+    "bug": "the JSON output counts the newlines for lines, so a last line without one is lost there only",
+    "edits": [
+      {
+        "file": "wordstats/__main__.py",
+        "old": "        print(json.dumps(stats))",
+        "new": "        print(json.dumps({**stats, \"lines\": text.count(\"\\n\")}))"
+      }
+    ],
+    "caught_by": [
+      "test_json_matches_the_plain_output_for_any_text"
+    ]
+  },
+  {
+    "name": "standard-input-read-line-by-line",
+    "bug": "standard input is read line by line and joined with a newline after each, adding one at the end",
+    "edits": [
+      {
+        "file": "wordstats/__main__.py",
+        "old": "sys.stdin.read() if",
+        "new": "\"\".join(line.rstrip(\"\\n\") + \"\\n\" for line in sys.stdin) if"
+      }
+    ],
+    "caught_by": [
+      "test_standard_input_is_counted_like_a_file"
+    ]
+  },
+  {
+    "name": "json-error-on-standard-output",
+    "bug": "with --json a missing file is reported as a JSON error object on standard output",
+    "edits": [
+      {
+        "file": "wordstats/__main__.py",
+        "old": "        print(f\"wordstats: {error}\", file=sys.stderr)\n",
+        "new": "        if args.json:\n            print(json.dumps({\"error\": str(error)}))\n            return 2\n        print(f\"wordstats: {error}\", file=sys.stderr)\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_missing_file_is_an_error_with_json_or_top_as_well"
+    ]
+  }
+]

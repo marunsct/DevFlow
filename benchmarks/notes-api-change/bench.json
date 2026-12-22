@@ -1,0 +1,1 @@
+{"kind": "http_api", "runner": "pytest", "tests": 14, "brownfield": true, "base": "base", "lane": "capability"}

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Stock and Orders</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 60rem; padding: 1rem; }
+  form, section { margin-bottom: 1rem; }
+  input, select { margin: 0.2rem; padding: 0.3rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ccc; padding: 0.3rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Shop Stock and Orders</h1>
+<section id="signin">
+  <form id="auth">
+    <label>Username <input name="username" required></label>
+    <label>Password <input name="password" type="password" required></label>
+    <label>Role (new accounts) <select name="role"><option>clerk</option><option>manager</option></select></label>
+    <button type="submit" value="login">Sign in</button>
+    <button type="submit" value="register">Register</button>
+  </form>
+  <p id="message" role="status"></p>
+</section>
+<section id="app" hidden>
+  <h2>Sales summary</h2>
+  <p id="summary"></p>
+  <h2>Products</h2>
+  <form id="search">
+    <input name="q" placeholder="Name or SKU">
+    <input name="category" placeholder="Category">
+    <label><input name="low_stock" type="checkbox" value="true"> Low stock only</label>
+    <button type="submit">Search</button>
+  </form>
+  <table><thead><tr><th>SKU</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Order qty</th></tr></thead>
+  <tbody id="products"></tbody></table>
+  <form id="order">
+    <input name="customer" placeholder="Customer name" required>
+    <button type="submit">Place order</button>
+  </form>
+  <form id="add" hidden>
+    <h3>Add a product</h3>
+    <input name="sku" placeholder="SKU" required>
+    <input name="name" placeholder="Name" required>
+    <input name="category" placeholder="Category">
+    <input name="price_cents" type="number" min="1" placeholder="Price (cents)" required>
+    <input name="stock" type="number" min="0" placeholder="Stock">
+    <input name="reorder_level" type="number" min="0" placeholder="Reorder level">
+    <button type="submit">Add</button>
+  </form>
+  <h2>Orders</h2>
+  <table><thead><tr><th>#</th><th>Customer</th><th>Status</th><th>Total</th><th></th></tr></thead>
+  <tbody id="orders"></tbody></table>
+</section>
+<script>
+let access = null, refresh = null, role = null;
+const $ = (id) => document.getElementById(id);
+const money = (cents) => (cents / 100).toFixed(2);
+async function call(method, path, body) {
+  const options = { method, headers: { "Content-Type": "application/json" } };
+  if (access) options.headers.Authorization = "Bearer " + access;
+  if (body !== undefined) options.body = JSON.stringify(body);
+  const answer = await fetch(path, options);
+  if (answer.status === 401 && refresh && !path.startsWith("/auth/")) {
+    const renewed = await fetch("/auth/refresh", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refresh }) });
+    if (renewed.ok) { access = (await renewed.json()).access_token; return call(method, path, body); }
+  }
+  return answer;
+}
+function cells(row, values) {
+  for (const v of values) { const c = document.createElement("td"); c.textContent = v; row.append(c); }
+}
+async function load() {
+  const query = new URLSearchParams([...new FormData($("search"))].filter(([, v]) => v));
+  const products = await (await call("GET", "/products?" + query)).json();
+  $("products").replaceChildren(...products.map((p) => {
+    const row = document.createElement("tr");
+    cells(row, [p.sku, p.name, p.category, money(p.price_cents), p.stock]);
+    const c = document.createElement("td");
+    const qty = document.createElement("input");
+    qty.type = "number"; qty.min = "0"; qty.value = "0"; qty.dataset.product = p.id; qty.setAttribute("aria-label", "Quantity of " + p.name);
+    c.append(qty);
+    if (role === "manager") {
+      const more = document.createElement("button");
+      more.textContent = "Restock 10";
+      more.onclick = async () => { await call("POST", `/products/${p.id}/restock`, { quantity: 10 }); load(); };
+      c.append(more);
+    }
+    row.append(c);
+    return row;
+  }));
+  const orders = await (await call("GET", "/orders")).json();
+  $("orders").replaceChildren(...orders.map((o) => {
+    const row = document.createElement("tr");
+    cells(row, [o.id, o.customer, o.status, money(o.total_cents)]);
+    const c = document.createElement("td");
+    if (o.status === "placed") {
+      const cancel = document.createElement("button");
+      cancel.textContent = "Cancel";
+      cancel.onclick = async () => { await call("POST", `/orders/${o.id}/cancel`); load(); };
+      c.append(cancel);
+    }
+    row.append(c);
+    return row;
+  }));
+  const s = await (await call("GET", "/reports/summary")).json();
+  $("summary").textContent = `${s.orders_placed} orders, ${money(s.revenue_cents)} taken, ${s.units_sold} units sold; ` +
+    `low stock: ${s.low_stock.length}`;
+}
+$("auth").onsubmit = async (event) => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData($("auth")));
+  if (event.submitter.value === "register") {
+    const made = await call("POST", "/auth/register", fields);
+    if (!made.ok) { $("message").textContent = (await made.json()).error; return; }
+  }
+  const answer = await call("POST", "/auth/login", { username: fields.username, password: fields.password });
+  if (!answer.ok) { $("message").textContent = (await answer.json()).error; return; }
+  const tokens = await answer.json();
+  access = tokens.access_token; refresh = tokens.refresh_token; role = tokens.role;
+  $("add").hidden = role !== "manager";
+  $("signin").hidden = true; $("app").hidden = false; load();
+};
+$("search").onsubmit = (event) => { event.preventDefault(); load(); };
+$("order").onsubmit = async (event) => {
+  event.preventDefault();
+  const lines = [...document.querySelectorAll("[data-product]")]
+    .filter((input) => Number(input.value) > 0)
+    .map((input) => ({ product_id: Number(input.dataset.product), quantity: Number(input.value) }));
+  const answer = await call("POST", "/orders", { customer: new FormData($("order")).get("customer"), lines });
+  if (!answer.ok) { alert((await answer.json()).error); return; }
+  $("order").reset(); load();
+};
+$("add").onsubmit = async (event) => {
+  event.preventDefault();
+  const f = Object.fromEntries(new FormData($("add")));
+  const body = { sku: f.sku, name: f.name, category: f.category, price_cents: Number(f.price_cents),
+    stock: Number(f.stock || 0), reorder_level: Number(f.reorder_level || 0) };
+  const made = await call("POST", "/products", body);
+  if (!made.ok) { alert((await made.json()).error); return; }
+  $("add").reset(); load();
+};
+</script>
+</body>
+</html>

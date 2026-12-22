@@ -1,2 +1,2 @@
 {"kind": "cli", "runner": "pytest", "module": "recipescale", "language": "python", "tests": 9,
- "held_out_since": "2026-12-17", "first_contact": true}
+ "held_out_since": "2026-12-17", "first_contact": true, "capability": {"runner": "pytest", "tests": 5}}

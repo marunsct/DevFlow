@@ -1,0 +1,61 @@
+[
+  {
+    "name": "a-null-name-is-stored-as-text",
+    "bug": "the name is turned into text before it is checked, so a name of null is stored as the team \"null\"",
+    "edits": [{"file": "server.js",
+               "old": "      if (typeof body.name !== 'string' || !body.name.trim()) return send(res, 400, { error: 'a team needs a name' });\n",
+               "new": "      if (body.name !== undefined) body.name = String(body.name);\n      if (typeof body.name !== 'string' || !body.name.trim()) return send(res, 400, { error: 'a team needs a name' });\n"}],
+    "caught_by": ["test_a_name_given_as_null_is_no_name"]
+  },
+  {
+    "name": "goals-are-read-with-Number",
+    "bug": "goals are checked after Number(), so null and false read as 0, true as 1 and [2] as 2",
+    "edits": [{"file": "server.js",
+               "old": "const goals = (n) => Number.isInteger(n) && n >= 0;",
+               "new": "const goals = (n) => Number.isInteger(Number(n)) && Number(n) >= 0;"}],
+    "caught_by": ["test_goals_that_are_missing_or_not_numbers_are_refused_and_nothing_saved"]
+  },
+  {
+    "name": "team-names-in-a-match-ignore-capitals-but-the-self-check-does-not",
+    "bug": "a match finds its teams without regard to capitals, but checks a team playing itself by the names exactly as sent",
+    "edits": [{"file": "server.js",
+               "old": "      const known = (n) => db.teams.some((t) => t.name === n);\n",
+               "new": "      const known = (n) => typeof n === 'string' && db.teams.some((t) => key(t.name) === key(n));\n      const canon = (n) => db.teams.find((t) => key(t.name) === key(n)).name;\n"},
+              {"file": "server.js",
+               "old": "const match = { id: db.matches.length + 1, home, away,",
+               "new": "const match = { id: db.matches.length + 1, home: canon(home), away: canon(away),"}],
+    "caught_by": ["test_a_team_playing_itself_written_in_other_capitals_is_refused"]
+  },
+  {
+    "name": "only-a-home-win-is-a-win",
+    "bug": "the result is read from the home side only: an away team that scores more is booked a loss",
+    "edits": [{"file": "server.js",
+               "old": "if (us > them) { row.won += 1;",
+               "new": "if (us > them && side === m.home) { row.won += 1;"}],
+    "caught_by": ["test_an_away_win_is_three_points_to_the_away_team", "test_every_row_adds_up_over_many_results"]
+  },
+  {
+    "name": "goals-scored-before-goal-difference",
+    "bug": "teams level on points are ordered by goals scored first and goal difference second",
+    "edits": [{"file": "server.js",
+               "old": "b.goal_difference - a.goal_difference\n    || b.goals_for - a.goals_for ||",
+               "new": "b.goals_for - a.goals_for\n    || b.goal_difference - a.goal_difference ||"}],
+    "caught_by": ["test_the_whole_table_is_in_the_brief_s_order_over_many_results"]
+  },
+  {
+    "name": "names-ordered-by-character-codes",
+    "bug": "teams still level are ordered with < on the names, which puts every capital letter before every small one",
+    "edits": [{"file": "server.js",
+               "old": "a.team.localeCompare(b.team));",
+               "new": "(a.team < b.team ? -1 : a.team > b.team ? 1 : 0));"}],
+    "caught_by": ["test_name_order_from_a_to_z_does_not_put_capitals_first"]
+  },
+  {
+    "name": "a-new-team-is-saved-only-with-the-next-match",
+    "bug": "adding a team does not write the file; it is written when a match is recorded",
+    "edits": [{"file": "server.js",
+               "old": "      db.teams.push(team);\n      save();\n",
+               "new": "      db.teams.push(team);\n"}],
+    "caught_by": ["test_a_team_added_after_the_last_match_survives_a_restart"]
+  }
+]

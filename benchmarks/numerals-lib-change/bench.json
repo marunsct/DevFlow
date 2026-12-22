@@ -1,0 +1,2 @@
+{"kind": "library", "runner": "pytest", "language": "python", "module": "numerals", "tests": 13, "brownfield": true,
+ "base": "base", "lane": "capability", "held_out_since": "2026-12-22"}

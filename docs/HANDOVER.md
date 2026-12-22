@@ -69,9 +69,12 @@ on any subject it lists). Everything below was checked against `scripts/loop/loo
 **Scoring a finished run:** `scripts/loop/loop.sh score <full run id>` (give the benchmark name as a second argument
 when the run did not start from one). Run it in the background and read its log; never wrap it in `timeout` (it
 copies the workspace, starts the product, runs the hidden tests and the mutation probe; `MUTATE=0` skips mutation).
-Results: `data/bench/<run>.json`, `data/bench/mutation/<run>.json`, the product quality score
+Results: `data/bench/<run>.json` (with `capability_passed`/`capability_total` where the family has a capability set: scored apart, never part of the hidden score), `data/bench/mutation/<run>.json`, the product quality score
 `data/quality/<run>.json`, KPIs `data/kpi/<run>.json`, one row in
 `data/kpi/ledger.csv` (score runs `kpi`, which also harvests the reader corpus and proposes lessons).
+**Capability sets (plan item 6):** after changing a family's `capability/` or its reference, run
+`scripts/bench/check_added_tests.py <name>` (or `--all`; `--static` needs no product run): every test must quote its
+brief, pass on the reference and fail on the broken copies in `capability-breaks.json`.
 **Product quality score (PQ.10):** `scripts/loop/loop.sh quality [run] [--json]` scores the stored product - interface,
 data, service, each 0-100 with the file:line evidence behind every check - in the worker, in seconds, with no model
 call (`app.analysis.product_quality`). `score` records it; run it by hand on a live or older run. Locally on a copy:

@@ -1,0 +1,58 @@
+[
+  {
+    "name": "the-week-starts-on-sunday",
+    "bug": "the day names are listed Sunday first while the moment's weekday counts from Monday",
+    "edits": [{"file": "openhours/__init__.py", "old": "_DAYS = (\"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\", \"sun\")",
+               "new": "_DAYS = (\"sun\", \"mon\", \"tue\", \"wed\", \"thu\", \"fri\", \"sat\")"}],
+    "caught_by": ["test_each_of_the_seven_days_written_alone_opens_that_day_only"]
+  },
+  {
+    "name": "the-search-looks-six-days-ahead",
+    "bug": "the next opening is searched for only in the coming days of the same week",
+    "edits": [{"file": "openhours/__init__.py", "old": "range(7 * 2 + len(closed) + 1)", "new": "range(7)"}],
+    "caught_by": ["test_a_shop_open_one_day_a_week_next_opens_a_week_later",
+                  "test_a_holiday_on_the_only_open_day_puts_the_next_opening_two_weeks_on"]
+  },
+  {
+    "name": "the-search-looks-one-week-ahead",
+    "bug": "the next opening is searched for in one week only, so holidays can push it out of reach",
+    "edits": [{"file": "openhours/__init__.py", "old": "range(7 * 2 + len(closed) + 1)", "new": "range(8)"}],
+    "caught_by": ["test_a_holiday_on_the_only_open_day_puts_the_next_opening_two_weeks_on"]
+  },
+  {
+    "name": "today-ignores-the-holidays",
+    "bug": "the rest of today is searched without the holidays; only the following days skip them",
+    "edits": [{"file": "openhours/__init__.py",
+               "old": "        for opens, closes in _stretches_on(week, day, closed):\n            start = _at(day, opens)",
+               "new": "        for opens, closes in (week[day.weekday()] if offset == 0 else _stretches_on(week, day, closed)):\n            start = _at(day, opens)"}],
+    "caught_by": ["test_asked_on_a_holiday_morning_the_next_opening_is_not_that_morning"]
+  },
+  {
+    "name": "stretches-split-on-comma-space",
+    "bug": "a lunch break is read only when its stretches are separated by a comma and one space",
+    "edits": [{"file": "openhours/__init__.py", "old": "hours.split(\",\")", "new": "hours.split(\", \")"}],
+    "caught_by": ["test_a_lunch_break_written_with_loose_spacing_reads_the_same"]
+  },
+  {
+    "name": "only-the-first-stretch-is-checked",
+    "bug": "a closing time before the opening time is refused only in a day's first stretch",
+    "edits": [{"file": "openhours/__init__.py", "old": "                if closes <= opens:\n",
+               "new": "                if closes <= opens and not stretches:\n"}],
+    "caught_by": ["test_a_wrong_part_anywhere_in_the_week_is_refused"]
+  },
+  {
+    "name": "late-hours-run-into-the-next-morning",
+    "bug": "a closing time before the opening time is read as running past midnight instead of refused",
+    "edits": [{"file": "openhours/__init__.py",
+               "old": "                if closes <= opens:\n                    raise ValueError(f\"{piece!r} closes before it opens (hours never run past midnight)\")\n",
+               "new": "                if closes <= opens:\n                    closes += _END_OF_DAY\n"}],
+    "caught_by": ["test_hours_running_past_midnight_are_refused", "test_a_wrong_part_anywhere_in_the_week_is_refused"]
+  },
+  {
+    "name": "a-closed-week-is-searched-forever",
+    "bug": "the next opening is searched for day after day with no check that any day opens at all",
+    "edits": [{"file": "openhours/__init__.py", "old": "    if not any(week):\n        return None\n", "new": ""},
+              {"file": "openhours/__init__.py", "old": "range(7 * 2 + len(closed) + 1)", "new": "__import__(\"itertools\").count()"}],
+    "caught_by": ["test_every_day_written_closed_in_parts_has_no_next_opening"]
+  }
+]

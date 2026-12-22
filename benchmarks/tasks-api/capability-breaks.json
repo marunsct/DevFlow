@@ -1,0 +1,125 @@
+[
+  {
+    "name": "sign-up-checks-the-username-only",
+    "bug": "sign-up refuses a missing or empty username but takes an empty or missing password",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "if not name or not password:",
+        "new": "if not name or (not password and self.path == \"/signin\"):"
+      }
+    ],
+    "caught_by": [
+      "test_a_missing_or_empty_password_is_refused",
+      "test_a_refused_sign_up_stores_no_account"
+    ]
+  },
+  {
+    "name": "sign-up-saves-then-refuses",
+    "bug": "sign-up saves the account first and refuses an empty password after, so the refused name is taken",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "if not name or not password:",
+        "new": "if not name:"
+      },
+      {
+        "file": "server.py",
+        "old": "                    DB.commit()\n                    return self._send(201, {\"username\": name})",
+        "new": "                    DB.commit()\n                    if not password:\n                        return self._send(422, {\"error\": \"a password is required\"})\n                    return self._send(201, {\"username\": name})"
+      }
+    ],
+    "caught_by": [
+      "test_a_refused_sign_up_stores_no_account"
+    ]
+  },
+  {
+    "name": "unknown-username-is-404",
+    "bug": "signing in with a username that has no account answers 404 (no such user) instead of 401",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                if not row or _hash(password, row[0]) != row[1]:",
+        "new": "                if not row:\n                    return self._send(404, {\"error\": \"no such user\"})\n                if _hash(password, row[0]) != row[1]:"
+      }
+    ],
+    "caught_by": [
+      "test_signing_in_as_nobody_is_401"
+    ]
+  },
+  {
+    "name": "mark-skips-the-token-check",
+    "bug": "PATCH has no token check of its own: without a token it answers 404 instead of 401",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "        who, item_id = self._who(), self._item_id()\n        if who is None:\n            return self._send(401, {\"error\": \"sign in first\"})\n        row = self._own",
+        "new": "        who, item_id = self._who(), self._item_id()\n        row = self._own"
+      }
+    ],
+    "caught_by": [
+      "test_marking_or_deleting_without_a_valid_token_is_401_and_changes_nothing"
+    ]
+  },
+  {
+    "name": "create-takes-done-from-the-request",
+    "bug": "POST /items stores the done flag the request sends instead of starting not done",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "VALUES (?, ?, 0)\", (who, title))",
+        "new": "VALUES (?, ?, ?)\", (who, title, int(body.get(\"done\") is True)))"
+      },
+      {
+        "file": "server.py",
+        "old": "self._send(201, {\"id\": cursor.lastrowid, \"title\": title, \"done\": False})",
+        "new": "self._send(201, {\"id\": cursor.lastrowid, \"title\": title, \"done\": body.get(\"done\") is True})"
+      }
+    ],
+    "caught_by": [
+      "test_a_new_item_starts_not_done_even_when_sent_done"
+    ]
+  },
+  {
+    "name": "mark-answers-id-and-done-only",
+    "bug": "PATCH answers {id, done} without the item's title",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "self._send(200, {\"id\": row[0], \"title\": row[1], \"done\": done})",
+        "new": "self._send(200, {\"id\": row[0], \"done\": done})"
+      }
+    ],
+    "caught_by": [
+      "test_marking_an_item_answers_the_whole_item"
+    ]
+  },
+  {
+    "name": "mark-never-committed",
+    "bug": "PATCH changes the row but never commits, so the mark is lost when the service stops",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "            DB.execute(\"UPDATE items SET done = ? WHERE id = ?\", (int(done), item_id))\n            DB.commit()\n",
+        "new": "            DB.execute(\"UPDATE items SET done = ? WHERE id = ?\", (int(done), item_id))\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_mark_and_a_delete_survive_a_restart"
+    ]
+  },
+  {
+    "name": "taken-name-is-written-over",
+    "bug": "sign-up writes the account (INSERT OR REPLACE) before it finds the name taken, then answers 409",
+    "edits": [
+      {
+        "file": "server.py",
+        "old": "                    if row:\n                        return self._send(409, {\"error\": \"that username is taken\"})\n                    salt = secrets.token_hex(8)\n                    DB.execute(\"INSERT INTO users VALUES (?, ?, ?)\", (name, salt, _hash(password, salt)))\n                    DB.commit()\n",
+        "new": "                    salt = secrets.token_hex(8)\n                    DB.execute(\"INSERT OR REPLACE INTO users VALUES (?, ?, ?)\", (name, salt, _hash(password, salt)))\n                    DB.commit()\n                    if row:\n                        return self._send(409, {\"error\": \"that username is taken\"})\n"
+      }
+    ],
+    "caught_by": [
+      "test_a_taken_username_keeps_its_first_password"
+    ]
+  }
+]

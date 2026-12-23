@@ -15,8 +15,8 @@ refusing connections and was resumed at 11:52 at the same stage; it then ran und
 
 ## What did not
 
-- **The locked suite alone caught half the scorer's changes (0.5)**, against a mean of 0.81 for the family's earlier
-  scored runs. This is the all-arms-off line, so no strengthening ran.
+- **The locked suite alone caught half the scorer's changes (0.5)**, against a mean of 0.81 for the family's two earlier
+  scored runs with mutation. This is the all-arms-off line, so no strengthening ran.
 - Two locked tests on the ordering of the top words (by count, then alphabetically) were reclassified under dispute.
 - One model reply was lost to the length limit (6% of the run's output) and identical calls were 3.5% against a mean of
   0.6%. Both fall in the stretch after the ten-run change, when calls were taking 100 to 300 seconds; one run cannot

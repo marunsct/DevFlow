@@ -9,7 +9,7 @@
 
 ## What worked
 
-- Full marks everywhere and handoff 1.0, in 115 minutes, the quickest run of the night.
+- Full marks everywhere and handoff 1.0, in 115 minutes.
 - With the unit tests, every planted bug was caught.
 
 ## What did not

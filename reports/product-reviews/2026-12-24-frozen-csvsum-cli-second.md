@@ -20,7 +20,7 @@ an hour grepping the README for column alignment (item 18). With ten runs sharin
 
 ## What did not
 
-- Arm D checked 2 test files at writing and sent both back; both were fixed there. Arm C never fired.
+- Arm D checked 2 test files at writing and sent both back; both were fixed there.
 - Handoff scored 0.833, short of 1.0.
 
 ## Added value

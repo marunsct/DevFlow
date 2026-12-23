@@ -141,6 +141,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    over nothing, and only the completion notes said so afterwards. No criteria must never be a silent hand-off: number
    the approved specification's behaviours (or ask the intake again), else stop as an unproven setup does; the sprint
    gate and release refuse an empty set. First seen in any run; the same brief gave 10 criteria in an earlier run.
+17. Scoring rig, not harness (pantry-api, 6/10 `rig_miss`): the product changes a quantity with `PUT /items/quantity`
+   (item named in the body); the brief names no interface, and the rig's change probe tries only `/items` with body,
+   query, name or place/name, so four hidden and four capability tests fail before reaching the product. First miss in
+   19 pantry-api runs. Widen the probe from the product's own route list (a served OpenAPI document, else the routes
+   under `/items`) so any write route that changes one item alone is found; re-score nothing already scored.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

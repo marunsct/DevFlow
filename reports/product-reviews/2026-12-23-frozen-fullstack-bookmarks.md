@@ -16,7 +16,7 @@ runs at once (15:17-17:47 JST).
 
 ## What did not
 
-- **The locked suite alone caught only 0.417 of the code changes**, the lowest acceptance-only score today; with the
+- **The locked suite alone caught only 0.417 of the code changes**, the second lowest acceptance-only score today (expenses-api 0.167); with the
   unit tests it is 0.917, so the unit tests carried the product. Ten review notes were open at the lock: the 204 delete
   checked by status only, newest-first checked at index 0 only, the reload test not checking order, no blank-tag filter
   case, `http://` never used, and the brief's persistence rule ("survive a reload") not told apart from a page that

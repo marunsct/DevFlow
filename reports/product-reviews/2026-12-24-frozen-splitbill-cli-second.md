@@ -15,11 +15,11 @@ test expected anna -30 and ben -30, which splits 90 three ways. The right answer
 pass that test, so it charges the payer a share. The suite passed, and the run released with the wrong rule.
 
 - Hidden: a payment shared by a list without the payer gives -16.67 each, not -25.
-- Capability: the same fault shows in a long run of payments. A list with no space after each comma is also read
-  wrongly.
+- Capability: two tests fail, one over many payments and one on a list written with and without spaces after the
+  commas. Both come out with wrong shares.
 
 This is the second false acceptance of the week with this shape, after signups-api: a locked test holds a wrong rule,
-and the product matches it. This time no review note named the wrong number. Filed as item 15's second case.
+and the product matches it. None of the review notes I read named the wrong number. Filed as item 15's second case.
 
 ## What worked
 

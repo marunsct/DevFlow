@@ -30,10 +30,18 @@ def product_manager_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     from app.graph.workflow import APP_RUN_ID_KEY
 
     repository = state.get("repository")
+
+    def ask(prompt: str) -> str:
+        # The worker builds a run's graph with no model, so the planning model is None in a local run; the cut is
+        # then asked of the model every stage builds itself (`a_model_to_call`), only when a cut is asked (LF.2369).
+        from app.graph.context import a_model_to_call
+
+        return chained_parts.asking(a_model_to_call(ctx, getattr(ctx, "planning_model", None)))(prompt)
+
     chained = chained_parts.at_intake(
         state, getattr(ctx, "planning_model", None),
         run_id=str((config.get("configurable") or {}).get(APP_RUN_ID_KEY) or ""),
-        root=getattr(repository, "root_path", "") or "",
+        root=getattr(repository, "root_path", "") or "", ask=ask,
     ) if repository is not None else {}
     if not chained:
         return _product_manager(state, config, ctx)

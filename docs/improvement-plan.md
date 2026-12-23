@@ -127,6 +127,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
 14. With ten runs on an 8-slot server, the start gate's model probe got "HTTP 503 The server is busy; retry later" and
    refused a run ("the models are not all ready"); a second probe passed. A busy answer from a server that lists the
    model is a server at capacity, not one that is down: wait and retry within the probe before refusing.
+15. A false acceptance (signups-api, 9/10 hidden): the locked AC-9 test held that a cancelled place goes to the
+   lowest-id person left, even one already placed; the design review said five times it "asserts a result the brief
+   never gives", and the suite was locked with those notes open (see item 12). A whole-file fix made the product match
+   it, dropping the "still waiting" condition, and the project's own unit test (which held the brief) then failed;
+   LF.2338 took the green suite as proof the product was right and rewrote that unit test to a setup where right and
+   wrong agree. A unit test that fails beside a green suite whose lock left a brief-contradiction note open on the
+   same behaviour is evidence against the suite: raise the conflict, do not rewrite the unit test.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

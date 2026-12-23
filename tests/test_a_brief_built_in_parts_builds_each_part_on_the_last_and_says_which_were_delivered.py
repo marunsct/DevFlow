@@ -100,6 +100,23 @@ def test_a_red_brief_whose_cut_is_refused_is_still_stopped_by_the_fit_check(tmp_
     assert update["chained_parts"]["why_not"]
 
 
+def test_a_run_built_with_no_model_of_its_own_still_cuts_a_red_brief(tmp_path, switched_on, monkeypatch):
+    """LF.2369: the worker builds a run's graph with no model, so intake had none to ask and every red brief ran whole
+    with the switch on ("the cut was not answered"). The cut is asked of the default model every stage builds."""
+    from app.graph.nodes import planning
+
+    default = SimpleNamespace(invoke=lambda *args, **kwargs: SimpleNamespace(content=reply()))
+    monkeypatch.setattr("app.models.build_default_chat_model", lambda *args, **kwargs: default)
+    # The rest of intake writes the product document with a model; only the cut is under test.
+    monkeypatch.setattr(planning, "_product_manager", lambda state, config, ctx: {})
+    no_model = SimpleNamespace(planning_model=None, judgement_model=None, model=None)
+
+    update = planning.product_manager_node(_state(tmp_path), {"configurable": {"thread_id": "t"}}, no_model)
+
+    assert RECORDS in update["document"].text and PAGE not in update["document"].text
+    assert [part["title"] for part in chained_parts.read(tmp_path)["parts"]] == ["Records", "Records page"]
+
+
 # --- The next part ----------------------------------------------------------------------------------------------------
 
 def _part_one_ended(root: Path, *, delivered: bool, partial: dict | None = None):

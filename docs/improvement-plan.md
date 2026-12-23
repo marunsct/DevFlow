@@ -120,6 +120,10 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    locked tests no product could pass; about an hour of fix rounds, a re-plan and the dispute's rulings were spent before
    the criterion shipped deferred. A contradiction left open that names a rule a test will assert should reach the
    acceptance author as "unsettled: do not assert", not as two rules.
+13. A critical security finding was listed as still open at release after the product had fixed it (a build-property
+   override of the vulnerable dependency, confirmed by the milestone review three minutes before release): the release
+   gap quoted the earlier review round. Re-check a gating finding against the shipped files (or the dependency resolution)
+   before listing it as open.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

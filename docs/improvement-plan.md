@@ -134,6 +134,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    LF.2338 took the green suite as proof the product was right and rewrote that unit test to a setup where right and
    wrong agree. A unit test that fails beside a green suite whose lock left a brief-contradiction note open on the
    same behaviour is evidence against the suite: raise the conflict, do not rewrite the unit test.
+   Second case, 12-24 (splitbill-cli, 9/10 hidden, false acceptance): the locked AC-3 test had cara pay 90 shared
+   by "anna, ben" and expected -30 each (90 split three ways) where the brief and AC-3 give -45. The product was
+   built to that number. No review note named this one, so a note-based guard would not have caught it. A check
+   that recomputes a test's expected numbers from the criterion it cites, or a second worked example asked of
+   the reviewer, is the kind of guard this needs.
 16. A run released with no acceptance suite at all (roombook-api, 10/10 hidden by luck): its prose brief gave fewer than
    two lines to number and the intake answered no success measures, so `criteria.number` returned none; the acceptance
    author logged a warning and handed on to sprint planning, which planned criteria of its own; with no criteria the

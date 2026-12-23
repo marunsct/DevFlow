@@ -16,7 +16,7 @@
 
 ## What did not
 
-- Six review notes were still open at the lock. AC-14 had no test because of a deferral reason the reviewer
+- At least six review notes were still open at the lock. AC-14 had no test because of a deferral reason the reviewer
   rejected. Only `http://` was tested of the two URL prefixes. The oversized-body half of AC-16 was untested. The
   newest-first order was checked only within each test's own records.
 

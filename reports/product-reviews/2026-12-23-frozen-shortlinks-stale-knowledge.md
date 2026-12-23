@@ -13,7 +13,7 @@ wholly at ten runs at once.
 - Both products pass every hidden, quality and capability test with full handoff marks; both locked suites passed in
   full at release (16 of 16, 15 of 15), and both left no defect open.
 - shortlinks-api: arm D sent back 2 of 2 unit test files at writing, both fixed there.
-- notes-api-stale-knowledge (Java): the fastest run of the ten-run hours, with few wasted calls (identical 0.7%).
+- notes-api-stale-knowledge (Java): 144 minutes, with few wasted calls (identical 0.7%).
   Three design-review contradictions were settled by decision records (DR-8 to DR-10) instead of being left.
 
 ## What did not

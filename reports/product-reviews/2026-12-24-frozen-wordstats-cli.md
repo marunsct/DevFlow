@@ -16,9 +16,9 @@ runs at once (03:50-05:59 JST).
 ## What did not
 
 - Three locked tests were moved under dispute, all on the counting rules (mixed text, a blank line, no final newline).
-- Design review left one major finding open: every output line is terminated twice. It did not reach the
-  product, which passes every hidden test.
-- Three review notes were open at the lock, among them a `lines` rule never tested on text of more than one line.
+- Design review left one major finding open: every output line is terminated twice. Every hidden test
+  passes, so it cost no test.
+- At least three review notes were open at the lock, among them a `lines` rule never tested on text of more than one line.
 
 ## Added value
 

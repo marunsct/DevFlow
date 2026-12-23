@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-24 02:10 JST (written by `loop.sh state`). Harness c25e5891 committed; b8430861 deployed (not the same).
-**Live, and stopped in the last day:** run-e7e6d72d running at acceptance_review; run-a9c7701c running at defect_fix_2_0; run-62beeabf running at test_and_triage; run-6d031d10 running at specialist_dispatch; run-a891e8ac running at principal_architect; run-dc127123 running at defect_fix_2_1
+**As of:** 12-24 02:18 JST (written by `loop.sh state`). Harness d1c95d60 committed; c25e5891 deployed (not the same).
+**Live, and stopped in the last day:** run-6d031d10 running at specialist_backend_1; run-d4ee191e running at acceptance_author_3; run-dc127123 running at defect_fix_3_3; run-e7e6d72d running at acceptance_author_2; run-a9c7701c running at defect_fix_2_0; run-a891e8ac running at scaffold
 **Last scored:** run-97d004a2 guestbook-app 9/9 (completed, mixed, 208 active min, handoff 1.0; scored 12-24 02:07 JST); run-6729b2e5 notes-api-php 9/9 (completed, mixed, 123 active min, handoff 1.0; scored 12-24 01:48 JST); run-652113cd notes-api 0/9 (failed, mixed, 106 active min, handoff 0.375; scored 12-24 01:47 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | c25e5891 committed; b8430861 deployed (not the same); the fix log's latest row LF.2370. |
-| Runs | 6 live: run-e7e6d72d running at acceptance_review; run-a9c7701c running at defect_fix_2_0; run-62beeabf running at test_and_triage; run-6d031d10 running at specialist_dispatch; run-a891e8ac running at principal_architect; run-dc127123 running at defect_fix_2_1. |
+| Harness | d1c95d60 committed; c25e5891 deployed (not the same); the fix log's latest row LF.2370. |
+| Runs | 6 live: run-6d031d10 running at specialist_backend_1; run-d4ee191e running at acceptance_author_3; run-dc127123 running at defect_fix_3_3; run-e7e6d72d running at acceptance_author_2; run-a9c7701c running at defect_fix_2_0; run-a891e8ac running at scaffold. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on c25e5891 (changed during the run tree, 2026-12-24 02:09 JST); `suite-production` RED on 7421c873 (clean tree, 2026-12-24 02:03 JST). |
+| Suites | `suite` green on c25e5891 (changed during the run tree, 2026-12-24 02:09 JST); `suite-production` green on c25e5891 (changed during the run tree, 2026-12-24 02:13 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -66,7 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); LF.2370 (c62c3491, a proven setup's venv lost when its record switched the image; notes-api 0/9) suites running 01:56, deploy after.** The shakedown
+00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370: a proven setup's venv lost when its record switched the image; notes-api 0/9).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
    PIN_URL=... PIN_MODEL_NAME=... loop.sh bench` (no SWITCHES_ON, no RUN_NAME); `loop.sh arms status|analyse`.

@@ -1681,21 +1681,14 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
             return os.environ[variable]
     # Then the language table's image for the executable: the one a proven setup's record names once it is written
     # (above), so the commands before the record and after it run in one image (LF.2370). Chosen by executable apart
-    # from the table, a custom setup made its `.venv` in `python:3.12-slim`, linked to `/usr/local/bin/python3`; once
-    # its record was written every command ran in the table's image, which has no such path, and `.venv/bin/python`
-    # was "not found" for the rest of the run. Every other toolchain's own built image comes from the same table (deep
-    # review 2026-11-18): `mvn`, `dotnet`, `php`, `composer`, `ruby` and `bundle` fell to a bare Debian.
+    # from the table, a custom setup made its virtual environment in a slim image whose interpreter path the table's
+    # image lacks, and that environment was "not found" for the rest of the run. Every other toolchain's own built
+    # image comes from the same table (deep review 2026-11-18); some had fallen to a bare Debian.
     from app.stacks.languages import image_for_executable
 
     tabled = image_for_executable(executable)
     if tabled:
         return tabled
-    if executable in _NODE_EXECUTABLES:
-        return "node:24-slim"
-    if executable in _PYTHON_EXECUTABLES:
-        return "python:3.12-slim"
-    if executable == "cargo":
-        return "rust:1-slim"
     if found is None and workspace is not None:
         # No pack record at all (a run started from an earlier product) and an executable no image is named for (`sh`,
         # `.venv/bin/pytest`): the image of the language the workspace's own files are written in. In the bare base a

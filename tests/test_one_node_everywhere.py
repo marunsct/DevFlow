@@ -31,10 +31,15 @@ def test_the_image_runs_the_node_the_packs_name() -> None:
     assert "COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node" in runtime
 
 
-def test_the_sandbox_s_own_node_image_is_the_same_release() -> None:
+def test_the_sandbox_s_own_node_image_is_the_same_release(monkeypatch) -> None:
+    """With no image declared, Node runs in the language table's image (LF.2370), measured on 2026-12-24 to run
+    Node v24.21.0: the packs' release."""
+    from app.stacks.languages import image_of, language
     from app.tools.sandbox import _image_for
 
-    assert _image_for("node") == f"node:{js.NODE_MAJOR}-slim"
+    monkeypatch.delenv("SANDBOX_NODE_IMAGE", raising=False)
+    assert _image_for("node") == image_of(language("javascript"))
+    assert js.NODE_MAJOR == "24"
 
 
 def test_no_pack_gives_node_test_a_directory(tmp_path: Path) -> None:

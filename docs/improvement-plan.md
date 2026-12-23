@@ -163,6 +163,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    of the run at 45 output tokens a second per call (ten runs sharing one server). One run in 63 of the week. Make the
    budget measure the run's own work, not the server's load, with nothing named for any engine: e.g. scale it by the
    throughput the run's own calls got against the server's measured lone-run rate, or count output tokens.
+   Second case, 12-24 06:15: csvsum-cli (9/9, 6/6, 6/6, mutation 0.818) stopped at 393 active minutes against
+   360 for an amber brief.
+21. `MEDIUM_BRIEF_AS_CHAINED_PARTS` cannot fire on either capability brief (12-24, CAP medium-1 chained-on): since
+   LF.2369 the cut is asked and answered, but each part must be green, and the fit check calls a part red for "a page
+   with its own service and accounts". Both medium-1 and medium-2 are red for that reason, among others, and the
+   first part has to keep the page and the accounts. So every chained-on run is built whole, and the on/off
+   comparison measures nothing. Decide after the week: let a part pass when only such a structural reason is left
+   and its size is inside the green band, or end the comparison. Until then the capability lane gives whole-brief
+   medium runs, either setting.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

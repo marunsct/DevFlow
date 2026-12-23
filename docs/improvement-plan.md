@@ -134,6 +134,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    LF.2338 took the green suite as proof the product was right and rewrote that unit test to a setup where right and
    wrong agree. A unit test that fails beside a green suite whose lock left a brief-contradiction note open on the
    same behaviour is evidence against the suite: raise the conflict, do not rewrite the unit test.
+16. A run released with no acceptance suite at all (roombook-api, 10/10 hidden by luck): its prose brief gave fewer than
+   two lines to number and the intake answered no success measures, so `criteria.number` returned none; the acceptance
+   author logged a warning and handed on to sprint planning, which planned criteria of its own; with no criteria the
+   suite was never written a sprint at a time, the sprint gate and release each said "every acceptance criterion passes"
+   over nothing, and only the completion notes said so afterwards. No criteria must never be a silent hand-off: number
+   the approved specification's behaviours (or ask the intake again), else stop as an unproven setup does; the sprint
+   gate and release refuse an empty set. First seen in any run; the same brief gave 10 criteria in an earlier run.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

@@ -19,8 +19,8 @@ refusing connections and was resumed at 11:52 at the same stage; it then ran und
   scored runs with mutation. This is the all-arms-off line, so no strengthening ran.
 - Two locked tests on the ordering of the top words (by count, then alphabetically) were reclassified under dispute.
 - One model reply was lost to the length limit (6% of the run's output) and identical calls were 3.5% against a mean of
-  0.6%. Both fall in the stretch after the ten-run change, when calls were taking 100 to 300 seconds; one run cannot
-  say whether the load caused them.
+  0.6%. The run spent its last half hour under ten runs at once (calls of 100 to 300 seconds); one run cannot say
+  whether the load caused either.
 
 ## Added value
 

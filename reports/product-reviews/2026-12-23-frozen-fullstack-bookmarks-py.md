@@ -16,8 +16,8 @@ arms A and E on, C and D off; LF.2338 on. Started 08:50 JST, finished 11:30 JST,
 
 ## What did not
 
-- Two locked tests were reclassified under dispute (the tag filter and the refusal of a bad title or URL), the same
-  two areas fullstack-bookmarks disputed during the shakedown.
+- Two locked tests were reclassified under dispute (the tag filter and the refusal of a bad title or URL); the tag
+  filter was disputed in the shakedown's fullstack-bookmarks run too.
 - A development-only dependency carries a known advisory; it does not ship.
 - 160 minutes, longer than the service families; most of it the page's fix rounds, where the fixer reached its
   model-call limit and its web lookup searched with the harness's own words (filed item 7).

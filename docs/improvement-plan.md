@@ -152,6 +152,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    for column alignment. Each call waits 1-3 min for the shared model, so one stage holds up every run. Measure the
    lead's calls and tokens per round across the week, then decide: a call budget for planning stages, or hand the
    diagnosis to the fixer with the failing evidence.
+19. Scoring rig, not harness (polls-api, capability 0/6 recorded, 6/6 on a rerun alone): the capability tests stopped
+   with a pytest internal error and no report, and the rig kept only 800 characters of the output, with no cause in them.
+   Two runs were scored at the same moment, so the shared `/tmp/pytest-of-<user>` folder is suspected. Also, the
+   rig's `.venv` check runs `python -c pass`, which passes when the venv's interpreter is another Python version
+   (a 3.12 venv on a 3.14 host): its packages are then not found. Give each scoring its own `--basetemp`, keep the
+   whole error, and check the venv against `pyvenv.cfg`'s version. Until then, score one run at a time.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

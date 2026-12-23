@@ -308,3 +308,11 @@ Owner: "yes start the shakedown, keep sealed containers on if they pass". The sh
 `SANDBOX_EXECUTION_MODE=container` behind the broker). If the shakedown passes (no run broken by the switches or the
 containers, `verify_packs` green, the escape check HELD), U2 stays on for the whole frozen week and the version at its end
 is frozen. Arm B (brief-only examples) failed its replay gate and is not an arm.
+
+## 2026-12-23 11:40-11:50 JST: the capability lane starts now; ten runs at once
+Owner: "start the medium run immediately", "make sure that we can run up to 10 runs concurrently", "yes go to ten runs".
+In force: the frozen week runs ten at once, nine from the arm queue and one in the capability lane (medium-1 and
+medium-2 in turn, `MEDIUM_BRIEF_AS_CHAINED_PARTS` on and off in turn), in place of the plan's five plus one.
+`MAX_CONCURRENT_RUNS=10` and `CELERY_CONCURRENCY=10` in `.env`, applied on the same image (57de4b64, so not a mixed
+version). The model server reports 8 slots, so calls queue at times; runs before the change are a separate block for
+the minutes measures. Memory is watched against the 12 GB floor.

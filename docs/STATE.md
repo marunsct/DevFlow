@@ -72,9 +72,9 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    released sealed, 14/14 hidden. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
    PIN_URL=... PIN_MODEL_NAME=... loop.sh bench` (no SWITCHES_ON, no RUN_NAME); `loop.sh arms status|analyse`.
-   Slots (plan section 4): five run the queue; the sixth is the capability lane, medium-1 and medium-2 in turn with
-   MEDIUM_BRIEF_AS_CHAINED_PARTS on and off in turn (`RUN_NAME="CAP <rig> chained-on|off"`). Until 11:40 all six took
-   the queue (my error, corrected at the next free slot; nothing cancelled).
+   Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
+   MEDIUM_BRIEF_AS_CHAINED_PARTS on and off in turn, `RUN_NAME="CAP <rig> chained-on|off"`, CONFIRM_LARGE=1). First
+   CAP run run-b607332b 11:39 (ARM 9 cancelled for it, its line returned). Limits 10 in `.env`, same image 57de4b64.
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

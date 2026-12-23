@@ -11,7 +11,7 @@
 
 - Full marks everywhere, and handoff 1.0, in 91 minutes.
 - Arm A kept all 3 tests it offered before the last lock. On 10 changes tried, the suite went from catching 0.7 to
-  all of them, the fourth such lift tonight.
+  all of them. Arm A raised the suite at the lock in six runs tonight.
 
 ## What did not
 

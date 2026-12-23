@@ -12,6 +12,7 @@ an empty result, and the caller decides what an absent report means.
 
 from __future__ import annotations
 
+import html
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
@@ -170,6 +171,21 @@ def _counted(root: ET.Element, text: str) -> int | None:
     return None
 
 
+#: An XML character reference left in an attribute after parsing: the reporter escaped it twice.
+_STILL_ESCAPED = re.compile(r"&(?:quot|amp|lt|gt|apos|#\d+|#x[0-9a-fA-F]+);")
+
+
+def _as_written(value: str | None) -> str:
+    """A title or suite name as its test wrote it.
+
+    Some reporters escape an attribute twice: measured, Node's JUnit reporter wrote a title's `"` as `&amp;quot;`, so
+    the parsed name kept `&quot;`, two tests that ran were called "never ran" for five rounds, and the run failed. A
+    value that still holds a character reference after parsing is unescaped once more.
+    """
+    value = (value or "").strip()
+    return html.unescape(value) if _STILL_ESCAPED.search(value) else value
+
+
 def parse(text: str) -> Report:
     """Parse a JUnit XML document. A malformed document is an empty report."""
     try:
@@ -183,8 +199,8 @@ def parse(text: str) -> Report:
         names: list[str] = []
         node = parent_of.get(case)
         while node is not None:
-            if node.tag.lower() == "testsuite" and (node.get("name") or "").strip():
-                names.append(node.get("name").strip())
+            if node.tag.lower() == "testsuite" and _as_written(node.get("name")):
+                names.append(_as_written(node.get("name")))
             node = parent_of.get(node)
         return " \u203a ".join(reversed(names))
 
@@ -206,8 +222,8 @@ def parse(text: str) -> Report:
             seconds = 0.0
         report.tests.append(
             TestResult(
-                name=(case.get("name") or "").strip(),
-                suite=(case.get("classname") or "").strip(),
+                name=_as_written(case.get("name")),
+                suite=_as_written(case.get("classname")),
                 file=(case.get("file") or "").strip(),
                 within=suites_around(case),
                 outcome=outcome,

@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 68bb906b committed; 57de4b64 deployed (not the same); the fix log's latest row LF.2367. |
+| Harness | 68bb906b committed; 57de4b64 deployed (not the same); the fix log's latest row LF.2368 (outcome-changing; suites then ship-live, 12-23 evening). |
 | Runs | 6 live: run-137e12ad running at product_manager; run-b9a00b19 running at acceptance_author_4; run-257996fc running at specialist_testing_3; run-b71d5924 running at acceptance_author_0; run-b607332b running at specialist_testing_4; run-bc10c8f7 running at consult_database. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |

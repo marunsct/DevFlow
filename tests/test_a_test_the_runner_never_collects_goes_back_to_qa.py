@@ -88,6 +88,28 @@ def test_a_title_with_an_escaped_quote_is_found_in_the_report(tmp_path) -> None:
     assert suite.tests_the_runner_never_ran(tmp_path, result) == []
 
 
+def test_a_title_with_double_quotes_in_a_report_that_escapes_twice_is_found(tmp_path) -> None:
+    """Measured: Node's JUnit reporter wrote `"` in a title as `&amp;quot;`, so the parsed name kept `&quot;` and two
+    tests that ran were named "never ran" for five rounds; the run failed with a suite that "proved nothing"."""
+    _suite(tmp_path, "test('[AC-1] shares a \"| a, b\" payment', () => {});\n"
+                     "test('[AC-2] keeps <b> & \"c\"', () => {});\n")
+    report = junit.parse(
+        '<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n'
+        '\t<testcase name="[AC-1] shares a &amp;quot;| a, b&amp;quot; payment" time="0.01" classname="test"/>\n'
+        '\t<testcase name="[AC-2] keeps &amp;lt;b&amp;gt; &amp;amp; &amp;quot;c&amp;quot;" time="0.01" classname="test"/>\n'
+        '</testsuites>\n<!-- tests 2 -->\n')
+    result = suite.AcceptanceResult(ran=True, exit_code=0, command="npm run test:acceptance", report=report)
+
+    assert suite.tests_the_runner_never_ran(tmp_path, result) == []
+    assert [test.name for test in report.tests] == ['[AC-1] shares a "| a, b" payment', '[AC-2] keeps <b> & "c"']
+
+
+def test_a_report_escaped_once_keeps_its_titles_as_written() -> None:
+    report = junit.parse('<testsuites><testcase name="[AC-1] a &quot;quoted&quot; &amp; plain title"/></testsuites>')
+
+    assert [test.name for test in report.tests] == ['[AC-1] a "quoted" & plain title']
+
+
 def test_a_file_the_runner_does_not_collect_is_named_as_the_reason(tmp_path) -> None:
     """Measured: a TypeScript service's QA wrote `api.spec.ts` where the runner collects `*.spec.js`; four rounds said
     only "make it a test of its own", the model kept the file, and the run failed with a suite that proved nothing."""

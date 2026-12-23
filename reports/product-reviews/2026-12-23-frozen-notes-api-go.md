@@ -23,4 +23,4 @@ runs at once.
 
 ## Added value
 
-A correct product built entirely under the heavier load, in about the time six-run runs of this family took.
+A correct product built entirely under the ten-run load.

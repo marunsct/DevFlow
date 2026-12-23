@@ -146,6 +146,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    query, name or place/name, so four hidden and four capability tests fail before reaching the product. First miss in
    19 pantry-api runs. Widen the probe from the product's own route list (a served OpenAPI document, else the routes
    under `/items`) so any write route that changes one item alone is found; re-score nothing already scored.
+18. The technical lead investigates instead of planning, at ten runs at once (12-24 night, two of ten live runs): after a
+   failed round, notes-api-ruby's lead made 42 tool calls over about 30 minutes, reading 2.1M tokens, including the
+   web framework's own source in `vendor/`. csvsum-cli's lead read 3.6M tokens over 30+ minutes, grepping the README
+   for column alignment. Each call waits 1-3 min for the shared model, so one stage holds up every run. Measure the
+   lead's calls and tokens per round across the week, then decide: a call budget for planning stages, or hand the
+   diagnosis to the fixer with the failing evidence.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

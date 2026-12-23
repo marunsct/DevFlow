@@ -23,5 +23,5 @@ refusing connections and was resumed at 11:52 at the same stage; most of it ran 
 
 ## Added value
 
-A correct product, quickly. The open review note is the same gap as in four earlier runs today: the review sees the
+A correct product, quickly. The open review note is the same gap as in several earlier runs today: the review sees the
 weak test and the lock goes ahead.

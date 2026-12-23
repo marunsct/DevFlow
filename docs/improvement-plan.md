@@ -124,6 +124,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    override of the vulnerable dependency, confirmed by the milestone review three minutes before release): the release
    gap quoted the earlier review round. Re-check a gating finding against the shipped files (or the dependency resolution)
    before listing it as open.
+14. With ten runs on an 8-slot server, the start gate's model probe got "HTTP 503 The server is busy; retry later" and
+   refused a run ("the models are not all ready"); a second probe passed. A busy answer from a server that lists the
+   model is a server at capacity, not one that is down: wait and retry within the probe before refusing.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

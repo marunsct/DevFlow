@@ -20,8 +20,8 @@ deploy.
 ## What did not
 
 - A weak locked suite: 0.25 of the planted bugs caught on its own, 0.667 with the unit tests.
-- Handoff scored 0.75, because the run stopped before its release documents were finished.
-- Design took 55 minutes. The architect made 37 calls over three rounds.
+- Handoff scored 0.75. The run stopped before release, so the release step never checked the documents.
+- Planning took 55 minutes of model time. The architect made 37 calls.
 
 ## Added value
 

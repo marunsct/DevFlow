@@ -24,7 +24,7 @@ overwrites the run's other records. Read this run's capability as 6/6. The rig f
 - Four major milestone-review findings were still open at release. Two are on `_poll_id_or_none`, one is on how
   `create_vote_view` parses the request, and one is on a unit test file named as evidence.
 - Five review notes were still open at the lock. One is a `PORT` test that compares two values the fixture itself sets.
-- 324 minutes, the longest arm-queue run of the night. Its technical lead was one of the slow planning stages (item 18).
+- 324 minutes. Its technical lead was one of the slow planning stages (item 18).
 
 ## Added value
 

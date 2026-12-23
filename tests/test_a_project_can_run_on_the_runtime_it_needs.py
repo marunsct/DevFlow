@@ -159,8 +159,11 @@ def test_in_container_mode_the_image_is_the_pinned_version(cache, tmp_path):
     use(workspace, "node", "22", fetch=_node_registry(_archive("node-v22.23.3-linux-x64", "node")))
 
     assert sandbox._image_for("npm", workspace) == "node:22.23.3-slim"
-    assert sandbox._image_for("python3", workspace) == os.environ.get("SANDBOX_PYTHON_IMAGE", "python:3.12-slim")
-    assert sandbox._image_for("npm") == os.environ.get("SANDBOX_NODE_IMAGE", "node:24-slim")
+    from app.stacks.languages import image_of, language
+
+    assert sandbox._image_for("python3", workspace) == os.environ.get("SANDBOX_PYTHON_IMAGE",
+                                                                      image_of(language("python")))
+    assert sandbox._image_for("npm") == os.environ.get("SANDBOX_NODE_IMAGE", image_of(language("javascript")))
 
 
 def test_specialists_are_given_it_and_its_description_names_no_product(tmp_path):

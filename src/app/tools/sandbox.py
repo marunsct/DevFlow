@@ -1633,6 +1633,17 @@ def _run_and_watch_the_tree(
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
+_NODE_EXECUTABLES = frozenset({"npm", "npx", "node", "yarn", "pnpm"})
+_PYTHON_EXECUTABLES = frozenset({"python", "python3", "pip", "pip3", "pytest", "uv", "django-admin", "alembic"})
+#: The image an operator declared for a toolchain's executables (`SANDBOX_<toolchain>_IMAGE`), in the order asked.
+_CONFIGURED_IMAGES = (
+    (_NODE_EXECUTABLES, "SANDBOX_NODE_IMAGE"),
+    (_PYTHON_EXECUTABLES, "SANDBOX_PYTHON_IMAGE"),
+    (frozenset({"cargo"}), "SANDBOX_RUST_IMAGE"),
+    (frozenset({"go", "gotestsum", "gofmt"}), "SANDBOX_GO_IMAGE"),
+)
+
+
 def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     """The image a command runs in: its pack's image, else the version this workspace pinned, else the image of its
     pack's language (the language table's), else the configured one for its executable.
@@ -1664,22 +1675,27 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     tabled_for_the_pack = image_of(row) if row is not None else None
     if tabled_for_the_pack:
         return tabled_for_the_pack
-    if executable in {"npm", "npx", "node", "yarn", "pnpm"}:
-        return os.environ.get("SANDBOX_NODE_IMAGE", "node:24-slim")
-    if executable in {"python", "python3", "pip", "pip3", "pytest", "uv", "django-admin", "alembic"}:
-        return os.environ.get("SANDBOX_PYTHON_IMAGE", "python:3.12-slim")
-    if executable == "cargo":
-        return os.environ.get("SANDBOX_RUST_IMAGE", "rust:1-slim")
-    # Every other toolchain's own built image, from the language table (deep review 2026-11-18): `mvn`, `dotnet`,
-    # `php`, `composer`, `ruby` and `bundle` fell to a bare Debian with no toolchain at all, and `go` to Go 1.22 while
-    # the packs and the worker are on 1.26.
+    # An image the operator declared for these executables comes first.
+    for executables, variable in _CONFIGURED_IMAGES:
+        if executable in executables and os.environ.get(variable):
+            return os.environ[variable]
+    # Then the language table's image for the executable: the one a proven setup's record names once it is written
+    # (above), so the commands before the record and after it run in one image (LF.2370). Chosen by executable apart
+    # from the table, a custom setup made its `.venv` in `python:3.12-slim`, linked to `/usr/local/bin/python3`; once
+    # its record was written every command ran in the table's image, which has no such path, and `.venv/bin/python`
+    # was "not found" for the rest of the run. Every other toolchain's own built image comes from the same table (deep
+    # review 2026-11-18): `mvn`, `dotnet`, `php`, `composer`, `ruby` and `bundle` fell to a bare Debian.
     from app.stacks.languages import image_for_executable
 
     tabled = image_for_executable(executable)
-    if executable in {"go", "gotestsum", "gofmt"} and tabled:
-        return os.environ.get("SANDBOX_GO_IMAGE", tabled)
     if tabled:
         return tabled
+    if executable in _NODE_EXECUTABLES:
+        return "node:24-slim"
+    if executable in _PYTHON_EXECUTABLES:
+        return "python:3.12-slim"
+    if executable == "cargo":
+        return "rust:1-slim"
     if found is None and workspace is not None:
         # No pack record at all (a run started from an earlier product) and an executable no image is named for (`sh`,
         # `.venv/bin/pytest`): the image of the language the workspace's own files are written in. In the bare base a

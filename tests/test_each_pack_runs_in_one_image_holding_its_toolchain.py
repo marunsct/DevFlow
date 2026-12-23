@@ -107,14 +107,17 @@ def test_a_workspace_on_a_pack_runs_every_command_in_the_pack_s_image(tmp_path, 
 
 
 def test_without_a_pack_the_image_is_still_chosen_by_executable(tmp_path):
+    """With no record, an executable runs in its language's own image (LF.2370), the one its record will name."""
+    from app.stacks.languages import image_of, language
+
     with mock.patch.dict(os.environ, {}, clear=False):
         for key in ("SANDBOX_NODE_IMAGE", "SANDBOX_PYTHON_IMAGE", "SANDBOX_RUST_IMAGE", "SANDBOX_BASE_IMAGE"):
             os.environ.pop(key, None)
-        assert sandbox._image_for("npm", tmp_path) == "node:24-slim"
-        assert sandbox._image_for("python3", tmp_path) == "python:3.12-slim"
-        assert sandbox._image_for("cargo", tmp_path) == "rust:1-slim"
+        assert sandbox._image_for("npm", tmp_path) == image_of(language("javascript"))
+        assert sandbox._image_for("python3", tmp_path) == image_of(language("python"))
+        assert sandbox._image_for("cargo", tmp_path) == image_of(language("rust"))
         assert sandbox._image_for("make", tmp_path) == "debian:12-slim"
-        assert sandbox._image_for("npm") == "node:24-slim"
+        assert sandbox._image_for("npm") == image_of(language("javascript"))
 
 
 @pytest.mark.parametrize("executable, toolchain", [

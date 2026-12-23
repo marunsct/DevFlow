@@ -374,6 +374,12 @@ deploy wipes the worker's `/tmp` and `docker logs`.
 
 ## 6. Things that bite
 
+- **More runs at once need more Postgres connections.** Each worker pool process keeps pools of its own (the
+  checkpointer's up to 20, auth, plugins, run store), all as the superuser. On 12-23, `CELERY_CONCURRENCY=10` filled
+  the default 100 with idle pooled connections within a minute, reserved superuser slots included; three runs failed on
+  `too many clients already` (resumed after). The db service now starts with `max_connections=300`
+  (`POSTGRES_MAX_CONNECTIONS`) and 2 GB; ten runs hold about 120. If Postgres is full, nothing can connect to change it:
+  stop worker and app, `docker compose up -d --no-build db`, start them again (orphan recovery resumes the runs).
 - **Copy a workspace for an audit into a new, empty folder.** `docker cp` or `tar x` into a folder that holds an
   earlier copy merges the two: on 12-04 an audit's reused scratch folder showed a word-statistics suite and a `v2.diff`
   among a page product's lock versions, read as a leak between runs; the run's own workspace, and every other one in

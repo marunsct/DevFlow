@@ -19,7 +19,7 @@ Before the fix, notes-api failed 0/9 on exactly that.
 - Arm A offered 4 tests before the last lock and kept all 4. On 10 conclusive of 11 changes tried, the suite went
   from catching 0.6 to all of them.
 - Arm D sent 3 test files back at writing, and all 3 were fixed there.
-- The final mutation score is 0.75, against 0.333 for the week's first falcon run (ARM 37, arms off).
+- The final mutation score is 0.75, against 0.333 for the week's first falcon run (ARM 37, no arms on).
 
 ## What did not
 

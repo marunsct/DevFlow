@@ -15,13 +15,13 @@
 
 ## What did not
 
-- Seven review notes were open at the lock, all naming tests the suite lacks: an empty list, an absent `body`, `id`
+- At least seven review notes were open at the lock, all naming tests the suite lacks: an empty list, an absent `body`, `id`
   as a number, the `Location` header, malformed JSON, and two more on headers and methods. The suite still caught
   every planted bug.
 - LF.2338 rewrote one unit test file, and the rewrite was put back.
-- 256 minutes, with 14 refused tool calls, mostly role permissions and command time limits.
+- 256 minutes, with 14 refused tool calls, among them role permissions and command time limits.
 
 ## Added value
 
-A correct Java service with a full-strength suite. Arm A's lift from 0.3 to 0.9 is the clearest single measurement
-for it this week.
+A correct Java service with a full-strength suite. Arm A's lift from 0.3 to 0.9 is the largest single lift for it
+tonight.

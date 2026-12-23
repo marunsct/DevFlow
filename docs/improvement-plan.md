@@ -107,6 +107,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the failure the machine printed, never from the harness's own sentences.
 8. Arm A's measure overstates the suite in 4 of 9 shakedown runs (0.7-1.0 against the scorer's 0.33-0.667): its changes
    are easier than the scorer's. Read the frozen week's pairs first; if the gap holds, widen arm A's change kinds.
+9. Two harness voices gave a fixer opposite orders for seven rounds: the interface-contract edge check demanded that a
+   list sent as `body` be refused (the contract's field cannot hold it), while adopted specialist advice called that
+   refusal "invented" (the brief names only the title rule) and asked for it removed; 2 fixes reverted. Settle which
+   one rules before either is sent (the contract, if it was locked against the brief), and never send both.
+10. Under ten runs at once, identical calls averaged about 5% (six runs: about 2.5%) and 2 of 6 runs lost a reply to
+   the length limit (none of 21 at six). Read across the week before acting; it may be load, not the harness.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

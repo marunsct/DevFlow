@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 68bb906b committed; 57de4b64 deployed (not the same); the fix log's latest row LF.2368 (outcome-changing; suites then ship-live, 12-23 evening). |
+| Harness | 1c95d483 deployed 12-23 19:23 JST (LF.2368, outcome-changing; both suites green); the ten runs live then are `mixed_versions`; latest fix-log row LF.2368. |
 | Runs | 6 live: run-137e12ad running at product_manager; run-b9a00b19 running at acceptance_author_4; run-257996fc running at specialist_testing_3; run-b71d5924 running at acceptance_author_0; run-b607332b running at specialist_testing_4; run-bc10c8f7 running at consult_database. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
@@ -66,7 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-00. **Frozen week from 12-23 08:55 JST on 57de4b64 (deployed; no deploys but an outcome-changing fix).** The shakedown
+00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368, titles escaped twice; resume splitbill-cli next).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
    PIN_URL=... PIN_MODEL_NAME=... loop.sh bench` (no SWITCHES_ON, no RUN_NAME); `loop.sh arms status|analyse`.

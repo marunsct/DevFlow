@@ -113,6 +113,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    one rules before either is sent (the contract, if it was locked against the brief), and never send both.
 10. Under ten runs at once, identical calls averaged about 5% (six runs: about 2.5%) and 2 of 6 runs lost a reply to
    the length limit (none of 21 at six). Read across the week before acting; it may be load, not the harness.
+11. A testing specialist wrote the same refused test file (it read the product's source as text) 13 times in one
+   21-minute stage; the repeat note did not turn it. After the second identical refusal, end the stage's writes to that
+   file with the refusal's reason as the stage's finding, or hand back the rule with a worked example of the allowed form.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

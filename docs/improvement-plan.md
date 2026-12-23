@@ -99,6 +99,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    product passed every hidden test was failed on its budget while fighting such tests.
 5. Arm A refuses an offered test that "could not be cut from its file" (4 of 13 in one run): take the quoted test out
    of its file by its parsed span, not its text, so a good test is not lost to a mechanical cause.
+6. A unit test that regressed and then vanished from the results (its file rewritten by the fixer) leaves its defect
+   "unverified" round after round (8 times in one run, acceptance green throughout). Settle it explicitly: a removed
+   regressed test is either a rename (match it by body) or a deletion of a failing test, refused as such.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

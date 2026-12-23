@@ -158,6 +158,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    rig's `.venv` check runs `python -c pass`, which passes when the venv's interpreter is another Python version
    (a 3.12 venv on a 3.14 host): its packages are then not found. Give each scoring its own `--basetemp`, keep the
    whole error, and check the venv against `pyvenv.cfg`'s version. Until then, score one run at a time.
+20. The whole-run budget counts time queued behind other runs (fullstack-bookmarks-py, 8/8 hidden, 7/7 quality and
+   capability, ended failed): it stopped at 260 active minutes against 240 for a green brief, with the model busy 91%
+   of the run at 45 output tokens a second per call (ten runs sharing one server). One run in 63 of the week. Make the
+   budget measure the run's own work, not the server's load, with nothing named for any engine: e.g. scale it by the
+   throughput the run's own calls got against the server's measured lone-run rate, or count output tokens.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

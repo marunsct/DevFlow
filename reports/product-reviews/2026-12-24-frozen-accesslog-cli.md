@@ -18,7 +18,7 @@
 - One capability test fails, and it is a real defect. A log line whose status or size is not a number should be
   skipped and count for nothing. The product counted such lines (2 requests, 310 bytes, where 1 and 10 were expected).
 - At least five review notes were open at the lock. One is the missing check that `-` counts as 0 bytes rather than
-  being dropped, which sits next to the defect above.
+  being dropped, a rule close to the defect above.
 
 ## Added value
 

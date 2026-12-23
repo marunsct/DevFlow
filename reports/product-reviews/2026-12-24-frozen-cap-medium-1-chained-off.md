@@ -14,8 +14,8 @@ The run stopped at its foundation sprint, as medium-2 chained-off did on 12-23. 
 found `POST /auth/refresh` answering 401. The sprint was planned again, and AC-23 still failed after it, so the
 escalation stopped the run.
 
-Every hidden and quality test still passes. The hidden set does not reach token refresh, or the 17 criteria never
-built, so 17/17 overstates this product: only 15 of 32 criteria pass. The locked suite caught 0.167 of the planted
+Every hidden and quality test still passes. The hidden set reaches neither token refresh nor the 17 criteria that do
+not pass, so 17/17 overstates this product: only 15 of 32 criteria pass. The locked suite caught 0.167 of the planted
 bugs.
 
 ## Against the other capability runs

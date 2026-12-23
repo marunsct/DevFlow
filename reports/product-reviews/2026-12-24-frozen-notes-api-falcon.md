@@ -26,5 +26,5 @@
 
 ## Added value
 
-A correct service under a weak suite and unit tests aimed at the wrong module. The unit-test-target gap ("Code the
-product does not run") is a recurring note worth totalling after the week.
+A correct service under a weak suite and unit tests aimed at the wrong module. The unit-test-target note ("Code the
+product does not run") is worth counting across the week's runs after it.

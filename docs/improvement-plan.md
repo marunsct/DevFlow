@@ -102,6 +102,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
 6. A unit test that regressed and then vanished from the results (its file rewritten by the fixer) leaves its defect
    "unverified" round after round (8 times in one run, acceptance green throughout). Settle it explicitly: a removed
    regressed test is either a rename (match it by body) or a deletion of a failing test, refused as such.
+7. The stuck-fixer web lookup built its query from the defect's harness wording ("The suite's own failures are measured
+   again after...") and sent it to GitHub, Stack Exchange and the search engine: a wasted lookup. Build the query from
+   the failure the machine printed, never from the harness's own sentences.
+8. Arm A's measure overstates the suite in 4 of 9 shakedown runs (0.7-1.0 against the scorer's 0.33-0.667): its changes
+   are easier than the scorer's. Read the frozen week's pairs first; if the gap holds, widen arm A's change kinds.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

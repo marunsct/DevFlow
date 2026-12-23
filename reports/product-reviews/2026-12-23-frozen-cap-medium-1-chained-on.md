@@ -20,7 +20,7 @@ runs at once; ended 19:52 JST on the run budget.
 
 - Half the brief was never built. The hidden tests passing in full says they sample what sprint 1 covered, not the
   whole brief; this rig's hidden score alone overstates a partial delivery.
-- **The locked suite caught only 0.25 of the code changes** (0.583 with the unit tests), the lowest score of the day.
+- **The locked suite caught only 0.25 of the code changes** (0.583 with the unit tests), the second lowest today (expenses-api 0.167).
   21 defects were left open, among them the run's own "the product's foundation does not hold" raised in both rounds.
 - A blocking milestone-review finding (stored data destroyed) was still open at release; five milestone-review
   findings were recorded as risks, not fixed. Handoff 0.75: data shipped with the product and no CI file.

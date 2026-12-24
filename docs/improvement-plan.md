@@ -248,6 +248,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    week: an advisory the release reader would name, with a same-major fixed version, becomes a defect for a fixer
    before release (general: the reader already gives the package, ecosystem and fixed version), and measure false
    alarms and shipped advisories.
+28. A pool process killed mid-call leaves its in-flight marker until the worker restarts (12-24, after item 26's kill):
+   the dead run's marker stayed in the gate's `inflight` folder for 2 h 25 min, so `room_on` counted a dead run as a
+   live one holding a share of the server, every long call's notice named it as "also serving", and the next deploy
+   would have waited on it. Removed by hand at 18:25 JST (the one marker whose process was gone; what the worker
+   does at its start). After the week: when the worker notices a lost pool process, remove the markers that carry
+   its process id, with a test that a lost process's marker no longer counts in `room_on`.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

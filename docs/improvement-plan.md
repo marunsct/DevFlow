@@ -264,6 +264,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    stopped on another criterion (AC-8, sign-in), so the false defect did not decide it, but it took fix effort. Seen
    in no other of the last 150 runs. After the week: a 409 is not a length refusal (leave it unjudged, like 413 and
    429), with a test that fails on the old probe.
+30. **A specification may move the routes the brief names, and nothing holds it back** (12-24, CAP medium-2 whole,
+   1/20 hidden; the 12-23 medium-2 run, 5/20, did the same). The brief names `POST /auth/register`, `POST /products`,
+   `POST /orders`; both specifications mounted every router under `/api`, and the hidden tests got 404 on nearly
+   every call. The architecture review saw it and rated it Minor, advising the test steps take the prefix and "the
+   interface_contract paths stay as they are". No check compares the interface contract's paths with the paths the
+   brief names (`brief_mismatch` stayed false). The highest-cost finding of the capability lane. After the week, general:
+   read the method-and-path pairs a brief states, and hold the interface contract to them (a path the brief names and
+   the contract moves is a major finding the review cannot settle as minor, and the release check calls the brief's
+   own path); a test that fails on the old code with a brief naming `/things` and a contract mounting `/api/things`.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

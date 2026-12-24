@@ -251,6 +251,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    Second kill, 12-25 01:36 JST: CAP medium-1 whole (in drafting, 4.6 h in); the sampler read the worker at 4.5 GB
    of 8 at 01:35:47 and 5.2 GB at 01:36:18, then 4.0 GB after the kill. Left failed, scored;
    its stale in-flight marker removed (item 28). A scoring (textkit-lib) was running in the worker.
+   Third, 12-25 01:43: notes-api-ruby (in `defect_fix`), with the worker at 4.0 GB of its 8: not the worker's limit.
+   The Docker VM itself (10 GB, read in the worker's /proc/meminfo) had 2.7 GB available and 25 MB of its 4 GB swap
+   free; the runs' sandbox containers, the scorer's and the owner's other projects share it. All three kills came
+   with a scoring running. After the week: size the runs at once to the VM's memory (read, not configured), and run
+   a scoring's mutation step only when the VM has room.
 27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
    notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
    critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the

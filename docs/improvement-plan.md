@@ -292,6 +292,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    not sent again without the picture and the run failed in its acceptance writer. One run of the week. Built
    (LF.2374), not deployed: held for after the week with LF.2371-2373 (one run in about 110; a deploy now would put
    the ten live runs outside the one-commit arm analysis).
+33. A release probe held a route the brief gives no body to a rule only the specification states (12-25 00:40,
+   polls-api, 9/9 hidden, verdict not deliverable): `POST /polls/{id}/close` with an unparseable body was answered 200,
+   which the brief allows ("closes a poll and answers 200 with the poll"). The probe's finding was the only blocking
+   gap. "At release a harness probe still finds" blocked 36 scored runs, 20 of which lost a hidden test. After the
+   week, general: a probe finding about a request's body on a route whose brief line names no body is a note, not
+   blocking, unless the brief states the refusal; test it with a body-less brief route and an ignored body.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

@@ -225,7 +225,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    at release as one that "says the product loses stored data" (notes-api-csharp); the data-loss reading misfired.
 24. Arm A (`LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK`) ends after one round when the model offers no test, even with
    changes still unnoticed (12-24, notes-api-rust: 5 of 10 unnoticed, 0 offered, suite left at 0.5). In the week's
-   arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5), and a fifth at 11:33 (notes-api-csharp, 4 unnoticed); in every other run with a change unnoticed the model
+   arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5), a fifth at 11:33 (notes-api-csharp, 4 unnoticed), and a sixth at 20:21 (notes-api-js, 8 of 10 unnoticed, suite left
+   at 0.2 though it still scored 9/9); in every other run with a change unnoticed the model
    offered tests. After the week: when a round offers nothing and a change is still unnoticed, give one more round
    that names that change, and measure it.
 25. A suite ended at its time limit in a sealed command container was told its report setting was wrong (12-24,

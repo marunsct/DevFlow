@@ -256,6 +256,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    free; the runs' sandbox containers, the scorer's and the owner's other projects share it. All three kills came
    with a scoring running. After the week: size the runs at once to the VM's memory (read, not configured), and run
    a scoring's mutation step only when the VM has room.
+   Fourth, 12-25 02:19: league-api (in `acceptance_author_0`), no scoring running; the VM at 1.1 GB available, swap
+   gone, with about ten containers of another project started in it in the 20 minutes before. Held at eight runs.
 27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
    notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
    critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the

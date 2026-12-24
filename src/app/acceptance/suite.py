@@ -1626,6 +1626,14 @@ def _ended_at_the_limit(report_path: str) -> str:
     )
 
 
+def _ended_at_its_limit(code: int, outcome: Any) -> bool:
+    """Whether the run was ended at its time limit: the time-out exit status, or - in a sealed command container,
+    which answers a run it ended with no exit status at all - the sandbox's time-out error."""
+    from app.tools.sandbox import held_to_its_time_limit  # noqa: PLC0415 - the sandbox's own reading of its answer
+
+    return code == _TIME_LIMIT_EXIT or held_to_its_time_limit(outcome)
+
+
 def _no_report(project_dir: Path, report_path: str, started: float, command: str = "", output: str = "") -> str:
     """Why a run left no report: where it was looked for and the JUnit files this run did write.
 
@@ -1845,7 +1853,7 @@ def _run_once(repo_root: str | Path, runner: Runner | None, save: bool) -> Accep
         output=output[-OUTPUT_TAIL_CHARS:],
         server_log=what_the_server_logged(output),
         repairs=repairs,
-        problem="" if report.found else _ended_at_the_limit(report_path) if code == _TIME_LIMIT_EXIT else _no_report(
+        problem="" if report.found else _ended_at_the_limit(report_path) if _ended_at_its_limit(code, outcome) else _no_report(
             Path(repo_root) / project, report_path, started, unwritten_by, output
         ),
     )

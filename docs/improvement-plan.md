@@ -228,6 +228,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5), and a fifth at 11:33 (notes-api-csharp, 4 unnoticed); in every other run with a change unnoticed the model
    offered tests. After the week: when a round offers nothing and a change is still unnoticed, give one more round
    that names that change, and measure it.
+25. A suite ended at its time limit in a sealed command container was told its report setting was wrong (12-24,
+   web-todo, failed at the suite after five rounds): that container answers a run it ended with no exit status, so
+   the time-out was read as an ordinary exit. **Fixed, LF.2372, not deployed** (one run of about 90 in the week; held
+   with LF.2371 for after the week, so the live runs stay on one commit). Still to look at: even the suite's dry run
+   was ended at 30 seconds, so the suite itself hung at load.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

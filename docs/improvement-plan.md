@@ -221,6 +221,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    `GATING_FINDING_HOLDS_RELEASE` is on (compose) and held web-todo-react's release once; the findings were still open
    after that one pass. After the week: read what the held pass did in these runs, and whether a finding that names a
    brief's own stated limit should never be filtered.
+24. Arm A (`LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK`) ends after one round when the model offers no test, even with
+   changes still unnoticed (12-24, notes-api-rust: 5 of 10 unnoticed, 0 offered, suite left at 0.5). In the week's
+   arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5); in every other run with a change unnoticed the model
+   offered tests. After the week: when a round offers nothing and a change is still unnoticed, give one more round
+   that names that change, and measure it.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

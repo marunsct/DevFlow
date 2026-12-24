@@ -171,7 +171,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    Second case, 12-24 06:15: csvsum-cli (9/9, 6/6, 6/6, mutation 0.818) stopped at 393 active minutes against
    360 for an amber brief.
    Third case, 12-24 10:30: shortlinks-api (8/8, 4/4, 7/7) stopped at 269 against 240; 207 paced.
-   Fourth, 12-24 14:42: CAP medium-1 (17/17) stopped at 502 against 480 for a red brief in its second sprint; 381 paced. Deploy held for
+   Fourth, 12-24 14:42: CAP medium-1 (17/17) stopped at 502 against 480 for a red brief in its second sprint; 381 paced.
+   Fifth, 12-24 20:30: fullstack-bookmarks (8/8, 7/7, 7/7, mutation 1.0) stopped at 270 against 240; 75 min waited,
+   195 paced. Deploy held for
    after the week (my call at 10:40 under the owner's ten-minute rule): a deploy now would put the ten live runs
    outside the one-commit arm analysis, and no hidden test was lost.
    **Design (owner 12-24 10:00 JST: "if the harness waits for model it should not count as build time, similarly

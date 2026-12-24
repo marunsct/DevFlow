@@ -45,10 +45,10 @@ MOST_APPROVALS = 60
 
 
 def _copy(workspace: Path, tag: str) -> Path:
-    from mutate import _neither_a_file_nor_a_folder  # noqa: PLC0415 - beside this script
+    from mutate import copy_of  # noqa: PLC0415 - beside this script
 
     copy = workspace.parent / f".strengthen-{tag}-{workspace.name}-{int(time.time())}"
-    shutil.copytree(workspace, copy, symlinks=True, ignore=_neither_a_file_nor_a_folder)
+    copy_of(workspace, copy)
     return copy
 
 

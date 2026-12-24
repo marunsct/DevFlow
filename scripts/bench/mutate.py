@@ -55,24 +55,40 @@ from app.acceptance.mutation import (  # noqa: E402 - run inside the worker, whe
 REDRAWS_PER_WANTED = 3
 
 
-def _neither_a_file_nor_a_folder(directory: str, names: list[str]) -> set[str]:
-    """What `copytree` leaves out: sockets and pipes a toolchain left behind, which cannot be copied.
+def _left_out(directory: str, names: list[str]) -> set[str]:
+    """What `copytree` leaves out: what cannot be copied - sockets and pipes a toolchain left behind, and files or
+    folders the product's own tests made unreadable.
 
     Measured on a C# run: .NET's diagnostic sockets under `.agent-home/tmp` failed the copy, and the run had no
-    mutation score.
+    mutation score. Measured on a CLI run: a test's file made unreadable (to check the product's error for it), left
+    under `.agent-home/tmp`, failed the copy the same way.
     """
     import stat
 
     left = set()
     for name in names:
+        path = os.path.join(directory, name)
         try:
-            mode = os.lstat(os.path.join(directory, name)).st_mode
+            mode = os.lstat(path).st_mode
         except OSError:
             left.add(name)
             continue
-        if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
+        if stat.S_ISLNK(mode):
+            continue
+        if stat.S_ISREG(mode):
+            readable = os.access(path, os.R_OK)
+        elif stat.S_ISDIR(mode):
+            readable = os.access(path, os.R_OK | os.X_OK)
+        else:
+            readable = False
+        if not readable:
             left.add(name)
     return left
+
+
+def copy_of(workspace: Path, copy: Path) -> None:
+    """`workspace` copied to `copy`, links kept as links, and what cannot be copied left out (`_left_out`)."""
+    shutil.copytree(workspace, copy, symlinks=True, ignore=_left_out)
 
 
 def mutate(workspace: Path, out: Path, count: int = 12, redraws: int | None = None) -> dict:
@@ -82,7 +98,7 @@ def mutate(workspace: Path, out: Path, count: int = 12, redraws: int | None = No
     # only that volume. Measured: a copy under the worker's /tmp could not be mounted, every container-mode run read
     # "no test passes on the unchanged product", and its mutation score went unrecorded.
     copy = workspace.parent / f".mutate-{workspace.name}-{int(time.time())}"
-    shutil.copytree(workspace, copy, symlinks=True, ignore=_neither_a_file_nor_a_folder)
+    copy_of(workspace, copy)
     try:
         return _mutate_the_copy(workspace, copy, out, count, redraws)
     finally:

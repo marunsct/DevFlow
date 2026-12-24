@@ -315,6 +315,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    from 1 note to 0. After the week, general: the release's edge probes count the stored records before and after
    each refused write and call a refusal that changed them a blocking finding; test it with a product that empties
    its store on a parse error.
+35. The foundation smoke took an account route for the main resource (12-25 08:36, CAP medium-2 whole, 10/20 hidden,
+   stopped): `POST /auth/refresh` was smoked as the create with the sign-in's access token, answered 401, and its false
+   blocking defect held every other fixer back until the run stopped. Seven runs show it, every one a medium run, every one failed. Built as
+   LF.2376 (outcome-changing on every medium run); deployed with the held LF.2371-2375 at the 12-25 gap once both
+   suites are green.
+36. Still filed from the 12-16 launch path (LF.2203, LF.2261-2264, moved here from STATE 0c on 12-25): openhours
+   `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1),
+   HTTP/page contract lines, unit-test rewrite cycles.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 06:53 JST (written by `loop.sh state`). Harness 39e1a558 committed; c25e5891 deployed (not the same).
-**Live, and stopped in the last day:** run-778acb28 running at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch; run-1b5fc47f failed at awaiting_approval:acceptance_author_1
-**Last scored:** run-be3dbd36 notes-api-csharp 9/9 (completed, 107 active min, handoff 1.0; scored 12-25 06:43 JST); run-dcf6dbc3 signups-api 10/10 (completed, 201 active min, handoff 1.0; scored 12-25 04:30 JST); run-81c22849 tipsplit-page 9/9 (completed, 174 active min, handoff 1.0; scored 12-25 04:20 JST).
+**As of:** 12-25 08:41 JST (written by `loop.sh state`). Harness e16721c7 committed; c25e5891 deployed (not the same).
+**Live, and stopped in the last day:** run-778acb28 failed at failed; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch; run-1b5fc47f failed at awaiting_approval:acceptance_author_1
+**Last scored:** run-778acb28 medium-2 10/20 (failed, handoff 0.75; scored 12-25 08:37 JST); run-be3dbd36 notes-api-csharp 9/9 (completed, 107 active min, handoff 1.0; scored 12-25 06:43 JST); run-dcf6dbc3 signups-api 10/10 (completed, 201 active min, handoff 1.0; scored 12-25 04:30 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 39e1a558 committed; c25e5891 deployed (not the same); the fix log's latest row LF.2375. |
-| Runs | 6 live: run-778acb28 running at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch; run-1b5fc47f failed at awaiting_approval:acceptance_author_1. |
+| Harness | e16721c7 committed; c25e5891 deployed (not the same); the fix log's latest row LF.2376. |
+| Runs | 6 live: run-778acb28 failed at failed; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch; run-1b5fc47f failed at awaiting_approval:acceptance_author_1. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c25e5891 (changed during the run tree, 2026-12-24 02:09 JST); `suite-production` green on c25e5891 (changed during the run tree, 2026-12-24 02:13 JST). |
@@ -71,11 +71,13 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
    PIN_URL=... PIN_MODEL_NAME=... loop.sh bench` (no SWITCHES_ON, no RUN_NAME); `loop.sh arms status|analyse`.
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
-   built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). First
-   medium-1 chained-on never cut its brief (fixed: LF.2369, deployed b8430861 12-24 00:35); medium-2 chained-off stopped at its foundation (5/20); medium-1 chained-off 15/32 criteria (17/17 hidden); medium-1 chained-on (built whole) live, then medium-2 whole. Limits 10 in `.env`;
-   Postgres 300 connections. Held for after the week: LF.2371-2374.
-0b. **12-25 02:31: run-778acb28 (CAP) and run-be3dbd36 paused by me** (Docker VM memory, item 26); resumed one at a time (05:38, 06:54).
-0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
+   built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). CAP so far:
+   medium-1 chained-on never cut its brief (LF.2369); medium-2 chained-off 5/20; medium-1 chained-off 17/17 hidden; medium-1 whole OOM; medium-2 whole 1/20, 10/20. Limits 10 in `.env`;
+   Postgres 300 connections. Held: LF.2371-2375 (deploying with LF.2376, 0b).
+0b. **12-25 02:31: two runs paused by me** (Docker VM memory, item 26); resumed one at a time (05:38, 06:54).
+   08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh` (7 medium runs): LF.2376; **deploy LF.2371-2376**
+   at this gap after both suites, then one run at a time (next CAP medium-1 whole, ARM N=120).
+0c. Launch path of 12-16 (deployed 78e00d5a): superseded by the combined plan (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).

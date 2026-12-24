@@ -121,6 +121,13 @@ class Result:
     server_log: str = ""
 
 
+#: A route that renews, ends, checks or changes an account's session or secret: no record of the product's own, so never
+#: the smoke's create (LF.2376: a refresh listed ahead of the first create was sent the sign-in's token, answered 401,
+#: and its false blocking defect held every other fixer back until a medium run stopped). A table of words, not a stack.
+_AN_ACCOUNT_ROUTE = re.compile(
+    r"(?:^|/)(?:auth|oauth)(?:/|$)|refresh|log[-_]?out|sign[-_]?out|passwords?\b|verify|verification|confirm", re.I)
+
+
 def _is_due(check: Any, due: Sequence[str] | None) -> bool:
     return due is None or not getattr(check, "criterion", "") or check.criterion in due
 
@@ -157,8 +164,17 @@ def the_smoke(lines: list[Any], bodies: list[Any], due: Sequence[str] | None = N
         sign_in = {"signup": signup, "signin": plan["signin"], "body": plan["body"],
                    # A bearer token is what the smoke reads; a contract naming another kind of sign-in is not held to it.
                    "bearer": not any(ic._ANOTHER_KIND_OF_SIGN_IN.search(c.line) for c in http)}  # noqa: SLF001
-    create = next((c for c in http if c.method == "POST" and not templated.search(c.path) and 200 <= c.status < 300
-                   and not signs_in(c.path) and _is_due(c, due)), None)
+    creates = [c for c in http if c.method == "POST" and not templated.search(c.path) and 200 <= c.status < 300
+               and not signs_in(c.path) and not _AN_ACCOUNT_ROUTE.search(c.path) and _is_due(c, due)]
+
+    def read_back(c: Any) -> bool:
+        at = c.path.rstrip("/")
+        return any(r.method == "GET" and _is_due(r, due) and (r.path.rstrip("/") == at or (
+            (one := edge_probe._one_parameter(r.path)) is not None  # noqa: SLF001
+            and one[0].rstrip("/") == at and not one[1].strip("/"))) for r in http)
+
+    # LF.2376: the main resource is one the product reads back; any create is the fallback.
+    create = next((c for c in creates if read_back(c)), creates[0] if creates else None)
     made: dict[str, Any] | None = None
     if create is not None:
         at = create.path.rstrip("/")

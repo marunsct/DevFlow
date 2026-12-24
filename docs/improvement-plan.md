@@ -210,6 +210,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    combination, then of each family), so the next 48 fill the twelve missing combinations four times each. After the
    week: make `queue` balanced at every prefix (start each family on a different row), with a test that fails on the
    old order.
+23. Review findings filtered below the severity their reviewer gave ship open (12-24, web-todo-react): over the week's
+   67 scored queue runs, 10 such findings in 5 runs (blocking recorded minor 3, major recorded minor 6, major recorded
+   medium 1), for example "over the brief's 500-line limit" and "the project's own type check fails"; a further 5 runs
+   released past a finding still of a gating severity. None cost a hidden test, and the release names each one
+   (`open_findings_at_release`), by design: a finding filtered on a green suite was measured more often wrong than right.
+   `GATING_FINDING_HOLDS_RELEASE` is on (compose) and held web-todo-react's release once; the findings were still open
+   after that one pass. After the week: read what the held pass did in these runs, and whether a finding that names a
+   brief's own stated limit should never be filtered.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

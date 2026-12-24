@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 04:37 JST (written by `loop.sh state`). Harness f64113aa committed; c25e5891 deployed (not the same).
-**Live, and stopped in the last day:** run-be3dbd36 paused at acceptance_review_4; run-778acb28 paused at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch
+**As of:** 12-25 05:38 JST (written by `loop.sh state`). Harness cd664d9d committed; c25e5891 deployed (not the same).
+**Live, and stopped in the last day:** run-be3dbd36 running at specialist_dispatch; run-778acb28 paused at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch
 **Last scored:** run-dcf6dbc3 signups-api 10/10 (completed, 201 active min, handoff 1.0; scored 12-25 04:30 JST); run-81c22849 tipsplit-page 9/9 (completed, 174 active min, handoff 1.0; scored 12-25 04:20 JST); run-70e91024 notes-api-stale-knowledge 9/9 (completed, 266 active min, handoff 1.0; scored 12-25 04:11 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | f64113aa committed; c25e5891 deployed (not the same); the fix log's latest row LF.2375. |
-| Runs | 6 live: run-be3dbd36 paused at acceptance_review_4; run-778acb28 paused at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch. |
+| Harness | cd664d9d committed; c25e5891 deployed (not the same); the fix log's latest row LF.2375. |
+| Runs | 6 live: run-be3dbd36 running at specialist_dispatch; run-778acb28 paused at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c25e5891 (changed during the run tree, 2026-12-24 02:09 JST); `suite-production` green on c25e5891 (changed during the run tree, 2026-12-24 02:13 JST). |
@@ -74,7 +74,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). First
    medium-1 chained-on never cut its brief (fixed: LF.2369, deployed b8430861 12-24 00:35); medium-2 chained-off stopped at its foundation (5/20); medium-1 chained-off 15/32 criteria (17/17 hidden); medium-1 chained-on (built whole) live, then medium-2 whole. Limits 10 in `.env`;
    Postgres 300 connections. Held for after the week: LF.2371-2374.
-0b. **12-25 02:31: run-778acb28 (CAP) and run-be3dbd36 paused by me** (Docker VM memory, item 26); resume when it has room.
+0b. **12-25 02:31: run-778acb28 (CAP) paused by me** (Docker VM memory, item 26); resume when it has room. run-be3dbd36 resumed 05:38.
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

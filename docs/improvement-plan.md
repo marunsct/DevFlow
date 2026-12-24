@@ -248,6 +248,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    02:17 JST. Not yet known which process grew; a 30 s sampler of the worker's memory runs to catch the next one.
    A scoring (notes-api-java) had started in the worker two minutes before. After the week: find what grew, then size
    the worker's limit to the concurrency it is given (or score outside the worker), and measure.
+   Second kill, 12-25 01:36 JST: CAP medium-1 whole (in drafting, 4.6 h in); the sampler read the worker at 4.5 GB
+   of 8 at 01:35:47 and 5.2 GB at 01:36:18, then 4.0 GB after the kill. Left failed, scored;
+   its stale in-flight marker removed (item 28). A scoring (textkit-lib) was running in the worker.
 27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
    notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
    critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the

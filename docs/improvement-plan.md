@@ -310,6 +310,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    gap. "At release a harness probe still finds" blocked 36 scored runs, 20 of which lost a hidden test. After the
    week, general: a probe finding about a request's body on a route whose brief line names no body is a note, not
    blocking, unless the brief states the refusal; test it with a body-less brief route and an ignored body.
+34. A refused request that loses stored data was not seen (12-25 04:06, notes-api-stale-knowledge, 9/9 hidden, verdict
+   delivered, a silent loss on quality): `POST /notes` with a body that is not JSON was refused, but the store went
+   from 1 note to 0. After the week, general: the release's edge probes count the stored records before and after
+   each refused write and call a refusal that changed them a blocking finding; test it with a product that empties
+   its store on a parse error.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

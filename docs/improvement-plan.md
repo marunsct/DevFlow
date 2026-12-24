@@ -257,6 +257,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    would have waited on it. Removed by hand at 18:25 JST (the one marker whose process was gone; what the worker
    does at its start). After the week: when the worker notices a lost pool process, remove the markers that carry
    its process id, with a test that a lost process's marker no longer counts in `room_on`.
+29. The long-value round-trip probe reads a 409 conflict as a refusal of the long value (12-24, CAP medium-2 whole):
+   `round_trip_probe._kept_whole` creates a record from the example body, then sends the same body again with one
+   field made long, so a field the product holds unique (a product code here) answers 409 "already in use", and the
+   probe raised "a long value was refused where the brief sets no limit" 15 times in that run's transcript. The run
+   stopped on another criterion (AC-8, sign-in), so the false defect did not decide it, but it took fix effort. Seen
+   in no other of the last 150 runs. After the week: a 409 is not a length refusal (leave it unjudged, like 413 and
+   429), with a test that fails on the old probe.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

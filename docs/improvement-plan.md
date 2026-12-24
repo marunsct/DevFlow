@@ -170,6 +170,29 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    throughput the run's own calls got against the server's measured lone-run rate, or count output tokens.
    Second case, 12-24 06:15: csvsum-cli (9/9, 6/6, 6/6, mutation 0.818) stopped at 393 active minutes against
    360 for an amber brief.
+   **Design (owner 12-24 10:00 JST: "if the harness waits for model it should not count as build time, similarly
+   slower model will take time"): a paced clock.** Replayed on seven of the week's transcripts: the model is busy over
+   90% of each run, and 28-35% of every run (46-108 minutes) is waiting, not work. The model's own pace is stable
+   (12.9-14.3 ms an output token at the fastest tenth of each run's calls).
+   1. Each model call's time is split into work and wait. Work is what the call takes at the model's own pace
+      (output tokens times the output pace, plus uncached input tokens times the input pace). Wait is the rest:
+      queued behind other runs, or a busy server. Wait comes off the clock. Where calls overlap, each stretch the run
+      waited on the model counts its calls' share of work.
+   2. The paces are measured, never configured per engine: the fastest tenth of the calls to that model (its name
+      and address), from the run's own calls and a rolling profile kept across runs so a run's first calls have one.
+      Only the timings and the token counts an OpenAI-style answer carries are read. With no counts, the call counts
+      in full as today, and the run record says so. An operator may declare a pace.
+   3. A slower model gets more minutes. The limits stay in reference minutes, and a model k times slower than the
+      reference pace gets k times them (clamped), so the budget measures the work the run asked for, not the speed of
+      the server it ran on.
+   4. One clock for both budgets: the whole-run fit bands (`run_fit`) and the sprint budget (`sprint_time_budget`).
+   5. A wall-clock backstop: a run stuck behind a dead or hogged server still ends, at a multiple of its band in
+      wall minutes, and says it was waiting on the model, not over its budget.
+   6. The bands are recalibrated on paced minutes over the replayed ledger (same percentiles as today), so the
+      change loosens nothing it should not.
+   7. The run record shows active, waited and paced minutes and the pace used.
+   On these numbers both stopped runs had passed: fullstack-bookmarks-py 171 paced minutes (green 240), csvsum-cli
+   300 (amber 360). Built in a worktree during the week and replayed offline; deployed after it.
 21. `MEDIUM_BRIEF_AS_CHAINED_PARTS` cannot fire on either capability brief (12-24, CAP medium-1 chained-on): since
    LF.2369 the cut is asked and answered, but each part must be green, and the fit check calls a part red for "a page
    with its own service and accounts". Both medium-1 and medium-2 are red for that reason, among others, and the

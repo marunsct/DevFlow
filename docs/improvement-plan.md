@@ -192,7 +192,10 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
       change loosens nothing it should not.
    7. The run record shows active, waited and paced minutes and the pace used.
    On these numbers both stopped runs had passed: fullstack-bookmarks-py 171 paced minutes (green 240), csvsum-cli
-   300 (amber 360). Built in a worktree during the week and replayed offline; deployed after it.
+   300 (amber 360). **Built 12-24 (LF.2371, a571d322), not deployed:** points 1, 3, 4, 5 and 7. Replayed on the 70
+   latest transcripts: 26-35% of every run waited, pace factor 1.00-1.06; 260 -> 168 and 393 -> 287 paced minutes.
+   Open: point 2's cross-run profile and an operator-declared pace (until a run has 20 long calls they count in full),
+   point 6 (recalibrate the bands on paced minutes), and a backstop for the sprint budget (only the run has one).
 21. `MEDIUM_BRIEF_AS_CHAINED_PARTS` cannot fire on either capability brief (12-24, CAP medium-1 chained-on): since
    LF.2369 the cut is asked and answered, but each part must be green, and the fit check calls a part red for "a page
    with its own service and accounts". Both medium-1 and medium-2 are red for that reason, among others, and the

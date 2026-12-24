@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-24 16:05 JST (written by `loop.sh state`). Harness 82a24c77 committed; c25e5891 deployed (not the same).
-**Live, and stopped in the last day:** run-c414c294 running at defect_fix_2_0; run-ba809399 running at acceptance_author_2; run-dd4740c4 running at product_manager; run-ac5f8f51 running at consult_database; run-3edfbe55 running at principal_architect; run-f49eeea1 running at specialist_backend_0
-**Last scored:** run-1d24d90a notes-api-change 14/14 (completed, handoff 0.875; scored 12-24 16:05 JST); run-6e804f5b notes-api-php 9/9 (failed, 136 active min, handoff 0.875; scored 12-24 16:03 JST); run-a0a86100 notes-api-java 9/9 (completed, 191 active min, handoff 1.0; scored 12-24 15:57 JST).
+**As of:** 12-24 16:06 JST (written by `loop.sh state`). Harness 5e976e8c committed; c25e5891 deployed (not the same).
+**Live, and stopped in the last day:** run-f49eeea1 running at specialist_backend_0; run-a326c472 running at acceptance_author_1; run-cf2ff35c running at scrum_master; run-ba809399 running at acceptance_author_2; run-dd4740c4 running at tools_models; run-ac5f8f51 running at consult_backend
+**Last scored:** run-1d24d90a notes-api-change 14/14 (completed, 128 active min, handoff 0.875; scored 12-24 16:05 JST); run-6e804f5b notes-api-php 9/9 (failed, 136 active min, handoff 0.875; scored 12-24 16:03 JST); run-a0a86100 notes-api-java 9/9 (completed, 191 active min, handoff 1.0; scored 12-24 15:57 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 82a24c77 committed; c25e5891 deployed (not the same); the fix log's latest row LF.2372. |
-| Runs | 6 live: run-c414c294 running at defect_fix_2_0; run-ba809399 running at acceptance_author_2; run-dd4740c4 running at product_manager; run-ac5f8f51 running at consult_database; run-3edfbe55 running at principal_architect; run-f49eeea1 running at specialist_backend_0. |
+| Harness | 5e976e8c committed; c25e5891 deployed (not the same); the fix log's latest row LF.2372. |
+| Runs | 6 live: run-f49eeea1 running at specialist_backend_0; run-a326c472 running at acceptance_author_1; run-cf2ff35c running at scrum_master; run-ba809399 running at acceptance_author_2; run-dd4740c4 running at tools_models; run-ac5f8f51 running at consult_backend. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c25e5891 (changed during the run tree, 2026-12-24 02:09 JST); `suite-production` green on c25e5891 (changed during the run tree, 2026-12-24 02:13 JST). |

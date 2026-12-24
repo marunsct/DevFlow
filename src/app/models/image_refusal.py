@@ -23,12 +23,14 @@ logger = logging.getLogger(__name__)
 #: What a server says when it refuses a request because it takes no images. Read from the servers' own answers:
 #: llama.cpp without a projector ("image input is not supported - hint: ... provide the mmproj"), LM Studio with a
 #: text-only file ("Image provided but current GGUF model does not support images"), and others' "does not support
-#: image input" / "The provided messages contain images, but ...". Others say "<model> does not support vision",
+#: image input" / "The provided messages contain images, but ...", and "images need a server started with --mmproj".
+#: Others say "<model> does not support vision",
 #: "... multimodal inputs are not supported." and "Invalid content type. image_url is only supported by certain
 #: models." (docs/PRODUCT.md, "Engines", names where each was read).
 _SAID = re.compile(
     r"image input is not supported|images? (?:input )?(?:is|are) not supported|(?:does|do) not support (?:the )?image"
-    r"|doesn'?t support (?:the )?image|image provided but|messages contain images|provide the mmproj"
+    r"|doesn'?t support (?:the )?image|image provided but|messages contain images|\bmmproj\b"
+    r"|images? (?:needs?|requires?) a (?:server|model)"
     r"|not a (?:vision|multimodal) model|no vision (?:support|part|encoder)"
     r"|(?:does|do) not support (?:the )?(?:vision|multimodal)\b|multimodal inputs? (?:is|are) not supported"
     r"|image_url is only supported by certain models",

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 00:08 JST (written by `loop.sh state`). Harness 43588f55 committed; c25e5891 deployed (not the same).
-**Live, and stopped in the last day:** run-abb0cf02 running at advice_review_together; run-ae13b9f3 running at stack_setup_0; run-9f7d065e running at defect_fix_2_0; run-57abaeea running at technical_lead; run-1b5fc47f running at acceptance_dispute; run-149d238c running at technical_lead
-**Last scored:** run-442c52e8 splitbill-cli 10/10 (completed, 162 active min, handoff 1.0; scored 12-24 23:55 JST); run-eb402d77 notes-api-falcon 9/9 (failed, 242 active min, handoff 0.375; scored 12-24 23:53 JST); run-bcfa1d9f notes-api-rust 9/9 (completed, 194 active min, handoff 0.875; scored 12-24 22:49 JST).
+**As of:** 12-25 00:30 JST (written by `loop.sh state`). Harness 4063b24e committed; c25e5891 deployed (not the same).
+**Live, and stopped in the last day:** run-fcdbb73b running at consult_database; run-77672e72 running at defect_remediation; run-57abaeea running at defect_fix_1_1; run-0a8b4a35 running at product_manager; run-ae13b9f3 running at acceptance_author_1; run-149d238c running at specialist_backend_0
+**Last scored:** run-9f7d065e accesslog-cli 9/9 (completed, 115 active min, handoff 1.0; scored 12-25 00:24 JST); run-442c52e8 splitbill-cli 10/10 (completed, 162 active min, handoff 1.0; scored 12-24 23:55 JST); run-eb402d77 notes-api-falcon 9/9 (failed, 242 active min, handoff 0.375; scored 12-24 23:53 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 43588f55 committed; c25e5891 deployed (not the same); the fix log's latest row LF.2373. |
-| Runs | 6 live: run-abb0cf02 running at advice_review_together; run-ae13b9f3 running at stack_setup_0; run-9f7d065e running at defect_fix_2_0; run-57abaeea running at technical_lead; run-1b5fc47f running at acceptance_dispute; run-149d238c running at technical_lead. |
+| Harness | 4063b24e committed; c25e5891 deployed (not the same); the fix log's latest row LF.2374. |
+| Runs | 6 live: run-fcdbb73b running at consult_database; run-77672e72 running at defect_remediation; run-57abaeea running at defect_fix_1_1; run-0a8b4a35 running at product_manager; run-ae13b9f3 running at acceptance_author_1; run-149d238c running at specialist_backend_0. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c25e5891 (changed during the run tree, 2026-12-24 02:09 JST); `suite-production` green on c25e5891 (changed during the run tree, 2026-12-24 02:13 JST). |
@@ -73,7 +73,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
    built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). First
    medium-1 chained-on never cut its brief (fixed: LF.2369, deployed b8430861 12-24 00:35); medium-2 chained-off stopped at its foundation (5/20); medium-1 chained-off 15/32 criteria (17/17 hidden); medium-1 chained-on (built whole) live, then medium-2 whole. Limits 10 in `.env`;
-   Postgres 300 connections.
+   Postgres 300 connections. Committed, held for after the week: LF.2371 (paced clock), LF.2372, LF.2373 (routes), LF.2374 (image refusal wording).
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

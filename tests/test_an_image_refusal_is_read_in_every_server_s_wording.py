@@ -10,7 +10,9 @@ failed. Each message below is a server's own, copied from its source or a publis
 - "Checkpoint is marked language_model_only=True and was loaded without a vision encoder; multimodal inputs are not
   supported.": https://github.com/sgl-project/sglang python/sglang/srt/models/qwen3_vl.py;
 - "Invalid content type. image_url is only supported by certain models.":
-  https://community.openai.com/t/invalid-content-type-image-url-is-only-supported-by-certain-models/884599/1.
+  https://community.openai.com/t/invalid-content-type-image-url-is-only-supported-by-certain-models/884599/1;
+- "images need a server started with --mmproj": measured in the frozen week, where a writer read a failed test's
+  screenshot and the run failed on the refusal.
 """
 from __future__ import annotations
 
@@ -26,6 +28,9 @@ REFUSED = {
     "an image part only some models take": (
         "Error code: 400 - {'error': {'message': 'Invalid content type. image_url is only supported by certain "
         "models.', 'type': 'invalid_request_error', 'param': 'messages.[1].content.[1].type', 'code': None}}"),
+    "images that need a server started another way": (
+        "Error code: 400 - {'error': {'message': 'images need a server started with --mmproj', "
+        "'type': 'invalid_request_error', 'code': None}}"),
 }
 
 

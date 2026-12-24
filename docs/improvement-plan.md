@@ -287,6 +287,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    log naming the harness folder.
    Built (LF.2373, 8b218aa7), not deployed: the major design finding; the release check calling the brief's own path
    is not built.
+32. A model server that takes no images refused a screenshot a writer read, in wording the image-refusal reader did
+   not know (12-25 00:27, fullstack-bookmarks-py: `images need a server started with --mmproj`), so the request was
+   not sent again without the picture and the run failed in its acceptance writer. One run of the week. Built
+   (LF.2374), not deployed: held for after the week with LF.2371-2373 (one run in about 110; a deploy now would put
+   the ten live runs outside the one-commit arm analysis).
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

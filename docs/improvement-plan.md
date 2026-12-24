@@ -220,10 +220,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    (`open_findings_at_release`), by design: a finding filtered on a green suite was measured more often wrong than right.
    `GATING_FINDING_HOLDS_RELEASE` is on (compose) and held web-todo-react's release once; the findings were still open
    after that one pass. After the week: read what the held pass did in these runs, and whether a finding that names a
-   brief's own stated limit should never be filtered.
+   brief's own stated limit should never be filtered. Also: a finding that a configured host goes into the listening address unchecked was named
+   at release as one that "says the product loses stored data" (notes-api-csharp); the data-loss reading misfired.
 24. Arm A (`LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK`) ends after one round when the model offers no test, even with
    changes still unnoticed (12-24, notes-api-rust: 5 of 10 unnoticed, 0 offered, suite left at 0.5). In the week's
-   arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5); in every other run with a change unnoticed the model
+   arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5), and a fifth at 11:33 (notes-api-csharp, 4 unnoticed); in every other run with a change unnoticed the model
    offered tests. After the week: when a round offers nothing and a change is still unnoticed, give one more round
    that names that change, and measure it.
 

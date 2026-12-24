@@ -24,5 +24,5 @@
 ## Against the other frozen guestbook-app runs
 
 run-f6129170 (arms A and E, 123 min) scored 0.667 (0.75), and run-97d004a2 (arms C and D, 216 min) scored 0.167 (0.5).
-All three are 9/9, 4/4 and 7/7. This run took far longer than the other two, mostly in its four arm-A rounds and a
-second sprint.
+All three are 9/9, 4/4 and 7/7. This run took far longer than the other two; its four arm-A rounds took about an hour
+of it.

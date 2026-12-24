@@ -241,6 +241,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    02:17 JST. Not yet known which process grew; a 30 s sampler of the worker's memory runs to catch the next one.
    A scoring (notes-api-java) had started in the worker two minutes before. After the week: find what grew, then size
    the worker's limit to the concurrency it is given (or score outside the worker), and measure.
+27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
+   notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
+   critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the
+   score). In one, the security review raised it as critical twice and no fixer made the one-property bump. After the
+   week: an advisory the release reader would name, with a same-major fixed version, becomes a defect for a fixer
+   before release (general: the reader already gives the package, ecosystem and fixed version), and measure false
+   alarms and shipped advisories.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

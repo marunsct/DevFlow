@@ -32,8 +32,16 @@ The fit also gives the run its budget of active minutes (the same table), read a
 send-back, an escalation's re-plan, a release held back): past it, the run stops before that work starts, as not
 deliverable for its budget, and what the accepted sprints proved is delivered (`app.graph.partial_delivery`). A stage in
 flight is never cut, and a person's resume or decision to go on overrides it. The minutes are counted as the sprint's are
-(`sprint_time_budget.run_active_minutes`): silences over half an hour, the time between a stop and its resume, and
-streaks of failed model calls are not the run working.
+(`sprint_time_budget.run_clock`): silences over half an hour, the time between a stop and its resume, and streaks of
+failed model calls are not the run working.
+
+Nor is waiting on the model (LF.2371, `app.graph.paced_clock`): in the frozen week of 2026-12-24, with ten runs on one
+model server, 28-35% of every run was its calls queued or slowed, and two runs whose products passed every hidden test
+were stopped past their budgets (264 active minutes against 240, 403 against 360; paced, about 171 and 300). So the
+budget is held against the run's paced minutes, and a model slower than the reference pace gets the budget that many
+times over. The bands are still in the wall minutes they were measured in; recalibrating them on paced minutes is next.
+A run stuck behind a dead or hogged server still ends: past `BACKSTOP_FACTOR` times its budget in active minutes on the
+wall clock it stops the same way, saying it waited on the model (`BACKSTOP_SAID`) rather than ran past its budget.
 """
 from __future__ import annotations
 
@@ -90,6 +98,12 @@ NOTICE = "This brief is larger than the measured envelope; expect a partial deli
 BLOCKED_SAID = "stopped before any work: the brief is outside the measured envelope and FIT_CHECK_BLOCKS is on"
 #: The words of a stop at the whole-run budget, in its verdict's reason and the transcript.
 BUDGET_SAID = "the run ran past its whole-run budget"
+#: The words of a stop at the wall-clock backstop: the run's own work was inside its budget, its waiting was not.
+BACKSTOP_SAID = "the run waited on the model past its wall-clock backstop"
+#: How many times its budget a run may spend on the wall clock, waits and all, before it stops anyway: a dead or hogged
+#: server. Measured in the frozen week of 2026-12-24, waiting was at most about a third of a run (wall minutes about 1.5
+#: times paced); 2.5 leaves room for a server twice as loaded as that.
+BACKSTOP_FACTOR = 2.5
 #: How the error of a run stopped at its whole-run budget begins.
 STOPPED_SAID = "Not deliverable (budget)"
 #: The transcript record of a fit measured or acted on.
@@ -402,17 +416,28 @@ def past_the_budget(state: Any, *, run_id: str | None = None, now: datetime | No
         path = transcript_path(run_id or _run_id_from_config() or "")
         if path is None or not path.is_file():
             return None
-        minutes = sprint_time_budget.run_active_minutes(path, now)
-        budget = float(fit.get("budget_minutes") or budget_minutes(str(fit.get("verdict") or RED)))
-        if minutes <= budget:
+        clock = sprint_time_budget.run_clock(path, now)
+        reference = float(fit.get("budget_minutes") or budget_minutes(str(fit.get("verdict") or RED)))
+        budget = reference * clock.factor
+        minutes = clock.paced
+        backstop = clock.active > budget * BACKSTOP_FACTOR
+        if minutes <= budget and not backstop:
             return None
     except Exception as error:  # noqa: BLE001 - a run whose minutes are not measured goes on as before
         degraded("run_fit.budget", error)
         return None
-    why = (f"{BUDGET_SAID}: {minutes:.0f} active minutes against {budget:.0f} for a {fit.get('verdict')} brief, so no "
-           "new work was started")
-    stop = {"minutes": round(minutes, 1), "budget_minutes": budget, "verdict": fit.get("verdict"), "why": why}
-    _record(state, why, fit, minutes=round(minutes, 1))
+    said = clock.said()
+    if minutes > budget:
+        why = (f"{BUDGET_SAID}: {minutes:.0f} active minutes against {budget:.0f} for a {fit.get('verdict')} brief"
+               + (f" ({said})" if said else "") + ", so no new work was started")
+    else:
+        why = (f"{BACKSTOP_SAID}: {clock.active:.0f} active minutes on the wall clock, {clock.waited:.0f} of them "
+               f"waiting on the model, past {BACKSTOP_FACTOR:g} times its budget of {budget:.0f} for a "
+               f"{fit.get('verdict')} brief; its own work took {minutes:.0f}, inside the budget. The model server was "
+               "slow or not answering, so no new work was started")
+    stop = {"minutes": round(minutes, 1), "budget_minutes": budget, "verdict": fit.get("verdict"), "why": why,
+            "reference_budget_minutes": reference, "backstop": minutes <= budget, **clock.as_record()}
+    _record(state, why, fit, minutes=round(minutes, 1), **clock.as_record())
     return stop
 
 
@@ -541,7 +566,7 @@ def _record(state: Any, message: str, fit: dict[str, Any], **fields: Any) -> Non
         degraded("record.run_fit", error)
 
 
-__all__ = ["AMBER", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED", "ENVELOPE", "GREEN",
+__all__ = ["AMBER", "BACKSTOP_FACTOR", "BACKSTOP_SAID", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED", "ENVELOPE", "GREEN",
            "LEAST_STATEMENTS", "MOST_ROUTES", "NEW_WORK_STAGES", "NOTICE", "NOT_STOPPED_BY_THE_BUDGET", "ON_BY_DEFAULT",
            "RECORD_KIND", "RED", "SIGNS_FOR_RED", "SIZE_NOT_MEASURED", "STOPPED_SAID", "assess",
            "at_the_start", "band", "blocks", "budget_minutes", "confirmation", "enabled", "fit_of", "held_to_the_budget",

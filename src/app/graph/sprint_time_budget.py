@@ -35,6 +35,11 @@ defects - one a real blocker - before the sprint was planned again:
 - Minutes inside a streak of failed model calls (`failed_call_minutes`: `model_error` records with no `model_response`
   between them) are the model server failing, not the sprint working, and are off its clock as long silences are;
   that sprint spent 22 of its minutes on a proxy answering every call with a time-out.
+
+The minutes are paced (`app.graph.paced_clock`, LF.2371): of the minutes left, those the sprint's model calls spent
+waiting on the model - queued behind other runs, a busy server - are not its work and come off too, and a model slower
+than the reference pace gets its budget that many times over (`Budget.factor`). Measured in the frozen week of
+2026-12-24, with ten runs on one server: 28-35% of every run was waiting.
 """
 from __future__ import annotations
 
@@ -46,6 +51,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
+from app.graph import paced_clock
 from app.observability.degraded import degraded
 from app.switches import BUILT_SWITCHES_GO_ON, declare_switch, is_on
 
@@ -122,6 +128,9 @@ class Budget:
     size: int
     due: tuple[str, ...] = ()
     items: int = 0
+    #: The paced clock it was read from (`paced_clock.Clock`): its wall minutes, waits and pace; `limit` already holds
+    #: its `factor` for a slower model. None when the minutes were counted as a wall clock would.
+    clock: paced_clock.Clock | None = None
 
     def past(self) -> bool:
         return self.minutes > self.limit
@@ -136,8 +145,10 @@ class Budget:
         failing = still_failing(root, self.due)
         # Not met either (LF.1446): criteria passing only on tests that passed before anything was built.
         unproven = sorted(cid for cid in passed_unbuilt.unproven(root) if not self.due or cid in self.due)
+        clock = self.clock.said() if self.clock is not None else ""
         return (f"{SAID}: {self.minutes:.0f} active minutes against {self.limit:.0f} for a sprint of {self.size} "
                 f"criteria" + (f" and {self.items} adopted specialist items" if self.items else "")
+                + (f" ({clock})" if clock else "")
                 + (f"; still failing: {', '.join(failing)}" if failing else "")
                 + (f"; {passed_unbuilt.SAID}: {', '.join(unproven)}" if unproven else ""))
 
@@ -177,6 +188,55 @@ def _entries(path: Path, since: datetime | None, *, whole_run: bool = False) -> 
                 continue
             started = True
             yield moment, head.group(2), head.group(3) or ""
+
+
+def _records(path: Path) -> Iterator[tuple[datetime, str, str, str]]:
+    """(time, stage, kind, line) of every entry of the transcript, for the paced clock's calls."""
+    with path.open("r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            head = _HEAD.search(line[:400])
+            if head is None:
+                continue
+            moment = _when(head.group(1))
+            if moment is not None:
+                yield moment, head.group(2), head.group(3) or "", line
+
+
+def counted_spans(path: Path, since: datetime | None, now: datetime, *, whole_run: bool = False
+                  ) -> list[tuple[datetime, datetime]]:
+    """The stretches of time the clock counts, from the sprint's first plan on (with `whole_run`, from the run's start,
+    its review stages counted): each gap between entries at most `PAUSE_GAP_SECONDS` long, and the last entry to `now`,
+    without those `review_minutes`, `resumed_minutes` and `failed_call_minutes` take off. The paced clock takes the
+    model's waits off only inside them, so no minute comes off twice."""
+    spans: list[tuple[datetime, datetime]] = []
+    pending: list[tuple[datetime, datetime]] = []
+    failing, last = False, None
+    for moment, stage, kind in _entries(path, since, whole_run=whole_run):
+        if last is not None and _on_the_clock((moment - last).total_seconds()):
+            review = bool(_REVIEW_STAGE.match(stage))
+            if review:
+                if whole_run:
+                    spans.append((last, moment))
+            elif kind not in {"resumed", "model_error"}:
+                (pending if failing else spans).append((last, moment))
+        if kind == "model_error":
+            pending, failing = [], True
+        elif kind == "model_response":
+            spans.extend(pending)
+            pending, failing = [], False
+        last = moment
+    spans.extend(pending)
+    if last is not None and _on_the_clock((now - last).total_seconds()):
+        spans.append((last, now))
+    return sorted(spans)
+
+
+def paced(path: Path, since: datetime | None, now: datetime, active: float, *, whole_run: bool = False
+          ) -> paced_clock.Clock:
+    """The paced clock over the minutes counted from `since` on (`active` of them), its paces read from every call of
+    the run answered by `now`."""
+    calls = [call for call in paced_clock.calls_from(_records(path)) if call.end <= now]
+    return paced_clock.clock_of(calls, counted_spans(path, since, now, whole_run=whole_run), active)
 
 
 def moments_since(path: Path, since: datetime | None) -> list[datetime]:
@@ -282,19 +342,27 @@ def resumed_minutes(path: Path, since: datetime | None, *, whole_run: bool = Fal
     return seconds / 60
 
 
-def run_active_minutes(path: Path, now: datetime | None = None) -> float:
-    """The whole run's active minutes, from its transcript's first entry to `now` (launch plan L3, `run_fit`).
+def run_clock(path: Path, now: datetime | None = None) -> paced_clock.Clock:
+    """The whole run's paced clock, from its transcript's first entry to `now` (launch plan L3, `run_fit`).
 
-    Counted as a sprint's are, but from the run's start and with its review stages in (they are the run's time, if not
-    a sprint's work): without silences longer than `PAUSE_GAP_SECONDS` (a pause, a gate waiting for a person, a run left
-    without a worker), the gaps that end on a `resumed` record, and the minutes inside a streak of failed model calls.
+    Its active minutes are counted as a sprint's are, but from the run's start and with its review stages in (they are
+    the run's time, if not a sprint's work): without silences longer than `PAUSE_GAP_SECONDS` (a pause, a gate waiting
+    for a person, a run left without a worker), the gaps that end on a `resumed` record, and the minutes inside a streak
+    of failed model calls. Its paced minutes are those without the minutes its model calls waited on the model, and
+    its `factor` is how many times its budget a slower model gets (`app.graph.paced_clock`).
     """
     moments = [moment for moment, _, _ in _entries(path, None, whole_run=True)]
     if not moments:
-        return 0.0
-    spent = (active_minutes(moments, now or datetime.now(timezone.utc))
-             - resumed_minutes(path, None, whole_run=True) - failed_call_minutes(path, None, whole_run=True))
-    return max(spent, 0.0)
+        return paced_clock.Clock(0.0)
+    now = now or datetime.now(timezone.utc)
+    spent = max(active_minutes(moments, now) - resumed_minutes(path, None, whole_run=True)
+                - failed_call_minutes(path, None, whole_run=True), 0.0)
+    return paced(path, None, now, spent, whole_run=True)
+
+
+def run_active_minutes(path: Path, now: datetime | None = None) -> float:
+    """The whole run's paced minutes (`run_clock`): its active minutes without those it waited on the model."""
+    return run_clock(path, now).paced
 
 
 def _the_sprint_began_after(state: Any) -> datetime | None:
@@ -333,9 +401,11 @@ def measure(state: Any, *, run_id: str | None = None, now: datetime | None = Non
 
         due = tuple(criteria_due(state) or own)
         since = _the_sprint_began_after(state)
-        spent = (active_minutes(moments, now or datetime.now(timezone.utc)) - review_minutes(path, since)
-                 - failed_call_minutes(path, since) - resumed_minutes(path, since))
-        return Budget(round(max(spent, 0.0), 1), limit_for(size, items), size, due, items)
+        now = now or datetime.now(timezone.utc)
+        spent = max(active_minutes(moments, now) - review_minutes(path, since)
+                    - failed_call_minutes(path, since) - resumed_minutes(path, since), 0.0)
+        clock = paced(path, since, now, spent)
+        return Budget(round(clock.paced, 1), limit_for(size, items) * clock.factor, size, due, items, clock)
     except Exception as error:  # noqa: BLE001 - a sprint with no measured time is planned as before
         degraded("measure.sprint_time", error)
         return None
@@ -354,14 +424,16 @@ def stops_the_fix_round(state: Any, *, stage: str) -> str:
         logger.info("%s: %s %s times over, but no fixer of this attempt has been sent yet: its first fix round goes",
                     stage, SAID, FIX_ROUND_FACTOR)
         return ""
-    why =(f"{SAID} {FIX_ROUND_FACTOR} times over ({budget.minutes:.0f} active minutes against {budget.limit:.0f}): "
-           "the fix round sends no more fixers and the attempt ends here")
+    clock = budget.clock.said() if budget.clock is not None else ""
+    why = (f"{SAID} {FIX_ROUND_FACTOR} times over ({budget.minutes:.0f} active minutes against {budget.limit:.0f}"
+           + (f"; {clock}" if clock else "") + "): the fix round sends no more fixers and the attempt ends here")
     logger.warning("%s: %s", stage, why)
     try:
         from app.observability.transcript import _run_id_from_config, record
 
         record(_run_id_from_config(), stage, RECORD_KIND, message=why, minutes=budget.minutes, limit=budget.limit,
-               size=budget.size, round=state.get("test_round", 0), sprint=state.get("current_sprint_index", 0))
+               size=budget.size, round=state.get("test_round", 0), sprint=state.get("current_sprint_index", 0),
+               **(budget.clock.as_record() if budget.clock is not None else {}))
     except Exception as error:  # noqa: BLE001 - the round stops whether or not it is recorded
         degraded("record.sprint_time", error)
     return why
@@ -369,8 +441,8 @@ def stops_the_fix_round(state: Any, *, stage: str) -> str:
 
 __all__ = ["BASE_MINUTES", "Budget", "FIX_ROUND_FACTOR", "ON_BY_DEFAULT", "RECORD_KIND", "PAUSE_GAP_SECONDS",
            "PER_ADOPTED_ITEM_MINUTES", "PER_CRITERION_MINUTES", "SAID", "a_fix_round_already_sent", "active_minutes",
-           "adopted_items", "enabled", "failed_call_minutes", "limit_for", "measure", "moments_since",
-           "resumed_minutes", "run_active_minutes", "sprint_size", "still_failing", "stops_the_fix_round"]
+           "adopted_items", "counted_spans", "enabled", "failed_call_minutes", "limit_for", "measure", "moments_since",
+           "paced", "resumed_minutes", "run_active_minutes", "run_clock", "sprint_size", "still_failing", "stops_the_fix_round"]
 
 
 declare_switch("SPRINT_TIME_BUDGET", "Efficiency", on=BUILT_SWITCHES_GO_ON, signal=SAID, record=RECORD_KIND,

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 04:30 JST (written by `loop.sh state`). Harness 2746c32e committed; c25e5891 deployed (not the same).
+**As of:** 12-25 04:37 JST (written by `loop.sh state`). Harness f64113aa committed; c25e5891 deployed (not the same).
 **Live, and stopped in the last day:** run-be3dbd36 paused at acceptance_review_4; run-778acb28 paused at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch
-**Last scored:** run-dcf6dbc3 signups-api 10/10 (completed, handoff 1.0; scored 12-25 04:30 JST); run-81c22849 tipsplit-page 9/9 (completed, 174 active min, handoff 1.0; scored 12-25 04:20 JST); run-70e91024 notes-api-stale-knowledge 9/9 (completed, 266 active min, handoff 1.0; scored 12-25 04:11 JST).
+**Last scored:** run-dcf6dbc3 signups-api 10/10 (completed, 201 active min, handoff 1.0; scored 12-25 04:30 JST); run-81c22849 tipsplit-page 9/9 (completed, 174 active min, handoff 1.0; scored 12-25 04:20 JST); run-70e91024 notes-api-stale-knowledge 9/9 (completed, 266 active min, handoff 1.0; scored 12-25 04:11 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 2746c32e committed; c25e5891 deployed (not the same); the fix log's latest row LF.2375. |
+| Harness | f64113aa committed; c25e5891 deployed (not the same); the fix log's latest row LF.2375. |
 | Runs | 6 live: run-be3dbd36 paused at acceptance_review_4; run-778acb28 paused at principal_architect; run-6c0de5c6 failed at acceptance_review_2; run-0a8b4a35 failed at acceptance_author_0; run-57abaeea failed at defect_remediation; run-9f909880 failed at specialist_dispatch. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |

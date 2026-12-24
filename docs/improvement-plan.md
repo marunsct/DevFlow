@@ -275,6 +275,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    read the method-and-path pairs a brief states, and hold the interface contract to them (a path the brief names and
    the contract moves is a major finding the review cannot settle as minor, and the release check calls the brief's
    own path); a test that fails on the old code with a brief naming `/things` and a contract mounting `/api/things`.
+31. Log files a product's own tests leave behind make the release call it "not deliverable" (12-24, roombook-api,
+   10/10 hidden): the unit tests write `startup-test-*.log` into the project folder, each log carries the harness's
+   `.agent-home` path, and the release check read the five logs as the product depending on the harness's folder - the
+   only completion gap, so the verdict was a false alarm. The testing stage had tried to delete the logs 14 times and
+   was refused each time as "product code" outside its own files. After the week, general: a run's own output files
+   (logs a test or a start wrote) are neither evidence of a dependency nor product code a test writer may not remove;
+   read the dependency check over what the product's sources, manifests and start lines load, and test it with a stray
+   log naming the harness folder.
    Built (LF.2373, 8b218aa7), not deployed: the major design finding; the release check calling the brief's own path
    is not built.
 

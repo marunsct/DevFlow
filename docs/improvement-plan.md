@@ -175,8 +175,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    with its own service and accounts". Both medium-1 and medium-2 are red for that reason, among others, and the
    first part has to keep the page and the accounts. So every chained-on run is built whole, and the on/off
    comparison measures nothing. Decide after the week: let a part pass when only such a structural reason is left
-   and its size is inside the green band, or end the comparison. Until then the capability lane gives whole-brief
-   medium runs, either setting.
+   and its size is inside the green band, or end the comparison. Until then (owner 12-24 09:40) the capability lane runs
+   whole-brief medium runs with the switch off.
+22. The arm queue was balanced only as a whole, not at every point (12-24): `arms.py` `queue` gives each family its
+   pairs in turn from the eight-row array, so every family's first two runs come from rows 0 and 4, and the first 73
+   lines held only four combinations (none, AE, CD, ACDE): arm A could not be told from E, nor C from D. The 239
+   lines not yet taken were reordered on 12-24 (same lines, same numbers; greedy on the fewest runs of each
+   combination, then of each family), so the next 48 fill the twelve missing combinations four times each. After the
+   week: make `queue` balanced at every prefix (start each family on a different row), with a test that fails on the
+   old order.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

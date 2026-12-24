@@ -316,3 +316,9 @@ medium-2 in turn, `MEDIUM_BRIEF_AS_CHAINED_PARTS` on and off in turn), in place 
 `MAX_CONCURRENT_RUNS=10` and `CELERY_CONCURRENCY=10` in `.env`, applied on the same image (57de4b64, so not a mixed
 version). The model server reports 8 slots, so calls queue at times; runs before the change are a separate block for
 the minutes measures. Memory is watched against the 12 GB floor.
+
+## 2026-12-24 09:40 JST: the capability lane stops alternating chained parts
+Owner: "go with you recommendation". In force: the capability lane keeps one slot and runs medium-1 and medium-2 in
+turn, each with `MEDIUM_BRIEF_AS_CHAINED_PARTS` off (`SWITCHES_OFF`, `RUN_NAME="CAP <rig> whole"`), because the switch
+cannot fire on either brief (plan §3.00 item 21) and the on/off comparison measured nothing. The live medium-1
+chained-on run finishes and counts as a whole-brief medium-1 result; medium-2 is next. Item 21 is built after the week.

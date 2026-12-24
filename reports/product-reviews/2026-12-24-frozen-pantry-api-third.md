@@ -1,4 +1,4 @@
-# pantry-api (ARM 158), 2026-12-24
+# pantry-api, third run (ARM 158), 2026-12-24
 
 `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off, sealed (U2), c25e5891 throughout. LF.2338 on. Ran at ten runs at once
 (11:38-15:25 JST).
@@ -9,8 +9,8 @@
 
 ## What worked
 
-- Full marks on every hidden set, and handoff 1.0. The family's earlier frozen run was scored 6/10 as a rig miss;
-  this one scored clean.
+- Full marks on every hidden set, and handoff 1.0. Of the family's two earlier frozen runs, one was 10/10 and
+  one a 6/10 rig miss; this one scored clean.
 - LF.2338 rewrote one failing unit test file beside the green suite and kept it. The unit tests lift the scorer's
   read from 0.5 to 0.75.
 

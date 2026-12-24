@@ -259,7 +259,7 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    Fourth, 12-25 02:19: league-api (in `acceptance_author_0`), no scoring running; the VM at 1.1 GB available, swap
    gone, with about ten containers of another project started in it in the 20 minutes before. Held at eight runs.
    Fifth, 02:30: expenses-api, the VM at 0.7 GB. Paused two runs to stop the losses (CAP medium-2 whole and
-   notes-api-csharp, 02:31, by me, to resume when the VM has room); six live.
+   notes-api-csharp, 02:31, by me, to resume when the VM has room); five live.
 27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
    notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
    critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the

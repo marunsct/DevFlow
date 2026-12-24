@@ -73,9 +73,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
    built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). First
    medium-1 chained-on never cut its brief (fixed: LF.2369, deployed b8430861 12-24 00:35); medium-2 chained-off stopped at its foundation (5/20); medium-1 chained-off 15/32 criteria (17/17 hidden); medium-1 chained-on (built whole) live, then medium-2 whole. Limits 10 in `.env`;
-   Postgres 300 connections. Committed, held for after the week: LF.2371 (paced clock), LF.2372, LF.2373 (routes), LF.2374 (image refusal wording).
-0b. **12-25 02:31 JST: run-778acb28 (CAP medium-2 whole) and run-be3dbd36 (notes-api-csharp) paused by me** for
-   the Docker VM's memory (five runs killed 01:36-02:30, plan item 26); resume both when the VM has room again.
+   Postgres 300 connections. Held for after the week: LF.2371-2374.
+0b. **12-25 02:31: run-778acb28 (CAP) and run-be3dbd36 paused by me** (Docker VM memory, item 26); resume when it has room.
 0c. Launch path of 12-16 (LF.2203, LF.2261-2264, deployed 78e00d5a): superseded by the combined plan (00). Still filed: openhours `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1), HTTP/page contract lines, unit-test rewrite cycles.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

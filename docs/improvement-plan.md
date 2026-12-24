@@ -232,7 +232,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    web-todo, failed at the suite after five rounds): that container answers a run it ended with no exit status, so
    the time-out was read as an ordinary exit. **Fixed, LF.2372, not deployed** (one run of about 90 in the week; held
    with LF.2371 for after the week, so the live runs stay on one commit). Still to look at: even the suite's dry run
-   was ended at 30 seconds, so the suite itself hung at load.
+   was ended at 30 seconds, so the suite itself hung at load. Scored 1/10: nine hidden tests and all six edges timed
+   out at 30 s each, and mutation then ran past the scoring limit; a first page-loads check in the scoring rig would
+   fail such a product fast (rig change, after the week).
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

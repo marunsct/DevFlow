@@ -4,9 +4,9 @@
 (`MEDIUM_BRIEF_AS_CHAINED_PARTS` off), LF.2338 on, the brief confirmed as large. It was paused by me at 02:31 JST
 (Docker VM memory, plan item 26), resumed at 06:54 JST as the only live run, and stopped itself at 08:36 JST.
 
-| Run | Hidden | Quality | Visible | Ended |
-|---|---|---|---|---|
-| medium-2, run-778acb28 | 10/20 (0.5) | 5/6 | 0.944 (suite 17 passed / 1 failed) | stopped (DR-17): sprint 1 not accepted after two re-plans |
+| Run | Hidden | Quality | Mutation (with unit tests) | Visible | Active | Ended |
+|---|---|---|---|---|---|---|
+| medium-2, run-778acb28 | 10/20 (0.5) | 5/6 | 0.417 (0.5) | 0.944 (suite 17 passed / 1 failed) | 152 min (262 paused) | stopped (DR-17): sprint 1 not accepted after two re-plans |
 
 The frozen week's two earlier medium-2 runs scored 1/20 (whole) and 5/20 (chained off).
 

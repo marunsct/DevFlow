@@ -540,6 +540,8 @@ class WorkflowGraphState(TypedDict, total=False):
     specification_beyond_the_brief_checked: bool
     specification_command_order_checked: bool
     specification_bounds_checked: bool
+    # Set once the workflow has raised its finding for routes the brief names that the specification moves.
+    specification_routes_checked: bool
     # The workflow's own design checks that sent back a specification the reviewer approved (`HARNESS_FINDINGS_RECHECKED`).
     approved_but_for_the_harness: list[str]
     # Thorough delivery's ledger of gating design findings and how each ended. See `app.graph.design_gate`.
@@ -6028,12 +6030,14 @@ _THE_HARNESS_S_DESIGN_CHECKS = {
     "free_moves": lambda state, spec: _free_moves_held_to_an_order(state, spec),
     "beyond_the_brief": lambda state, spec: _behaviour_the_brief_never_names(state, spec),
     "bounds": lambda state, spec: _a_bound_the_brief_never_states(state, spec),
+    "routes": lambda state, spec: _a_route_the_specification_moves(state, spec),
 }
 _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_deferrals_checked",
                           "specification_contract_lines_checked", "specification_kept_files_checked",
                           "specification_command_order_checked", "specification_signatures_checked",
                           "specification_limits_checked", "specification_free_moves_checked",
-                          "specification_beyond_the_brief_checked", "specification_bounds_checked")
+                          "specification_beyond_the_brief_checked", "specification_bounds_checked",
+                          "specification_routes_checked")
 
 
 def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence[str]) -> list[Any]:
@@ -6328,6 +6332,41 @@ def _a_bound_the_brief_never_states(state: Any, spec_text: str) -> Any:
         )
     except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
         degraded("spec_check.bound_the_brief_never_states", error)
+        return None
+
+
+def _a_route_the_specification_moves(state: Any, spec_text: str) -> Any:
+    """A major finding for a route the brief names that the specification serves at another path - a mount prefix
+    added or taken away (plan item 30, `app.graph.routes_the_brief_names`).
+
+    Measured on two runs of one service brief: both specifications mounted every router under `/api`, the reviewer
+    rated the difference minor and advised the contract's paths stay, and anything calling the brief's paths got 404.
+    Raised by the workflow, so no reviewer's severity settles it. Once per run like the other checks here, and never on
+    the revision that would exhaust `MAX_ARCHITECTURE_REVISIONS`. Never raises.
+    """
+    try:
+        if state.get("specification_routes_checked"):
+            return None
+        if state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit():
+            return None
+        from app.graph import routes_the_brief_names
+
+        moved = routes_the_brief_names.routes_the_specification_moves(
+            getattr(state.get("document"), "text", "") or "", state.get("technical_specification") or {})
+        if not moved:
+            return None
+        from app.agents.architecture_reviewer import ArchitectureReviewFinding
+
+        description, remediation = routes_the_brief_names.finding_text(moved)
+        return ArchitectureReviewFinding(
+            severity="major",
+            description=description,
+            evidence="Compared by the workflow: each method and path the brief states, against the routes the "
+                     "interface contract and the API contracts give.",
+            required_remediation=remediation,
+        )
+    except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
+        degraded("spec_check.route_the_specification_moves", error)
         return None
 
 

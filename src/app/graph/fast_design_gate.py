@@ -63,9 +63,10 @@ CLASSES: dict[str, str] = {
 #: (`contract`: lines in none of the reader's forms) or a kept file's place (`kept`, `signature`), which are not held.
 #: `limits`: a most length the brief never sets narrows what the brief accepts (OR.22). `free_moves`: values the brief
 #: lets move freely gone through in a fixed order narrow what the brief lets a person do (LF.2063). `bounds`: a rounding
-#: rule, a search window or a cut the brief never states loses what the brief asks for (LF.2253).
+#: rule, a search window or a cut the brief never states loses what the brief asks for (LF.2253). `routes`: a route the
+#: brief names served at another path answers 404 where the brief says it is (plan item 30).
 CHECKS: dict[str, str] = {"coverage": BRIEF, "deferrals": BRIEF, "order": CONTRACT, "limits": BRIEF,
-                          "free_moves": BRIEF, "bounds": BRIEF}
+                          "free_moves": BRIEF, "bounds": BRIEF, "routes": BRIEF}
 
 #: What the harness setup gives every product it starts (`app.acceptance.start_probe`): a finding about one of these
 #: being unset is about a case the setup never makes.

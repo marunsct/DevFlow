@@ -239,6 +239,7 @@ def an_architecture_review(
         "app.graph.workflow._contract_lines_nothing_can_read": lambda state: None,
         "app.graph.workflow._a_limit_the_brief_never_sets": lambda state, spec: None,
         "app.graph.workflow._a_bound_the_brief_never_states": lambda state, spec: None,
+        "app.graph.workflow._a_route_the_specification_moves": lambda state, spec: None,
         "app.graph.workflow._free_moves_held_to_an_order": lambda state, spec: None,
         "app.graph.workflow._the_same_command_in_another_order": lambda state, spec: None,
         "app.graph.workflow._behaviour_the_specification_gives_kept_files": lambda state, spec: None,

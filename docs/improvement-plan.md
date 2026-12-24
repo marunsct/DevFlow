@@ -175,7 +175,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    Fifth, 12-24 20:30: fullstack-bookmarks (8/8, 7/7, 7/7, mutation 1.0) stopped at 270 against 240; 75 min waited,
    195 paced.
    Sixth, 12-24 21:04: guestbook-app (9/9, 4/4, 7/7) stopped at 364 against 360 for an amber brief; 100 min waited,
-   264 paced. Deploy held for
+   264 paced. Seventh, 12-24 22:51: notes-api-falcon (9/9, 8/8, 9/9) stopped at 242 against 240; 75 min waited,
+   167 paced. Deploy held for
    after the week (my call at 10:40 under the owner's ten-minute rule): a deploy now would put the ten live runs
    outside the one-commit arm analysis, and no hidden test was lost.
    **Design (owner 12-24 10:00 JST: "if the harness waits for model it should not count as build time, similarly

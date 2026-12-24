@@ -235,6 +235,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    was ended at 30 seconds, so the suite itself hung at load. Scored 1/10: nine hidden tests and all six edges timed
    out at 30 s each, and mutation then ran past the scoring limit; a first page-loads check in the scoring rig would
    fail such a product fast (rig change, after the week).
+26. A worker pool process was killed for memory at ten runs at once (12-24 15:58 JST, notes-api-php, ARM 235, in its
+   second sprint's testing): the worker container is held to 8 GB (compose), its ten pool processes sat at about 3.5 GB,
+   and the run was left failed, not resumed, as the OOM rule says. The first kill since the worker started at
+   02:17 JST. Not yet known which process grew; a 30 s sampler of the worker's memory runs to catch the next one.
+   A scoring (notes-api-java) had started in the worker two minutes before. After the week: find what grew, then size
+   the worker's limit to the concurrency it is given (or score outside the worker), and measure.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

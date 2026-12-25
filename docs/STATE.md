@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-26 06:16 JST (written by `loop.sh state`). Harness 084b2d28 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-d6882f60 running at principal_architect; run-36e48686 running at strengthen_locked_suite_2; run-b9ecaa82 running at principal_architect; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed
-**Last scored:** run-0b49436b shortlinks-api 8/8 (completed, 67 active min, handoff 1.0; scored 12-26 06:11 JST); run-d287f94f openhours-lib 10/10 (completed, 130 active min, handoff 1.0; scored 12-26 05:39 JST); run-03eb02bb pantry-api 10/10 (completed, 64 active min, handoff 1.0; scored 12-26 05:03 JST).
+**As of:** 12-26 06:26 JST (written by `loop.sh state`). Harness e6969445 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-d6882f60 running at scaffold; run-b9ecaa82 running at scrum_master; run-190b64bb running at principal_architect; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed
+**Last scored:** run-36e48686 guestbook-app 9/9 (completed, 107 active min, handoff 1.0; scored 12-26 06:21 JST); run-0b49436b shortlinks-api 8/8 (completed, 67 active min, handoff 1.0; scored 12-26 06:11 JST); run-d287f94f openhours-lib 10/10 (completed, 130 active min, handoff 1.0; scored 12-26 05:39 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 084b2d28 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-d6882f60 running at principal_architect; run-36e48686 running at strengthen_locked_suite_2; run-b9ecaa82 running at principal_architect; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed. |
+| Harness | e6969445 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-d6882f60 running at scaffold; run-b9ecaa82 running at scrum_master; run-190b64bb running at principal_architect; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

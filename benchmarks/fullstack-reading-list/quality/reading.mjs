@@ -38,7 +38,7 @@ export async function reload(page) {
 // of its own is never where a book is shown; a list that is itself a live region holds its books' controls, so it counts.
 const ANNOUNCEMENT = '(@aria-live and @aria-live!="off") or @role="status" or @role="alert" or @role="log"';
 const NOT_ANNOUNCED = `xpath=//*[not(ancestor-or-self::*[${ANNOUNCEMENT}][not(.//button or .//select or .//input `
-  + 'or .//*[@role="button"] or .//a[@href])])]';
+  + 'or .//*[@role="button"] or .//a[@href] or .//li or .//*[@role="listitem"])])]';
 
 export const shown = (page, text) => page.getByText(text).and(page.locator(NOT_ANNOUNCED)).filter({ visible: true });
 
@@ -125,7 +125,7 @@ export async function chooseFilter(page, status, titles) {
     const books = [];
     const announced = (element) => {
       const region = element?.closest('[aria-live]:not([aria-live="off"]), [role=status], [role=alert], [role=log]');
-      return !!region && !region.querySelector('button, select, input, [role=button], a[href]');
+      return !!region && !region.querySelector('button, select, input, [role=button], a[href], li, [role=listitem]');
     };
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {

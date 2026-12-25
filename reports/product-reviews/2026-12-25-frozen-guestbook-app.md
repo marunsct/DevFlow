@@ -17,13 +17,14 @@ The week's two earlier guestbook-app runs scored 9/9 and 4/4 each.
   out. The hidden rig takes any text in a live region holding no control for an announcement ("Added ...",
   "Thanks, ...") and never for an entry, so it cannot see any of this page's entries. The brief does not state that
   rule (only the rig's own notes do), so nothing told the product its list must not be live. The lost edge (markup
-  shown as typed) fails the same way. Not yet proven by a run of the rig against a changed rule.
+  shown as typed) fails the same way. **Proven:** under the fixed rig (LF.2377) this run's product scores 9/9 hidden.
+  Its stored record was not rescored in place and keeps 4/9; read it as a rig miss, not a false acceptance.
 - **The product itself looks sound where the rig can see it:** the API tests pass, entries are built with
   `textContent` only, and the run's own suite of 14 tests (which finds entries by the list's label) passed.
 - **Arms:** A offered nothing kept (its one strengthened test was refused for changing the product; 0.3 to 0.3);
   D checked 4 unit test files at writing, 2 sent back and fixed then; LF.2338 put its one rewrite back.
 
-## Filed
+## Fixed
 
-Plan 3.00 item 37: in the guestbook, countdown and reading-list rigs, a live region that holds a list of items is the
-list, not an announcement. To build with a test that fails on the current rule, then this run's verdict is read again.
+LF.2377 (scoring only): in the guestbook, countdown and reading-list rigs, a live region that holds list items is the
+list, not an announcement; a page that only announces an entry still loses.

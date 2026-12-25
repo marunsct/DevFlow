@@ -51,7 +51,8 @@ export async function reopen(page, now = NOW) {
 // role, or `aria-live`) for a screen reader. Text in such a region holding no control of its own is never where an
 // entry is shown; a list that is itself a live region holds its entries' controls, so it still counts.
 const ANNOUNCEMENT = '(@aria-live and @aria-live!="off") or @role="status" or @role="alert" or @role="log"';
-const CONTROL = './/button or .//*[@role="button"] or .//input or .//select or .//a[@href]';
+const CONTROL = './/button or .//*[@role="button"] or .//input or .//select or .//a[@href] or .//li '
+  + 'or .//*[@role="listitem"]';
 const NOT_ANNOUNCED = `xpath=//*[not(ancestor-or-self::*[${ANNOUNCEMENT}][not(${CONTROL})])]`;
 
 export const shown = (page, text) =>
@@ -198,7 +199,7 @@ export function orderOf(page, names) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const announced = (element) => {
       const region = element.closest('[aria-live]:not([aria-live="off"]), [role=status], [role=alert], [role=log]');
-      return !!region && !region.querySelector('button, [role=button], input, select, a[href]');
+      return !!region && !region.querySelector('button, [role=button], input, select, a[href], li, [role=listitem]');
     };
     while (walker.nextNode()) {
       const node = walker.currentNode;

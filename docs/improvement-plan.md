@@ -328,12 +328,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
 36. Still filed from the 12-16 launch path (LF.2203, LF.2261-2264, moved here from STATE 0c on 12-25): openhours
    `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1),
    HTTP/page contract lines, unit-test rewrite cycles.
-37. A page rig took a live list of entries for an announcement (12-25 12:04, guestbook-app, 4/9 hidden while its suite
-   passed 14/14, scored a silent loss): the page kept its entries in `<div aria-live="polite">`, and the rig reads any
-   live region holding no control as an announcement, a rule only the rig's notes state, not the brief. Scorer only
-   (no deploy): in the guestbook-app, countdown-page and fullstack-reading-list rigs (hidden, quality, capability), a
-   live region holding list items (`li`, `role=listitem`) is not an announcement, in both the locator and the in-page
-   text walk; a fixture page with a live list fails on the current rule. Then read this run's verdict again.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

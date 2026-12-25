@@ -20,7 +20,8 @@ when it refuses, whether the page checks before sending or relies on the server'
 **How the tests use the product** (`hidden/guestbook.mjs`, the same file in `quality/`): `scripts/bench/score.py` starts
 the service (`sh start.sh` with `PORT` and `DATA_DIR`) and Playwright waits for `/`. Fields are found by their
 accessible label, exactly, and the button by its name. An entry on the page is its text outside a live region that holds
-no control (an "Added ..." announcement for a screen reader is never an entry); the order of entries is where each name
+no control and no list item (an "Added ..." announcement for a screen reader is never an entry; a list of entries that
+is itself live is the list, 12-25); the order of entries is where each name
 first sits in the page's text. The API is called with Playwright's `request` on the same service. Every test signs with
 names of its own (a word and seven random consonants), so they share the service. A page part the rig cannot find fails
 within a few seconds with "rig could not find ...".

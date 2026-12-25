@@ -5,8 +5,8 @@
 // exactly), the button "Sign the guestbook", the page at `/`, and the JSON routes `GET /api/entries` and
 // `POST /api/entries` with their fields and status codes. The service is started by `scripts/bench/score.py` (`sh
 // start.sh` with `PORT` and `DATA_DIR`); every test signs with names of its own, so they share it. An entry on the page
-// is text the page shows outside a live region that holds no control (an "Added ..." or "Thanks, ..." announcement for
-// a screen reader is never taken for an entry); the order of entries is where each name first sits in that text.
+// is text the page shows outside a live region that holds no control and no list item (an "Added ..." or "Thanks, ..."
+// announcement for a screen reader is never taken for an entry, and a list of entries that is itself live is the list); the order of entries is where each name first sits in that text.
 // A part the rig cannot find throws "rig could not find ...", within a few seconds.
 // It has no `.spec` in its name, so the runner reads no test from it.
 import { expect } from '@playwright/test';
@@ -47,7 +47,7 @@ export async function sign(page, name, message) {
 
 const ANNOUNCEMENT = '(@aria-live and @aria-live!="off") or @role="status" or @role="alert" or @role="log"';
 const NOT_ANNOUNCED = `xpath=//*[not(ancestor-or-self::*[${ANNOUNCEMENT}][not(.//button or .//input or .//textarea `
-  + 'or .//select or .//a[@href])])]';
+  + 'or .//select or .//a[@href] or .//li or .//*[@role="listitem"])])]';
 
 export const shown = (page, text) => page.getByText(text).and(page.locator(NOT_ANNOUNCED)).filter({ visible: true });
 
@@ -65,7 +65,7 @@ export function positions(page, texts) {
       const parent = walker.currentNode.parentElement;
       if (!parent || parent.closest('script, style, template, textarea')) continue;
       const region = parent.closest(announcement);
-      if (region && !region.querySelector('button, input, textarea, select, a[href]')) continue;
+      if (region && !region.querySelector('button, input, textarea, select, a[href], li, [role=listitem]')) continue;
       if (parent.checkVisibility && !parent.checkVisibility()) continue;
       parts.push(walker.currentNode.textContent);
     }

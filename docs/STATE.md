@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 22:09 JST (written by `loop.sh state`). Harness 2230c4f1 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-76450195 running at acceptance_author_2; run-1cc131b5 running at specialist_dispatch; run-95eea069 running at tools_models; run-ca48680b running at strengthen_locked_suite_4; run-3b93d371 running at defect_remediation; run-57abaeea paused at defect_remediation
-**Last scored:** run-85677c96 csvsum-cli 9/9 (completed, 75 active min, handoff 1.0; scored 12-25 21:32 JST); run-9d72cea1 notes-api-falcon 9/9 (completed, 169 active min, handoff 1.0; scored 12-25 20:12 JST); run-ae386612 notes-api-js 9/9 (completed, 87 active min, handoff 1.0; scored 12-25 20:06 JST).
+**As of:** 12-25 22:38 JST (written by `loop.sh state`). Harness f860b4da committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-362a8da8 running at acceptance_author_0; run-95eea069 running at acceptance_author_4; run-1cc131b5 running at security_review; run-3b93d371 running at technical_lead; run-f2082d2a running at principal_architect; run-57abaeea paused at defect_remediation
+**Last scored:** run-76450195 splitbill-cli 10/10 (completed, 49 active min, handoff 1.0; scored 12-25 22:28 JST); run-ca48680b notes-api-stale-knowledge 9/9 (completed, 84 active min, handoff 1.0; scored 12-25 22:18 JST); run-85677c96 csvsum-cli 9/9 (completed, 75 active min, handoff 1.0; scored 12-25 21:32 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 2230c4f1 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2379. |
-| Runs | 6 live: run-76450195 running at acceptance_author_2; run-1cc131b5 running at specialist_dispatch; run-95eea069 running at tools_models; run-ca48680b running at strengthen_locked_suite_4; run-3b93d371 running at defect_remediation; run-57abaeea paused at defect_remediation. |
+| Harness | f860b4da committed; cba9b18e deployed (not the same); the fix log's latest row LF.2379. |
+| Runs | 6 live: run-362a8da8 running at acceptance_author_0; run-95eea069 running at acceptance_author_4; run-1cc131b5 running at security_review; run-3b93d371 running at technical_lead; run-f2082d2a running at principal_architect; run-57abaeea paused at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

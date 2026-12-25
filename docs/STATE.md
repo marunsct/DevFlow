@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 19:52 JST (written by `loop.sh state`). Harness 42c31d7b committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-3b93d371 running at technical_lead; run-9d72cea1 running at milestone_review; run-ae386612 running at strengthen_locked_suite_1; run-7bcf4685 running at strengthen_locked_suite_2; run-57abaeea paused at defect_remediation; run-0a8b4a35 paused at acceptance_author_1
-**Last scored:** run-f2664e95 roombook-api 10/10 (completed, 286 active min, handoff 1.0; scored 12-25 19:24 JST); run-1897d267 notes-api-ruby 9/9 (completed, 249 active min, handoff 1.0; scored 12-25 19:14 JST); run-1956665c recipescale-cli 9/9 (completed, 82 active min, handoff 1.0; scored 12-25 18:36 JST).
+**As of:** 12-25 20:18 JST (written by `loop.sh state`). Harness a5d72eff committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-85677c96 running at principal_architect; run-3b93d371 running at acceptance_author_1; run-57abaeea paused at defect_remediation; run-0a8b4a35 paused at acceptance_author_1; run-9f909880 paused at specialist_dispatch; run-6c0de5c6 paused at acceptance_author_2
+**Last scored:** run-9d72cea1 notes-api-falcon 9/9 (completed, 169 active min, handoff 1.0; scored 12-25 20:12 JST); run-ae386612 notes-api-js 9/9 (completed, 87 active min, handoff 1.0; scored 12-25 20:06 JST); run-7bcf4685 pantry-api 10/10 (completed, 112 active min, handoff 1.0; scored 12-25 20:00 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 42c31d7b committed; cba9b18e deployed (not the same); the fix log's latest row LF.2378. |
-| Runs | 6 live: run-3b93d371 running at technical_lead; run-9d72cea1 running at milestone_review; run-ae386612 running at strengthen_locked_suite_1; run-7bcf4685 running at strengthen_locked_suite_2; run-57abaeea paused at defect_remediation; run-0a8b4a35 paused at acceptance_author_1. |
+| Harness | a5d72eff committed; cba9b18e deployed (not the same); the fix log's latest row LF.2379. |
+| Runs | 6 live: run-85677c96 running at principal_architect; run-3b93d371 running at acceptance_author_1; run-57abaeea paused at defect_remediation; run-0a8b4a35 paused at acceptance_author_1; run-9f909880 paused at specialist_dispatch; run-6c0de5c6 paused at acceptance_author_2. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -73,9 +73,10 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
    built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). CAP so far: before
    LF.2376 seven medium runs failed (reviews 12-23..25); **medium-1 whole 17/17, 6/6, completed, mutation 0.5 (first after LF.2376)**;
-   medium-2 whole live since 16:42. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377, LF.2378.
+   medium-2 whole live since 16:42. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377-2379.
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
-   its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); since ~15:00 one refill a check while host >=16 GB, VM >=3 GB.
+   its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
+   **20:11 the host OOM-killed the model server**; restarted by me 20:13 (`manage-dp-citron.sh start`); the CAP run waited and went on.
 0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

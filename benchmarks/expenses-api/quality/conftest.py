@@ -253,16 +253,28 @@ class Expenses:
         except (ValueError, httpx.HTTPError):
             return False
 
+    def _probes(self):
+        """The probe expense with its day under each usual spelling, then with no day (the brief makes it optional):
+        a product that refuses a field it does not know takes only the spelling of its own interface."""
+        base = {"amount": 7.25, "category": self.probe_category, "note": "probe"}
+        for field in DATE_FIELDS:
+            yield {**base, field: "2026-11-03"}
+        yield base
+
     def _find_the_collection(self, client: httpx.Client) -> str:
-        probe = {"amount": 7.25, "category": self.probe_category, "date": "2026-11-03", "note": "probe"}
         tried = list(COLLECTIONS)
         tried += [p for p in _openapi_paths(client) if "expense" in p.lower() and "{" not in p and p not in tried]
         for path in tried:
-            try:
-                made = client.post(path, json=probe)
-            except httpx.HTTPError:
-                continue
-            if ok(made) and self._lists(client, path):
+            made = None
+            for probe in self._probes():
+                try:
+                    made = client.post(path, json=probe)
+                except httpx.HTTPError:
+                    made = None
+                    break
+                if ok(made) or made.status_code in (404, 405):
+                    break
+            if made is not None and ok(made) and self._lists(client, path):
                 return path
         pytest.fail(f"no collection of expenses found: none of {tried} took an expense and listed it")
 

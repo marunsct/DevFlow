@@ -234,6 +234,46 @@ def test_an_expenses_product_naming_the_day_its_own_way_is_sent_the_day_under_th
     assert rig._date_field[0] == "date_spent" and stored["date_spent"] == "2026-11-03"
 
 
+class _ExpensesRefusingFieldsItDoesNotKnow:
+    """A product that names the day `spent_on` and refuses any body with a field it does not know (422)."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/expenses":
+            return httpx.Response(404, json={})
+        if request.method == "POST":
+            sent = json.loads(request.content or b"{}")
+            if set(sent) - {"amount", "category", "spent_on", "note"}:
+                return httpx.Response(422, json={"detail": "extra fields not permitted"})
+            self.rows.append({"id": len(self.rows) + 1, **sent})
+            return httpx.Response(201, json=self.rows[-1])
+        return httpx.Response(200, json=self.rows)
+
+
+def test_an_expenses_product_refusing_a_field_it_does_not_know_is_still_found(tmp_path, monkeypatch):
+    """The probe always sent the day as `date`; a product naming it `spent_on` and refusing unknown fields answered
+    422 to every probe, so a product whose own suite passed was scored 0 as a rig miss."""
+    module = importlib.util.spec_from_file_location(
+        "fresh_expenses_api_strict", BENCHMARKS / "expenses-api" / "hidden" / "conftest.py")
+    monkeypatch.setenv("PRODUCT_DIR", str(tmp_path))
+    rig = importlib.util.module_from_spec(module)
+    module.loader.exec_module(rig)
+    client = rig._Client(transport=httpx.MockTransport(_ExpensesRefusingFieldsItDoesNotKnow()), base_url="http://e")
+    expenses = object.__new__(rig.Expenses)
+    expenses.probe_category = "probeabc"
+
+    assert expenses._find_the_collection(client) == "/expenses"
+
+
+@pytest.mark.parametrize("rig_set", ["quality", "capability"])
+def test_the_expenses_rig_reads_the_product_alike_in_every_set(rig_set):
+    hidden = BENCHMARKS / "expenses-api" / "hidden" / "conftest.py"
+
+    assert (BENCHMARKS / "expenses-api" / rig_set / "conftest.py").read_bytes() == hidden.read_bytes()
+
+
 def test_a_pantry_that_lists_one_place_right_under_the_collection_is_found(tmp_path, monkeypatch):
     rig = _conftest("pantry-api", tmp_path, monkeypatch)
     stock: list[dict] = []

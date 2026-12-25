@@ -364,6 +364,16 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    so tests that set their own folder never reach it. After the week: read both runs' last failing locked tests. Where
    they are wrong or flaky, the release should deliver with known defects, not fail, and a near-green sprint that runs out
    should end there with the defects named.
+42. A test name inside a string literal was taken for a test the runner never ran, and it failed a run (12-26 04:29,
+   numerals-lib, 26 minutes in). The suite proved "the suite reports a failure headlessly" by writing a deliberately
+   failing test file to a temporary folder, holding `"def test_ac_7_deliberately_false():\n"` as text.
+   `suite.declared_tests` reads `_NAMED`/`_TITLED` from raw text, so `tests_the_runner_never_ran` sent that name back
+   through 5 acceptance rounds and the run failed with no product built. Four earlier runs failed on this check
+   (12-02 to 12-14); whether any was this cause is not yet read. The outcome-changing fix was held rather than deployed
+   because both suites would have to run with host swap full (12-19 precedent). After the week, general for every
+   language: a match that starts inside a string literal on its line (an odd count of one quote mark before it) is not
+   a declared test. Test it with the Python case above and with a JS `test('...')` inside a template string. Deploy it
+   at once if it fails a second run.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

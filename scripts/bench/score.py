@@ -53,7 +53,10 @@ def _free_port() -> int:
 
 
 def _run(argv: list[str], cwd: Path, env: dict | None = None, timeout: int = 900) -> subprocess.CompletedProcess:
-    return subprocess.run(argv, cwd=cwd, env={**os.environ, **(env or {})}, capture_output=True, text=True, timeout=timeout)
+    # Not the scorer's own virtualenv: a product's start script that honours VIRTUAL_ENV started the scorer's interpreter
+    # (without the product's framework) and failed every hidden test. A stranger starts it with no one else's active.
+    inherited = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    return subprocess.run(argv, cwd=cwd, env={**inherited, **(env or {})}, capture_output=True, text=True, timeout=timeout)
 
 
 def _node_runner() -> Path:

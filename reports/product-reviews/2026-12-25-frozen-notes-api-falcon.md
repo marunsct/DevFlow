@@ -22,7 +22,7 @@ full marks.
 
 - Handoff 1.0, locked suite 35/0, visible 1.0 against hidden 1.0. The verdict (delivered with known defects) was
   honest.
-- **Arm A did the most work of any run today:** it offered 15 tests and kept 11, refusing 4 that noticed no change.
+- **Arm A did its work:** it offered 15 tests and kept 11, refusing 4 that noticed no change.
   Its read rose from 0.3 to 1.0 over 10 conclusive changes. The scorer read 0.75. The arm-A runs of this brief read
   0.75, the arm-D-only run 0.5, and the run with no arms 0.333.
 - **Arm D fired:** 4 unit test files were checked at writing, 3 were sent back and fixed there, and 1 test drifted

@@ -16,10 +16,11 @@
 
 ## What did not
 
-- The verdict is wrong in kind. The only known defect is that the stranger replay failed, and it failed because it took
-  a row of the README's drawn file tree (`├── start.sh`) for the start line and ran it. The LF.2250 listing check knows
-  only rows that open with the bare name. Filed as plan §3.00 item 40; it changes no hidden score, so it is not deployed in
-  the frozen week.
+- One of the release's known defects is false: the stranger replay "failed" because it took a row of the README's
+  drawn file tree (`├── start.sh`) for the start line and ran it. The LF.2250 listing check knows only rows that open
+  with the bare name. Filed as plan §3.00 item 40; it changes no hidden score, so it is not deployed in the frozen week.
+- The release listed 30 gaps in all, most of them design-review contradictions in the specification that an escalation
+  left open, and three findings still open when the suite was locked.
 - Slow: 219 minutes. Redundant reads were 0.058, against a 5-run mean of 0.020.
 - The scorer's mutation score (0.583) is below the strengthener's own read (0.8); the two use different changes, so
   this alone does not show the added tests were lost. LF.2338 fired once and its rewrite was put back.

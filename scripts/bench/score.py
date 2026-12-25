@@ -384,13 +384,25 @@ def score(
     product: Path, bench: Path, out: Path, status: str = "", completion_gaps: list[str] | None = None,
     own_brief: str = "", model_last: str = "", started_at: str = "", transcript: Path | None = None,
 ) -> dict:
+    # A folder of its own: two scores of one family started in the same second once shared `<family>-<second>` and the
+    # second failed copying the product in (FileExistsError). The score removes that folder itself, and only that one:
+    # removing the whole of /tmp/bench-work after each score took away a concurrent score's folder mid-test.
+    Path("/tmp/bench-work").mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{bench.name}-{int(time.time())}-", dir="/tmp/bench-work"))
+    try:
+        return _score_in(work, product, bench, out, status, completion_gaps, own_brief, model_last, started_at,
+                         transcript)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _score_in(
+    work: Path, product: Path, bench: Path, out: Path, status: str, completion_gaps: list[str] | None,
+    own_brief: str, model_last: str, started_at: str, transcript: Path | None,
+) -> dict:
     spec = json.loads((bench / "bench.json").read_text())
     kind, runner = spec["kind"], spec["runner"]
     notes: list[str] = []
-    # A folder of its own: two scores of one family started in the same second once shared `<family>-<second>` and the
-    # second failed copying the product in (FileExistsError).
-    Path("/tmp/bench-work").mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=f"{bench.name}-{int(time.time())}-", dir="/tmp/bench-work"))
     shutil.copytree(product, work / "product", symlinks=True)
     shutil.copytree(bench / "hidden", work / "hidden")
     target = work / "product"

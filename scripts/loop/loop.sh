@@ -328,9 +328,11 @@ score)
     esac
     echo "$run has no project directory yet" >&2; exit 1
   fi
-  docker compose exec -T -u root worker sh -c "rm -rf /tmp/bench-src/$name && mkdir -p /tmp/bench-src"
-  docker cp "benchmarks/$name" "$WORKER_C:/tmp/bench-src/$name" >/dev/null
-  docker cp scripts/bench/score.py $WORKER_C:/tmp/bench-src/score.py >/dev/null
+  # A source folder for this score alone: another score may be running in the same worker at once.
+  src="/tmp/bench-src/$run"
+  docker compose exec -T -u root worker sh -c "rm -rf $src && mkdir -p $src"
+  docker cp "benchmarks/$name" "$WORKER_C:$src/$name" >/dev/null
+  docker cp scripts/bench/score.py $WORKER_C:$src/score.py >/dev/null
   docker compose exec -T -u root worker chown -R appuser:appuser /tmp/bench-src
   status=$("${DB[@]}" "select status from runs where run_id='$run'" | tr -d '[:space:]')
   # What the release knew it did not prove rides the export (Initiative J.4).
@@ -350,7 +352,7 @@ score)
   # When the run started and the harness commit it started on (its transcript's provenance), so the weekly
   # scorecard needs no file dates: a rescore moves a record's file time, never these.
   started_at=$("${DB[@]}" "select created_at from runs where run_id='$run'" 2>/dev/null | head -1)
-  docker compose exec -T worker python /tmp/bench-src/score.py "$ws/$project" "/tmp/bench-src/$name" "/tmp/bench-$run.json" "$status" "$gaps" "$own" "$model_last" \
+  docker compose exec -T worker python "$src/score.py" "$ws/$project" "$src/$name" "/tmp/bench-$run.json" "$status" "$gaps" "$own" "$model_last" \
     "$started_at" "/app/data/transcripts/$run.jsonl"
   mkdir -p data/bench
   docker cp "$WORKER_C:/tmp/bench-$run.json" "data/bench/$run.json" >/dev/null && echo "result: data/bench/$run.json"
@@ -362,8 +364,9 @@ score)
   "$PY" -c 'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d.get(k) for k in ("benchmark","passed","total","score","quality_passed","quality_total","completion_gaps","brief_mismatch","model","endpoint","silent_loss","hidden_lost","edges_lost","rig_miss","hidden_outcome")}))' "data/bench/$run.json" \
     | docker compose exec -T worker sh -c "mkdir -p /app/data/outcomes && cat > /app/data/outcomes/$run.json" || true
   # The hidden tests and the copy they ran against leave the worker at once:
-  # it is the container the harness's agents work in.
-  docker compose exec -T -u root worker rm -rf /tmp/bench-src /tmp/bench-work "/tmp/bench-$run.json" || true
+  # it is the container the harness's agents work in. Only this score's: score.py removes its own work folder, and
+  # removing all of /tmp/bench-work here once took a concurrent score's folder away mid-test.
+  docker compose exec -T -u root worker rm -rf "$src" "/tmp/bench-$run.json" || true
   # How strong the run's own locked suite is, as a quality measure beside the
   # hidden score (owner, 2026-10-22); MUTATE=0 skips it. A few minutes.
   [ "${MUTATE:-12}" = "0" ] || "$0" mutate "$run" "${MUTATE:-12}" | tail -1 || true

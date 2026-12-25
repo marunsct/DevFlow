@@ -357,6 +357,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    known defects" though every hidden test passed. After the week, general: a line opening with tree-drawing marks
    (`├`, `└`, `│`, `─`, or the ASCII `|--`, `` `-- ``, `+--`) is a listing row, never a command. Test it with both
    drawings.
+41. Runs marked failed with every hidden test passing (12-26 03:53 league-api: 9/9, 6/6, 8/8, locked 13/2; 12-25 CAP
+   medium-2 whole: 20/20, locked failures not yet read). League-api's sprint used its 3 of 3 remediation attempts, and
+   the near-green rule stopped a second re-plan, so the run failed rather than shipping with its defects named. The
+   remaining failures included a unit test of the table's tie order and a store that reads `DATA_DIR` once at load,
+   so tests that set their own folder never reach it. After the week: read both runs' last failing locked tests. Where
+   they are wrong or flaky, the release should deliver with known defects, not fail, and a near-green sprint that runs out
+   should end there with the defects named.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

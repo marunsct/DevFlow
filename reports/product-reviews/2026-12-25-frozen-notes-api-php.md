@@ -11,6 +11,7 @@ beside five or six other runs (11:53-13:23 JST).
 
 - **A clean delivery:** full hidden marks, every edge held, verdict honest, handoff 1.0, no visible-hidden gap.
 - **Arm A raised the suite's own mutation reading 0.7 -> 0.9:** 15 stronger tests offered, 4 kept, 11 refused because
-  they noticed no change and 1 because it changed the product (10 conclusive changes of 10 tried). The scorer's
-  mutation score is above.
+  they noticed no change and 1 because it changed the product (10 conclusive changes of 10 tried). **The scorer reads
+  0.5**, not 0.9: the same gap as the signups-api run this morning (arm A's own reading above the scorer's), another
+  case for plan 3.00 item 24.
 - **Arm D** checked its one unit test file at writing; nothing was sent back.

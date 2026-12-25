@@ -16,8 +16,8 @@ through the model server's memory kill at 20:11 to 20:13 JST, and each waited an
 - **The harness failed it** at 23:24, after 6.7 hours. Its second sprint (orders end to end, from the staff page by
   keyboard alone) was planned three times and never accepted. It closed with 11 of 25 criteria passed and the locked
   suite at 54 passed, 11 failed.
-- One unit test failed in every round: a second cancel put the stock back twice. The hidden set does not test that
-  case; the quality set lost a different edge (a restock of a fractional quantity was accepted).
+- One unit test failed in every round: a second cancel put the stock back twice. The quality set lost a different
+  edge: a restock of a fractional quantity was accepted.
 - **Whether the refusal was right is not settled.** The locked suite holds the product to more than the hidden set
   does, such as the keyboard-only staff page. I have not yet read which 11 locked tests failed. Until I do, this is a
   product that passes every hidden test and was refused, not a proven false refusal.
@@ -34,6 +34,6 @@ through the model server's memory kill at 20:11 to 20:13 JST, and each waited an
 
 - 10/10 hidden and 10/10 capability, but it lost one quality edge. Signing up again after cancelling is refused with
   409, where the brief puts the person at the back of the line. The verdict said delivered.
-- The 12-22 review of this brief lists the same open point (signing up again after a cancel) as settled at intake.
-  This run settled it the other way. That is the brief's own rule read wrongly, not an open point. It is filed with the
-  week's other brief-rule misses (plan 3.00).
+- The 12-22 review of this brief names signing up again after a cancel as one of the brief's open points, settled at
+  intake. This run's product answers it with a refusal the quality set does not accept. It is one run, so it is not
+  filed as a harness item.

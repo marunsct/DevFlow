@@ -271,6 +271,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    a VM at 1.8 GB; the watchdog leaves such runs alone. I paused the four at 09:04. After the week, with this item: the
    boot sweep resumes no more runs than the VM's memory has room for, and none whose error says it was killed for memory
    without the operator's word, matching the watchdog.
+   Measured 12-25 20:15 with one run live: the worker's 12 pool processes held 3.3 GB (360 to 470 MB each, 11 hours
+   old). A process keeps its peak heap after its run ends, and `--max-tasks-per-child=50` never recycles it at our run
+   counts, so the VM's free memory hardly moves with the number of runs (2.8 GB at one run, about 3 GB at eight). After
+   the week, with this item: recycle a pool process once its run ends above a memory mark
+   (`--max-memory-per-child`, measured first), and gate starts on the pool's own memory, not the VM's free memory.
 27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
    notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
    critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the

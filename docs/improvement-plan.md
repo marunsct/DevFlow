@@ -235,7 +235,7 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    read 0.583); in every other run with a change unnoticed the model
    offered tests. After the week: when a round offers nothing and a change is still unnoticed, give one more round
    that names that change, and measure it.
-   12-25 adds two cases. Notes-api-java (16:37, 2 of 10 unnoticed, 0 offered; the scorer read 0.75). Notes-api-ruby
+   12-25 adds two cases. Notes-api-java (finished 17:12, 2 of 10 unnoticed, 0 offered; the scorer read 0.75). Notes-api-ruby
    (19:11, 9 of 10 unnoticed, 0 offered, suite left at 0.1; the scorer read 0.083, 0.417 with the unit tests; 9/9
    hidden). In the ruby run the model measured its claim with a scratch probe, and the claim held: the changes sat in
    a base class the product never serves, because the served subclass carries its own copy of the same code. So

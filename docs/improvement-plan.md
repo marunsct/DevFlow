@@ -328,6 +328,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
 36. Still filed from the 12-16 launch path (LF.2203, LF.2261-2264, moved here from STATE 0c on 12-25): openhours
    `next_opening` window, a stage answering in prose (2 of 3), pantry date edge (1), Java pom without the pack (1),
    HTTP/page contract lines, unit-test rewrite cycles.
+38. A recurring schedule was built for one calendar week only (12-25 12:34, openhours-lib, 3/10 hidden, its suite 70/72,
+   a silent loss): the contract's example gave the parsed week as sessions at full datetimes in the week of 2024-06-03,
+   the product compared moments with those fixed datetimes, and the locked suite asked only about that week. After the
+   week, general: a contract example or acceptance test of something that repeats (a week, a day, a period) is asked
+   again on a date in another period by the release's probes, and a value that differs is a blocking finding.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

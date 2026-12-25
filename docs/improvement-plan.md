@@ -235,6 +235,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    read 0.583); in every other run with a change unnoticed the model
    offered tests. After the week: when a round offers nothing and a change is still unnoticed, give one more round
    that names that change, and measure it.
+   12-25 adds two cases. Notes-api-java (16:37, 2 of 10 unnoticed, 0 offered; the scorer read 0.75). Notes-api-ruby
+   (19:11, 9 of 10 unnoticed, 0 offered, suite left at 0.1; the scorer read 0.083, 0.417 with the unit tests; 9/9
+   hidden). In the ruby run the model measured its claim with a scratch probe, and the claim held: the changes sat in
+   a base class the product never serves, because the served subclass carries its own copy of the same code. So
+   "offered nothing" is sometimes right. The extra round must accept a change shown to be unreachable, and the unserved
+   duplicate is a product finding (dead code) that the reviews should raise. Raising it is the better fix for that case.
 25. A suite ended at its time limit in a sealed command container was told its report setting was wrong (12-24,
    web-todo, failed at the suite after five rounds): that container answers a run it ended with no exit status, so
    the time-out was read as an ordinary exit. **Fixed, LF.2372, not deployed** (one run of about 90 in the week; held

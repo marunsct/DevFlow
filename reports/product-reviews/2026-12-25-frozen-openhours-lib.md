@@ -3,9 +3,9 @@
 `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off, sealed (U2), cba9b18e. Arms A, C and E on, D off, LF.2338 on. Ran
 beside four to six other runs (09:53-12:34 JST).
 
-| Run | Hidden | Quality | Visible | Active |
-|---|---|---|---|---|
-| run-775b3d67 | 3/10 | 3/5 | 0.972 (suite 70 passed / 2 failed) | 160 min |
+| Run | Hidden | Quality | Mutation (with unit tests) | Visible | Active |
+|---|---|---|---|---|---|
+| run-775b3d67 | 3/10 | 3/5 | 0.75 (0.833) | 0.972 (suite 70 passed / 2 failed) | 160 min |
 
 The week's two earlier openhours-lib runs scored 10/10 and 5/5 each.
 

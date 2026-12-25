@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-25 10:38 JST (written by `loop.sh state`). Harness a6902cae committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-71bf0d64 running at architecture_review; run-775b3d67 running at acceptance_author_2; run-3511f6d1 running at acceptance_author_5; run-927bfecd running at defect_remediation; run-d05291ab running at specialist_dispatch; run-57abaeea paused at defect_remediation
-**Last scored:** run-778acb28 medium-2 10/20 (failed, 152 active min, handoff 0.75; scored 12-25 08:37 JST); run-be3dbd36 notes-api-csharp 9/9 (completed, 107 active min, handoff 1.0; scored 12-25 06:43 JST); run-dcf6dbc3 signups-api 10/10 (completed, 201 active min, handoff 1.0; scored 12-25 04:30 JST).
+**As of:** 12-25 16:53 JST (written by `loop.sh state`). Harness 079e488c committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-05d61d39 running at stack_selector; run-f2664e95 running at specialist_testing_2; run-9429510d running at release; run-1897d267 running at defect_fix_1_1; run-3b93d371 running at principal_architect; run-57abaeea paused at defect_remediation
+**Last scored:** run-4e4c3ee0 shortlinks-api 8/8 (completed, 89 active min, handoff 1.0; scored 12-25 16:50 JST); run-dac5955c notes-api-hono 9/9 (completed, 66 active min, handoff 1.0; scored 12-25 16:42 JST); run-927bfecd medium-1 17/17 (completed, 430 active min, handoff 1.0; scored 12-25 16:14 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | a6902cae committed; cba9b18e deployed (not the same); the fix log's latest row LF.2376. |
-| Runs | 6 live: run-71bf0d64 running at architecture_review; run-775b3d67 running at acceptance_author_2; run-3511f6d1 running at acceptance_author_5; run-927bfecd running at defect_remediation; run-d05291ab running at specialist_dispatch; run-57abaeea paused at defect_remediation. |
+| Harness | 079e488c committed; cba9b18e deployed (not the same); the fix log's latest row LF.2378. |
+| Runs | 6 live: run-05d61d39 running at stack_selector; run-f2664e95 running at specialist_testing_2; run-9429510d running at release; run-1897d267 running at defect_fix_1_1; run-3b93d371 running at principal_architect; run-57abaeea paused at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -71,13 +71,12 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
    PIN_URL=... PIN_MODEL_NAME=... loop.sh bench` (no SWITCHES_ON, no RUN_NAME); `loop.sh arms status|analyse`.
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
-   built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). CAP so far:
-   medium-1 chained-on never cut its brief (LF.2369); medium-2 chained-off 5/20; medium-1 chained-off 17/17 hidden; medium-1 whole OOM; medium-2 whole 1/20, 10/20. Limits 10 in `.env`;
-   Postgres 300 connections. Held: LF.2371-2375 (deploying with LF.2376, 0b).
-0b. **12-25 02:31: two runs paused by me** (Docker VM memory, item 26); resumed one at a time (05:38, 06:54).
-   08:36 CAP medium-2 whole stopped (10/20), a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01** (LF.2371-2376);
-   its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Refilled to 5 by 10:08; **10:37 host at 10 GB, swap full: refills stopped**, owner told.
-0c. Launch path of 12-16 (deployed 78e00d5a): superseded by the combined plan (00); its still-filed items are plan 3.00 item 36.
+   built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). CAP so far: before
+   LF.2376 seven medium runs failed (reviews 12-23..25); **medium-1 whole 17/17, 6/6, completed, mutation 0.5 (first after LF.2376)**;
+   medium-2 whole live since 16:42. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377, LF.2378.
+0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
+   its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); since ~15:00 one refill a check while host >=16 GB, VM >=3 GB.
+0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).

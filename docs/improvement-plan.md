@@ -344,6 +344,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the product compared moments with those fixed datetimes, and the locked suite asked only about that week. After the
    week, general: a contract example or acceptance test of something that repeats (a week, a day, a period) is asked
    again on a date in another period by the release's probes, and a value that differs is a blocking finding.
+39. A run built with no acceptance suite at all (12-25 23:17 dupes-cli and 12-23 roombook-api; both 10/10 hidden, both
+   verdict "not deliverable", mutation 0 on the missing suite). The dupes brief is all prose, with no bullets under a
+   heading, so `criteria.number` read nothing from it and fell back to the intake's success measures, and that
+   intake had none. `acceptance_author` then logged "No acceptance criteria could be read" and went straight to
+   `scrum_master`, while the specification it had just written held AC-1..AC-13. After the week, general: when the
+   brief and the intake give no criteria, number them from the specification's own acceptance criteria, and never
+   go on to a sprint without a suite to lock. Test it with a prose brief and an intake with no success measures.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

@@ -351,6 +351,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    `scrum_master`, while the specification it had just written held AC-1..AC-13. After the week, general: when the
    brief and the intake give no criteria, number them from the specification's own acceptance criteria, and never
    go on to a sprint without a suite to lock. Test it with a prose brief and an intake with no success measures.
+40. The stranger replay took a drawn file tree's row for the start line (12-26 03:02, tasks-api 10/10, locked 66/0):
+   the README's layout block held `├── start.sh`, and `stranger_replay._A_LISTING_ROW` (LF.2250) knows only a row that
+   opens with the bare name, so the replay ran the row, the service exited, and the verdict fell to "delivered with
+   known defects" though every hidden test passed. After the week, general: a line opening with tree-drawing marks
+   (`├`, `└`, `│`, `─`, or the ASCII `|--`, `` `-- ``, `+--`) is a listing row, never a command. Test it with both
+   drawings.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

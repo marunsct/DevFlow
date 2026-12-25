@@ -260,6 +260,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    gone, with about ten containers of another project started in it in the 20 minutes before. Held at eight runs.
    Fifth, 02:30: expenses-api, the VM at 0.7 GB. Paused two runs to stop the losses (CAP medium-2 whole and
    notes-api-csharp, 02:31, by me, to resume when the VM has room); five live.
+   Sixth, 12-25 09:02: the deploy's fresh worker resumed all four memory-killed runs at once (`runs_a_restart_left_failed`
+   resumes recovery's failed rows within 12 hours and holds back only when the new worker itself was just killed), into
+   a VM at 1.8 GB; the watchdog leaves such runs alone. I paused the four at 09:04. After the week, with this item: the
+   boot sweep resumes no more runs than the VM's memory has room for, and none whose error says it was killed for memory
+   without the operator's word, matching the watchdog.
 27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
    notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
    critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the

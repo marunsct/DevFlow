@@ -393,6 +393,10 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    (`oom_kill` 5, `max 0` again) with 4 small runs live; the 30 s sample read the VM at 2.6 GB free just before, and
    RAM-backed host `/tmp` held 15.7 GB, mostly another project's test files. So it is not only medium runs. A 5 s
    per-container sampler has been running since 01:18 JST (scratch `vm-containers.csv`) to name the next spike.
+   First catch, 12-27 02:54 JST: the worker container itself rose 2.36 -> 3.45 GB within 5 s and fell back to 2.18 GB
+   the next sample (VM free 1.3 GB); no sandbox grew. Its celery pool children sit at 0.4-0.5 GB each, 10 in the pool.
+   The VM is also shared with other projects' containers. The sampler now also records the worker's top processes when
+   it passes 3 GB (scratch `vm-worker-top.log`).
 45. A correct locked test was set aside under dispute and the product shipped the defect it guarded (12-26 18:33
    splitbill-cli: AC-2 "rounds each balance to cents" with a worked 10.005 / 3 example was one of 4 tests reclassified;
    the product rounds each share, failing a quality edge and a capability test; the scorer flagged a silent loss). After

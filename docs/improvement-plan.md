@@ -395,6 +395,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the week, read the dispute's ruling: a test whose expected value follows from the brief's own worked example, or
    that the product fails while the brief states the rule, should not be reclassified; the ruling should name the brief
    line it rests on.
+46. The stranger replay could not install a product with a native npm dependency (12-26 20:21 fullstack-reading-list,
+   `better-sqlite3`): `npm install` exited 1 with a node-gyp network error (`makeAppropriateNetworkError`), so the build
+   step that fetches the runtime's headers was cut off. The run had other real blockers, so the verdict stands; but any
+   product whose dependency builds from source would fail the replay this way. After the week: confirm what the replay's
+   network allows during install, and allow (or pre-seed) what the language's native build needs, in the stack pack or
+   the replay's install policy, not by naming one package.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

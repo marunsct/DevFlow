@@ -17,6 +17,6 @@
 ## What did not
 
 - Capability 9/10: `test_a_workshop_with_its_places_missing_or_not_a_number_is_refused` failed. A workshop with no
-  places, or places that are not a number, should be refused. The brief's hidden set did not test it.
+  places, or places that are not a number, should be refused.
 - The release listed 13 gaps it knew it had not proven, among them a `False` made `True` at
   `workshop_sign_ups/main.py` line 53 that no test noticed.

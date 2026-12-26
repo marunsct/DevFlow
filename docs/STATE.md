@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-26 22:22 JST (written by `loop.sh state`). Harness 96426739 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-7ad8c8fe running at acceptance_author_2; run-46c70e9a running at defect_remediation; run-467d7dec running at principal_architect; run-d38128cd running at technical_lead; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation
-**Last scored:** run-ac6f60a6 notes-api-js 9/9 (completed, 80 active min, handoff 1.0; scored 12-26 22:10 JST); run-200a8cb0 textkit-lib 8/8 (completed, 39 active min, handoff 1.0; scored 12-26 21:49 JST); run-7ffc2aaf csvsum-cli 9/9 (completed, 55 active min, handoff 1.0; scored 12-26 21:20 JST).
+**As of:** 12-26 23:08 JST (written by `loop.sh state`). Harness 5fb46426 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-7ad8c8fe running at acceptance_review_4; run-7d843b31 running at architecture_review; run-467d7dec running at defect_fix_1_0; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed
+**Last scored:** run-46c70e9a polls-api 9/9 (completed, 107 active min, handoff 1.0; scored 12-26 23:01 JST); run-ac6f60a6 notes-api-js 9/9 (completed, 80 active min, handoff 1.0; scored 12-26 22:10 JST); run-200a8cb0 textkit-lib 8/8 (completed, 39 active min, handoff 1.0; scored 12-26 21:49 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 96426739 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-7ad8c8fe running at acceptance_author_2; run-46c70e9a running at defect_remediation; run-467d7dec running at principal_architect; run-d38128cd running at technical_lead; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation. |
+| Harness | 5fb46426 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-7ad8c8fe running at acceptance_review_4; run-7d843b31 running at architecture_review; run-467d7dec running at defect_fix_1_0; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

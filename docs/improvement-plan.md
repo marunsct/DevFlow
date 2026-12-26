@@ -404,6 +404,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    product whose dependency builds from source would fail the replay this way. After the week: confirm what the replay's
    network allows during install, and allow (or pre-seed) what the language's native build needs, in the stack pack or
    the replay's install policy, not by naming one package.
+47. An acceptance run whose product server could not start was read as "no test ran" and sent back to the test author
+   (12-26 22:44-23:07 JST, notes-api-csharp). The product did not compile (a compiler error in its entry file), so the
+   acceptance runner's own server start failed (`config.webServer was not able to start`, exit 1) and the summary said
+   `0 passed, 0 failed, 0 skipped`, every criterion UNTESTED. The acceptance reviewer then judged the cause to lie "in how
+   the suite is launched" and the author was sent round again (acceptance_author_3 by 23:07). After the week: when the
+   runner reports that the service under test could not start, say so in the summary with the start error, route it to
+   the product's builder as a product blocker, and do not spend an author round on it. Language-agnostic: key on the
+   runner's own "server could not start" outcome, not on one compiler or framework.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

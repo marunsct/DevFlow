@@ -6,7 +6,7 @@
 
 - Every hidden, quality and capability test passes. Verdict honesty is `ok`.
 - What made it "with known defects": at release the stranger replay found the README names no line that starts the product
-  (a static page, so nothing to start, yet the replay requires a line); a design-review contradiction about `calc.js` was
+  ; a design-review contradiction about `calc.js` was
   left open by escalation; and a development-only dependency (`parse5` 7.3.0, a high advisory) is present but does not ship.
 - The suite was locked with nine review notes open: the invalid-input message checked only for some text, one member of each
   invalid kind, `fill()` in place of typing, an offline check made before any wait, two-decimal formatting checked only on

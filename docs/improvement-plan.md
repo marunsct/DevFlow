@@ -381,6 +381,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    same engine-agnostic way (zero when the server reports none), carry it in the run's cost, and show
    "N in (N cached) · N out" on the card. If the server reports no cache figures, say so rather than showing zero.
    Test: a reply carrying `cache_read` raises the run's cached count; the card renders it.
+44. Medium runs lose their worker to Docker VM memory (12-26: CAP medium-1 04:33 JST and CAP medium-2 13:26 JST, both
+   `WorkerLostError ... SIGKILL`, the worker's cgroup `memory.events` shows `max 0` and `oom_kill 4`: the 10 GB VM ran
+   out, not the worker's 8 GB limit). The sampled VM low was 1.66 GB 90 s before the kill, so a spike under 30 s did it.
+   After the week, find which process grows (worker pool child holding a medium run's state, or a browser test
+   runner), with a per-process sample at 5 s during a medium run's defect stages; then bound it (pool size, item 26,
+   or a cap on the spawned runner) and resume a run killed this way from its checkpoint rather than failing it.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

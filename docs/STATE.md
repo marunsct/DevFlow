@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-26 13:04 JST (written by `loop.sh state`). Harness 139cd114 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-22b328a7 running at stack_selector; run-73f4cd61 running at principal_architect; run-b9ecaa82 running at technical_lead; run-fc011c93 running at technical_lead; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed
+**As of:** 12-26 13:30 JST (written by `loop.sh state`). Harness 36f8475f committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-3ecf9116 running at consult_ui_ux; run-22b328a7 running at acceptance_author_2; run-73f4cd61 running at specialist_dispatch; run-fc011c93 running at defect_fix_2_0; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation
 **Last scored:** run-b3151de7 notes-api-java 9/9 (completed, 162 active min, handoff 1.0; scored 12-26 12:25 JST); run-d0633011 tasks-api-change 15/15 (completed, 34 active min, handoff 0.875; scored 12-26 08:23 JST); run-190b64bb web-todo 10/10 (completed, 82 active min, handoff 1.0; scored 12-26 07:47 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 139cd114 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-22b328a7 running at stack_selector; run-73f4cd61 running at principal_architect; run-b9ecaa82 running at technical_lead; run-fc011c93 running at technical_lead; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed. |
+| Harness | 36f8475f committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-3ecf9116 running at consult_ui_ux; run-22b328a7 running at acceptance_author_2; run-73f4cd61 running at specialist_dispatch; run-fc011c93 running at defect_fix_2_0; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -73,7 +73,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
    built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). CAP so far: before
    LF.2376 seven medium runs failed (reviews 12-23..25); **medium-1 whole 17/17, 6/6, completed, mutation 0.5 (first after LF.2376)**;
-   medium-2 whole live since 16:42. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377-2380.
+   medium-2 whole (12-26 05:39) lost its worker to Docker VM memory 13:26 (2nd CAP kill today); CAP held, slot to ARM. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377-2380.
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
    its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
    **Host OOM killed the model server** 12-25 20:11 (I restarted it) and 12-26 08:32 at three runs (owner restarted

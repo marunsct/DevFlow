@@ -389,6 +389,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    After the week, find which process grows (worker pool child holding a medium run's state, or a browser test
    runner), with a per-process sample at 5 s during a medium run's defect stages; then bound it (pool size, item 26,
    or a cap on the spawned runner) and resume a run killed this way from its checkpoint rather than failing it.
+45. A correct locked test was set aside under dispute and the product shipped the defect it guarded (12-26 18:33
+   splitbill-cli: AC-2 "rounds each balance to cents" with a worked 10.005 / 3 example was one of 4 tests reclassified;
+   the product rounds each share, failing a quality edge and a capability test; the scorer flagged a silent loss). After
+   the week, read the dispute's ruling: a test whose expected value follows from the brief's own worked example, or
+   that the product fails while the brief states the rule, should not be reclassified; the ruling should name the brief
+   line it rests on.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

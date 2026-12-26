@@ -16,4 +16,4 @@
 
 ## What did not
 
-- Handoff 0.875: the start command does not read its port from the environment (`start_reads_its_port`).
+- Handoff 0.875: the `start_reads_its_port` handoff check failed.

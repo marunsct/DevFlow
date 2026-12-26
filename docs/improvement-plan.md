@@ -374,6 +374,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    language: a match that starts inside a string literal on its line (an odd count of one quote mark before it) is not
    a declared test. Test it with the Python case above and with a JS `test('...')` inside a template string. Deploy it
    at once if it fails a second run.
+43. Show how much of a run's input was cached (owner 12-26, build after the frozen week). The run summary card
+   (`langchain-ui/src/components/RunFigures.tsx`) shows only "N in · N out", from the cost tracker
+   (`src/app/observability/cost_tracker.py`), which does not count cached input. The stage audit table already has a
+   Cached column (`stage_usage.py` reads `input_token_details.cache_read`). Count cached input in the cost tracker the
+   same engine-agnostic way (zero when the server reports none), carry it in the run's cost, and show
+   "N in (N cached) · N out" on the card. If the server reports no cache figures, say so rather than showing zero.
+   Test: a reply carrying `cache_read` raises the run's cached count; the card renders it.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

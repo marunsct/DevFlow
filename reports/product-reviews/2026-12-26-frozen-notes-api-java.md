@@ -12,7 +12,7 @@ failed at 09:42 because the model server was unreachable: the host had OOM-kille
 
 - The resume worked: the run lost nothing to the outage, and it scored full marks on every hidden set. The locked
   suite ended 19 passed, 0 failed.
-- Arm D was the busiest tonight: it checked 2 test files when they were written, and 1 did not load. It sent 3 back
+- Arm D fired: it checked 2 test files when they were written, and 1 did not load. It sent 3 back
   and fixed 1 at writing.
 
 ## What did not

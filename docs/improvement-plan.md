@@ -416,6 +416,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    runner reports that the service under test could not start, say so in the summary with the start error, route it to
    the product's builder as a product blocker, and do not spend an author round on it. Language-agnostic: key on the
    runner's own "server could not start" outcome, not on one compiler or framework.
+48. A model's refusal to draft a file was written as that file, and shipped (12-27 01:42 JST, numerals-lib):
+   the work order "owned" `requirements.txt` only so its Done criteria could prove it absent ("no manifest"); drafting
+   still asked for that file, the model replied in prose ("`numerals-project/requirements.txt` must not be created ...")
+   with no fenced block, and `the_content_in` (`src/app/graph/drafting.py`) takes a fenceless reply as the whole file.
+   The 845-byte prose file shipped; the scorer's `pip install -r requirements.txt` failed on it. Hidden 8/8 (the product
+   needs no packages), so no score was lost. After the week: a draft reply with no fenced block is not a draft when the
+   request asked for one (or at least when the reply names its own path as not to be created); and drafting should
+   not ask for a path the work order lists only to keep absent. Language-agnostic: key on the reply's shape and the
+   work order, not on one file name.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

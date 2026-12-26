@@ -425,6 +425,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    request asked for one (or at least when the reply names its own path as not to be created); and drafting should
    not ask for a path the work order lists only to keep absent. Language-agnostic: key on the reply's shape and the
    work order, not on one file name.
+49. A false alarm: fullstack-bookmarks was ruled not deliverable while every hidden, quality and capability test passed
+   (12-27 02:27 JST, 8/8, 7/7, 7/7; the scorer marks `false_alarm`). Two release findings stood: (a) an interface-contract
+   line labelled `AC-20`, a criterion this product does not have (the criteria stop earlier; the review had flagged an
+   acceptance test still labelled AC-20), checking a stored link's escaped text "at a bare visit", where nothing is
+   stored; (b) the edge probe found `POST /api/bookmarks` accepting `tag` as a list or an object with 201 and storing it
+   as "", where the contract refuses invalid input. (b) is a real, minor robustness gap; the probe preceded a lost hidden
+   test in 20 of 39 runs, so it is predictive and is not to be loosened without measurement. After the week: a contract
+   line that names a criterion the product does not have does not block release (it is reported); and weigh whether a
+   wrong-type value coerced to empty, with nothing else wrong, is a known defect rather than a block.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

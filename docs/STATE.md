@@ -77,7 +77,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
    its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
    **Host OOM killed the model server** 12-25 20:11 (I restarted it) and 12-26 08:32 at three runs (owner restarted
-   ~10:30; the two failed runs resumed 10:33, dupes-cli later). Owner 13:00: 4 runs; starts gated at 12 GB free. 14:48-15:01 host fell to 10 GB (another project's tests in /tmp): guard paused two runs, resumed 15:03/15:05; again from 15:28 (paused notes-api-rust).
+   ~10:30; the two failed runs resumed 10:33, dupes-cli later). Owner 13:00: 4 runs; starts gated at 12 GB free. 14:48-15:01 and from 15:28 host near 10 GB (another project's tests in /tmp): guard paused runs, resumed after.
 0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

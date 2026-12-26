@@ -5,7 +5,7 @@
 
 | Run | Arms on | Hidden | Quality | Capability | Mutation (with unit tests) | Handoff | Verdict | Active |
 |---|---|---|---|---|---|---|---|---|
-| league-api, run-a98048eb | D | **7/9** | 6/6 | 6/8 | pending at writing | 1.0 | delivered_with_known_defects (false acceptance) | - |
+| league-api, run-a98048eb | D | **7/9** | 6/6 | 6/8 | 0.583 (0.667) | 1.0 | delivered_with_known_defects (false acceptance) | 120 min |
 | fullstack-bookmarks-py, run-2e23b049 | C | 8/8 | 7/7 | 7/7 | 0.333 over 12 (0.583) | 1.0 | delivered_with_known_defects | 154.2 min |
 
 ## league-api: a false acceptance

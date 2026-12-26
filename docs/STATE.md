@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-26 08:30 JST (written by `loop.sh state`). Harness 3b2fe385 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-fc011c93 paused at principal_architect; run-b9ecaa82 running at test_and_triage; run-b3151de7 running at acceptance_author_1; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed
+**As of:** 12-26 10:32 JST (written by `loop.sh state`). Harness b2be1048 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-b3151de7 running at acceptance_author_2; run-b9ecaa82 running at defect_remediation; run-fc011c93 paused at principal_architect; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed
 **Last scored:** run-d0633011 tasks-api-change 15/15 (completed, 34 active min, handoff 0.875; scored 12-26 08:23 JST); run-190b64bb web-todo 10/10 (completed, 82 active min, handoff 1.0; scored 12-26 07:47 JST); run-d6882f60 notes-api-ruby 9/9 (completed, 90 active min, handoff 1.0; scored 12-26 07:42 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3b2fe385 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-fc011c93 paused at principal_architect; run-b9ecaa82 running at test_and_triage; run-b3151de7 running at acceptance_author_1; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed. |
+| Harness | b2be1048 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-b3151de7 running at acceptance_author_2; run-b9ecaa82 running at defect_remediation; run-fc011c93 paused at principal_architect; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed; run-8eabd06d failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -51,7 +51,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - 12-21 12:34-12-22 00:34 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. runs scored since, all passing every hidden and quality test (reviews in `reports/product-reviews/`); notable ones are in the reviews.
 - 12-22 14:05 JST: eight more runs at full hidden marks. LF.2337 merged; LF.2338 `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` ON for every run started from 17:30 (owner; `SWITCHES_ON`, measuring.md M23); Fable quality-plateau review running; LF.2336-2339 deployed 15:09 (ffaa4998, both suites green 19,576): 24 of 294 runs escalated on own unit tests alone (reports/research).
 - 12-22 evening: **combined plan deployed 20:28 JST at 4667f630** (11 bundles + LF.2358-2359; both suites green). Preview fixed end to end (LF.2357, LF.2360-2363; `reports/audits/2026-12-22-preview-through-the-broker.md`). Every run scored 19:25-02:00 kept full hidden marks but web-todo-react (budget, 10/10 hidden; filed). Reviews in `reports/product-reviews/`.
-- 12-22 earlier: LF.2335, LF.2339 scoring only. Owner: stay inference-engine agnostic; LF.2332 (operator-declared capacity), LF.2333 (a server's published window), LF.2334 (refusal wordings of any server) deployed ~11:03 (65a3733c, both suites green 19,550). Scorecard `reports/scorecard/2026-12-22.md`. Deployed 01:49 (87479da7, suites green 19,483): LF.2326 slot-sized runs, LF.2327 drafting prompt reorder (on), LF.2328-2331 switches (off, need an A/B).
+- 12-22: LF.2332-2334 (engine-agnostic capacity, window, refusals) deployed 65a3733c; LF.2326-2331 deployed 87479da7 (LF.2328-2331 off, need an A/B). Scorecard `reports/scorecard/2026-12-22.md`.
 - Deployed 12-20: LF.2304 (a page-check finding was closed on a criterion's passing tests), LF.2305 (specifications told a list or object in a text field
   is refused; 14 of 18 had said accepted; measure on new runs), LF.2306 (a command line naming the product's own `package.json` command is run at release;
   watch for false broken-contract reports).
@@ -76,7 +76,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    medium-2 whole live since 16:42. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377-2380.
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
    its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
-   **20:11 the host OOM-killed the model server**; restarted by me 20:13 (`manage-dp-citron.sh start`); the CAP run waited and went on.
+   **Host OOM killed the model server** 12-25 20:11 (I restarted it) and 12-26 08:32 at three runs (owner restarted
+   ~10:30; the two runs failed on it were resumed 10:33, dupes-cli stays paused). Runs held to two.
 0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

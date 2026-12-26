@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-26 14:51 JST (written by `loop.sh state`). Harness 7ef7e336 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-f390c6c6 running at specialist_testing_3; run-d81be980 running at strengthen_locked_suite_2; run-67a107fa paused at acceptance_author_1; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed
+**As of:** 12-26 15:08 JST (written by `loop.sh state`). Harness 1a93402a committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-67a107fa running at acceptance_author_2; run-f0d232b3 running at consult_security_reliability; run-d81be980 running at test_and_triage; run-f390c6c6 running at defect_fix_1_1; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation
 **Last scored:** run-3ecf9116 hours-cli 9/9 (completed, 79 active min, handoff 1.0; scored 12-26 14:49 JST); run-22b328a7 signups-api 10/10 (completed, 70 active min, handoff 1.0; scored 12-26 14:14 JST); run-fc011c93 dupes-cli 10/10 (completed, 90 active min, handoff 1.0; scored 12-26 13:53 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 7ef7e336 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-f390c6c6 running at specialist_testing_3; run-d81be980 running at strengthen_locked_suite_2; run-67a107fa paused at acceptance_author_1; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation; run-6138f28c failed at failed. |
+| Harness | 1a93402a committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-67a107fa running at acceptance_author_2; run-f0d232b3 running at consult_security_reliability; run-d81be980 running at test_and_triage; run-f390c6c6 running at defect_fix_1_1; run-b9ecaa82 failed at defect_remediation; run-6f1d9434 failed at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -77,7 +77,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
    its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
    **Host OOM killed the model server** 12-25 20:11 (I restarted it) and 12-26 08:32 at three runs (owner restarted
-   ~10:30; the two failed runs resumed 10:33, dupes-cli later). Owner 13:00: 4 runs; starts gated at 12 GB free. 14:48 host fell to 10 GB (another project's tests in /tmp): guard paused notes-api-php.
+   ~10:30; the two failed runs resumed 10:33, dupes-cli later). Owner 13:00: 4 runs; starts gated at 12 GB free. 14:48-15:01 host fell to 10 GB (another project's tests in /tmp): guard paused two runs, resumed 15:03/15:05.
 0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

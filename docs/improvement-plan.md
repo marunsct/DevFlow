@@ -389,6 +389,10 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    After the week, find which process grows (worker pool child holding a medium run's state, or a browser test
    runner), with a per-process sample at 5 s during a medium run's defect stages; then bound it (pool size, item 26,
    or a cap on the spawned runner) and resume a run killed this way from its checkpoint rather than failing it.
+   Recurrence 12-27 01:15 JST, a small run: ARM web-todo-react was lost the same way at acceptance_author_0
+   (`oom_kill` 5, `max 0` again) with 4 small runs live; the 30 s sample read the VM at 2.6 GB free just before, and
+   RAM-backed host `/tmp` held 15.7 GB, mostly another project's test files. So it is not only medium runs. A 5 s
+   per-container sampler has been running since 01:18 JST (scratch `vm-containers.csv`) to name the next spike.
 45. A correct locked test was set aside under dispute and the product shipped the defect it guarded (12-26 18:33
    splitbill-cli: AC-2 "rounds each balance to cents" with a worked 10.005 / 3 example was one of 4 tests reclassified;
    the product rounds each share, failing a quality edge and a capability test; the scorer flagged a silent loss). After

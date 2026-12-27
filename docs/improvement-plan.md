@@ -397,6 +397,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the next sample (VM free 1.3 GB); no sandbox grew. Its celery pool children sit at 0.4-0.5 GB each, 10 in the pool.
    The VM is also shared with other projects' containers. The sampler now also records the worker's top processes when
    it passes 3 GB (scratch `vm-worker-top.log`).
+   Second catch, 12-27 10:39 JST (worker above 3 GB, 6 runs live): the worker's five largest processes were all the
+   TypeScript language-service check (`underlined()` in `src/app/analysis/language_service.py`: one `node -e` per
+   checked write, about 330 MB each, 6 s old). Nothing bounds how many run at once across the worker's runs, and no
+   heap cap is passed to `node`. Candidate fix after the week: one worker-wide bound on concurrent language-service
+   checks (and a heap cap), language-agnostic for every checker the service starts.
 45. A correct locked test was set aside under dispute and the product shipped the defect it guarded (12-26 18:33
    splitbill-cli: AC-2 "rounds each balance to cents" with a worked 10.005 / 3 example was one of 4 tests reclassified;
    the product rounds each share, failing a quality edge and a capability test; the scorer flagged a silent loss). After

@@ -414,6 +414,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    Again 12-26 21:10 league-api: 3 locked tests reclassified under dispute (AC-3 duplicate names differing in case or
    padding, AC-4, AC-5); the run was released 17/0 and failed 2 of 9 hidden tests (`GET /teams` lists bare names where
    the brief's `POST` answers `{"name"}`; names sorted capitals first), a false acceptance.
+   Again 12-27 17:16 splitbill-cli, with no dispute: the same two hidden tests lost (a share that does not divide evenly
+   rounded to cents; balances over many payments rounded once), silent loss. The capability test is lost in 3 splitbill
+   runs this week (12-24, 12-26, 12-27): after the week, check whether a locked test holds "rounded once" at all.
 46. The stranger replay could not install a product with a native npm dependency (12-26 20:21 fullstack-reading-list,
    `better-sqlite3`): `npm install` exited 1 with a node-gyp network error (`makeAppropriateNetworkError`), so the build
    step that fetches the runtime's headers was cut off. The run had other real blockers, so the verdict stands; but any

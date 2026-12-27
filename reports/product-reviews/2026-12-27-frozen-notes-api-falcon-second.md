@@ -10,6 +10,6 @@
 - Arm A (LF.2347) fired: 6 tests offered, 6 kept; the suite's own read rose from 0.5 to 1.0 over 10 conclusive changes. The
   release-time read of the locked suite is 0.75 over 12.
 - **11 unit tests were set aside**, not raised as defects, because each failed in two measurements while the locked
-  acceptance suite passed in full. LF.2338 rewrote failing unit test files 7 times (2 kept, 5 put back). The cut verdict says so.
+  acceptance suite passed in full. LF.2338 rewrote failing unit test files 7 times (2 kept, 5 put back).
 - The handoff check found thinking aloud in the product's comments. The product serves through a development server
   (`wsgiref.simple_server`). Two design-review contradictions were left open by escalation.

@@ -16,7 +16,7 @@ restart recovery resumed the run, and it finished from there.
 
 ## What did not
 
-- The locked suite's mutation read is 0.583 (0.833 with the unit tests), below the first frozen run on this family
+- The locked suite's mutation read is 0.583 (0.833 with the unit tests), below the 12-26 frozen run on this family
   (0.917, arm A on). Arm A was off here.
 - The suite was locked with seven review points still open (AC-2/9, AC-3/10, AC-7, AC-12, AC-16 and two harness
   checks), and 7 interface-contract lines were not checked at release. None cost a hidden test.

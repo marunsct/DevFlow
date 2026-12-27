@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-27 10:39 JST (written by `loop.sh state`). Harness 552d7e97 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-849b91a9 running at acceptance_author_0; run-8cf72ab0 running at specialist_testing_1; run-a74e4402 running at security_review; run-7176c155 running at specialist_testing_4; run-b9ecaa82 failed at defect_remediation
-**Last scored:** run-128641e3 notes-api 9/9 (completed, handoff 1.0; scored 12-27 10:38 JST); run-ba7247cb fullstack-bookmarks 8/8 (completed, 198 active min, handoff 1.0; scored 12-27 02:28 JST); run-0ed02ab4 openhours-lib 10/10 (completed, 113 active min, handoff 1.0; scored 12-27 02:26 JST).
+**As of:** 12-27 10:47 JST (written by `loop.sh state`). Harness b780ec8e committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-849b91a9 running at acceptance_author_1; run-62fc7588 running at product_manager; run-a74e4402 running at technical_lead; run-8cf72ab0 running at specialist_testing_1; run-aa6e6682 running at tools_models; run-7176c155 running at defect_remediation
+**Last scored:** run-128641e3 notes-api 9/9 (completed, 70 active min, handoff 1.0; scored 12-27 10:38 JST); run-ba7247cb fullstack-bookmarks 8/8 (completed, 198 active min, handoff 1.0; scored 12-27 02:28 JST); run-0ed02ab4 openhours-lib 10/10 (completed, 113 active min, handoff 1.0; scored 12-27 02:26 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 552d7e97 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 5 live: run-849b91a9 running at acceptance_author_0; run-8cf72ab0 running at specialist_testing_1; run-a74e4402 running at security_review; run-7176c155 running at specialist_testing_4; run-b9ecaa82 failed at defect_remediation. |
+| Harness | b780ec8e committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-849b91a9 running at acceptance_author_1; run-62fc7588 running at product_manager; run-a74e4402 running at technical_lead; run-8cf72ab0 running at specialist_testing_1; run-aa6e6682 running at tools_models; run-7176c155 running at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -31,7 +31,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - New offline tools: `loop.sh scorecard`, `loop.sh gate-replay`, `scripts/loop/pack_conformance.py`, a ratchet on stack tokens outside `stacks/`. Root causes: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`.
 - Owner 12-19: keep six runs live (refill a freed slot at once).
 - **12-19 scored on `:2001`** (hidden / quality; most mixed by same-day deploys; `reports/product-reviews/2026-12-19-*.md`):
-  - Delivered: fullstack-bookmarks 8/8, 7/7; fullstack-bookmarks-py 8/8, 7/7 (suite caught 2 of 12 changes); shortlinks-api 8/8, 4/4; csvsum-cli 9/9, 6/6 (suite 4 of 12); notes-api-go, -ruby and -js 9/9, 8/8; notes-api-java 9/9, 8/8 (12 defects open); isbn-lib 9/9, 6/6; numerals-lib 8/8, 6/6; recipescale-cli 9/9, 4/4; notes-api-php 9/9, 8/8 (severity filtered in 5 runs); fullstack-bookmarks-py 8/8, 7/7 (12 defects left open); tasks-api 10/10, 7/7; openhours-lib 10/10, 5/5; tasks-api 10/10, 7/7 and notes-api-php 9/9, 8/8 with known defects.
+  - Delivered: fullstack-bookmarks 8/8, 7/7; fullstack-bookmarks-py 8/8, 7/7; shortlinks-api 8/8, 4/4; csvsum-cli 9/9, 6/6; notes-api-go, -ruby and -js 9/9, 8/8; notes-api-java 9/9, 8/8 (12 defects open); isbn-lib 9/9, 6/6; numerals-lib 8/8, 6/6; recipescale-cli 9/9, 4/4; notes-api-php 9/9, 8/8 (severity filtered in 5 runs); fullstack-bookmarks-py 8/8, 7/7 (12 defects left open); tasks-api 10/10, 7/7; openhours-lib 10/10, 5/5; tasks-api 10/10, 7/7 and notes-api-php 9/9, 8/8 with known defects.
   - Not delivered: textkit-lib 7/8, 5/7, honest (LF.2295); roombook-api 10/10, 5/5 (under-claim).
   - **Silent loss:** web-todo 10/10, 5/6, an empty title stored on an edit (LF.2296, LF.2298).
   - Earlier, clean on 0aedd58c: wordstats-cli 8/8, hours-cli 9/9 (cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, LF.2290; left the held-out set, a new brief is owed).
@@ -73,7 +73,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    Slots (owner 12-23 11:50): TEN at once, nine from the queue and one capability lane (medium-1 and medium-2 in turn,
    built whole since owner 12-24 09:40: SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS, `RUN_NAME="CAP <rig> whole"`, CONFIRM_LARGE=1). CAP so far: before
    LF.2376 seven medium runs failed (reviews 12-23..25); **medium-1 whole 17/17, 6/6, completed, mutation 0.5 (first after LF.2376)**;
-   medium-2 whole (12-26 05:39) lost its worker to Docker VM memory 13:26; CAP held, slot to ARM. Limits 10 in `.env`; Postgres 300 connections. Scoring-only since the deploy: LF.2377-2380.
+   medium-2 whole (12-26 05:39) lost its worker to Docker VM memory 13:26; owner 12-27 10:42: 5 ARM + 1 CAP; CAP medium-1 whole started 10:44. Scoring-only since the deploy: LF.2377-2380.
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
    its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
    **Host OOM killed the model server** 12-25 20:11 (I restarted it) and 12-26 08:32 at three runs (owner restarted

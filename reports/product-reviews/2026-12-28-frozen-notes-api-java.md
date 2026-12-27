@@ -13,7 +13,7 @@
   `org.springframework.jdbc.core` missing). The run's Maven cache held no jars for them until 06:08, during the re-plan.
   From then on the product built and its unit tests ran (29, 1 failing).
 - Open at release: a shipping dependency with a critical advisory (`tomcat-embed-core` 11.0.27, fixed in 11.0.29), two
-  code-review majors after escalation (DR-12), and nine review notes on the locked suite, among them that no test
+  code-review majors after escalation (DR-12), and eight review notes on the locked suite, among them that no test
   restarts the service to prove notes survive. The release check found one change no test noticed
   (`GlobalExceptionHandler.java` line 49, `!=` made `==`).
 - Arm D (LF.2349) fired: 3 test files checked at writing, 1 did not load, 2 sent back, 1 fixed. Arm A was off; LF.2338

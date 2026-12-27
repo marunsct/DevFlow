@@ -12,7 +12,7 @@
   passing. It left open specification contradictions (the status message, the stored payload), a code-review major in
   `src/main.js`, and a major about the product's own tests. A development-only dependency (`parse5` 7.3.0) has a
   high advisory; it does not ship.
-- A long run for this brief: 424 active minutes. The scorer flagged defects left open (23 against a 5-run mean of 1.2),
+- 424 active minutes. The scorer flagged defects left open (23 against a 5-run mean of 1.2),
   fixes reverted (6 against 1.2), identical calls (0.087 against 0.010) and redundant reads (0.046 against 0.010).
 - Arm D (LF.2349) fired: 1 test file checked at writing, 2 sent back, 1 fixed. LF.2338 put back its one rewrite.
   Arms A, C and E were off.

@@ -449,6 +449,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    test in 20 of 39 runs, so it is predictive and is not to be loosened without measurement. After the week: a contract
    line that names a criterion the product does not have does not block release (it is reported); and weigh whether a
    wrong-type value coerced to empty, with nothing else wrong, is a known defect rather than a block.
+50. A locked suite's shared sign-in helper turned real failures into a cascade of "already registered" failures (12-28
+   05:37 JST, CAP medium-2 whole, sprint 1 attempt 2). The helper registers a fixed per-run name once and keeps the
+   account in a per-process cache; the test runner starts a new process after a failed test, the cache is gone, and the
+   next sign-up of the same name in the same product copy answers 409. 10 acceptance tests across 7 criteria were raised
+   as one defect at the helper's line, across rounds 0 and 2 of attempt 1 and again in attempt 2, beside a separate
+   defect (7 tests answered 401 at a create). The fixers were handed a test-structure fault as a product defect. After
+   the week: the acceptance author is told that a shared account helper must survive a fresh process (an existing
+   account is signed in, not re-registered), and a defect whose every failure stops at one helper line answering
+   "already exists" names the helper as the likely cause. Measure on medium runs.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

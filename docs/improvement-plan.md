@@ -402,6 +402,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    checked write, about 330 MB each, 6 s old). Nothing bounds how many run at once across the worker's runs, and no
    heap cap is passed to `node`. Candidate fix after the week: one worker-wide bound on concurrent language-service
    checks (and a heap cap), language-agnostic for every checker the service starts.
+   Third look, 12-27 12:01-12:02 JST: the worker held 3.1-3.2 GB for about a minute, its ten celery pool children at
+   0.3-0.4 GB each plus `rustc` compiling a crate while a finished Rust product was being scored inside the worker; it
+   fell to 1.9 GB once that ended. So the pool alone sits near 3 GB with 6 runs, and scoring adds a build on top.
 45. A correct locked test was set aside under dispute and the product shipped the defect it guarded (12-26 18:33
    splitbill-cli: AC-2 "rounds each balance to cents" with a worked 10.005 / 3 example was one of 4 tests reclassified;
    the product rounds each share, failing a quality edge and a capability test; the scorer flagged a silent loss). After

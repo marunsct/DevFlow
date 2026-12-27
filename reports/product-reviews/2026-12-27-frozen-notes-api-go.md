@@ -17,7 +17,7 @@ completed 15:03 JST, with six runs sharing the model. The guard paused it 11:31-
 
 - The cut: 2 unit tests were set aside, failing in 2 measurements while the locked acceptance suite passed in full.
 - 10 defects were left open (5-run mean 0.8); the suite was locked with seven review points open (pinned error
-  wording, a single member of each refusal kind, no hard-kill durability test, AC-16's 405 routes against AC-12).
+  wording, a single member of each refusal kind, no hard-kill durability test, AC-16's 405 checks).
 - Mutation 0.667: the suite did not notice `||` made `&&` in `main.go`. Arm A was off. 5 interface-contract lines
   were not checked at release. None cost a hidden test.
 

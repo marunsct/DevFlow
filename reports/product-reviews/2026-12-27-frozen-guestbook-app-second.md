@@ -22,7 +22,6 @@ restarted the model, and finished from there.
 - The suite was locked with review points open, among them AC-1 asserting a start-up line the brief never states and
   AC-9 reading the store's file by name. 5 interface-contract lines were not checked at release; 3 fixes were
   reverted (5-run mean 1). None cost a hidden test.
-- 374 active minutes, much of it before the outage and after the resume, with six runs sharing the model.
 
 ## Filed
 

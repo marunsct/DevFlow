@@ -458,6 +458,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the week: the acceptance author is told that a shared account helper must survive a fresh process (an existing
    account is signed in, not re-registered), and a defect whose every failure stops at one helper line answering
    "already exists" names the helper as the likely cause. Measure on medium runs.
+51. A false alarm from a locked test that asserts on records it did not create (12-28 06:47 JST, notes-api-java: 9/9,
+   8/8, 9/9, verdict not deliverable). At release the locked suite stood at 16 passed, 1 failed; the one failure was the
+   list test's "notes this test did not create must be unchanged", which checks the whole store and so can break when
+   another test in the same product copy writes. Its two criteria (AC-2, AC-9) shipped "deferred, unproven" and the
+   release was blocked. The same shape was a review note left open at lock in other runs this week ("nothing stored"
+   proofs comparing the whole store, fullstack-bookmarks-py 12-28). After the week: a locked test asserts only on records
+   it created; an acceptance review finding that a test reads other tests' records blocks the lock; and a lone failure of
+   that shape beside a green hidden-facing suite is reported, not a block. Measure the false-alarm count.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

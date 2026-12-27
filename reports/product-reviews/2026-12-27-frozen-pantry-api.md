@@ -10,7 +10,7 @@ completed 20:18 JST, with six runs sharing the model.
 ## What worked
 
 - Full hidden and quality marks, handoff 1.0, no silent loss, false acceptance or false alarm.
-- Arm A fired and helped most of any run today: 26 tests offered, 15 kept (5 refused for failing on the product,
+- Arm A fired and helped: 26 tests offered, 15 kept (5 refused for failing on the product,
   4 for noticing no change, 2 for quoting nothing, 1 for changing the product); the suite's mutation read before its
   last lock went from 0.1 to 0.7 over 10 conclusive changes.
 

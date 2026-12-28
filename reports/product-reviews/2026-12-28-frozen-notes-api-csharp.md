@@ -10,11 +10,11 @@
 ## What happened
 
 - The product passes every hidden, quality and capability test. The locked acceptance suite stood at 14 passed, 0
-  failed from about 15:00 JST, and the run then went through three rounds of suite strengthening before release.
+  failed from about 14:50 JST, and the run then went through three rounds of suite strengthening before release.
 - Arm A (LF.2347) offered 6 tests and kept 2. It refused 4 because they noticed no change. In the run, the suite's
   score rose from 0.4 to 0.5 over 10 conclusive changes. The scorer's own pass reads 0.583 for the locked suite and
   0.917 with the project's unit tests.
-- Arm D (LF.2349) checked 4 test files as they were written. 1 did not load, all 4 were sent back at least once, and
+- Arm D (LF.2349) checked 4 test files as they were written. 1 did not load, there were 4 send-backs, and
   2 were fixed at writing.
 - LF.2338 rewrote failing unit test files on their own beside the green suite, kept 1 and put 2 back. One unit test
   that failed in two measurements was set aside, not raised as a defect.

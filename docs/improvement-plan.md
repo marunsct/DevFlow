@@ -512,6 +512,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    After the week: a kept file a brief's user opens (the entry page, the start file a README names) is the product's,
    not the harness's; and a README that names a kept placeholder as the product is a defect. Language-agnostic: key on
    what the README and the brief name, not on one file name.
+56. A sprint whose acceptance tests all passed was refused because only the project's unit tests failed, and the run
+   shipped "not deliverable" (12-29 05:02 JST, notes-api-java: 9/9, 8/8, 9/9, mutation 1.0, a false alarm). The
+   escalation (DR-12) reads "every acceptance test due passes and only the unit tests fail", after 3 of 3 repair rounds.
+   LF.2338 rewrote three unit test files beside the green suite (2 kept, 1 put back); at release 8 unit tests were
+   set aside as skipped, yet the verdict stayed. The shape is the §3.0 row "Runs ending with only unit tests failing".
+   After the week: a sprint whose locked suite passes in full and whose only failures are the project's own unit tests
+   is accepted with those tests set aside, as the release already does, not refused. Measure the false-alarm count.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

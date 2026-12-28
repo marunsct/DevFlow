@@ -13,8 +13,7 @@
   alarm.
 - The sprint was refused after 3 of 3 repair rounds. The escalation (DR-12) says "every acceptance test due passes and
   only the unit tests fail". Filed as plan §3.00 item 56.
-- LF.2338 fired: three unit test files rewritten beside the green suite, 2 kept, 1 put back. At release 8 unit tests
-  in `NotesControllerTest.java` were set aside as skipped.
+- LF.2338 fired: three unit test files rewritten beside the green suite, 2 kept, 1 put back. At release 8 unit tests were set aside as skipped.
 - Also open at release:
   - two code-review majors after the escalation. One says the specification's request validation is never wired
     (`@RequestBody Map`, not `@Valid NoteRequest`). The other says the catch-all exception handler also claims

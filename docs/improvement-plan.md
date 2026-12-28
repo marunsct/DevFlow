@@ -459,7 +459,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    defect (7 tests answered 401 at a create). The fixers were handed a test-structure fault as a product defect. After
    the week: the acceptance author is told that a shared account helper must survive a fresh process (an existing
    account is signed in, not re-registered), and a defect whose every failure stops at one helper line answering
-   "already exists" names the helper as the likely cause. Measure on medium runs.
+   "already exists" names the helper as the likely cause. Measure on medium runs. Outcome: the run failed not
+   deliverable at sprint 1 (09:26) with a product at 19/20 hidden and 6/6 quality.
 51. A false alarm from a locked test that asserts on records it did not create (12-28 06:47 JST, notes-api-java: 9/9,
    8/8, 9/9, verdict not deliverable). At release the locked suite stood at 16 passed, 1 failed; the one failure was the
    list test's "notes this test did not create must be unchanged", which checks the whole store and so can break when

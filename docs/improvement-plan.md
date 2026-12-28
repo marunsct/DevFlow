@@ -477,6 +477,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    `<response>.<field>` that is none of the response's own members. After the week: extend that check to any member
    that is not the response's own (`status`, `ok`, `headers`, `json`, `text`, `body`, `url`, ...), with the same
    corrected-line hint, and test it on this shape.
+53. The final check against the brief called built actions "never built" and escalated twice (12-28 ~12:50-13:19 JST,
+   notes-api-change: 14/14 hidden, 8/8 quality, delivered with known defects). It said the project's documents require
+   that a user can `create`, `filter` and `update`, and for `update` that "nothing in the product names it - not `edit`,
+   `rename` either, in any source file, page or test", while the hidden tests of changing a note pass. The product is a
+   standard-library HTTP handler, so a change is served by its method handler without any of those words. Two of the
+   quotes it gave as the requirement were a work-order line and a file's purpose line, not the brief. Nothing was lost
+   at release, but two escalations and code reviews were spent. After the week: an action counts as built when a route,
+   handler or test of the product serves it, not only when its word appears; and the requirement quoted must come from
+   the brief or the criteria. Measure the escalations it raises against hidden results.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

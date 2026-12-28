@@ -13,11 +13,11 @@
 - At 11:44 JST the third test round ran out of remediation attempts. Every acceptance test that was due passed,
   and only the unit tests failed, so the run escalated. A code review after the escalation then took one fix pass on
   `store.js`. Four rounds of locked-suite strengthening followed, and then release.
-- One unit test file still ships failing. The project's unit tests did not finish because their run hit its time
+- One of the project's unit tests still ships failing. The project's unit tests did not finish because their run hit its time
   limit, so the release names it.
 - Arm A (LF.2347) kept 4 of the 7 tests it offered. It refused 3 because they noticed no change. The locked suite's
   mutation score rose from 0.4 to 0.8 over the 10 conclusive changes it tried. The scorer's own mutation pass reads
-  0.583. Two changes went unnoticed: `server.js` line 51 (`||` to `&&`) and `standings.js` line 44 (`!==` to `===`).
+  0.583. The release check named two changes the locked suite did not notice: `server.js` line 51 (`||` to `&&`) and `standings.js` line 44 (`!==` to `===`).
 - Arm D (LF.2349) checked 4 test files as they were written. All 4 loaded, and none was sent back.
 - The run's tool failure rate was 3.3% (7 of 210 calls), against a 5-run mean of 1.4%. The scorer flags this as a
   regression.

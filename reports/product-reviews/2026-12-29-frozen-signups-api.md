@@ -15,8 +15,9 @@
     list at the back.
   - Capability: cancelling an already-cancelled sign-up answers 200. The test expects a refusal.
   - At intake, "may someone who cancelled sign up again?" was settled "as the brief states it, nothing added".
-- An escalation left a design-review contradiction on "UNIQUE" open in the specification's domain model. Whether it
-  bears on the refused re-sign-up was not checked.
+- An escalation left a design-review contradiction on "UNIQUE" open. The specification's domain model keeps a
+  cancelled row, never deleted, under `UNIQUE(workshop_id, name)`. That bears on the refused re-sign-up; the
+  recorded text is cut off before it says what follows.
 - The scorer's mutation score with the locked suite alone is 0.083, against a 5-run mean of 0.683. The run's own
   check found three changes in `errors.py` (lines 78, 94, 96, `==` made `!=`) that no test noticed.
 - Arm D (LF.2349) checked 3 test files as they were written. All 3 were sent back and fixed at writing.

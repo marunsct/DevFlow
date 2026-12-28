@@ -10,8 +10,8 @@
 ## What happened
 
 - The product passes every hidden and quality test. The scorer's mutation pass catches 11 of 12 changes.
-- Arms D and E did not fire in a way the effects report records: LF.2349, LF.2347 and LF.2338 all read "not reached".
-- After the milestone review the run went through two escalations, each followed by a code review, and then release.
+- The effects report reads "not reached" for arm D (LF.2349) and for LF.2338. Arm A (LF.2347) was off.
+- After the milestone review the run went through two escalations, with three code reviews around them, and then release.
   The final check against the brief opened them. It said `create`, `filter` and `update` were never built, because
   their words appear nowhere in the product. The product serves them through its handler's methods, and the hidden
   tests of them pass. Filed as plan item 53.

@@ -502,9 +502,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the author; measure review rounds before lock.
 55. A setup that keeps the product's entry page left it a placeholder and the product was built beside it (12-28
    20:26 JST, tipsplit-page: failed on the whole-run budget, 383 active against 379; the scorer reads 0/9 hidden as a
-   RIG MISS, not a loss). The run's custom setup declared `index.html` among the files the harness keeps, and it was
-   not recognised as the product's own code (`custom_setup.the_product_s_own_code`), so every work order said not to
-   change it. The page was built in `page.html`; `index.html` shipped as the 44-line placeholder (a heading, an empty
+   RIG MISS, not a loss). `index.html` was among the files the harness kept (the run's notes name it with
+   `package.json` and `playwright.config.js`), so the work orders said not to change it; which part of the setup kept it
+   is still to be read. The page was built in `page.html`; `index.html` shipped as the 44-line placeholder (a heading, an empty
    script) while the README told a person to open `index.html`. The milestone review found this and it was made a note.
    After the week: a kept file a brief's user opens (the entry page, the start file a README names) is the product's,
    not the harness's; and a README that names a kept placeholder as the product is a defect. Language-agnostic: key on

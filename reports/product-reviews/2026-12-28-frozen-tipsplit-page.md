@@ -14,7 +14,7 @@
   52/52 at the milestone review.
 - **The scorer could not find the page** ("rig could not find a field labelled Bill"), so every hidden set reads 0 as
   a RIG MISS, not a loss.
-  - The run's custom setup declared `index.html` as a file the harness keeps, so no work order could change it. The
+  - `index.html` was among the files the harness kept, so the work orders said not to change it. The
     page was built in `page.html`, and `index.html` shipped as the 44-line placeholder.
   - The README tells a person to open `index.html`. The milestone review found this and it was made a note. Filed as
     plan item 55.

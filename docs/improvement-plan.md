@@ -178,7 +178,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    195 paced.
    Sixth, 12-24 21:04: guestbook-app (9/9, 4/4, 7/7) stopped at 364 against 360 for an amber brief; 100 min waited,
    264 paced. Seventh, 12-24 22:51: notes-api-falcon (9/9, 8/8, 9/9) stopped at 242 against 240; 75 min waited,
-   167 paced. Deploy held for
+   167 paced. Eighth, 12-28 20:26: tipsplit-page stopped at 383 against 379 for an amber brief with its locked suite at
+   52/52; 228 min waited (item 55 has its product). Deploy held for
    after the week (my call at 10:40 under the owner's ten-minute rule): a deploy now would put the ten live runs
    outside the one-commit arm analysis, and no hidden test was lost.
    **Design (owner 12-24 10:00 JST: "if the harness waits for model it should not count as build time, similarly
@@ -499,6 +500,15 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    the brief. After the week: an acceptance review finding that names a contract or specification line as wrong
    against the brief goes to the specification's owner for that line (or is settled as "the brief wins"), not back to
    the author; measure review rounds before lock.
+55. A setup that keeps the product's entry page left it a placeholder and the product was built beside it (12-28
+   20:26 JST, tipsplit-page: failed on the whole-run budget, 383 active against 379; the scorer reads 0/9 hidden as a
+   RIG MISS, not a loss). The run's custom setup declared `index.html` among the files the harness keeps, and it was
+   not recognised as the product's own code (`custom_setup.the_product_s_own_code`), so every work order said not to
+   change it. The page was built in `page.html`; `index.html` shipped as the 44-line placeholder (a heading, an empty
+   script) while the README told a person to open `index.html`. The milestone review found this and it was made a note.
+   After the week: a kept file a brief's user opens (the entry page, the start file a README names) is the product's,
+   not the harness's; and a README that names a kept placeholder as the product is a defect. Language-agnostic: key on
+   what the README and the brief name, not on one file name.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

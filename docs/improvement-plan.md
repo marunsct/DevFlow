@@ -230,7 +230,7 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    after that one pass. After the week: read what the held pass did in these runs, and whether a finding that names a
    brief's own stated limit should never be filtered. Also: a finding that a configured host goes into the listening address unchecked was named
    at release as one that "says the product loses stored data" (notes-api-csharp); the data-loss reading misfired.
-   First one that cost a hidden test (12-28 18:23, numerals-lib: 7/8 hidden, silent loss and false acceptance): the
+   The first there with a hidden test lost (12-28 18:23, numerals-lib: 7/8 hidden, silent loss and false acceptance): the
    milestone review gave [blocking] to a case fold that drops the second of two adjacent same letters in different
    cases (`from_roman("MmXxIv")` answers 1014, not 2024), quoting the code line; it was recorded minor and shipped. Two
    of today's runs had a filtered finding that named the real cause (also notes-api-ruby, item 52). Weigh keeping a

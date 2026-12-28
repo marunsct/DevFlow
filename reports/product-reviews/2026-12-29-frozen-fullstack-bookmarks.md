@@ -16,7 +16,7 @@
   filtered view.
 - The suite was locked with four review notes still open. An escalation left open a design-review [major]: the
   interface contract's lines are keyed to criterion ids that do not match the criterion in 13 of 17 rows.
-- technical_lead sat on one model request for about 16 minutes (03:51 to about 04:07 JST) after a reply that came
+- technical_lead waited on one model request for about 25 minutes (03:51 to 04:16 JST) after a reply that came
   back as text rather than a call. The run went on from there; two replies in technical_lead were salvaged.
 - The scorer's mutation score is 0.5 with the locked suite alone and 0.833 with the unit tests.
 

@@ -9,8 +9,7 @@
 
 ## What happened
 
-- The product passes every hidden, quality and capability test, and the run delivered with no open defects or
-  escalation recorded.
+- The product passes every hidden, quality and capability test, and the run delivered.
 - Arm A (LF.2347) offered 2 tests and kept both. In the run, the locked suite's score rose from 0.8 to 1.0 over 10
   conclusive changes. The scorer's own pass reads 0.667 for the locked suite and 0.917 with the project's unit tests.
   The release check named one unnoticed change: `dupes/scanner.py` line 20, `True` to `False`.

@@ -12,12 +12,11 @@ MEDIUM_BRIEF_AS_CHAINED_PARTS off. Ran 01:35 to 07:27 JST.
 - The run stopped itself as not deliverable. Sprint 1 is the foundation: start, the page, registration and sign-in
   with a role, products. It was re-planned 3 times and AC-1, AC-8 and AC-9 still failed. It was not a memory kill;
   the worker's `oom_kill` count stayed 0.
-- For about the first hour of fixing, the product did not start for the acceptance suite ("no test can reach it").
-  Later all 30 acceptance tests answered 404.
+- From about 04:27 JST the product did not start for the acceptance suite ("no test can reach it"). By about 05:14
+  all 30 acceptance tests answered 404.
 - The last AC-1 failure is the page: the suite's browser test waits for a register form with a `username` label
   and times out. The locked suite's later runs read 0 of 25 and 0 of 26 passed.
-- This is not item 50's shape (the 12-28 run's shared sign-in helper answered 409). No locked-suite fault was found
-  in this run's record.
+- This is not item 50's shape, where the 12-28 run's shared sign-in helper answered 409.
 
 ## The product as it stood
 

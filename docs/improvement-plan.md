@@ -487,7 +487,7 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    at release, but two escalations and code reviews were spent. After the week: an action counts as built when a route,
    handler or test of the product serves it, not only when its word appears. Measure the escalations it raises against hidden results.
 54. A specification example that contradicts the brief held the acceptance suite in review for five authoring rounds
-   (12-28 ~13:50-15:50 JST, isbn-lib: 9/9, 6/6, 7/7, delivered with known defects). The interface contract gave
+   (12-28 ~14:05-15:50 JST, isbn-lib: 9/9, 6/6, 7/7, delivered with known defects). The interface contract gave
    `is_valid("030640615X") -> True`; the brief's weighting makes it False. The tests followed the brief, and the
    acceptance reviewer refused each round over the contradiction, asking for the contract line to be corrected - which
    the acceptance author cannot do. The suite locked with it open, and release recorded the example as disagreeing with

@@ -13,7 +13,7 @@
   open stand against a 5-run mean of 5.2.
 - From about 10:37 JST the locked suite stood at 14 passed, 2 failed through every round. The failing test read the
   new note's id from the raw response (`created.id`), so it asked for `/notes/undefined` and got 404 (plan item 52).
-  - The run escalated, then went from release to a fix round and back five times, then re-planned.
+  - The run escalated, then went from release to a fix round and back four times, then re-planned.
   - AC-11 and AC-12 shipped "deferred, unproven by the suite".
 - The milestone review named the cause, a defect in the locked acceptance file, as a major finding. It was recorded
   as minor and stayed open at release.

@@ -477,7 +477,7 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    `<response>.<field>` that is none of the response's own members. After the week: extend that check to any member
    that is not the response's own (`status`, `ok`, `headers`, `json`, `text`, `body`, `url`, ...), with the same
    corrected-line hint, and test it on this shape. Outcome (15:46): 9/9, 8/8, 9/9 hidden, delivered with known
-   defects after 559 active minutes, five release-and-fix cycles and a re-plan; AC-11 and AC-12 shipped deferred. The
+   defects after 559 active minutes, four release-and-fix cycles and a re-plan; AC-11 and AC-12 shipped deferred. The
    milestone review named the cause (a defect in the locked acceptance file) as major; it was recorded minor.
 53. The final check against the brief called built actions "never built" and escalated twice (12-28 ~13:07-13:18 JST,
    notes-api-change: 14/14 hidden, 8/8 quality, delivered with known defects). It said the project's documents require

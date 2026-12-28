@@ -13,7 +13,7 @@
 - Arm A (LF.2347) fired: 7 tests offered, 2 kept. 3 were refused for noticing no change, 1 for quoting nothing and 1
   for never running. The run's locked suite rose from 0.8 to 1.0 over 10 conclusive changes. The scorer's own pass
   reads 0.917, 1.0 with the unit tests.
-- The suite was locked with ten review notes still open. Most say a test's figures are matched too loosely to catch
+- The suite was locked with ten review notes still open. Several say a test matches figures too loosely to catch
   a wrong report. One says the suite's `npm link` writes a global link that nothing removes.
 - At release the contract line `npm link` exited 226. The run's sample-file commands all exited 1, so 11 contract
   lines and the byte-order-mark check went unchecked. The hidden tests, run by the scorer, pass.

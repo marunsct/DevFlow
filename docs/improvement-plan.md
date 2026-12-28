@@ -486,6 +486,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    standard-library HTTP handler, so a change is served by its method handler without any of those words. Nothing was lost
    at release, but two escalations and code reviews were spent. After the week: an action counts as built when a route,
    handler or test of the product serves it, not only when its word appears. Measure the escalations it raises against hidden results.
+54. A specification example that contradicts the brief held the acceptance suite in review for five authoring rounds
+   (12-28 ~13:50-15:50 JST, isbn-lib: 9/9, 6/6, 7/7, delivered with known defects). The interface contract gave
+   `is_valid("030640615X") -> True`; the brief's weighting makes it False. The tests followed the brief, and the
+   acceptance reviewer refused each round over the contradiction, asking for the contract line to be corrected - which
+   the acceptance author cannot do. The suite locked with it open, and release recorded the example as disagreeing with
+   the brief. After the week: an acceptance review finding that names a contract or specification line as wrong
+   against the brief goes to the specification's owner for that line (or is settled as "the brief wins"), not back to
+   the author; measure review rounds before lock.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

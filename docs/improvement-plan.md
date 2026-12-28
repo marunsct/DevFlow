@@ -236,6 +236,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    cases (`from_roman("MmXxIv")` answers 1014, not 2024), quoting the code line; it was recorded minor and shipped. Two
    of today's runs had a filtered finding that named the real cause (also notes-api-ruby, item 52). Weigh keeping a
    blocking finding that quotes the product's code and names a criterion it breaks from being filtered on a green suite.
+   Also 12-28 23:44, roombook-api (10/10): a [major] security finding that the README had shrunk to three lines was
+   recorded medium and shipped; no hidden test lost.
 24. Arm A (`LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK`) ends after one round when the model offers no test, even with
    changes still unnoticed (12-24, notes-api-rust: 5 of 10 unnoticed, 0 offered, suite left at 0.5). In the week's
    arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5), a fifth at 11:33 (notes-api-csharp, 4 unnoticed), and a sixth at 20:21 (notes-api-js, 8 of 10 unnoticed, suite left

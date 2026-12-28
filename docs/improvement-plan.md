@@ -469,6 +469,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    proofs comparing the whole store, fullstack-bookmarks-py 12-28). After the week: a locked test asserts only on records
    it created; an acceptance review finding that a test reads other tests' records blocks the lock; and a lone failure of
    that shape beside a green hidden-facing suite is reported, not a block. Measure the false-alarm count.
+52. A locked test read a field of the parsed answer off the raw response and the fixers chased it (12-28 ~10:37-12:07
+   JST, notes-api-ruby, the same "14 passed, 2 failed" across fix rounds). `const created = await request.post(...)`,
+   then `request.get(`/notes/${created.id}`)`: `created` is the response, `created.id` is `undefined`, the request goes
+   to `/notes/undefined` and answers 404 where the test wants 200; the product's server log showed it answering
+   correctly. `suite.py`'s check for fixture responses catches `.body.<field>` and an uncalled `.status`, not a plain
+   `<response>.<field>` that is none of the response's own members. After the week: extend that check to any member
+   that is not the response's own (`status`, `ok`, `headers`, `json`, `text`, `body`, `url`, ...), with the same
+   corrected-line hint, and test it on this shape.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

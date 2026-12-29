@@ -564,6 +564,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    restart) failed 2 s into `loop.sh resume` with `EmptyInputError: Received no input for __start__`: the graph was
    resumed with no input because no checkpoint existed (14 transcript records, no stage reached). After the week:
    a resume with no checkpoint starts the run from its brief (or the resume endpoint says it cannot and why).
+61. A design-review ruling that overruled the specification did not reach the code (12-29 21:04 JST, openhours-lib,
+   arm D, 10/10, 5/5, capability 6/8). DR-9 ruled the brief stands over the specification's "`next_opening` covers at
+   most seven consecutive dates ... returns `None`", and told the acceptance author to build and test to the brief.
+   The builder still wrote `for offset in range(7)` with a docstring quoting the overruled sentence, so a shop open one
+   day a week, asked after that day's hours, answers `None`; the locked suite passed with it. After the week: a ruling
+   that overrules a specification sentence rewrites that sentence in the specification the builders read, and the
+   acceptance author gets one test of the overruled behaviour (compare item 45: a ruling's repair not applied).
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-29 09:53 JST (written by `loop.sh state`). Harness 957768a8 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-bfe6a593 running at acceptance_author_3; run-67baa5d5 running at acceptance_author_0; run-864df16a running at acceptance_dispute; run-b7703b34 running at tools_models; run-2db91ab3 running at defect_fix_2_7; run-11071746 running at technical_lead
+**As of:** 12-29 10:14 JST (written by `loop.sh state`). Harness 20c24a91 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-67baa5d5 paused at acceptance_author_2; run-2db91ab3 paused at technical_lead; run-b7703b34 paused at principal_architect; run-bfe6a593 paused at specialist_dispatch; run-864df16a paused at defect_remediation; run-11071746 paused at specialist_ui_ux_1
 **Last scored:** run-4c0a591f notes-api 9/9 (completed, 258 active min, handoff 1.0; scored 12-29 09:50 JST); run-df49f2a4 notes-api-stale-knowledge 9/9 (completed, 231 active min, handoff 1.0; scored 12-29 08:56 JST); run-0b536e09 fullstack-bookmarks 8/8 (completed, 404 active min, handoff 1.0; scored 12-29 08:06 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 957768a8 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-bfe6a593 running at acceptance_author_3; run-67baa5d5 running at acceptance_author_0; run-864df16a running at acceptance_dispute; run-b7703b34 running at tools_models; run-2db91ab3 running at defect_fix_2_7; run-11071746 running at technical_lead. |
+| Harness | 20c24a91 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-67baa5d5 paused at acceptance_author_2; run-2db91ab3 paused at technical_lead; run-b7703b34 paused at principal_architect; run-bfe6a593 paused at specialist_dispatch; run-864df16a paused at defect_remediation; run-11071746 paused at specialist_ui_ux_1. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -66,6 +66,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
+**12-29 10:11 JST: the owner had all six runs paused** (listed above); audit cron and refills stopped. Start or
+resume nothing until the owner says so.
 00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370); 12-25 09:01 cba9b18e (LF.2371-2376).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
@@ -76,8 +78,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    medium-2 whole (12-26 05:39) lost its worker to Docker VM memory 13:26; owner 12-27 10:42: 5 ARM + 1 CAP; medium-1 whole 17/17, 6/6, out of budget 12-28. Scoring only since: LF.2377-2380.
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
    its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
-   **Host OOM killed the model server** 12-25 20:11 (I restarted it) and 12-26 08:32 at three runs (owner restarted
-   ~10:30; the two failed runs resumed 10:33, dupes later). Starts gated at 12 GB free. 14:48-16:36 dip near 10 GB: guard paused, all resumed. 12-27 01:15 a run lost its worker to VM memory (item 44); 03:03 host OOM; model 500s failed 3, resumed 10:39; 21:52 host reboot, six runs self-resumed 22:23.
+   Host OOM killed the model server 12-25 20:11 and 12-26 08:32; 12-27 03:03 host OOM, 21:52 host reboot (runs
+   self-resumed). Starts gated at 12 GB free; the RAM guard pauses below it (history in git).
 0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,

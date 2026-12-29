@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-29 10:14 JST (written by `loop.sh state`). Harness 20c24a91 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-67baa5d5 paused at acceptance_author_2; run-2db91ab3 paused at technical_lead; run-b7703b34 paused at principal_architect; run-bfe6a593 paused at specialist_dispatch; run-864df16a paused at defect_remediation; run-11071746 paused at specialist_ui_ux_1
+**As of:** 12-29 10:29 JST (written by `loop.sh state`). Harness a858a4c2 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-67baa5d5 running at acceptance_author; run-b7703b34 running at principal_architect; run-11071746 running at specialist_ui_ux_1; run-2db91ab3 running at technical_lead; run-bfe6a593 running at specialist_dispatch; run-864df16a running at defect_remediation
 **Last scored:** run-4c0a591f notes-api 9/9 (completed, 258 active min, handoff 1.0; scored 12-29 09:50 JST); run-df49f2a4 notes-api-stale-knowledge 9/9 (completed, 231 active min, handoff 1.0; scored 12-29 08:56 JST); run-0b536e09 fullstack-bookmarks 8/8 (completed, 404 active min, handoff 1.0; scored 12-29 08:06 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 20c24a91 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-67baa5d5 paused at acceptance_author_2; run-2db91ab3 paused at technical_lead; run-b7703b34 paused at principal_architect; run-bfe6a593 paused at specialist_dispatch; run-864df16a paused at defect_remediation; run-11071746 paused at specialist_ui_ux_1. |
+| Harness | a858a4c2 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-67baa5d5 running at acceptance_author; run-b7703b34 running at principal_architect; run-11071746 running at specialist_ui_ux_1; run-2db91ab3 running at technical_lead; run-bfe6a593 running at specialist_dispatch; run-864df16a running at defect_remediation. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -66,8 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**12-29 10:11 JST: the owner had all six runs paused** (listed above); audit cron and refills stopped. Start or
-resume nothing until the owner says so.
+**12-29 10:11-10:28 JST: the owner paused all six runs, then resumed everything;** the model server restarted meanwhile.
 00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370); 12-25 09:01 cba9b18e (LF.2371-2376).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1

@@ -322,3 +322,12 @@ Owner: "go with you recommendation". In force: the capability lane keeps one slo
 turn, each with `MEDIUM_BRIEF_AS_CHAINED_PARTS` off (`SWITCHES_OFF`, `RUN_NAME="CAP <rig> whole"`), because the switch
 cannot fire on either brief (plan §3.00 item 21) and the on/off comparison measured nothing. The live medium-1
 chained-on run finishes and counts as a whole-brief medium-1 result; medium-2 is next. Item 21 is built after the week.
+
+## 2026-12-29 16:20 JST: fewer runs while host memory dips; the worker restarts after the capability run (my recommendation, no answer in 10 minutes)
+Asked from 11:10 JST (run count) and 15:15 JST (worker restart); taken under the owner's 12-13 rule. Since the model
+server's restart its resident memory swings 34-82 GB (about 31 GB before), and host free memory fell near or below
+12 GB seven times by 16:13 (lowest 9.8 GB). In force: no run is added beyond those the worker executes; the RAM guard
+pauses the newest executing queue run below 12 GB and paused runs are resumed only after memory holds. The worker's
+new pool processes hang at start (plan §3.00 item 59), so its working pool shrinks as runs finish (four at 16:16);
+once the capability run ends, the live runs are paused at a stage boundary, the worker container alone is restarted,
+and they are resumed. The owner can overrule either at any time.

@@ -550,6 +550,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    still passed and `loop.sh ready` said ALL READY. After the week: find why a fork from the worker's main process
    hangs (a lock held by a thread at fork time is the first suspect), and make the start gate refuse when the
    worker has no live free pool process, so a started run never waits unseen.
+   It gets worse: at 16:04 a run finished and its process did not take the next queued run, so the working pool fell
+   to four with two runs queued.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

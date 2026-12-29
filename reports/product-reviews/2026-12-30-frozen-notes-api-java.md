@@ -28,4 +28,4 @@ The previous run of this family (12-29, arm E) was 9/9 8/8 9/9 but stopped as no
 
 - A critical advisory whose fix is a same-major bump of a pinned parent could be closed by one manifest change. The
   finding names the line. Whether the fixers were ever sent to `pom.xml` is worth reading in the after-week review,
-  since no fix pass touched it.
+  since the batch under review did not touch it.

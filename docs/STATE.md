@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 07:20 JST (written by `loop.sh state`). Harness dc1375df committed; 30c00827 deployed (not the same).
-**Live, and stopped in the last day:** run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed; run-45bc3c9d failed at failed
+**As of:** 12-30 07:28 JST (written by `loop.sh state`). Harness 883f9565 committed; 30c00827 deployed (not the same).
+**Live, and stopped in the last day:** run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed
 **Last scored:** run-b9ecaa82 medium-2 20/20 (failed, 370 active min, handoff 0.75; scored 12-30 06:59 JST); run-37f9be71 web-todo 10/10 (completed, 165 active min, handoff 1.0; scored 12-30 06:51 JST); run-3fa78e16 roombook-api 10/10 (completed, 73 active min, handoff 1.0; scored 12-30 06:38 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | dc1375df committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
-| Runs | 4 live: run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed; run-45bc3c9d failed at failed. |
+| Harness | 883f9565 committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
+| Runs | 3 live: run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c1d55d33 (clean tree, 2026-12-29 17:32 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -66,6 +66,9 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
+**12-30: the frozen week is over** (last refill 05:24, last run done 06:51 JST; every run scored; no run live, none to start before the owner decides).
+Fable deep review done: `reports/reviews/2026-12-30-fable-frozen-week-review.md` (synthesis, owner decisions, ranked 12-item after-week plan)
+plus six angle reports (`...-arms|honesty|time|stages|platform|medium.md`); six versions ran (164 of 317 on cba9b18e).
 **12-29: owner pause 10:11-10:28.** 18:47: LF.2381 deployed (30c00827); worker restart cleared item 59; two runs resumed (mixed), tasks-api-change cannot (item 60).
 00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370); 12-25 09:01 cba9b18e (LF.2371-2376).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
@@ -76,11 +79,10 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
    LF.2376 seven medium runs failed (reviews 12-23..25); **medium-1 whole 17/17, 6/6, completed, mutation 0.5 (first after LF.2376)**;
    medium-2 whole (12-26 05:39) lost its worker to Docker VM memory 13:26; owner 12-27 10:42: 5 ARM + 1 CAP; medium-1 whole 17/17, 6/6, out of budget 12-28. Scoring only since: LF.2377-2380.
 0b. 12-25: 08:36 CAP medium-2 whole stopped (10/20) on a false smoke of `/auth/refresh`: LF.2376. **Deployed cba9b18e 09:01**;
-   its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume). Host 10 GB at 10:37 (owner told); one refill a check while host >=16 GB.
-   Host OOM killed the model server 12-25 20:11 and 12-26 08:32; 12-27 03:03 host OOM, 21:52 host reboot (runs
-   self-resumed). Starts gated at 12 GB free; the RAM guard pauses below it (history in git).
+   its worker resumed the 4 memory-killed runs, paused by me 09:04 (item 26; not to resume).
+   Host OOMs 12-25..12-27 (history in git). Starts gated at 12 GB free; the RAM guard pauses below it.
 0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
-0a. Older items (HK plan deployed 11-25, owner 11-25 thorough delivery, medium 3 and 4) are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
+0a. Older items are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).
 2. Internet lookups: WL.3-WL.7 built (`WEB_LOOKUP_WHEN_STUCK`, `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` off, measured per run)

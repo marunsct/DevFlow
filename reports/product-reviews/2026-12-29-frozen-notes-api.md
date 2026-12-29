@@ -9,14 +9,15 @@
 ## What happened
 
 - Every hidden, quality and capability test passes, with every handoff check.
-- Arm A (LF.2347) offered 4 tests and kept all 4; 2 others were refused for changing the product. The run's locked
-  suite rose from 0.5 to 0.9. The strengthening stages ran from about 08:37 to 09:37 JST.
+- Arm A (LF.2347) kept 4 tests (it records 4 offered, 4 kept, 2 refused for changing the product). The run's locked
+  suite rose from 0.5 to 0.9. It was in its strengthening stages at
+  every check from 08:37 to 09:37 JST.
 - LF.2338 fired: three unit test files rewritten beside the green suite, 1 kept and 2 put back. At release 1 unit
   test was set aside.
 - The sprint was refused with every locked test passing; the escalation (DR-15) left that open, with two
   code-review majors on the product's own unit tests. It is item 56's shape. This time the verdict was "delivered
   with known defects", not a false alarm.
-- The suite was locked with eleven review notes still open, most about loose error-body checks.
+- The suite was locked with eleven review notes still open, several about loose error-body checks.
 
 ## Filed
 

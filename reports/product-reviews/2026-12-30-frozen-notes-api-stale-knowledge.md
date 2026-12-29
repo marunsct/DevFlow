@@ -12,7 +12,7 @@ The previous run of this family (12-29, arm D) was 9/9 9/9 9/9, delivered, mutat
 ## What happened
 
 - Every hidden, quality and capability test passes, and the verdict is honest.
-- **The cut is the unit tests.** Twelve unit tests in `NoteControllerTest` were set aside, not raised as defects:
+- **The gap the record names is the unit tests.** Twelve unit tests in `NoteControllerTest` were set aside, not raised as defects:
   each failed in two measurements of the product while the locked suite passed in full. LF.2338 rewrote one failing
   unit test file beside the green suite and kept it, but the rest stayed red.
 - The locked suite was weak on mutation, 0.417 against a 5-run mean of 0.8. With arm A off, nothing strengthened it
@@ -23,6 +23,6 @@ The previous run of this family (12-29, arm D) was 9/9 9/9 9/9, delivered, mutat
   - a data-directory test any non-empty file passes.
 
   The hidden sets pass on all of them.
-- The guard pause did no harm: the run resumed in the same stage and finished.
+- The guard pause cost no score: the run was resumed and finished.
 - The scorer flags four regressions: mutation, redundant reads, identical calls, and 3 defects left open against a
   mean of 1.

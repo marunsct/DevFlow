@@ -16,5 +16,5 @@ running. This is its first score, not a rescore.
   accepted (201).
 - The scorer had to rebuild the product's environment, because its `.venv` was built for another interpreter.
 - Because the run was killed, it never reached a verdict, and the handoff misses the CI file and ships data.
-- With this score, three of the eight medium-2 runs scored reach 20/20 hidden, two of them this week. None was
+- With this score, three of the eight medium-2 runs scored reach 20/20 hidden, all three this week. None was
   accepted whole by the harness.

@@ -552,6 +552,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    worker has no live free pool process, so a started run never waits unseen.
    It gets worse: at 16:04 a run finished and its process did not take the next queued run, so the working pool fell
    to four with two runs queued.
+   At 16:40 a queued run (tasks-api-change) was handed to one of the hanging processes; the pool killed it
+   (SIGKILL after the start timeout) and orphan recovery left the run failed ("already resumed once by this worker").
+   A worker restart clears it; the run resumes from its checkpoint.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

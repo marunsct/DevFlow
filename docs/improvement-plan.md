@@ -532,6 +532,14 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    name"). The lookup does take `runtime:module`, but its refusal names no form, so the model retried the same shape.
    After the week: the refusal names the accepted forms (a package name, or `runtime:module` for a built-in module),
    or a "<runtime> <module>" name is read as `runtime:module`. Measure repeated read_docs refusals per run.
+58. A sprint accepted at an escalation shipped with no code review, and the product contradicted a rule the brief states
+   (12-29 13:22 JST, league-api, arm A: 7/9, 6/6, 8/8, "delivered with cuts", silent loss). The brief says "a name
+   already taken" is refused with 409; the product answers 201 to an exact repeat of a stored name and refuses only a
+   case variant (its own comment calls the exact repeat "the team we have"). The locked AC-3 test sent only case and padded
+   variants, never the exact name. DR-13 ("every acceptance test due passes and only the unit tests fail", item 56's shape) accepted the
+   sprint, so no code, milestone or security review read the code. After the week: a sprint accepted at an
+   escalation still gets one code review against the brief's stated rules before release; and a locked test of a
+   "refuse X" rule sends X itself, not only a variant of it.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

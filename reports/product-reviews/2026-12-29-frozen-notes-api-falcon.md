@@ -20,5 +20,5 @@
 
 ## Filed
 
-Nothing new: the shape is item 58 (accepted at an escalation) and item 49 (the edge probe's findings, which
-drove the escalation).
+Nothing new. The escalation followed three repair rounds on the release probe's edge-input finding (item 49's
+shape).

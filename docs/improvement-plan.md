@@ -590,6 +590,20 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    arguments. Started with `python -c`, the rule kept `-c` as an argument and every command exited 2 with its usage
    line. After the week: when a test calls a command-line entry point with no arguments, the defect names the test as
    the thing to change (pass the arguments explicitly), language-agnostic, through the stack pack's notes.
+64. No run could start during the nightly backup (12-30 03:00-03:40 JST). `pg_dump` holds a share lock on every table
+   for its whole run, and the start's readiness check reaches `src/app/server/model_profiles.py`, which runs
+   `ALTER TABLE model_profiles ADD COLUMN IF NOT EXISTS ...` each time. That needs an exclusive lock, so the check
+   waited behind the dump. The operator's 10-minute timeout killed the start, and the queue line it had claimed stayed
+   claimed: two lines, released by hand. A waiting `ALTER` also queues every later read of that table behind it.
+   After the week: the schema change runs once at app start or in a migration, never on a read path; a start that
+   fails for any reason, including a signal, releases its queue line; and `loop.sh ready` names a lock wait it hits.
+65. A start line ran a server by bare name from the PATH (12-30 03:20 JST, notes-api-falcon, arms A C E, 0/9 0/8
+   0/9, released "delivered", false acceptance). `start.sh` preflighted with `.venv/bin/python` and then ran
+   `command -v gunicorn && exec gunicorn ...`. The scorer's PATH led to another environment's `gunicorn` without
+   `falcon`, so no worker booted. Inside the sandbox the PATH led to the project's own, so the locked suite and the
+   stranger replay both passed. After the week: the stranger replay runs the start line with a PATH whose first copy
+   of each tool the project names is not the project's, or the release check flags a bare tool name in a start line
+   beside a project environment (any language: `node_modules/.bin`, `.venv/bin`, a vendored toolchain).
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

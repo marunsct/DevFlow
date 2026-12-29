@@ -7,10 +7,12 @@ to 06:25 JST.
 |---|---|---|---|---|---|---|---|---|
 | notes-api-php, run-e5ed0be4 | A, C | 9/9 | 8/8 | 9/9 | 0.917 (0.917), 12 of 12 conclusive | 1.0 | delivered | 167 min |
 
+The previous run of this family (12-29, arms A C D) was 9/9 8/8 9/9, delivered, mutation 0.5 (0.667), in 324 min.
+
 ## What happened
 
 - Every hidden, quality and capability test passes, and the verdict "delivered" is honest.
-- The architect stage took about 45 minutes (03:38 to about 04:24 JST) before acceptance authoring began. The design
+- The architect stage ran from 03:38 until some time between 04:19 and 04:34 JST, the audits that bracket it. The design
   review settled two major specification contradictions: how the handlers receive their store, and the order of the
   JSON 404/405 middleware (DR-16, DR-18).
 - Arm A offered nothing before the lock: the suite already scored 1.0 over 10 conclusive changes. The scorer's pass

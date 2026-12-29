@@ -466,6 +466,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    test in 20 of 39 runs, so it is predictive and is not to be loosened without measurement. After the week: a contract
    line that names a criterion the product does not have does not block release (it is reported); and weigh whether a
    wrong-type value coerced to empty, with nothing else wrong, is a known defect rather than a block.
+   Second case, 12-29 13:30 JST, notes-api-js (9/9, 8/8, 9/9, not deliverable, `false_alarm`): the only blocking
+   finding was the edge probe's `POST /notes` with `body` a list or an object answered 201 and stored as ""; an
+   escalation (DR-16) had left the matching code-review major open.
 50. A locked suite's shared sign-in helper turned real failures into a cascade of "already registered" failures (12-28
    05:37 JST, CAP medium-2 whole, sprint 1 attempt 2). The helper registers a fixed per-run name once and keeps the
    account in a per-process cache; the test runner starts a new process after a failed test, the cache is gone, and the

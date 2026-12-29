@@ -520,6 +520,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    set aside as skipped, yet the verdict stayed. The shape is the §3.0 row "Runs ending with only unit tests failing".
    After the week: a sprint whose locked suite passes in full and whose only failures are the project's own unit tests
    is accepted with those tests set aside, as the release already does, not refused. Measure the false-alarm count.
+   Second case, 12-29 09:50, notes-api (9/9, 8/8, 9/9): the same DR-15 escalation after the sprint was refused with
+   every locked test passing; 1 unit test set aside; it shipped "delivered with known defects", not a false alarm.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

@@ -447,6 +447,9 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    product whose dependency builds from source would fail the replay this way. After the week: confirm what the replay's
    network allows during install, and allow (or pre-seed) what the language's native build needs, in the stack pack or
    the replay's install policy, not by naming one package.
+   Again 12-30 05:23 guestbook-app (arm D, on 30c00827), and this time it alone decided the verdict: 9/9 4/4 7/7, yet
+   "not deliverable" because the replay's `npm install` of `better-sqlite3` hit the same node-gyp network error. A
+   false alarm caused only by the replay's own network.
 47. An acceptance run whose product server could not start was read as "no test ran" and sent back to the test author
    (12-26 22:44-23:07 JST, notes-api-csharp). The product did not compile (a compiler error in its entry file), so the
    acceptance runner's own server start failed (`config.webServer was not able to start`, exit 1) and the summary said

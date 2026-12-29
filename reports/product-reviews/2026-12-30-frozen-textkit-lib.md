@@ -15,4 +15,4 @@ to 04:05 JST.
   writing and it loaded first time. LF.2338 was not reached.
 - This run's queue line was claimed at 03:04 JST by a start that hung behind the nightly backup (plan item 64). The
   line was released by hand and taken again at 03:37, so the run is the one the queue meant.
-- The scorer flags one regression, the tool failure rate (0.036 against a 5-run mean of 0.017), on 56 calls.
+- The scorer flags one regression, the tool failure rate (0.036 against a 5-run mean of 0.017).

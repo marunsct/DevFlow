@@ -1311,6 +1311,10 @@ def restore(repo_root: str | Path) -> list[str]:
 
 # --- running it -------------------------------------------------------------
 
+#: How many failed tests of one criterion a summary lists before it counts the rest.
+FAILURES_LISTED_PER_CRITERION = 20
+
+
 @dataclass
 class CriterionResult:
     id: str
@@ -1381,17 +1385,22 @@ class AcceptanceResult:
             if wanted is not None and result.id not in wanted:
                 continue
             line = f"- {result.id} {result.status.upper()}: {result.text}"
-            for test in result.tests:
-                if test.get("outcome") == "failed":
-                    # The error and the values it got, past the runner's heading for the test (LF.1393).
-                    line += f"\n    failed: {test.get('name')} - {what_it_said(test.get('message', ''))}"
-                    if said := (under_failures or {}).get(result.id):
-                        line += f"\n      {said}"
-                    page = page_it_failed_on(test.get("message", ""))
-                    if page:
-                        line += "\n    the page when it failed:\n" + "\n".join(
-                            f"      {row}" for row in page.splitlines()
-                        )
+            failed = [test for test in result.tests if test.get("outcome") == "failed"]
+            # A suite parametrized over a whole input range failed 8,077 tests at once; listing each one made the QA
+            # lead's request 303,776 tokens against a 170,000 context and the run failed. The first ones show the way
+            # it fails; the rest are counted.
+            for test in failed[:FAILURES_LISTED_PER_CRITERION]:
+                # The error and the values it got, past the runner's heading for the test (LF.1393).
+                line += f"\n    failed: {test.get('name')} - {what_it_said(test.get('message', ''))}"
+                if said := (under_failures or {}).get(result.id):
+                    line += f"\n      {said}"
+                page = page_it_failed_on(test.get("message", ""))
+                if page:
+                    line += "\n    the page when it failed:\n" + "\n".join(
+                        f"      {row}" for row in page.splitlines()
+                    )
+            if (more := len(failed) - FAILURES_LISTED_PER_CRITERION) > 0:
+                line += f"\n    and {more} more failed tests of {result.id}, not listed here"
             rows.append(line)
         head = (
             f"Acceptance suite (`{self.command}`): {self.report.passed} passed, "

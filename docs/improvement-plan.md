@@ -543,6 +543,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    sprint, so no code, milestone or security review read the code. After the week: a sprint accepted at an
    escalation still gets one code review against the brief's stated rules before release; and a locked test of a
    "refuse X" rule sends X itself, not only a variant of it.
+   Second case (12-29 20:40, csvsum-cli, arms A C D, 9/9, 5/6, 6/6, silent loss, first loss of this quality test in
+   about 40 runs): the brief says a file that "can't be read as CSV" gets a short error and a non-zero exit; the product
+   opens every file with `errors="replace"`, so a PNG is summarised as 3 rows and exits 0 (its `UnicodeDecodeError`
+   handler can never fire). No locked test sent a file that is not text. Here the code review after the escalation
+   (DR-17) did run, so the rule to add is the second one: a test of "refuse X" sends X.
 59. The worker's pool stopped growing: from 12:05 JST 12-29 every new pool process timed out before reporting up
    ("Timed out waiting for UP message", 370 times in 3 h), so of `--concurrency=10` only the five long-lived processes
    worked. A run started at 14:46 (pantry-api) sat reserved, with no transcript, while five others ran; it waits for

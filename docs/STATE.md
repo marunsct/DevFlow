@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-29 16:48 JST (written by `loop.sh state`). Harness b3570f95 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-968bed1b running at test_and_triage; run-bfe6a593 running at defect_remediation; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-376b10a2 running at ?; run-45bc3c9d failed at failed
-**Last scored:** run-39773948 notes-api-falcon 9/9 (completed, 198 active min, handoff 1.0; scored 12-29 16:40 JST); run-76cab0d7 tasks-api 10/10 (completed, 160 active min, handoff 1.0; scored 12-29 16:05 JST); run-65a65622 polls-api 9/9 (completed, 111 active min, handoff 1.0; scored 12-29 15:23 JST).
+**As of:** 12-29 17:18 JST (written by `loop.sh state`). Harness 79373556 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-376b10a2 running at principal_architect; run-bfe6a593 running at defect_fix_2_3; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-45bc3c9d failed at failed; run-57fbea11 failed at failed
+**Last scored:** run-968bed1b pantry-api 10/10 (completed, 121 active min, handoff 1.0; scored 12-29 17:15 JST); run-39773948 notes-api-falcon 9/9 (completed, 198 active min, handoff 1.0; scored 12-29 16:40 JST); run-76cab0d7 tasks-api 10/10 (completed, 160 active min, handoff 1.0; scored 12-29 16:05 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | b3570f95 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-968bed1b running at test_and_triage; run-bfe6a593 running at defect_remediation; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-376b10a2 running at ?; run-45bc3c9d failed at failed. |
+| Harness | 79373556 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-376b10a2 running at principal_architect; run-bfe6a593 running at defect_fix_2_3; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-45bc3c9d failed at failed; run-57fbea11 failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

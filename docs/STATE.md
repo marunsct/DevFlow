@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-29 17:18 JST (written by `loop.sh state`). Harness 79373556 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-376b10a2 running at principal_architect; run-bfe6a593 running at defect_fix_2_3; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-45bc3c9d failed at failed; run-57fbea11 failed at failed
+**As of:** 12-29 17:34 JST (written by `loop.sh state`). Harness c1d55d33 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-bfe6a593 running at release; run-376b10a2 failed at acceptance_review_1; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-45bc3c9d failed at failed; run-57fbea11 failed at failed
 **Last scored:** run-968bed1b pantry-api 10/10 (completed, 121 active min, handoff 1.0; scored 12-29 17:15 JST); run-39773948 notes-api-falcon 9/9 (completed, 198 active min, handoff 1.0; scored 12-29 16:40 JST); run-76cab0d7 tasks-api 10/10 (completed, 160 active min, handoff 1.0; scored 12-29 16:05 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 79373556 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-376b10a2 running at principal_architect; run-bfe6a593 running at defect_fix_2_3; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-45bc3c9d failed at failed; run-57fbea11 failed at failed. |
+| Harness | c1d55d33 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2381. |
+| Runs | 6 live: run-bfe6a593 running at release; run-376b10a2 failed at acceptance_review_1; run-f32580a8 failed at ?; run-27277949 paused at test_and_triage; run-45bc3c9d failed at failed; run-57fbea11 failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
+| Suites | `suite` green on c1d55d33 (clean tree, 2026-12-29 17:32 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -66,7 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**12-29 10:11-10:28 JST: the owner paused all six runs, then resumed everything;** the model server restarted meanwhile. From 14:46 five runs advance (item 59).
+**12-29 10:11-10:28 JST: the owner paused all six runs, then resumed everything;** the model server restarted meanwhile. Worker pool shrinking (item 59); LF.2381 (suite summary bounded, both suites green on c1d55d33) deploys when the CAP run ends, then the stopped runs resume.
 00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370); 12-25 09:01 cba9b18e (LF.2371-2376).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1

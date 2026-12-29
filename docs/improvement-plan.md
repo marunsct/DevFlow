@@ -543,6 +543,13 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    sprint, so no code, milestone or security review read the code. After the week: a sprint accepted at an
    escalation still gets one code review against the brief's stated rules before release; and a locked test of a
    "refuse X" rule sends X itself, not only a variant of it.
+59. The worker's pool stopped growing: from 12:05 JST 12-29 every new pool process timed out before reporting up
+   ("Timed out waiting for UP message", 370 times in 3 h), so of `--concurrency=10` only the five long-lived processes
+   worked. A run started at 14:46 (pantry-api) sat reserved, with no transcript, while five others ran; it waits for
+   one of the five to finish (`--max-tasks-per-child=50` lets a freed process take it). The container's health check
+   still passed and `loop.sh ready` said ALL READY. After the week: find why a fork from the worker's main process
+   hangs (a lock held by a thread at fork time is the first suspect), and make the start gate refuse when the
+   worker has no live free pool process, so a started run never waits unseen.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

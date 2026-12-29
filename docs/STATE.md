@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-29 14:48 JST (written by `loop.sh state`). Harness 38c018d0 committed; cba9b18e deployed (not the same).
-**Live, and stopped in the last day:** run-39773948 running at technical_lead; run-a7e7664c running at specialist_testing_1; run-65a65622 running at test_and_triage; run-76cab0d7 running at security_review; run-968bed1b running at ?; run-bfe6a593 running at specialist_dispatch
+**As of:** 12-29 15:06 JST (written by `loop.sh state`). Harness 43ad34d1 committed; cba9b18e deployed (not the same).
+**Live, and stopped in the last day:** run-76cab0d7 running at acceptance_author_2; run-a7e7664c running at defect_fix_2_0; run-39773948 running at defect_remediation; run-65a65622 running at strengthen_locked_suite_1; run-bfe6a593 running at defect_remediation; run-968bed1b running at ?
 **Last scored:** run-201e26e3 roombook-api 10/10 (completed, 115 active min, handoff 1.0; scored 12-29 14:45 JST); run-d4104935 accesslog-cli 9/9 (completed, 68 active min, handoff 1.0; scored 12-29 13:56 JST); run-0a0f3084 notes-api-js 9/9 (completed, 148 active min, handoff 1.0; scored 12-29 13:30 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 38c018d0 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
-| Runs | 6 live: run-39773948 running at technical_lead; run-a7e7664c running at specialist_testing_1; run-65a65622 running at test_and_triage; run-76cab0d7 running at security_review; run-968bed1b running at ?; run-bfe6a593 running at specialist_dispatch. |
+| Harness | 43ad34d1 committed; cba9b18e deployed (not the same); the fix log's latest row LF.2380. |
+| Runs | 6 live: run-76cab0d7 running at acceptance_author_2; run-a7e7664c running at defect_fix_2_0; run-39773948 running at defect_remediation; run-65a65622 running at strengthen_locked_suite_1; run-bfe6a593 running at defect_remediation; run-968bed1b running at ?. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on cba9b18e (clean tree, 2026-12-25 08:52 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -66,7 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**12-29 10:11-10:28 JST: the owner paused all six runs, then resumed everything;** the model server restarted meanwhile.
+**12-29 10:11-10:28 JST: the owner paused all six runs, then resumed everything;** the model server restarted meanwhile. From 14:46 five runs advance (item 59).
 00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370); 12-25 09:01 cba9b18e (LF.2371-2376).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
    (seed 1). Every start: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1

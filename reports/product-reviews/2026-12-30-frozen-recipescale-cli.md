@@ -1,11 +1,13 @@
 # recipescale-cli (ARM 309), 2026-12-30
 
 `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off, sealed (U2), 30c00827 throughout (not mixed). LF.2338 on. Ran 05:04
-to 05:59 JST. This was the last queue run started before the 06:00 JST cutoff to finish.
+to 05:59 JST.
 
 | Run | Arms on | Hidden | Quality | Capability | Mutation (with unit tests) | Handoff | Verdict | Active |
 |---|---|---|---|---|---|---|---|---|
 | recipescale-cli, run-2848a3c9 | E | 9/9 | 4/4 | 5/5 | 0.857 (1.0), 7 of 8 conclusive | 1.0 | delivered | 54 min |
+
+The previous run of this family (12-28, arms D E) was 9/9 4/4 5/5, delivered, mutation 0.5 (0.833), in 169 min.
 
 ## What happened
 

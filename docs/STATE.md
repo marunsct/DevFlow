@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 02:27 JST (written by `loop.sh state`). Harness 4cc22bd8 committed; 30c00827 deployed (not the same).
-**Live, and stopped in the last day:** run-13b17a46 running at ci_gate; run-db614804 running at tools_models; run-7e5d37c0 running at escalation; run-ef55604e running at security_review; run-87be2a2a running at acceptance_review_4; run-dbd6d8ac running at escalation
-**Last scored:** run-ef74e429 wordstats-cli 7/8 (completed, FALSE ACCEPTANCE, 125 active min, handoff 1.0; scored 12-30 02:25 JST); run-83ccd3b7 openhours-lib 10/10 (completed, 135 active min, handoff 1.0; scored 12-30 01:33 JST); run-ae17b42b fullstack-bookmarks-py 8/8 (completed, 124 active min, handoff 1.0; scored 12-30 00:48 JST).
+**As of:** 12-30 03:07 JST (written by `loop.sh state`). Harness 4bc79085 committed; 30c00827 deployed (not the same).
+**Live, and stopped in the last day:** run-87be2a2a running at defect_remediation; run-db614804 running at acceptance_review_1; run-13b17a46 running at specialist_testing_1; run-ef55604e running at defect_fix_1_0; run-dbd6d8ac running at escalation; run-7e5d37c0 failed at failed
+**Last scored:** run-7e5d37c0 dupes-cli 1/10 (failed, 195 active min, handoff 1.0; scored 12-30 03:04 JST); run-ef74e429 wordstats-cli 7/8 (completed, FALSE ACCEPTANCE, 125 active min, handoff 1.0; scored 12-30 02:25 JST); run-83ccd3b7 openhours-lib 10/10 (completed, 135 active min, handoff 1.0; scored 12-30 01:33 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 4cc22bd8 committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
-| Runs | 6 live: run-13b17a46 running at ci_gate; run-db614804 running at tools_models; run-7e5d37c0 running at escalation; run-ef55604e running at security_review; run-87be2a2a running at acceptance_review_4; run-dbd6d8ac running at escalation. |
+| Harness | 4bc79085 committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
+| Runs | 6 live: run-87be2a2a running at defect_remediation; run-db614804 running at acceptance_review_1; run-13b17a46 running at specialist_testing_1; run-ef55604e running at defect_fix_1_0; run-dbd6d8ac running at escalation; run-7e5d37c0 failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c1d55d33 (clean tree, 2026-12-29 17:32 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

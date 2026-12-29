@@ -584,6 +584,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    not compile at release (0 of 1), and the remediation attempts ran out with that finding open. After the week: a
    review finding that a batch did not carry out its order sends the same order back with that finding, before the
    next remediation attempt is counted.
+63. A fixer replaced a program's standard argument list with a guessing rule (12-30 03:03 JST, dupes-cli, every arm
+   on, 1/10 1/5 0/10, not deliverable, honest). The unit tests called `main()` with no arguments under pytest, and the
+   fixes grew a 60-line rule for whether `sys.argv[0]` is a program path, instead of the tests passing their
+   arguments. Started with `python -c`, the rule kept `-c` as an argument and every command exited 2 with its usage
+   line. After the week: when a test calls a command-line entry point with no arguments, the defect names the test as
+   the thing to change (pass the arguments explicitly), language-agnostic, through the stack pack's notes.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

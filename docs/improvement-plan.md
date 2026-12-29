@@ -436,6 +436,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    not repaired. The run shipped "delivered" and lost the hidden filter tests (9/10, 4/5, 5/8), a silent loss. After
    the week: a ruling that quotes a line-level repair applies that repair and keeps the test locked (compare the off
    switch CONTESTED_TESTS_CONFIRMED).
+   Again 12-30 02:24 wordstats-cli (arm D, on 30c00827): the dispute called wrong the locked test that `it's` is one
+   word, which is the brief's own rule ("a word is a run of letters, digits and apostrophes"). The repair ran out of rounds with the test unchanged, and AC-7
+   shipped deferred. The product's pattern `[^\W_\x27]+` excludes the apostrophe, its unit tests pin `don't` as two
+   words, and its own comment calls that the defect it carries. The run lost 7/8, 5/6 and 4/6, a silent loss and a
+   false acceptance: the first hidden loss since the 12-29 18:47 deploy.
 46. The stranger replay could not install a product with a native npm dependency (12-26 20:21 fullstack-reading-list,
    `better-sqlite3`): `npm install` exited 1 with a node-gyp network error (`makeAppropriateNetworkError`), so the build
    step that fetches the runtime's headers was cut off. The run had other real blockers, so the verdict stands; but any

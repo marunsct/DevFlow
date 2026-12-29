@@ -331,3 +331,11 @@ pauses the newest executing queue run below 12 GB and paused runs are resumed on
 new pool processes hang at start (plan §3.00 item 59), so its working pool shrinks as runs finish (four at 16:16);
 once the capability run ends, the live runs are paused at a stage boundary, the worker container alone is restarted,
 and they are resumed. The owner can overrule either at any time.
+
+## 2026-12-29 22:45 JST: a Fable deep review from all angles once the frozen week's runs are done
+Owner: "after all the scheduled runs completed for the frozen run do a deep review from all angles using the fable
+model". In force: no new queue run starts after about 06:00 JST 12-30 and no new capability run after CAP medium-2;
+when the last live run is scored and reviewed, Fable agents review the week from every angle (the arm verdicts with
+LF.2338 and U2, silent losses and false acceptances, the medium brief, time and efficiency, stage design,
+infrastructure, agnosticism) into `reports/reviews/2026-12-30-fable-frozen-week-review.md`, before the after-week fix
+batch starts. The 16:20 entry's worker restart was done by the 18:47 deploy, and six runs have been live since.

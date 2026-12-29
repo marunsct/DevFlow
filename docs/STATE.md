@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 06:46 JST (written by `loop.sh state`). Harness 8a8b5a98 committed; 30c00827 deployed (not the same).
-**Live, and stopped in the last day:** run-37f9be71 running at strengthen_locked_suite; run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed; run-45bc3c9d failed at failed
-**Last scored:** run-3fa78e16 roombook-api 10/10 (completed, 73 active min, handoff 1.0; scored 12-30 06:38 JST); run-e5ed0be4 notes-api-php 9/9 (completed, 166 active min, handoff 1.0; scored 12-30 06:25 JST); run-db614804 notes-api-stale-knowledge 9/9 (completed, 214 active min, handoff 1.0; scored 12-30 06:12 JST).
+**As of:** 12-30 06:59 JST (written by `loop.sh state`). Harness 03aac8a0 committed; 30c00827 deployed (not the same).
+**Live, and stopped in the last day:** run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed; run-45bc3c9d failed at failed
+**Last scored:** run-37f9be71 web-todo 10/10 (completed, 165 active min, handoff 1.0; scored 12-30 06:51 JST); run-3fa78e16 roombook-api 10/10 (completed, 73 active min, handoff 1.0; scored 12-30 06:38 JST); run-e5ed0be4 notes-api-php 9/9 (completed, 166 active min, handoff 1.0; scored 12-30 06:25 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 8a8b5a98 committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
-| Runs | 5 live: run-37f9be71 running at strengthen_locked_suite; run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed; run-45bc3c9d failed at failed. |
+| Harness | 03aac8a0 committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
+| Runs | 4 live: run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed; run-45bc3c9d failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on c1d55d33 (clean tree, 2026-12-29 17:32 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

@@ -527,6 +527,11 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    is accepted with those tests set aside, as the release already does, not refused. Measure the false-alarm count.
    Second case, 12-29 09:50, notes-api (9/9, 8/8, 9/9): the same DR-15 escalation after the sprint was refused with
    every locked test passing; 1 unit test set aside; it shipped "delivered with known defects", not a false alarm.
+57. The documentation lookup refused a standard-library name written with a space, four times, without saying what it
+   accepts (12-29 ~11:30 JST, notes-api-go, principal_architect: `"Go net/http"` -> "is not a framework or package
+   name"). The lookup does take `runtime:module`, but its refusal names no form, so the model retried the same shape.
+   After the week: the refusal names the accepted forms (a package name, or `runtime:module` for a built-in module),
+   or a "<runtime> <module>" name is read as `runtime:module`. Measure repeated read_docs refusals per run.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

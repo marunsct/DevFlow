@@ -429,6 +429,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    runs this week (12-24, 12-26, 12-27): after the week, check whether a locked test holds "rounded once" at all.
    Again 12-28 08:47 (arms A C D): the same two lost, silent loss, though the locked suite killed every mutation (1.0),
    so a full mutation score does not show the rounding rules are held. Four splitbill runs this week lose the capability test.
+   Again 12-29 22:07 (arm C, on 30c00827): the same two lost (anna 66.66 where 66.67 is due), silent loss, one locked
+   test (AC-5, blank and `#` lines) reclassified under dispute: the fifth splitbill run this week to lose them.
    Again 12-29 11:24 fullstack-reading-list (arms A D): the dispute ruled AC-5 (filter by status, then show all) wrong
    on one count line and quoted the repair (two lines, `before + 2` to `before + 1`); the test was reclassified whole,
    not repaired. The run shipped "delivered" and lost the hidden filter tests (9/10, 4/5, 5/8), a silent loss. After

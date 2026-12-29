@@ -573,6 +573,12 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    day a week, asked after that day's hours, answers `None`; the locked suite passed with it. After the week: a ruling
    that overrules a specification sentence rewrites that sentence in the specification the builders read, and the
    acceptance author gets one test of the overruled behaviour (compare item 45: a ruling's repair not applied).
+62. A fix batch that left its work order's named file untouched (12-30 00:47 JST, notes-api-csharp, arms A C D,
+   9/9 8/8 9/9, known defects). The order was "fix the compile errors so the product builds"; the batch changed only
+   test files, and the code review said "this work order was not carried out at all". The unit test project still did
+   not compile at release (0 of 1), and the remediation attempts ran out with that finding open. After the week: a
+   review finding that a batch did not carry out its order sends the same order back with that finding, before the
+   next remediation attempt is counted.
 
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),

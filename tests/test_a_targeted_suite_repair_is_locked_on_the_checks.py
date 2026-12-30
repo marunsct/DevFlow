@@ -12,8 +12,8 @@ from app.graph import acceptance_nodes
 from app.stacks import contract, pack_named
 
 HEAD = "import { test, expect } from '@playwright/test';\n"
-BROKEN = "test('[AC-2] lists', async ({ request }) => {\n  expect(1).toBe(1);\n  expect(mine.length).toBe(2);\n});\n"
-FIXED = "test('[AC-2] lists', async ({ request }) => {\n  expect(1).toBe(1);\n  expect(ours.length).toBe(2);\n});\n"
+BROKEN = "test('[AC-2] lists', async ({ request }) => {\n  expect((await request.get('/notes')).ok()).toBe(true);\n  expect(mine.length).toBe(2);\n});\n"
+FIXED = "test('[AC-2] lists', async ({ request }) => {\n  expect((await request.get('/notes')).ok()).toBe(true);\n  expect(ours.length).toBe(2);\n});\n"
 OTHER = "test('[AC-3] fetches', async ({ request }) => {\n  expect(2).toBe(2);\n});\n"
 
 

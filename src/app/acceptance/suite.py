@@ -7438,7 +7438,7 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
     passes too much never charges the product for anything, so they stay with
     the review.
     """
-    from app.acceptance import ids_read_without_a_create, spec_dry_run
+    from app.acceptance import ids_read_without_a_create, spec_dry_run, suite_against_itself
 
     # These have measured what they say: the spec was run with the product stood in for, or a failure of this run is
     # part of the finding. `findings_that_reopen` leaves them alone.
@@ -7508,6 +7508,14 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
         *_by(checks, "tests_with_unawaited_async_helpers", tests_with_unawaited_async_helpers(repo_root)),
         *_by(checks, "tests_whose_value_and_length_disagree", tests_whose_value_and_length_disagree(repo_root)),
         *_by(checks, "tests_that_expect_the_ids_they_counted", tests_that_expect_the_ids_they_counted(repo_root, result)),
+        # The suite read against itself (LF.2427-LF.2429): two tests making one unique value, both expecting a
+        # success; a check that never reads the product; a step on what the test has just shown is not there.
+        *_by(checks, "tests_that_create_one_unique_value_twice",
+             suite_against_itself.tests_that_create_one_unique_value_twice(repo_root)),
+        *_by(checks, "checks_that_never_read_the_product",
+             suite_against_itself.checks_that_never_read_the_product(repo_root, result)),
+        *_by(checks, "steps_on_what_the_test_showed_absent",
+             suite_against_itself.steps_on_what_the_test_showed_absent(repo_root)),
     ]
     return _CannotPass([*measured, *read_from_text], read_from_text, checks)
 

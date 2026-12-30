@@ -205,6 +205,41 @@ def _links(root: str | Path | None) -> list[dict[str, Any]]:
     return [entry for entry in _read(root).get("links") or [] if isinstance(entry, dict)]
 
 
+def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], tests: Iterable[Any]) -> list[str]:
+    """Keep as contested each locked test of `tests` (their names) that a line the suite is locked with open names as
+    asserting a result the brief never gives - the reading against the brief's line, confirmed in the texts
+    (`suite_against_the_brief.NEVER_GIVES`) - with that line; the set of the last lock replaces the one before. The
+    titles kept. Never raises (LF.2430)."""
+    try:
+        from app.acceptance.suite_against_the_brief import NEVER_GIVES, SAID
+
+        if not root:
+            return []
+        lines = [str(line) for line in open_problems or () if SAID in str(line) and NEVER_GIVES in str(line)]
+        contested = {title_of(name): line[:MOST_EVIDENCE_CHARS] for name in tests or () for line in lines
+                     if title_of(name) and names_the_test(line, name)}
+        data = _read(root)
+        if contested or data.get("contested_at_the_lock"):
+            data["contested_at_the_lock"] = contested
+            _write(root, data)
+        if contested:
+            logger.warning("Locked contested on the reading against the brief: %s", ", ".join(contested))
+        return list(contested)
+    except Exception:  # noqa: BLE001 - nothing kept contested; the test is judged as before
+        logger.debug("Could not keep the tests locked contested", exc_info=True)
+        return []
+
+
+def contested_at_the_lock(root: str | Path | None, name: Any) -> str:
+    """The line the locked test `name` - a title, or a runner's measured name in any of its forms - was locked
+    contested on, or "" (LF.2430)."""
+    kept = _read(root).get("contested_at_the_lock") or {}
+    title = title_of(name)
+    found = kept.get(title) or next((line for each, line in kept.items() if each in (_bare(title), _bare(str(name)))),
+                                    None)
+    return str(found) if found else ""
+
+
 def ruling_on(root: str | Path | None, name: Any) -> dict[str, Any] | None:
     """The judge's ruling on the locked test `name`, or None when it has none."""
     found = (_read(root).get("rulings") or {}).get(title_of(name))
@@ -549,9 +584,17 @@ def before_the_fixer(state: Any, cycle: Any, index: int) -> dict[str, Any] | Non
         failing = _its_failing_locked_tests(state, defect)
         # A test already ruled on is not sent again on the same evidence: the ruling stands.
         failing = [item for item in failing if ruling_on(root, item[0]) is None]
-        if failing and failed_fix_tries(cycle, index) >= 1:
-            names = [name for name, _, _ in failing]
+        # A test locked contested - the reading against the brief, confirmed in the texts, said it asserts a result
+        # the brief never gives - goes to the dispute at its first failure, before any fixer (LF.2430).
+        contested = {name: line for name, _, _ in failing if (line := contested_at_the_lock(root, name))}
+        tries = failed_fix_tries(cycle, index) if failing else 0
+        if failing and (tries >= 1 or contested):
+            names = [name for name, _, _ in failing] if tries >= 1 else list(contested)
             why = evidence(state, root, names, defect=defect)
+            for name, line in contested.items():
+                said = f"it was locked contested: {' '.join(line.split())[:MOST_EVIDENCE_CHARS]}"
+                if not any(line[:80] in item for item in why.get(name, [])):
+                    why[name] = [*why.get(name, []), said]
             followed = _followed_the_specification(root, defect)
             broke = _unit_tests_a_change_broke(root, defect, names)
             for name in names:
@@ -733,6 +776,7 @@ def held_for_a_ruling(root: str | Path | None, keys: Iterable[str]) -> str:
 
 
 __all__ = ["ASKED", "HELD", "OPENING", "PASSES_NOW", "RECORD_KIND", "RULINGS", "SUPPORTS_THE_LOCKED_TEST",
-           "SUPPORTS_THE_OTHER_SIDE", "after_a_batch_revert", "after_a_revert", "before_the_fixer", "contested_entries", "contested_in", "evidence",
+           "SUPPORTS_THE_OTHER_SIDE", "after_a_batch_revert", "after_a_revert", "before_the_fixer", "contest_at_the_lock",
+           "contested_at_the_lock", "contested_entries", "contested_in", "evidence",
            "held_for_a_ruling", "link", "link_a_candidate", "link_a_kept_fix", "link_a_revert", "names_the_test",
            "reason", "rule", "ruling_on", "the_brief_s_sentences", "title_of"]

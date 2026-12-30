@@ -1,5 +1,7 @@
 """The product's unit tests are run when they are written, and again after each rewrite of the product while it is
-built (combined plan 2026-12-22, item 4; LF.2349, behind `UNIT_TESTS_RUN_WHEN_WRITTEN`, off until measured).
+built (combined plan 2026-12-22, item 4; LF.2349). Built in since the frozen week (owner decision 2026-12-30): it took
+"delivered with cuts" from 31 of 152 runs to 16 of 151 and the runs ending "only the unit tests fail" from 19 to 10, at
+no loss of hidden score, so it has no switch.
 
 Measured over 7 days: 24 of 294 runs ended "exhausted remediation attempts; every acceptance test due passes and only
 the unit tests fail", and a unit test shortfall marked 21% of runs. The product's unit tests were drafted, or written by
@@ -7,7 +9,7 @@ the testing work order, and first run in a remediation round, after the product 
 27 such runs opened with a test file that did not even build or load. LF.2338 repairs such a file beside a green
 suite; this asks its writer while the writer is still at work.
 
-With the switch on, when every builder of a plan has handed over and nothing else sends one back
+When every builder of a plan has handed over and nothing else sends one back
 (`nodes.building._on_to_the_ci_gate`), the project's unit command runs (the pack's, as the test round runs it, so an
 unchanged product's run stands for the test round too: MEASURE_ONCE). Each unit test file this plan wrote is read from
 the runner's report, or from the compiler when the run wrote none:
@@ -35,20 +37,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-from app.switches import declare_switch, is_on
-
 logger = logging.getLogger(__name__)
 
-NAME = "UNIT_TESTS_RUN_WHEN_WRITTEN"
-#: Off in code like every switch; the compose file and each run's own setting decide.
-ON_BY_DEFAULT = False
-#: What the admin page says this switch does.
-explanation = ("When the builders of a plan hand over, the product's unit tests are run at once: a test file that "
-               "does not build or load goes back to the work order that wrote it, a failing test to its writer (or to "
-               "the builder of the product file its error is raised in), once each; tests that passed and fail after "
-               "a later rewrite are counted as drift.")
-
-#: How each record of a check begins; the switch-firing check reads it.
+#: How each record of a check begins.
 SAID = "The product's unit tests were run when written"
 #: The transcript record of each check.
 RECORD_KIND = "unit_tests_at_writing"
@@ -90,11 +81,6 @@ PRODUCT_CLOSING = ("Correct your file where the error is raised, as your work or
 
 _PASSED = "passed"
 _FAILED = "failed"
-
-
-def enabled() -> bool:
-    """Whether the product's unit tests are run when they are written and after each rewrite of the product."""
-    return is_on(NAME, ON_BY_DEFAULT)
 
 
 # --- reading one unit run (pure but for the files on disk) ------------------------------------------------------------
@@ -356,10 +342,8 @@ def checked(state: Any, *, measure: Callable[[str], tuple[bool | None, str]] | N
     """The update that sends the writers of failing unit test files back, once a plan attempt; None to go on.
 
     Runs the project's unit tests (`measure`, the test round's unit run by default) when the product changed since the
-    last check, records the check, and returns `unfinished_orders` and `builders_sent_back` for what goes back. Off,
-    or when it cannot say: None. Never raises."""
-    if not enabled():
-        return None
+    last check, records the check, and returns `unfinished_orders` and `builders_sent_back` for what goes back. None
+    when it cannot say. Never raises."""
     try:
         root = Path(str(getattr(state.get("repository"), "root_path", "") or ""))
         tasks = list(getattr(state.get("milestone_plan"), "delegated_tasks", None) or [])
@@ -447,10 +431,6 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
             f"drifted after rewrites)"]
 
 
-__all__ = ["DID_NOT_LOAD", "FAILS", "MOST_FILES", "NAME", "ON_BY_DEFAULT", "PRODUCT", "RECORD_KIND", "Reading", "SAID",
-           "SENT_MARK", "STORE", "SendBacks", "checked", "does_not_load", "drifted", "effects_lines", "enabled",
-           "explanation", "is_one_of", "read_the_compiler", "read_the_report", "send_backs"]
-
-
-declare_switch("UNIT_TESTS_RUN_WHEN_WRITTEN", "Unit test signal", signal=SAID, record=RECORD_KIND,
-               review_by="2027-01-31")
+__all__ = ["DID_NOT_LOAD", "FAILS", "MOST_FILES", "PRODUCT", "RECORD_KIND", "Reading", "SAID", "SENT_MARK", "STORE",
+           "SendBacks", "checked", "does_not_load", "drifted", "effects_lines", "is_one_of", "read_the_compiler",
+           "read_the_report", "send_backs"]

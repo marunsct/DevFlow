@@ -28,8 +28,13 @@ Here, once the release files are written:
   in the run's own workspace, on the packages installed at the start of the run, and passed; a package the service's
   framework brings had a new release published six minutes before the release, which every fresh install then took,
   and every request a user made answered 500. An install that exits non-zero on the fresh checkout is a gap that blocks
-  (a stranger cannot install the product); one the sandbox could not run, or the network stopped
-  (`unmeasured.why`), leaves the start to be replayed in the workspace, as before. The checkout is removed afterwards.
+  (a stranger cannot install the product); one the sandbox could not run leaves the start to be replayed in the
+  workspace, as before. One the replay's own network stopped - a host not resolved (`unmeasured.why`), or a fetch cut
+  off (`unmeasured.a_fetch_cut_off`: a connection refused or reset, a proxy refusing the tunnel, a fetch cancelled) -
+  is the replay's limit, not the product's: the start is replayed in the workspace and the release says the fresh
+  install was not checked (`INSTALL_NOT_CHECKED`, a note), naming the fetch (LF.2394). Measured on a guestbook service,
+  9 of 9 hidden tests: a native module's build fetched its runtime's headers from a host the egress proxy did not
+  hold, and the run was "not deliverable" for it alone. The checkout is removed afterwards.
 - **The CI file.** The test steps of the product's CI workflow (`.github/workflows`), as written: the step that is the
   pack's unit test command, or, in a CI file the product wrote itself, each step that names a test. The acceptance
   suite's step is not run again: the release has just run the locked suite with that very command. A unit run of the
@@ -77,6 +82,9 @@ NO_START_LINE = "the README names no line that starts the product, so a stranger
 CI_COMMAND_FAILS = "the CI file's test command fails as written: "
 #: What follows it when the product's own install fails on a fresh checkout of what ships.
 FRESH_INSTALL_FAILS = "the product's install fails on a fresh checkout of what ships: "
+#: How the note opens when the replay's own network stopped the fresh install (a host not resolved, a fetch cut off):
+#: not a product failure, so the start is replayed in the workspace and nothing blocks (LF.2394).
+INSTALL_NOT_CHECKED = "Not checked whether the product installs on a fresh checkout of what ships: "
 #: What a start gap adds when the start ran on a fresh checkout, installed by the product's own install commands.
 ON_A_FRESH_INSTALL = "on a fresh checkout of what ships, installed by its own install commands"
 
@@ -618,8 +626,9 @@ def _the_start_place(root: Path, readme_folder: Path, steps: Sequence[tuple[str,
 def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None,
                      source: Path) -> tuple[Path | None, str]:
     """(a fresh checkout of what ships of `source`, installed by the pack's own install commands; a gap when an install
-    exits non-zero on it). (None, "") when there is no install to run, or the sandbox or the network did not run one:
-    the start is then replayed in the workspace, as before. The checkout keeps the project's place under the root of
+    exits non-zero on it). (None, "") when there is no install to run, or the sandbox did not run one, and (None, a note
+    opening with `INSTALL_NOT_CHECKED`) when the replay's own network stopped it: the start is then replayed in the
+    workspace, as before. The checkout keeps the project's place under the root of
     what ships (`<checkout>/<project>`), so a start line that changes into the project's folder from that root resolves
     there as in a stranger's clone."""
     from app.acceptance import unmeasured
@@ -639,11 +648,16 @@ def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any]
     where = target.relative_to(root).as_posix()
     for argv in install:
         outcome = runner(argv, "install", where) or {}
-        if "returncode" not in outcome or unmeasured.why(outcome):
+        stopped = ""
+        if "returncode" in outcome:
+            stopped = unmeasured.why(outcome) or (unmeasured.a_fetch_cut_off(outcome) if _exit_code(outcome) else "")
+        if "returncode" not in outcome or stopped:
             logger.info("The fresh install could not be made (%s): the start is replayed in the workspace",
-                        str(outcome.get("error") or unmeasured.why(outcome))[:200])
+                        str(outcome.get("error") or stopped)[:200])
             shutil.rmtree(root / FRESH_CHECKOUT, ignore_errors=True)
-            return None, ""
+            # The network the replay runs with, not the product: said as not checked, never a gap that blocks.
+            return None, (f"{INSTALL_NOT_CHECKED}`{shlex.join(argv)[:200]}` was stopped by the replay's own network "
+                          f"({stopped}); the start was replayed in the workspace instead." if stopped else "")
         code = _exit_code(outcome)
         if code != 0:
             said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
@@ -708,10 +722,12 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
     above = bool(project) and where in source.parents and (where == root or root in where.parents) \
         and reached is not None and all(_in_the_project(path) for path in reached[1].values()) \
         and (_in_the_project(reached[0]) if changes_folder else bool(reached[1]))
-    fresh = None
+    fresh, not_checked = None, ""
     if where == source or source in where.parents or above:
         fresh, failed = _a_fresh_install(root, project, pack, record, runner, source)
-        if failed:
+        if failed.startswith(INSTALL_NOT_CHECKED):
+            not_checked = failed
+        elif failed:
             return failed
         if fresh is not None:
             where = fresh / where.relative_to(source) if not above \
@@ -721,13 +737,13 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
         status, output = start_probe._probe_in_its_container(  # noqa: SLF001 - the start probe's runner
             root, where, {"PORT": str(port)}, route, command=script, wait=wait, printed=True)
         if not status:
-            return ""
+            return not_checked
     else:
         status, output = start_probe._probe_here(  # noqa: SLF001
             where, product_environment(str(root), {"PORT": str(port)}), route, command=script, wait=wait,
             printed=True)
     if answered_well(status, strict):
-        return ""
+        return not_checked
     shown = " && ".join(lines)
     return _gap(f"{README_START_FAILS}`{shown[:300]}` (only `PORT` set{', ' + ON_A_FRESH_INSTALL if fresh else ''}) - "
                 f"{status}. It printed: {_printed(output)}")
@@ -909,6 +925,7 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
     return gaps
 
 
-__all__ = ["CI_COMMAND_FAILS", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "NO_START_LINE", "ON_A_FRESH_INSTALL",
+__all__ = ["CI_COMMAND_FAILS", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "INSTALL_NOT_CHECKED", "NO_START_LINE",
+           "ON_A_FRESH_INSTALL",
            "README_START_FAILS", "STRANGER_REPLAY_FAILS", "answered_well",
            "ci_steps", "on_this_port", "the_route_to_ask", "the_start_lines", "the_test_steps", "what_a_stranger_finds"]

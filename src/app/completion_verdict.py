@@ -104,6 +104,9 @@ _NOTES = re.compile(
         r"The specification's example .* disagrees with the brief; the product follows the brief",
         # A product that reads text files the byte-order-mark probe could not ask (LF.2085): named, not held against it.
         r"Not checked whether the product reads a text file that begins with a byte order mark:",
+        # A fresh install the replay's own network stopped (LF.2394): the replay's limit, and the start was replayed in
+        # the workspace instead.
+        r"Not checked whether the product installs on a fresh checkout of what ships:",
         r"The product ships no unit tests:",
         # Unit tests that kept failing beside a green locked suite, set aside and named (B6).
         r"\d+ unit test\(s\) were set aside, not raised as defects:",

@@ -51,3 +51,16 @@ def test_an_image_the_operator_declared_still_wins_before_the_record(tmp_path, m
     monkeypatch.setenv("SANDBOX_PYTHON_IMAGE", "registry.example/python:custom")
 
     assert _image_for("python3", tmp_path) == "registry.example/python:custom"
+
+
+@pytest.mark.parametrize("executable, variable", [
+    ("mvn", "SANDBOX_JAVA_IMAGE"), ("dotnet", "SANDBOX_DOTNET_IMAGE"), ("bundle", "SANDBOX_RUBY_IMAGE"),
+    ("composer", "SANDBOX_PHP_IMAGE"), ("cargo", "SANDBOX_RUST_IMAGE"),
+])
+def test_an_image_the_operator_declared_for_any_language_s_toolchain_wins_before_the_record(
+        tmp_path, monkeypatch, executable, variable):
+    """The operator's image is named per toolchain of the language table, not for four toolchains only: Java, C#,
+    Ruby and PHP setups had no variable an operator could declare their image by."""
+    monkeypatch.setenv(variable, "registry.example/toolchain:custom")
+
+    assert _image_for(executable, tmp_path) == "registry.example/toolchain:custom"

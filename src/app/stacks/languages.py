@@ -1293,6 +1293,15 @@ def image_for_executable(executable: str) -> str | None:
     return image_of(row) if row is not None else None
 
 
+def declared_image_variable(executable: str) -> str | None:
+    """The variable an operator declares the image of `executable`'s toolchain by (`SANDBOX_<toolchain>_IMAGE`, as
+    `SANDBOX_NODE_IMAGE`), or None when no row names that executable or its row's toolchain is a gap."""
+    row = next((row for row in LANGUAGES if executable in row.executables), None)
+    if row is None or isinstance(row.sandbox_toolchain, Gap):
+        return None
+    return f"SANDBOX_{row.sandbox_toolchain.upper()}_IMAGE"
+
+
 def proxy_environment(host: str, port: str, environment: Mapping[str, str]) -> dict[str, str]:
     """The variables every toolchain reads a proxy at `host`:`port` from beyond `HTTP(S)_PROXY` (`through_a_proxy`),
     each added after what `environment` already holds in it, and once however many languages share it."""

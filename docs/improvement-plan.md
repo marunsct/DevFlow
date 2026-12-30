@@ -93,7 +93,7 @@ defaults (D built in, E on, A and C off; C's rework open), 11 (arm tool in-perio
 side records, delivered-commit score). Finished and removed from 3.00: 4, 15, 21, 29, 41, 46, 50, 60, 64, 65.
 11:20 also deployed (1cb35f96): 27's pack pin (LF.2426, Spring Boot 4.1.4); item 3's mechanical part and item 7's small part
 (LF.2427-LF.2432: duplicate-unique creates, assertions that never read the product, steps on what was shown absent, contested
-at the lock, a repair keeps its distinguishing input, a held bound settled only when unstated). 12:15 deployed (eaa40e65, LF.2434-LF.2445): 8 (pace profile, records; bands not yet recalibrated), 12's always-on part
+at the lock, a repair keeps its distinguishing input, a held bound settled only when unstated). 11:40 deployed (eaa40e65, LF.2434-LF.2445): 8 (pace profile, records; bands not yet recalibrated), 12's always-on part
 and its switch `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` (off, an arm for the next queue), C's rework (two switches, off;
 23 finished). Still open: the model halves of 3 and 7 (offline replays need the model), 8's band recalibration once paced
 rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).

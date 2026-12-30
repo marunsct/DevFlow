@@ -289,12 +289,18 @@ def is_a_membership_value(literal: str, before: str, after: str, next_line: str 
     return literal.lstrip()[:1] in "[(" and bool(_AMONG_BEFORE.search(before) or _AMONG_AFTER.match(after))
 
 
+#: A key written before its value (`"status": "waiting"`): a mark that is such a piece of a record, not the whole
+#: record, has its values blanked, never the key.
+_A_KEY = re.compile(r'(?:"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\')\s*:(?!:)')
+
+
 def blanked(text: str, marks: Iterable[Expected]) -> tuple[str, list[Slot]]:
     """`text` with each marked expected result replaced by a numbered blank, and the blanks. A mark is kept only where
     its text is found on its line, or on a line next to it; the last place on that line not yet blanked is taken, an
     expected value being written after the call it is compared with. A record or list marked whole that also holds
     code has each value inside it blanked instead (replayed on a stored suite, `{"id": bo["id"], "name": "Bo AC9"}`
-    was left whole, and its name led the reading to the test's own wrong answer)."""
+    was left whole, and its name led the reading to the test's own wrong answer); so has a key and its value marked
+    together (`"status": "waiting",` blanked whole was read as the line's name)."""
     lines = str(text).splitlines()
     slots: list[Slot] = []
     original_lines = list(lines)
@@ -302,8 +308,9 @@ def blanked(text: str, marks: Iterable[Expected]) -> tuple[str, list[Slot]]:
         literal = mark.text.strip()
         if not literal or len(literal) > 400 or mark.line <= 0:
             continue
-        whole = is_a_value(literal)
-        if not whole and not (literal[:1] in "{[(" and _inner_values(literal)):
+        keyed = literal[:1] not in "{[(" and _A_KEY.search(literal) is not None
+        whole = is_a_value(literal) and not keyed
+        if not whole and not ((literal[:1] in "{[(" or keyed) and _inner_values(literal)):
             continue
         pattern = _bounded(literal) if whole else re.compile(re.escape(literal))
         for at in (mark.line, mark.line - 1, mark.line + 1, mark.line - 2, mark.line + 2):

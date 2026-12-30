@@ -238,6 +238,15 @@ def test_a_list_of_accepted_answers_and_a_value_checked_absent_are_never_blanked
     assert "[204, 404]" in text and "('small.txt', 'b.png')" in text
 
 
+def test_a_key_marked_with_its_value_has_only_the_value_blanked():
+    """Replayed on a stored suite: `"status": "waiting",` blanked whole was worked out as the record's name."""
+    record = '    "name": "Bo Ray",\n    "status": "waiting",\n'
+
+    text, slots = blind.blanked(record, [blind.Expected(line=2, text='"status": "waiting",')])
+
+    assert text.splitlines()[1] == '    "status": ⟦1⟧,' and [slot.original for slot in slots] == ['"waiting"']
+
+
 def test_a_value_written_as_a_sum_of_plain_values_is_that_value():
     """Replayed on stored suites: tests wrote `2 + 3` and `"X" + "IV"`, and the values worked out, 5 and "XIV", were
     sent back as differences."""

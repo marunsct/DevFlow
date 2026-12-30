@@ -12,7 +12,7 @@ delivery and a revision are told it, with what is never left out - every name, s
 and contract line a builder or a test reads; the design review is told it too, so a short section for a concern the
 product barely has is not sent back as thin. A red brief, or one whose size was not measured, is told nothing.
 
-Off in code until measured: it changes the specification every later stage builds from.
+Off in code like every switch; deployed on since the frozen week (owner decision 2026-12-30, `ON_BY_OWNER_DECISION`).
 """
 from __future__ import annotations
 
@@ -126,4 +126,8 @@ __all__ = ["FEWEST_WORDS", "ON_BY_DEFAULT", "SAID", "WORDS_PER_ITEM", "applies",
            "size_of", "words_for"]
 
 
-declare_switch("SPECIFICATION_SIZED_TO_THE_BRIEF", "Specification and test size", signal=SAID, review_by="2027-01-15")
+#: Why it is deployed on (a declaration's `on`).
+ON_BY_OWNER_DECISION = ("owner 12-30, after the frozen week: on by default, its switch kept as an efficiency change; "
+                        "measured 24 active minutes a run less (-42 to -5) at no measurable change in hidden score")
+declare_switch("SPECIFICATION_SIZED_TO_THE_BRIEF", "Specification and test size", on=ON_BY_OWNER_DECISION, signal=SAID,
+               review_by="2027-01-15")

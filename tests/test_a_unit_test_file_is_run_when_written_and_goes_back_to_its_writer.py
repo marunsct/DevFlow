@@ -1,5 +1,5 @@
 """The product's unit tests are run when they are written, and a file that does not load goes back to its writer
-(LF.2349, behind `UNIT_TESTS_RUN_WHEN_WRITTEN`).
+(LF.2349; built in since the frozen week, where it halved the runs delivered with cuts at no loss of hidden score).
 
 Measured over 7 days: 24 of 294 runs ended "exhausted remediation attempts; every acceptance test due passes and only
 the unit tests fail"; about 8 of 27 such runs opened with a unit test file that did not even build or load. The unit
@@ -150,13 +150,6 @@ def builders(monkeypatch):
     return SimpleNamespace(handed=handed, rewrites=rewrites)
 
 
-@pytest.fixture()
-def switched(monkeypatch):
-    def to(value: str) -> None:
-        monkeypatch.setenv("UNIT_TESTS_RUN_WHEN_WRITTEN", value)
-    return to
-
-
 def dispatch(root: Path, state: dict) -> dict:
     graph = workflow.build_workflow_graph(checkpointer=MemorySaver(), repo_root=str(root))
     return graph.nodes["specialist_dispatch"].bound.invoke(state, {"configurable": {"thread_id": "t"}})
@@ -171,8 +164,7 @@ def merged(state: dict, update: dict) -> dict:
 
 
 def test_a_drafted_test_file_that_cannot_load_goes_back_to_its_writer_with_what_the_runner_said(
-        tmp_path, builders, switched):
-    switched("on")
+        tmp_path, builders):
     root = a_workspace(tmp_path)
 
     update = dispatch(root, drafted(root))
@@ -185,18 +177,19 @@ def test_a_drafted_test_file_that_cannot_load_goes_back_to_its_writer_with_what_
     assert (root / TEST_FILE).read_text() == DOES_NOT_LOAD
 
 
-def test_with_the_switch_off_a_test_file_that_cannot_load_passes_drafting_untouched(tmp_path, builders, switched):
-    switched("off")
+@pytest.mark.parametrize("deployed", ["", "off"])
+def test_a_test_file_that_cannot_load_goes_back_with_nothing_set_or_its_old_switch_still_deployed_off(
+        tmp_path, builders, monkeypatch, deployed):
+    """Built in (owner decision 12-30): no setting turns it off, the old variable a deployment still passes included."""
+    monkeypatch.setenv("UNIT_TESTS_RUN_WHEN_WRITTEN", deployed)
     root = a_workspace(tmp_path)
 
     update = dispatch(root, drafted(root))
 
-    assert update["stage"] == "ci_gate" and not update.get("unfinished_orders")
-    assert builders.handed == {}
+    assert set(update.get("unfinished_orders") or {}) == {TESTING}
 
 
-def test_the_writer_is_told_why_and_once_it_loads_the_build_goes_on_to_ci(tmp_path, builders, switched):
-    switched("on")
+def test_the_writer_is_told_why_and_once_it_loads_the_build_goes_on_to_ci(tmp_path, builders):
     root = a_workspace(tmp_path)
     state = merged(drafted(root), dispatch(root, drafted(root)))
     builders.rewrites[TEST_FILE] = LOADS
@@ -209,8 +202,7 @@ def test_the_writer_is_told_why_and_once_it_loads_the_build_goes_on_to_ci(tmp_pa
     assert update["stage"] == "ci_gate" and not update.get("unfinished_orders")
 
 
-def test_a_file_goes_back_once_an_attempt(tmp_path, builders, switched):
-    switched("on")
+def test_a_file_goes_back_once_an_attempt(tmp_path, builders):
     root = a_workspace(tmp_path)
     state = merged(drafted(root), dispatch(root, drafted(root)))
     builders.rewrites[TEST_FILE] = DOES_NOT_LOAD.replace("def test_starts_empty", "def test_is_empty")
@@ -221,8 +213,7 @@ def test_a_file_goes_back_once_an_attempt(tmp_path, builders, switched):
 
 
 def test_a_test_failing_against_the_product_as_built_goes_to_its_writer_with_its_message(
-        tmp_path, builders, switched):
-    switched("on")
+        tmp_path, builders):
     root = a_workspace(tmp_path, tests=FAILS)
 
     update = dispatch(root, drafted(root))
@@ -233,8 +224,7 @@ def test_a_test_failing_against_the_product_as_built_goes_to_its_writer_with_its
     assert "test_starts_empty" not in note
 
 
-def test_a_failure_raised_in_the_product_s_code_goes_to_the_builder_of_that_file(tmp_path, builders, switched):
-    switched("on")
+def test_a_failure_raised_in_the_product_s_code_goes_to_the_builder_of_that_file(tmp_path, builders):
     root = a_workspace(tmp_path, tests=LOADS, product=RAISES_IN_THE_PRODUCT)
 
     update = dispatch(root, drafted(root))
@@ -244,8 +234,7 @@ def test_a_failure_raised_in_the_product_s_code_goes_to_the_builder_of_that_file
     assert f"`{PRODUCT_FILE}`" in note and "KeyError" in note
 
 
-def test_tests_passing_at_writing_send_nothing_back(tmp_path, builders, switched):
-    switched("on")
+def test_tests_passing_at_writing_send_nothing_back(tmp_path, builders):
     root = a_workspace(tmp_path, tests=LOADS)
 
     update = dispatch(root, drafted(root))
@@ -254,11 +243,10 @@ def test_tests_passing_at_writing_send_nothing_back(tmp_path, builders, switched
 
 
 def test_a_unit_test_file_the_compiler_rejects_goes_back_and_a_product_file_it_rejects_sends_nothing(
-        tmp_path, switched):
+        tmp_path):
     """A compiled project: the runner wrote no report, and the compiler names the files."""
     from app.graph import unit_tests_at_writing
 
-    switched("on")
     root = a_workspace(tmp_path, tests=LOADS)
 
     def a_run_with(errors):
@@ -275,8 +263,7 @@ def test_a_unit_test_file_the_compiler_rejects_goes_back_and_a_product_file_it_r
 
 
 def test_drift_after_a_rewrite_and_a_file_fixed_at_writing_are_counted_by_the_effects_report(
-        tmp_path, builders, switched, monkeypatch):
-    switched("on")
+        tmp_path, builders, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr("app.observability.transcript._run_id_from_config", lambda: "run-at-writing")
     root = a_workspace(tmp_path / "workspace")

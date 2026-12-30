@@ -136,12 +136,11 @@ No firing signature yet (36): `ASK_SPECIFICATION`, `BUILDER_FACTS`, `CANONICAL_M
 | `MEDIUM_BRIEF_AS_CHAINED_PARTS` | Run scope | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `SETUP_SCOPE_GUARD` | Setup scope | on | 797 | 416 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
 | `ADVICE_SIZED_TO_THE_BRIEF` | Specialist advice | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
-| `SPECIFICATION_SIZED_TO_THE_BRIEF` | Specification and test size | off | 13 | 13 of 13 | 13 | 0 | not measured: needs 0 more on and 2 more off |
+| `SPECIFICATION_SIZED_TO_THE_BRIEF` | Specification and test size | on | 13 | 13 of 13 | 13 | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TESTS_BESIDE_THE_SUITE` | Specification and test size | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `CONTESTED_TESTS_CONFIRMED` | Suite disputes | off | 4 | 0 of 0 | 0 | 736 | measured: hidden 1.00 on / 0.97 off; minutes 106.00 / 95.82 |
 | `DISPUTE_SEES_EVERY_CAUSE` | Suite disputes | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` | Unit test signal | off | 27 | 14 of 27 | 6 | 1 | not measured: needs 0 more on and 1 more off |
-| `UNIT_TESTS_RUN_WHEN_WRITTEN` | Unit test signal | off | 13 | 13 of 13 | 12 | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TEST_FIX_BY_FAILURE` | Unit test signal | on | 654 | 421 of 442 | 1 | 0 | not measured: needs 0 more on and 2 more off |
 | `UNIT_TEST_QUARANTINE` | Unit test signal | on | 776 | 433 of 443 | no signature | 0 | not measured: needs 0 more on and 2 more off |
 | `CHANGE_REQUEST_RUNS` | bundle PREMIUM_CHANGE_REQUESTS | on | 1181 | 414 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |

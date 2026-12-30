@@ -26,6 +26,7 @@ Language- and framework-specific content belongs in a pack or in
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -872,9 +873,101 @@ def _without_the_standard_library_s_parts(text: str) -> str:
     return _THE_STANDARD_LIBRARY_S_PARTS.sub(lambda found: f" {found.group(1)} ", text)
 
 
+#: A word or phrase that chooses no framework, where it opens a framework field: "None - ...", "n/a", "no framework",
+#: "standard library ...", "built-in ...", "vanilla ...". Followed by a separator or the end: "Nonesuch" is a name.
+_CHOOSES_NO_FRAMEWORK = re.compile(
+    r"(?<![a-z0-9])(?:none|n/a|not applicable|no(?:\s+[a-z-]+)?\s+frameworks?|standard[- ]library|std[- ]?lib|"
+    r"built-?in|vanilla|plain|pure|native)(?![a-z0-9])"
+)
+
+
+def _no_framework_opening(text: str) -> int | None:
+    """Where the explanation starts in a framework field (lower case) that opens by choosing no framework; else None.
+
+    It opens so when only language, runtime or version words come before a no-framework word (`_CHOOSES_NO_FRAMEWORK`):
+    "None - ...", "Python 3 standard library http.server ...", "Node.js built-in node:http ...".
+    """
+    opening = _CHOOSES_NO_FRAMEWORK.search(text)
+    if opening is None or not all(_NOT_A_FRAMEWORK.fullmatch(word)
+                                  for word in re.findall(r"[a-z0-9#+]+", text[:opening.start()])):
+        return None
+    return opening.end()
+
+
+@functools.lru_cache(maxsize=1)
+def _known_framework_names() -> tuple[str, ...]:
+    """Every framework a pack is built on, by each name the pack knows it by: not a language, a runtime or filler.
+
+    A pack that is itself built on no framework (the language's library, command-line or plain-page pack) fits any
+    stack that chose none, so the tools it lists ("argparse", "click", "flag") are never read as a choice.
+    """
+    from app.stacks.packs import ALL_PACKS
+
+    names = {
+        name.lower() for pack in ALL_PACKS
+        if _no_framework_opening(str((pack.stack or {}).get("framework", "") or "").lower()) is None
+        for name in (*pack.frameworks, *pack.frontend_frameworks)
+        if name.strip() and name.lower() not in NO_FRAMEWORK
+        and not all(_NOT_A_FRAMEWORK.fullmatch(word) for word in re.findall(r"[a-z0-9#+]+", name.lower()))
+    }
+    return tuple(sorted(names))
+
+
+@functools.lru_cache(maxsize=1)
+def _every_pack_alias() -> frozenset[str]:
+    """Every name any pack lists for what it is built with, a no-framework pack's tools ("click", "argparse") included."""
+    from app.stacks.packs import ALL_PACKS
+
+    return frozenset(name.lower() for pack in ALL_PACKS for name in (*pack.frameworks, *pack.frontend_frameworks))
+
+
+#: A name the explanation says the product is built with: a connector, then a capitalised or package-like name
+#: ("None beyond Falcon", "None, plus falcon-api", "None besides Falcon 3").
+_CHOSEN_AFTER = re.compile(
+    r"(?<![A-Za-z])(?i:beyond|besides|other\s+than|apart\s+from|except(?:\s+for)?|plus|with|using|on)\s+(?:(?i:the)\s+)?"
+    r"([A-Z][\w.+#-]*(?:\s+v?\d[\w.]*)?|[a-z0-9_]*[-_./@:][\w.@/:-]*[a-z0-9]|[a-z]+\d[\w.]*)"
+)
+#: `_THE_STANDARD_LIBRARY_S_PARTS` in any case, for an explanation read as written.
+_THE_STANDARD_LIBRARY_S_PARTS_ANY_CASE = re.compile(_THE_STANDARD_LIBRARY_S_PARTS.pattern, re.I)
+
+
+def _what_the_field_chose(field: str) -> str:
+    """The part of one framework field that names frameworks; "" when it chose none.
+
+    A field that opens by choosing no framework (`_no_framework_opening`) chose none, and what follows is explanation:
+    only a framework some pack is built on counts there (`_known_framework_names`), or a name the explanation says
+    the product is built with (`_CHOSEN_AFTER`: "None beyond Falcon") that no pack lists, which fits no pack - not one
+    the explanation rules out ("no Flask or Django"), lists as the standard library's parts, or a language, runtime or
+    no-framework pack's tool ("on Node.js", "using Click"). Measured over a week: 37 of 300 small runs wrote "None -
+    pure standard-library Python module (the brief mandates ...)" and the like, every word was read for a framework's
+    name, "helpers", "mandates" and "router" fitted no pack, and those runs took the slow custom setup in families
+    that have a pack (86% of their hidden tests against 99%). "None beyond Hono 4" still chose Hono, and a framework
+    no pack knows still gets the custom setup on it. Any other field is read whole, as before.
+    """
+    start = _no_framework_opening(field.lower())
+    if start is None:
+        return field.lower()
+    explanation = _RULED_OUT.sub(" ", _THE_STANDARD_LIBRARY_S_PARTS_ANY_CASE.sub(
+        lambda found: f" {found.group(1)} ", field[start:]))
+    lowered = explanation.lower()
+    named = [name for name in _known_framework_names()
+             if re.search(rf"(?<![a-z0-9-]){re.escape(name)}(?![a-z0-9-])", lowered)]
+    for found in _CHOSEN_AFTER.finditer(explanation):
+        name = found.group(1).lower().rstrip(".")
+        words = re.findall(r"[a-z0-9#+]+", name)
+        if all(_NOT_A_FRAMEWORK.fullmatch(word) for word in words):
+            continue
+        if any(re.search(rf"(?<![a-z0-9-]){re.escape(alias)}(?![a-z0-9-])", name) for alias in _every_pack_alias()):
+            continue  # a framework pack's name is in `named`; a no-framework pack's tool chooses nothing
+        named.append(name)
+    return ", ".join(named)
+
+
 def _framework_fits(pack: StackPack, stack: Any) -> bool:
     """Whether the frameworks the stack chose are ones this pack implements."""
-    text = _without_the_standard_library_s_parts(_framework_text(stack))
+    text = _without_the_standard_library_s_parts(" ".join(
+        _what_the_field_chose(str(getattr(stack, field, "") or "")) for field in ("framework", "frontend_framework")
+    ))
     named = [
         part.strip()
         for part in re.split(r"[,;/+]| and | with ", text)

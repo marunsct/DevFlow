@@ -1633,17 +1633,6 @@ def _run_and_watch_the_tree(
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
-_NODE_EXECUTABLES = frozenset({"npm", "npx", "node", "yarn", "pnpm"})
-_PYTHON_EXECUTABLES = frozenset({"python", "python3", "pip", "pip3", "pytest", "uv", "django-admin", "alembic"})
-#: The image an operator declared for a toolchain's executables (`SANDBOX_<toolchain>_IMAGE`), in the order asked.
-_CONFIGURED_IMAGES = (
-    (_NODE_EXECUTABLES, "SANDBOX_NODE_IMAGE"),
-    (_PYTHON_EXECUTABLES, "SANDBOX_PYTHON_IMAGE"),
-    (frozenset({"cargo"}), "SANDBOX_RUST_IMAGE"),
-    (frozenset({"go", "gotestsum", "gofmt"}), "SANDBOX_GO_IMAGE"),
-)
-
-
 def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     """The image a command runs in: its pack's image, else the version this workspace pinned, else the image of its
     pack's language (the language table's), else the configured one for its executable.
@@ -1675,10 +1664,13 @@ def _image_for(executable: str, workspace: str | Path | None = None) -> str:
     tabled_for_the_pack = image_of(row) if row is not None else None
     if tabled_for_the_pack:
         return tabled_for_the_pack
-    # An image the operator declared for these executables comes first.
-    for executables, variable in _CONFIGURED_IMAGES:
-        if executable in executables and os.environ.get(variable):
-            return os.environ[variable]
+    # An image the operator declared for this executable's toolchain comes first (`SANDBOX_<toolchain>_IMAGE`, the
+    # language table's toolchain: a four-row list here had no variable for Java, C#, Ruby or PHP).
+    from app.stacks.languages import declared_image_variable
+
+    variable = declared_image_variable(executable)
+    if variable and os.environ.get(variable):
+        return os.environ[variable]
     # Then the language table's image for the executable: the one a proven setup's record names once it is written
     # (above), so the commands before the record and after it run in one image (LF.2370). Chosen by executable apart
     # from the table, a custom setup made its virtual environment in a slim image whose interpreter path the table's

@@ -260,6 +260,46 @@ def measures_of(brief: str, *, tier: str = "") -> dict[str, Any]:
     return found
 
 
+#: The measures that say what a product is made of, not how large it is: a database server, a page with its own service
+#: and accounts, and a stack or model that is experimental here. The others - criteria or statements, sprints, routes,
+#: an interface section - say how large or how well specified it is. Cut into parts, a brief keeps its structure in
+#: every part: each later part is built on the product of the one before it, its store, page and accounts and all.
+STRUCTURAL = ("database_server", "page_service_accounts", "stack")
+#: Each structural measure as a brief that does not have it reads.
+_WITHOUT_IT: dict[str, Any] = {"database_server": "", "page_service_accounts": False, "stack": "supported"}
+
+
+def _structural_signs(measures: dict[str, Any]) -> list[str]:
+    signs: list[str] = []
+    if measures.get("database_server"):
+        signs.append(f"a database server ({measures['database_server']})")
+    if measures.get("page_service_accounts"):
+        signs.append("a page with its own service and accounts")
+    if measures.get("stack") and measures.get("stack") != "supported":
+        signs.append("a stack or model that is experimental here")
+    return signs
+
+
+def structure_of(fit: dict[str, Any]) -> dict[str, Any]:
+    """The structural measures (`STRUCTURAL`) a fit has, each as it was measured; {} with none or no measures. Pure."""
+    measures = (fit or {}).get("measures") if isinstance(fit, dict) else None
+    if not isinstance(measures, dict):
+        return {}
+    return {name: measures[name] for name in STRUCTURAL if _structural_signs({name: measures.get(name)})}
+
+
+def but_for_the_structure(fit: dict[str, Any], shared: dict[str, Any]) -> dict[str, Any]:
+    """The fit again with the structure it shares with `shared` (`structure_of` another fit) left out: what its size,
+    its routes and its interface give on their own, with the reasons left out named in "excused". The fit as it was
+    when it shares none or has no measures. Pure."""
+    found = structure_of(fit)
+    excused = {name: _WITHOUT_IT[name] for name in found if name in (shared or {})}
+    if not excused:
+        return fit
+    again = fit_of({**fit["measures"], **excused})
+    return {**again, "excused": _structural_signs({name: found[name] for name in excused})}
+
+
 def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
     """The fit the measures give: its verdict, the reasons, the run budget and, for red, the notice. Pure."""
     green, amber = ENVELOPE[0], ENVELOPE[1]
@@ -289,12 +329,8 @@ def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
         signs.append("no interface section: every route, page or command is the run's guess")
     if isinstance(measures.get("routes"), int) and measures["routes"] > MOST_ROUTES:
         signs.append(f"{measures['routes']} routes named, past the {MOST_ROUTES} of any brief measured")
-    if measures.get("database_server"):
-        signs.append(f"a database server ({measures['database_server']})")
-    if measures.get("page_service_accounts"):
-        signs.append("a page with its own service and accounts")
-    if measures.get("stack") and measures.get("stack") != "supported":
-        signs.append("a stack or model that is experimental here")
+    structural = _structural_signs(measures)
+    signs += structural
     if red_reasons or len(signs) >= SIGNS_FOR_RED:
         verdict = RED
     elif signs:
@@ -310,6 +346,8 @@ def fit_of(measures: dict[str, Any]) -> dict[str, Any]:
                    "delivered.") if verdict == RED else "",
         # What the brief's size was measured by, or that it was not ("" when nothing was read).
         "size": size,
+        # The reasons that say what the product is made of rather than how large it is (`STRUCTURAL`).
+        "structural": structural,
         "measures": dict(measures),
     }
 
@@ -579,7 +617,7 @@ def _record(state: Any, message: str, fit: dict[str, Any], **fields: Any) -> Non
 __all__ = ["AMBER", "BACKSTOP_FACTOR", "BACKSTOP_SAID", "BLOCKED_SAID", "BUDGET_SAID", "Band", "CONFIRMATION_NEEDED", "ENVELOPE", "GREEN",
            "LEAST_STATEMENTS", "MOST_ROUTES", "NEW_WORK_STAGES", "NOTICE", "NOT_STOPPED_BY_THE_BUDGET", "ON_BY_DEFAULT",
            "RECORD_KIND", "RED", "SIGNS_FOR_RED", "SIZE_NOT_MEASURED", "STOPPED_SAID", "assess",
-           "at_the_start", "band", "blocks", "budget_minutes", "confirmation", "enabled", "fit_of", "held_to_the_budget",
+           "at_the_start", "band", "blocks", "budget_minutes", "but_for_the_structure", "STRUCTURAL", "structure_of", "confirmation", "enabled", "fit_of", "held_to_the_budget",
            "measures_of", "needs_confirmation", "of_the_run", "opening_line", "past_the_budget", "start_refused",
            "stopped_for_confirmation", "unconfirmed_after_the_plan", "CONFIRMATION_KIND", "CONFIRMATION_STOP_SAID",
            "statements_in", "statements_of", "stopped_by_the_budget", "the_budget_stopped_it", "with_the_plan"]

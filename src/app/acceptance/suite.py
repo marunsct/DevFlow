@@ -508,6 +508,9 @@ DEFERRED_BY_THE_HARNESS = ("could not be made to pass", "its locked test cannot 
 #: How a deferral begins when the criterion's locked test was judged faulty - it fails whatever is built - and not the
 #: product (`defer_what_is_beyond_repair`); the README says so instead of "do not rely on it" (LF.2104).
 JUDGED_A_FAULTY_TEST = "its locked test cannot pass whatever is built"
+#: How a deferral begins when a later sprint's tests could not be written and its addition was left out
+#: (`acceptance_nodes`): the criterion is unproven by the harness's own failure, not by a judgement of scope.
+TESTS_NOT_WRITTEN = "its tests could not be written for its sprint"
 
 
 #: Where QA's "the product is at fault" claims are kept in the suite's state (`graph.product_at_fault._CLAIMS`).

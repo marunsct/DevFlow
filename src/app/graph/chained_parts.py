@@ -8,9 +8,10 @@ previous part's delivered product (a run seeded from a run, `server.change_reque
 green tests are held as its regression baseline when its own suite is locked (`acceptance.regression_contract`).
 
 The cut is a model call, so it is checked mechanically and refused on any doubt (`refusal`): two or three parts, none
-empty, each but the last naming the interface it freezes for the next, each part's brief green by the fit check, and
-together the parts carry every statement of the brief (`run_fit.statements_in`). Refused, the brief runs as before,
-whole, with its notice and budget.
+empty, each but the last naming the interface it freezes for the next, each part's brief green by the fit check but
+for the structure the whole brief has too (`holds`, `run_fit.STRUCTURAL`: every part shares it, each built on the
+product before it), and together the parts carry every statement of the brief (`run_fit.statements_in`). Refused, the
+brief runs as before, whole, with its notice and budget.
 
 The plan of the parts travels with the runs in `PLAN_FILE`: which run built which part and how it ended (`settle`), and
 what the next part's start request is (`next_part`), which the runner sends, once, when a part is delivered
@@ -52,11 +53,13 @@ RECORD_KIND = "chained_parts"
 CUT_SAID = "the brief past the measured envelope was cut into parts, each built as a small product on the last"
 
 #: Why a part released with criteria deferred is held: what its plan entry says after the deferred criteria.
-HELD_SAID = ("deferred, and the next part is built on this one, so this part is not delivered while any criterion of "
-             "it is deferred")
+HELD_SAID = ("deferred, and the next part is built on the interface this part hands on, which they name, so this part "
+             "is not delivered while any of them is deferred")
 #: Why a stuck sprint of a part is planned again rather than deferred: the lead's re-plan request carries it.
-NO_DEFERRAL_SAID = ("this product is one part of a brief built in parts, and the next part is built on it, so no "
-                    "criterion of it is deferred: each part is delivered on a green base")
+NO_DEFERRAL_SAID = ("this product is one part of a brief built in parts, and the next part is built on the interface it "
+                    "hands on, so no criterion that interface names is deferred: each part hands on a green interface")
+#: What a part's stated cuts are called in its plan entry and on the handover page.
+CUTS_SAID = "stated cuts"
 
 #: How a part ended.
 DELIVERED = "delivered"
@@ -109,9 +112,74 @@ def enabled() -> bool:
     return is_on("MEDIUM_BRIEF_AS_CHAINED_PARTS", ON_BY_DEFAULT)
 
 
+#: A route path in an interface or a criterion: a slash, then a path (its parameters compared as one), never a slash
+#: inside a word ("and/or", "401/403", "GET/PATCH").
+_A_PATH = re.compile(r"(?<![\w/.])/[A-Za-z0-9_{}:.\-]*[A-Za-z0-9_}]")
+_A_PARAMETER = re.compile(r"\{[^}/]*\}|:[A-Za-z_]\w*")
+#: A name an interface lists: in backticks or double quotes, or a word joined by an underscore.
+_A_QUOTED = re.compile(r"`([^`]+)`|\"([A-Za-z_][\w.\-]*)\"")
+_AN_UNDERSCORED = re.compile(r"\b[A-Za-z]\w*_\w+\b")
+
+
+def _paths_in(text: str) -> set[str]:
+    return {_A_PARAMETER.sub("{}", found.rstrip(".:")).lower() for found in _A_PATH.findall(text or "")
+            if len(found.rstrip(".:")) > 1}
+
+
+def _names_in(text: str) -> set[str]:
+    names = {" ".join((quoted or plain).split()).lower() for quoted, plain in _A_QUOTED.findall(text or "")}
+    names |= {found.lower() for found in _AN_UNDERSCORED.findall(text or "")}
+    return {name for name in names if len(name) >= 3 and "/" not in name}
+
+
+def bound_to_the_interface(freezes: str, criteria: Any) -> list[str]:
+    """The ids of `criteria` (each with `id` and `text`) the interface `freezes` depends on, in their order: a criterion
+    is bound when its text names a route path or a name (a field, command or module, in backticks or quotes, or joined
+    by an underscore) the interface lists. Matched on words, not meaning, so it errs toward bound: a criterion naming
+    a listed field is bound even when it only mentions it. None without an interface (the last part). Pure."""
+    paths, names = _paths_in(freezes), _names_in(freezes)
+    if not paths and not names:
+        return []
+    bound: list[str] = []
+    for criterion in criteria or []:
+        text = str(getattr(criterion, "text", "") or "")
+        said = " ".join(text.split()).lower()
+        if (_paths_in(text) & paths
+                or any(re.search(rf"(?<![\w/]){re.escape(name)}(?![\w/])", said) for name in names)):
+            bound.append(str(getattr(criterion, "id", "")))
+    return bound
+
+
+def _freezes_of(chained: Any) -> str:
+    try:
+        index = int(chained.get("this_part"))
+        return str((chained.get("parts") or [])[index].get("freezes") or "")
+    except Exception:  # noqa: BLE001 - no interface read is none
+        return ""
+
+
+def must_not_defer(state: Any, ids: list[str]) -> list[str]:
+    """Which of `ids` a run building a part may not defer, with the switch on: those the interface it hands to the
+    next part depends on (`bound_to_the_interface`); any other is deferred under the ordinary rules and is a stated
+    cut of the part. [] for any other run. Never raises."""
+    try:
+        if not builds_a_part(state):
+            return []
+        from app.acceptance import suite
+
+        root = getattr(state.get("repository"), "root_path", "") or ""
+        wanted = set(ids)
+        bound = bound_to_the_interface(_freezes_of(state.get("chained_parts")),
+                                       [c for c in suite.criteria(root) if c.id in wanted])
+        return [item for item in ids if item in set(bound)]
+    except Exception as error:  # noqa: BLE001 - held as before: deferring nothing is the safe side
+        degraded("chained_parts.must_not_defer", error)
+        return list(ids)
+
+
 def builds_a_part(state: Any) -> bool:
     """Whether this run builds a part of a brief built in parts, with the switch on: then none of its sprints is
-    accepted with a criterion deferred. Never raises."""
+    accepted with a criterion the interface it hands on names deferred (`must_not_defer`). Never raises."""
     try:
         chained = state.get("chained_parts") if hasattr(state, "get") else None
         return bool(isinstance(chained, dict) and chained.get("parts") and isinstance(chained.get("this_part"), int)
@@ -157,11 +225,38 @@ def uncovered(brief: str, parts: tuple[Part, ...] | list[Part]) -> list[str]:
     return [said for said in statements_in(brief) if _plain(said) and _plain(said) not in carried]
 
 
+def own_text(part: Part) -> str:
+    """What a part adds, as the fit check measures it: its title and its own text, not the interface it is handed."""
+    return f"# {part.title}\n\n{part.text}"
+
+
+def holds(fit: dict[str, Any], structure: dict[str, Any]) -> str:
+    """How a part's fit fails the cut, or "" when it holds: green by the fit check, or green but for the structure the
+    whole brief has too (`structure`, `run_fit.structure_of` the brief's fit) with its size measured. Every part of a
+    brief shares that structure - a later part is built on the product before it, its database server, its page with
+    its service and accounts - so the first part, which keeps the page and the accounts, could never be green (LF.2446).
+    Pure."""
+    from app.graph import run_fit
+
+    fit = fit or {}
+    if fit.get("verdict") == run_fit.GREEN:
+        return ""
+    left = run_fit.but_for_the_structure(fit, structure)
+    measured = bool(left.get("size")) and left.get("size") != run_fit.SIZE_NOT_MEASURED
+    if left.get("excused") and left.get("verdict") == run_fit.GREEN and measured:
+        return ""
+    why = "; ".join(left.get("reasons") or []) or str(left.get("size") or "not measured")
+    shared = "; ".join(left.get("excused") or [])
+    return (f"{fit.get('verdict') or 'not measured'} by the fit check ({why})"
+            + (f", besides what the whole brief has ({shared})" if shared else ""))
+
+
 def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callable[[str], dict[str, Any]] | None = None
             ) -> str:
     """Why this cut is not taken, or "" when it holds: two or three parts, none empty, each but the last naming the
-    interface it freezes, each part green by the fit check on what it adds (its own text), and every statement of the
-    brief in a part. `fit_of` is the fit check, the run's own (`run_fit.at_the_start`) unless given."""
+    interface it freezes, each part green by the fit check on what it adds (its own text) but for the structure the
+    whole brief has too (`holds`), and every statement of the brief in a part. `fit_of` is the fit check, the run's own
+    (`run_fit.at_the_start`) unless given."""
     from app.graph import run_fit
 
     fit_of = fit_of or run_fit.at_the_start
@@ -175,11 +270,15 @@ def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callabl
         if number < len(parts) and not part.freezes.strip():
             return f"part {number} names no interface for the part after it"
     # Each part is measured on what it adds: the interface it is handed is built and held already.
+    structure: dict[str, Any] | None = None
     for number, part in enumerate(parts, start=1):
-        fit = fit_of(f"# {part.title}\n\n{part.text}") or {}
+        fit = fit_of(own_text(part)) or {}
         if fit.get("verdict") != run_fit.GREEN:
-            why = "; ".join(fit.get("reasons") or []) or "not measured"
-            return f"part {number} is {fit.get('verdict') or 'not measured'} by the fit check ({why})"
+            if structure is None:
+                structure = run_fit.structure_of(fit_of(brief) or {})
+            why = holds(fit, structure)
+            if why:
+                return f"part {number} is {why}"
     missing = uncovered(brief, parts)
     if missing:
         return f"{len(missing)} statement(s) of the brief are in no part, the first: {missing[0][:120]}"
@@ -241,15 +340,39 @@ def asking(model: Any) -> Callable[[str], str]:
 
 # The plan of the parts, kept in each part's workspace.
 
-def plan_of(parts: tuple[Part, ...] | list[Part], *, run_id: str = "") -> dict[str, Any]:
-    """The plan of a cut: each part with its title, its run's brief, what it freezes, and its run (the first part's is
-    the run that cut it)."""
+def plan_of(parts: tuple[Part, ...] | list[Part], *, run_id: str = "", structure: dict[str, Any] | None = None
+            ) -> dict[str, Any]:
+    """The plan of a cut: each part with its title, its run's brief, what it adds (`own_text`, as the cut measured it),
+    what it freezes, and its run (the first part's is the run that cut it); and the structure the whole brief has
+    (`run_fit.structure_of`), which every part shares."""
     return {
         "at": datetime.now(timezone.utc).isoformat(),
+        "structure": dict(structure or {}),
         "parts": [{"title": part.title, "freezes": part.freezes, "brief": brief_of(parts, index),
-                   "run_id": run_id if index == 0 else "", "outcome": "", "why": ""}
+                   "adds": own_text(part), "run_id": run_id if index == 0 else "", "outcome": "", "why": ""}
                   for index, part in enumerate(parts)],
     }
+
+
+def past_the_envelope(plan: dict[str, Any] | None, index: int) -> str:
+    """Why part `index` (from 0) of a plan is past the measured envelope on its own, or "": red by the fit check on
+    what it adds, as the cut measured it, the structure the whole brief has left out (LF.2447). Measured on its run's
+    brief instead, the interface it is handed counts as its own (a later part naming every route of the part before it
+    was red for its routes after a cut that held), and the brief's shared structure made it red. A plan kept before
+    either was recorded is measured on the part's brief, as before. Never raises."""
+    from app.graph import run_fit
+
+    try:
+        parts = list((plan or {}).get("parts") or [])
+        part = parts[index] if 0 <= index < len(parts) and isinstance(parts[index], dict) else {}
+        fit = run_fit.at_the_start(str(part.get("adds") or part.get("brief") or ""))
+        left = run_fit.but_for_the_structure(fit, dict((plan or {}).get("structure") or {}))
+        if left.get("verdict") != run_fit.RED:
+            return ""
+        return "; ".join(left.get("reasons") or []) or "red"
+    except Exception as error:  # noqa: BLE001 - the part starts: the cut measured it already
+        degraded("chained_parts.past_the_envelope", error)
+        return ""
 
 
 def write(root: str | Path, plan: dict[str, Any]) -> None:
@@ -304,7 +427,7 @@ def at_intake(state: Any, model: Any, *, run_id: str, root: str | Path,
         if not done.parts:
             _record(run_id, f"the brief was not cut, so it runs whole: {done.why_not}", parts=0)
             return {"chained_parts": {"parts": [], "why_not": done.why_not}}
-        plan = plan_of(done.parts, run_id=run_id)
+        plan = plan_of(done.parts, run_id=run_id, structure=run_fit.structure_of(fit))
         write(root, plan)
         _name_the_run(run_id, plan, 0)
         _record(run_id, f"{CUT_SAID}: {len(done.parts)} parts ("
@@ -330,33 +453,50 @@ def _on_the_part(state: Any, document: Any, plan: dict[str, Any], index: int) ->
     return update
 
 
-def _deferred_in(root: str | Path) -> list[str]:
-    """The criteria the part's product has deferred, in order; [] when none or when they cannot be read."""
+def _measured_deferral(why: str) -> bool:
+    """Whether a deferral was made because the criterion failed or went unproven by the harness's own measuring (it
+    could not be made to pass, its test was judged unpassable, its tests were never written), not because QA judged
+    no automated test can check it (a judgement of scope, such as a container file or migrations being required)."""
+    from app.acceptance import by_sprint, suite
+
+    return str(why or "").startswith((*suite.DEFERRED_BY_THE_HARNESS, suite.TESTS_NOT_WRITTEN, by_sprint.NEVER_WRITTEN))
+
+
+def _deferred_in(root: str | Path, freezes: str) -> tuple[list[str], list[str]]:
+    """(the deferred criteria that hold the part, its stated cuts): a criterion deferred because it failed that the
+    interface it hands on names holds it; every other deferral - QA's untestable ones included - is a stated cut,
+    "AC-n: why". ([], []) when none or when they cannot be read."""
     try:
         from app.acceptance import suite
 
-        return sorted(suite.deferred(root))
+        deferred = suite.deferred(root)
+        failed = [c for c in suite.criteria(root) if c.id in deferred and _measured_deferral(deferred[c.id])]
+        held = set(bound_to_the_interface(freezes, failed))
+        return (sorted(held), [f"{cid}: {' '.join(str(why).split())[:160]}" for cid, why in sorted(deferred.items())
+                               if cid not in held])
     except Exception as error:  # noqa: BLE001 - read as none rather than fail the ending
         degraded("chained_parts.deferred", error)
-        return []
+        return [], []
 
 
 def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str, Any] | None = None,
            why: str = "") -> dict[str, Any] | None:
     """Record how run `run_id`'s part ended in the plan in its workspace; the plan, or None when the run is no part of
-    one. A part released with a criterion still deferred is held: a partial delivery, so no next part starts on it.
-    Never raises."""
+    one. A part released with a criterion deferred because it failed, which the interface it hands on names, is held:
+    a partial delivery, so no next part starts on it (LF.2448). Every other deferral - one QA judged no automated test
+    can check, or a failed criterion the interface does not name - is a stated cut of the part, kept in its entry and
+    on the handover page. Never raises."""
     try:
         plan = read(root)
         index = part_of(plan, run_id)
         if plan is None or index is None:
             return None
-        deferred = _deferred_in(root) if delivered else []
-        if deferred:
-            delivered, partial = False, {**(partial or {}), "deferred": deferred}
-            why = f"{', '.join(deferred)} {HELD_SAID}"
+        held, cuts = _deferred_in(root, str(plan["parts"][index].get("freezes") or "")) if delivered else ([], [])
+        if held:
+            delivered, partial = False, {**(partial or {}), "deferred": held}
+            why = f"{', '.join(held)} {HELD_SAID}"
         outcome = DELIVERED if delivered else PARTIAL if partial else NOT_DELIVERED
-        plan["parts"][index] = {**plan["parts"][index], "outcome": outcome,
+        plan["parts"][index] = {**plan["parts"][index], "outcome": outcome, "cuts": cuts,
                                 "why": "" if delivered else " ".join(str(why or "").split())[:300]}
         write(root, plan)
         return plan
@@ -439,7 +579,7 @@ def outcomes(plan: dict[str, Any] | None) -> list[dict[str, str]]:
         if outcome != DELIVERED and not stopped_at:
             stopped_at = number
         found.append({"part": str(number), "title": title, "outcome": outcome, "run_id": str(part["run_id"]),
-                      "why": str(part.get("why") or "")})
+                      "why": str(part.get("why") or ""), "cuts": "; ".join(str(c) for c in part.get("cuts") or [])})
     return found
 
 
@@ -458,7 +598,8 @@ def said(plan: dict[str, Any] | None) -> list[str]:
     for entry in listed:
         run = f" (run {entry['run_id']})" if entry["run_id"] else ""
         why = f": {entry['why']}" if entry["why"] else ""
-        lines.append(f"- Part {entry['part']}, {entry['title']}{run}: {entry['outcome']}{why}")
+        cuts = f"; {CUTS_SAID}: {entry['cuts']}" if entry.get("cuts") else ""
+        lines.append(f"- Part {entry['part']}, {entry['title']}{run}: {entry['outcome']}{why}{cuts}")
     return [*lines, ""]
 
 
@@ -471,9 +612,10 @@ def _record(run_id: str, message: str, **fields: Any) -> None:
         degraded("record.chained_parts", error)
 
 
-__all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED",
+__all__ = ["CUTS_SAID", "CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED",
            "NOT_FINISHED", "NOT_STARTED", "NO_DEFERRAL_SAID", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part",
-           "RECORD_KIND", "asking", "at_intake", "brief_of", "builds_a_part", "cut", "enabled", "name_of", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
+           "RECORD_KIND", "asking", "at_intake", "bound_to_the_interface", "brief_of", "builds_a_part", "cut", "enabled", "holds", "must_not_defer", "name_of",
+           "next_part", "outcomes", "own_text", "part_of", "parts_in", "past_the_envelope", "plan_of", "read", "refusal",
            "request_for", "said", "settle", "started", "uncovered", "write"]
 
 

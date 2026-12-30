@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.graph import chained_parts
-from chained_briefs import BRIEF, FREEZES, PAGE, answering, reply
+from chained_briefs import BRIEF, FREEZES, PAGE, RECORDS, answering, reply
 
 PINNED_TO = {"OPENAI_BASE_URL": "http://models.example:9000/v1", "OPENAI_MODEL": "a-pinned-model"}
 
@@ -71,7 +71,7 @@ def _state(root: Path):
             "fit": run_fit.at_the_start(BRIEF), "stage": "product_manager"}
 
 
-def _part_one(runner, tmp_path: Path, *, cut: bool = True, name: str = ""):
+def _part_one(runner, tmp_path: Path, *, cut: bool = True, name: str = "", answer: str = ""):
     """Run "run-a" building the first part: a product with a green test, the plan of the parts, the person's
     settings (unattended, thorough, the build model only, a gate timeout, a pinned model, a switch of its own)."""
     root = tmp_path / "first"
@@ -90,7 +90,7 @@ def _part_one(runner, tmp_path: Path, *, cut: bool = True, name: str = ""):
     if name:
         runner.run_store.set_run_name("run-a", name)
     if cut:
-        chained_parts.at_intake(_state(root), None, run_id="run-a", root=root, ask=answering(reply()))
+        chained_parts.at_intake(_state(root), None, run_id="run-a", root=root, ask=answering(answer or reply()))
     else:  # the plan a cut made while the switch was on
         chained_parts.write(root, chained_parts.plan_of(tuple(chained_parts.parts_in(reply())), run_id="run-a"))
     return record
@@ -131,6 +131,23 @@ async def test_a_delivered_part_starts_the_next_part_from_its_product_on_its_set
     assert pinned and (last["OPENAI_BASE_URL"], last["OPENAI_MODEL"]) == (
         "http://models.example:9000/v1", "a-pinned-model")
     assert runner.run_store.switch_overrides(following.run_id) == {"REGRESSION_CONTRACT": True}
+
+
+async def test_a_part_handed_an_interface_of_many_routes_starts_as_the_cut_measured_it(
+        runner, tmp_path, switched_on, dispatched):
+    """LF.2447: the next part was measured on its run's brief, the interface it is handed included, so a part handed
+    13 routes by the service before it was red (its routes, and the page with the brief's own service and accounts)
+    and never started after a cut that held. It is measured as the cut measured it: what it adds."""
+    handed = ("the service's POST /signup, POST /signin, POST /signout, POST /refresh, GET /me, GET /records, "
+              "POST /records, GET /records/{id}, PUT /records/{id}, PATCH /records/{id}, DELETE /records/{id}, "
+              "GET /health and GET /openapi.json, as the interface states them")
+    record = _part_one(runner, tmp_path, answer=reply([{"title": "Records", "text": RECORDS, "freezes": handed},
+                                                       {"title": "Records page", "text": PAGE, "freezes": ""}]))
+
+    await _ended(runner, record)
+
+    [following] = _other_runs(runner)
+    assert following.status == "running" and [entry["run_id"] for entry in dispatched] == [following.run_id]
 
 
 async def test_an_ending_written_again_or_swept_starts_the_next_part_only_once(

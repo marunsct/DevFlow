@@ -17,7 +17,8 @@ So, for each test file of the suite as it would be locked:
 2. one call shown only the brief and that blanked file - the test's own calls, inputs and steps, never its values -
    fills in each blank the brief's words decide, with its working and the brief's sentence;
 3. the harness compares the two, as values. A difference is kept only when the brief holds the quoted sentence word
-   for word, the value worked out uses no word that neither the brief nor the test file has (so it cannot invent a message, a field or a format), and the two differ in a number,
+   for word, the value worked out uses no word that neither the brief nor the test file has (so it cannot invent a
+   message, a field or a format), and the two differ in a number,
    or in a text the test or the brief already writes;
 4. a second reading, shown the brief, the blanked file and both values in an order of the texts' own (neither said to
    be the test's), must pick the value worked out; "neither" drops it. Replayed on stored suites, the first reading
@@ -504,15 +505,20 @@ def confirm_request(brief: str, name: str, blanked_text: str, found: Sequence["D
     """What the second reading is asked: for each blank in difference, which of the two values the brief gives."""
     asked = []
     for at, difference in enumerate(found, 1):
-        first, second, _ = _order(difference)
-        asked.append(f"{at}. The blank {BLANK.format(n=blank_of[at])}: A is {first}; B is {second}.")
+        first, second, worked_first = _order(difference)
+        working = " ".join(difference.working.split())[:1200]
+        shown = (f" A working given for {'A' if worked_first else 'B'}: {working}" if working else "")
+        asked.append(f"{at}. The blank {BLANK.format(n=blank_of[at])}: A is {first}; B is {second}.{shown}")
     return (
         f"The brief:\n\n{str(brief).strip()[:MOST_BRIEF_CHARS]}\n\n"
         f"One file of the acceptance tests written from it, `{name}`, with its expected results replaced by numbered "
         f"blanks:\n\n{blanked_text[:MOST_FILE_CHARS]}\n\n"
         "For each blank below two values are proposed. Work the result out yourself from the brief's own words, for "
         "this test's own input and steps, reading each input one character at a time, and say which of the two it "
-        "is. The two may be written in different forms (spacing, punctuation, quotes, the words beside a number): the "
+        "is. Where a working is given for one of them, check each of its steps against the brief and the input "
+        "rather than trusting it or your first impression; where the brief's rule reads an input after changing its "
+        "form, write the changed form out and check it keeps every character of the input. The two may be written "
+        "in different forms (spacing, punctuation, quotes, the words beside a number): the "
         "form is the test's and is not in question, only the value is, so judge the values alone. Answer "
         "\"neither\" when the brief's words do not decide the value (a message's wording, a status or exit code the "
         "brief does not give, anything the product chooses), or when the result is neither value.\n\n"

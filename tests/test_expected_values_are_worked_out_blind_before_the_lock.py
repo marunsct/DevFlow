@@ -60,7 +60,7 @@ class Model:
         asked = "\n".join(str(m.content) for m in messages)
         self.requests.append(asked)
         if "two values are proposed" in asked:
-            items = re.findall(r"^(\d+)\. The blank \S+: A is (.*); B is (.*)\.$", asked, re.M)
+            items = re.findall(r"^(\d+)\. The blank \S+: A is (.*?); B is (.*?)\.(?: A working given|$)", asked, re.M)
             return AIMessage(content=json.dumps({"answers": [
                 {"item": int(n), "working": "", "answer": "A" if self.picks in a else "B" if self.picks in b
                  else "neither"} for n, a, b in items]}))
@@ -237,8 +237,10 @@ def test_the_readers_are_told_what_to_mark_and_to_work_each_value_out_on_its_own
     assert "the value is null" in working and "Quote, word for word, the sentence of the brief" in working
     assert "copied exactly, with only the value changed: that form is the test's and is not in question" in working
     confirming = blind.confirm_request(SPLIT_BRIEF, "t.py", SPLIT_SUITE, [blind.Difference(
-        "t.py", TEST, 7, "'anna -30'", "'anna -45'", "", RULE, "")], {1: 1})
+        "t.py", TEST, 7, "'anna -30'", "'anna -45'", "45 each", RULE, "")], {1: 1})
     assert "Work the result out yourself from the brief's own words" in confirming
+    assert "check each of its steps against the brief and the input rather than trusting it" in confirming
+    assert "A working given for" in confirming
     assert 'Answer "neither" when the brief\'s words do not decide the value' in confirming
     assert "the form is the test's and is not in question, only the value is, so judge the values alone" in confirming
 

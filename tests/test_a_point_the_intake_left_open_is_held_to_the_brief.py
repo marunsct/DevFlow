@@ -40,7 +40,8 @@ DECISIONS = [
 SPECIFICATION = a_specification(
     acceptance_criteria=["AC-1 A sign-up gets a place while places are left.", REFUSED],
     error_catalogue=["409 already signed up for this workshop: the name has a sign-up for it, cancelled or not."])
-HELD = {"statements": [{"quote": REFUSED, "kind": "refusal", "brief": "Anyone can cancel.",
+GIVES = "People sign up for a workshop with their name. While there are places left they get one"
+HELD = {"statements": [{"quote": REFUSED, "kind": "refusal", "brief": GIVES,
                         "why": "refuses a second sign-up after a cancellation the brief does not refuse"}]}
 
 
@@ -151,6 +152,8 @@ def test_the_model_is_told_what_the_specification_may_not_add():
     assert "adds a rule or a limit the brief does not state" in asked
     assert "changes a value or result the brief defines" in asked
     assert "Copy each quote word for word" in asked
+    assert "how a line of output is written or laid out" in asked
+    assert "goes beyond the brief even where a sentence of the brief can be argued to imply it" in asked
 
 
 def test_what_the_model_and_the_architect_are_told_avoids_the_banned_words():

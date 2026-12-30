@@ -89,7 +89,8 @@ def open_points(decisions: Iterable[Any]) -> list[OpenPoint]:
         if question in seen:
             continue
         seen.add(question)
-        points.append(OpenPoint(str(record.get("id") or ""), question, " ".join(str(record.get("decision") or "").split())))
+        answer = " ".join(str(record.get("decision") or "").split())
+        points.append(OpenPoint(str(record.get("id") or ""), question, answer))
     return points[:MOST_POINTS]
 
 
@@ -189,8 +190,10 @@ def request(brief: str, point: OpenPoint, said: Sequence[str]) -> str:
         f"An open point. The product's intake asked: \"{point.question}\" The brief's words do not answer it, and "
         f"the intake recorded: \"{point.answer}\".\n\n"
         f"The statements of the specification and of its decisions that speak to this point, numbered:\n\n{listed}\n\n"
-        "On this point the specification may state a choice, but the choice may not go beyond the brief. Quote each "
-        "statement above that, on this point, does one of these:\n"
+        "On this point the specification may state a choice, but the choice may not go beyond the brief. The intake "
+        "found that the brief's words do not answer this point, so a statement that answers it by refusing, "
+        "forbidding or limiting something goes beyond the brief even where a sentence of the brief can be argued to "
+        "imply it. Quote each statement above that, on this point, does one of these:\n"
         "- refusal: refuses or forbids something the brief does not refuse (an input, an action, a second time, a "
         "case);\n"
         "- rule: adds a rule or a limit the brief does not state (a condition, a bound, an extra step that changes "
@@ -199,7 +202,8 @@ def request(brief: str, point: OpenPoint, said: Sequence[str]) -> str:
         "or shared out; an order, a count or a form the brief gives).\n"
         "Do not quote a statement that only restates the brief, nor one that settles something the brief leaves "
         "free without refusing anything or changing a result the brief gives (the wording of a message, a status "
-        "code, a name, how the program is laid out). Copy each quote word for word from the numbered statements.\n\n"
+        "code, a name, how a line of output is written or laid out, how the program is built). Copy each quote word "
+        "for word from the numbered statements.\n\n"
         'Reply with one JSON object and nothing else: {"statements": [{"quote": "the statement\'s words", '
         '"kind": "refusal, rule or value", "brief": "what the brief alone gives on this point, in its own words", '
         '"why": "what the statement adds or changes"}]}. An empty list when no statement goes beyond the brief.'

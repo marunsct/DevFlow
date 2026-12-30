@@ -86,8 +86,10 @@
 #   scripts/loop/loop.sh resumed             after a deploy while a run was live: wait up to 10 minutes
 #                                            for orphan recovery to resume it (await_resume.sh)
 #   scripts/loop/loop.sh watchdog [--dry-run]  one watchdog check (watchdog.py; a host timer runs it every 5 minutes):
-#                                            model, disks, memory, each run's activity; alerts to data/loop/alerts.log,
-#                                            resumes only what is safe; --dry-run decides and writes nothing
+#                                            model, disks, memory (the host's and where commands run), each run's
+#                                            activity; alerts to data/loop/alerts.log, resumes only what is safe;
+#                                            --dry-run decides and writes nothing
+#   scripts/loop/loop.sh watchdog-install [--print]  install that timer as a systemd user unit (operator, once)
 #   scripts/loop/loop.sh freshness           pins in the stack packs a major version behind their registry
 #                                            (pack_freshness.py, on the host)
 #   scripts/loop/loop.sh diagnose [--again] [--deep]  the served model's tools, reasoning, reply salvage and (--deep) guidance, kept with it
@@ -683,6 +685,8 @@ diagnose) shift; in_worker model_diagnose.py "$@" ;;
 resumed) sh "$HERE/await_resume.sh" ;;
 # One check of the watchdog (watchdog.py; a host timer runs it every 5 minutes): health, alerts, safe resumes.
 watchdog) shift; "$PY" "$HERE/watchdog.py" "$@" ;;
+# The operator installs the watchdog's timer once (watchdog_install.sh); --print says each step and changes nothing.
+watchdog-install) shift; "$HERE/watchdog_install.sh" "$@" ;;
 resume)
   # Resume a failed, paused or cancelled run in place from its last checkpoint (refused while the model is unreachable).
   run="${2:-$(current)}"

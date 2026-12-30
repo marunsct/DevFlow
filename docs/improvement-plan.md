@@ -138,6 +138,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   "part 1 is red by the fit check (25 numbered acceptance criteria, past the 21 ...)"), and that run was built whole
   though the lane meant to measure chaining. Ask once more with the refusal's reason (a part too large, a statement in
   no part, a part naming no interface), then run whole; record both attempts.
+- M2.9 A restart-persistence locked test that never passes in the harness's measurement turns a working product into
+  "not deliverable": league-api (AC-4/AC-5) and guestbook-app (AC-5, "the entry signed ... is not lost when the server
+  restarts") both passed every hidden test (league-api's include persistence; guestbook-app's hidden suite has no restart
+  test), yet shipped AC-5 deferred and the run not deliverable. guestbook-app's design review (DR-19) named one cause: its acceptance tests assert absolute list
+  counts against one service the suite itself fills. Find, from both transcripts, whether the restart step, a shared
+  service or the counts fail, and hold a restart test to what it can observe; the verdict stays honest either way.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

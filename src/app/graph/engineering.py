@@ -1328,6 +1328,15 @@ def after_a_fix(
         unit_tests_disagree.note(root, broken, [unit_tests_disagree.WRITES_AT_ONCE_KEPT],
                                  [name for name in broken if _gone(after, name)])
         broken = []
+    elif broken and unit_tests_disagree.a_probe_s_finding_now_answered(root, broken, after, description,
+                                                                       product_runs=product_runs):
+        # The harness's probe that raised this defect, asked again, no longer finds it: a unit test pinning the answer
+        # the fix replaced is raised for the next round to bring up to date, never a reason to put the finding back.
+        logger.warning("Kept %s: the probe that raised it no longer finds it, and it broke only %d unit test(s), each "
+                       "raised as a defect", stage_name, len(broken))
+        unit_tests_disagree.note(root, broken, [unit_tests_disagree.PROBE_FINDING_ANSWERED],
+                                 [name for name in broken if _gone(after, name)])
+        broken = []
     # Weighed against the tests that genuinely broke, not every test that no longer passes: `lost` counts the unit
     # tests a fix replaced on purpose, which `_broken_tests` forgives. Found in a code review: a fix that broke one
     # criterion and renamed four unit tests on purpose (every unit test passing after it) was weighed as five broken,

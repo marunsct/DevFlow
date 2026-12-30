@@ -72,6 +72,62 @@ def test_a_value_of_its_own_or_no_unique_rule_is_not_named(tmp_path, text):
     assert itself.tests_that_create_one_unique_value_twice(root) == []
 
 
+#: The measured suite's shape: each test binds the name once, from the file's constant, and sends it by that name; the
+#: refusal sends case variants from a list.
+BOUND_ONCE = """import { test, expect } from '@playwright/test';
+
+const SUFFIX = 'TM-' + Date.now() + '-' + Math.floor(Math.random() * 1000000000);
+
+test('[AC-3] answers 201 with the name', async ({ request }) => {
+  const name = `Red Lions ${SUFFIX}`;
+
+  const created = await request.post('/teams', { data: { name } });
+  expect(created.status()).toBe(201);
+});
+
+test('[AC-3] a name already taken in another case is refused with 409', async ({ request }) => {
+  const name = `Blue Owls ${SUFFIX}`;
+  const created = await request.post('/teams', { data: { name } });
+  expect(created.status()).toBe(201);
+  for (const variant of [`blue owls ${SUFFIX}`, `BLUE OWLS ${SUFFIX}`]) {
+    const taken = await request.post('/teams', { data: { name: variant } });
+    expect(taken.status()).toBe(409);
+  }
+});
+
+test('[AC-3] a team is the same team in another case', async ({ request }) => {
+  const submitted = `Red Lions ${SUFFIX}`;
+  const created = await request.post('/teams', { data: { name: submitted } });
+  expect(created.status()).toBe(201);
+  const taken = await request.post('/teams', { data: { name: submitted.toUpperCase() } });
+  expect(taken.status()).toBe(409);
+});
+"""
+
+
+def test_a_name_bound_once_from_the_file_s_constant_is_the_same_value_in_each_test(tmp_path):
+    root = _suite(tmp_path, "node-http-api", {"teams.spec.js": BOUND_ONCE})
+
+    [finding] = itself.tests_that_create_one_unique_value_twice(root)
+
+    assert finding.startswith("`[AC-3] answers 201 with the name` and `[AC-3] a team is the same team in another case`")
+    assert "'Red Lions ${SUFFIX}'" in finding
+
+
+@pytest.mark.parametrize("made, sent", [
+    ("`Red Lions ${Date.now()}`", "submitted"), ("`Red Lions ${SUFFIX}-${Math.random()}`", "submitted"),
+    ("`Red Lions ${suffix}`", "submitted"), ("`Red Lions ${SUFFIX}`", "submitted + ' II'"),
+], ids=["the-clock-inside", "a-call-inside", "a-test-s-own", "worked-on"])
+def test_a_name_made_anew_in_the_test_is_its_own(tmp_path, made, sent):
+    text = BOUND_ONCE.replace("const submitted = `Red Lions ${SUFFIX}`;",
+                              "const suffix = String(Date.now());\n  const submitted = " + made + ";").replace(
+        "{ data: { name: submitted } }", "{ data: { name: " + sent + " } }")
+
+    root = _suite(tmp_path, "node-http-api", {"teams.spec.js": text})
+
+    assert itself.tests_that_create_one_unique_value_twice(root) == []
+
+
 def test_a_command_s_suite_is_not_read_for_it(tmp_path):
     """A command's harness-kept setup runs each test in a directory of its own: nothing is shared."""
     root = _suite(tmp_path, "node-cli", {"teams.test.js": LEAGUE})

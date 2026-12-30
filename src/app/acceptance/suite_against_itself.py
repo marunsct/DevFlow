@@ -738,6 +738,8 @@ class _Call:
     route_names: tuple[str, ...] = ()
     #: The route as a finding names it: its literal.
     shown: str = ""
+    #: Values made once for the file that it sends worked on (another case, other spacing): a refusal compares them.
+    variants: tuple[str, ...] = ()
 
 
 def _the_route(literal: str) -> str:
@@ -821,13 +823,22 @@ def _calls(one: _File, made_anew: frozenset[str]) -> list[_Call]:
             bound = _binding(statement)
             sent = bound[1] if bound is not None else statement
             sent_read = _read(sent)
-            # A value of the test's own: a name it binds, code inside a literal that is not only names made once for the
-            # file, or a helper that makes a new value on every call.
-            its_own = any(name in local and name not in (bound[0] if bound else ())
-                          for name, _ in sent_read.roots) or any(
+            # A name the test binds once to a value made once for the file - a literal, or one whose code is only names
+            # the file binds at its top - sends that value: `name` of `` const name = `Red Lions ${SUFFIX}` ``.
+            sent_names = {name for name, _ in sent_read.roots if name in local
+                          and name not in (bound[0] if bound else ())}
+            once = {name: _made_once_for_the_file(local[name], one, local) for name in sent_names}
+            # Sent whole, such a name sends its value; worked on (`submitted.toUpperCase()`, `name + '-2'`), it sends a
+            # value of the test's own - one a refusal of the value written another way may still compare alike.
+            whole = {name for name in sent_names if once[name] is not None and _sent_whole(sent, name)}
+            # A value of the test's own: a name it binds to anything else or works on, code inside a literal that is not
+            # only names made once for the file, or a helper that makes a new value on every call.
+            its_own = any(name not in whole for name in sent_names) or any(
                 called or name in local or name not in one.top for name, called in sent_read.inside) or any(
                 called and name in made_anew for name, called in sent_read.roots)
-            values = tuple(sorted(lit for lit in sent_read.literals if _a_value_sent(lit)))
+            values = tuple(sorted({*(lit for lit in sent_read.literals if _a_value_sent(lit)),
+                                   *(lit for name in whole for lit in once[name] or ())}))
+            variants = tuple(sorted({lit for name in sent_names - whole for lit in once[name] or ()}))
             argument = _the_route_argument(statement, routes[0])
             route_read = _read(argument)
             route = argument if argument != " ".join(routes[0].split()) else _the_route(routes[0])
@@ -835,9 +846,40 @@ def _calls(one: _File, made_anew: frozenset[str]) -> list[_Call]:
                                removes=bool(_REMOVES.search(outside)) or "DELETE" in said,
                                sent=" ".join(sent.split()),
                                route_names=tuple(n for n, _ in [*route_read.roots, *route_read.inside]),
-                               shown=_the_route(routes[0])))
+                               shown=_the_route(routes[0]), variants=variants))
             index = end + 1
     return found
+
+
+#: Code inside a literal (`${...}`, `{...}`, `#{...}`): a call there makes its value anew.
+_INTERPOLATED_CODE = re.compile(r"[$#]?\{([^{}]*)\}")
+
+
+def _sent_whole(sent: str, name: str) -> bool:
+    """Whether `sent` sends `name` as it is - an argument, a field's value or a shorthand field of its own - and never
+    works on it."""
+    blank = _blanked(sent)
+    uses = list(re.finditer(rf"(?<![\w.$]){re.escape(name)}(?![\w$])", blank))
+    return bool(uses) and all(re.match(r"\s*(?:[,)}\]]|$)", blank[use.end():]) and
+                              re.search(r"(?:[({\[,:]|=>?)\s*$", blank[:use.start()]) for use in uses)
+
+
+def _made_once_for_the_file(texts: list[str], one: _File, local: dict[str, list[str]]) -> tuple[str, ...] | None:
+    """The values a name bound once in a test to `texts` holds, where they are made once for the file - literals, with
+    nothing in them but names the file binds at its top, never called and never bound in the test - else None."""
+    if len(texts) != 1:
+        return None
+    from app.stacks.languages import VALUE_WORDS
+
+    read = _read(texts[0])
+    values = [lit for lit in read.literals if _a_value_sent(lit)]
+    if not values or read.calls or any(n not in VALUE_WORDS for n, _ in read.roots):
+        return None
+    if any(called or name in local or name not in one.top for name, called in read.inside):
+        return None
+    if any("(" in code for lit in values for code in _INTERPOLATED_CODE.findall(lit)):
+        return None
+    return tuple(values)
 
 
 #: A literal a call sends that is the protocol's, not a record's value: a method, a header's name, a media type.
@@ -884,7 +926,8 @@ def tests_that_create_one_unique_value_twice(root: str | Path) -> list[str]:
         for calls in every.values():
             for call in calls:
                 if call.creates and _TAKEN in call.statuses:
-                    unique.setdefault(call.route, set()).update(_alike(value) for value in call.values)
+                    unique.setdefault(call.route, set()).update(_alike(value) for value in (*call.values,
+                                                                                            *call.variants))
         findings: list[str] = []
         for relative, calls in every.items():
             by_value: dict[tuple[str, tuple[str, ...]], list[_Call]] = {}

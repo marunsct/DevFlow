@@ -149,6 +149,8 @@ _ROUTE = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[^\s`'\"),;]*)")
 _A_HEADING = re.compile(r"^\s*#{1,6}\s")
 _A_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\S")
 _A_FENCE = re.compile(r"^\s*(?:```|~~~)")
+#: The line the harness puts before each document of a combined brief (`app.documents.separator`): not a statement.
+from app.document_separator import SEPARATOR as _A_DOCUMENT_SEPARATOR  # noqa: E402
 _A_TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
 #: Where one sentence ends and the next begins: a full stop, question or exclamation mark, then a capital, a digit, a
 #: quote, a backtick or a bracket ("e.g. a note" goes on).
@@ -175,7 +177,7 @@ def statements_in(brief: str) -> list[str]:
             continue
         if fenced:
             continue
-        if not line.strip() or _A_HEADING.match(line):
+        if not line.strip() or _A_HEADING.match(line) or _A_DOCUMENT_SEPARATOR.match(line.strip()):
             close()
             continue
         if _A_LIST_ITEM.match(line) or line.lstrip().startswith("|"):

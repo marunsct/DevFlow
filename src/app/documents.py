@@ -21,6 +21,8 @@ from typing import Literal
 
 from docx import Document as DocxDocument
 
+from app.document_separator import separator
+
 
 class DocumentReadError(ValueError):
     """Raised when a file is missing, unsupported, or cannot be parsed safely."""
@@ -180,9 +182,7 @@ def read_document(
         # A separator is still needed when several documents are combined, so
         # it stays - as an ordinal, which tells the model what it needs (where
         # one document ends) without naming a file it cannot open.
-        combined_text.append(
-            f"--- Document {len(combined_text) + 1} ---\n{_normalize_text(raw_text)}"
-        )
+        combined_text.append(f"{separator(len(combined_text) + 1)}\n{_normalize_text(raw_text)}")
 
     normalized_text = "\n\n".join(combined_text)
     truncation_note = None

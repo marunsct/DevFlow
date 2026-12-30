@@ -15,8 +15,8 @@ about 06:45 JST. accesslog-cli: LF.2338 and the two-rounds stop both on, 05:52 t
   did not cost this run. Only 4 mutations were conclusive, too few to compare. The redundant-read rate was 0.18, against a
   mean of 0.079.
 - notes-api-change: full marks on all 14 hidden tests of the change, and the locked suite was green. But 13 defects were left
-  open (5-run mean 0.4) and none was fixed. Tag order (AC-9) and the tag filter (AC-10) were red at round 2 and pass in the
-  hidden tests. The mutation score fell to 0.333, against a mean of 0.9. The handoff lacks a CI file (0.875). The
+  open (5-run mean 0.4) and none was fixed. Tag order (AC-9) and the tag filter (AC-10) were red at round 2; the locked suite was green at
+  release. The mutation score fell to 0.333, against a mean of 0.9. The handoff lacks a CI file (0.875). The
   release says 27 things it did not prove.
 
 ## Features to improve

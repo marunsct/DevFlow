@@ -377,7 +377,14 @@ def the_brief_s_sentences(brief: Any, *about: Any, most: int = MOST_BRIEF_SENTEN
 
 #: Files looked through for a unit test whose key names no file found, at most.
 MOST_FILES_SEARCHED = 300
-_NOT_SEARCHED = ("node_modules", ".harness", ".git", "__pycache__", ".venv", "venv", "dist", "build", "target")
+
+
+def _not_searched() -> frozenset[str]:
+    """Folders a unit test is never looked for in: the harness's own, and the ones the stack layer knows are not the
+    product (installed packages, interpreter caches, version control, build output)."""
+    from app.stacks import custom_setup
+
+    return frozenset({".harness"}) | custom_setup.NOT_THE_PRODUCT | custom_setup.BUILT_BY_NAME
 
 
 def _the_test_files(root: Path, project: str) -> list[Path]:
@@ -394,7 +401,7 @@ def _the_test_files(root: Path, project: str) -> list[Path]:
     for candidate in sorted((root / project if project else root).rglob("*")):
         if len(found) >= MOST_FILES_SEARCHED:
             break
-        if (not candidate.is_file() or any(part in _NOT_SEARCHED for part in candidate.parts)
+        if (not candidate.is_file() or any(part in _not_searched() for part in candidate.parts)
                 or (locked is not None and locked.resolve() in candidate.resolve().parents)):
             continue
         if re.search(r"test|spec", candidate.relative_to(root).as_posix(), re.I):

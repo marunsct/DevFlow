@@ -18,8 +18,12 @@ cycles (`app.tools.support_dates`). The findings are kept in the stack facts (`.
   framework past its end of support is a note (`PAST_SUPPORT`); a check that could not be made is a note saying so
   (`NOT_KNOWN`).
 
-Nothing is changed for the project: a fixed release in the same major line is named as a bump, one in a new major
-line as an upgrade to make with care (the report's rule: only within the same major is a bump safe). A failed
+Nothing is changed for the project by the harness itself: a fixed release in the same major line is named as a bump,
+one in a new major line as an upgrade to make with care (the report's rule: only within the same major is a bump
+safe). A bump is also a defect for a fixer at every test round (`same_major_bumps`, `bump_description`, LF.2390),
+settled when what is installed no longer has it (`still_raised`): measured on four Java runs, a pack's pin shipped a
+critical advisory fixed one patch later, the security review named it twice, no fixer was given it, and each run was
+"not deliverable" for it alone while every hidden test passed. A failed
 request degrades to "not known" (`public_data.NotKnown`, the KS.3 breaker); the same resolved set is not asked
 twice. Part of the stack facts (`STACK_FACTS`, a built-in fix), so off in the tests unless a test turns it on.
 """
@@ -254,6 +258,66 @@ def release_gaps(root: str | Path | None) -> list[str]:
     return gaps
 
 
+#: How the defect a fixer is given for a shipped advisory fixed in the same major line begins (LF.2390): read back by
+#: `still_raised`, which settles it once what is installed no longer has it.
+SAME_MAJOR_BUMP = "A dependency that ships has a known advisory fixed in the same major line:"
+
+
+def same_major_bumps(root: str | Path | None) -> list[dict[str, Any]]:
+    """Each shipped release with an advisory at the bar whose every such advisory is fixed in its own major line: the
+    package, ecosystem, folder, release, the fixed release to bump to, whether the manifest names it, and the advisories
+    in words. [] when the facts are off or there is none. A release for development only, or one with an advisory fixed
+    only in a new major line or not at all, is not one: that is an upgrade to weigh, not a bump."""
+    from app.stacks import stack_facts
+    from app.tools.osv import same_major
+    from app.tools.release_fit import numbers
+
+    if not stack_facts.enabled() or not root:
+        return []
+    out: list[dict[str, Any]] = []
+    for where, release, items in _by_package(root):
+        serious = _at_the_bar(items)
+        if not serious or release.get("development"):
+            continue
+        fixes = [str(item.get("fixed") or "") for item in serious]
+        if not all(fixes):
+            continue
+        fixed = max(fixes, key=lambda version: numbers(version.lstrip("vV")))
+        if not same_major(str(release.get("version")), fixed):
+            continue
+        out.append({"where": where, "package": str(release.get("package")), "ecosystem": str(release.get("ecosystem")),
+                    "version": str(release.get("version")), "fixed": fixed, "direct": bool(release.get("direct")),
+                    "named": _named(serious)})
+    return out
+
+
+def _the_release(bump: dict[str, Any]) -> str:
+    return f"`{bump['package']}` {bump['version']}"
+
+
+def bump_description(bumps: list[dict[str, Any]]) -> str:
+    """The defect's description: each release, its advisories, the release that fixes them, and how to bump it."""
+    each = "; ".join(f"{_the_release(b)} ({b['ecosystem']}, in `{b['where']}`) - {b['named']} - is fixed in "
+                     f"{b['fixed']}" for b in bumps[:6])
+    return (
+        f"{SAME_MAJOR_BUMP} {each}. The product ships a known hole that a bump within the same major line closes. "
+        "Bump each to the fixed release: where the project's manifest names the package, set its version there; "
+        "where another dependency brings it, set the version through the manifest's own way of overriding a version "
+        "a dependency brings (a managed version, a version property, an override or a resolution entry), or move the "
+        "dependency that brings it to a release that brings the fixed one. Change nothing else, then install again so "
+        "the fixed release is the one resolved."
+    )
+
+
+def still_raised(root: str | Path, description: str) -> bool | None:
+    """Whether a bump defect with this description would be raised again now, from the advisories of the last install;
+    None when it is not one."""
+    text = str(description or "")
+    if not text.startswith(SAME_MAJOR_BUMP):
+        return None
+    return any(_the_release(bump) in text for bump in same_major_bumps(root))
+
+
 def for_the_security_reviewer(root: str | Path | None) -> str:
     """The advisories and support dates kept, as a short section of evidence; "" when off or there are none."""
     from app.stacks import stack_facts
@@ -292,5 +356,6 @@ def for_the_security_reviewer(root: str | Path | None) -> str:
     return "\n".join(parts) + "\n"
 
 
-__all__ = ["ADVISORY_GAP", "BAR", "DEVELOPMENT_ADVISORY", "HEADING", "NOT_KNOWN", "PAST_SUPPORT", "after_resolving",
-           "check", "for_the_security_reviewer", "release_gaps"]
+__all__ = ["ADVISORY_GAP", "BAR", "DEVELOPMENT_ADVISORY", "HEADING", "NOT_KNOWN", "PAST_SUPPORT", "SAME_MAJOR_BUMP",
+           "after_resolving", "bump_description", "check", "for_the_security_reviewer", "release_gaps",
+           "same_major_bumps", "still_raised"]

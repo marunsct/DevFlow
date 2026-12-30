@@ -33,14 +33,16 @@ def what_the_probes_find(state: Any, milestone: Any) -> list[Any]:
 
     The same probes, under the same conditions on the suite's last run, as `triage` asks them at a round: the contract's
     (server errors, concurrent writes, edges, round trips, emptied and kept-empty fields) on a green or near-green
-    suite, the page checks on a green one, and what the checks at the lock found on any.
+    suite, the page checks on a green one, and what the checks at the lock found and a shipped advisory a same-major
+    bump fixes on any.
     """
     try:
         from app.acceptance import suite
         from app.agents.specialists import SpecialistOutput
         from app.graph.near_green_once import near_green
         from app.graph.workflow import (
-            _with_a_page_check_defect, _with_the_contract_s_server_errors, _with_the_lock_s_server_errors,
+            _with_a_page_check_defect, _with_a_shipped_advisory_bump_defect, _with_the_contract_s_server_errors,
+            _with_the_lock_s_server_errors,
         )
 
         root = state["repository"].root_path
@@ -54,6 +56,8 @@ def what_the_probes_find(state: Any, milestone: Any) -> list[Any]:
         # What the checks at the lock found is taken by the round that raises it: kept for that round, not spent here.
         kept = suite._state(root).get(_AT_THE_LOCK)  # noqa: SLF001 - one state file for the suite and its contract
         found = _with_the_lock_s_server_errors(state, found, milestone)
+        # A shipped advisory a same-major bump fixes (LF.2390): a sprint closed with nothing to build still has it.
+        found = _with_a_shipped_advisory_bump_defect(state, found, milestone)
         if kept is not None:
             again = suite._state(root)  # noqa: SLF001
             again[_AT_THE_LOCK] = kept

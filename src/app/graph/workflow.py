@@ -3637,6 +3637,43 @@ def _with_a_kept_empty_defect(state: Any, test_result: Any, milestone: Any) -> A
         return test_result
 
 
+def _with_a_shipped_advisory_bump_defect(state: Any, test_result: Any, milestone: Any) -> Any:
+    """`test_result` with one defect for the shipped releases whose known advisories a bump within the same major line
+    fixes (`advisories.same_major_bumps`), asked at every round whatever the suite says. Never raises.
+
+    Measured on four Java runs: the pack's pin shipped a critical advisory fixed one patch later; the security review
+    named it twice and no fixer made the one-line bump, three of the runs reached release through an escalation with
+    no security review at all, and each was "not deliverable" for it alone while every hidden test passed (LF.2390).
+    """
+    try:
+        from app.agents.specialists import ReportedDefect
+        from app.stacks import advisories
+
+        if any(str(d.description or "").startswith(advisories.SAME_MAJOR_BUMP) for d in test_result.defects):
+            return test_result
+        bumps = advisories.same_major_bumps(state["repository"].root_path)
+        if not bumps:
+            return test_result
+        logger.warning("A round's advisory check: %d shipped release(s) have a known advisory a same-major bump fixes",
+                       len(bumps))
+        defect = ReportedDefect(
+            description=advisories.bump_description(bumps),
+            severity="major",
+            reproduction_steps="; ".join(
+                f"install the dependencies in `{b['where']}` and read the release resolved for `{b['package']}`"
+                for b in bumps[:6]),
+            expected_behavior="; ".join(f"`{b['package']}` resolves to {b['fixed']} or a later release of the same "
+                                        "major line" for b in bumps[:6]),
+            actual_behavior="; ".join(f"`{b['package']}` resolves to {b['version']}: {b['named']}" for b in bumps[:6]),
+            affected_files=[],
+            owner=_the_unit_tests_fail(milestone, "").owner,
+        )
+        return test_result.model_copy(update={"defects": [*test_result.defects, defect]})
+    except Exception as error:  # noqa: BLE001 - the round as measured stands
+        degraded("round_check.advisory_bump", error)
+        return test_result
+
+
 def _with_the_lock_s_server_errors(state: Any, test_result: Any, milestone: Any) -> Any:
     """`test_result` with a defect for what the contract's checks at the lock found, red suite or green. Never raises.
 
@@ -3806,6 +3843,11 @@ def _settled_by_its_own_probe(root: Path, defect: Any) -> Any:
     from app.acceptance import interface_contract
 
     description = str(getattr(defect, "description", "") or "")
+    from app.stacks import advisories
+
+    if description.startswith(advisories.SAME_MAJOR_BUMP):
+        # Settled by the advisories of what the last install resolved, never by a test (LF.2390).
+        return not advisories.still_raised(root, description)
     if description.startswith(interface_contract.EMPTIED_FIELD_ACCEPTED):
         found = interface_contract.emptied_field_errors(root)
         return None if found is None else not found

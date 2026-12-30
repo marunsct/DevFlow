@@ -110,6 +110,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   as name and type) and neither real field. The defect "Shop lacks field(s) Interval" sent the fixer to add a meaningless
   `Interval` field to `Shop` in a run of 12 test rounds. Fix: a capitalised name before `(` is a call, not a field, and a
   backticked `name: type[...]` pair is read whole.
+- M2.4 `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` (LF.2440) can hardly fire: it compares the two rounds before this one
+  *of the same attempt*, and attempts end at round 2 by exhausted remediation and are planned again, so the count starts
+  over. notes-api (both arms on) ran 4 attempts x 3 rounds, 21 test rounds, closed 1 of 17 defects, the same fingerprint
+  in attempts 1 and 2, and the rule never fired; the run then failed on its budget with a 9/9-hidden best commit. Fix
+  batch: compare across attempts of a sprint (a re-plan that returns to a state already measured closes nothing), then
+  measure the arm again; the arm's Measure run 2 cells say nothing about the rule until then.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

@@ -10,7 +10,7 @@ both on. Ran 03:45 to about 05:48 JST, alongside five other runs.
 ## What happened
 
 - Delivered outright with full marks. The locked suite was green (18 tests). The defects raised were a missing or empty
-  title that was not refused (AC-13/AC-18) and a unit test on the response's Content-Type. Both were fixed before release.
+  title that was not refused (AC-13/AC-18) and a unit test on the response's Content-Type. 2 defects were fixed and 3 left open; none failed a locked test at release.
 - The mutation score of 0.417 (5-run mean 0.583) is the weak point. The locked suite and the unit tests together kill
   6 of 12 changes.
 - The cached-token share was 0.84, the highest of the night's runs so far. 45 of 124 minutes were waits for the shared model.

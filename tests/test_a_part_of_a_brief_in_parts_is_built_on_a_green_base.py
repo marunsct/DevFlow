@@ -1,12 +1,17 @@
-"""A part of a brief built in parts accepts no sprint with a criterion deferred, and a part released with one is held
-(combined plan 2026-12-22, item 8; behind `MEDIUM_BRIEF_AS_CHAINED_PARTS`).
+"""A part of a brief built in parts defers no criterion the interface it hands on names, and a part released with one
+deferred because it failed is held (combined plan 2026-12-22, item 8; LF.2448; behind `MEDIUM_BRIEF_AS_CHAINED_PARTS`).
 
 Measured on the medium runs: sprints 1 and 2 were accepted with 3 and 4 criteria deferred, sign-up itself among them,
 and nothing later was built on a green base. A chain makes it worse: the next part is a new run seeded from this one,
-so a deferred criterion is a hole under every part after it. With the switch on, a stuck sprint of a part is planned
-again once and then stopped, never deferred past, the last sprint included; and a part released with a criterion still
-deferred is recorded as a partial delivery, so no next part starts on it. A whole run, and every run with the switch
-off, defers as before.
+so a deferred criterion its interface names is a hole under every part after it. With the switch on, a stuck sprint of
+a part failing such a criterion is planned again once and then stopped, the last sprint included; and a part released
+with one deferred because it failed is recorded as a partial delivery, so no next part starts on it.
+
+LF.2448: any deferral at all held the part and stopped the sprint, so a criterion QA judged no automated test can
+check (a container file, migrations being required) ended every chain at its first part, and every medium sprint of
+the week ended by deferring. Now only the interface-bound criteria are held; every other deferral is made under the
+ordinary rules and kept as a stated cut of the part, listed on the handover page. A whole run, and every run with the
+switch off, defers as before.
 """
 from __future__ import annotations
 
@@ -24,7 +29,8 @@ from app.graph import chained_parts, escalation, run_fit
 from chained_briefs import BRIEF as CHAINED_BRIEF, answering, reply
 
 BANNED = re.compile(r"\b(task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
-BRIEF = "# Brief\n## Features\n- Sign up\n- Sign in\n- Add a note\n- List notes\n- Delete a note\n- Search notes\n"
+BRIEF = ("# Brief\n## Features\n- Sign up at `POST /signup`\n- Sign in at `POST /signin`\n- Add a note\n- List notes\n"
+         "- Delete a note\n- Search notes\n")
 CONFIG = {"configurable": {"thread_id": "t"}}
 STUCK = "Sprint 'Accounts' was re-planned 3 times and still could not be accepted"
 NOT_FOUND = "assert 404 == 201"
@@ -35,8 +41,8 @@ MOSTLY_GREEN = {
 }
 #: The part's last sprint: everything passes but one test of its last criterion.
 LAST_STUCK = {"AC-1": [""], "AC-2": [""], "AC-3": [""], "AC-4": [""], "AC-5": [""], "AC-6": ["", "assert 400 == 422"]}
-A_PART = {"parts": [{"title": "Accounts and notes", "run_id": "run-a"}, {"title": "Search", "run_id": ""}],
-          "this_part": 0}
+A_PART = {"parts": [{"title": "Accounts and notes", "run_id": "run-a", "freezes": "POST /signup and POST /signin"},
+                    {"title": "Search", "run_id": ""}], "this_part": 0}
 A_CUT_REFUSED = {"parts": [], "why_not": "the reply named no parts"}
 
 
@@ -79,16 +85,30 @@ def _stuck(root: Path, chained: dict[str, Any] | None, measured: dict[str, list[
 
 # --- A stuck sprint of a part ------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("sprint, measured, failing", [(0, MOSTLY_GREEN, "AC-2"), (2, LAST_STUCK, "AC-6")],
+#: The part's last sprint: everything passes but one test of sign-in, which the interface it hands on names.
+LAST_STUCK_ON_SIGN_IN = {**LAST_STUCK, "AC-2": ["", "assert 400 == 422"], "AC-6": [""]}
+
+
+@pytest.mark.parametrize("sprint, measured", [(0, MOSTLY_GREEN), (2, LAST_STUCK_ON_SIGN_IN)],
                          ids=["a sprint later sprints build on", "the part's last sprint"])
-def test_a_stuck_sprint_of_a_part_is_planned_again_rather_than_deferred(tmp_path, switched_on, sprint, measured,
-                                                                        failing):
+def test_a_stuck_sprint_of_a_part_failing_what_its_interface_names_is_planned_again_rather_than_deferred(
+        tmp_path, switched_on, sprint, measured):
     update = escalation.escalation(_stuck(tmp_path, A_PART, measured, current_sprint_index=sprint), CONFIG, None)
 
     assert update["stage"] == "technical_lead"
     assert suite.deferred(tmp_path) == {}
     assert "one part of a brief built in parts" in " ".join(update["revision_comments"])
-    assert update["decisions"][-1]["affects"] == [failing]
+    assert "AC-2" in " ".join(update["revision_comments"])
+    assert update["decisions"][-1]["affects"] == ["AC-2"]
+
+
+def test_a_part_s_stuck_sprint_failing_what_its_interface_does_not_name_defers_it_as_any_run_does(
+        tmp_path, switched_on):
+    """LF.2448: the old rule planned it again and then stopped the part, for a criterion nothing after it needs."""
+    update = escalation.escalation(_stuck(tmp_path, A_PART, LAST_STUCK, current_sprint_index=2), CONFIG, None)
+
+    assert update["stage"] != "technical_lead" and update["stage"] != "failed"
+    assert "AC-6" in suite.deferred(tmp_path)
 
 
 def test_a_part_s_sprint_stuck_again_after_its_re_plan_stops_without_deferring(tmp_path, switched_on):
@@ -137,6 +157,25 @@ def test_a_part_released_with_a_criterion_deferred_is_held_and_no_next_part_star
     assert first["outcome"] == chained_parts.PARTIAL
     assert first["why"].startswith("AC-2 deferred")
     assert chained_parts.next_part(plan) is None
+
+
+@pytest.mark.parametrize("deferred", [
+    {"AC-1": "no automated test can check the container file the brief asks for"},
+    {"AC-3": "could not be made to pass after fixes and re-planning (assert 404 == 201)"},
+], ids=["one QA judged no automated test can check", "a failed criterion the interface does not name"])
+def test_a_part_released_with_a_cut_its_interface_does_not_need_is_delivered_and_says_the_cut(
+        tmp_path, switched_on, a_measured_model, deferred):
+    """LF.2448: the old settle held the part for any deferral, so the chain stopped at its first part."""
+    _cut(tmp_path)
+    suite.save_criteria(tmp_path, number(BRIEF), deferred)
+    [(criterion, why)] = deferred.items()
+
+    plan = chained_parts.settle(tmp_path, "run-a", delivered=True)
+
+    assert plan["parts"][0]["outcome"] == chained_parts.DELIVERED
+    assert chained_parts.next_part(plan)["part"] == 2
+    listed = next(line for line in chained_parts.said(plan) if line.startswith("- Part 1"))
+    assert f"{chained_parts.CUTS_SAID}: {criterion}: {why}" in listed
 
 
 def test_a_part_released_with_nothing_deferred_is_delivered(tmp_path, switched_on, a_measured_model):

@@ -143,9 +143,11 @@ async def test_the_next_part_runs_on_the_whole_brief_s_confirmation_so_a_longer_
     assert run_fit.of_the_run(state)["budget_minutes"] == 600
 
 
-async def test_a_first_part_released_with_a_criterion_deferred_seeds_nothing(runner, tmp_path, dispatched):
+async def test_a_first_part_released_with_a_criterion_its_interface_names_deferred_seeds_nothing(
+        runner, tmp_path, dispatched):
     record, _ = _started_with_its_own_switch(runner, tmp_path)
-    suite.save_criteria(record.repo_root, number(RECORDS), {"AC-2": "could not be made to pass"})
+    sign_in = next(criterion.id for criterion in number(RECORDS) if "/signin" in criterion.text)
+    suite.save_criteria(record.repo_root, number(RECORDS), {sign_in: "could not be made to pass"})
 
     await _released(runner, record)
 

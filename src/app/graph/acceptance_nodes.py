@@ -1925,7 +1925,7 @@ def _an_addition_left_out(state: Any, root: str | Path, why: str) -> dict[str, A
         (Path(root) / relative).unlink(missing_ok=True)
     by_sprint.put_back_what_the_addition_changed(root)
     criteria = list(adding.get("criteria") or [])
-    suite.defer(root, {item: f"its tests could not be written for its sprint: {why}"[:400] for item in criteria})
+    suite.defer(root, {item: f"{suite.TESTS_NOT_WRITTEN}: {why}"[:400] for item in criteria})
     suite.lock(root)
     logger.warning("A sprint's addition to the suite could not be locked; left out, %s deferred", ", ".join(criteria))
     result = suite.run(root)

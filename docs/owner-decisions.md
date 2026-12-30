@@ -359,3 +359,12 @@ owner's model are allowed. The Measure run is on one SHA: its first queue line s
 any deploy ends it. The owner asked to keep the chained-parts approach: the cut is being made able to fire (plan 3.00
 item 21) before the run starts, so the capability lane can compare chained and whole. Still the owner's: the backup key
 and how long a scored run's checkpoints are kept.
+
+## 2026-12-30 12:05 JST: six runs at once; the chained fix first
+Owner: "yes wait for the chained fix, then start, also increase the run count to 6, 5 from queue and 1 medium, or if
+you need more data on medium runs make it 4 from queue and 2 medium". In force: the Measure run starts once the
+chained-parts fix is deployed; six runs at once, four from the queue and two capability lanes (a chained-against-whole
+comparison on two medium briefs needs more medium runs than one lane gives in a week). The new queue
+(`reports/arms/arm-queue.json`, 156 lines: 39 families x 4, LF.2338 crossed with `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`,
+seed 2) replaces the frozen week's, kept as `reports/arms/2026-12-23-frozen-week-arm-queue.json`. This replaces the
+11:50 entry's "four runs at once".

@@ -85,11 +85,14 @@ The ranked plan is `reports/reviews/2026-12-30-fable-frozen-week-review.md` sect
 3.00 items it covers), with its corrections to 3.00 in section 4: drop item 1 as written and item 56 as written,
 rewrite 45 ("a repair must keep the test's power"), re-file 51 and 56 under 27, park 5, 8 and 24, end 21, move 31's
 "Built (LF.2373)" note to 30. LF.2372 and LF.2374 are deployed (30c00827, 12-29 18:47), not pending.
-Building now in parallel worktrees, sure items first: 1 (judge a locked test before bending the product), 2 (a
-"no framework" sentence still finds its pack), 4 (the harness's own blockers out of "not deliverable"), 5 (medium
-stop rules and best-attempt delivery), 6 (stranger PATH start check, sealed scoring), 9 (admission, resume, waits),
-10 (arm defaults: D built in, E on, A and C off), 11 (honest counting, the arm tool in-period). Items 3 and 7 start
-with their offline replays; 8 and 12 follow. One deploy for the bundle, then a Measure run on one SHA.
+Built and deployed 12-30 (7f64029a, LF.2382-LF.2425; both suites green 20,271): items 1 (judged before bending), 2
+(pack routing), 4 (harness blockers; not its design-gate half), 5 (medium stop rules, best attempt), 6 (stranger PATH,
+clean scoring environment; scoring not yet in the sealed container), 9 (schema off read paths, DB time limits, queue
+leases, resume from the brief, admission check, watchdog reads the VM; hung-fork diagnosis and backup left), 10's
+defaults (D built in, E on, A and C off; C's rework open), 11 (arm tool in-period, ledger switches, new counts, rig-fix
+side records, delivered-commit score). Finished and removed from 3.00: 4, 15, 21, 29, 41, 46, 50, 60, 64, 65.
+Still open from the plan: 3 and 7 (offline replays first), 8, 12, C's rework, 27's pack pin (Spring Boot 4.1.3 ships
+GHSA-hjgg-fgrg-v37h; conformance now fails it), the egress proxy rebuild for `nodejs.org`, a new arm queue without D.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
@@ -106,8 +109,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    review's open findings.
 2. A locked test sending a header its HTTP client refuses (an empty token) is a test fault, not a product defect.
 3. "The suite re-run after release changes failed" should re-run once before it blocks (one false alarm).
-4. A locked test the dispute judge has called wrong stops driving fix rounds and escalations at once. One run whose
-   product passed every hidden test was failed on its budget while fighting such tests.
 5. Arm A refuses an offered test that "could not be cut from its file" (4 of 13 in one run): take the quoted test out
    of its file by its parsed span, not its text, so a good test is not lost to a mechanical cause.
 6. A unit test that regressed and then vanished from the results (its file rewritten by the fixer) leaves its defect
@@ -140,18 +141,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
 14. With ten runs on an 8-slot server, the start gate's model probe got "HTTP 503 The server is busy; retry later" and
    refused a run ("the models are not all ready"); a second probe passed. A busy answer from a server that lists the
    model is a server at capacity, not one that is down: wait and retry within the probe before refusing.
-15. A false acceptance (signups-api, 9/10 hidden): the locked AC-9 test held that a cancelled place goes to the
-   lowest-id person left, even one already placed; the design review said five times it "asserts a result the brief
-   never gives", and the suite was locked with those notes open (see item 12). A whole-file fix made the product match
-   it, dropping the "still waiting" condition, and the project's own unit test (which held the brief) then failed;
-   LF.2338 took the green suite as proof the product was right and rewrote that unit test to a setup where right and
-   wrong agree. A unit test that fails beside a green suite whose lock left a brief-contradiction note open on the
-   same behaviour is evidence against the suite: raise the conflict, do not rewrite the unit test.
-   Second case, 12-24 (splitbill-cli, 9/10 hidden, false acceptance): the locked AC-3 test had cara pay 90 shared
-   by "anna, ben" and expected -30 each (90 split three ways) where the brief and AC-3 give -45. The product was
-   built to that number. No review note named this one, so a note-based guard would not have caught it. A check
-   that recomputes a test's expected numbers from the criterion it cites, or a second worked example asked of
-   the reviewer, is the kind of guard this needs.
 16. A run released with no acceptance suite at all (roombook-api, 10/10 hidden by luck): its prose brief gave fewer than
    two lines to number and the intake answered no success measures, so `criteria.number` returned none; the acceptance
    author logged a warning and handed on to sprint planning, which planned criteria of its own; with no criteria the
@@ -220,13 +209,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    latest transcripts: 26-35% of every run waited, pace factor 1.00-1.06; 260 -> 168 and 393 -> 287 paced minutes.
    Open: point 2's cross-run profile and an operator-declared pace (until a run has 20 long calls they count in full),
    point 6 (recalibrate the bands on paced minutes), and a backstop for the sprint budget (only the run has one).
-21. `MEDIUM_BRIEF_AS_CHAINED_PARTS` cannot fire on either capability brief (12-24, CAP medium-1 chained-on): since
-   LF.2369 the cut is asked and answered, but each part must be green, and the fit check calls a part red for "a page
-   with its own service and accounts". Both medium-1 and medium-2 are red for that reason, among others, and the
-   first part has to keep the page and the accounts. So every chained-on run is built whole, and the on/off
-   comparison measures nothing. Decide after the week: let a part pass when only such a structural reason is left
-   and its size is inside the green band, or end the comparison. Until then (owner 12-24 09:40) the capability lane runs
-   whole-brief medium runs with the switch off.
 22. The arm queue was balanced only as a whole, not at every point (12-24): `arms.py` `queue` gives each family its
    pairs in turn from the eight-row array, so every family's first two runs come from rows 0 and 4, and the first 73
    lines held only four combinations (none, AE, CD, ACDE): arm A could not be told from E, nor C from D. The 239
@@ -312,13 +294,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    would have waited on it. Removed by hand at 18:25 JST (the one marker whose process was gone; what the worker
    does at its start). After the week: when the worker notices a lost pool process, remove the markers that carry
    its process id, with a test that a lost process's marker no longer counts in `room_on`.
-29. The long-value round-trip probe reads a 409 conflict as a refusal of the long value (12-24, CAP medium-2 whole):
-   `round_trip_probe._kept_whole` creates a record from the example body, then sends the same body again with one
-   field made long, so a field the product holds unique (a product code here) answers 409 "already in use", and the
-   probe raised "a long value was refused where the brief sets no limit" 15 times in that run's transcript. The run
-   stopped on another criterion (AC-8, sign-in), so the false defect did not decide it, but it took fix effort. Seen
-   in no other of the last 150 runs. After the week: a 409 is not a length refusal (leave it unjudged, like 413 and
-   429), with a test that fails on the old probe.
 30. **A specification may move the routes the brief names, and nothing holds it back** (12-24, CAP medium-2 whole,
    1/20 hidden; the 12-23 medium-2 run, 5/20, did the same). The brief names `POST /auth/register`, `POST /products`,
    `POST /orders`; both specifications mounted every router under `/api`, and the hidden tests got 404 on nearly
@@ -380,13 +355,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    known defects" though every hidden test passed. After the week, general: a line opening with tree-drawing marks
    (`├`, `└`, `│`, `─`, or the ASCII `|--`, `` `-- ``, `+--`) is a listing row, never a command. Test it with both
    drawings.
-41. Runs marked failed with every hidden test passing (12-26 03:53 league-api: 9/9, 6/6, 8/8, locked 13/2; 12-25 CAP
-   medium-2 whole: 20/20, locked failures not yet read). League-api's sprint used its 3 of 3 remediation attempts, and
-   the near-green rule stopped a second re-plan, so the run failed rather than shipping with its defects named. The
-   remaining failures included a unit test of the table's tie order and a store that reads `DATA_DIR` once at load,
-   so tests that set their own folder never reach it. After the week: read both runs' last failing locked tests. Where
-   they are wrong or flaky, the release should deliver with known defects, not fail, and a near-green sprint that runs out
-   should end there with the defects named.
 42. A test name inside a string literal was taken for a test the runner never ran, and it failed a run (12-26 04:29,
    numerals-lib, 26 minutes in). The suite proved "the suite reports a failure headlessly" by writing a deliberately
    failing test file to a temporary folder, holding `"def test_ac_7_deliberately_false():\n"` as text.
@@ -452,15 +420,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    shipped deferred. The product's pattern `[^\W_\x27]+` excludes the apostrophe, its unit tests pin `don't` as two
    words, and its own comment calls that the defect it carries. The run lost 7/8, 5/6 and 4/6, a silent loss and a
    false acceptance: the first hidden loss since the 12-29 18:47 deploy.
-46. The stranger replay could not install a product with a native npm dependency (12-26 20:21 fullstack-reading-list,
-   `better-sqlite3`): `npm install` exited 1 with a node-gyp network error (`makeAppropriateNetworkError`), so the build
-   step that fetches the runtime's headers was cut off. The run had other real blockers, so the verdict stands; but any
-   product whose dependency builds from source would fail the replay this way. After the week: confirm what the replay's
-   network allows during install, and allow (or pre-seed) what the language's native build needs, in the stack pack or
-   the replay's install policy, not by naming one package.
-   Again 12-30 05:23 guestbook-app (arm D, on 30c00827), and this time it alone decided the verdict: 9/9 4/4 7/7, yet
-   "not deliverable" because the replay's `npm install` of `better-sqlite3` hit the same node-gyp network error. A
-   false alarm caused only by the replay's own network.
 47. An acceptance run whose product server could not start was read as "no test ran" and sent back to the test author
    (12-26 22:44-23:07 JST, notes-api-csharp). The product did not compile (a compiler error in its entry file), so the
    acceptance runner's own server start failed (`config.webServer was not able to start`, exit 1) and the summary said
@@ -490,16 +449,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    Second case, 12-29 13:30 JST, notes-api-js (9/9, 8/8, 9/9, not deliverable, `false_alarm`): the only blocking
    finding was the edge probe's `POST /notes` with `body` a list or an object answered 201 and stored as ""; an
    escalation (DR-16) had left the matching code-review major open.
-50. A locked suite's shared sign-in helper turned real failures into a cascade of "already registered" failures (12-28
-   05:37 JST, CAP medium-2 whole, sprint 1 attempt 2). The helper registers a fixed per-run name once and keeps the
-   account in a per-process cache; the test runner starts a new process after a failed test, the cache is gone, and the
-   next sign-up of the same name in the same product copy answers 409. 10 acceptance tests across 7 criteria were raised
-   as one defect at the helper's line, across rounds 0 and 2 of attempt 1 and again in attempt 2, beside a separate
-   defect (7 tests answered 401 at a create). The fixers were handed a test-structure fault as a product defect. After
-   the week: the acceptance author is told that a shared account helper must survive a fresh process (an existing
-   account is signed in, not re-registered), and a defect whose every failure stops at one helper line answering
-   "already exists" names the helper as the likely cause. Measure on medium runs. Outcome: the run failed not
-   deliverable at sprint 1 (09:26) with a product at 19/20 hidden and 6/6 quality.
 51. A false alarm from a locked test that asserts on records it did not create (12-28 06:47 JST, notes-api-java: 9/9,
    8/8, 9/9, verdict not deliverable). At release the locked suite stood at 16 passed, 1 failed; the one failure was the
    list test's "notes this test did not create must be unchanged", which checks the whole store and so can break when
@@ -581,10 +530,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    At 16:40 a queued run (tasks-api-change) was handed to one of the hanging processes; the pool killed it
    (SIGKILL after the start timeout) and orphan recovery left the run failed ("already resumed once by this worker").
    A worker restart clears it (the 18:47 deploy did: no start timeout since). The run did not resume: see item 60.
-60. A run killed before its first checkpoint cannot be resumed. tasks-api-change (18:47 JST 12-29, after the worker
-   restart) failed 2 s into `loop.sh resume` with `EmptyInputError: Received no input for __start__`: the graph was
-   resumed with no input because no checkpoint existed (14 transcript records, no stage reached). After the week:
-   a resume with no checkpoint starts the run from its brief (or the resume endpoint says it cannot and why).
 61. A design-review ruling that overruled the specification did not reach the code (12-29 21:04 JST, openhours-lib,
    arm D, 10/10, 5/5, capability 6/8). DR-9 ruled the brief stands over the specification's "`next_opening` covers at
    most seven consecutive dates ... returns `None`", and told the acceptance author to build and test to the brief.
@@ -604,21 +549,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    arguments. Started with `python -c`, the rule kept `-c` as an argument and every command exited 2 with its usage
    line. After the week: when a test calls a command-line entry point with no arguments, the defect names the test as
    the thing to change (pass the arguments explicitly), language-agnostic, through the stack pack's notes.
-64. No run could start during the nightly backup (12-30 03:00-03:40 JST). `pg_dump` holds a share lock on every table
-   for its whole run, and the start's readiness check reaches `src/app/server/model_profiles.py`, which runs
-   `ALTER TABLE model_profiles ADD COLUMN IF NOT EXISTS ...` each time. That needs an exclusive lock, so the check
-   waited behind the dump. The operator's 10-minute timeout killed the start, and the queue line it had claimed stayed
-   claimed: two lines, released by hand. A waiting `ALTER` also queues every later read of that table behind it.
-   After the week: the schema change runs once at app start or in a migration, never on a read path; a start that
-   fails for any reason, including a signal, releases its queue line; and `loop.sh ready` names a lock wait it hits.
-65. A start line ran a server by bare name from the PATH (12-30 03:20 JST, notes-api-falcon, arms A C E, 0/9 0/8
-   0/9, released "delivered", false acceptance). `start.sh` preflighted with `.venv/bin/python` and then ran
-   `command -v gunicorn && exec gunicorn ...`. The scorer's PATH led to another environment's `gunicorn` without
-   `falcon`, so no worker booted. Inside the sandbox the PATH led to the project's own, so the locked suite and the
-   stranger replay both passed. After the week: the stranger replay runs the start line with a PATH whose first copy
-   of each tool the project names is not the project's, or the release check flags a bare tool name in a start line
-   beside a project environment (any language: `node_modules/.bin`, `.venv/bin`, a vendored toolchain).
-
 ### 3.0 The 11-25 review bundle (owner 11-25: organise all review findings, build in parallel)
 Sources: `reports/audits/2026-11-25-product-quality-ui-db-api.md` (PQ), `reports/audits/2026-11-25-per-agent-audit.md` (PA),
 `reports/research/2026-11-25-preview-and-workspace-ux.md` (UX), the owner's thorough-mode rule (TG) and the specialist

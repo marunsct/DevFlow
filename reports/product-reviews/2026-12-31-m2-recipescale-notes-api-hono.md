@@ -20,4 +20,4 @@ stop both on. Ran 00:22 to about 01:25 JST, alongside five other runs.
 
 ## Features to improve
 
-- M2.1, unchanged: it still costs an unchecked contract line on most service runs.
+- M2.1, unchanged: it cost this run an unchecked contract line.

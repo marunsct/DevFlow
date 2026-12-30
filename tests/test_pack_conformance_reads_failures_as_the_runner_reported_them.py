@@ -152,17 +152,39 @@ def osv_answers(monkeypatch, tmp_path):
     public_data.forget()
 
 
-def test_a_pack_whose_pin_ships_an_advisory_fixed_in_the_same_major_line_fails_naming_the_bump(osv_answers):
+def test_a_pack_whose_pin_ships_an_advisory_fixed_in_the_same_major_line_fails_naming_the_bump(osv_answers, tmp_path):
     """Measured on four Java service runs, every hidden test passing: the pack's Spring Boot pin brought the embedded
     server at a release with a critical advisory fixed one patch later, and each was "not deliverable" for it alone.
-    The captured resolution is a real run's, on the pack's present pin."""
+    The resolution is such a run's, as captured on the pack's present pin: the embedded server at 11.0.27, and a release
+    used only to test, which is never asked."""
+    import json
+
     from app.stacks import pack_named
 
-    problems, gaps = kit.check_pins(pack_named("java-spring-api"))
+    pack = pack_named("java-spring-api")
+    capture = tmp_path / kit.RESOLUTIONS / f"{pack.name}.json"
+    capture.parent.mkdir(parents=True)
+    capture.write_text(json.dumps({"pack": pack.name,
+                                   "pins": {"org.springframework.boot:spring-boot-starter-parent": "4.1.4"},
+                                   "resolved": [
+        {"ecosystem": "maven", "name": "org.apache.tomcat.embed:tomcat-embed-core", "version": "11.0.27",
+         "direct": False, "development": False},
+        {"ecosystem": "maven", "name": "org.springframework.boot:spring-boot", "version": "4.1.4",
+         "direct": True, "development": False},
+        {"ecosystem": "npm", "name": "@playwright/test", "version": "1.64.0", "direct": True, "development": True}]}))
+
+    problems, gaps = kit.check_pins(pack, root=tmp_path)
 
     assert gaps == []
     assert problems == ["pins: `org.apache.tomcat.embed:tomcat-embed-core` 11.0.27 (maven) ships GHSA-t1 (critical); "
                         "fixed in 11.0.29, in the same major line: bump the pack's pin to a release that brings it"]
+
+
+def test_the_pack_s_present_pin_no_longer_ships_the_embedded_server_with_that_advisory(osv_answers):
+    """The pack's own capture, on its present pin, holds the embedded server past the release with the advisory."""
+    from app.stacks import pack_named
+
+    assert kit.check_pins(pack_named("java-spring-api")) == ([], [])
 
 
 def test_the_release_a_product_uses_only_to_test_is_not_asked(osv_answers):
@@ -179,7 +201,7 @@ def test_a_resolution_captured_on_other_pins_is_a_gap_not_a_verdict(osv_answers)
 
     pack = pack_named("java-spring-api")
     moved = dataclasses.replace(pack, files={**pack.files, "pom.xml": pack.files["pom.xml"].replace(
-        "<artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.3</version>",
+        "<artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.4</version>",
         "<artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.9</version>")})
 
     assert kit.check_pins(moved) == ([], [("pins", "captured on other pins")])

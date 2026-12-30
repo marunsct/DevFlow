@@ -171,7 +171,7 @@ def test_a_spring_boot_4_2_brief_is_scaffolded_on_4_2_with_its_starters_and_test
     assert "tools.jackson" in "\n".join(given[0].golden_example.values())
     assert "4.2.1" in update["decisions"][0]["rationale"]
     sheet = stack_facts.read(tmp_path)
-    assert [(e["asked"], e["pinned"], e["pack_pin"]) for e in sheet["stated_releases"]] == [("4.2", "4.2.1", "4.1.3")]
+    assert [(e["asked"], e["pinned"], e["pack_pin"]) for e in sheet["stated_releases"]] == [("4.2", "4.2.1", "4.1.4")]
 
 
 def test_a_spring_boot_3_brief_is_scaffolded_on_the_3_line_with_its_starters_smoke_test_and_jackson_2(
@@ -239,11 +239,11 @@ def test_a_line_the_toolchain_cannot_run_keeps_the_pack_s_pin_and_is_a_stated_ca
 
     given, update = _scaffolded_by_the_node(tmp_path, monkeypatch, "java-spring-api", _brief("Spring Boot 5"))
 
-    assert _parent_version(given[0].render("notes", "Notes")["pom.xml"]) == "4.1.3"
+    assert _parent_version(given[0].render("notes", "Notes")["pom.xml"]) == "4.1.4"
     first, = toolchain_fit.with_fit_causes(tmp_path, [reported("The service does not start")])
     cause = first.actual_behavior
     assert toolchain_fit.FIT_CAUSE in cause
-    assert all(fact in cause for fact in ("Spring Boot 5", "5.0.1", "java >=25", "21.0.5", "4.1.3"))
+    assert all(fact in cause for fact in ("Spring Boot 5", "5.0.1", "java >=25", "21.0.5", "4.1.4"))
     assert "Spring Boot 5" in update["decisions"][0]["rationale"]
     assert any("5.0.1" in gap for gap in stack_facts.release_gaps(tmp_path))
 
@@ -253,7 +253,7 @@ def test_a_line_the_registry_does_not_list_keeps_the_pack_s_pin_and_says_so(tmp_
 
     given, _ = _scaffolded_by_the_node(tmp_path, monkeypatch, "java-spring-api", _brief("Spring Boot 9"))
 
-    assert _parent_version(given[0].render("notes", "Notes")["pom.xml"]) == "4.1.3"
+    assert _parent_version(given[0].render("notes", "Notes")["pom.xml"]) == "4.1.4"
     why = stack_facts.read(tmp_path)["stated_releases"][0]["why"]
     assert "lists no stable 9 release" in why and "4.2.1" in why
 
@@ -268,10 +268,10 @@ def test_a_setup_on_the_asked_line_that_fails_its_smoke_test_is_set_up_on_the_pa
 
     assert update["scaffold_result"]["ok"], update["scaffold_result"]["problem"]
     pom = (tmp_path / "notes" / "pom.xml").read_text()
-    assert _parent_version(pom) == "4.1.3" and "<artifactId>spring-boot-starter-web</artifactId>" not in pom
+    assert _parent_version(pom) == "4.1.4" and "<artifactId>spring-boot-starter-web</artifactId>" not in pom
     assert "releases" not in contract.read(tmp_path)
     fact, = stack_facts.read(tmp_path)["stated_releases"]
-    assert (fact["pinned"], "did not pass its own smoke test" in fact["why"]) == ("4.1.3", True)
+    assert (fact["pinned"], "did not pass its own smoke test" in fact["why"]) == ("4.1.4", True)
     assert "3.5.16" in update["decisions"][0]["rationale"]
 
 

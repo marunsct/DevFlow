@@ -10,10 +10,13 @@ JAVA_VERSION = "21"
 #: Spring Boot, the pack's own line (LF.1739): every Spring Boot 3 release Maven Central has carries Spring Framework
 #: 6.2, whose last open release (6.2.19) has two critical advisories with no fixed 6.2 release, and the 3.5 line's
 #: support ended on 2026-06-30 (endoflife.date). Built and tested in the Java sandbox image and read against OSV on
-#: 2026-11-29: 4.1.3's shipped libraries (33 for the scaffold, 71 with validation, JPA, H2 and sqlite-jdbc) carry no
-#: known advisory; 3.4.5's carried critical ones in Tomcat 10.1.40 and Spring Framework 6.2.6, and 3.5.16's in
-#: Tomcat 10.1.55, Jackson 2.21.4 and Spring Framework 6.2.19.
-SPRING_BOOT = "4.1.3"
+#: 2026-11-29: 4.1.3's shipped libraries (33 for the scaffold, 71 with validation, JPA, H2 and sqlite-jdbc) carried no
+#: known advisory then; 3.4.5's carried critical ones in Tomcat 10.1.40 and Spring Framework 6.2.6, and 3.5.16's in
+#: Tomcat 10.1.55, Jackson 2.21.4 and Spring Framework 6.2.19. On 2026-12-30 (LF.2426) OSV named critical
+#: GHSA-hjgg-fgrg-v37h in the Tomcat 11.0.27 that 4.1.3 manages (fixed in 11.0.29): 4.1.4, built and unit-tested
+#: from the rendered scaffold in the Java sandbox image that day, ships Tomcat 11.0.30, and its 33 shipped libraries
+#: carry no known advisory.
+SPRING_BOOT = "4.1.4"
 #: The Spring Boot 3 line, for a brief that asks for it: its newest release is written in by the release family.
 SPRING_BOOT_3 = "3.5.16"
 

@@ -100,7 +100,7 @@ def test_a_pack_with_no_captured_output_for_its_runner_is_listed_as_a_gap():
 
     assert found.problems == []
     assert found.gaps == [("report", "(no runner recognised)"), ("totals", "(no runner recognised)"),
-                          ("diagnostics", "elixir")]
+                          ("diagnostics", "elixir"), ("pins", "no resolution")]
 
 
 def test_a_pack_s_captured_outputs_are_checked_and_a_report_without_a_location_is_a_gap():
@@ -110,3 +110,85 @@ def test_a_pack_s_captured_outputs_are_checked_and_a_report_without_a_location_i
 
     assert found.runners == ("pytest",) and found.problems == []
     assert ("location", "pytest") in found.gaps and ("diagnostics", "python") in found.gaps
+
+
+class _Osv:
+    """OSV as the harness's lookups fetch it: the embedded server's release the Java pack's pin brings has a critical
+    advisory fixed one patch later; every request kept."""
+
+    def __init__(self, status=200):
+        self.status, self.asked = status, []
+
+    def __call__(self, url, headers, body=None):
+        import json
+
+        self.asked.append(url)
+        if self.status != 200:
+            return self.status, "", {}
+        if url.endswith("/v1/querybatch"):
+            queries = json.loads(body)["queries"]
+            return 200, json.dumps({"results": [
+                {"vulns": [{"id": "GHSA-t1"}]} if (q["package"]["name"], q["version"]) == (
+                    "org.apache.tomcat.embed:tomcat-embed-core", "11.0.27") else {} for q in queries]}), {}
+        if url.endswith("/v1/vulns/GHSA-t1"):
+            return 200, json.dumps({"id": "GHSA-t1", "summary": "Request smuggling",
+                                    "database_specific": {"severity": "CRITICAL"},
+                                    "affected": [{"package": {"name": "org.apache.tomcat.embed:tomcat-embed-core",
+                                                              "ecosystem": "Maven"},
+                                                  "ranges": [{"type": "ECOSYSTEM", "events": [
+                                                      {"introduced": "11.0.0"}, {"fixed": "11.0.29"}]}]}]}), {}
+        return 404, "", {}
+
+
+@pytest.fixture
+def osv_answers(monkeypatch, tmp_path):
+    from app.tools import lookups, public_data
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    public_data.forget()
+    fake = _Osv()
+    monkeypatch.setattr(lookups, "_get", fake)
+    yield fake
+    public_data.forget()
+
+
+def test_a_pack_whose_pin_ships_an_advisory_fixed_in_the_same_major_line_fails_naming_the_bump(osv_answers):
+    """Measured on four Java service runs, every hidden test passing: the pack's Spring Boot pin brought the embedded
+    server at a release with a critical advisory fixed one patch later, and each was "not deliverable" for it alone.
+    The captured resolution is a real run's, on the pack's present pin."""
+    from app.stacks import pack_named
+
+    problems, gaps = kit.check_pins(pack_named("java-spring-api"))
+
+    assert gaps == []
+    assert problems == ["pins: `org.apache.tomcat.embed:tomcat-embed-core` 11.0.27 (maven) ships GHSA-t1 (critical); "
+                        "fixed in 11.0.29, in the same major line: bump the pack's pin to a release that brings it"]
+
+
+def test_the_release_a_product_uses_only_to_test_is_not_asked(osv_answers):
+    from app.stacks import pack_named
+
+    kit.check_pins(pack_named("java-spring-api"))
+
+    asked = " ".join(osv_answers.asked)
+    assert "querybatch" in asked and "playwright" not in asked
+
+
+def test_a_resolution_captured_on_other_pins_is_a_gap_not_a_verdict(osv_answers):
+    from app.stacks import pack_named
+
+    pack = pack_named("java-spring-api")
+    moved = dataclasses.replace(pack, files={**pack.files, "pom.xml": pack.files["pom.xml"].replace(
+        "<artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.3</version>",
+        "<artifactId>spring-boot-starter-parent</artifactId>\n    <version>4.1.9</version>")})
+
+    assert kit.check_pins(moved) == ([], [("pins", "captured on other pins")])
+    assert osv_answers.asked == []
+
+
+def test_osv_not_reached_is_a_gap_never_a_pass(osv_answers):
+    from app.stacks import pack_named
+
+    osv_answers.status = 503
+
+    assert kit.check_pins(pack_named("java-spring-api")) == ([], [("pins", "OSV not reached")])

@@ -10,7 +10,13 @@ and kept under `tests/` (never written by hand):
   and line from its message; and the passed and failed counts are the runner's own totals;
 - **totals**: what the runner printed, read by `app.tools.sandbox`, gives the runner's own totals;
 - **diagnostics**: a compile error, read by `app.analysis.compiler_check`, is named by file and line, and a warning's
-  place is not.
+  place is not;
+- **pins** (LF.2391): what a product built on the pack ships, as a real run's build and installs resolved it on the
+  pack's present pins (`tests/captured/pack-resolutions/<pack>.json`), has no advisory at the release's bar
+  (`app.stacks.advisories.BAR`) in OSV - each one found names the fixed release and whether it is a bump of the pack's
+  pin within its major line. Measured: the Java pack's pin shipped the embedded server with a critical advisory fixed
+  one patch later, and every product on it was "not deliverable" for that alone. The one check that asks the network
+  (OSV, through the harness's own `app.tools.osv`); unreachable, it is a gap, never a pass.
 
 A pack whose runner or language has no captured output for a check is listed as a gap: that list is what to capture
 next. Runs on the host, in the repository's environment:
@@ -215,6 +221,57 @@ def check_diagnostics(text: str, case: DiagnosticsCase) -> list[str]:
     return problems
 
 
+#: What a product built on each pack resolved, captured from a real run with the pack's pins at the time (LF.2391).
+RESOLUTIONS = f"{CAPTURED}/pack-resolutions"
+
+
+def pins_of(pack: Any) -> dict[str, str]:
+    """The releases the pack pins, by package: each release family's leading place, read from the pack's own files."""
+    pins: dict[str, str] = {}
+    for family in getattr(pack, "release_families", ()) or ():
+        for package, file, pattern in family.places:
+            found = re.search(pattern, str((getattr(pack, "files", None) or {}).get(file) or ""))
+            if found:
+                pins.setdefault(package, found.group("version"))
+    return pins
+
+
+def check_pins(pack: Any, root: Path = ROOT) -> tuple[list[str], list[tuple[str, str]]]:
+    """(problems, gaps) of the pins check: each shipped release of the pack's captured resolution with an advisory at
+    the bar, as OSV names it; a gap when there is no capture, it was taken on other pins, or OSV was not reached."""
+    from app.stacks.advisories import BAR
+    from app.tools import osv
+    from app.tools.public_data import NotKnown
+
+    path = root / RESOLUTIONS / f"{pack.name}.json"
+    if not path.is_file():
+        return [], [("pins", "no resolution")]
+    capture = json.loads(path.read_text(encoding="utf-8"))
+    if dict(capture.get("pins") or {}) != pins_of(pack):
+        return [], [("pins", "captured on other pins")]
+    shipped = [osv.Release(str(r["ecosystem"]), str(r["name"]), str(r["version"]))
+               for r in capture.get("resolved") or () if not r.get("development")]
+    try:
+        found = osv.advisories(shipped)
+    except NotKnown:
+        return [], [("pins", "OSV not reached")]
+    problems: list[str] = []
+    for release, items in sorted(found.items(), key=lambda kv: (kv[0].ecosystem, kv[0].name)):
+        serious = [item for item in items if str(item.severity or "").upper() in BAR]
+        if not serious:
+            continue
+        ids = ", ".join(f"{item.id} ({item.severity.lower()})" for item in serious)
+        fixes = [item.fixed for item in serious]
+        if not all(fixes):
+            how = "no fixed release is named yet for every one: replace it"
+        elif all(item.same_major for item in serious):
+            how = f"fixed in {max(fixes, key=osv._numbers)}, in the same major line: bump the pack's pin to a release that brings it"  # noqa: SLF001
+        else:
+            how = f"fixed in {max(fixes, key=osv._numbers)}, a new major line: upgrade the pack's pin with care"  # noqa: SLF001
+        problems.append(f"pins: `{release.name}` {release.version} ({release.ecosystem}) ships {ids}; {how}")
+    return problems, []
+
+
 def runners_of(pack: Any) -> tuple[str, ...]:
     """The test runners a pack's unit command runs, read from the command, its `test` script and the files that
     script runs."""
@@ -254,6 +311,9 @@ def conformance(pack: Any, root: Path = ROOT) -> PackResult:
         result.problems += check_diagnostics(captured(case.source, root), case)
     if not diagnostics:
         result.gaps.append(("diagnostics", language))
+    problems, gaps = check_pins(pack, root)
+    result.problems += problems
+    result.gaps += gaps
     result.problems = list(dict.fromkeys(result.problems))
     return result
 

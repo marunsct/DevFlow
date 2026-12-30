@@ -37,12 +37,25 @@ logger = logging.getLogger(__name__)
 #: Review point: a sprint that cannot be finished.
 ESCALATION_REVIEW = "escalation"
 
-#: How many escalations a run may have before it stops: one decision per
-#: stuck sprint is the expectation, and a run that keeps getting stuck is not
+#: How many escalations one sprint may have before the run stops: one decision per
+#: stuck sprint is the expectation, and a sprint that keeps getting stuck is not
 #: converging on anything. A design escalation the person sent back is not one
 #: of them (TG.3), nor is a suite held for a person (`app.graph.suite_gate`):
 #: a person asking for changes is the run converging on what they want.
+#: Counted for each sprint, and for the design apart, not for the run (LF.2400): measured on a medium run, sprint 1
+#: and sprint 2 each ended at one escalation, the release sent the run back once for its own unit tests, and the
+#: fourth escalation stopped a run whose product passed 89 of its 92 locked tests and every hidden test.
 MAX_ESCALATIONS = 3
+
+
+def _the_cap_s_key(state: Any) -> str:
+    """What an escalation is counted under: the design's, or the current sprint's number."""
+    return DESIGN if _kind(state) == DESIGN else str(int(state.get("current_sprint_index") or 0) + 1)
+
+
+def counted_here(state: Any) -> int:
+    """The escalations already counted where this one is: in the design, or in the current sprint."""
+    return int((state.get("escalations_by_sprint") or {}).get(_the_cap_s_key(state)) or 0)
 
 
 def _root(state: Any) -> str:
@@ -227,10 +240,12 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     if _kind(state) == SUITE:
         return _the_suite_waits_for_a_person(state, error)
     count = int(state.get("escalation_count") or 0) + 1
+    here = counted_here(state) + 1
     root = _root(state)
-    update: dict[str, Any] = {"escalation_count": count}
+    update: dict[str, Any] = {"escalation_count": count, "escalations_by_sprint": {
+        **(state.get("escalations_by_sprint") or {}), _the_cap_s_key(state): here}}
 
-    if count <= MAX_ESCALATIONS and _kind(state) == DESIGN:
+    if here <= MAX_ESCALATIONS and _kind(state) == DESIGN:
         update["design_escalation_count"] = int(state.get("design_escalation_count") or 0) + 1
         from app.graph import design_gate
 
@@ -255,12 +270,13 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             model=_a_model_to_revise_with(getattr(ctx, "judgement_model", None)),
         )
 
-    if count > MAX_ESCALATIONS:
+    if here > MAX_ESCALATIONS:
+        where = "the design" if _the_cap_s_key(state) == DESIGN else f"sprint {_the_cap_s_key(state)}"
         record_decision(
             state, update, point="escalation",
             question="The run is stuck again: how does it go on?",
             options=["stop the run"], decision="stop the run",
-            rationale=f"{count - 1} escalations already; the run is not converging.",
+            rationale=f"{here - 1} escalations already in {where}; the run is not converging.",
         )
         return _handing_on(**update, stage="failed", error=error)
 
@@ -281,7 +297,13 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         return _handing_on(**update, stage="failed", error=error)
 
     deferred = suite.deferred(root)
-    after = len(deferred) + len([e for e in failing if e.get("id") not in deferred])
+    # A criterion an earlier sprint accepted is lost only when a test that sprint passed fails now, not when a later
+    # sprint's test carrying its tag does (LF.2399, `accepted_sprints`).
+    from app.graph import accepted_sprints
+
+    lost = [e for e in failing if e.get("id") not in deferred]
+    still_held = set(accepted_sprints.still_held_from_an_earlier_sprint(state, lost))
+    after = len(deferred) + len([e for e in lost if e.get("id") not in still_held])
     if after * 2 > len(criteria):
         record_decision(
             state, update, point="escalation",
@@ -291,6 +313,8 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             rationale=(
                 f"Deferring {', '.join(str(e.get('id')) for e in failing)} would leave {after} of "
                 f"{len(criteria)} criteria undelivered - more than half the product."
+                + (f" Not counted: {', '.join(sorted(still_held))}, accepted in an earlier sprint, whose tests of "
+                   "then still pass." if still_held else "")
             ),
         )
         return _handing_on(**update, stage="failed", error=error)
@@ -606,6 +630,8 @@ def retry(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             architecture_revision_count=0,
             escalation_count=max(int(state.get("escalation_count") or 0) - 1, 0),
             design_escalation_count=max(int(state.get("design_escalation_count") or 0) - 1, 0),
+            escalations_by_sprint={**(state.get("escalations_by_sprint") or {}),
+                                   DESIGN: max(counted_here(state) - 1, 0)},
         )
     return _handing_on(
         stage="technical_lead",

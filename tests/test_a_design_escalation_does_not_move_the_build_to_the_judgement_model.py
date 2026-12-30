@@ -47,4 +47,4 @@ def test_the_design_escalation_is_counted_as_one(monkeypatch):
                            "repository": SimpleNamespace(root_path="/nowhere")},
                           {}, SimpleNamespace(judgement_model=None))
 
-    assert seen == {"escalation_count": 1, "design_escalation_count": 1}
+    assert seen == {"escalation_count": 1, "design_escalation_count": 1, "escalations_by_sprint": {"design": 1}}

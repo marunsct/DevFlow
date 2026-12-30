@@ -155,8 +155,10 @@ def test_the_person_s_answers(tmp_path) -> None:
 
 def test_a_run_that_keeps_getting_stuck_stops(tmp_path) -> None:
     _suite_with(tmp_path, failing=("AC-2",))
-    update = escalation.escalation(_state(tmp_path, escalation_count=escalation.MAX_ESCALATIONS), CONFIG, None)
+    update = escalation.escalation(_state(tmp_path, escalation_count=escalation.MAX_ESCALATIONS,
+                                          escalations_by_sprint={"1": escalation.MAX_ESCALATIONS}), CONFIG, None)
     assert update["stage"] == "failed"
+    assert "3 escalations already in sprint 1" in update["decisions"][-1]["rationale"]
 
 
 @pytest.mark.parametrize("parallel", [False, True], ids=["linear", "parallel"])

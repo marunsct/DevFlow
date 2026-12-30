@@ -126,6 +126,12 @@ x-app-env: &app-env
   GATING_FINDING_HOLDS_RELEASE: ${GATING_FINDING_HOLDS_RELEASE:-on}
   # LF.2348 (plan item 3, arm C): a gating review finding closes on a check, a work order on a proof (off until measured).
   FINDINGS_CLOSE_ON_A_FAILING_CHECK: ${FINDINGS_CLOSE_ON_A_FAILING_CHECK:-off}
+  # LF.2445 (arm C split): a gating review finding judged by the check it carries (off until measured).
+  REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS: ${REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS:-off}
+  # LF.2445 (arm C split): each work order's stated change looked for before the milestone review (off until measured).
+  WORK_ORDERS_PROVED_BEFORE_THE_REVIEW: ${WORK_ORDERS_PROVED_BEFORE_THE_REVIEW:-off}
+  # LF.2440: a sprint's fixing ends after two rounds that close nothing and change no check (off until measured).
+  FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING: ${FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING:-off}
   # LF.1395: in thorough delivery a red test round takes the harness's own round (off until measured).
   MEASURED_ROUND_WHEN_RED: ${MEASURED_ROUND_WHEN_RED:-off}
   # LF.1406: fix stages keep the files they were reading after a summary (off until measured).

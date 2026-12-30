@@ -127,6 +127,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   flagged `other_brief`); a part's benchmark is its whole brief's, which the chain plan names. (b) Part 1 scored against
   medium-1's hidden tests reads as a SILENT LOSS of the 5 tests of the parts not built (filters, search, reminders,
   stats, the page), though the handover lists those parts as not delivered: a chain's unbuilt parts are named cuts.
+- M2.7 The chained cut is asked once: of three live cuts on 5c8656ca two were taken and one refused (medium-1, 19:23 JST:
+  "part 1 is red by the fit check (25 numbered acceptance criteria, past the 21 ...)"), and that run was built whole
+  though the lane meant to measure chaining. Ask once more with the refusal's reason (a part too large, a statement in
+  no part, a part naming no interface), then run whole; record both attempts.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

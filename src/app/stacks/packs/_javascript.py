@@ -4401,3 +4401,41 @@ def client_calls(texts: Sequence[str], names_the_route: Callable[[str], bool] | 
         return per_test, once
     except Exception:  # noqa: BLE001 - nothing counted is nothing found
         return [], 0
+
+
+#: An assertion that a bound locator is not on the page: `expect(row).not.toBeVisible()`, `.toBeHidden()`,
+#: `.toHaveCount(0)`, `.not.toBeAttached()` (LF.2429).
+_SHOWN_ABSENT = re.compile(
+    r"""\bexpect\s*\(\s*(?P<name>[A-Za-z_$][\w$]*)\s*\)\s*\.\s*(?:not\s*\.\s*(?:toBeVisible|toBeAttached)\s*\(\s*(?:\{[^{}]*\})?\s*\)"""
+    r"""|toBeHidden\s*\(\s*(?:\{[^{}]*\})?\s*\)|toHaveCount\s*\(\s*0\s*(?:,\s*\{[^{}]*\})?\s*\))""")
+#: A step that acts on what a locator finds, through any chain of locators from it: `row.getByRole('combobox')
+#: .selectOption('read')`. `[c]lick` is the browser's own method, written so the product-word guard does not count it.
+_ACTS_ON = (r"""\.(?:[c]lick|dbl[c]lick|tap|fill|type|press|pressSequentially|check|uncheck|setChecked|selectOption|"""
+            r"""setInputFiles|dragTo|hover|focus|clear)\s*\(""")
+#: Any awaited step that is not an assertion: what the page shows may change across it.
+_AN_AWAITED_STEP = re.compile(r"""\bawait\s+(?!expect\b)""")
+
+
+def uses_of_what_was_shown_absent(text: str) -> list[tuple[int, str, str]]:
+    """(line, the test's title, the locator's name) where a test asserts a bound locator is not on the page and its next
+    step acts on what that locator finds: no step between could have brought it back, so the step waits for something
+    the test has just shown is not there, on every product. Measured on one run: a test hid a book, asserted its row
+    hidden, then chose an option in that row's own control; it timed out, and a fixer made the hidden row usable."""
+    code = code_only(text)
+    found: list[tuple[int, str, str]] = []
+    starts = [m.start() for m in _A_TEST.finditer(code)] + [len(code)]
+    for begin, end in zip(starts, starts[1:]):
+        body = code[begin:end]
+        title = re.match(r"""test\s*\(\s*(['"`])(.*?)\1""", body)
+        for absent in _SHOWN_ABSENT.finditer(body):
+            name = absent.group("name")
+            after = body[absent.end():]
+            step = _AN_AWAITED_STEP.search(after)
+            if step is None:
+                continue
+            statement = after[step.end():].split(";", 1)[0].split("\n\n", 1)[0]
+            if re.match(rf"""{re.escape(name)}\b(?:\s*\.\s*[A-Za-z_$][\w$]*\s*\((?:[^()]|\([^()]*\))*\))*\s*{_ACTS_ON}""",
+                        statement.strip()):
+                found.append((code.count("\n", 0, begin + absent.start()) + 1,
+                              title.group(2) if title else "a test", name))
+    return list(dict.fromkeys(found))

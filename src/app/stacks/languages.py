@@ -1344,6 +1344,25 @@ def helper_readings_by_suffix() -> dict[str, object]:
     return readings
 
 
+#: How the table's languages write code inside a quoted literal, each pattern with a group `code` (LF.2427,
+#: `app.acceptance.suite_against_itself`): `${...}` (JavaScript's templates, Kotlin, Swift's `\(...)` aside), `#{...}`
+#: (Ruby, Elixir), and `{...}` in a literal opened with a prefix that formats it (`FORMATTING_PREFIX`: Python's `f`,
+#: C#'s `$`). A literal holding none is the same value wherever it is written.
+INTERPOLATIONS = (r"\$\{(?P<code>[^{}]*)\}", r"#\{(?P<code>[^{}]*)\}")
+FORMATTED = r"\{(?P<code>[^{}]+)\}"
+FORMATTING_PREFIX = re.compile(r"(?i)^(?:[rb]?f[rb]?|\$@?|@\$)$")
+#: Letters that may open a literal without being a name: Python's `r`, `b`, `u`, `f` and pairs, C#'s `@` and `$`.
+LITERAL_PREFIX = re.compile(r"(?i)^(?:[rbuf]|rb|br|rf|fr)$")
+#: Words that are a value of their own or join values in the table's languages, never a name a test binds: the
+#: literal words (`null`, `None`, `true`, ...) and the keywords an expression is written with.
+VALUE_WORDS = frozenset({
+    "true", "false", "True", "False", "TRUE", "FALSE", "null", "nil", "None", "undefined", "NaN", "Infinity",
+    "not", "and", "or", "in", "is", "of", "typeof", "instanceof", "await", "async", "return", "yield", "if", "else",
+    "elif", "then", "do", "unless", "var", "let", "const", "val", "def", "fn", "func", "function", "lambda",
+    "new", "void", "pass", "assert", "mut", "as",
+})
+
+
 #: Any lock file's name, for a pattern over a path.
 LOCKFILE_PATTERN = "|".join(re.escape(name) for name in LOCKFILES)
 

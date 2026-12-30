@@ -11,7 +11,7 @@ Ran 03:42 to about 05:20 JST, alongside five other runs.
 
 - Full marks, with a 21-test locked suite all green, 1 defect raised and fixed, and no fix reverted. The unit tests catch
   every mutation the harness tried.
-- 41 of 99 minutes were waits for the shared model, the largest share among the recent small runs. Six runs were in
+- 41 of 99 minutes were waits for the shared model (about 41%; signups-api had 42%), with six runs in
   flight. The tool failure rate was 0.037, against a mean of 0.022.
 
 ## Features to improve

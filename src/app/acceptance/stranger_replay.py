@@ -83,6 +83,18 @@ ON_A_FRESH_INSTALL = "on a fresh checkout of what ships, installed by its own in
 #: Where the fresh checkout is made, from the workspace root: inside it, where the sandbox runs commands. Removed after.
 FRESH_CHECKOUT = ".harness/fresh-checkout"
 
+#: Where the stand-ins for the project's own tools are made, from the workspace root: the first folder on the replayed
+#: start's PATH, inside the workspace so a command's own container sees it. Removed after (LF.2406).
+STAND_INS = ".harness/stranger-path"
+#: How a stand-in's one printed line begins, when the start runs it and no other copy of its tool is on the PATH.
+STAND_IN_SAYS = "stranger replay: "
+#: What a start gap adds when the start ran a stand-in: the tools it ran by bare name and the project's own copies.
+RAN_BY_ITS_BARE_NAME = ("it runs {names} by its bare name, from the PATH: on a stranger's machine that is whatever copy "
+                        "comes first on their PATH, or none, never the project's own; the start names the project's "
+                        "own copy by its path ({paths})")
+#: The most bytes of a file the start lines run that is read for the tools it names.
+_MOST_SCRIPT_BYTES = 200_000
+
 #: The most of what the product printed that a gap carries.
 MOST_PRINTED = 600
 
@@ -651,13 +663,150 @@ def _a_fresh_install(root: Path, project: str, pack: Any, record: dict[str, Any]
     return target, ""
 
 
+def the_project_s_own_tool_folders(places: Sequence[Path]) -> list[Path]:
+    """The folders of programs the project's own installs made, in each of `places`: the `bin` and `.bin` folder of
+    each folder a package manager or interpreter fills (`languages.INSTALLED`: `.venv/bin`, `node_modules/.bin`).
+    Never raises."""
+    from app.stacks.languages import INSTALLED
+
+    found: list[Path] = []
+    for place in dict.fromkeys(places):
+        for name in sorted(INSTALLED):
+            for programs in (Path(place) / name / "bin", Path(place) / name / ".bin"):
+                try:
+                    if programs.is_dir() and programs not in found:
+                        found.append(programs)
+                except OSError:
+                    continue
+    return found
+
+
+def _the_text_the_start_runs(lines: Sequence[str], where: Path, root: Path) -> str:
+    """The start lines and the text of each script of what ships they run (a word naming a file from `where`, such as
+    `start.sh`), and of each script those run in turn, two levels at most."""
+    texts = ["\n".join(lines)]
+    seen: set[Path] = set()
+    frontier = list(texts)
+    for _ in range(2):
+        named: list[str] = []
+        for text in frontier:
+            named += re.findall(r"[\w./-]+", text)
+        frontier = []
+        for word in dict.fromkeys(named):
+            try:
+                target = (where / word).resolve()
+                if target in seen or not (target == root or root.resolve() in target.parents) or not target.is_file() \
+                        or target.stat().st_size > _MOST_SCRIPT_BYTES:
+                    continue
+                seen.add(target)
+                text = target.read_text(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                continue
+            if "\x00" not in text:
+                texts.append(text)
+                frontier.append(text)
+    return "\n".join(texts)
+
+
+def the_tools_it_names_bare(text: str, folders: Sequence[Path]) -> dict[str, Path]:
+    """Each program of the project's own tool `folders` that `text` names by its bare name (`exec gunicorn`, `command
+    -v vite`), never by a path (`.venv/bin/gunicorn`), with the folder its first copy is in."""
+    named: dict[str, Path] = {}
+    for folder in folders:
+        try:
+            programs = sorted(entry.name for entry in folder.iterdir()
+                              if not entry.name.startswith(".") and (entry.is_symlink() or entry.is_file()))
+        except OSError:
+            continue
+        for name in programs:
+            if name not in named and re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w./-])", text):
+                named[name] = folder
+    return named
+
+
+def _a_stand_in(name: str, folder: str) -> str:
+    """A shell program named `name` that runs the next copy of `name` on the PATH after its own folder, or, with none,
+    says the start ran the project's tool by its bare name and exits 127, as a missing command does."""
+    said = (f"{STAND_IN_SAYS}`{name}` was run by its bare name from the PATH. A stranger's machine has another "
+            f"`{name}` there, or none, not the project's own in `{folder}`: the start names that copy by its path.")
+    return ("#!/bin/sh\n"
+            "# The stranger replay's stand-in for a tool the start runs by its bare name (LF.2406).\n"
+            'own="${0%/*}"\n'
+            "IFS=:\n"
+            "for place in $PATH; do\n"
+            '  if [ -n "$place" ] && [ "$place" != "$own" ] && [ -f "$place"/' + shlex.quote(name)
+            + ' ] && [ -x "$place"/' + shlex.quote(name) + " ]; then\n"
+            "    unset IFS\n"
+            '    exec "$place"/' + shlex.quote(name) + ' "$@"\n'
+            "  fi\n"
+            "done\n"
+            f"echo {shlex.quote(said)} >&2\n"
+            "exit 127\n")
+
+
+def make_the_stand_ins(root: Path, tools: dict[str, Path]) -> Path | None:
+    """Write a stand-in (`_a_stand_in`) for each of `tools` into the workspace's `STAND_INS` folder; the folder, or None
+    when there is none to write."""
+    if not tools:
+        return None
+    folder = root / STAND_INS
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, home in tools.items():
+        try:
+            shown = home.relative_to(root).as_posix()
+        except ValueError:
+            shown = home.as_posix()
+        stand_in = folder / name
+        stand_in.write_text(_a_stand_in(name, shown.split(FRESH_CHECKOUT + "/", 1)[-1]))
+        stand_in.chmod(0o755)
+    return folder
+
+
+def a_path_without_the_project_s_folders(path: str, root: Path) -> str:
+    """`path` without any folder in the workspace (the project's virtualenv, a tool folder of its installs) and without
+    any interpreter environment's own programs (a folder beside a `pyvenv.cfg`, the harness's own among them): what a
+    stranger's PATH has that the run's does not."""
+    kept: list[str] = []
+    workspace = os.path.realpath(root)
+    for entry in str(path or "").split(os.pathsep):
+        if not entry:
+            continue
+        real = os.path.realpath(entry)
+        if real == workspace or real.startswith(workspace + os.sep):
+            continue
+        if os.path.isfile(os.path.join(os.path.dirname(real), "pyvenv.cfg")):
+            continue
+        if entry not in kept:
+            kept.append(entry)
+    return os.pathsep.join(kept)
+
+
+def _what_the_stand_ins_said(output: str, tools: dict[str, Path], root: Path) -> str:
+    """`RAN_BY_ITS_BARE_NAME` for the stand-ins whose words are in `output`; "" when none ran."""
+    ran = [name for name in tools if f"{STAND_IN_SAYS}`{name}`" in str(output or "")]
+    if not ran:
+        return ""
+
+    def own(name: str) -> str:
+        try:
+            shown = (tools[name] / name).relative_to(root).as_posix()
+        except ValueError:
+            shown = (tools[name] / name).as_posix()
+        return f"`{shown.split(FRESH_CHECKOUT + '/', 1)[-1]}`"
+
+    return RAN_BY_ITS_BARE_NAME.format(names=", ".join(f"`{name}`" for name in ran),
+                                       paths=", ".join(own(name) for name in ran))
+
+
 def _the_start(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None = None) -> str:
     """A gap when the README's start does not start the product; "" when it does or could not be tried. The fresh
-    checkout it is started in is removed afterwards, whatever happened."""
+    checkout it is started in, and the stand-ins put on its PATH, are removed afterwards, whatever happened."""
     try:
         return _the_start_in(root, project, pack, record, runner)
     finally:
         shutil.rmtree(root / FRESH_CHECKOUT, ignore_errors=True)
+        shutil.rmtree(root / STAND_INS, ignore_errors=True)
 
 
 def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:
@@ -717,20 +866,34 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
             where = fresh / where.relative_to(source) if not above \
                 else root / FRESH_CHECKOUT / where.relative_to(root)
     wait = max(5.0, float(timeout_for("start", root)) - 5.0)
+    # As a stranger's machine runs it (LF.2406): no folder of the project's own installs ahead on the PATH, and each
+    # tool of theirs that the start names by its bare name first found as a stand-in, which runs the next copy on the
+    # PATH and, with none, says so. Measured on a delivered service: its start file ran `command -v gunicorn && exec
+    # gunicorn`; here the project's virtualenv led the PATH and the replay passed, and the scorer's PATH led to
+    # another environment's copy, without the product's framework, so not one hidden test could reach it.
+    tools = the_tools_it_names_bare(_the_text_the_start_runs(lines, where, root),
+                                    the_project_s_own_tool_folders([where, *([fresh] if fresh else []), source, root]))
+    stand_ins = make_the_stand_ins(root, tools)
     if product_code_runs_in_its_own_container():
+        # The image's own PATH, with only the stand-ins in front of it: a caller's PATH takes the project's
+        # virtualenv off the front (`sandbox._container_environment`).
         status, output = start_probe._probe_in_its_container(  # noqa: SLF001 - the start probe's runner
-            root, where, {"PORT": str(port)}, route, command=script, wait=wait, printed=True)
+            root, where, {"PORT": str(port), "PATH": str(stand_ins or "")}, route, command=script, wait=wait,
+            printed=True)
         if not status:
             return ""
     else:
+        env = product_environment(str(root), {"PORT": str(port)})
+        env["PATH"] = os.pathsep.join(part for part in (str(stand_ins or ""),
+                                                        a_path_without_the_project_s_folders(env["PATH"], root)) if part)
         status, output = start_probe._probe_here(  # noqa: SLF001
-            where, product_environment(str(root), {"PORT": str(port)}), route, command=script, wait=wait,
-            printed=True)
+            where, env, route, command=script, wait=wait, printed=True)
     if answered_well(status, strict):
         return ""
     shown = " && ".join(lines)
+    bare = _what_the_stand_ins_said(output, tools, root)
     return _gap(f"{README_START_FAILS}`{shown[:300]}` (only `PORT` set{', ' + ON_A_FRESH_INSTALL if fresh else ''}) - "
-                f"{status}. It printed: {_printed(output)}")
+                f"{status}{'; ' + bare if bare else ''}. It printed: {_printed(output)}")
 
 
 def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:

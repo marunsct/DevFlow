@@ -52,11 +52,55 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
+#: The only names of the scorer's own environment a product, its tests and the scorer's installs are given, as every
+#: sandbox command is (`app.tools.sandbox._ENV_PASSTHROUGH`): its locale, its zone and the way out to the network.
+_PASSED_ON = ("LANG", "LC_ALL", "TZ", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy")
+#: Where a stranger's PATH starts when nothing of the scorer's is left on it.
+_A_PLAIN_PATH = "/usr/local/bin:/usr/bin:/bin"
+
+
+def a_stranger_s_path(path: str) -> str:
+    """`path` without the programs of any interpreter environment (a folder beside a `pyvenv.cfg`, the scorer's own
+    among them, or the scorer's own interpreter's folder) and without a project's tool folder (`node_modules/.bin`):
+    the folders a stranger's machine has, not the harness's (LF.2408)."""
+    own = os.path.realpath(os.path.join(sys.prefix, "bin")) if sys.prefix != sys.base_prefix else ""
+    kept: list[str] = []
+    for entry in str(path or "").split(os.pathsep):
+        if not entry or entry in kept:
+            continue
+        real = os.path.realpath(entry)
+        if real == own or os.path.isfile(os.path.join(os.path.dirname(real), "pyvenv.cfg")) \
+                or real.replace(os.sep, "/").endswith("/node_modules/.bin"):
+            continue
+        kept.append(entry)
+    return os.pathsep.join(kept) or _A_PLAIN_PATH
+
+
+def a_product_s_environment() -> dict:
+    """The environment a scored product starts in, built from nothing (LF.2407): `_PASSED_ON`, a stranger's PATH, a home
+    of the scorer's own (caches kept across scores, never the worker's home), and where the scorer's browsers are.
+
+    Measured: the scorer started each product with the worker's whole environment, less `VIRTUAL_ENV`: every scored
+    product, a program a model wrote, was handed the database's, the signing key's, the object store's and the model
+    providers' secrets, the harness's settings and import path, and a PATH led by the harness's own virtualenv, whose
+    `gunicorn` a start file ran by its bare name - a product that crashed on a tool it never shipped, and one class of
+    product that would pass on tools it never shipped. Not the scorer's own virtualenv either: a start script that
+    honoured `VIRTUAL_ENV` started the scorer's interpreter and failed every hidden test.
+    """
+    environment = {key: os.environ[key] for key in _PASSED_ON if os.environ.get(key)}
+    environment["PATH"] = a_stranger_s_path(os.environ.get("PATH", ""))
+    home = RUNNERS / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    environment["HOME"] = str(home)
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or os.path.expanduser("~/.cache/ms-playwright")
+    if os.path.isdir(browsers):
+        environment["PLAYWRIGHT_BROWSERS_PATH"] = browsers
+    return environment
+
+
 def _run(argv: list[str], cwd: Path, env: dict | None = None, timeout: int = 900) -> subprocess.CompletedProcess:
-    # Not the scorer's own virtualenv: a product's start script that honours VIRTUAL_ENV started the scorer's interpreter
-    # (without the product's framework) and failed every hidden test. A stranger starts it with no one else's active.
-    inherited = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
-    return subprocess.run(argv, cwd=cwd, env={**inherited, **(env or {})}, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(argv, cwd=cwd, env={**a_product_s_environment(), **(env or {})}, capture_output=True,
+                          text=True, timeout=timeout)
 
 
 def _node_runner() -> Path:
@@ -88,6 +132,26 @@ def _python_runner() -> Path:
     return python
 
 
+def _its_own_basetemp(work: Path, part: str) -> str:
+    """pytest's `--basetemp` for one set's run, inside this score's own work folder (LF.2409).
+
+    Measured on a service whose capability set scored 0/6 with a pytest internal error and no report, and 6/6 when it
+    was scored again alone: two scores ran at once, and every pytest run of the user shares one temporary folder
+    (`/tmp/pytest-of-<user>`), which each run prunes as it starts.
+    """
+    return f"--basetemp={work / ('pytest-tmp-' + part)}"
+
+
+def _the_version_it_was_made_for(venv: Path) -> str:
+    """The `major.minor` a virtualenv's `pyvenv.cfg` says it was made with; "" when it does not say."""
+    try:
+        text = (venv / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    found = re.search(r"^\s*version(?:_info)?\s*=\s*(\d+)\.(\d+)", text, re.M)
+    return f"{found.group(1)}.{found.group(2)}" if found else ""
+
+
 def _a_virtualenv_that_runs_here(product: Path, notes: list[str]) -> None:
     """Rebuild a product's `.venv` from its own requirements when its interpreter does not run here.
 
@@ -99,8 +163,13 @@ def _a_virtualenv_that_runs_here(product: Path, notes: list[str]) -> None:
     python = product / ".venv" / "bin" / "python"
     if not (python.is_symlink() or python.exists()):
         return
-    if python.exists() and _run([str(python), "-c", "pass"], product, timeout=60).returncode == 0:
-        return
+    if python.exists():
+        # Its interpreter runs, and is the version its packages were installed for: a 3.12 virtualenv whose `python`
+        # links to a 3.14 interpreter here runs `pass` and imports none of its packages (LF.2409).
+        ran = _run([str(python), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"], product, timeout=60)
+        made_for = _the_version_it_was_made_for(product / ".venv")
+        if ran.returncode == 0 and (not made_for or ran.stdout.strip() == made_for):
+            return
     shutil.rmtree(product / ".venv", ignore_errors=True)
     made = _run([sys.executable, "-m", "venv", str(product / ".venv")], product, timeout=300)
     installed = None
@@ -375,7 +444,7 @@ def _the_quality_set(bench: Path, work: Path, runner: str, env: dict, notes: lis
     # The benchmark's own folder too: a quality test may hold the product to data in its bench.json (a stale-knowledge
     # family's `asked_release`), and the set runs from a copy.
     ran = _run([str(_python_runner()), "-m", "pytest", str(work / "quality"), "-q", f"--junitxml={report}",
-                "-p", "no:cacheprovider"], work, {**env, "DATA_DIR": str(data), "BENCH_DIR": str(bench.resolve())},
+                "-p", "no:cacheprovider", _its_own_basetemp(work, "quality")], work, {**env, "DATA_DIR": str(data), "BENCH_DIR": str(bench.resolve())},
                timeout=1200)
     found = _junit(report)
     if not found:
@@ -428,7 +497,8 @@ def _score_in(
             # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
             # own layout) imports from there once installed, and was scored 0 as a collection failure before.
             env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
-        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider"], work, env, timeout=1200)
+        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider",
+                    _its_own_basetemp(work, "hidden")], work, env, timeout=1200)
     tests = _junit(report)
     if not tests:
         notes.append("the hidden tests produced no report: " + (ran.stdout + ran.stderr)[-1500:])
@@ -514,7 +584,7 @@ def _the_capability_set(bench: Path, work: Path, spec: dict, notes: list[str]) -
         if kind == "library":
             env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
         ran = _run([str(_python_runner()), "-m", "pytest", str(tests), "-q", f"--junitxml={report}",
-                    "-p", "no:cacheprovider"], work, env, timeout=1200)
+                    "-p", "no:cacheprovider", _its_own_basetemp(work, "capability")], work, env, timeout=1200)
     found = _junit(report)
     if not found:
         notes.append("the capability tests produced no report: " + (ran.stdout + ran.stderr)[-800:])

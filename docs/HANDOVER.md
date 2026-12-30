@@ -176,7 +176,9 @@ All are `scripts/loop/loop.sh <subcommand>`. Those marked L need `LOOP_USER`/`LO
 
 Also: `scripts/loop/verify_packs.py` (every stack pack scaffolds; run after any pack template change, via
 `nightly` or in the worker), `scripts/loop/pack_conformance.py` (on the host, no model: the failing direction of each
-pack against captured outputs, and the runners and languages with none), `scripts/loop/build_sandbox_images.sh`, `scripts/loop/compose_up.sh app worker`
+pack against captured outputs, and the runners and languages with none; its pins check asks OSV whether what a
+product on the pack ships, as captured in `tests/captured/pack-resolutions/`, carries an advisory - after a pin change,
+capture the resolution again from the first run on the new pin, else it reads "captured on other pins"), `scripts/loop/build_sandbox_images.sh`, `scripts/loop/compose_up.sh app worker`
 (compose up that unsticks containers left at `Created`), `scripts/loop/restart_watch.sh [report]` (machine
 state sampler for host crashes), `python -m app.server.manage` in the worker (`failed-tasks`, `recover-orphans`,
 `workspaces`, `checkpoints`, `list-users`, `create-user`, `--help`).
@@ -487,8 +489,10 @@ Exit code 127 is a program missing from the image; exit code 0 at once is a comm
 
 The overlay gives a fetching command the internal `devflow-sandbox-egress` network, whose only way out is the egress
 proxy (`deploy/sandbox-egress`), HTTPS tunnels to the hosts in `allowed-hosts.txt` only; a toolchain that fetches
-elsewhere fails naming the host: add it there (and to `INSTALL_ALLOWED_HOSTS` if the install check refuses it), then
-`docker compose build sandbox-egress && docker compose up -d sandbox-egress`. The way back is the two `.env` lines
+elsewhere fails naming the host (the proxy's log: `refused: <host>:443 is not on the list`): add it to that language's
+`fetch_hosts` row in `src/app/stacks/languages.py` and run `scripts/loop/egress_list.py`, which writes the file (a test
+holds the file to it; an operator's own registry, also in `INSTALL_ALLOWED_HOSTS`, is added after each generation),
+then `docker compose build sandbox-egress && docker compose up -d sandbox-egress`. The way back is the two `.env` lines
 removed and a deploy.
 
 **Escape check (U4).** `loop.sh deploy` ends with it; `loop.sh escape-check` runs it alone. It runs a program as a

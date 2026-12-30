@@ -40,6 +40,7 @@ class _Notes(BaseHTTPRequestHandler):
 
     limits: dict = {}  # field -> the most characters it takes
     refused_with = 400
+    unique: tuple = ()  # fields no two records may share: a second record with the same value answers 409
     records: dict = {}
 
     def log_message(self, *args):  # noqa: D401 - quiet
@@ -69,6 +70,9 @@ class _Notes(BaseHTTPRequestHandler):
         for field, most in cls.limits.items():
             if len(str(body.get(field) or "")) > most:
                 return self._answer(cls.refused_with, {"error": f"{field} must be at most {most} characters"})
+        for field in cls.unique:
+            if any(record.get(field) == body.get(field) for record in cls.records.values()):
+                return self._answer(409, {"error": f"{field} already in use"})
         new = len(cls.records) + 1
         cls.records[new] = {k: v for k, v in body.items() if isinstance(v, str)}
         return self._answer(201, {"id": new, **cls.records[new]})
@@ -130,6 +134,15 @@ def test_a_refusal_of_a_field_the_brief_holds_to_a_most_length_is_not_found(tmp_
                          ids=["keeps the long text", "refuses the whole request as too large"])
 def test_a_service_keeping_the_long_text_or_refusing_it_as_too_large_is_not_found(tmp_path, faults):
     report, found = _probe(tmp_path, BRIEF_WITH_NO_LIMIT, **faults)
+
+    assert report.found and found == []
+
+
+def test_a_conflict_on_a_value_the_product_holds_unique_is_not_read_as_a_length_refusal(tmp_path):
+    """Measured on a medium run: the probe sends the example body again with one field made long, so a field the
+    product holds unique answered 409 "already in use", and "a long value was refused where the brief sets no limit"
+    was raised 15 times though the product sets no length limit at all."""
+    report, found = _probe(tmp_path, BRIEF_WITH_NO_LIMIT, unique=("title",))
 
     assert report.found and found == []
 

@@ -84,9 +84,40 @@ def writes_at_once_now_kept(root: str | Path, broken: list[str], after: Any, *, 
 WRITES_AT_ONCE_KEPT = "WRITES_AT_ONCE_KEPT"
 
 
+def a_probe_s_finding_now_answered(root: str | Path, broken: list[str], after: Any, description: str, *,
+                                   product_runs: bool) -> bool:
+    """Whether a fix that broke only unit tests stays because the harness's probe that raised its defect, asked again of
+    the fixed product, no longer finds it (`interface_contract.still_raised`). Never raises.
+
+    Measured on a notes service (9 of 9 hidden tests, "not deliverable"): the edge probe found a list sent as a text
+    field taken with 201 and stored as ""; two fixes made the product refuse it, and each was reverted for one unit test
+    that pinned the very answer the fix replaced ("a non-string body field stores an empty text and answers 201"); the
+    release then blocked on the same finding. Across the week 29 of 133 fixes of probe findings were reverted for the
+    product's own unit tests. A probe holds the product to its contract and the brief; a unit test the workers wrote that
+    pins the replaced answer is raised to be brought up to date, as for a locked test a fix made pass. Always on: a bug
+    fix (owner, 2026-11-05).
+    """
+    try:
+        if not broken or not product_runs or not getattr(after, "unit_ran", False):
+            return False
+        if not all(str(item).startswith(_UNIT) for item in broken):
+            return False  # a locked test, the build or the install: judged as before
+        from app.acceptance import interface_contract
+
+        return interface_contract.still_raised(root, str(description or "")) is False
+    except Exception:  # noqa: BLE001 - judged as before
+        logger.debug("Could not ask the probe again whether the fix answered its finding", exc_info=True)
+        return False
+
+
+#: What a fix kept because the probe that raised its defect no longer finds it made pass, in place of locked tests.
+PROBE_FINDING_ANSWERED = "PROBE_FINDING_ANSWERED"
+
+
 def note(root: str | Path, broken: list[str], locked: list[str], gone: list[str]) -> None:
     """Keep what a kept fix broke for `raised`, which the node holding the state calls. `locked` is the locked tests
-    it made pass, or `[WRITES_AT_ONCE_KEPT]` for one kept because writes made at once are now kept. Never raises."""
+    it made pass, `[WRITES_AT_ONCE_KEPT]` for one kept because writes made at once are now kept, or
+    `[PROBE_FINDING_ANSWERED]` for one kept because the probe that raised its defect no longer finds it. Never raises."""
     path = Path(root) / STORE
     try:
         found = _read(path)
@@ -118,6 +149,17 @@ def what_it_says(locked: list[str], gone: bool) -> str:
             "answer that it was out of date. If it asserts something the criteria ask for, repair the product so both "
             "hold, and keep every write sent at the same moment: a change that loses them again is not a fix."
         )
+    if locked == [PROBE_FINDING_ANSWERED]:
+        return (
+            ("No test of that name ran" if gone else "It fails")
+            + " since a fix that answered a finding of the harness's own check of the product's interface (the check, "
+            "asked again of the fixed product, no longer finds it). The fix was kept: the check holds the product to its "
+            "contract and the brief. Where the unit test pins the answer the fix replaced - a value accepted, stored or "
+            "converted that the check found should be refused, a status or a message from before - change what it "
+            "asserts to what the product now does, keep the test's name, and say in your answer that it was out of date. "
+            "If it asserts something the brief itself states, repair the product so both hold; a change that brings the "
+            "check's finding back is not a fix."
+        )
     named = ", ".join(f"`{name}`" for name in locked)
     return (
         ("No test of that name ran" if gone else "It fails")
@@ -146,6 +188,8 @@ def raised(state: Any) -> list[Any]:
             reproduction_steps="Run the unit tests in the project directory.",
             expected_behavior=("It passes, and writes sent at the same moment are each kept."
                                if list(item.get("locked") or []) == [WRITES_AT_ONCE_KEPT]
+                               else "It passes, and the harness's check of the interface still finds nothing."
+                               if list(item.get("locked") or []) == [PROBE_FINDING_ANSWERED]
                                else "It passes, and so does the locked acceptance test it disagrees with."),
             actual_behavior=what_it_says(list(item.get("locked") or []), bool(item.get("gone"))),
             affected_files=[],

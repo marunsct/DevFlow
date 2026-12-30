@@ -989,12 +989,21 @@ def _measured_again_if_it_changed(root: Any, left_out: list[str] | None = None,
 #: What a product that runs only inside the harness names: its home folder, as `repository.HARNESS_HOME_FOLDER`.
 _THE_HARNESS_S_HOME = ".agent-home"
 
+#: What a test or a start printed to a file: a log (`server.log`, `startup-test-3.log`, a rotated `app.log.1`) or a
+#: shell's `nohup.out`. What the product loads is its sources, its manifests and its start lines, never these.
+_A_RUN_S_OWN_OUTPUT = re.compile(r"\.log(?:\.\d+)?$|^nohup\.out$", re.I)
+
 
 def _the_harness_s_own_folders_named(root: Any) -> list[str]:
     """A blocking gap for each product file that names the harness's own home folder; [] otherwise. Never raises.
 
     Measured on a C# run: a `nuget.config` pointing NuGet at `/workspace/.agent-home/.nuget/packages/` let the product
     pass its whole suite inside the harness and fail to restore anywhere else - 0 of 9 hidden tests, delivered.
+
+    Read over what the product loads - its sources, manifests and start lines - and not over what a run printed to a
+    file (`_A_RUN_S_OWN_OUTPUT`). Measured on a service run, 10 of 10 hidden tests: its unit tests wrote
+    `startup-test-*.log` into the project folder, each log carried the sandbox's home path, and the five logs were read
+    as the product depending on the harness's folder - the run's only blocking gap, a false alarm.
     """
     try:
         from app.analysis.walk import files_under
@@ -1007,7 +1016,7 @@ def _the_harness_s_own_folders_named(root: Any) -> list[str]:
         named = []
         for path in sorted(files_under(base, not_read)):
             try:
-                if path.stat().st_size > 1_000_000:
+                if path.stat().st_size > 1_000_000 or _A_RUN_S_OWN_OUTPUT.search(path.name):
                     continue
                 if _THE_HARNESS_S_HOME in path.read_text(encoding="utf-8", errors="ignore"):
                     named.append(str(path.relative_to(Path(root))))

@@ -61,7 +61,44 @@ ADDRESS_TAKEN = re.compile(
     re.I,
 )
 
+#: A fetch the network cut off, as installers and the tools they call print it, whatever the toolchain: a connection
+#: refused, reset, timed out or unreachable (the C library's and Node's error names, curl's wording), a proxy that
+#: refused the tunnel, and a fetch the runtime cancelled. Measured on a guestbook service (9 of 9 hidden tests, "not
+#: deliverable"): the release's fresh install of a native module fetched its runtime's headers through the egress
+#: proxy, the proxy refused the host, the build printed only "Request was cancelled", and the install exiting 1 was
+#: read as the product failing to install.
+_A_FETCH_CUT_OFF = re.compile(
+    r"[^\n]*(?:\b(?:ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ENOTFOUND|ESOCKETTIMEDOUT|"
+    r"UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)\b|\bfetch failed\b|\bRequest was cancell?ed\b|"
+    r"\bmakeAppropriateNetworkError\b|Tunnel connection failed|tunneling socket could not be established|"
+    r"CONNECT tunnel failed|Proxy CONNECT aborted|\bProxyError\b|from proxy after CONNECT|Connection reset by peer|"
+    r"Network is unreachable|Failed to connect to \S+ port \d+|Connection timed out)[^\n]*",
+    re.I,
+)
+#: A connection to the machine the command runs on: the product's own install script reaching for a service of its
+#: own, not the network cutting a fetch off.
+_THIS_MACHINE = re.compile(r"\b(?:localhost|127\.0\.0\.1|0\.0\.0\.0)\b|\[::1\]")
+#: A URL an install prints as it fetches it: `GET https://...`, `Downloading https://...`, `Fetching https://...`.
+_A_FETCHED_URL = re.compile(r"\b(?:GET|Downloading(?: from [\w.-]+:)?|Download|Fetching|fetch)\s+(https?://[^\s'\"`<>]+)",
+                            re.I)
+
 T = TypeVar("T")
+
+
+def a_fetch_cut_off(outcome: Any) -> str:
+    """Why an install that failed failed on its network rather than on the product, with the fetch it was making when
+    it printed one; "" when its output shows no fetch cut off, or the command had no network. The name-resolution case
+    is `why`'s."""
+    if not isinstance(outcome, dict) or str(outcome.get("network") or "") == "none":
+        return ""
+    said = "\n".join(str(outcome.get(key) or "") for key in ("error", "stdout", "stderr"))
+    cut = next((found.group(0).strip() for found in _A_FETCH_CUT_OFF.finditer(said)
+                if not _THIS_MACHINE.search(found.group(0))), "")
+    if not cut:
+        return ""
+    fetched = _A_FETCHED_URL.findall(said)
+    while_ = f" while fetching {fetched[-1][:200]}" if fetched else ""
+    return f"a fetch the install needed was cut off by the network{while_}: {cut[:200]}"
 
 
 def why(outcome: Any, *, reached_tests: bool = False) -> str:

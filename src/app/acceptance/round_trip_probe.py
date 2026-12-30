@@ -12,7 +12,7 @@ value of one line. This probe holds the product to two round trips compiled from
 - kept whole: for the create line and the example body it takes, each free-text field (not an id, a secret, an
   address or a date) is sent `A_LONG_TEXT` - many lines of ordinary text, under common body-size limits - and the
   record is read back through the contract's `GET` of one record, else its list. A value accepted and read back
-  otherwise, or a read that fails, is a finding; so is a refusal (a 4xx but 401, 403, 413 and 429) of a field whose
+  otherwise, or a read that fails, is a finding; so is a refusal (a 4xx but 401, 403, 409, 413 and 429) of a field whose
   plain example the create took, when neither the brief nor its criteria hold that field to a most length
   (`interface_contract.fields_held_to_a_ceiling`). Measured (LF.1298): a hidden test writing a 26,000-character body
   failed in 17 of 95 scored runs; on one the specification alone added "body max 10000 characters", the product
@@ -67,8 +67,11 @@ _NOT_FREE_TEXT = frozenset({
 _READS_AS_A_NUMBER = re.compile(r"^\s*[-+]?(?:\d[\d,_ ]*)?\.?\d+(?:[eE][-+]?\d+)?\s*$")
 _WORDS = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 
-#: Refusals of a long value never judged: a sign-in asked first, a whole request too large, too many requests.
-REFUSAL_NOT_JUDGED = (401, 403, 413, 429)
+#: Refusals of a long value never judged: a sign-in asked first, a conflict, a whole request too large, too many
+#: requests. A conflict (409): the probe sends the example body again with one field made long, so a field the product
+#: holds unique answers "already in use" for the value it kept, not for the long one. Measured on a medium run: that
+#: 409 was raised 15 times as "a long value was refused where the brief sets no limit".
+REFUSAL_NOT_JUDGED = (401, 403, 409, 413, 429)
 
 #: Why a test was skipped, as the coverage records it.
 TOOK_NO_EXAMPLE_BODY = "the create line took none of the example bodies"

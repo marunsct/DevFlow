@@ -990,53 +990,64 @@ def _inputs(path: str, block: str) -> set[str]:
     return found
 
 
-def repairs_that_dropped_their_distinguishing_input(root: str | Path) -> list[str]:
-    """A finding for each test under repair whose locked version gave an input no other test of the suite gives, and
-    whose repaired version keeps none of those and gives none of its own (LF.2431); [] when none."""
-    try:
-        from app.acceptance import suite, suite_repair
+def _repairs_that_dropped_their_distinguishing_input(root: str | Path) -> list[tuple[str, str, str, str, set[str],
+                                                                                  list[str], list[str]]]:
+    """(file, test, its text as locked, its text now, the inputs it dropped, the tests giving what it gives now, those of
+    them the product passed) for each test under repair whose locked version gave an input no other test of the suite
+    gives, and whose repaired version keeps none of those and gives nothing other tests do not."""
+    from app.acceptance import suite, suite_repair
 
-        state = suite._state(root)
-        under_repair = [str(name) for name in state.get("repairing") or []]
-        if "lock" in state or not under_repair:
-            return []
-        shown = suite_repair.shown_by_the_harness(root)
-        root_path = Path(root)
-        locked = suite._the_files_of(root_path / suite.SNAPSHOT_DIR)
-        now: dict[tuple[str, str], str] = {}
-        before: dict[tuple[str, str], str] = {}
-        for path in suite.suite_files(root):
-            relative = path.relative_to(root_path).as_posix()
-            text = path.read_text(encoding="utf-8", errors="replace")
-            for title, block in suite._tests_by_name(relative, text).items():
-                now[(relative, title)] = block
-            if relative in locked:
-                for title, block in suite._tests_by_name(relative, locked[relative]).items():
-                    before[(relative, title)] = block
-        passed = {str(t.get("name", "")) for c in (suite.last_result(root).get("criteria") or {}).values()
-                  if isinstance(c, dict) for t in c.get("tests") or [] if isinstance(t, dict)
-                  and t.get("outcome") == "passed"}
-        findings: list[str] = []
-        for (relative, title), block in now.items():
-            was = before.get((relative, title))
-            if was is None or was == block:
-                continue
-            if not any(suite._same_test(title, name) for name in under_repair) or any(
-                    suite._same_test(title, name) for name in shown):
-                continue
-            others = {key: _inputs(key[0], other) for key, other in now.items() if key != (relative, title)}
-            given_elsewhere = set().union(*others.values()) if others else set()
-            distinct_before = _inputs(relative, was) - given_elsewhere
-            after = _inputs(relative, block)
-            if not distinct_before or distinct_before & after or after - given_elsewhere:
-                continue
-            sharing = [key[1] for key, values in others.items() if after and after <= values or values & after]
-            passing = [name for name in sharing if any(suite._same_test(name, p) for p in passed)]
+    state = suite._state(root)
+    under_repair = [str(name) for name in state.get("repairing") or []]
+    if "lock" in state or not under_repair:
+        return []
+    shown = suite_repair.shown_by_the_harness(root)
+    root_path = Path(root)
+    locked = suite._the_files_of(root_path / suite.SNAPSHOT_DIR)
+    now: dict[tuple[str, str], str] = {}
+    before: dict[tuple[str, str], str] = {}
+    for path in suite.suite_files(root):
+        relative = path.relative_to(root_path).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for title, block in suite._tests_by_name(relative, text).items():
+            now[(relative, title)] = block
+        if relative in locked:
+            for title, block in suite._tests_by_name(relative, locked[relative]).items():
+                before[(relative, title)] = block
+    passed = {str(t.get("name", "")) for c in (suite.last_result(root).get("criteria") or {}).values()
+              if isinstance(c, dict) for t in c.get("tests") or [] if isinstance(t, dict)
+              and t.get("outcome") == "passed"}
+    found = []
+    for (relative, title), block in now.items():
+        was = before.get((relative, title))
+        if was is None or was == block:
+            continue
+        if not any(suite._same_test(title, name) for name in under_repair) or any(
+                suite._same_test(title, name) for name in shown):
+            continue
+        others = {key: _inputs(key[0], other) for key, other in now.items() if key != (relative, title)}
+        given_elsewhere = set().union(*others.values()) if others else set()
+        distinct_before = _inputs(relative, was) - given_elsewhere
+        after = _inputs(relative, block)
+        if not distinct_before or distinct_before & after or after - given_elsewhere:
+            continue
+        sharing = [key[1] for key, values in others.items() if values & after]
+        passing = [name for name in sharing if any(suite._same_test(name, p) for p in passed)]
+        found.append((relative, title, was, block, distinct_before, sharing, passing))
+    return found
+
+
+def repairs_that_dropped_their_distinguishing_input(root: str | Path) -> list[str]:
+    """A finding for each test under repair that `_repairs_that_dropped_their_distinguishing_input` names (LF.2431); []
+    when none. Never raises."""
+    try:
+        findings = []
+        for relative, title, _, _, dropped, sharing, passing in _repairs_that_dropped_their_distinguishing_input(root):
             alike = (f" - the inputs of {', '.join(f'`{n}`' for n in (passing or sharing)[:3])}"
                      + (", which the product already passed" if passing else "")) if sharing else ""
             findings.append(
                 f"`{relative}`: the repair of `{title}` took out the input(s) no other test gives - "
-                + ", ".join(f"'{value[:60]}'" for value in sorted(distinct_before)[:4])
+                + ", ".join(f"'{value[:60]}'" for value in sorted(dropped)[:4])
                 + f" - and what it gives now, other tests already give{alike}. The test keeps its name and no longer "
                 "tells apart the case it was locked to show. A repair corrects what is wrong in the test, never its "
                 "point: keep a case of its own that a product missing the criterion's point fails, with its expected "
@@ -1047,6 +1058,25 @@ def repairs_that_dropped_their_distinguishing_input(root: str | Path) -> list[st
         return []
 
 
-__all__ = ["checks_that_never_read_the_product", "repairs_that_dropped_their_distinguishing_input",
+def put_back_repairs_that_dropped_their_distinguishing_input(root: str | Path) -> list[str]:
+    """Each test `repairs_that_dropped_their_distinguishing_input` names, put back as it was locked; the titles. At the
+    review's limit no round is left to send it back, and a test locked on a case others already show is the loss this
+    guards against (LF.2431). Never raises."""
+    try:
+        put_back = []
+        for relative, title, was, block, *_ in _repairs_that_dropped_their_distinguishing_input(root):
+            path = Path(root) / relative
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if text.count(block) == 1:
+                path.write_text(text.replace(block, was, 1), encoding="utf-8")
+                put_back.append(title)
+        return put_back
+    except Exception:  # noqa: BLE001 - the suite stays as the writers left it
+        logger.debug("Could not put back the repaired tests' inputs", exc_info=True)
+        return []
+
+
+__all__ = ["checks_that_never_read_the_product", "put_back_repairs_that_dropped_their_distinguishing_input",
+           "repairs_that_dropped_their_distinguishing_input",
            "steps_on_what_the_test_showed_absent", "tests_that_create_one_unique_value_twice"]
 

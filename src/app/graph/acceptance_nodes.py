@@ -1271,6 +1271,13 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     if rounds >= MAX_ACCEPTANCE_ROUNDS and (kept_whole := suite.put_back_tests_that_dropped_checks(root)):
         logger.warning("At the review's limit, put back %d repaired test(s) that dropped checks: %s", len(kept_whole),
                        ", ".join(kept_whole[:8]))
+    # So does one whose repair took out the input that told its case apart, for one other tests already give (LF.2431).
+    from app.acceptance import suite_against_itself
+
+    if rounds >= MAX_ACCEPTANCE_ROUNDS and (
+            kept_input := suite_against_itself.put_back_repairs_that_dropped_their_distinguishing_input(root)):
+        logger.warning("At the review's limit, put back %d repaired test(s) that dropped their own input: %s",
+                       len(kept_input), ", ".join(kept_input[:8]))
     # A repair changes only the tests it was sent for: any other it rewrote goes back as the review approved it.
     problems, result, worse = _the_repair_measured(root)
     problems = [*put_back_earlier, *problems]
@@ -1295,6 +1302,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     # A repair may correct a check, not drop one the harness never showed cannot hold (LF.2010). It says what the writers
     # did, not what a check suspects, so it is never held back as a repeat; with it open the suite is never locked unread.
     problems.extend(suite.repairs_that_dropped_checks(root))
+    # Nor take out the input that told its case apart for one other tests already give (LF.2431).
+    problems.extend(suite_against_itself.repairs_that_dropped_their_distinguishing_input(root))
     if not result.ran:
         problems.append(
             f"The suite does not run: {result.problem}.\n{result.output[-1500:]}".strip()

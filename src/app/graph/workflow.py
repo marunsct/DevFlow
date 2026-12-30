@@ -6086,6 +6086,40 @@ _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_defer
                           "specification_routes_checked")
 
 
+def _left_of_a_bound_held(state: Any, spec_text: str) -> Any:
+    """A major finding for each statement still setting a bound a held design finding of the `bounds` check named -
+    anywhere the builders read, the decisions included, in other words too; None when none is left (LF.2432).
+
+    The check is narrow on purpose and reads no decision, so its finding was "resolved" with the overruled bound still
+    stated in three places of a specification. A held finding is settled only when no statement of its rule is left.
+    Never raises."""
+    try:
+        from app.graph import bounds_not_in_the_brief, design_gate, fast_design_gate
+
+        held = [str(entry.get("text") or "") for key in (design_gate.KEY, fast_design_gate.KEY)
+                for entry in (state.get(key) or {}).get("findings") or []
+                if entry.get("source") == "bounds" and entry.get("status") == "open"]
+        specification = state.get("technical_specification") or spec_text
+        left = list({(b.kind, b.number, b.section, b.quote): b for text in held
+                     for b in bounds_not_in_the_brief.statements_left(text, specification)}.values())
+        if not left:
+            return None
+        from app.agents.architecture_reviewer import ArchitectureReviewFinding
+
+        description, remediation = bounds_not_in_the_brief.left_finding_text(left)
+        return ArchitectureReviewFinding(
+            severity="major", description=description,
+            evidence="Compared by the workflow: each statement quoted is in the specification as it is now.",
+            required_remediation=remediation)
+    except Exception as error:  # noqa: BLE001 - nothing left is the old behaviour
+        degraded("spec_check.left_of_a_bound_held", error)
+        return None
+
+
+#: For a check whose held finding may be settled only when none of its rule is left: what is left (LF.2432).
+_LEFT_OF_A_HELD_FINDING = {"bounds": _left_of_a_bound_held}
+
+
 def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence[str]) -> list[Any]:
     """The findings the named checks still raise on the specification as it is now; never raises (an error is open)."""
     fresh = {**state, "architecture_revision_count": 0, **{flag: False for flag in _THE_CHECKS_ONCE_FLAGS}}
@@ -6099,6 +6133,8 @@ def _the_harness_findings_still_open(state: Any, spec_text: str, names: Sequence
         except Exception as failure:  # noqa: BLE001 - not known to be settled
             degraded("design_check.asked_again", failure)
             return [object()]
+        if found is None and name in _LEFT_OF_A_HELD_FINDING:
+            found = _LEFT_OF_A_HELD_FINDING[name](state, spec_text)
         if found is not None:
             still.append(found)
     return still
@@ -6118,6 +6154,9 @@ def _the_harness_s_findings_now(state: Any, spec_text: str, names: Sequence[str]
         except Exception as failure:  # noqa: BLE001 - as the check itself does
             degraded("design_check.asked_again", failure)
             continue
+        if finding is None and name in _LEFT_OF_A_HELD_FINDING:
+            # A held finding the check no longer finds is open while a statement of its rule is left (LF.2432).
+            finding = _LEFT_OF_A_HELD_FINDING[name](state, spec_text)
         if finding is not None:
             found.append((name, finding))
     return found

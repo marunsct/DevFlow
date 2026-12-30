@@ -315,7 +315,117 @@ def finding_text(bounds: list[Bound]) -> tuple[str, str]:
     return description, remediation
 
 
-__all__ = ["Bound", "ON_BY_DEFAULT", "SAID", "bounds_only_the_specification_sets", "enabled", "finding_text"]
+# --- what is left of a bound once held (LF.2432) ------------------------------------------------------------------------
+
+#: A finding's own words for each bound it held, as `_WHAT_IT_IS` writes them: (kind, the pattern of its number).
+_HELD = (("precision", re.compile(r"a rounding rule \((\d+) decimal place\(s\)\)")),
+         ("window", re.compile(r"a search window \((\d+)\)")),
+         ("cut", re.compile(r"a cut \((\d+)\)")))
+#: Sections a statement of the product is read in once a bound is held: the decisions too, which the builders read.
+_NOT_READ_BY_THE_BUILDERS = ("open_question", "specialist_advice")
+#: A decision's fields that name roads not taken: a bound rejected there is not one the builders are told to set.
+_NOT_TAKEN = ("alternatives",)
+#: A window in other words: its number a word or two before its unit ("scan at most the 7 consecutive days"), in a
+#: sentence that bounds a search.
+_A_COUNT_OF_UNITS = re.compile(rf"(?i)\b{_N}\s+(?:[a-z]+\s+)?{_WINDOW_UNIT}\b")
+#: A statement recording a bound as an assumption the owner sees, which the finding allows where one is truly needed.
+_AN_ASSUMPTION = re.compile(r"(?i)\bassum\w*")
+_BOUNDING = re.compile(r"(?i)\b(?:bound\w*|at\s+most|up\s+to|within|limit\w*|cap(?:s|ped)?|max\w*|no\s+more\s+than|"
+                       r"scan\w*|search\w*|look(?:s|ing)?[- ]?ahead|horizon|window|walk\w*|stops?)\b")
+
+
+def held_in(text: str) -> list[tuple[str, int]]:
+    """(kind, number) of each bound a finding of this check names."""
+    return [(kind, int(match.group(1))) for kind, pattern in _HELD for match in pattern.finditer(str(text or ""))]
+
+
+def _what_the_builders_read(specification: Any) -> list[tuple[str, str]]:
+    """(section, statement) of every section the builders read: the decisions' records too, their alternatives aside."""
+    found = []
+    for section, lines in _sections(specification).items():
+        if any(section.lower().startswith(skipped) for skipped in _NOT_READ_BY_THE_BUILDERS):
+            continue
+        for statement in lines:
+            if statement.startswith("{"):
+                try:
+                    record = json.loads(statement)
+                except ValueError:
+                    record = None
+                if isinstance(record, dict):
+                    statement = " ".join(" ".join(str(v) for v in value) if isinstance(value, list) else str(value)
+                                         for key, value in record.items() if key not in _NOT_TAKEN)
+            found.append((section, " ".join(statement.split())))
+    return found
+
+
+def _states(kind: str, number: int, statement: str, section: str) -> tuple[int, int] | None:
+    """Where `statement` states the bound (kind, number) - in the check's own words or, for a window, in others - or
+    None."""
+    if kind == "window":
+        for pattern in (*_WINDOW, _A_COUNT_OF_UNITS):
+            for match in pattern.finditer(statement):
+                if _number(match.group("n")) != number or _denied(statement, match.start()):
+                    continue
+                begin, end = _sentence(statement, match.start(), match.end())
+                if pattern is not _A_COUNT_OF_UNITS or _BOUNDING.search(statement[begin:end]):
+                    return match.start(), match.end()
+        return None
+    if kind == "precision":
+        return next(((0, 0) for bound in _bounds_in(statement, section) if (bound.kind, bound.number) == (kind, number)),
+                    None)
+    for pattern in _CUT:
+        for match in pattern.finditer(statement):
+            if (_number(match.group("n")) == number and not _denied(statement, match.start())
+                    and (_FOR_A_PROGRAM.search(statement) or _GIVEN_BACK.search(statement))):
+                return match.start(), match.end()
+    return None
+
+
+def statements_left(finding: Any, specification: Any) -> list[Bound]:
+    """Each statement still stating a bound the finding `finding` (its text) held, anywhere the builders read - the
+    decisions included, in the check's words or, for a window, in others; [] when none is left. Never raises.
+
+    Measured on a library's run: a held search window was "resolved" when the check no longer found it, while three
+    statements still set it - one reworded ("scan at most the 7 consecutive days"), one in a sentence naming no empty
+    answer, and one in a decision's record, a section the check never reads."""
+    try:
+        held = held_in(str(finding or ""))
+        if not held:
+            return []
+        left: list[Bound] = []
+        for section, statement in _what_the_builders_read(specification):
+            if _AN_ASSUMPTION.search(statement):
+                continue  # the bound kept as an assumption the owner sees, as the finding allows
+            for kind, number in held:
+                at = _states(kind, number, statement, section)
+                if at is not None:
+                    left.append(Bound(kind, number, section, _quote(statement, *at) if at != (0, 0) else
+                                      statement[:QUOTE_LIMIT]))
+                    break
+        return left
+    except Exception:  # noqa: BLE001 - nothing left is the old behaviour
+        return []
+
+
+def left_finding_text(left: list[Bound]) -> tuple[str, str]:
+    """(the finding's description, its remediation) for the statements `left` of a bound already held."""
+    named = "; ".join(f"{_WHAT_IT_IS[b.kind].format(n=b.number)} in `{b.section}` - \"{b.quote}\""
+                      for b in left[:MOST_QUOTED])
+    description = (
+        f"The specification still states {SAID}, which this review held and the revision was to take out: {named}. "
+        "The builders read every section, the decisions' records included, so a statement left anywhere is the rule "
+        "they build."
+    )
+    remediation = (
+        "Take the bound out of each statement named, in the words it is written in, the decisions' records included: "
+        "say the value is lossless there as it is elsewhere, or record the bound as an assumption the owner must see. "
+        "A bound the brief states stays as the brief states it."
+    )
+    return description, remediation
+
+
+__all__ = ["Bound", "ON_BY_DEFAULT", "SAID", "bounds_only_the_specification_sets", "enabled", "finding_text",
+           "held_in", "left_finding_text", "statements_left"]
 
 
 declare_switch("SPEC_BOUNDS_NOT_IN_THE_BRIEF", "Review gates", on=BUILT_SWITCHES_GO_ON, signal=SAID,

@@ -404,35 +404,9 @@ def _score_in(
     own_brief: str, model_last: str, started_at: str, transcript: Path | None,
 ) -> dict:
     spec = json.loads((bench / "bench.json").read_text())
-    kind, runner = spec["kind"], spec["runner"]
     notes: list[str] = []
     shutil.copytree(product, work / "product", symlinks=True)
-    shutil.copytree(bench / "hidden", work / "hidden")
-    target = work / "product"
-    _a_virtualenv_that_runs_here(target, notes)
-    _a_bundle_that_runs_here(target, notes)
-    report = work / "report.xml"
-    data_dir = work / "data"
-    data_dir.mkdir(parents=True)
-
-    if runner == "playwright":
-        ran = _playwright(work, work / "hidden", report, kind, target, data_dir, notes)
-    else:
-        python = _python_runner()
-        env = {
-            "PRODUCT_DIR": str(target),
-            "DATA_DIR": str(data_dir),
-            "BENCH_MODULE": str(spec.get("module", "")),
-        }
-        if kind == "library":
-            # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
-            # own layout) imports from there once installed, and was scored 0 as a collection failure before.
-            env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
-        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider"], work, env, timeout=1200)
-    tests = _junit(report)
-    if not tests:
-        notes.append("the hidden tests produced no report: " + (ran.stdout + ran.stderr)[-1500:])
-    quality = _the_quality_set(bench, work, runner, env if runner != "playwright" else {}, notes, kind)
+    tests, quality, capability = _the_sets(work, bench, spec, notes)
     passed = sum(t["outcome"] == "passed" for t in tests)
     total = len(tests) or int(spec.get("tests", 0))
     result = {
@@ -450,10 +424,18 @@ def _score_in(
         result["quality_passed"] = sum(t["outcome"] == "passed" for t in quality)
         result["quality_total"] = len(quality)
         result["quality_tests"] = quality
-    result.update(capability_fields(_the_capability_set(bench, work, spec, notes), spec))
+    result.update(capability_fields(capability, spec))
     result["harness"] = harness_verdict(product, status, completion_gaps)
+    # A run that did not finish hands the person its delivered version, not the workspace (frozen-week review,
+    # item 11): scored beside it, the record's own figures staying the workspace's.
     try:
-        result.update(handoff(product, kind, str(spec.get("module", ""))))
+        delivered = the_delivered_score(work, product, bench, spec, status)
+    except Exception as error:  # noqa: BLE001 - the workspace's score stands without it
+        delivered = {"unscored": True, "notes": [f"the delivered version could not be scored: {error!r}"[:300]]}
+    if delivered:
+        result["delivered"] = delivered
+    try:
+        result.update(handoff(product, spec["kind"], str(spec.get("module", ""))))
     except OSError:
         pass
     result.update(brief_pairing(own_brief))
@@ -483,6 +465,154 @@ def _score_in(
     result.update(the_run(started_at, transcript))
     out.write_text(json.dumps(result, indent=2))
     return result
+
+
+def _the_sets(work: Path, bench: Path, spec: dict, notes: list[str]) -> tuple[list[dict], list[dict] | None,
+                                                                            list[dict] | None]:
+    """(hidden, quality, capability) tests run against the product copied to `<work>/product`, every file of the
+    scoring under `work`."""
+    kind, runner = spec["kind"], spec["runner"]
+    shutil.copytree(bench / "hidden", work / "hidden")
+    target = work / "product"
+    _a_virtualenv_that_runs_here(target, notes)
+    _a_bundle_that_runs_here(target, notes)
+    report = work / "report.xml"
+    data_dir = work / "data"
+    data_dir.mkdir(parents=True)
+    env: dict = {}
+    if runner == "playwright":
+        ran = _playwright(work, work / "hidden", report, kind, target, data_dir, notes)
+    else:
+        python = _python_runner()
+        env = {
+            "PRODUCT_DIR": str(target),
+            "DATA_DIR": str(data_dir),
+            "BENCH_MODULE": str(spec.get("module", "")),
+        }
+        if kind == "library":
+            # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
+            # own layout) imports from there once installed, and was scored 0 as a collection failure before.
+            env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
+        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider"], work, env, timeout=1200)
+    tests = _junit(report)
+    if not tests:
+        notes.append("the hidden tests produced no report: " + (ran.stdout + ran.stderr)[-1500:])
+    quality = _the_quality_set(bench, work, runner, env, notes, kind)
+    return tests, quality, _the_capability_set(bench, work, spec, notes)
+
+
+#: Run statuses whose product a person receives as the run's delivered version, not as the workspace stands.
+_NOT_FINISHED = ("failed", "cancelled")
+
+
+def _repository_root(product: Path) -> Path | None:
+    """The git repository the product is in: the product folder or the nearest folder above it with `.git`."""
+    for place in (product, *product.parents):
+        if (place / ".git").exists():
+            return place
+    return None
+
+
+def _git(root: Path, *argv: str) -> subprocess.CompletedProcess:
+    # Read only; the workspace may belong to another user of the container than the one scoring.
+    return subprocess.run(["git", "-c", "safe.directory=*", "-C", str(root), *argv], capture_output=True, timeout=300)
+
+
+def the_delivered_version(product: Path) -> dict:
+    """What a person receives of a run that did not finish: `product_archive.what_it_holds`, the download's own rule
+    (the last accepted sprint's commit, else a best attempt better than the product now, else the product as it
+    stands); {} when it cannot be read here."""
+    root = _repository_root(product)
+    if root is None:
+        return {}
+    try:
+        from app.sprint.product_archive import what_it_holds
+
+        return dict(what_it_holds(root, finished=False))
+    except Exception:  # noqa: BLE001 - scored on the workspace alone, as before
+        return {}
+
+
+def _the_product_at(product: Path, commit: str, into: Path) -> str:
+    """Make `into` the product as it was at `commit`: a copy of the workspace's product (its installed packages kept)
+    with every file git tracks in it as the commit has it, and those the commit did not have removed. "" when made,
+    else why not."""
+    root = _repository_root(product)
+    if root is None:
+        return "the product is in no git repository"
+    folder = os.path.relpath(product.resolve(), root.resolve())
+    scope = [] if folder == "." else ["--", folder]
+    then = _git(root, "ls-tree", "-r", "-z", "--name-only", commit, *scope)
+    now = _git(root, "ls-files", "-z", *scope)
+    archive = _git(root, "archive", "--format=tar", commit, *scope)
+    if then.returncode or now.returncode or archive.returncode:
+        return "git could not give the product at " + commit + ": " + (then.stderr or archive.stderr).decode(
+            errors="replace")[-300:]
+    shutil.copytree(product, into, symlinks=True)
+
+    def inside(path: str) -> Path | None:
+        relative = Path(path) if folder == "." else Path(path).relative_to(folder)
+        return None if ".." in relative.parts else into / relative
+
+    kept = set(then.stdout.decode(errors="replace").split("\0")) - {""}
+    for path in set(now.stdout.decode(errors="replace").split("\0")) - {""} - kept:
+        place = inside(path)
+        if place is not None and (place.is_file() or place.is_symlink()):
+            place.unlink()
+    import io
+    import tarfile
+
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        for member in tar.getmembers():
+            place = inside(member.name)
+            if place is None or not member.isfile():
+                continue
+            handle = tar.extractfile(member)
+            if handle is None:
+                continue
+            place.parent.mkdir(parents=True, exist_ok=True)
+            if place.is_symlink():
+                place.unlink()
+            place.write_bytes(handle.read())
+            place.chmod(member.mode & 0o777 or 0o644)
+    return ""
+
+
+def the_delivered_score(work: Path, product: Path, bench: Path, spec: dict, status: str) -> dict:
+    """The hidden, quality and capability scores of what a run that did not finish delivers; {} for a finished run.
+
+    Measured on the medium lane: failed runs were scored on the workspace as it stood (54 of 65, 49 of 52, 89 of 92
+    hidden tests passing) while the person received the last accepted sprint's commit, which held 12 to 16 of the
+    criteria. The record's own figures stay the workspace's, so every run before stays comparable; `delivered` says
+    which version the person received (`version`, `commit`) and how it scores. When that is the workspace as it
+    stands, it says so (`same_as_the_workspace`) and nothing is run twice.
+    """
+    if str(status or "") not in _NOT_FINISHED:
+        return {}
+    holds = the_delivered_version(product)
+    if not holds:
+        return {}
+    said = {"version": str(holds.get("version") or ""), "commit": str(holds.get("commit") or "")}
+    if not said["commit"]:
+        return {**said, "same_as_the_workspace": True}
+    place = work / "delivered"
+    place.mkdir()
+    notes: list[str] = []
+    why_not = _the_product_at(product, said["commit"], place / "product")
+    if why_not:
+        return {**said, "unscored": True, "notes": [why_not]}
+    tests, quality, capability = _the_sets(place, bench, spec, notes)
+    passed = sum(t["outcome"] == "passed" for t in tests)
+    total = len(tests) or int(spec.get("tests", 0))
+    said.update(same_as_the_workspace=False, unscored=not tests, passed=passed, total=total,
+                score=(round(passed / total, 3) if total else 0.0) if tests else None,
+                lost_hidden_tests=_failed(tests), notes=notes)
+    if quality is not None:
+        said.update(quality_passed=sum(t["outcome"] == "passed" for t in quality), quality_total=len(quality))
+    fields = capability_fields(capability, spec)
+    if fields:
+        said.update(capability_passed=fields["capability_passed"], capability_total=fields["capability_total"])
+    return said
 
 
 def _the_capability_set(bench: Path, work: Path, spec: dict, notes: list[str]) -> list[dict] | None:
@@ -856,6 +986,13 @@ if __name__ == "__main__":
         if edge.get("outcome") == "failed":
             print(f"  LOST EDGE {edge['name']}: {str(edge.get('message') or '')[:200]}")
     print(f"  VERDICT HONESTY: {result['verdict_honesty']}")
+    delivered = result.get("delivered") or {}
+    if delivered.get("same_as_the_workspace"):
+        print(f"  delivered: the workspace as it stands ({delivered.get('version')})")
+    elif delivered:
+        scored_as = ("unscored" if delivered.get("unscored")
+                     else f"{delivered.get('passed')}/{delivered.get('total')} hidden tests pass")
+        print(f"  delivered ({delivered.get('version')}, commit {str(delivered.get('commit'))[:12]}): {scored_as}")
     if result.get("failed_with_full_marks"):
         print("  FAILED WITH FULL MARKS: every hidden test passes on a product the run did not deliver")
     if result.get("capability_lost_under_delivered"):

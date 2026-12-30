@@ -69,7 +69,7 @@ on any subject it lists). Everything below was checked against `scripts/loop/loo
 **Scoring a finished run:** `scripts/loop/loop.sh score <full run id>` (give the benchmark name as a second argument
 when the run did not start from one). Run it in the background and read its log; never wrap it in `timeout` (it
 copies the workspace, starts the product, runs the hidden tests and the mutation probe; `MUTATE=0` skips mutation). A run scored already is refused: a score is never written over. After a rig fix, `RIG_FIX=<the fix> loop.sh score <run>` scores it again beside its record, as `data/bench/rig-fixed/<run>.json` (`scripts/bench/rig_fixed.py`; no mutation, quality or KPI record is made again), and the counts (`bench-report`, the scorecard, `arms analyse`) read the record as the fixed rig scores it. `RESCORE=1` is only for a start record of a run resumed since.
-Results: `data/bench/<run>.json` (with `capability_passed`/`capability_total` where the family has a capability set: scored apart, never part of the hidden score), `data/bench/mutation/<run>.json`, the product quality score
+Results: `data/bench/<run>.json` (with `capability_passed`/`capability_total` where the family has a capability set: scored apart, never part of the hidden score; for a run that ended failed or cancelled, `delivered`: the hidden, quality and capability scores of the version the person receives, beside the workspace's), `data/bench/mutation/<run>.json`, the product quality score
 `data/quality/<run>.json`, KPIs `data/kpi/<run>.json`, one row in
 `data/kpi/ledger.csv` (score runs `kpi`, which also harvests the reader corpus and proposes lessons).
 **Capability sets (plan item 6):** after changing a family's `capability/` or its reference, run

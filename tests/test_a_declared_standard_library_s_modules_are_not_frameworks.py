@@ -34,6 +34,9 @@ def _stack(language, framework, kind):
     ("Python", "None - Python standard library only (datetime, re, dataclasses, enum); no runtime framework and no "
                "third-party dependency", "library"),
     ("Python", "Standard library only, no external dependencies", "library"),
+    # A field that opens with "None" chose no framework: what follows counts only where it names a framework some pack
+    # is built on (frozen-week review 12-30, item 2). These are packages the product depends on, not its framework.
+    ("Python", "None (pydantic, attrs)", "library"),
 ])
 def test_a_listed_standard_library_gets_the_same_pack_as_none(language, framework, kind):
     plain = choose_pack(_stack(language, "None", kind), "")
@@ -45,7 +48,6 @@ def test_a_listed_standard_library_gets_the_same_pack_as_none(language, framewor
     ("TypeScript", "None beyond Hono 4", "http_api"),
     ("Python", "None (standard library: datetime, served by Flask)", "library"),
     ("Python", "None (stdlib: datetime) with Flask", "library"),
-    ("Python", "None (pydantic, attrs)", "library"),
 ])
 def test_a_framework_named_beside_a_declared_none_is_not_read_as_none(language, framework, kind):
     """A framework named inside the explanation never gets the no-framework pack."""

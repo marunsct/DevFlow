@@ -1746,6 +1746,11 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     if adding is not None and adding.get("base"):
         # A sprint's lock adds to the earlier ones: what they were locked with still open stays named.
         open_problems = list(dict.fromkeys([*(state.get("acceptance_open_problems") or []), *open_problems]))
+    # A test the reading against the brief says asserts a result the brief never gives, locked with that line open, is
+    # locked contested: its failure goes to the dispute before any fixer (LF.2430).
+    from app.graph import locked_test_judged_first
+
+    locked_test_judged_first.contest_at_the_lock(root, open_problems, suite.test_bodies(root))
     _record_document(state, "docs/acceptance_tests.md", _scenarios(root))
     tests = len(result.report.tests)
     _decide(

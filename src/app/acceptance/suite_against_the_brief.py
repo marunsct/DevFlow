@@ -44,6 +44,8 @@ ON_BY_DEFAULT = False
 
 #: The opening of each line sent back, which the audit's switch-firing check reads.
 SAID = "Held to the brief's own rule"
+#: What a contradiction's line says of the result a test asserts: a test it names is locked contested (LF.2430).
+NEVER_GIVES = "a result the brief never gives"
 #: Said first, with the lines sent back.
 HEADING = (
     "Before the suite is locked it was read against the brief. Repair only what each line below names: correct the "
@@ -337,7 +339,7 @@ def lines_from(verdict: Verdict | None, brief: str, suite_text: str, open_findin
             continue
         test = f"the test {item.test.strip()} " if item.test.strip() else "a test "
         asserted = " ".join(item.asserted.split()) or result
-        lines.append(f"{SAID}: {test}asserts {asserted}, a result the brief never gives; the brief says "
+        lines.append(f"{SAID}: {test}asserts {asserted}, {NEVER_GIVES}; the brief says "
                      f"\"{words}\", which gives {item.brief_result.strip()} for that "
                      "input. Work the expected value out from the brief's words for the test's own input, never from "
                      "an example of the specification or the plan, and change only that expectation.")
@@ -407,7 +409,7 @@ def may_send_back(sent: int, rounds: int, ceiling: int) -> bool:
     return sent < MOST_SEND_BACKS and rounds < ceiling
 
 
-__all__ = ["Contradiction", "HEADING", "KINDS", "MOST_SEND_BACKS", "ON_BY_DEFAULT", "SAID", "SENT_KEY", "SYSTEM",
+__all__ = ["Contradiction", "HEADING", "KINDS", "MOST_SEND_BACKS", "NEVER_GIVES", "ON_BY_DEFAULT", "SAID", "SENT_KEY", "SYSTEM",
            "Unpinned", "Verdict", "enabled", "in_the_brief", "judge_with", "lines_from", "may_send_back",
            "read_against_the_brief", "request", "the_brief_s_words"]
 

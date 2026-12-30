@@ -119,6 +119,8 @@ class Result:
     why: str = ""
     passed: list[str] = field(default_factory=list)
     server_log: str = ""
+    #: The routes the passed steps were asked at, `METHOD path` (`routes_proved`): what the smoke measured working.
+    routes: list[str] = field(default_factory=list)
 
 
 #: A route that renews, ends, checks or changes an account's session or secret: no record of the product's own, so never
@@ -590,7 +592,7 @@ def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any 
                      *(["sign_up"] if (plan["sign_in"] or {}).get("signup") else []),
                      *(["sign_in"] if plan["sign_in"] else []), *(["create"] if plan["create"] else []),
                      *(["read"] if plan["create"] and (plan["create"]["read"] or plan["create"]["list"]) else [])]
-            return Result(held=True, passed=steps)
+            return Result(held=True, passed=steps, routes=routes_proved(plan, steps))
         said = _what_the_test_said(test)
         if said is None:
             # A test that failed without saying why is the smoke's own trouble, not the product's.
@@ -599,12 +601,31 @@ def run(repo_root: str | Path, due: Sequence[str] | None = None, *, runner: Any 
                         path=str(said.get("path") or ""), status=int(said.get("status") or 0),
                         said=str(said.get("said") or ""), why=str(said.get("why") or ""),
                         passed=[str(s) for s in said.get("passed") or []])
+        result.routes = routes_proved(plan, result.passed)
         if result.held is False:
             result.server_log = _the_server_log(root / project_name, result.method, result.path)
         return result
     except Exception:  # noqa: BLE001 - a smoke that cannot run says nothing
         logger.debug("Could not run the foundation smoke", exc_info=True)
         return None
+
+
+def routes_proved(plan: dict[str, Any], steps: Sequence[str]) -> list[str]:
+    """The routes, `METHOD path`, at which the smoke's `steps` passed: the sign-up, the sign-in, the create and the
+    read back it asked. Pure.
+
+    What the foundation rule weighs a failing criterion's route against: measured on a medium run, the smoke made an
+    account, signed in, made a record and read it back, and the sprint was still stopped because a failing criterion
+    "owned" the sign-up route - its tests failed at the suite's own helper, not at the route.
+    """
+    sign_in, made = plan.get("sign_in") or {}, plan.get("create") or {}
+    asked = {
+        "sign_up": f"POST {sign_in['signup']}" if sign_in.get("signup") else "",
+        "sign_in": f"POST {sign_in['signin']}" if sign_in.get("signin") else "",
+        "create": f"POST {made['path']}" if made.get("path") else "",
+        "read": f"GET {made.get('read') or made.get('list')}" if made.get("read") or made.get("list") else "",
+    }
+    return [asked[step] for step in steps if asked.get(step)]
 
 
 def record(repo_root: str | Path, stage: str, result: Result | None, due: Sequence[str] | None = None) -> None:
@@ -712,7 +733,7 @@ def still_raised(repo_root: str | Path, text: str, *, runner: Any = None) -> boo
 
 
 __all__ = [
-    "FOUNDATION_FAILS", "MARKER", "PAGE_BY_KIND", "RECORD_FILE", "RECORD_KIND", "RUNNERS", "STEPS",
+    "FOUNDATION_FAILS", "MARKER", "PAGE_BY_KIND", "RECORD_FILE", "RECORD_KIND", "RUNNERS", "STEPS", "routes_proved",
     "THE_PAGE_ANSWERED", "Result", "a_defect", "description", "is_a_smoke_defect", "last", "playwright_smoke",
     "pytest_smoke", "record", "run", "still_raised", "the_docs_named", "the_smoke",
 ]

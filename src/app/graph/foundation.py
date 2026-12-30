@@ -22,6 +22,12 @@ Evidence the harness already has, each enough on its own:
   answer, serve its page, make an account or keep a record, which every later test needs. On that run the page
   answered 404 from sprint 1 to the end.
 
+A route the smoke itself passed at its last asking is no evidence by ownership (LF.2398): measured on a medium run, the
+smoke made a fresh account, signed in, made a record and read it back, and the sprint was still stopped because a
+failing criterion "owned" the sign-up route - nine of its red tests stopped at the suite's own sign-up helper, which
+re-registered a fixed name. The product it stopped passed 19 of 20 hidden tests. Ownership holds a deferral only for a
+step the smoke did not pass; the other evidence above is read as before.
+
 A deferral nothing later needs keeps the escalation's old answer.
 """
 
@@ -83,6 +89,7 @@ def later_work_needs(
     sprints: list[Any], index: int, saved: dict[str, Any], deferring: list[str], due: list[str],
     *, already_deferred: list[str] = (), did_not_start: str = "", passed_unbuilt: set[str] = frozenset(),
     routes_called_later: dict[str, list[str]] | None = None, smoke_failed: str = "",
+    smoke_proved: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
     """Why later sprints need the criteria `deferring` of sprint `index` (0-based); [] when nothing later does.
 
@@ -91,7 +98,8 @@ def later_work_needs(
     anything was built, which prove nothing of the sprint and are not counted as its passes (LF.1446).
     `routes_called_later` maps a deferring criterion to the routes it owns that later work calls
     (`routes_later_work_calls`), `smoke_failed` says where the foundation smoke last failed ("" when it held or was
-    not asked): either holds the deferral whatever the pass share (LF.2112).
+    not asked): either holds the deferral whatever the pass share (LF.2112). `smoke_proved` are the routes
+    (`METHOD path`) the smoke passed at its last asking: a route among them holds nothing by ownership (LF.2398).
     """
     later_sprints = list(sprints)[index + 1:]
     if not deferring or not later_sprints:
@@ -101,8 +109,9 @@ def later_work_needs(
         reasons.append(f"the product does not start for the acceptance suite ({did_not_start.splitlines()[0][:200]})")
     if smoke_failed:
         reasons.append(f"the harness's foundation smoke fails: {smoke_failed[:300]}")
+    proved = {_a_route(route) for route in smoke_proved}
     for criterion in deferring:
-        routes = list((routes_called_later or {}).get(criterion) or [])
+        routes = [route for route in (routes_called_later or {}).get(criterion) or [] if _a_route(route) not in proved]
         if routes:
             reasons.append(f"{criterion} fails and owns {', '.join(routes[:4])}, which later sprints' work calls")
 
@@ -136,6 +145,33 @@ def later_work_needs(
             + (f" ({unbuilt} more pass, but passed before anything was built)" if unbuilt else "")
         )
     return reasons
+
+
+def _a_route(route: str) -> str:
+    """`METHOD path` as one key, the path's closing slash taken off: `POST /api/signup/` is `POST /api/signup`."""
+    method, _, path = str(route).strip().partition(" ")
+    return f"{method.upper()} {path.strip().rstrip('/') or '/'}"
+
+
+def _proved_by_the_smoke(root: Any, lines: list[Any]) -> set[str]:
+    """The routes the foundation smoke passed at its last asking, `METHOD path`; empty when it was not asked.
+
+    A record kept before the smoke named its routes gives its passed steps alone: the contract's sign-up and sign-in
+    are read for those two, as the smoke reads them."""
+    from app.acceptance import foundation_smoke
+    from app.acceptance import interface_contract as ic
+
+    last = foundation_smoke.last(root)
+    if last.get("routes"):
+        return {str(route) for route in last["routes"]}
+    passed = set(last.get("passed") or [])
+    posts = [c for c in lines or [] if getattr(c, "kind", "") == "http" and c.method == "POST"]
+    proved: set[str] = set()
+    for step, words in (("sign_up", ic._SIGNS_UP), ("sign_in", ic._SIGNS_IN)):  # noqa: SLF001 - the probes' reading
+        found = next((c.path for c in posts if words.search(c.path)), "") if step in passed else ""
+        if found:
+            proved.add(f"POST {found}")
+    return proved
 
 
 #: A path literal in a test file, ended where a path cannot go on: `/api/login` is not `/api/login-history`.
@@ -229,19 +265,21 @@ def what_later_work_needs(state: Any, failing: list[dict[str, Any]]) -> list[str
         problem = str(saved.get("problem") or "")
         later_ids = {item for sprint in sprints[index + 1:] for item in (getattr(sprint, "criteria", None) or [])}
         try:
+            lines = ic.the_locked_contract(root)
             called = routes_later_work_calls(
-                ic.the_locked_contract(root), sprints, index, deferring, due,
+                lines, sprints, index, deferring, due,
                 _later_test_files(root, later_ids - set(due) - set(deferring), set(due) | set(deferring)))
             smoke_failed = _where_the_smoke_failed(root)
+            proved = _proved_by_the_smoke(root, lines)
         except Exception:  # noqa: BLE001 - the other evidence still decides
             logger.debug("Could not read which routes later work calls", exc_info=True)
-            called, smoke_failed = {}, ""
+            called, smoke_failed, proved = {}, "", set()
         return later_work_needs(
             sprints, index, saved, deferring, due,
             already_deferred=list(suite.deferred(root)),
             did_not_start=problem if problem.startswith(suite.PRODUCT_DID_NOT_START) else "",
             passed_unbuilt=passed_unbuilt.names(root),
-            routes_called_later=called, smoke_failed=smoke_failed,
+            routes_called_later=called, smoke_failed=smoke_failed, smoke_proved=proved,
         )
     except Exception:  # noqa: BLE001 - the escalation's own answer stands
         logger.debug("Could not tell whether later sprints need the deferred criteria", exc_info=True)

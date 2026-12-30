@@ -107,6 +107,44 @@ def test_a_failed_foundation_smoke_holds_the_deferral(tmp_path):
     assert any("page answers with HTML" in reason and "404" in reason for reason in reasons)
 
 
+def test_a_failing_sign_up_the_smoke_passed_holds_nothing_by_ownership(tmp_path):
+    """LF.2398: the smoke made an account, signed in, made and read a record; the sign-up "owned" by a failing
+    criterion is no reason to stop the sprint."""
+    _suite(tmp_path, MOSTLY_PASSING)
+    smoke.record(tmp_path, "test_round", smoke.Result(
+        held=True, passed=["start", "sign_up", "sign_in", "create", "read"],
+        routes=["POST /api/signup", "POST /api/signin", "POST /api/notes", "GET /api/notes"]))
+
+    assert foundation.what_later_work_needs(_state(tmp_path), [{"id": "AC-1"}]) == []
+
+
+def test_a_smoke_record_of_steps_alone_proves_the_account_routes_it_passed(tmp_path):
+    _suite(tmp_path, MOSTLY_PASSING)
+    smoke.record(tmp_path, "test_round", smoke.Result(held=True, passed=["start", "sign_up", "sign_in"]))
+
+    assert foundation.what_later_work_needs(_state(tmp_path), [{"id": "AC-1"}]) == []
+
+
+def test_a_route_the_smoke_did_not_pass_still_holds_the_deferral(tmp_path):
+    _suite(tmp_path, {**MOSTLY_PASSING, "AC-1": ["", "", ""], "AC-2": ["", "", "assert 401 == 200"]})
+    smoke.record(tmp_path, "test_round", smoke.Result(
+        held=False, step="sign_in", method="POST", path="/api/signin", status=401, passed=["start", "sign_up"],
+        routes=["POST /api/signup"]))
+
+    reasons = foundation.what_later_work_needs(_state(tmp_path), [{"id": "AC-2"}])
+
+    assert any("AC-2 fails and owns POST /api/signin" in reason for reason in reasons)
+
+
+def test_the_smoke_names_the_routes_its_passed_steps_were_asked_at():
+    plan = {"sign_in": {"signup": "/api/signup", "signin": "/api/signin"},
+            "create": {"path": "/api/notes", "read": "/api/notes/{id}", "list": "/api/notes"}}
+
+    assert smoke.routes_proved(plan, ["start", "sign_up", "sign_in"]) == ["POST /api/signup", "POST /api/signin"]
+    assert smoke.routes_proved(plan, ["start", "sign_up", "sign_in", "create", "read"])[2:] == [
+        "POST /api/notes", "GET /api/notes/{id}"]
+
+
 # --- the smoke asks for the page ---------------------------------------------------------------------------------
 
 class _Product(BaseHTTPRequestHandler):
@@ -188,6 +226,7 @@ def test_a_served_page_passes_and_the_smoke_goes_on(tmp_path, monkeypatch):
 
     server.shutdown()
     assert result.held is True and result.passed == ["start", "page", "create", "read"]
+    assert result.routes == ["POST /api/items", "GET /api/items"]
 
 
 def test_a_service_with_no_page_is_not_asked_for_one(tmp_path, monkeypatch):

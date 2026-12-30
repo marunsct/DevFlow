@@ -1319,6 +1319,10 @@ def after_a_fix(
         logger.warning("Kept %s: it made the locked %s pass and broke only %d unit test(s), each raised as a defect",
                        stage_name, "; ".join(locked_gained[:3]), len(broken))
         unit_tests_disagree.note(root, broken, locked_gained, [name for name in broken if _gone(after, name)])
+        # The tie is kept: the unit tests it broke are not rewritten to agree before the brief is asked (LF.2384).
+        from app.graph import locked_test_judged_first
+
+        locked_test_judged_first.link_a_kept_fix(root, stage_name, locked_gained, broken)
         broken = []
     elif broken and unit_tests_disagree.writes_at_once_now_kept(root, broken, after, product_runs=product_runs):
         # Writes made at the same moment, lost before it, are each kept now: losing them outweighs a unit test the
@@ -1344,6 +1348,11 @@ def after_a_fix(
             "Kept %s: it made %d test(s) pass and broke %d unit test(s), which the next round raises: %s",
             stage_name, len(weighed_gain), len(broken_tests), "; ".join(broken_tests[:3]),
         )
+        # The locked tests it made pass are tied to the unit tests it broke, for the judge (LF.2384).
+        from app.graph import locked_test_judged_first
+
+        locked_test_judged_first.link_a_kept_fix(
+            root, stage_name, sorted(item for item in weighed_gain if str(item).startswith("acceptance: ")), broken)
         broken = []
     if broken and contested and broken == [contested] and gained_now and not after.problem:
         # The test the suite could not be repaired for, broken alone by a fix that makes others pass: measured on one
@@ -1360,6 +1369,11 @@ def after_a_fix(
         if handed and repair_forward(handed):
             logger.warning("Repaired %s forward, which broke %d thing(s); measuring it again", stage_name, len(broken))
             return after_a_fix(root, base, stage_name, description, contested=contested, on_revert=on_revert)
+    if broken:
+        # A change that made failing unit tests pass and failed a locked test: the two are tied, for the judge (LF.2383).
+        from app.graph import locked_test_judged_first
+
+        locked_test_judged_first.link_a_revert(root, stage_name, broken, gained_now)
     if broken and on_revert is not None:
         try:
             on_revert(broken)

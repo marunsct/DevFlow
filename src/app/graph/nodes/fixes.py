@@ -718,6 +718,13 @@ def _fix_one(state: Any, config: RunnableConfig, defect_index: int, ctx: GraphCo
     held = first_failure.held_as_a_dispute(state, cycle, defect_index)
     if held is not None:
         return held
+    # A locked test the evidence says may be wrong is judged against the brief before a fixer bends the product to it,
+    # and a unit test tied to a locked test waits for that ruling (LF.2382, LF.2384).
+    from app.graph import locked_test_judged_first
+
+    judged_first = locked_test_judged_first.before_the_fixer(state, cycle, defect_index)
+    if judged_first is not None:
+        return judged_first
     # A defect that has spent its calls across attempts is not fixed again
     # (plan AY step 4, off until measured).
     from app.graph import defect_budget
@@ -932,6 +939,14 @@ def _fix_one(state: Any, config: RunnableConfig, defect_index: int, ctx: GraphCo
         noted = what_a_revert_broke.set_aside_if_doubtful(
             repo, noted, defect_index, broke, stage=stage_name, round_=state.get("test_round", 0),
             sprint=state.get("current_sprint_index", 0))
+        # Put back for breaking a locked test the evidence says may be wrong: judged against the brief now, not after a
+        # second revert (LF.2383).
+        from app.graph import locked_test_judged_first
+
+        judged_first = locked_test_judged_first.after_a_revert(
+            state, noted, defect_index, broke, fix_result, stage_name, {**update, "fix_base_commit": ""})
+        if judged_first is not None:
+            return judged_first
         contested = _a_locked_test_two_fixes_broke(noted)
         if contested and _a_dispute_may_be_held_now(state, also=[contested]):
             logger.warning(
@@ -1182,6 +1197,13 @@ def _the_next_fix_batch(state: Any, config: RunnableConfig, ctx: GraphContext) -
         held = first_failure.held_as_a_dispute(state, cycle, index)
         if held is not None:
             return held
+    # And a locked test to be judged against the brief before a fixer bends the product to it (LF.2382, LF.2384).
+    from app.graph import locked_test_judged_first
+
+    for index in candidates:
+        judged_first = locked_test_judged_first.before_the_fixer(state, cycle, index)
+        if judged_first is not None:
+            return judged_first
     # Far past the sprint's time budget, no further fixer is sent: the attempt ends (`sprint_time_budget`).
     stopped = _the_attempt_ends_past_its_budget(state, cycle)
     if stopped is not None:

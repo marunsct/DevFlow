@@ -467,13 +467,20 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                        _this_attempt(state, judging_the_last=not returns_to)})
     carry_on = "defect_remediation" if returns_to else "technical_lead"
     failing = _the_locked_tests_still_failing(state)
+    # And the contested locked tests that pass, judged against the brief beside them (LF.2383): a product bent to a
+    # wrong test passes it, so a passing test is the one to judge.
+    from app.graph import locked_test_judged_first
+
+    contested = locked_test_judged_first.contested_entries(state, failing)
+    failed, failing = failing, [*contested, *failing]
     if not failing:
-        return _handing_on(stage=carry_on, disputed_sprints=disputed, dispute_returns_to=None, dispute_reason=None)
+        return _handing_on(stage=carry_on, disputed_sprints=disputed, dispute_returns_to=None, dispute_reason=None,
+                           dispute_contested=None)
     root = state["repository"].root_path
     # What the runner's own matching rules out in a failing test's code: told to the judge, and never kept as sound.
-    shown_by_the_code = acceptance_suite.what_the_code_shows_of(root, [name for name, _, _ in failing])
+    shown_by_the_code = acceptance_suite.what_the_code_shows_of(root, [name for name, _, _ in failed])
     # And a failure that is the suite's own call or name going wrong, read from the failure itself.
-    shown_by_the_code += [item for item in acceptance_suite.what_the_failure_shows_of(failing, root)
+    shown_by_the_code += [item for item in acceptance_suite.what_the_failure_shows_of(failed, root)
                           if not any(item[0] == name for name, _ in shown_by_the_code)]
     # A test that failed on a refusal for calling too often is named even when the judge kept it (LF.1896, LF.2109): by
     # the test server's contract that is the contract's fault, not a judgement, so it takes no place under the cap.
@@ -489,8 +496,8 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     # The files of the tests judged first, so the cut never falls on them (LF.1618).
     code = acceptance_suite.the_code_for_a_dispute(root, in_view)
     # What may explain a failing test's failure without ruling the test out: weighed by the judge, never reopened alone.
-    suggested_by_the_code = acceptance_suite.what_the_code_suggests_of(root, [name for name, _, _ in failing])
-    suggested_by_the_code += acceptance_suite.what_the_failure_suggests_of(failing)
+    suggested_by_the_code = acceptance_suite.what_the_code_suggests_of(root, [name for name, _, _ in failed])
+    suggested_by_the_code += acceptance_suite.what_the_failure_suggests_of(failed)
     agent = create_suite_dispute_agent(
         model=ctx.judgement_model, checkpointer=ctx.checkpointer,
         repo_root=ctx.repo_root, allow_subdirectories=ctx.allow_subdirectories,
@@ -531,6 +538,9 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         criteria_of={name: criterion for name, criterion, _ in failing},
     )
     called_wrong = list(named)
+    # The ruling on each test judged first, which the unit tests tied to it wait for (LF.2384).
+    locked_test_judged_first.rule(root, [name for name, _, _ in failing], called_wrong, answer,
+                                  attempt=_this_attempt(state))
     # A test the harness read cannot pass is named even when the judge kept it.
     for name, finding in shown_by_the_code:
         if not any(f"`{name}`" in item for item in named):
@@ -548,6 +558,10 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     # named test is run alone against the delivered surface in the
     # project's own runner. One that passes alone is not unpassable - the
     # suite run failed it for order or shared state.
+    # A contested test passes: run alone it passes too, which says nothing of whether the brief supports it.
+    contested_named = [item for item in named
+                       if any(f"`{name}`" in item for name in locked_test_judged_first.contested_in(state, failing))]
+    named = [item for item in named if item not in contested_named]
     if named and not state.get("pending_inner_thread_id"):
         from app.acceptance import order_dependence, unstable
         from app.graph import dispute_outcomes
@@ -574,6 +588,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                 "Disputed test(s) %s pass when run alone; they stay locked",
                 ", ".join(passed_alone),
             )
+    named = [*named, *contested_named]
     named, service_stopped = acceptance_nodes.tests_whose_service_stayed_up(root, named)
     if service_stopped:
         logger.warning(
@@ -661,7 +676,8 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         )
         if reopened is not None:
             _the_outcome(True)
-            return _handing_on(**{**update, **reopened, "disputed_sprints": disputed, "dispute_returns_to": None, "dispute_reason": None})
+            return _handing_on(**{**update, **reopened, "disputed_sprints": disputed, "dispute_returns_to": None,
+                                  "dispute_reason": None, "dispute_contested": None})
     if confirmed:
         # Confirmed, but the suite may not be repaired again: carried to the release as contested tests, with why,
         # rather than planned against again.
@@ -678,4 +694,5 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                 f"{line}: the harness showed it cannot pass, and it has had its repair"
                 for line in past_the_cap_with_their_criteria(failing, proven)])
     _the_outcome(False)
-    return _handing_on(**update, stage=carry_on, disputed_sprints=disputed, dispute_returns_to=None, dispute_reason=None)
+    return _handing_on(**update, stage=carry_on, disputed_sprints=disputed, dispute_returns_to=None, dispute_reason=None,
+                       dispute_contested=None)

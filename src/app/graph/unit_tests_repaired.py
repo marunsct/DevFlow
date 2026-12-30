@@ -26,6 +26,11 @@ compile). The unit tests then run again, and the rewrite is kept only when (`kee
 
 Otherwise the file is put back byte for byte. Whatever still fails is raised and counted as before.
 
+A file one of whose failing tests a measured change tied to a locked test (`locked_test_judged_first.link`) is not
+rewritten until the dispute has ruled that the brief supports the locked test (LF.2384): measured, a unit test that
+held the brief's rule against a wrong locked test was rewritten here to agree. It is raised, and goes to the dispute
+before any fixer.
+
 Never used when a failure puts its cause on the product's side (`unit_failure_side.the_product_s`: no assertion
 reached, the error raised in a product file), when a failing test shows writes made at once failing
 (`concurrent_write_probe.shows_writes_at_once_failing`: the locked suite sends one write at a time, so its passing says
@@ -65,6 +70,8 @@ SAID = "A failing unit test file was rewritten on its own beside a green locked 
 RECORD_KIND = "unit_tests_repaired"
 KEPT = "kept"
 PUT_BACK = "put back"
+#: A file left as it is because one of its tests waits for the brief's ruling against a locked test (LF.2384).
+HELD = "held for the brief's ruling"
 #: The product states already tried, so one state is asked about once.
 STORE = ".harness/unit-tests-repaired.json"
 
@@ -369,6 +376,17 @@ def repaired(root: str | Path, *, model: Any, measure: Callable[[], tuple[bool |
         before, messages = report
         failing = _by_file_from_the_report(base, project, before, messages)
     files, why_not = files_to_repair(failing.by_file, on_the_product_s_side=failing.on_the_product_s_side)
+    # A unit test a measured change tied to a locked test is not rewritten to agree until the dispute has ruled that
+    # the brief supports the locked test (LF.2384): it may hold the brief's rule against a wrong locked test.
+    from app.graph import locked_test_judged_first
+
+    for name in list(files):
+        held = locked_test_judged_first.held_for_a_ruling(base, failing.by_file.get(name) or [])
+        if held:
+            logger.warning("The unit test file %s is not rewritten beside the green suite: %s", name, held)
+            _note(stage, name, HELD, held)
+            files.remove(name)
+            why_not = held
     if not files:
         logger.info("No unit test file is rewritten on its own beside the green suite: %s", why_not)
         return None
@@ -470,10 +488,12 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
     if not rows:
         return [f"     -  {head}: not reached"]
     kept = sum(1 for r in rows if r.get("outcome") == KEPT)
-    return [f"  {len(rows):>4}  {head} ({kept} kept, {len(rows) - kept} put back)"]
+    held = sum(1 for r in rows if r.get("outcome") == HELD)
+    return [f"  {len(rows):>4}  {head} ({kept} kept, {len(rows) - kept - held} put back"
+            + (f", {held} held for the brief's ruling" if held else "") + ")"]
 
 
-__all__ = ["KEPT", "LEAST_OF_ITS_LINES", "MOST_FILES", "NAME", "ON_BY_DEFAULT", "PUT_BACK", "RECORD_KIND", "SAID",
+__all__ = ["HELD", "KEPT", "LEAST_OF_ITS_LINES", "MOST_FILES", "NAME", "ON_BY_DEFAULT", "PUT_BACK", "RECORD_KIND", "SAID",
            "STORE", "Trial", "before_raising", "effects_lines", "enabled", "explanation", "files_to_repair", "keeps",
            "repaired", "the_defect"]
 

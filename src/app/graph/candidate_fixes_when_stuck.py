@@ -137,8 +137,10 @@ class Stuck:
             self.judged.append("kept: its own tests and the regression set pass" if lost is not None
                                else "kept: its own tests pass; the regression set could not be measured")
             return True
-        from app.graph import kept_fix_candidates
+        from app.graph import kept_fix_candidates, locked_test_judged_first
 
+        # A candidate whose own tests pass and that broke unit tests ties them to its defect's locked tests (LF.2385).
+        locked_test_judged_first.link_a_candidate(self.root, self.defect, self.stage, lost)
         kept = kept_fix_candidates.keep_from_the_tree(self.root, self.defect, self.stage, changed, lost)
         self.judged.append(f"broke {len(lost)} test(s) that passed before ({'; '.join(lost[:3])[:300]})"
                            + ("; kept for the next attempt" if kept else ""))

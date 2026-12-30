@@ -42,5 +42,5 @@ hours with spaces around the hyphen (`10:00 - 14:00`). Before 2026-12-15 the rig
 and a delivered product shaped `parse_schedule(text) -> DaySchedule` with `is_open(schedule, date, time, *,
 holidays=(), renovated=False)`, `next_opening`, `next_closing` scored 0/10 and 0/5; it now scores 10/10 and 5/5, and a
 right product of that shape (`parse_week` -> `Week`) is the fourth proven one. The two other stored products score as
-before (9/10 and 5/5 each, both losing only the spaced-hyphen test). `reference/` and `mutants.json` are still to be committed
+before (9/10 and 5/5 each, both losing only the spaced-hyphen test). Before 2026-12-30 the rig never handed a parser's output to a class, and a delivered product shaped `parse_week(text) -> dict` with `Shop(by_day=..., holidays=...)` and `is_open(shop, moment)`, `next_open`, `next_close` scored 0/10, 0/5 and 0/8 ("rig could not find how to ask whether a shop is open"); it now scores 10/10, 5/5 and 8/8 (a side record), and a right product of that shape is the fifth proven one. That maker is tried last, after every other shape, so no product the rig found before is read another way; `capability/` has the same rig. `reference/` and `mutants.json` are still to be committed
 (`reference_pending`).

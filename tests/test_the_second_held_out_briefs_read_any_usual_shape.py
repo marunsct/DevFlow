@@ -849,6 +849,79 @@ def next_closing(week: Week, day: date, at: time, *, holidays: Iterable[date] = 
 }
 
 
+# openhours-lib, right and asked a fifth way: the package's parser gives the days alone (`parse_week(text) -> dict`),
+# a class holds them with the holidays (`Shop(by_day=..., holidays=...)`), and module functions take that object and
+# one `datetime`: `is_open(shop, moment)`, `next_open`, `next_close`, answering a `datetime` or None.
+OPENHOURS_PARSED_INTO_A_CLASS = {
+    'openhours/__init__.py': r"""from .model import Shop, is_open, next_close, next_open
+from .parser import parse_week
+
+__all__ = ["Shop", "parse_week", "is_open", "next_open", "next_close"]
+""",
+    'openhours/parser.py': r"""import re
+
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+SPAN = re.compile(r"^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$")
+
+
+def parse_week(text: str) -> dict:
+    days = {}
+    for group in filter(None, (g.strip() for g in text.split(";"))):
+        head, _, rest = group.partition(" ")
+        ends = [d.strip().lower() for d in head.split("-")]
+        if len(ends) > 2 or any(d not in DAYS for d in ends):
+            raise ValueError(f"no such day: {head}")
+        spans = []
+        if rest.strip().lower() != "closed":
+            for piece in rest.split(","):
+                m = SPAN.match(piece.strip())
+                if not m:
+                    raise ValueError(f"cannot read the hours {piece!r}")
+                h1, m1, h2, m2 = map(int, m.groups())
+                if h1 > 23 or h2 > 23 or m1 > 59 or m2 > 59 or (h2, m2) <= (h1, m1):
+                    raise ValueError(f"hours that make no sense: {piece!r}")
+                spans.append((h1 * 60 + m1, h2 * 60 + m2))
+        for weekday in range(DAYS.index(ends[0]), DAYS.index(ends[-1]) + 1):
+            days[weekday] = sorted(spans)
+    return days
+""",
+    'openhours/model.py': r"""from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+
+
+@dataclass(frozen=True)
+class Shop:
+    by_day: dict
+    holidays: frozenset = frozenset()
+
+
+def _stretches(shop: Shop, day: date):
+    if day in set(shop.holidays):
+        return []
+    start = datetime.combine(day, time(0, 0))
+    return [(start + timedelta(minutes=a), start + timedelta(minutes=b)) for a, b in shop.by_day.get(day.weekday(), [])]
+
+
+def is_open(shop: Shop, moment: datetime) -> bool:
+    return any(a <= moment < b for a, b in _stretches(shop, moment.date()))
+
+
+def next_open(shop: Shop, moment: datetime):
+    for ahead in range(8 + len(set(shop.holidays))):
+        for a, _ in _stretches(shop, moment.date() + timedelta(days=ahead)):
+            if a >= moment:
+                return a
+    return None
+
+
+def next_close(shop: Shop, moment: datetime):
+    for a, b in _stretches(shop, moment.date()):
+        if a <= moment < b:
+            return b
+    return None
+""",
+}
+
 # countdown-page, right: labelled fields, a date field, an "Every year" checkbox, an Add button, a list of items with a
 # cross to remove each.
 COUNTDOWN_LABELLED = {
@@ -1091,7 +1164,8 @@ PYTHON_FAMILIES = {
     "signups-api": (SIGNUPS_REST, SIGNUPS_ELSEWHERE, SIGNUPS_ROSTER, SIGNUPS_SHALLOW, SIGNUPS_NESTED_PLACES,
                     SIGNUPS_ENVELOPE),
     "dupes-cli": (DUPES_PACKAGE, DUPES_SCRIPT, DUPES_DECIMAL_UNITS),
-    "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME, OPENHOURS_PARSED),
+    "openhours-lib": (OPENHOURS_FUNCTIONS, OPENHOURS_OBJECT, OPENHOURS_DATE_AND_TIME, OPENHOURS_PARSED,
+                      OPENHOURS_PARSED_INTO_A_CLASS),
 }
 PAGES = (COUNTDOWN_LABELLED, COUNTDOWN_PLACEHOLDERS, COUNTDOWN_ANNOUNCED, COUNTDOWN_TYPED_DATE)
 

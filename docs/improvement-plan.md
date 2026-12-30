@@ -104,6 +104,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   release already runs (stranger replay), not as a one-shot command. Earlier program refusals (`hours`, `split`) were LF.1741's.
 - M2.2 The registry lookup note before drafting a manifest gives counts only ("8 asked of packagist, 2 found"): name the names
   not found, so platform entries are told from a lookup fault.
+- M2.3 Schema conformance reads a constructor call in a record's example as a field: the openhours-lib spec's `Shop` line
+  ("Fields: `by_day: dict[int, DaySchedule]` ..., `holidays: frozenset[date] = frozenset()` ... Example: `Shop({0:
+  DaySchedule((Interval(time(9, 0), ...` ") gives `records_in` the fields ['Interval'] (`_PAREN_FIELD` takes `Interval(time`
+  as name and type) and neither real field. The defect "Shop lacks field(s) Interval" sent the fixer to add a meaningless
+  `Interval` field to `Shop` in a run of 12 test rounds. Fix: a capitalised name before `(` is a call, not a field, and a
+  backticked `name: type[...]` pair is read whole.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

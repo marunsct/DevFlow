@@ -203,7 +203,21 @@ def _object_makers() -> list[tuple[str, object]]:
         elif inspect.isfunction(value) and any(w in norm(name) for w in ("parse", "load", "schedule", "hours", "make",
                                                                          "build", "compile", "create")):
             found.append((name, value))
+    # Last, a class made from what a parser gives (`Shop(parse_week(text))`): a parser that returns the days alone
+    # and a class that holds them, with the holidays, for functions or methods to take.
+    parsers = [(n, v) for n, v in found if inspect.isfunction(v)]
+    classes = [(n, v) for n, v in found if inspect.isclass(v)]
+    for parser_name, parser in parsers:
+        for class_name, cls in classes:
+            found.append((f"{class_name}({parser_name}(...))", _made_from(cls, parser)))
     return found
+
+
+def _made_from(cls, parser):
+    def make(text, *extra, **keywords):
+        return cls(parser(text), *extra, **keywords)
+    make.made_from = True
+    return make
 
 
 @lru_cache(maxsize=1)
@@ -235,8 +249,8 @@ def api() -> Api:
                     closing = next((n for n in methods if next_closing_name(n)), "")
                     return Api("object", make, name, opening, closing, True, shape, tried)
     # Functions on the package's own parsed week: a parser first, then a class method, then a class.
-    for label, make in sorted(_object_makers(), key=lambda found: 0 if inspect.isfunction(found[1]) else
-                              1 if inspect.ismethod(found[1]) else 2):
+    for label, make in sorted(_object_makers(), key=lambda found: 3 if getattr(found[1], "made_from", False) else
+                              0 if inspect.isfunction(found[1]) else 1 if inspect.ismethod(found[1]) else 2):
         try:
             made = make(PROBE)
         except Exception:  # noqa: BLE001 - not a maker of the week's hours

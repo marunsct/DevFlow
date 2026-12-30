@@ -91,8 +91,10 @@ clean scoring environment; scoring not yet in the sealed container), 9 (schema o
 leases, resume from the brief, admission check, watchdog reads the VM; hung-fork diagnosis and backup left), 10's
 defaults (D built in, E on, A and C off; C's rework open), 11 (arm tool in-period, ledger switches, new counts, rig-fix
 side records, delivered-commit score). Finished and removed from 3.00: 4, 15, 21, 29, 41, 46, 50, 60, 64, 65.
-Still open from the plan: 3 and 7 (offline replays first), 8, 12, C's rework, 27's pack pin (Spring Boot 4.1.3 ships
-GHSA-hjgg-fgrg-v37h; conformance now fails it), the egress proxy rebuild for `nodejs.org`, a new arm queue without D.
+11:20 also deployed (1cb35f96): 27's pack pin (LF.2426, Spring Boot 4.1.4); item 3's mechanical part and item 7's small part
+(LF.2427-LF.2432: duplicate-unique creates, assertions that never read the product, steps on what was shown absent, contested
+at the lock, a repair keeps its distinguishing input, a held bound settled only when unstated). Still open: the model halves
+of 3 and 7 (offline replays first, need the model), 8, 12, C's rework, a new arm queue without D.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
@@ -281,13 +283,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    counts, so the VM's free memory hardly moves with the number of runs (2.8 GB at one run, about 3 GB at eight). After
    the week, with this item: recycle a pool process once its run ends above a memory mark
    (`--max-memory-per-child`, measured first), and gate starts on the pool's own memory, not the VM's free memory.
-27. A shipped dependency's advisory with a fix in the same major line is named but never fixed (12-24,
-   notes-api-java): all four Java runs since 12-22 shipped `tomcat-embed-core` 11.0.27 (GHSA-hjgg-fgrg-v37h,
-   critical; fixed in 11.0.29). Two released "not deliverable" though every hidden test passed (false alarms by the
-   score). In one, the security review raised it as critical twice and no fixer made the one-property bump. After the
-   week: an advisory the release reader would name, with a same-major fixed version, becomes a defect for a fixer
-   before release (general: the reader already gives the package, ecosystem and fixed version), and measure false
-   alarms and shipped advisories.
 28. A pool process killed mid-call leaves its in-flight marker until the worker restarts (12-24, after item 26's kill):
    the dead run's marker stayed in the gate's `inflight` folder for 2 h 25 min, so `room_on` counted a dead run as a
    live one holding a share of the server, every long call's notice named it as "also serving", and the next deploy

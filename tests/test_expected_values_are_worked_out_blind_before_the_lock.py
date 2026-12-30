@@ -222,6 +222,29 @@ def test_a_record_that_also_holds_code_has_each_value_inside_it_blanked():
     assert [slot.original for slot in slots] == ['"Bo AC9"']
 
 
+def test_a_list_of_accepted_answers_and_a_value_checked_absent_are_never_blanked():
+    """Replayed on stored suites: `[204, 404]` read as one answer was worked out as `[204]`, and names a loop asserts
+    absent were read as output."""
+    suite = ("expect([204, 404], 'gone').toContain(removed.status());\n"
+             "for name in ('small.txt', 'b.png'):\n"
+             "    assert name not in finished.stdout\n"
+             "assert listed == ['a', 'b']\n")
+    marks = [blind.Expected(line=1, text="[204, 404]"), blind.Expected(line=2, text="('small.txt', 'b.png')"),
+             blind.Expected(line=4, text="['a', 'b']")]
+
+    text, slots = blind.blanked(suite, marks)
+
+    assert [slot.original for slot in slots] == ["['a', 'b']"]
+    assert "[204, 404]" in text and "('small.txt', 'b.png')" in text
+
+
+def test_a_value_written_as_a_sum_of_plain_values_is_that_value():
+    """Replayed on stored suites: tests wrote `2 + 3` and `"X" + "IV"`, and the values worked out, 5 and "XIV", were
+    sent back as differences."""
+    assert blind.same("2 + 3", "5") and blind.same('"X" + "IV"', '"XIV"')
+    assert not blind.same("1 + 4", "4")
+
+
 def test_the_readers_are_told_what_to_mark_and_to_work_each_value_out_on_its_own():
     marking = blind.mark_request("t.py", SPLIT_SUITE)
     working = blind.derive_request(SPLIT_BRIEF, "t.py", SPLIT_SUITE, [1, 2])

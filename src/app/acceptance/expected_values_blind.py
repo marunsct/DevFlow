@@ -269,6 +269,26 @@ def _inner_values(literal: str) -> list[tuple[int, int]]:
     return sorted(found)
 
 
+#: The text before a list that is the answers a check accepts (`status in (200, 201)`, `assertIn(x, [...])`), and
+#: after one (`expect([204, 404]).toContain(status)`, `[...].includes(x)`).
+_AMONG_BEFORE = re.compile(r"(?i)(?:\bin|\bassert(?:not)?in\s*\(.*,|\bone_?of\s*\(|\bisin\s*\()\s*$")
+_AMONG_AFTER = re.compile(r"(?i)^\s*(?:,[^()]*)?\)?\s*\.\s*(?:to(?:contain|be_?one_?of)|includes?\??|contains?)\b")
+#: A line that checks a value is absent: no value on it is a result the product gives.
+_ABSENT = re.compile(r"(?i)\bnot\s+in\b|\bnot\s*\.\s*to(?:contain|match)\b|!\s*[\w.$()\[\]]*\.includes?\b|"
+                     r"\bassertnotin\b|\bdoesnotmatch\b|\bnot_?contains?\b")
+
+
+def is_a_membership_value(literal: str, before: str, after: str, next_line: str = "") -> bool:
+    """Whether `literal`, written between `before` and `after` on its line, is the list of answers a check accepts
+    (`expect([204, 404]).toContain(status)`, a loop over names) or a value a check wants absent (on its line, or the
+    next line of a loop over it), rather than a result the test expects. Replayed on stored suites, such a list read
+    as one answer was "worked out" as the single answer it allows, and names asserted absent were read as output."""
+    line = f"{before}{literal}{after}"
+    if _ABSENT.search(line) or (re.search(r"(?i)\bfor\b", before) and _ABSENT.search(next_line)):
+        return True
+    return literal.lstrip()[:1] in "[(" and bool(_AMONG_BEFORE.search(before) or _AMONG_AFTER.match(after))
+
+
 def blanked(text: str, marks: Iterable[Expected]) -> tuple[str, list[Slot]]:
     """`text` with each marked expected result replaced by a numbered blank, and the blanks. A mark is kept only where
     its text is found on its line, or on a line next to it; the last place on that line not yet blanked is taken, an
@@ -293,6 +313,10 @@ def blanked(text: str, marks: Iterable[Expected]) -> tuple[str, list[Slot]]:
             if not places:
                 continue
             last = places[-1]
+            written = lines[at - 1]
+            if is_a_membership_value(literal, written[:last.start()], written[last.end():],
+                                     lines[at] if at < len(lines) else ""):
+                break
             if whole:
                 n = len(slots) + 1
                 lines[at - 1] = lines[at - 1][:last.start()] + BLANK.format(n=n) + lines[at - 1][last.end():]
@@ -347,10 +371,40 @@ def _unquoted(text: str) -> str:
     return text
 
 
+_OPERATIONS = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
+               ast.Div: lambda a, b: a / b}
+
+
+def _worked(node: ast.AST) -> Any:
+    """The value of an expression of plain values alone (`2 + 3`, `"X" + "IV"`, `-4.5`); ValueError otherwise."""
+    if isinstance(node, ast.Expression):
+        return _worked(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float, str)) and not isinstance(node.value, bool):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        value = _worked(node.operand)
+        if isinstance(value, (int, float)):
+            return -value if isinstance(node.op, ast.USub) else value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPERATIONS:
+        left, right = _worked(node.left), _worked(node.right)
+        numbers = isinstance(left, (int, float)) and isinstance(right, (int, float))
+        texts = isinstance(left, str) and isinstance(right, str) and isinstance(node.op, ast.Add)
+        if numbers or texts:
+            return _OPERATIONS[type(node.op)](left, right)
+    raise ValueError("not an expression of plain values")
+
+
+def _expression(raw: str) -> Any:
+    if len(raw) > 200:
+        raise ValueError("too long")
+    return _worked(ast.parse(raw, mode="eval"))
+
+
 def _as_value(text: str) -> Any:
-    """`text` read as a value: JSON, else a literal the way most languages write one, else the text unquoted."""
+    """`text` read as a value: JSON, else a literal the way most languages write one, else an expression of plain
+    values worked out (a test wrote `2 + 3` and `"X" + "IV"` for 5 and "XIV"), else the text unquoted."""
     raw = str(text or "").strip()
-    for read in (json.loads, ast.literal_eval):
+    for read in (json.loads, ast.literal_eval, _expression):
         try:
             return read(raw)
         except Exception:  # noqa: BLE001 - not that form

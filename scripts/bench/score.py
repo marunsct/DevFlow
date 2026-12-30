@@ -132,6 +132,26 @@ def _python_runner() -> Path:
     return python
 
 
+def _its_own_basetemp(work: Path, part: str) -> str:
+    """pytest's `--basetemp` for one set's run, inside this score's own work folder (LF.2409).
+
+    Measured on a service whose capability set scored 0/6 with a pytest internal error and no report, and 6/6 when it
+    was scored again alone: two scores ran at once, and every pytest run of the user shares one temporary folder
+    (`/tmp/pytest-of-<user>`), which each run prunes as it starts.
+    """
+    return f"--basetemp={work / ('pytest-tmp-' + part)}"
+
+
+def _the_version_it_was_made_for(venv: Path) -> str:
+    """The `major.minor` a virtualenv's `pyvenv.cfg` says it was made with; "" when it does not say."""
+    try:
+        text = (venv / "pyvenv.cfg").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    found = re.search(r"^\s*version(?:_info)?\s*=\s*(\d+)\.(\d+)", text, re.M)
+    return f"{found.group(1)}.{found.group(2)}" if found else ""
+
+
 def _a_virtualenv_that_runs_here(product: Path, notes: list[str]) -> None:
     """Rebuild a product's `.venv` from its own requirements when its interpreter does not run here.
 
@@ -143,8 +163,13 @@ def _a_virtualenv_that_runs_here(product: Path, notes: list[str]) -> None:
     python = product / ".venv" / "bin" / "python"
     if not (python.is_symlink() or python.exists()):
         return
-    if python.exists() and _run([str(python), "-c", "pass"], product, timeout=60).returncode == 0:
-        return
+    if python.exists():
+        # Its interpreter runs, and is the version its packages were installed for: a 3.12 virtualenv whose `python`
+        # links to a 3.14 interpreter here runs `pass` and imports none of its packages (LF.2409).
+        ran = _run([str(python), "-c", "import sys; print('%d.%d' % sys.version_info[:2])"], product, timeout=60)
+        made_for = _the_version_it_was_made_for(product / ".venv")
+        if ran.returncode == 0 and (not made_for or ran.stdout.strip() == made_for):
+            return
     shutil.rmtree(product / ".venv", ignore_errors=True)
     made = _run([sys.executable, "-m", "venv", str(product / ".venv")], product, timeout=300)
     installed = None
@@ -419,7 +444,7 @@ def _the_quality_set(bench: Path, work: Path, runner: str, env: dict, notes: lis
     # The benchmark's own folder too: a quality test may hold the product to data in its bench.json (a stale-knowledge
     # family's `asked_release`), and the set runs from a copy.
     ran = _run([str(_python_runner()), "-m", "pytest", str(work / "quality"), "-q", f"--junitxml={report}",
-                "-p", "no:cacheprovider"], work, {**env, "DATA_DIR": str(data), "BENCH_DIR": str(bench.resolve())},
+                "-p", "no:cacheprovider", _its_own_basetemp(work, "quality")], work, {**env, "DATA_DIR": str(data), "BENCH_DIR": str(bench.resolve())},
                timeout=1200)
     found = _junit(report)
     if not found:
@@ -472,7 +497,8 @@ def _score_in(
             # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
             # own layout) imports from there once installed, and was scored 0 as a collection failure before.
             env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
-        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider"], work, env, timeout=1200)
+        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider",
+                    _its_own_basetemp(work, "hidden")], work, env, timeout=1200)
     tests = _junit(report)
     if not tests:
         notes.append("the hidden tests produced no report: " + (ran.stdout + ran.stderr)[-1500:])
@@ -558,7 +584,7 @@ def _the_capability_set(bench: Path, work: Path, spec: dict, notes: list[str]) -
         if kind == "library":
             env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
         ran = _run([str(_python_runner()), "-m", "pytest", str(tests), "-q", f"--junitxml={report}",
-                    "-p", "no:cacheprovider"], work, env, timeout=1200)
+                    "-p", "no:cacheprovider", _its_own_basetemp(work, "capability")], work, env, timeout=1200)
     found = _junit(report)
     if not found:
         notes.append("the capability tests produced no report: " + (ran.stdout + ran.stderr)[-800:])

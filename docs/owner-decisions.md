@@ -339,3 +339,14 @@ when the last live run is scored and reviewed, Fable agents review the week from
 LF.2338 and U2, silent losses and false acceptances, the medium brief, time and efficiency, stage design,
 infrastructure, agnosticism) into `reports/reviews/2026-12-30-fable-frozen-week-review.md`, before the after-week fix
 batch starts. The 16:20 entry's worker restart was done by the 18:47 deploy, and six runs have been live since.
+
+## 2026-12-30 09:10 JST: after the frozen-week review, the arm settings and the fix batch (my recommendation, no answer in 10 minutes)
+Asked about 08:05 JST; taken under the owner's 12-13 rule from `reports/reviews/2026-12-30-fable-frozen-week-review.md`
+section 5. In force: arm D (`UNIT_TESTS_RUN_WHEN_WRITTEN`) becomes built in with no switch; arm E
+(`SPECIFICATION_SIZED_TO_THE_BRIEF`) is on by default and keeps its switch; arm A (`LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK`)
+is off by default, switch kept, measured only on change-request chain pairs; arm C (`FINDINGS_CLOSE_ON_A_FAILING_CHECK`)
+is off and is reworked as two switches; medium briefs run whole and the chained-parts comparison ends; "frozen" means
+the first queue line starts after the last planned deploy and any deploy ends the Measure run. The after-week fix
+batch is the review's section 6, built in parallel, the sure items first. **Still the owner's, not taken:** making
+LF.2338 an arm (it reverses the owner's 12-22 "on for every run"); how many runs at once in the next Measure run (four
+recommended, the owner set six); the backup key and how long checkpoints are kept. No run starts until the owner asks.

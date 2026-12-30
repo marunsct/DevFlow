@@ -80,6 +80,17 @@ PREMIUM_MODEL_TUNING (guides, reply caps, thinking-off rules), PREMIUM_PROJECT_I
 ## 3. To build, in priority order
 Size S under a day, M a few days, L a week or more. "Proof" is the measurement that keeps it.
 
+### 3.000 After the frozen week (Fable review 12-30; decisions in `docs/owner-decisions.md` 12-30 09:10)
+The ranked plan is `reports/reviews/2026-12-30-fable-frozen-week-review.md` section 6 (twelve items; each names the
+3.00 items it covers), with its corrections to 3.00 in section 4: drop item 1 as written and item 56 as written,
+rewrite 45 ("a repair must keep the test's power"), re-file 51 and 56 under 27, park 5, 8 and 24, end 21, move 31's
+"Built (LF.2373)" note to 30. LF.2372 and LF.2374 are deployed (30c00827, 12-29 18:47), not pending.
+Building now in parallel worktrees, sure items first: 1 (judge a locked test before bending the product), 2 (a
+"no framework" sentence still finds its pack), 4 (the harness's own blockers out of "not deliverable"), 5 (medium
+stop rules and best-attempt delivery), 6 (stranger PATH start check, sealed scoring), 9 (admission, resume, waits),
+10 (arm defaults: D built in, E on, A and C off), 11 (honest counting, the arm tool in-period). Items 3 and 7 start
+with their offline replays; 8 and 12 follow. One deploy for the bundle, then a Measure run on one SHA.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

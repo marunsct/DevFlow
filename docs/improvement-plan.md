@@ -144,6 +144,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   test), yet shipped AC-5 deferred and the run not deliverable. guestbook-app's design review (DR-19) named one cause: its acceptance tests assert absolute list
   counts against one service the suite itself fills. Find, from both transcripts, whether the restart step, a shared
   service or the counts fail, and hold a restart test to what it can observe; the verdict stays honest either way.
+- M2.10 A criterion about the test suite itself ("the test suite runs headlessly and reports pass/fail by itself") was
+  tested from inside the locked suite by running `npm test` and `npm run test:acceptance`, so it failed whenever any other
+  test failed, and the acceptance run invoked itself. hours-cli passed every hidden test but shipped AC-8 deferred and
+  not deliverable (15 rounds, 27 defects, 7 fixes reverted). Prove such a criterion from the harness's own run of the
+  test commands (exit status and a pass/fail summary), not from a test that re-runs its own suite.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

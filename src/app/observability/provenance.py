@@ -108,6 +108,14 @@ def record_the_segment(run_id: str, record: Any = None, profile: Any = None) -> 
         # The switches as this run sees them: its own settings first (HR2.E.1), so its KPI row names its arm.
         with as_the_run(run_id):
             segment = the_segment(record, profile)
+            # Where the run's own model calls go: the pace across runs is kept per model and address (LF.2434).
+            try:
+                from app.models.model_pin import destination
+
+                where = destination("default", run_id)
+                segment["model_address"] = str(getattr(where, "base_url", "") or "") if where is not None else ""
+            except Exception:  # noqa: BLE001 - the rest stands
+                pass
         try:
             from app.server.run_store import RunStore
 
@@ -142,6 +150,8 @@ def summary(records: list[dict]) -> dict[str, Any]:
         "switches_on": " ".join(switches),
         # Whether product commands ran in sealed containers or in the worker (U2): no column could tell them apart.
         "execution_mode": str(last.get("execution_mode") or ""),
+        # Where its own model calls went: the pace profile's address (LF.2434).
+        "model_address": str(last.get("model_address") or ""),
         "segments": len(segments),
     }
 

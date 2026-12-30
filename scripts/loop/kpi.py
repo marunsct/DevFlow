@@ -18,6 +18,8 @@ from __future__ import annotations
 import glob
 import json
 import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
 # The computation lives in the application now, so the run page answers the
 # same numbers (plan UI-S6); this script reads a transcript file and prints them.
@@ -49,6 +51,7 @@ def main(run: str) -> int:
     from app.observability.switch_firing import fired, reached
 
     numbers = with_the_pauses(kpis(records), paused_seconds_of(run))
+    numbers = with_the_clock(numbers, Path(paths[0]), last_moment(records))
     numbers = with_model_errors_by_kind(numbers, records)
     numbers = with_salvage_outcomes(numbers, records)
     numbers = with_rules_that_could_not_apply(numbers, records)
@@ -56,6 +59,46 @@ def main(run: str) -> int:
                       "switches_fired": " ".join(fired(records, decision_log_of(run))) or "none",
                       "switches_reached": " ".join(reached(records)) or "none"}))
     return 0
+
+
+def last_moment(records: list) -> datetime | None:
+    """When the transcript's last record was written, or None when no record says."""
+    moments = []
+    for r in records:
+        try:
+            moment = datetime.fromisoformat(str(r.get("at") or "").replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        moments.append(moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc))
+    return max(moments) if moments else None
+
+
+def with_the_clock(numbers: dict, transcript: Path, end: datetime | None) -> dict:
+    """`numbers` with the run's paced clock up to `end` (its last record), as its budgets count it (item 8 of the
+    frozen-week review, LF.2435): the minutes it waited on the model, its paced minutes, its model calls' minutes at
+    the pace used (`reference_pace_minutes`), that output pace in ms a token, how many times the reference it is, and
+    where it came from (the run's own calls, the profile across runs, or the operator's declaration). The run's own
+    paces are kept in the profile the next runs are measured against.
+
+    Measured: 3 of the frozen week's 317 runs carried waited minutes - written only when a budget stopped a run - so
+    every report quoted active minutes with the waits inside, 83 for one day's work and 251 for the same work another
+    day. Empty values when the clock cannot be read; never raises.
+    """
+    out = {**numbers, "waited_minutes": None, "paced_minutes": None, "reference_pace_minutes": None,
+           "output_pace_ms": None, "pace_factor": None, "pace_source": ""}
+    if end is None:
+        return out
+    try:
+        from app.graph.sprint_time_budget import run_clock
+
+        clock = run_clock(transcript, end, keep=True)
+    except Exception:  # noqa: BLE001 - a KPI row without the clock is the row as it was
+        return out
+    record = clock.as_record()
+    return {**out, "waited_minutes": record["waited_minutes"], "paced_minutes": record["paced_minutes"],
+            "reference_pace_minutes": record["reference_pace_minutes"],
+            "output_pace_ms": None if clock.pace is None else round(clock.pace * 1000, 2),
+            "pace_factor": record["pace_factor"], "pace_source": clock.source}
 
 
 def decision_log_of(run: str) -> str:

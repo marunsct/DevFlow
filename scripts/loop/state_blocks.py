@@ -34,7 +34,8 @@ def _jst(epoch: float) -> str:
 
 
 def recent_scores(bench: Path, ledger: Path, count: int = 3) -> list[dict]:
-    """The last `count` scored runs, newest first, with their ledger's active minutes and mixed flag."""
+    """The last `count` scored runs, newest first, with their ledger's active, paced and waited minutes and mixed
+    flag."""
     rows: dict[str, dict] = {}
     try:
         with ledger.open(encoding="utf-8") as handle:
@@ -53,9 +54,19 @@ def recent_scores(bench: Path, ledger: Path, count: int = 3) -> list[dict]:
             "total": result.get("total"), "false_acceptance": bool(result.get("false_acceptance")),
             "status": (result.get("harness") or {}).get("status", ""), "scored": _jst(path.stat().st_mtime),
             "active": row.get("active_minutes", ""), "mixed": row.get("mixed_versions", "") == "True",
+            # The paced clock's minutes (LF.2436): its own work and its waits on the model, apart.
+            "paced": row.get("paced_minutes", ""), "waited": row.get("waited_minutes", ""),
             "handoff": result.get("handoff_score"),
         })
     return out
+
+
+def _number(value) -> bool:
+    try:
+        float(value)
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 def render(now: float, head: str, deployed: str, live: list[tuple[str, str, str]], recent: list[dict]) -> list[str]:
@@ -70,6 +81,8 @@ def render(now: float, head: str, deployed: str, live: list[tuple[str, str, str]
         f"{r['run'][:12]} {r['family']} {r['passed']}/{r['total']} ({r['status'] or '?'}"
         + (", FALSE ACCEPTANCE" if r["false_acceptance"] else "") + (", mixed" if r["mixed"] else "")
         + (f", {float(r['active']):.0f} active min" if r["active"] not in ("", None) else "")
+        + (f" ({float(r['paced']):.0f} paced, {float(r['waited']):.0f} waited on the model)"
+           if _number(r.get("paced")) and _number(r.get("waited")) else "")
         + (f", handoff {r['handoff']}" if r.get("handoff") is not None else "") + f"; scored {r['scored']})"
         for r in recent) or "none") + ".")
     lines.append(END)

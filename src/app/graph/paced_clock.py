@@ -22,8 +22,16 @@ carries no counts, the call counts in full, as before.
 
 A slower model gets more minutes: the budgets stay in reference minutes, and the run's model (the one that wrote most of
 its output) at `pace_factor` times `REFERENCE_OUTPUT_PACE` gets that many times them, clamped to `[1, MOST_FACTOR]` - a
-fast model's budget is never shrunk here. A cross-run profile of paces (so a run's first calls have one) is not kept:
-until a run has its `LEAST_CALLS`, it is counted as before. Pure functions over parsed records.
+fast model's budget is never shrunk here.
+
+A run's own fastest tenth is the model's pace only if the run ever met an idle server. Measured over the frozen week
+that ended 2026-12-30 (317 runs): the "own pace" of one model on one server ran from 3.9 to 16.6 ms an output token
+(median 5.7 on a quiet day, 14.9 on a loaded one), the clock took off 293 of about 620 hours of load, and paced minutes
+doubled between two days for the same work. So a pace can be given from outside the run (`known`, from
+`app.graph.pace_profile`): an operator-declared pace, which wins, or the rolling profile of the model's pace across
+recent runs, which counts only where it is faster than the run's own - a pace slower than the profile is load, never a
+slower model. A given pace also applies from a run's first call, before it has `LEAST_CALLS` of its own. Pure functions
+over parsed records.
 """
 from __future__ import annotations
 
@@ -77,13 +85,19 @@ class Call:
         return self.output_tokens is not None and self.uncached_input is not None
 
 
+#: Where a pace came from: the run's own calls, the rolling profile across runs, or the operator's declaration.
+OWN, PROFILE, DECLARED = "own", "profile", "declared"
+
+
 @dataclass(frozen=True)
 class Pace:
-    """A model's own pace: seconds an output token and an uncached input token take, and the calls it was read from."""
+    """A model's own pace: seconds an output token and an uncached input token take, the run's measuring calls it was
+    read from, and where it came from (`OWN`, `PROFILE` or `DECLARED`)."""
 
     output: float
     input: float
     calls: int
+    source: str = OWN
 
 
 @dataclass(frozen=True)
@@ -96,6 +110,11 @@ class Clock:
     waited: float = 0.0
     pace: float | None = None
     factor: float = 1.0
+    #: Minutes the stretch's model calls take at the paces used (`work_of`, summed per call): the model's work,
+    #: comparable across days; None when no pace was known.
+    at_pace: float | None = None
+    #: Where the run's model's pace came from (`OWN`, `PROFILE`, `DECLARED`); "" when none was known.
+    source: str = ""
 
     @property
     def paced(self) -> float:
@@ -112,7 +131,9 @@ class Clock:
     def as_record(self) -> dict:
         return {"active_minutes": round(self.active, 1), "waited_minutes": round(self.waited, 1),
                 "paced_minutes": round(self.paced, 1), "output_pace": None if self.pace is None else round(self.pace, 5),
-                "pace_factor": round(self.factor, 2)}
+                "pace_factor": round(self.factor, 2),
+                "reference_pace_minutes": None if self.at_pace is None else round(self.at_pace, 1),
+                "pace_source": self.source}
 
 
 def usage_of(line: str) -> tuple[str, int | None, int | None]:
@@ -164,8 +185,15 @@ def _fastest(values: Sequence[float]) -> float:
     return ordered[max(math.ceil(FASTEST_SHARE * len(ordered)) - 1, 0)]
 
 
-def paces(calls: Iterable[Call]) -> dict[str, Pace]:
-    """Each model's own pace, from its calls; a model with fewer than `LEAST_CALLS` measuring calls has none."""
+def paces(calls: Iterable[Call], known: dict[str, Pace] | None = None) -> dict[str, Pace]:
+    """Each model's pace, from its calls and the paces `known` from outside the run.
+
+    A declared pace is the model's output pace whatever the run's calls say; a profile's counts where it is faster
+    than the run's own fastest tenth, or where the run has fewer than `LEAST_CALLS` measuring calls. The input pace
+    is read from the run's calls at that output pace, and a known input pace counts where it is faster. A model with
+    neither a known pace nor `LEAST_CALLS` measuring calls has none.
+    """
+    known = known or {}
     by_model: dict[str, list[Call]] = defaultdict(list)
     for call in calls:
         if call.counted and call.took > 0:
@@ -173,12 +201,19 @@ def paces(calls: Iterable[Call]) -> dict[str, Pace]:
     found: dict[str, Pace] = {}
     for model, own in by_model.items():
         long = [call for call in own if call.output_tokens > LONG_OUTPUT]
-        if len(long) < LEAST_CALLS:
+        given = known.get(model)
+        mine = _fastest([call.took / call.output_tokens for call in long]) if len(long) >= LEAST_CALLS else None
+        if given is not None and (given.source == DECLARED or mine is None or given.output < mine):
+            output, source = given.output, given.source
+        elif mine is not None:
+            output, source = mine, OWN
+        else:
             continue
-        output = _fastest([call.took / call.output_tokens for call in long])
         reading = [max(call.took - call.output_tokens * output, 0.0) / call.uncached_input
                    for call in own if call.uncached_input > LONG_INPUT]
-        found[model] = Pace(output, _fastest(reading) if len(reading) >= LEAST_CALLS else 0.0, len(long))
+        inputs = [pace for pace in ((_fastest(reading) if len(reading) >= LEAST_CALLS else 0.0),
+                                    (given.input if given is not None else 0.0)) if pace > 0]
+        found[model] = Pace(output, min(inputs) if inputs else 0.0, len(long), source)
     return found
 
 
@@ -235,16 +270,25 @@ def pace_factor(pace: Pace | None) -> float:
     return min(max(pace.output / REFERENCE_OUTPUT_PACE, 1.0), MOST_FACTOR)
 
 
-def clock_of(calls: Sequence[Call], counted: Sequence[tuple[datetime, datetime]], active: float) -> Clock:
-    """The paced clock over `counted` (the spans the clock counts, `active` minutes in all), from the run's calls."""
-    found = paces(calls)
+def at_pace_minutes(calls: Sequence[Call], found: dict[str, Pace], since: datetime | None = None) -> float:
+    """Minutes the calls sent from `since` on take at their models' paces (`work_of`), each call counted alone."""
+    return sum(work_of(call, found.get(call.model)) for call in calls if since is None or call.start >= since) / 60
+
+
+def clock_of(calls: Sequence[Call], counted: Sequence[tuple[datetime, datetime]], active: float,
+             known: dict[str, Pace] | None = None) -> Clock:
+    """The paced clock over `counted` (the spans the clock counts, `active` minutes in all), from the run's calls and
+    the paces `known` from outside it (`paces`)."""
+    found = paces(calls, known)
     pace = found.get(the_run_s_model(calls))
     if not found:
         return Clock(active)
     waited = waited_seconds(wait_stretches(calls, found), counted) / 60
-    return Clock(active, min(waited, active), pace.output if pace else None, pace_factor(pace))
+    since = counted[0][0] if counted else None
+    return Clock(active, min(waited, active), pace.output if pace else None, pace_factor(pace),
+                 at_pace_minutes(calls, found, since), pace.source if pace else "")
 
 
-__all__ = ["Call", "Clock", "FASTEST_SHARE", "LEAST_CALLS", "LONG_INPUT", "LONG_OUTPUT", "MOST_FACTOR", "Pace",
-           "REFERENCE_OUTPUT_PACE", "calls_from", "clock_of", "pace_factor", "paces", "the_run_s_model", "usage_of",
-           "wait_stretches", "waited_seconds", "work_of"]
+__all__ = ["Call", "Clock", "DECLARED", "FASTEST_SHARE", "LEAST_CALLS", "LONG_INPUT", "LONG_OUTPUT", "MOST_FACTOR",
+           "OWN", "PROFILE", "Pace", "REFERENCE_OUTPUT_PACE", "at_pace_minutes", "calls_from", "clock_of",
+           "pace_factor", "paces", "the_run_s_model", "usage_of", "wait_stretches", "waited_seconds", "work_of"]

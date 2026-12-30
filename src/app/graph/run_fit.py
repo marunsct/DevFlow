@@ -39,7 +39,17 @@ Nor is waiting on the model (LF.2371, `app.graph.paced_clock`): in the frozen we
 model server, 28-35% of every run was its calls queued or slowed, and two runs whose products passed every hidden test
 were stopped past their budgets (264 active minutes against 240, 403 against 360; paced, about 171 and 300). So the
 budget is held against the run's paced minutes, and a model slower than the reference pace gets the budget that many
-times over. The bands are still in the wall minutes they were measured in; recalibrating them on paced minutes is next.
+times over. The model's pace is the one kept across runs where it is faster than the run's own
+(`app.graph.pace_profile`, LF.2434), so a loaded day's slowness comes off as waiting rather than giving a slower
+model more minutes.
+
+The bands are still in the active minutes they were set from, deliberately (LF.2437). Each is a judgement on measured
+runs ("above the slowest family's runs"), and the same judgement on paced minutes needs each of those runs' paced
+minutes on the clock as it now is - a profile seeded from the runs before it - which only the KPI rows written from
+now on carry (`waited_minutes`, `paced_minutes`). Until they do, a lower number would be a guess against the evidence
+that 10 of the frozen week's 11 budget stops had passed every hidden test; the budgets read paced minutes against the
+same bands, so they are already looser for a run that waited. Once the week's runs have paced rows, the green band is
+set from the slowest small family's paced runs as it was from their active ones.
 A run stuck behind a dead or hogged server still ends: past `BACKSTOP_FACTOR` times its budget in active minutes on the
 wall clock it stops the same way, saying it waited on the model (`BACKSTOP_SAID`) rather than ran past its budget.
 """

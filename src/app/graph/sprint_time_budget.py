@@ -39,7 +39,8 @@ defects - one a real blocker - before the sprint was planned again:
 The minutes are paced (`app.graph.paced_clock`, LF.2371): of the minutes left, those the sprint's model calls spent
 waiting on the model - queued behind other runs, a busy server - are not its work and come off too, and a model slower
 than the reference pace gets its budget that many times over (`Budget.factor`). Measured in the frozen week of
-2026-12-24, with ten runs on one server: 28-35% of every run was waiting.
+2026-12-24, with ten runs on one server: 28-35% of every run was waiting. The model's pace is the one across runs
+where it is faster than the run's own, or the operator's declared one (`app.graph.pace_profile`, LF.2434).
 """
 from __future__ import annotations
 
@@ -231,12 +232,31 @@ def counted_spans(path: Path, since: datetime | None, now: datetime, *, whole_ru
     return sorted(spans)
 
 
-def paced(path: Path, since: datetime | None, now: datetime, active: float, *, whole_run: bool = False
-          ) -> paced_clock.Clock:
+def paced(path: Path, since: datetime | None, now: datetime, active: float, *, whole_run: bool = False,
+          keep: bool = False) -> paced_clock.Clock:
     """The paced clock over the minutes counted from `since` on (`active` of them), its paces read from every call of
-    the run answered by `now`."""
-    calls = [call for call in paced_clock.calls_from(_records(path)) if call.end <= now]
-    return paced_clock.clock_of(calls, counted_spans(path, since, now, whole_run=whole_run), active)
+    the run answered by `now` and from the model's pace across runs (`app.graph.pace_profile`), keyed by where the
+    run's last `provenance` record says it ran. With `keep`, the run's own paces are kept in that profile too."""
+    from app.graph import pace_profile
+
+    provenance = [""]
+
+    def noting(records: Iterator[tuple[datetime, str, str, str]]) -> Iterator[tuple[datetime, str, str, str]]:
+        for record in records:
+            if record[2] == "provenance":
+                provenance[0] = record[3]
+            yield record
+
+    calls = [call for call in paced_clock.calls_from(noting(_records(path))) if call.end <= now]
+    run, address, served = pace_profile.where_it_ran(provenance[0])
+    run = run or path.stem
+    model = paced_clock.the_run_s_model(calls)
+    known = pace_profile.known({call.model for call in calls}, address, run_model=model, served=served, run=run,
+                               now=now)
+    if keep and calls:
+        pace_profile.note(run, address, paced_clock.paces(calls), max(call.end for call in calls), run_model=model,
+                          served=served)
+    return paced_clock.clock_of(calls, counted_spans(path, since, now, whole_run=whole_run), active, known)
 
 
 def moments_since(path: Path, since: datetime | None) -> list[datetime]:
@@ -342,14 +362,15 @@ def resumed_minutes(path: Path, since: datetime | None, *, whole_run: bool = Fal
     return seconds / 60
 
 
-def run_clock(path: Path, now: datetime | None = None) -> paced_clock.Clock:
+def run_clock(path: Path, now: datetime | None = None, *, keep: bool = False) -> paced_clock.Clock:
     """The whole run's paced clock, from its transcript's first entry to `now` (launch plan L3, `run_fit`).
 
     Its active minutes are counted as a sprint's are, but from the run's start and with its review stages in (they are
     the run's time, if not a sprint's work): without silences longer than `PAUSE_GAP_SECONDS` (a pause, a gate waiting
     for a person, a run left without a worker), the gaps that end on a `resumed` record, and the minutes inside a streak
     of failed model calls. Its paced minutes are those without the minutes its model calls waited on the model, and
-    its `factor` is how many times its budget a slower model gets (`app.graph.paced_clock`).
+    its `factor` is how many times its budget a slower model gets (`app.graph.paced_clock`). With `keep` (the run's
+    KPIs being written), its own paces are kept in the profile the next runs are measured against.
     """
     moments = [moment for moment, _, _ in _entries(path, None, whole_run=True)]
     if not moments:
@@ -357,7 +378,7 @@ def run_clock(path: Path, now: datetime | None = None) -> paced_clock.Clock:
     now = now or datetime.now(timezone.utc)
     spent = max(active_minutes(moments, now) - resumed_minutes(path, None, whole_run=True)
                 - failed_call_minutes(path, None, whole_run=True), 0.0)
-    return paced(path, None, now, spent, whole_run=True)
+    return paced(path, None, now, spent, whole_run=True, keep=keep)
 
 
 def run_active_minutes(path: Path, now: datetime | None = None) -> float:

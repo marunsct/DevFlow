@@ -217,6 +217,41 @@ def _plain(text: str) -> str:
     return said.rstrip(" .;:|")
 
 
+_A_HEADING_LINE = re.compile(r"^\s*#{1,6}\s")
+
+
+def in_the_brief_s_sections(brief: str, text: str) -> str:
+    """A part's text with each line it took from the brief under the heading that line has in the brief, where the part
+    left that heading out: a cut that carries the brief's interface lines without their "Interface" heading leaves a
+    part that reads as having no interface, so the fit check finds every route the run's guess and refuses the cut,
+    and the part's run is handed lines no section names (LF.2454). Lines the brief does not have, and lines already
+    under their heading, are as they were. Pure."""
+    heading_of: dict[str, str] = {}
+    current = ""
+    for line in (brief or "").splitlines():
+        if _A_HEADING_LINE.match(line):
+            current = line.strip()
+            continue
+        said = _plain(line)
+        if said and current:
+            heading_of.setdefault(said, current)
+    out: list[str] = []
+    current = ""
+    for line in (text or "").splitlines():
+        if _A_HEADING_LINE.match(line):
+            current = line.strip()
+            out.append(line)
+            continue
+        wanted = heading_of.get(_plain(line))
+        if wanted and _plain(wanted) != _plain(current):
+            if out and out[-1].strip():
+                out.append("")
+            out += [wanted, ""]
+            current = wanted
+        out.append(line)
+    return "\n".join(out)
+
+
 def uncovered(brief: str, parts: tuple[Part, ...] | list[Part]) -> list[str]:
     """The brief's statements no part carries, in the brief's order. Pure."""
     from app.graph.run_fit import statements_in
@@ -316,6 +351,7 @@ def cut(brief: str, ask: Callable[[str], str], *, fit_of: Callable[[str], dict[s
     parts = parts_in(str(reply or ""))
     if parts is None:
         return Cut(why_not="the reply named no parts")
+    parts = [replace(part, text=in_the_brief_s_sections(brief, part.text)) for part in parts]
     try:
         why = refusal(brief, parts, fit_of=fit_of)
     except Exception as error:  # noqa: BLE001 - a cut that cannot be checked is not taken

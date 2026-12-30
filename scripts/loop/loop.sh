@@ -77,7 +77,9 @@
 #   scripts/loop/loop.sh deep-audit [run...] every invariant a run must hold, worst first (deep_audit.py); no ids: the last day
 #   scripts/loop/loop.sh ready               is the model the settings name served where they name it?
 #                                            last line ALL READY, or start nothing (model_ready.py); above it WARN
-#                                            lines for production settings and notification channels (production_ready.py)
+#                                            lines for production settings and notification channels (production_ready.py);
+#                                            a database session waiting on a lock 30 s or more (READY_LOCK_WAIT_SECONDS)
+#                                            is named and makes it NOT ALL READY (db_waits.py)
 #   scripts/loop/loop.sh backup [--check]    the nightly database backup, then the products and transcripts encrypted
 #                                            with BACKUP_KEY_FILE (refused, never plain, without one; evidence_backup.py);
 #                                            --check restores the dump and one product, and says what is covered (backup_coverage.py)
@@ -140,6 +142,10 @@ WORKER_C=$(docker compose ps -q worker 2>/dev/null | head -1 || true); WORKER_C=
 DB_C=$(docker compose ps -q db 2>/dev/null | head -1 || true); DB_C=${DB_C:-langchain-db-1}
 DB=(docker exec "$DB_C" psql -U postgres -d langchain -tAc)
 
+# Every request the loop makes has a time limit (LOOP_HTTP_SECONDS, default 180; a call's own -m wins, being later):
+# none had one, and a start waiting on an API that waited on a database lock waited until the caller's own time limit
+# killed it, leaving its queue line claimed and, between its two requests, a run row behind.
+curl() { command curl --connect-timeout 10 --max-time "${LOOP_HTTP_SECONDS:-180}" "$@"; }
 current() { cat "$STATE/current_run.txt" 2>/dev/null || { echo "no current run: use 'start'" >&2; exit 1; }; }
 in_worker() { local script=$1; shift; docker compose exec -T worker python - "$@" < "$HERE/$script"; }
 jst() { TZ=Asia/Tokyo date "$@"; }
@@ -248,8 +254,17 @@ bench)
   if [ "${ARM_QUEUE:-0}" = 1 ]; then
     # The frozen week (combined plan 2026-12-22, section 4): the next line of the committed arm queue names the family
     # (or the next line of the family named) and sets every arm switch for this run. Arm runs are Measure runs.
-    taken=$("$PY" "$HERE/arms.py" take ${2:+"$2"}) || exit 1
+    # The claim is a lease held for this shell: a claim whose shell has ended, or past its lease, is offered again,
+    # and a claimed line a run is already named for ("ARM <line> <family>") is recorded as that run's.
+    named="$STATE/arm-runs.$$"
+    docker exec "$DB_C" psql -U postgres -d langchain -tA -c "select run_name || '|' || run_id || '|' || extract(epoch from created_at)::bigint from runs where run_name like 'ARM %'" > "$named" 2>/dev/null || : > "$named"
+    taken=$("$PY" "$HERE/arms.py" take --holder $$ --named-runs "$named" ${2:+"$2"}) || { rm -f "$named"; exit 1; }
+    rm -f "$named"
     eval "$taken"
+    # A start killed on its way (a caller's time limit, a signal) gives its line back: before, the line stayed claimed
+    # with no run, and the retry took a different line. A line whose run began is kept (release leaves it).
+    trap '"$PY" "$HERE/arms.py" release "$arm_line" >/dev/null 2>&1 || true' EXIT
+    trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
     name="$arm_family"
     # ARMS_KEPT_ON: switches the operator keeps on in every run beside the arms (owner 12-22: LF.2338 on every run).
     # One that is also an arm would have no off half to compare against: refused, and the line goes back.
@@ -652,6 +667,13 @@ ready)
   # names is handed over to be compared with the worker's; no value is printed, only set/empty/match/mismatch.
   env_mode=$(sed -n 's/^[[:space:]]*SANDBOX_EXECUTION_MODE[[:space:]]*=//p' .env 2>/dev/null | tail -1 | tr -d "\"' \r" || true)
   in_worker production_ready.py "env_sandbox_mode=$env_mode" 2>/dev/null || true
+  # A session waiting on a database lock, named (db_waits.py): a start waits behind it, so it is not ready. A database
+  # that cannot be asked is said and left to the start, which needs it anyway.
+  if waits=$(docker exec "$DB_C" psql -U postgres -d langchain -tA -F $'\x1f' -c "$("$PY" "$HERE/db_waits.py" --query)" 2>/dev/null); then
+    if ! printf '%s\n' "$waits" | "$PY" "$HERE/db_waits.py"; then echo "NOT ALL READY"; exit 1; fi
+  else
+    echo "WARN database: the lock waits could not be read"
+  fi
   printf '%s\n' "$out" | tail -1
   exit "$status" ;;
 lookups) in_worker lookup_ready.py ;;

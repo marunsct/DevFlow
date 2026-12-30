@@ -185,18 +185,101 @@ def _write(path: Path, taken: dict) -> None:
     temporary.replace(path)
 
 
-def take(queue_path: Path, taken_path: Path, family: str = "") -> dict | None:
-    """Claim the next line not yet taken (of `family`, when given) and return it; None when none is left."""
+#: How long a claimed line with no run is held for its start. A start takes a few minutes at most (the operator's
+#: refill gives it ten); a claim older than this, or one whose holder process has ended, was left by a start that was
+#: killed before it could give the line back.
+LEASE_MINUTES = 20
+
+
+def _alive(pid: int) -> bool:
+    """Whether process `pid` still runs on this host."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def named_runs(text: str, written: str = "") -> dict[int, tuple[str, str]]:
+    """Queue line -> (family, run id) of the runs named for a line ("ARM <line> <family>"), from rows of
+    `run name|run id|created (epoch seconds)`; a run made before the queue was `written` belongs to an earlier queue."""
+    since = 0.0
+    if written:
+        try:
+            since = datetime.fromisoformat(written).timestamp()
+        except ValueError:
+            since = 0.0
+    found: dict[int, tuple[str, str]] = {}
+    for row in text.splitlines():
+        parts = row.strip().split("|")
+        if len(parts) != 3:
+            continue
+        name, run, created = parts
+        words = name.split()
+        if len(words) < 3 or words[0] != "ARM" or not words[1].isdigit() or not run:
+            continue
+        try:
+            if float(created) < since:
+                continue
+        except ValueError:
+            continue
+        found[int(words[1])] = (words[2], run)
+    return found
+
+
+def take(queue_path: Path, taken_path: Path, family: str = "", *, holder: int = 0,
+         runs: dict[int, tuple[str, str]] | None = None, lease_minutes: float = LEASE_MINUTES,
+         now: datetime | None = None) -> dict | None:
+    """Claim the next line not yet taken (of `family`, when given) and return it; None when none is left.
+
+    A claim is a lease: one with no run whose `holder` process has ended, or older than `lease_minutes`, is offered
+    again, so a start killed before it gave its line back does not keep the line for ever (and the next start does
+    not silently take a different one). A claimed line a run is already named for (`runs`, from the runs' names) is
+    recorded as that run's, never offered again: the start was killed after its run began."""
     lines = json.loads(queue_path.read_text(encoding="utf-8"))["lines"]
+    families = {str(line["line"]): line["family"] for line in lines}
+    moment = now or datetime.now(JST)
     with _locked(taken_path):
         taken = _read(taken_path)
+        changed = False
+        for key, entry in list(taken.items()):
+            if entry.get("run"):
+                continue
+            named = (runs or {}).get(int(key)) if key.isdigit() else None
+            if named and named[0] == families.get(key, entry.get("family")):
+                entry["run"] = named[1]
+                changed = True
+                continue
+            try:
+                age = (moment - datetime.fromisoformat(entry.get("at") or "")).total_seconds() / 60
+            except (TypeError, ValueError):
+                age = lease_minutes + 1
+            if age > lease_minutes or ("holder" in entry and not _alive(int(entry.get("holder") or 0))):
+                del taken[key]
+                changed = True
         for line in lines:
             if str(line["line"]) in taken or (family and line["family"] != family):
                 continue
-            taken[str(line["line"])] = {"run": "", "family": line["family"], "on": line["on"], "off": line["off"],
-                                        "at": datetime.now(JST).isoformat(timespec="seconds")}
+            named = (runs or {}).get(int(line["line"]))
+            if named and named[0] == line["family"]:
+                # Started by a start that was killed before it claimed the line as begun, and the claim since lapsed.
+                taken[str(line["line"])] = {"run": named[1], "family": line["family"], "on": line["on"],
+                                            "off": line["off"], "at": moment.isoformat(timespec="seconds")}
+                changed = True
+                continue
+            claim = {"run": "", "family": line["family"], "on": line["on"], "off": line["off"],
+                     "at": moment.isoformat(timespec="seconds")}
+            if holder:
+                claim["holder"] = holder
+            taken[str(line["line"])] = claim
             _write(taken_path, taken)
             return line
+        if changed:
+            _write(taken_path, taken)
     return None
 
 
@@ -379,6 +462,9 @@ def main(argv: list[str] | None = None) -> int:
     took.add_argument("family", nargs="?", default="")
     took.add_argument("--queue", type=Path, default=QUEUE)
     took.add_argument("--taken", type=Path, default=TAKEN)
+    took.add_argument("--holder", type=int, default=0, help="the process the claim is held for (the starting shell)")
+    took.add_argument("--named-runs", type=Path, default=None,
+                      help="rows of 'run name|run id|created epoch' for the runs named 'ARM <line> <family>'")
     for name in ("started", "release"):
         step = sub.add_parser(name)
         step.add_argument("line", type=int)
@@ -416,7 +502,14 @@ def main(argv: list[str] | None = None) -> int:
               f"{args.out}")
         return 0
     if args.command == "take":
-        line = take(args.queue, args.taken, args.family)
+        runs = None
+        if args.named_runs is not None:
+            try:
+                written = str(json.loads(args.queue.read_text(encoding="utf-8")).get("written") or "")
+                runs = named_runs(args.named_runs.read_text(encoding="utf-8", errors="replace"), written)
+            except (OSError, ValueError):
+                runs = None
+        line = take(args.queue, args.taken, args.family, holder=args.holder, runs=runs)
         if line is None:
             print("the arm queue has no line left" + (f" for {args.family}" if args.family else ""), file=sys.stderr)
             return 1

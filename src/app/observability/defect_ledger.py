@@ -99,7 +99,8 @@ def shown(stage: str, defect: Any, request: Any, *, round_: int | None = None, i
 
 
 #: The events of a finding judged by its check, and of a work order's proof (plan item 3,
-#: `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, `app.graph.findings_on_a_check`).
+#: `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` and `WORK_ORDERS_PROVED_BEFORE_THE_REVIEW`,
+#: `app.graph.findings_on_a_check`).
 FINDING_CHECK_FAILS = "finding with a failing check"
 FINDING_MADE_A_NOTE = "finding made a note"
 CLOSED_BY_ITS_CHECK = "closed by its check"

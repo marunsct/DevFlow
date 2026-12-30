@@ -69,7 +69,7 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     outputs = state.get("specialist_outputs", {})
     changed_files = _the_files_this_milestone_changed(state, outputs)
     # Each work order's stated change looked for before the review: one not performed is sent back once, then
-    # recorded (plan item 3, `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, off until measured). On the review's first entry.
+    # recorded (plan item 3, `WORK_ORDERS_PROVED_BEFORE_THE_REVIEW`, off until measured). On the review's first entry.
     from app.graph import findings_on_a_check
 
     if not state.get("pending_inner_thread_id"):

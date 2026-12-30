@@ -616,7 +616,7 @@ def create_milestone_reviewer_agent(
         allow_subdirectories: bool = True,
 ) -> Any:
     """Create the Milestone Reviewer role worker."""
-    # Each finding with the check that shows it, under `FINDINGS_CLOSE_ON_A_FAILING_CHECK` (plan item 3).
+    # Each finding with the check that shows it, under `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` (plan item 3).
     from app.graph.findings_on_a_check import milestone_review_schema
 
     return create_role_agent(

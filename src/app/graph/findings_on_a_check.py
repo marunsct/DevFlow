@@ -1,4 +1,7 @@
-"""A finding closes on a check; a work order on a proof (plan item 3, arm C; `FINDINGS_CLOSE_ON_A_FAILING_CHECK`).
+"""A finding closes on a check; a work order on a proof (plan item 3, arm C). Two switches, both off in code:
+`REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` (1 and 2 below) and `WORK_ORDERS_PROVED_BEFORE_THE_REVIEW` (3). The old
+name, `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, still turns both on, so recorded runs and queue lines that name it read as
+before (frozen-week review 2026-12-30, section 6 item 10: one switch held three mechanisms that pull different ways).
 
 Measured over a week of runs (quality-plateau review 4.3): 1,695 defects raised, 707 fixed (42%), 934 left open
 (55%), 167 fixes put back; of about 5,300 fix-stage minutes, 762 (14%) ended in a fix. A sample of the findings that
@@ -7,15 +10,19 @@ planned repair never made, and nothing checked it was), a true finding nobody co
 rule the specification invented (a "forbidden" route, an error wording) while the product was fine. Industry harnesses
 converge on one answer (research F6): a finding is an executable failing check, closed by running it.
 
-With the switch on:
+With the switches on:
 
 1. A gating finding (blocking or major) of the code review or the milestone review carries a check
    (`app.agents.finding_check.FindingCheck`): a command, an HTTP request with the status and text a correct product
    answers, or a test command. The harness runs it once against the product - commands through the sandbox runner,
-   requests through the pack's probe runner as the interface-contract probe sends them. A finding whose check does
-   not fail now, that gives no check that runs, or whose check quotes neither the brief nor the interface contract,
-   becomes a note: recorded with its reason (`.harness/finding-checks.jsonl`, the defect ledger), never a defect and
-   never a send-back.
+   requests through the pack's probe runner as the interface-contract probe sends them - before its quote is judged.
+   A finding whose check does not fail now, that gives no check that runs, or whose failing check quotes none of the
+   brief, the numbered acceptance criteria and the interface contract, becomes a note: recorded with its reason and
+   what the check showed (`.harness/finding-checks.jsonl`, the defect ledger), never a defect and never a send-back.
+   Measured over the frozen week: 23 of 51 judged findings were made notes on the quote alone, their check never
+   run; one, a numerals library's blocking finding, quoted a numbered criterion and named a crash its check showed.
+   So a blocking finding that quotes the product's code and names or quotes a numbered criterion is never made a
+   note: it stands as the review wrote it unless its check fails, when it is a defect carrying it.
 2. A defect raised from a failing check carries it in its evidence; its fixer is shown it first; each test round runs
    it again and the defect closes when it passes and the locked suite holds (no due criterion failing beyond those
    other open defects name). Fix rounds stop when two consecutive rounds change no test's or check's state.
@@ -43,16 +50,19 @@ from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
 
-NAME = "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+#: The finding checks: each gating finding judged by the check it carries, closed by it, and fix rounds stopped when
+#: two change no test's or check's state.
+NAME = "REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS"
+#: The work-order proofs: each order's stated change looked for before the milestone review.
+ORDERS_NAME = "WORK_ORDERS_PROVED_BEFORE_THE_REVIEW"
+#: The one switch both were, kept as a name that turns both on.
+OLD_NAME = "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
 #: Off in code like every switch; the compose file and each run's own setting decide.
 ON_BY_DEFAULT = False
-#: What the admin page says this switch does.
-explanation = ("A blocking or major review finding carries a check the harness runs once on the product; one that "
-               "does not fail now, cannot run or quotes neither the brief nor the interface is recorded as a note. A "
-               "defect raised from a failing check closes when it passes; fix rounds stop when two change no test's "
-               "or check's state; each work order's stated change is looked for before the milestone review.")
 #: How each record of a judged finding begins; the switch-firing check reads it.
 SAID = "A gating review finding was judged by the check it carries"
+#: How the send-back of work orders not performed begins; the switch-firing check reads it in the lead's request.
+ORDERS_SAID = "These work orders were not performed"
 
 #: The transcript record of each judgement; its `message` begins with `SAID`.
 RECORD_KIND = "finding_check"
@@ -67,8 +77,10 @@ ORDERS = ".harness/work-order-proofs.json"
 NO_CHECK = "it gives no check"
 CANNOT_RUN = "its check could not run"
 PASSES_NOW = "its check passes now"
-NOT_THE_BRIEF = "its check quotes neither the brief nor the interface"
+NOT_THE_BRIEF = "its check fails but quotes none of the brief, the numbered criteria and the interface"
 REASONS = (NO_CHECK, CANNOT_RUN, PASSES_NOW, NOT_THE_BRIEF)
+#: Why a blocking finding whose check did not show it stands as the review wrote it.
+KEPT = "it is blocking and quotes the product's code and a numbered criterion, so it stands as written"
 
 #: What ends an attempt whose fix rounds change nothing.
 NOTHING_CHANGED = "two fix rounds in a row changed no test's or check's state, so the attempt ends"
@@ -87,8 +99,69 @@ _NOT_FOUND = re.compile(r"command not found|no such file or directory|not recogn
 _GATING = frozenset({"blocking", "major"})
 
 
+class _FindingChecks:
+    """`REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` as the switch registry reads one; on too when the old name is on."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("A blocking or major code or milestone review finding carries a check the harness runs once on the "
+                   "product, before its quote is judged. One whose check passes now or cannot run, or whose failing "
+                   "check quotes none of the brief, the numbered criteria and the interface, is recorded as a note "
+                   "with what the check showed; a blocking finding that quotes the product's code and a numbered "
+                   "criterion is never made a note. A defect raised from a failing check closes when it passes; fix "
+                   "rounds stop when two change no test's or check's state. Also on when "
+                   "FINDINGS_CLOSE_ON_A_FAILING_CHECK is on.")
+
+    @staticmethod
+    def enabled() -> bool:
+        return is_on(NAME, ON_BY_DEFAULT) or is_on(OLD_NAME, ON_BY_DEFAULT)
+
+
+class _WorkOrderProofs:
+    """`WORK_ORDERS_PROVED_BEFORE_THE_REVIEW` as the switch registry reads one; on too when the old name is on."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("Before the milestone review, each work order's stated change is looked for in the workspace: the "
+                   "files it names are there and changed this sprint, and the names its interfaces state are in them. "
+                   "An order not performed is sent back to the lead once, then recorded. Measured in the frozen week: "
+                   "65 of 90 such events were for files that did not change, and a send-back cost a fix round. Also "
+                   "on when FINDINGS_CLOSE_ON_A_FAILING_CHECK is on.")
+
+    @staticmethod
+    def enabled() -> bool:
+        return is_on(ORDERS_NAME, ON_BY_DEFAULT) or is_on(OLD_NAME, ON_BY_DEFAULT)
+
+
+class _BothByTheOldName:
+    """`FINDINGS_CLOSE_ON_A_FAILING_CHECK`, the old name of the two switches above: on, it turns both on."""
+
+    ON_BY_DEFAULT = False
+    #: What the admin page says this switch does.
+    explanation = ("The old name of two switches, kept so recorded runs and queue lines that name it read as before: "
+                   "on, it turns on both REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS (a gating review finding judged by "
+                   "the check it carries) and WORK_ORDERS_PROVED_BEFORE_THE_REVIEW (each work order's stated change "
+                   "looked for before the milestone review). Off since the frozen week: no measure moved in its "
+                   "favour. Set the two new switches instead.")
+
+    @staticmethod
+    def enabled() -> bool:
+        return is_on(OLD_NAME, ON_BY_DEFAULT)
+
+
+finding_checks_switch = _FindingChecks()
+work_order_proofs_switch = _WorkOrderProofs()
+both_by_the_old_name = _BothByTheOldName()
+
+
 def enabled() -> bool:
-    return is_on(NAME, ON_BY_DEFAULT)
+    """Whether the finding checks are on (their switch, or the old name)."""
+    return finding_checks_switch.enabled()
+
+
+def orders_enabled() -> bool:
+    """Whether the work-order proofs are on (their switch, or the old name)."""
+    return work_order_proofs_switch.enabled()
 
 
 # --- the check, run once -----------------------------------------------------------------------------------------
@@ -110,6 +183,8 @@ class Verdict:
     reason: str = ""
     said: str = ""
     check: dict[str, Any] | None = None
+    #: A finding that stands as the review wrote it: neither a defect carrying its check nor a note (`KEPT`).
+    kept: bool = False
 
 
 def _plain(text: Any) -> str:
@@ -259,21 +334,108 @@ def check_key(check: Any) -> str:
     return hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()[:10]
 
 
-def judged(check: Any, repo_root: str | Path, brief: str, interface: Sequence[str], *, runner: Any = None) -> Verdict:
-    """A gating finding's check judged: failing now, or a note and why. Runs the check at most once."""
+#: A span of code a finding quotes: in backticks, or a line of a fenced block.
+_A_CODE_SPAN = re.compile(r"`([^`\n]{8,400})`")
+_A_FENCED_BLOCK = re.compile(r"```[^\n]*\n(.*?)```", re.S)
+#: A span a finding quotes in double quotes, which may be a criterion's words.
+_A_QUOTED_SPAN = re.compile(r"[\"\u201c]([^\"\u201d\n]{12,400})[\"\u201d]")
+#: Files that are not the product's code, by suffix: prose, logs and records.
+_NOT_CODE = frozenset({".md", ".rst", ".txt", ".log", ".lock", ".jsonl", ".csv", ".xml", ".svg", ".map"})
+#: The most files and bytes a file the product's code is looked for in.
+_MOST_FILES = 3000
+_MOST_BYTES = 256_000
+
+
+def code_spans(text: Any) -> list[str]:
+    """The spans of code a finding's text quotes: each backtick span or fenced line of three words or more with a
+    space in it - a line of code, not a name or a path - with its spacing made single. Pure."""
+    found = [*_A_CODE_SPAN.findall(str(text or ""))]
+    for block in _A_FENCED_BLOCK.findall(str(text or "")):
+        found += block.splitlines()
+    spans = [" ".join(span.split()) for span in found]
+    return [span for span in dict.fromkeys(spans) if " " in span and len(re.findall(r"\w+", span)) >= 3]
+
+
+def quotes_the_code(text: Any, repo_root: str | Path) -> bool:
+    """Whether a finding's text quotes a line of the product's own code, found as written (spacing aside) in a file
+    of the workspace that is the product's: not documentation, the harness's records, the locked acceptance suite, or
+    what a tool installed or built."""
+    spans = code_spans(text)
+    if not spans:
+        return False
+    import os
+
+    from app.acceptance import suite
+    from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT
+
+    root = Path(repo_root)
+    skipped = NOT_THE_PRODUCT | BUILT_BY_NAME | {".harness", "docs", "test-results"}
+    locked = suite.relative_directory(root).strip("/")
+    seen = 0
+    for folder, folders, files in os.walk(root):
+        here = Path(folder).relative_to(root).as_posix()
+        folders[:] = [name for name in folders if name not in skipped
+                      and (name if here == "." else f"{here}/{name}") != locked]
+        for name in files:
+            path = Path(folder) / name
+            if path.suffix.lower() in _NOT_CODE:
+                continue
+            seen += 1
+            if seen > _MOST_FILES:
+                return False
+            try:
+                if path.stat().st_size > _MOST_BYTES:
+                    continue
+                code = " ".join(path.read_text(encoding="utf-8", errors="replace").split())
+            except OSError:
+                continue
+            if any(span in code for span in spans):
+                return True
+    return False
+
+
+def names_a_criterion(text: Any, quote: Any, criteria: Sequence[Any]) -> bool:
+    """Whether a finding names a numbered criterion by its id, or it or its check quotes one's own words. Pure."""
+    said = str(text or "")
+    for criterion in criteria or ():
+        number = str(getattr(criterion, "id", "") or "").strip()
+        if number and re.search(r"(?<![\w-])" + re.escape(number).replace(r"\-", "-?") + r"(?![\w-])", said, re.I):
+            return True
+    texts = [str(getattr(criterion, "text", "") or "") for criterion in criteria or ()]
+    return any(quoted_from(span, texts) for span in [quote, *_A_QUOTED_SPAN.findall(said)] if span)
+
+
+def grounded(severity: Any, text: Any, check: Any, repo_root: str | Path, criteria: Sequence[Any]) -> bool:
+    """Whether a finding is blocking, quotes the product's code, and names or quotes a numbered criterion: one never
+    made a note, whatever its check shows."""
+    if str(severity or "") != "blocking":
+        return False
+    if not names_a_criterion(text, getattr(check, "quote", ""), criteria):
+        return False
+    return quotes_the_code(text, repo_root)
+
+
+def judged(check: Any, repo_root: str | Path, brief: str, interface: Sequence[str], *, criteria: Sequence[str] = (),
+           kept_unless_shown: bool = False, runner: Any = None) -> Verdict:
+    """A gating finding's check judged: failing now, or a note and why. Runs the check at most once, before its quote
+    is judged, so what it showed is kept either way.
+
+    A failing check is a defect when its quote is the brief's, a numbered criterion's (`criteria`, their texts) or the
+    interface's own words. With `kept_unless_shown` (a blocking finding that quotes the product's code and a
+    criterion), a failing check is a defect whatever it quotes, and any other outcome leaves the finding as written."""
     from app.agents.finding_check import FindingCheck
 
     if not isinstance(check, FindingCheck):
-        return Verdict(False, NO_CHECK)
+        return Verdict(False, KEPT, kept=True) if kept_unless_shown else Verdict(False, NO_CHECK)
     data = check.model_dump()
-    if not quoted_from(check.quote, [brief, *interface]):
-        return Verdict(False, NOT_THE_BRIEF, check=data)
     outcome = run_check(check, repo_root, runner=runner)
-    if not outcome.ran:
-        return Verdict(False, CANNOT_RUN, outcome.said, data)
-    if outcome.passed:
-        return Verdict(False, PASSES_NOW, outcome.said, data)
-    return Verdict(True, "", outcome.said, data)
+    if not outcome.ran or outcome.passed:
+        if kept_unless_shown:
+            return Verdict(False, KEPT, outcome.said, data, kept=True)
+        return Verdict(False, PASSES_NOW if outcome.ran else CANNOT_RUN, outcome.said, data)
+    if kept_unless_shown or quoted_from(check.quote, [brief, *criteria, *interface]):
+        return Verdict(True, "", outcome.said, data)
+    return Verdict(False, NOT_THE_BRIEF, outcome.said, data)
 
 
 # --- what the judgement reads, and where it is kept -------------------------------------------------------------
@@ -335,29 +497,41 @@ def _noted(event: str, stage: str, description: str, source: str, *, sprint: int
                        round_=round_, sprint=sprint, **fields)
 
 
+def _the_criteria(repo_root: str | Path) -> list[Any]:
+    try:
+        from app.acceptance import suite
+
+        return list(suite.criteria(repo_root))
+    except Exception:  # noqa: BLE001 - no criteria read is none to quote
+        return []
+
+
 def _judged_and_recorded(finding_text: str, check: Any, state: Any, repo_root: str | Path, source: str, stage: str,
-                         review_round: int, runner: Any) -> Verdict:
+                         review_round: int, runner: Any, severity: str = "") -> Verdict:
     from app.observability import defect_ledger
 
     sprint = int(state.get("current_sprint_index", 0) or 0)
-    verdict = judged(check, repo_root, _brief(state), the_interface(state, repo_root), runner=runner)
+    criteria = _the_criteria(repo_root)
+    verdict = judged(check, repo_root, _brief(state), the_interface(state, repo_root),
+                     criteria=[str(c.text) for c in criteria],
+                     kept_unless_shown=grounded(severity, finding_text, check, repo_root, criteria), runner=runner)
+    said = "fails now" if verdict.failing else "kept" if verdict.kept else "note"
     _write(repo_root, {"said": SAID, "source": source, "sprint": sprint, "round": review_round,
                        "finding": finding_text[:400], "check": verdict.check,
                        "key": check_key(verdict.check) if verdict.check else "",
-                       "verdict": "fails now" if verdict.failing else "note", "reason": verdict.reason,
-                       "observed": verdict.said[:400]})
+                       "verdict": said, "reason": verdict.reason, "observed": verdict.said[:400]})
     try:
         from app.observability.transcript import _run_id_from_config, record
 
-        record(_run_id_from_config(), stage, RECORD_KIND, source=source,
-               message=f"{SAID}: " + ("it fails now" if verdict.failing else f"a note, {verdict.reason}"),
+        outcome = "it fails now" if verdict.failing else f"{'kept' if verdict.kept else 'a note'}, {verdict.reason}"
+        record(_run_id_from_config(), stage, RECORD_KIND, source=source, message=f"{SAID}: {outcome}",
                finding=finding_text[:300], check=verdict.check, observed=verdict.said[:300])
     except Exception:  # noqa: BLE001 - a record must never fail the review it records
         pass
     if verdict.failing:
         _noted(defect_ledger.FINDING_CHECK_FAILS, stage, finding_text, source, sprint=sprint, round_=review_round,
                detail=verdict.said)
-    else:
+    elif not verdict.kept:
         _noted(defect_ledger.FINDING_MADE_A_NOTE, stage, finding_text, source, sprint=sprint, round_=review_round,
                detail=verdict.said, reason=verdict.reason)
     return verdict
@@ -421,7 +595,8 @@ def code_review_shown(state: Any, shown: list[tuple[Any, str]], *, runner: Any =
         check = check_of(finding)
         ran += check is not None
         verdict = _judged_and_recorded(text, check, state, root, "code review", stage,
-                                       int(state.get("test_round", 0) or 0), runner)
+                                       int(state.get("test_round", 0) or 0), runner,
+                                       str(getattr(finding, "severity", "") or ""))
         if verdict.failing:
             out.append((finding, f"Its check fails now: {rendered(verdict.check)}. {verdict.said}".strip()))
             carried[id(finding)] = {"finding_check": verdict.check, "key": check_key(verdict.check)}
@@ -442,8 +617,10 @@ def milestone_findings_judged(review: Any, state: Any, repo_root: str | Path, re
     """`review`, as the workflow's own schema, with each gating finding judged by its check (switch on).
 
     One whose check fails now keeps its severity, and its remediation starts from the check; one whose check does not
-    fail now, cannot run, quotes neither the brief nor the interface, or that gives none, is recorded as a note: made
-    minor, its reason before its description. Before judging, the checks of the sprint's earlier findings that failed
+    fail now or cannot run, whose failing check quotes none of the brief, the numbered criteria and the interface, or
+    that gives none, is recorded as a note: made minor, its reason before its description. A blocking one that quotes
+    the product's code and a numbered criterion is never a note: it stands as written unless its check fails. Before
+    judging, the checks of the sprint's earlier findings that failed
     are run again, and each that passes now is recorded closed. As it came when the switch is off."""
     from app.agents.finding_check import check_of, rendered, without_checks
     from app.agents.milestone_reviewer import MilestoneReviewOutput
@@ -462,12 +639,13 @@ def milestone_findings_judged(review: Any, state: Any, repo_root: str | Path, re
             check = check_of(finding)
             ran += check is not None
             verdict = _judged_and_recorded(" ".join(str(finding.description or "").split()), check, state, repo_root,
-                                           "milestone review", "milestone_review", review_round, runner)
+                                           "milestone review", "milestone_review", review_round, runner,
+                                           str(finding.severity))
             if verdict.failing:
                 finding = finding.model_copy(update={"required_remediation": (
                     f"Start from this check, which fails now and passes once this is fixed: {rendered(verdict.check)}."
                     + (f" Now: {verdict.said}" if verdict.said else "") + f"\n{finding.required_remediation}")})
-            else:
+            elif not verdict.kept:
                 finding = finding.model_copy(update={
                     "severity": "minor",
                     "description": f"Recorded as a note, not a defect ({verdict.reason}): {finding.description}"})
@@ -733,8 +911,8 @@ def _read_orders(root: str | Path) -> dict[str, Any]:
 def orders_not_performed(state: Any, changed: Iterable[str], *, most_revisions: int) -> dict[str, Any] | None:
     """The send-back to the lead for work orders whose stated change is not in the workspace, each once; None to go on
     to the review. An order still not performed after its send-back - or with no revision left to send it in - is
-    recorded. None when the switch is off."""
-    if not enabled():
+    recorded. None when the work-order proofs are off."""
+    if not orders_enabled():
         return None
     try:
         from app.graph.workflow import _handing_on
@@ -770,8 +948,8 @@ def orders_not_performed(state: Any, changed: Iterable[str], *, most_revisions: 
                 _noted(defect_ledger.ORDER_NOT_PERFORMED, "milestone_review", str(o.title or o.task_description),
                        "work order", sprint=sprint, detail=w, outcome="sent back")
             logger.warning("%d work order(s) not performed; sent back once before the milestone review", len(now))
-            text = ("These work orders were not performed: what each states is not in the workspace. Each is sent "
-                    "back once; carry it out as written:\n" + "\n".join(lines))
+            text = (f"{ORDERS_SAID}: what each states is not in the workspace. Each is sent back once; carry it out "
+                    "as written:\n" + "\n".join(lines))
             return _handing_on(stage="technical_lead",
                                revision_comments=list(state.get("revision_comments") or []) + [text],
                                milestone_revision_count=revision)
@@ -791,14 +969,21 @@ def orders_not_performed(state: Any, changed: Iterable[str], *, most_revisions: 
         return None
 
 
-__all__ = ["CANNOT_RUN", "MOST_CHECKS", "NAME", "NOTHING_CHANGED", "NOT_THE_BRIEF", "NO_CHECK", "ON_BY_DEFAULT",
-           "ORDERS", "Outcome", "PASSES_NOW", "REASONS", "RECORD", "RECORD_KIND", "ROUNDS", "SAID", "Verdict", "carrying",
-           "check_in", "check_key", "closed_by_their_checks", "code_review_schema", "code_review_shown", "enabled",
-           "explanation", "finding_checks_module", "for_a_fixer", "judged", "milestone_findings_judged",
-           "milestone_review_schema", "names_stated", "orders_not_performed", "quoted_from", "recorded",
-           "rounds_changed_nothing", "run_check", "state_fingerprint", "the_interface",
-           "the_tests_now", "two_rounds_changed_nothing", "why_not_performed", "with_checks_asked"]
+__all__ = ["CANNOT_RUN", "KEPT", "MOST_CHECKS", "NAME", "NOTHING_CHANGED", "NOT_THE_BRIEF", "NO_CHECK", "OLD_NAME",
+           "ON_BY_DEFAULT", "ORDERS", "ORDERS_NAME", "ORDERS_SAID", "Outcome", "PASSES_NOW", "REASONS", "RECORD",
+           "RECORD_KIND", "ROUNDS", "SAID", "Verdict", "both_by_the_old_name", "carrying", "check_in", "check_key",
+           "closed_by_their_checks", "code_review_schema", "code_review_shown", "code_spans", "enabled",
+           "finding_checks_module", "finding_checks_switch", "for_a_fixer", "grounded", "judged",
+           "milestone_findings_judged", "milestone_review_schema", "names_a_criterion", "names_stated",
+           "orders_enabled", "orders_not_performed", "quoted_from", "quotes_the_code", "recorded",
+           "rounds_changed_nothing", "run_check", "state_fingerprint", "the_interface", "the_tests_now",
+           "two_rounds_changed_nothing", "why_not_performed", "with_checks_asked", "work_order_proofs_switch"]
 
 
-declare_switch("FINDINGS_CLOSE_ON_A_FAILING_CHECK", "Review gates", signal=SAID, record=RECORD_KIND,
-               review_by="2027-01-31")
+declare_switch("REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS", "Review gates", reader="finding_checks_switch", signal=SAID,
+               record=RECORD_KIND, review_by="2027-01-31")
+declare_switch("WORK_ORDERS_PROVED_BEFORE_THE_REVIEW", "Review gates", reader="work_order_proofs_switch",
+               signal=ORDERS_SAID, review_by="2027-01-31")
+# The old name: its signal is the finding checks' own, so a recorded run's transcript reads as it did.
+declare_switch("FINDINGS_CLOSE_ON_A_FAILING_CHECK", "Review gates", reader="both_by_the_old_name", signal=SAID,
+               record=RECORD_KIND, review_by="2027-01-31")

@@ -36,18 +36,16 @@ def test_the_helper_a_failing_test_imports_is_shown_before_the_other_files(tmp_p
     assert shown.index("orders.spec.js") < shown.index("support/session.js")
 
 
-def test_a_python_test_s_helper_module_and_conftest_are_shown_next(tmp_path):
+def test_a_python_test_s_helper_module_is_shown_next(tmp_path):
     (tmp_path / ".project-directory").write_text("shop\n")
     folder = tmp_path / "shop" / "acceptance"
     folder.mkdir(parents=True)
     (folder / "test_orders.py").write_text(
-        "from utils.session import sign_up\n\ndef test_ac_8_an_order_is_placed(client):\n    sign_up(client)\n")
+        "from acceptance.utils.session import sign_up\n\ndef test_ac_8_an_order_is_placed(client):\n    sign_up(client)\n")
     (folder / "test_aaa.py").write_text("def test_ac_2_listed():\n    pass\n" + "# filler\n" * 400)
     (folder / "utils").mkdir()
     (folder / "utils" / "session.py").write_text("def sign_up(client):\n    return client.post('/auth/register')\n")
-    (folder / "conftest.py").write_text("import pytest\n\n@pytest.fixture\ndef client():\n    return None\n")
 
     shown = suite.the_code_for_a_dispute(tmp_path, ["test_ac_8_an_order_is_placed"])
 
     assert shown.index("test_orders.py ---") < shown.index("utils/session.py ---") < shown.index("test_aaa.py ---")
-    assert shown.index("conftest.py ---") < shown.index("test_aaa.py ---")

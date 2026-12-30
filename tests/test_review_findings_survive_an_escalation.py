@@ -421,3 +421,93 @@ def test_a_finding_about_code_that_was_never_there_stays_open_at_release(workspa
 
     (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
     assert still_in_the_product(workspace.root, [issue]) == [issue]
+
+
+# --- Never silent, and the fix pass measured (LF.2438, LF.2439) -----------------------------------------------------
+# Measured over a week of runs: of 40 sprints accepted at an escalation, 3 had no review decision at all and 2 of them
+# lost a hidden test - the review returned nothing, unrecorded, when the sprint's diff since the last accepted sprint
+# was empty; and 26 fix passes were written "0 still open" because their file had changed, one of them only by
+# writing an apostrophe as an escape.
+
+
+def test_a_sprint_with_no_change_since_the_last_accepted_one_is_still_reviewed(workspace) -> None:
+    from app.graph import engineering
+
+    engineering.accepted_state(str(workspace.root))  # the sprint's work is already in the accepted state
+    judge = Judge([MAJOR])
+
+    update = _accepted(workspace.root, judge, Builder((workspace.root / PRODUCT_FILE).read_text()))
+
+    assert judge.calls == 1, "the product as it ships is read instead"
+    (decision,) = [d for d in update["decisions"] if d["point"] == "code_review_after_escalation"]
+    assert "1 major finding" in decision["decision"]
+    assert [line for line in update["known_issues"] if PRODUCT_FILE in line]
+
+
+def test_a_review_that_cannot_be_asked_is_recorded_and_the_release_still_says_no_review_read_the_code(
+        workspace, monkeypatch) -> None:
+    monkeypatch.setattr("app.observability.transcript.read_transcript",
+                        lambda run_id, kinds=None: [{"stage": "technical_lead"}, {"stage": "escalation"}])
+
+    class Unreadable(Judge):
+        def invoke(self, messages, **kwargs):
+            return AIMessage(content="I could not review this.")
+
+    update = _accepted(workspace.root, Unreadable([]), Builder(""))
+
+    (decision,) = [d for d in update["decisions"] if d["point"] == "code_review_after_escalation_not_asked"]
+    assert "no readable answer" in decision["decision"]
+    assert not [d for d in update["decisions"] if d["point"] == "code_review_after_escalation"]
+    assert delivery._code_no_review_read("run-x", update), "no review read the code, and the release says so"
+
+
+def test_a_rewrite_that_leaves_the_code_its_finding_quoted_keeps_the_finding_open(workspace) -> None:
+    update = _accepted(workspace.root, Judge([QUOTING]),
+                       Builder("export function remove(notes, id) { console.log(id); return []; }\n"))
+
+    (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
+    assert completion_verdict.is_a_known_defect(issue)
+    (decision,) = [d for d in update["decisions"] if d["point"] == "code_review_after_escalation"]
+    assert "0 given one fix pass" in decision["decision"] and "1 still open" in decision["decision"]
+
+
+WORDS_FILE = "notes/src/words.js"
+SPLITS_ON_THE_APOSTROPHE = {"work_order": "Delete notes", "severity": "major", "file": WORDS_FILE,
+                            "problem": "words() splits on the apostrophe, so a word like don't is counted as two",
+                            "fix": "split on spaces only"}
+
+
+@pytest.mark.parametrize("rewritten", [
+    'export function words(text) {\n  return text.split("\\x27");\n}\n',
+    'export function words(text)  {\n  return text.split("\'");   \n\n}\n',
+], ids=["the apostrophe written as an escape", "only the spacing changed"])
+def test_a_rewrite_that_changes_only_how_the_code_is_spelled_keeps_its_finding_open(workspace, rewritten) -> None:
+    (workspace.root / WORDS_FILE).write_text('export function words(text) {\n  return text.split("\'");\n}\n')
+    ci.commit(workspace.root, "the stuck sprint's word count")
+    ci.save(workspace.root, ci.take(workspace.root, "after the stuck sprint"))
+
+    update = _accepted(workspace.root, Judge([SPLITS_ON_THE_APOSTROPHE]), Builder(rewritten))
+
+    assert (workspace.root / WORDS_FILE).read_text() == rewritten, "the pass was kept: it broke nothing"
+    (issue,) = [line for line in update["known_issues"] if WORDS_FILE in line]
+    assert completion_verdict.is_a_known_defect(issue)
+
+
+def test_a_finding_whose_quoted_code_the_pass_took_out_is_closed_by_its_own_check(workspace) -> None:
+    update = _accepted(workspace.root, Judge([QUOTING]),
+                       Builder("export function remove(notes, id) { return notes.filter((n) => n.id !== id); }\n"))
+
+    (decision,) = [d for d in update["decisions"] if d["point"] == "code_review_after_escalation"]
+    assert "1 closed by its own check" in decision["decision"]
+    assert "0 still open" in decision["decision"]
+    (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
+    assert not completion_verdict.is_a_known_defect(issue)
+
+
+def test_the_words_the_measured_review_adds_use_none_of_the_banned_ones(workspace) -> None:
+    update = _accepted(workspace.root, Judge([QUOTING]),
+                       Builder("export function remove(notes, id) { console.log(id); return []; }\n"))
+
+    texts = [d["decision"] + d["rationale"] for d in update["decisions"]
+             if str(d["point"]).startswith("code_review_after_escalation")]
+    assert texts and not [text for text in texts if BANNED.search(text)]

@@ -83,7 +83,7 @@ def test_auto_mode_defers_what_fails_and_goes_on(tmp_path) -> None:
 
     assert update["stage"] == "sprint_advance"
     assert "AC-2" in suite.deferred(tmp_path)
-    decision = update["decisions"][-1]
+    decision = [d for d in update["decisions"] if d["point"] == "escalation"][-1]
     assert decision["decided_by"] == "auto" and decision["affects"] == ["AC-2"]
     assert "deferred" in (tmp_path / "docs" / "acceptance_criteria.md").read_text()
 
@@ -143,7 +143,7 @@ def test_the_person_s_answers(tmp_path) -> None:
     _suite_with(tmp_path, failing=("AC-2",))
     accepted = escalation.accept(_state(tmp_path), CONFIG, None)
     assert accepted["stage"] == "sprint_advance" and "AC-2" in suite.deferred(tmp_path)
-    assert accepted["decisions"][-1]["decided_by"] == "user"
+    assert [d for d in accepted["decisions"] if d["point"] == "escalation"][-1]["decided_by"] == "user"
 
     retried = escalation.retry(
         _state(tmp_path, revision_comments=["store notes in a file, not memory"], sprint_replan_count=3),

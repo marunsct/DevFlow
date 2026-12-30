@@ -12,7 +12,7 @@ alongside five other runs.
 - One of the cleanest runs of Measure run 2: delivered outright in 43 active minutes and 2 rounds. The locked suite
   kills every mutation that was conclusive.
 - Scoring ran while sandboxes were OOM-killed at 07:51 JST. 12 of 13 changes were conclusive, so the score is not thin.
-  The kills were sandboxes at their own 1 GB cap, not the Docker VM running out.
+  Some sandboxes run with a 1 GB cap, so the kills were probably at their own cap; that is not confirmed.
 
 ## Features to improve
 

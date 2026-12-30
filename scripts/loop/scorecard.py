@@ -124,7 +124,8 @@ def load(bench: Path, ledger: Path) -> list[dict]:
     found = []
     for path in sorted(bench.glob("run-*.json")):
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
+            # A rig fix's side record laid over the record (`starts.read_record`): it counts as the fixed rig scored it.
+            record = _starts().read_record(path)
             mtime = path.stat().st_mtime
         except (OSError, ValueError):
             continue

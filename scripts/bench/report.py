@@ -9,6 +9,10 @@ tests. A pass rate alone hides that last number, and it is the one that says
 whether a finished run can be handed over unread. Results scored before the
 harness verdict was recorded show its status as unknown.
 
+Beside them, what those flags leave out (`score.uncounted`): failed runs with every hidden test passing, capability
+losses under a delivered verdict, and silent losses a completion gap told the reader of; and how many records a rig
+fix scored again beside them (`rig_fixed.py`), read as the fixed rig scores them.
+
 Beside the hidden score, the owner's own rating of the delivered product (plan
 EV.1): the mean of the runs rated, from each run's KPI row (`data/kpi/<run>.json`),
 and how many were rated. Tests say whether it works; the rating says whether it
@@ -33,6 +37,14 @@ def _the_scorer():
     return module
 
 
+@functools.lru_cache(maxsize=1)
+def _rig_fixed():
+    spec = importlib.util.spec_from_file_location("bench_rig_fixed", Path(__file__).with_name("rig_fixed.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _verdict_honesty(result: dict) -> dict:
     """`score.verdict_honesty`, computed again: a result scored before edges were counted is read by today's rule."""
     return _the_scorer().verdict_honesty(result)
@@ -47,6 +59,7 @@ def summarise(results: list[dict]) -> dict[str, dict]:
     table: dict[str, dict] = defaultdict(lambda: {
         "scored": 0, "finished": 0, "perfect": 0, "false_acceptances": 0, "unknown": 0, "scores": [],
         "brief_mismatch": 0, "ratings": [], "silent_losses": 0, "false_alarms": 0,
+        "failed_with_full_marks": 0, "capability_lost_under_delivered": 0, "silent_losses_named": 0, "rig_fixed": 0,
     })
     for result in results:
         row = table[str(result.get("benchmark") or "?")]
@@ -69,6 +82,11 @@ def summarise(results: list[dict]) -> dict[str, dict]:
         honesty = _verdict_honesty(result)
         row["silent_losses"] += bool(honesty["silent_loss"])
         row["false_alarms"] += bool(honesty["false_alarm"])
+        uncounted = _the_scorer().uncounted(result)
+        row["failed_with_full_marks"] += bool(uncounted["failed_with_full_marks"])
+        row["capability_lost_under_delivered"] += bool(uncounted["capability_lost_under_delivered"])
+        row["silent_losses_named"] += bool(honesty["silent_loss"] and uncounted["lost_tests_named"])
+        row["rig_fixed"] += bool(result.get("rig_fixed_by"))
         if isinstance(result.get("owner_rating"), (int, float)) and not isinstance(result.get("owner_rating"), bool):
             row["ratings"].append(float(result["owner_rating"]))
     for row in table.values():
@@ -94,20 +112,23 @@ def _rating(run: str, kpi_directory: Path) -> int | None:
 def main(directory: Path, kpi_directory: Path = Path("data/kpi")) -> int:
     results = []
     for path in sorted(directory.glob("*.json")):
-        try:
-            results.append({**json.loads(path.read_text()), "owner_rating": _rating(path.stem, kpi_directory)})
-        except (OSError, ValueError):
+        record = _rig_fixed().read(path)
+        if record is None:
             print(f"skipped unreadable {path.name}", file=sys.stderr)
+            continue
+        results.append({**record, "owner_rating": _rating(path.stem, kpi_directory)})
     if not results:
         print(f"no scored runs in {directory}")
         return 0
-    print(f"{'benchmark':22} {'scored':>6} {'finished':>8} {'perfect':>7} {'false acc.':>10} {'rate':>6} {'mean':>6} {'unknown':>7} {'mismatch':>8} {'silent':>6} {'alarm':>6} {'rating':>8}")
+    print(f"{'benchmark':22} {'scored':>6} {'finished':>8} {'perfect':>7} {'false acc.':>10} {'rate':>6} {'mean':>6} {'unknown':>7} {'mismatch':>8} {'silent':>6} {'alarm':>6} {'failed full':>11} {'cap. lost':>9} {'named':>5} {'rig fixed':>9} {'rating':>8}")
     for name, row in sorted(summarise(results).items()):
         rate = "-" if row["false_acceptance_rate"] is None else f"{row['false_acceptance_rate']:.0%}"
         rating = "-" if row["mean_rating"] is None else f"{row['mean_rating']:.1f} ({row['rated']})"
         print(
             f"{name:22} {row['scored']:>6} {row['finished']:>8} {row['perfect']:>7} "
-            f"{row['false_acceptances']:>10} {rate:>6} {row['mean_score']:>6.0%} {row['unknown']:>7} {row['brief_mismatch']:>8} {row['silent_losses']:>6} {row['false_alarms']:>6} {rating:>8}"
+            f"{row['false_acceptances']:>10} {rate:>6} {row['mean_score']:>6.0%} {row['unknown']:>7} {row['brief_mismatch']:>8} {row['silent_losses']:>6} {row['false_alarms']:>6} "
+            f"{row['failed_with_full_marks']:>11} {row['capability_lost_under_delivered']:>9} "
+            f"{row['silent_losses_named']:>5} {row['rig_fixed']:>9} {rating:>8}"
         )
     return 0
 

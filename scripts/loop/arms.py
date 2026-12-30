@@ -338,10 +338,7 @@ def runs_of(bench: Path, ledger: Path, commit: str = "", taken: dict[str, set[st
     rows = _ledger(ledger)
     out = []
     for run, on in (taken or {}).items():
-        try:
-            record = json.loads((bench / f"{run}.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+        record = starts.read_record(bench / f"{run}.json")
         if not isinstance(record, dict):
             continue
         row = rows.get(run) or {}

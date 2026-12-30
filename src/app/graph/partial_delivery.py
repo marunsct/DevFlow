@@ -14,10 +14,18 @@ tagged), the criteria those sprints proved and those not proven. The run's termi
 
 Proven: the criteria the accepted sprints' plan gave them, less those they shipped deferred or cut; where the plan
 names no criteria per sprint, those the last measurement passed. Not proven: every other criterion.
+
+The best attempt instead of the accepted commit (LF.2401): when the run's best attempt of the sprint it stopped in
+(`best_attempt`) passed every acceptance test the last accepted sprint's product passed (`accepted_sprints`) and more,
+the delivery is that attempt's commit, and the criteria it passed are proven too. Measured on four medium runs: each
+delivered sprint 1's commit (12 to 16 criteria) while the best attempt, kept on record, stood at 54 of 65, 49 of 52,
+38 of 45 and 89 of 92 with every hidden test passing. One accepted test it no longer passes, and the accepted commit
+is delivered as before.
 """
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 from app.observability.degraded import degraded
@@ -74,6 +82,21 @@ def _passed_last(root: Any) -> list[str]:
     return [cid for cid, entry in measured.items() if isinstance(entry, dict) and entry.get("status") == "passed"]
 
 
+def _the_best_attempt_holding(root: Any, sprint: int) -> dict[str, Any]:
+    """The best attempt's record when it passed every acceptance test sprint `sprint` (1-based) passed as it was
+    accepted, and more; {} otherwise, or when either was not kept."""
+    from app.graph import accepted_sprints, best_attempt
+
+    best = best_attempt._best(Path(root))  # noqa: SLF001 - the record, as `better_than_now` reads it
+    passing = {str(name) for name in best.get("passing") or []}
+    accepted = accepted_sprints.passed_at(root, sprint)
+    if not best.get("commit") or not passing or accepted is None:
+        return {}
+    if not accepted <= passing or len(passing) <= len(accepted):
+        return {}
+    return best
+
+
 def of_the_run(state: Any) -> dict[str, Any] | None:
     """What the accepted sprints deliver of a failed run, or None when no sprint was accepted. Never raises."""
     try:
@@ -96,14 +119,22 @@ def of_the_run(state: Any) -> dict[str, Any] | None:
         from app.tools.version_control import sprint_commit
 
         commit = sprint_commit(root, last)
+        best = _the_best_attempt_holding(root, last)
+        if best:
+            proven = sorted({*proven, *(str(cid) for cid in best.get("criteria") or [])}, key=_order)
+            not_proven = sorted((cid for cid in every if cid not in set(proven)), key=_order)
+            basis += " and the criteria the best attempt passed"
         return {
             "accepted_sprints": [index + 1 for index in accepted],
             "sprints_planned": len(sprints),
-            "tag": f"sprint-{last}" if commit else "",
-            "commit": commit,
+            "tag": f"sprint-{last}" if commit and not best else "",
+            "commit": str(best["commit"]) if best else commit,
             "proven": proven,
             "not_proven": not_proven,
             "basis": basis,
+            **({"version": "best", "accepted_commit": commit,
+                "best": {"passed": int(best.get("passed") or 0), "tests": int(best.get("tests") or 0)}}
+               if best else {}),
         }
     except Exception as error:  # noqa: BLE001 - a failed run ends as before without it
         degraded("partial_delivery", error)
@@ -118,8 +149,14 @@ def said(partial: dict[str, Any] | None) -> str:
     sprints = ", ".join(str(n) for n in partial.get("accepted_sprints") or [])
     where = (f"the product as sprint {partial['accepted_sprints'][-1]} was accepted (commit {partial['commit']})"
              if partial.get("commit") else "the product as the run left it")
-    return (f"{PARTIAL}: {len(proven)} of {len(proven) + len(not_proven)} criteria proven by the accepted sprint(s) "
-            f"{sprints}" + (f" ({', '.join(proven)})" if proven else "")
+    if partial.get("version") == "best":
+        best = partial.get("best") or {}
+        where = (f"the run's best attempt (commit {partial['commit']}, {best.get('passed', 0)} of "
+                 f"{best.get('tests', 0)} acceptance tests passing), which passes every acceptance test sprint "
+                 f"{partial['accepted_sprints'][-1]}'s accepted product passed")
+    by = f"the accepted sprint(s) {sprints}" + (" and the best attempt" if partial.get("version") == "best" else "")
+    return (f"{PARTIAL}: {len(proven)} of {len(proven) + len(not_proven)} criteria proven by {by}"
+            + (f" ({', '.join(proven)})" if proven else "")
             + (f"; not proven: {', '.join(not_proven)}" if not_proven else "")
             + f". The download holds {where}.")
 

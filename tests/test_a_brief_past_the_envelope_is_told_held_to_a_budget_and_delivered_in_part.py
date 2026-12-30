@@ -319,3 +319,59 @@ def test_a_resume_after_a_budget_stop_starts_the_next_sprint_where_it_starts(tmp
 
     assert stopped["stage"] == "failed" and stopped["run_budget_stop"]["next_stage"] == "sprint_acceptance"
     assert resumed["stage"] == "sprint_acceptance" and resumed["current_sprint_index"] == 1
+
+
+# --- the best attempt when it holds what the accepted sprint passed (LF.2401) ---------------------------------------
+
+ACCEPTED_PASSED = ["[AC-1] one", "[AC-2] two", "[AC-4] four"]
+
+
+def _a_best_attempt(state, passing: list[str]) -> str:
+    """Sprint 2's passes kept as it was accepted, and a best attempt of sprint 3 passing `passing`; its commit."""
+    from app import ci
+    from app.graph import accepted_sprints, best_attempt
+
+    root = Path(state["repository"].root_path)
+    (root / "app.py").write_text("print('part three, nearly')\n")
+    commit = ci.commit(root, "Best attempt so far")
+    (root / "app.py").write_text("broken(\n")
+    (root / ".harness").mkdir(exist_ok=True)
+    (root / accepted_sprints.FILE).write_text(json.dumps({"2": {"passed": ACCEPTED_PASSED, "commit": "x"}}))
+    (root / best_attempt._FILE).write_text(json.dumps({  # noqa: SLF001 - the record as `note` writes it
+        "passed": len(passing), "tests": len(passing) + 1, "commit": commit, "passing": passing,
+        "criteria": ["AC-1", "AC-2", "AC-4", "AC-5"]}))
+    return commit
+
+
+def test_a_stop_delivers_the_best_attempt_that_passes_every_test_the_accepted_sprint_passed(two_sprints_accepted):
+    from app.graph.nodes.closing import failed_node
+    from app.sprint import product_archive
+
+    root = Path(two_sprints_accepted["repository"].root_path)
+    best = _a_best_attempt(two_sprints_accepted, [*ACCEPTED_PASSED, "[AC-5] five"])
+
+    update = failed_node(two_sprints_accepted, {"configurable": {"thread_id": "t"}})
+    partial = update["partial_delivery"]
+    terminal_state.mark(root, status="failed", reason=update["error"], fit=update["fit"], partial=partial)
+    holds = product_archive.what_it_holds(root, finished=False)
+    archive = zipfile.ZipFile(io.BytesIO(product_archive.build(root, "run-x", at_commit=holds["commit"])))
+
+    assert (partial.get("version"), partial["commit"], partial["tag"]) == ("best", best, "")
+    assert partial["proven"] == ["AC-1", "AC-2", "AC-4", "AC-5"] and partial["not_proven"] == ["AC-3"]
+    assert "best attempt" in update["error"] and "passes every acceptance test sprint 2's" in update["error"]
+    assert (holds["version"], holds["commit"], holds["tests_passed"]) == ("best", best, 4)
+    assert archive.read("run-x/app.py").decode() == "print('part three, nearly')\n"
+    handover = archive.read("run-x/HANDOVER.md").decode()
+    assert "at its best attempt" in handover and "Proven by the accepted sprints and the best attempt:" in handover
+    assert not BANNED.search(partial_delivery.said(partial))
+
+
+def test_a_best_attempt_that_lost_one_accepted_test_is_not_delivered(two_sprints_accepted):
+    from app.graph.nodes.closing import failed_node
+
+    _a_best_attempt(two_sprints_accepted, ["[AC-1] one", "[AC-2] two", "[AC-5] five", "[AC-5] six"])
+
+    partial = failed_node(two_sprints_accepted, {"configurable": {"thread_id": "t"}})["partial_delivery"]
+
+    assert "version" not in partial and partial["tag"] == "sprint-2"
+    assert partial["proven"] == ["AC-1", "AC-2", "AC-4"]

@@ -198,6 +198,11 @@ def what_it_holds(repo_root: str | Path, *, finished: bool) -> dict[str, Any]:
         proven, not_proven = list(partial.get("proven") or []), list(partial.get("not_proven") or [])
         said.update(version="accepted", commit=str(partial["commit"]), criteria_passed=len(proven),
                     criteria_total=len(proven) + len(not_proven))
+        if partial.get("version") == "best":
+            # The best attempt, which passes every test the accepted sprint's product passed (LF.2401).
+            best = partial.get("best") or {}
+            said.update(version="best", tests_passed=int(best.get("passed") or 0) or None,
+                        tests_total=int(best.get("tests") or 0) or None)
         return said
     said["version"] = "best"
     try:
@@ -298,12 +303,15 @@ def how_to_run(repo_root: str | Path) -> list[str]:
 
 
 def _the_accepted_commit(root: Path) -> str:
-    """The last accepted sprint's commit a failed run's marker names (launch plan L3), or ""."""
+    """The last accepted sprint's commit a failed run's marker names (launch plan L3), or "" - also when the marker
+    delivers the best attempt instead (LF.2401)."""
     try:
         from app.graph import terminal_state
 
         partial = (terminal_state.read(root) or {}).get("partial") or {}
-        return str(partial.get("commit") or "") if isinstance(partial, dict) else ""
+        if not isinstance(partial, dict) or partial.get("version") == "best":
+            return ""
+        return str(partial.get("commit") or "")
     except Exception:  # noqa: BLE001
         return ""
 

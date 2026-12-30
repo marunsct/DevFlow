@@ -350,3 +350,12 @@ the first queue line starts after the last planned deploy and any deploy ends th
 batch is the review's section 6, built in parallel, the sure items first. **Still the owner's, not taken:** making
 LF.2338 an arm (it reverses the owner's 12-22 "on for every run"); how many runs at once in the next Measure run (four
 recommended, the owner set six); the backup key and how long checkpoints are kept. No run starts until the owner asks.
+
+## 2026-12-30 12:00 JST: the next Measure run (owner: "ok with your recommendation")
+In force: LF.2338 (`UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE`) becomes an arm of the next queue, crossed with
+`FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, and is no longer kept on for every run (this replaces the 12-22 rule);
+four runs at once (three from the queue, one capability lane); the offline replays of review items 3 and 7 on the
+owner's model are allowed. The Measure run is on one SHA: its first queue line starts after the last planned deploy and
+any deploy ends it. The owner asked to keep the chained-parts approach: the cut is being made able to fire (plan 3.00
+item 21) before the run starts, so the capability lane can compare chained and whole. Still the owner's: the backup key
+and how long a scored run's checkpoints are kept.

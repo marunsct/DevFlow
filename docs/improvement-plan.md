@@ -97,6 +97,13 @@ at the lock, a repair keeps its distinguishing input, a held bound settled only 
 and its switch `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` (off, an arm for the next queue), C's rework (two switches, off;
 23 finished). Still open: the model halves of 3 and 7 (offline replays need the model), 8's band recalibration once paced
 rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
+**Filed during Measure run 2 (12-30, for the Fix batch after it; not deployed into it):**
+- M2.1 A contract line that starts the service (`sh start.sh` / `bash .../start.sh` -> reachable on PORT) is refused at release
+  by the testing role's command list ("'sh' is not permitted for role 'testing_specialist'") and shipped as "not checked":
+  in 12 run records with sh and 10 with bash on cba9b18e-5c8656ca, league-api in Measure run 2 among them. Check it with the start probe the
+  release already runs (stranger replay), not as a one-shot command. Earlier program refusals (`hours`, `split`) were LF.1741's.
+- M2.2 The registry lookup note before drafting a manifest gives counts only ("8 asked of packagist, 2 found"): name the names
+  not found, so platform entries are told from a lookup fault.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

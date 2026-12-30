@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 14:55 JST (written by `loop.sh state`). Harness 57477702 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-5d9eb950 running at defect_remediation; run-0d3a0ba6 running at specialist_backend_2; run-a65ec473 running at defect_fix_1_1; run-846b0a5c running at acceptance_review_4; run-f376d8f6 running at consult_database; run-f5d3b1f5 running at technical_lead
-**Last scored:** run-1de664e5 notes-api-php 9/9 (completed, 94 active min (74 paced, 20 waited on the model), handoff 1.0; scored 12-30 14:52 JST); run-b9ecaa82 medium-2 20/20 (failed, 370 active min, handoff 0.75; scored 12-30 06:59 JST); run-37f9be71 web-todo 10/10 (completed, 165 active min, handoff 1.0; scored 12-30 06:51 JST).
+**As of:** 12-30 15:54 JST (written by `loop.sh state`). Harness 8d4a582b committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-e1c31cb9 running at stack_selector; run-846b0a5c running at specialist_backend_3; run-5d9eb950 running at defect_remediation; run-f376d8f6 running at specialist_dispatch; run-0d3a0ba6 running at milestone_review; run-a65ec473 running at technical_lead
+**Last scored:** run-f5d3b1f5 league-api 9/9 (completed, 139 active min (110 paced, 28 waited on the model), handoff 1.0; scored 12-30 15:51 JST); run-1de664e5 notes-api-php 9/9 (completed, 94 active min (74 paced, 20 waited on the model), handoff 1.0; scored 12-30 14:52 JST); run-b9ecaa82 medium-2 20/20 (failed, 370 active min, handoff 0.75; scored 12-30 06:59 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 57477702 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2454. |
-| Runs | 6 live: run-5d9eb950 running at defect_remediation; run-0d3a0ba6 running at specialist_backend_2; run-a65ec473 running at defect_fix_1_1; run-846b0a5c running at acceptance_review_4; run-f376d8f6 running at consult_database; run-f5d3b1f5 running at technical_lead. |
+| Harness | 8d4a582b committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2454. |
+| Runs | 6 live: run-e1c31cb9 running at stack_selector; run-846b0a5c running at specialist_backend_3; run-5d9eb950 running at defect_remediation; run-f376d8f6 running at specialist_dispatch; run-0d3a0ba6 running at milestone_review; run-a65ec473 running at technical_lead. |
 | Switches | 56 fixes built in (always on); 108 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 5c8656ca (clean tree, 2026-12-30 13:03 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

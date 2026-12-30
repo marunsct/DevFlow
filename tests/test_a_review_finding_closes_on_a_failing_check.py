@@ -1,11 +1,14 @@
-"""A gating review finding closes on a check (plan item 3, arm C; `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, LF.2348).
+"""A gating review finding closes on a check (plan item 3, arm C; `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`, LF.2348,
+LF.2442-LF.2445; the old name `FINDINGS_CLOSE_ON_A_FAILING_CHECK` turns it and the work-order proofs on).
 
 Measured over a week of runs: 1,695 defects raised, 42% fixed, 55% left open, 167 fixes put back, 14% of fix-stage
 minutes ending in a fix; findings against rules the specification invented held sprints while the product was fine.
 With the switch on, a blocking or major finding of the code or milestone review carries a check the harness runs once;
-one whose check does not fail now, cannot run, quotes neither the brief nor the interface, or that gives none, is a
-note. A defect raised from a failing check is shown it first, closes when it passes, and fix rounds stop when two in a
-row change no test's or check's state. The model is stubbed at its edge; the sandbox is a recording spy; the workspace
+one whose check does not fail now, cannot run, or that gives none, is a note; the check is run before its quote is
+judged, and one that fails but quotes none of the brief, the numbered criteria and the interface is a note with what
+it showed. A blocking finding that quotes the product's code and a numbered criterion is never a note. A defect
+raised from a failing check is shown it first, closes when it passes, and fix rounds stop when two in a row change no
+test's or check's state. The model is stubbed at its edge; the sandbox is a recording spy; the workspace
 is a real temporary folder.
 """
 
@@ -44,7 +47,9 @@ from test_graph_routing import (  # noqa: F401 - `agents` is a fixture
 )
 from workflow_nodes import a_test_round, reported
 
-SWITCH = "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+SWITCH = "REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS"
+ORDERS_SWITCH = "WORK_ORDERS_PROVED_BEFORE_THE_REVIEW"
+OLD_SWITCH = "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
 BRIEF = "Notes are kept between runs. Listing the notes with --json prints them as a JSON array."
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
@@ -147,19 +152,106 @@ def test_a_finding_whose_check_does_not_fail_now_is_a_note_with_its_reason(
     assert reason in judged.findings[0].description
 
 
-def test_a_check_that_quotes_a_rule_the_brief_never_states_is_a_note_and_is_never_run(
+def test_a_check_that_quotes_a_rule_no_source_states_is_run_and_stays_a_note_with_what_it_showed(
     tmp_path: Path, switched_on: None,
 ) -> None:
-    """Measured: a finding held a sprint over a "forbidden" route the specification made up."""
-    sandbox = Sandbox(returncode=1, stdout="", stderr="")
+    """Measured: a finding held a sprint over a "forbidden" route the specification made up, so a check that quotes no
+    source stays a note. But 23 of 51 judged findings became notes on the quote alone with their check never run, one
+    of them a real crash its check showed: the check is run first and what it showed is kept (LF.2442)."""
+    sandbox = Sandbox(returncode=1, stdout="", stderr="KeyError: 'title'")
     invented = _check(quote="The service must never answer on a health route")
 
     judged = arm.milestone_findings_judged(_review(_finding(invented)), _state(tmp_path), str(tmp_path), 1,
                                            runner=sandbox)
 
+    assert sandbox.ran == [["notes", "list", "--json"]]
     assert judged.findings[0].severity == "minor"
-    assert arm.NOT_THE_BRIEF in judged.findings[0].description
-    assert sandbox.ran == []
+    assert "quotes none of the brief" in judged.findings[0].description
+    assert "KeyError: 'title'" in arm.recorded(tmp_path)[-1]["observed"]
+
+
+CRITERION = "Adding a note twice keeps both notes and lists them in the order they were added"
+
+
+def _with_criteria(root: Path) -> None:
+    from app.acceptance import suite
+    from app.acceptance.criteria import Criterion
+
+    suite.save_criteria(root, [Criterion("AC-1", CRITERION, "intake")])
+
+
+@pytest.mark.parametrize("switch", [SWITCH, OLD_SWITCH])
+def test_a_gating_finding_whose_check_fails_and_quotes_a_numbered_criterion_is_a_defect_its_check_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, switch: str,
+) -> None:
+    """Measured: a numerals library's blocking finding quoted a numbered acceptance criterion with a command that
+    crashed the product; it was made a note for quoting "neither the brief nor the interface", its check never run,
+    and the run lost the test it named (LF.2443)."""
+    monkeypatch.setenv(switch, "on")
+    _with_criteria(tmp_path)
+    sandbox = Sandbox(returncode=1, stdout="", stderr="Traceback: ValueError")
+
+    judged = arm.milestone_findings_judged(_review(_finding(_check(quote=CRITERION))), _state(tmp_path),
+                                           str(tmp_path), 1, runner=sandbox)
+
+    finding = judged.findings[0]
+    assert finding.severity == "major"
+    assert finding.required_remediation.startswith("Start from this check")
+    assert sandbox.ran == [["notes", "list", "--json"]]
+
+
+# --- a blocking finding that quotes the product's code and a criterion ---------------------------------------------
+
+_CODE_LINE = "return sorted(notes, key=lambda note: note.title)"
+
+
+def _product(root: Path) -> None:
+    (root / "notes").mkdir()
+    (root / "notes" / "store.py").write_text(f"def listed(notes):\n    {_CODE_LINE}\n", encoding="utf-8")
+
+
+def _grounded(severity: str = "blocking", code: str = _CODE_LINE, check: FindingCheck | None = None) -> CheckedFinding:
+    return CheckedFinding(severity=severity, category="correctness",
+                          description=f"`{code}` in notes/store.py lists the notes by title, which contradicts AC-1.",
+                          required_remediation="List the notes in the order they were added.", check=check)
+
+
+@pytest.mark.parametrize("check, answer", [
+    (None, {}),
+    (_check(), {"returncode": 0, "stdout": "[]", "stderr": ""}),
+    (_check(), {"returncode": 127, "stdout": "", "stderr": "notes: command not found"}),
+    (_check(quote="The notes are shown in a pleasing order"), {"returncode": 0, "stdout": "[]", "stderr": ""}),
+])
+def test_a_blocking_finding_that_quotes_the_product_s_code_and_a_criterion_is_never_made_a_note(
+    tmp_path: Path, switched_on: None, check: FindingCheck | None, answer: dict[str, Any],
+) -> None:
+    """Measured: the numerals finding quoted the code line at fault and a numbered criterion; its check was judged
+    on the quote alone and the finding made a note (LF.2444)."""
+    _product(tmp_path)
+    _with_criteria(tmp_path)
+
+    judged = arm.milestone_findings_judged(_review(_grounded(check=check)), _state(tmp_path), str(tmp_path), 1,
+                                           runner=Sandbox(**answer))
+
+    assert judged.findings[0].severity == "blocking"
+    assert not judged.findings[0].description.startswith("Recorded as a note")
+    assert arm.recorded(tmp_path)[-1]["verdict"] != "note"
+
+
+@pytest.mark.parametrize("finding", [
+    _grounded(severity="major", check=_check()),
+    _grounded(code="return reversed(notes) if notes else []", check=_check()),
+])
+def test_a_finding_not_both_blocking_and_quoting_the_product_s_code_is_still_judged_by_its_check(
+    tmp_path: Path, switched_on: None, finding: CheckedFinding,
+) -> None:
+    _product(tmp_path)
+    _with_criteria(tmp_path)
+
+    judged = arm.milestone_findings_judged(_review(finding), _state(tmp_path), str(tmp_path), 1,
+                                           runner=Sandbox(returncode=0, stdout="[]", stderr=""))
+
+    assert judged.findings[0].severity == "minor"
 
 
 def test_a_quote_is_the_brief_s_own_words_even_cut_or_with_a_word_changed() -> None:
@@ -360,3 +452,48 @@ def test_the_reviewers_are_asked_for_the_check_only_with_the_switch_on(monkeypat
     assert on_schema.__name__ == "CodeReviewOutput"  # the answer tool keeps its name
     assert "check" in json.dumps(on_schema.model_json_schema()["$defs"]["CodeReviewFinding"]["properties"])
     assert not BANNED.search(on["messages"][-1]["content"])
+
+
+def test_the_reviewers_are_told_a_numbered_criterion_is_a_source_a_check_may_quote(switched_on: None) -> None:
+    asked = arm.with_checks_asked({"messages": [{"role": "user", "content": "Review."}]})["messages"][-1]["content"]
+
+    assert "numbered acceptance criterion" in asked
+    assert not BANNED.search(asked)
+
+
+# --- two switches: finding checks, and work-order proofs; the old name turns both on -------------------------------
+
+def _orders_state(root: Path) -> dict[str, Any]:
+    order = SimpleNamespace(specialist_role="backend", title="Book a slot", task_description="Add booking of a slot",
+                            files=["src/booking.py"], interfaces=[])
+    return {"repository": SimpleNamespace(root_path=str(root)), "current_sprint_index": 0,
+            "milestone_plan": SimpleNamespace(delegated_tasks=[order]), "milestone_revision_count": 0,
+            "revision_comments": []}
+
+
+_BY_SWITCH = [(SWITCH, True, False), (ORDERS_SWITCH, False, True), (OLD_SWITCH, True, True)]
+
+
+@pytest.mark.parametrize("switch, checks_asked, order_sent_back", _BY_SWITCH)
+def test_the_reviewers_are_asked_for_checks_by_the_finding_switch_or_the_old_name_only(
+    monkeypatch: pytest.MonkeyPatch, switch: str, checks_asked: bool, order_sent_back: bool,  # noqa: ARG001
+) -> None:
+    """Measured: one switch held three mechanisms; where it sent a work order back, second-pass time rose 22 minutes,
+    so the two halves are measured apart (LF.2445). Recorded runs and queue lines name the old switch."""
+    monkeypatch.setenv(switch, "on")
+
+    asked = arm.with_checks_asked({"messages": [{"role": "user", "content": "Review."}]})["messages"][-1]["content"]
+
+    assert ("carries `check`" in asked) is checks_asked
+
+
+@pytest.mark.parametrize("switch, checks_asked, order_sent_back", _BY_SWITCH)
+def test_a_work_order_not_performed_is_sent_back_by_the_proof_switch_or_the_old_name_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, switch: str, checks_asked: bool,  # noqa: ARG001
+    order_sent_back: bool,
+) -> None:
+    monkeypatch.setenv(switch, "on")
+
+    sent_back = arm.orders_not_performed(_orders_state(tmp_path), [], most_revisions=3)
+
+    assert (sent_back is not None) is order_sent_back

@@ -88,7 +88,7 @@ except Exception:
     pass
 events = [record for record in records if record.get("kind") == "defect"]
 notes = run_notes(events)
-# Findings judged by their checks and work orders proved (FINDINGS_CLOSE_ON_A_FAILING_CHECK): counted, not stories.
+# Findings judged by their checks and work orders proved (REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS, WORK_ORDERS_PROVED_BEFORE_THE_REVIEW): counted, not stories.
 JUDGED = {"finding with a failing check", "finding made a note", "work order not performed",
           "rounds stopped: no test or check changed"}
 judged = [e for e in events if e.get("event") in JUDGED

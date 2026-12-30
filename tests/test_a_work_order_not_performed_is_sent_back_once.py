@@ -1,5 +1,5 @@
 """A work order closes on a proof: its stated change is looked for before the milestone review (plan item 3, arm C;
-`FINDINGS_CLOSE_ON_A_FAILING_CHECK`, LF.2348).
+`WORK_ORDERS_PROVED_BEFORE_THE_REVIEW`, LF.2348, LF.2445).
 
 Measured in five families: "work order N of the milestone was not performed" - the planned repair was never made and
 nothing checked that it was, so the review found it a round later or the product shipped without it. With the switch
@@ -36,7 +36,7 @@ from test_graph_routing import (  # noqa: F401 - `agents` is a fixture
     responds_with,
 )
 
-SWITCH = "FINDINGS_CLOSE_ON_A_FAILING_CHECK"
+SWITCH = "WORK_ORDERS_PROVED_BEFORE_THE_REVIEW"
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 
 

@@ -1,12 +1,13 @@
 """The check a gating review finding carries: what shows, now, that the product is wrong (plan item 3, arm C).
 
-Behind `FINDINGS_CLOSE_ON_A_FAILING_CHECK` (`app.graph.findings_on_a_check`). Measured over a week of runs: 1,695
+Behind `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` (`app.graph.findings_on_a_check`; also on with the old name
+`FINDINGS_CLOSE_ON_A_FAILING_CHECK`). Measured over a week of runs: 1,695
 defects raised, 42% fixed, 55% left open, 167 fixes put back, 14% of fix-stage minutes ending in a fix; a sample of
 findings showed rules the specification invented held as defects and repairs nobody could tell were done. A finding a
 fixer cannot run is one nobody can close. So, with the switch on, the code and milestone reviewers answer each blocking
 or major finding with one check the harness runs once against the product: a command, an HTTP request with the status
-and text a correct product answers, or a test command naming the one test - and the sentence of the brief or interface
-it holds the product to, word for word.
+and text a correct product answers, or a test command naming the one test - and the sentence of the brief, of a numbered
+acceptance criterion or of the interface it holds the product to, word for word.
 
 The schemas below are the reviewers' own with one field more. They keep the class names of the schemas they extend,
 so the answer tool the model calls is named as before; the base schemas, which the workflow stores, are unchanged and
@@ -55,7 +56,8 @@ class FindingCheck(BaseModel):
     quote: str = Field(
         ...,
         description=(
-            "The sentence of the brief or of the interface contract this holds the product to, copied word for word."
+            "The sentence of the brief, of a numbered acceptance criterion or of the interface contract this holds "
+            "the product to, copied word for word."
         ),
     )
 
@@ -80,10 +82,11 @@ ASKED = (
     "which a correct product passes. Use `kind` `http` with `method`, `path`, an optional JSON `body` and the "
     "`expect_status` (and any `expect_output` text) a correct product answers; `command` with the program and its "
     "arguments run in the project folder and the `expect_exit` (and any `expect_output`) a correct product gives; or "
-    "`test` with the project's test command naming the one test that shows it. `quote` is the sentence of the brief "
-    "or of the interface contract the finding holds the product to, copied word for word. The harness runs each check "
-    "once before anything is fixed: a finding whose check passes, cannot run, or quotes neither the brief nor the "
-    "interface is recorded as a note, not sent for a fix. A rule the brief does not state is not a finding."
+    "`test` with the project's test command naming the one test that shows it. `quote` is the sentence of the brief, "
+    "of a numbered acceptance criterion, or of the interface contract the finding holds the product to, copied word "
+    "for word. The harness runs each check once before anything is fixed: a finding whose check passes or cannot run, "
+    "or whose check fails but quotes none of these, is recorded as a note, not sent for a fix. A rule the brief does "
+    "not state is not a finding."
 )
 
 

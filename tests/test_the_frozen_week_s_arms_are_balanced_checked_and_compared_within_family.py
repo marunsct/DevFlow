@@ -89,6 +89,12 @@ def test_a_built_in_fix_or_an_unknown_name_is_refused_and_a_settable_switch_is_n
     assert not any(SETTABLE[0] in line for line in refused)
 
 
+def test_the_two_halves_of_the_old_findings_switch_and_its_old_name_are_switches_a_run_may_set():
+    """The old switch is split in two (LF.2445); queue lines and recorded runs still name it."""
+    assert arms.refusals(["REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS", "WORK_ORDERS_PROVED_BEFORE_THE_REVIEW",
+                          "FINDINGS_CLOSE_ON_A_FAILING_CHECK"], []) == []
+
+
 def test_a_switch_set_both_on_and_off_is_refused():
     assert arms.refusals([SETTABLE[0]], [SETTABLE[0]])
 

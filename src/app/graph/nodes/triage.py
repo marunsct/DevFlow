@@ -539,7 +539,7 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     cycle = _closed_by_this_round_s_measurement(state, cycle, test_round)
     cycle = foundation_first.settled_by_the_round(cycle, smoke, test_round, state.get("current_sprint_index", 0))
     # A defect raised from a failing check is closed when that check passes and the locked suite holds (plan item 3,
-    # `FINDINGS_CLOSE_ON_A_FAILING_CHECK`, off until measured); what each check said joins the round's state below.
+    # `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`, off until measured); what each check said joins the round's state below.
     from app.graph import findings_on_a_check
 
     cycle, check_states = findings_on_a_check.closed_by_their_checks(

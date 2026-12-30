@@ -216,7 +216,7 @@ def create_code_reviewer_agent(
     repo_root: str | Path | None = None,
     allow_subdirectories: bool = True,
 ) -> Any:
-    # Each finding with the check that shows it, under `FINDINGS_CLOSE_ON_A_FAILING_CHECK` (plan item 3).
+    # Each finding with the check that shows it, under `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` (plan item 3).
     from app.graph.findings_on_a_check import code_review_schema
 
     return create_role_agent(

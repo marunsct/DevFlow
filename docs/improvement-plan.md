@@ -116,6 +116,17 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   in attempts 1 and 2, and the rule never fired; the run then failed on its budget with a 9/9-hidden best commit. Fix
   batch: compare across attempts of a sprint (a re-plan that returns to a state already measured closes nothing), then
   measure the arm again; the arm's Measure run 2 cells say nothing about the rule until then.
+- M2.5 The worker container (8 GiB) was OOM-killed at 18:49 JST 12-30 with six runs live: one harness fork (not a sandboxed
+  command) grew from 0.6 GB to 3.2 GB in 8 s (`vm-worker-top` samples 18:48:59-18:49:07), in the second part of the first
+  chained medium run, in `acceptance_author_0` just after a model reply asking two small `read_file`s; the part was
+  left failed by design (an OOM-killed run is not resumed). Cause not yet found: find what one stage can allocate
+  that fast (the part's workspace is seeded from the previous part's product), bound it, and give the worker's memory
+  a per-fork guard that fails the stage, not the container. Also seen: `pydantic_core`'s PyPI document read to the
+  8 MB cap and failed 7 times in one run (`Unterminated string`), a repeat lookup with no memory of the failure.
+- M2.6 Scoring a chain: (a) part 2 of the medium-1 chain was scored against medium-2 (picked by brief similarity 0.24,
+  flagged `other_brief`); a part's benchmark is its whole brief's, which the chain plan names. (b) Part 1 scored against
+  medium-1's hidden tests reads as a SILENT LOSS of the 5 tests of the parts not built (filters, search, reminders,
+  stats, the page), though the handover lists those parts as not delivered: a chain's unbuilt parts are named cuts.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

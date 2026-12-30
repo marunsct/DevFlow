@@ -369,7 +369,8 @@ def _read_suite(root: str | Path) -> list[_File]:
         tests = []
         for one in tests_in(relative, text):
             first = text.count("\n", 0, one.start)
-            last = text.count("\n", 0, one.end)
+            # A test's end is where the next one starts: the line it starts on is not this test's.
+            last = text.count("\n", 0, max(one.start, one.end - 1))
             tests.append(_Test(relative, one.name, lines[first:last + 1], first))
         helpers = _helpers(relative, text, lines, tests)
         inside: set[int] = set()

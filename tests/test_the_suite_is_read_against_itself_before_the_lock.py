@@ -201,6 +201,19 @@ def test_a_check_reached_only_on_what_the_product_gave_is_not_named(tmp_path):
     assert itself.checks_that_never_read_the_product(root) == []
 
 
+def test_a_test_followed_by_another_is_not_read_as_reaching_the_product_through_the_next_one_s_start(tmp_path):
+    """The next test's opening line is not part of the one before: a test whose own lines read nothing of the product
+    is a stand-in of its own (a sprint's placeholder), not a check that never reads the product."""
+    text = "".join(f"def test_ac{n}_holds():\n    answer = {{'status': 404}}\n"
+                   f"    assert answer['status'] == 200, 'the product answered 404'\n\n" for n in (1, 2))
+    root = _suite(tmp_path, "python-cli", {"test_part.py": text})
+    measured = SimpleNamespace(ran=True, report=SimpleNamespace(found=True, tests=[
+        SimpleNamespace(name="test_ac1_holds", outcome="failed",
+                        message="AssertionError: the product answered 404\nacceptance/test_part.py:3: AssertionError")]))
+
+    assert itself.checks_that_never_read_the_product(root, measured) == []
+
+
 # --- (c) a step on what the test has just shown is absent -------------------------------------------------------------
 
 GONE_THEN_USED = """const { test, expect } = require('@playwright/test');

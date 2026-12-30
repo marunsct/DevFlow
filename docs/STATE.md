@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 12:09 JST (written by `loop.sh state`). Harness 02c4209a committed; 02c4209a deployed.
-**Live, and stopped in the last day:** run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed
+**As of:** 12-30 12:14 JST (written by `loop.sh state`). Harness 05dad6ad committed; 02c4209a deployed (not the same).
+**Live, and stopped in the last day:** run-1bcf174a running at stack_selector; run-7b470c0b running at product_manager; run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed
 **Last scored:** run-b9ecaa82 medium-2 20/20 (failed, 370 active min, handoff 0.75; scored 12-30 06:59 JST); run-37f9be71 web-todo 10/10 (completed, 165 active min, handoff 1.0; scored 12-30 06:51 JST); run-3fa78e16 roombook-api 10/10 (completed, 73 active min, handoff 1.0; scored 12-30 06:38 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 02c4209a committed; 02c4209a deployed; the fix log's latest row LF.2448. |
-| Runs | 3 live: run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed. |
+| Harness | 05dad6ad committed; 02c4209a deployed (not the same); the fix log's latest row LF.2448. |
+| Runs | 5 live: run-1bcf174a running at stack_selector; run-7b470c0b running at product_manager; run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed. |
 | Switches | 56 fixes built in (always on); 108 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 02c4209a (clean tree, 2026-12-30 12:06 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -69,7 +69,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 **12-30 Measure run 2 starting on 02c4209a (12:10 JST; owner 11:50 and 12:05):** one SHA, any deploy ends it. Six at once: four queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;
 starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`, no ARMS_KEPT_ON) and two capability lanes, medium-1 and medium-2 in
-turn, chained (`SWITCHES_ON=MEDIUM_BRIEF_AS_CHAINED_PARTS,CHANGE_REQUEST_RUNS`) against whole, `RUN_NAME="CAP <rig> chained|whole"`.
+turn, chained (`SWITCHES_ON="MEDIUM_BRIEF_AS_CHAINED_PARTS CHANGE_REQUEST_RUNS"`) against whole, `RUN_NAME="CAP <rig> chained|whole"`.
 Today's deploys before it (all after the frozen week, its Fable review `reports/reviews/2026-12-30-fable-frozen-week-review.md`):
 7f64029a, 1cb35f96, eaa40e65, 02c4209a = LF.2382-LF.2448 (review items 1-12 less the model halves of 3/7, which are built off-branch
 and replayed on the model, merged only after this run). D built in, E on, A and C off.

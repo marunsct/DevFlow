@@ -16,4 +16,4 @@ off. Ran 20:53 to 22:26 JST, alongside five other runs.
 
 ## Features to improve
 
-- None specific to this run; it is the Java pack's best showing.
+- None specific to this run.

@@ -101,7 +101,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
 - M2.1 A contract line that starts the service (`sh start.sh` / `bash .../start.sh` -> reachable on PORT) is refused at release
   by the testing role's command list ("'sh' is not permitted for role 'testing_specialist'") and shipped as "not checked":
   in 12 run records with sh and 10 with bash on cba9b18e-5c8656ca, league-api in Measure run 2 among them. Check it with the start probe the
-  release already runs (stranger replay), not as a one-shot command. Earlier program refusals (`hours`, `split`) were LF.1741's.
+  release already runs (stranger replay), not as a one-shot command. Earlier program refusals (`hours`, `split`) were LF.1741's. Recurred for a product's own program:
+  wordstats-cli in Measure run 2 shipped 10 contract lines unchecked ("'wordstats' is not permitted"); find why LF.1741 missed it.
 - M2.2 The registry lookup note before drafting a manifest gives counts only ("8 asked of packagist, 2 found"): name the names
   not found, so platform entries are told from a lookup fault.
 - M2.3 Schema conformance reads a constructor call in a record's example as a field: the openhours-lib spec's `Shop` line

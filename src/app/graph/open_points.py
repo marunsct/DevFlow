@@ -199,7 +199,10 @@ def request(brief: str, point: OpenPoint, said: Sequence[str]) -> str:
         "- rule: adds a rule or a limit the brief does not state (a condition, a bound, an extra step that changes "
         "what the product answers);\n"
         "- value: changes a value or result the brief defines (how a number the brief names is worked out, rounded "
-        "or shared out; an order, a count or a form the brief gives).\n"
+        "or shared out; an order, a count or a form the brief gives). Where the brief gives a rule that works a "
+        "result out (a share it calls equal, a total, a balance, a count), work the rule out exactly on any "
+        "example the statement gives: a statement whose result comes out otherwise, even by one unit through "
+        "rounding or a remainder handed to some and not others, changes that value.\n"
         "Do not quote a statement that only restates the brief, nor one that settles something the brief leaves "
         "free without refusing anything or changing a result the brief gives (the wording of a message, a status "
         "code, a name, how a line of output is written or laid out, how the program is built). Copy each quote word "
@@ -254,17 +257,19 @@ class Held:
 
 
 def held_from(point: OpenPoint, reading: Reading | None, brief: str, said: Sequence[str]) -> list[Held]:
-    """The quotes of `reading` kept: each of a known kind, found word for word in the statements shown (`said`), and
-    not the brief's own words."""
+    """The quotes of `reading` kept: each of a known kind, found word for word in the statements shown (`said`), not
+    the brief's own words, and each once (a reply may repeat one quote many times)."""
     if reading is None:
         return []
     shown = _plain("\n".join(said))
     in_brief = _plain(brief)
     kept: list[Held] = []
+    seen: set[str] = set()
     for item in reading.statements:
         quote = _plain(item.quote)
-        if item.kind not in KINDS or len(quote) < SHORTEST or quote not in shown or quote in in_brief:
+        if item.kind not in KINDS or len(quote) < SHORTEST or quote not in shown or quote in in_brief or quote in seen:
             continue
+        seen.add(quote)
         kept.append(Held(point.id, point.question, point.answer, " ".join(item.quote.split()), item.kind,
                          " ".join(item.why.split())))
     return kept

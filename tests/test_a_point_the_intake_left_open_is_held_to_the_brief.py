@@ -117,6 +117,15 @@ def test_a_quote_of_the_brief_s_own_words_is_not_held(tmp_path, monkeypatch):
     assert held == []
 
 
+def test_a_quote_the_reply_repeats_is_held_once():
+    point = open_points.open_points(DECISIONS)[0]
+    repeated = open_points.Reading.model_validate({"statements": HELD["statements"] * 3})
+
+    held = open_points.held_from(point, repeated, BRIEF, [REFUSED])
+
+    assert [h.quote for h in held] == [REFUSED]
+
+
 def test_an_answer_the_brief_gives_is_no_open_point():
     answered = [{**DECISIONS[0], "rationale": "The brief says so."}, DECISIONS[1]]
 
@@ -154,6 +163,7 @@ def test_the_model_is_told_what_the_specification_may_not_add():
     assert "Copy each quote word for word" in asked
     assert "how a line of output is written or laid out" in asked
     assert "goes beyond the brief even where a sentence of the brief can be argued to imply it" in asked
+    assert "even by one unit through rounding or a remainder handed to some and not others" in asked
 
 
 def test_what_the_model_and_the_architect_are_told_avoids_the_banned_words():

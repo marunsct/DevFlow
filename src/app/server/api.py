@@ -100,6 +100,10 @@ def create_app(
         # environment is fully assembled, and so a failure stops startup.
         init_db_pool()
         init_db()
+        # At start, not on the start path's reads (plan item 64): the saved model profiles' table brought up to date.
+        from app.server.model_profiles import ensure_profiles_schema
+
+        ensure_profiles_schema()
         # Gates that approve themselves after the run's timeout
         # (`app.server.approval_timeouts`).
         import asyncio

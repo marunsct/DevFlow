@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 import logging
 
+from app.server.db_pool import session_options
 from app.server.schema_lock import lock_schema
 
 logger = logging.getLogger(__name__)
@@ -117,7 +118,7 @@ def init_db_pool() -> None:
         if _db_pool is not None and _db_pool_owner == os.getpid():
             return
         # Another process's pool is left as it is, never closed from here: closing would end the parent's sessions.
-        _db_pool = pool.ThreadedConnectionPool(1, 20, _db_url())
+        _db_pool = pool.ThreadedConnectionPool(1, 20, _db_url(), options=session_options())
         _db_pool_owner = os.getpid()
         logger.info("Auth database pool initialised")
 

@@ -8,6 +8,8 @@ while lent is closed on its way back instead of being kept.
 from __future__ import annotations
 
 import logging
+import os
+import re
 import time
 from contextlib import contextmanager
 from typing import Any, Iterator
@@ -84,4 +86,31 @@ def borrowed(pool: Any) -> Iterator[Any]:
             pool.putconn(conn)
 
 
-__all__ = ["CHECK_AFTER_IDLE_SECONDS", "borrowed"]
+#: How long a harness session waits for a lock before the statement fails (`DB_LOCK_TIMEOUT`), and how long one may
+#: sit idle inside a transaction before the server ends it (`DB_IDLE_IN_TRANSACTION_TIMEOUT`); "0" turns either off.
+#: The database had neither: a statement queued behind a schema change that itself waited on the nightly dump waited
+#: for the whole dump, silently, and a start waiting on it hung until the caller's own time limit killed it.
+DEFAULT_LOCK_TIMEOUT = "30s"
+DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT = "10min"
+_DURATION = re.compile(r"^\d+(ms|s|min|h)?$")
+
+
+def _duration(name: str, default: str) -> str:
+    value = (os.environ.get(name) or "").strip().replace(" ", "")
+    if not value:
+        return default
+    if _DURATION.match(value):
+        return value
+    logger.warning("%s=%r is not a duration such as 30s or 10min; %s is used", name, value, default)
+    return default
+
+
+def session_options() -> str:
+    """The server settings every harness session opens with (libpq `options`): bounded lock and idle waits."""
+    lock = _duration("DB_LOCK_TIMEOUT", DEFAULT_LOCK_TIMEOUT)
+    idle = _duration("DB_IDLE_IN_TRANSACTION_TIMEOUT", DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT)
+    return f"-c lock_timeout={lock} -c idle_in_transaction_session_timeout={idle}"
+
+
+__all__ = ["CHECK_AFTER_IDLE_SECONDS", "DEFAULT_IDLE_IN_TRANSACTION_TIMEOUT", "DEFAULT_LOCK_TIMEOUT", "borrowed",
+           "session_options"]

@@ -22,7 +22,7 @@ import json
 import logging
 from typing import Any, Mapping
 
-from app.server.schema_lock import ensure_table
+from app.server.schema_lock import ensure_schema
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +63,32 @@ PROFILE_FIELDS = BUILD_PROFILE_FIELDS
 MOST_PROFILES = 50
 
 
+#: Added after the first release, so a table made before them gains them.
+_PROFILE_COLUMNS = {"target": "ALTER TABLE model_profiles ADD COLUMN IF NOT EXISTS target TEXT NOT NULL DEFAULT 'build'"}
+_PROFILE_INDEXES = {
+    "model_profiles_target_idx":
+        "CREATE INDEX IF NOT EXISTS model_profiles_target_idx ON model_profiles (target, updated_at DESC)",
+}
+
+
 def _ensure_profiles_schema(cur: Any) -> None:
-    ensure_table(cur, "model_profiles", PROFILES_TABLE_SQL)
-    cur.execute("ALTER TABLE model_profiles ADD COLUMN IF NOT EXISTS target TEXT NOT NULL DEFAULT 'build'")
-    cur.execute("CREATE INDEX IF NOT EXISTS model_profiles_target_idx ON model_profiles (target, updated_at DESC)")
+    # Read from the catalogue first: a start reads the profiles twice, and an `ALTER TABLE` run on each read queued
+    # every start behind the nightly dump's lock on this table (`schema_lock.ensure_schema`).
+    ensure_schema(cur, "model_profiles", PROFILES_TABLE_SQL, columns=_PROFILE_COLUMNS, indexes=_PROFILE_INDEXES)
+
+
+def ensure_profiles_schema() -> None:
+    """Bring the profiles table up to date now (at the API's start), so no read finds it behind. Never raises: a
+    read that finds it behind brings it up to date itself."""
+    from app.server.auth import get_db_connection
+
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor() as cur:
+                _ensure_profiles_schema(cur)
+            conn.commit()
+    except Exception:  # noqa: BLE001 - a start the profiles table could not be updated at still serves everything else
+        logger.warning("The saved model profiles' table could not be brought up to date at start", exc_info=True)
 
 
 def profile_id(
@@ -228,6 +250,7 @@ __all__ = [
     "FRONTIER_PROFILE_FIELDS",
     "MOST_PROFILES",
     "PROFILE_FIELDS",
+    "ensure_profiles_schema",
     "forget",
     "list_profiles",
     "profile_id",

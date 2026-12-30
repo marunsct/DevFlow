@@ -106,7 +106,12 @@ async def test_a_cancel_after_a_pause_is_a_cancel(runner, revoked):
 
 @pytest.mark.parametrize("status", ["paused", "cancelled"])
 async def test_a_paused_or_cancelled_run_resumes_with_its_stop_flag_lowered(runner, dispatched, status):
-    _register(runner, status=status, cancel_requested=True)
+    record = _register(runner, status=status, cancel_requested=True)
+    # Stopped at a stage boundary, so its thread has a checkpoint to resume from.
+    from langgraph.checkpoint.base import empty_checkpoint
+
+    runner.checkpointer.put({"configurable": {"thread_id": record.thread_id, "checkpoint_ns": ""}},
+                            empty_checkpoint(), {"source": "loop", "step": 1}, {})
 
     await runner.resume_run("run-1")
 

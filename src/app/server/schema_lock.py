@@ -39,6 +39,8 @@ than all of them hanging.
 
 from __future__ import annotations
 
+from typing import Iterable, Mapping
+
 SCHEMA_INIT_LOCK_KEY = 8_014_651_003_271_004_001
 """Advisory-lock key serialising schema creation across processes.
 
@@ -136,8 +138,65 @@ def ensure_table(cursor, table: str, create_sql: str) -> None:
     cursor.execute(create_sql)
 
 
+#: How long a schema change waits for a table lock before it gives up. A change waits behind any session that has read
+#: the table (a backup's dump holds its share lock for half an hour), and while it waits every later reader of the
+#: table queues behind it: a bounded wait fails one caller, an unbounded one stops every reader.
+SCHEMA_LOCK_TIMEOUT = "3s"
+
+
+def _schema_present(cursor, table: str, columns: Iterable[str], indexes: Iterable[str]) -> bool:
+    """Whether `table`, its `columns` and its `indexes` exist, read from the catalogue alone (no lock on the table)."""
+    cursor.execute("SELECT to_regclass(%s)", (table,))
+    row = cursor.fetchone()
+    if not row or row[0] is None:
+        return False
+    wanted_columns = set(columns)
+    if wanted_columns:
+        cursor.execute("SELECT column_name FROM information_schema.columns "
+                       "WHERE table_schema = current_schema() AND table_name = %s", (table,))
+        if not wanted_columns <= {found[0] for found in cursor.fetchall()}:
+            return False
+    wanted_indexes = set(indexes)
+    if wanted_indexes:
+        cursor.execute("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = %s",
+                       (table,))
+        if not wanted_indexes <= {found[0] for found in cursor.fetchall()}:
+            return False
+    return True
+
+
+def ensure_schema(cursor, table: str, create_sql: str, *, columns: Mapping[str, str] | None = None,
+                  indexes: Mapping[str, str] | None = None, lock_timeout: str = SCHEMA_LOCK_TIMEOUT) -> bool:
+    """Bring `table` up to date - created, every column of `columns` and index of `indexes` present - changing the
+    schema only when the catalogue says it is behind. True when a change was made.
+
+    `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` is not free when the column exists: it takes the table's exclusive
+    lock first and looks second. On a read path that meant every read queued behind any long reader of the table -
+    measured: two such statements on the saved model profiles, run by a start's read, were cancelled at the minute the
+    nightly dump held the table. So the common case is three catalogue reads and nothing else; a change, when one is
+    needed, is serialised by `lock_schema` and waits at most `lock_timeout` for the table, failing with
+    `LockNotAvailable` rather than holding every reader behind it.
+
+    `columns` maps a column name to the statement that adds it, `indexes` an index name to the one that creates it.
+    """
+    columns = dict(columns or {})
+    indexes = dict(indexes or {})
+    if _schema_present(cursor, table, columns, indexes):
+        return False
+    lock_schema(cursor)
+    cursor.execute(f"SET LOCAL lock_timeout = '{lock_timeout}'")
+    if _schema_present(cursor, table, columns, indexes):  # another process finished it while this one queued
+        return False
+    cursor.execute(create_sql)
+    for statement in (*columns.values(), *indexes.values()):
+        cursor.execute(statement)
+    return True
+
+
 __all__ = [
     "SCHEMA_INIT_LOCK_KEY",
+    "SCHEMA_LOCK_TIMEOUT",
+    "ensure_schema",
     "ensure_table",
     "lock_schema",
     "lock_schema_for_the_session",

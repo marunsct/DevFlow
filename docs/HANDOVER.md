@@ -183,8 +183,9 @@ state sampler for host crashes), `python -m app.server.manage` in the worker (`f
 
 **The watchdog** (combined plan 12-22, item 9; `scripts/loop/watchdog.py`, units in `deploy/watchdog/`). One check
 every 5 minutes from a systemd user timer, outside any chat session: worker container up, the model (`model_ready.py`,
-as `ready`), both disks (`disk_ready.py`), available memory, each running run's last transcript write, each run failed
-in the last 12 h. Alerts go to `data/loop/alerts.log` (`<JST time> ALERT|OK|DID <key>: <text>`; the same alert at most
+as `ready`), both disks (`disk_ready.py`), available memory on the host and where commands run (read in the worker
+container: the Docker VM), each running run's last transcript write, each run failed in the last 12 h. A memory
+reading under its floor counts only when a second one `WATCHDOG_READING_GAP_SECONDS` (5) later is under it too. Alerts go to `data/loop/alerts.log` (`<JST time> ALERT|OK|DID <key>: <text>`; the same alert at most
 hourly, its end said as `OK ... cleared`), and each new one to `WATCHDOG_NOTIFY_WEBHOOK_URL` or `NOTIFY_WEBHOOK_URL`
 (environment, or that one key of `.env`) when declared - else the file alone. `data/loop/watchdog-last.json` is the last
 check's summary. It resumes (via `loop.sh resume`) only an operator-started run failed 10 min to 12 h ago with a
@@ -192,14 +193,15 @@ cause a resume cures (stopped worker, model unreachable or not serving the model
 502/503/504), at most twice in 12 h, never one held (a run id on a STATE.md / owner-decisions.md line that speaks of
 the owner or a hold, or in `data/loop/watchdog-hold.txt`), paused, asked to cancel or OOM-killed, and never during a
 deploy/build/ship-live/rollback/rewind, a held call gate, a model not ready (busy with our runs is fine), a disk under
-its floor or memory under `WATCHDOG_MIN_MEMORY_GB` (6). A `running` run quiet for `WATCHDOG_STALL_MINUTES` (30) is
+its floor, the host's memory under `WATCHDOG_MIN_MEMORY_GB` (6) or the VM's under `WATCHDOG_MIN_VM_MEMORY_GB` (1.5). A `running` run quiet for `WATCHDOG_STALL_MINUTES` (30) is
 told, never resumed. It starts a model server only when `WATCHDOG_MODEL_START_COMMAND` is declared (it must end in
 `start`; the owner's is `/home/arun/aiengine/manage-dp-citron.sh start`), after two unreachable checks in a row, at
 most once in 30 min; unset (the default), it alerts only. It never kills, deploys, starts a run or changes a setting.
 Other settings: `WATCHDOG_GRACE_MINUTES` (10), `WATCHDOG_WINDOW_HOURS` (12), `WATCHDOG_MAX_RESUMES` (2),
 `WATCHDOG_REPEAT_MINUTES` (60).
 
-Install (main session, after review; nothing is installed by the build):
+Install (operator, once; nothing is installed by the build): `scripts/loop/loop.sh watchdog-install` does the steps
+below (`--print` says them and changes nothing); linger and the model-start command stay the owner's calls.
 
 ```sh
 cd /home/arun/Desktop/langchain

@@ -177,10 +177,10 @@ class TestEverySchemaCreatorTakesTheLock:
                 continue
             if path.name == "schema_lock.py":
                 continue  # its docstring names the statement it guards
-            # Either guard is acceptable: `lock_schema` for a migration that
-            # runs once at startup, `ensure_table` for a path that runs per
-            # request and must not serialise on the common case.
-            if "lock_schema" not in text and "ensure_table" not in text:
+            # Any guard is acceptable: `lock_schema` for a migration that
+            # runs once at startup, `ensure_table` or `ensure_schema` for a path
+            # that runs per request and must not serialise on the common case.
+            if "lock_schema" not in text and "ensure_table" not in text and "ensure_schema" not in text:
                 offenders.append(str(path.relative_to(root)))
         assert not offenders, (
             f"these create tables without taking the schema lock: {offenders}"

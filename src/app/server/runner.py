@@ -487,6 +487,11 @@ class RunQueueFull(RunConflict):
     """
 
 
+class RunNotAdmitted(RunConflict):
+    """The machine cannot take the run's work now: memory where its commands run, or a worker pool process that
+    answers (`app.server.admission`). A "not now", like `RunQueueFull`; nothing about the run itself is wrong."""
+
+
 _SECRET_OVERRIDE_KEYS = frozenset({"openai_api_key", "anthropic_api_key", "google_api_key"})
 
 _DEPLOYMENT_OVERRIDE_KEYS = frozenset({"openai_base_url"})
@@ -1117,6 +1122,18 @@ class WorkflowRunner:
         if reason:
             raise RunConflict(reason)
 
+    async def _require_admission(self) -> None:
+        """Refuse work the machine cannot take now, saying what is short (`app.server.admission`)."""
+        from app.server import admission
+
+        try:
+            why = await asyncio.to_thread(admission.refusal)
+        except Exception:  # noqa: BLE001 - a check that cannot run refuses nothing
+            logger.warning("The admission check could not be taken", exc_info=True)
+            return
+        if why:
+            raise RunNotAdmitted(why)
+
     def _require_a_ceiling_that_can_hold(self) -> None:
         """Refuse to start under a spending ceiling that could not stop this run.
 
@@ -1245,6 +1262,8 @@ class WorkflowRunner:
         await self._require_command_execution()
         self._require_a_ceiling_that_can_hold()
         self._require_a_reachable_model(snapshot=snapshot)
+        # Last, before the row is touched: a refused start leaves the run `created`, as it was.
+        await self._require_admission()
 
         record.repo_root = str(repository.root_path)
         record.review_policy = review_policy or {}
@@ -1304,8 +1323,11 @@ class WorkflowRunner:
     interleaved, so resuming reads a state no single run ever produced.
     """
 
-    async def resume_run(self, run_id: str) -> None:
-        """Resume a failed or budget-paused run from its last checkpoint."""
+    async def resume_run(self, run_id: str, *, admit: bool = True) -> None:
+        """Resume a failed or budget-paused run from its last checkpoint.
+
+        `admit=False` skips the admission check, for a run carried on to its next segment by the job that ran the
+        last one: the work is already on the machine, and the carrying job holds a pool process itself."""
         record = self.run_store.load(run_id)
         if record is not None and (record.error or "").startswith(self.UNRESUMABLE_ERROR_MARKER):
             raise RunConflict(
@@ -1318,6 +1340,8 @@ class WorkflowRunner:
         await self._require_command_execution()
         self._require_a_ceiling_that_can_hold()
         self._require_a_reachable_model(run_id)
+        if admit:
+            await self._require_admission()
 
         now = datetime.now(timezone.utc).isoformat()
         # A run parked at its spending ceiling, paused by its owner or cancelled
@@ -1338,19 +1362,36 @@ class WorkflowRunner:
             )
         # The stop flag a pause or a cancel raised would stop it again at once.
         self.run_store.clear_stop(run_id)
+        # A run stopped before its first checkpoint (a worker killed in its first minute) has nothing to resume from:
+        # dispatched as a resume, the graph was given no input and failed, and so did every resume after it. It starts
+        # from its brief instead.
+        from_the_brief = record is not None and not await asyncio.to_thread(self._has_a_checkpoint, record)
         # Said in the transcript (HR2.R.5): the audit's "resumed after its worker stopped" line and the `resumes`
         # KPI read this record, and a resume had stopped writing it (73 resumes in a day, 0 records).
         try:
             from app.observability.transcript import record as note_in_transcript
 
-            note_in_transcript(run_id, "", "resumed", why=f"resumed from {resumable} (a pause, a rewind or a deploy)")
+            why = f"resumed from {resumable} (a pause, a rewind or a deploy)"
+            if from_the_brief:
+                why = f"resumed from {resumable} with no checkpoint: started again from its brief"
+            note_in_transcript(run_id, "", "resumed", why=why)
         except Exception:  # noqa: BLE001 - a resume is never failed by its note
             logger.debug("Could not note the resume of %s", run_id, exc_info=True)
         try:
-            self._dispatch(run_id, resume=True, decision_payload=None)
+            self._dispatch(run_id, resume=not from_the_brief, decision_payload=None)
         except Exception:
             self._put_back_a_resume_that_was_not_dispatched(run_id, resumable, record)
             raise
+
+    def _has_a_checkpoint(self, record: RunRecord) -> bool:
+        """Whether the run's graph thread has a checkpoint to resume from; True when the store cannot say, so a doubt
+        resumes as before rather than starting a run's work again."""
+        try:
+            found = self.checkpointer.get_tuple({"configurable": {"thread_id": record.thread_id, "checkpoint_ns": ""}})
+        except Exception:  # noqa: BLE001 - unknown is treated as present
+            logger.warning("Could not read whether run %s has a checkpoint; resuming it", record.run_id, exc_info=True)
+            return True
+        return found is not None
 
     def _put_back_a_start_that_was_not_dispatched(self, run_id: str) -> None:
         """Return a run whose start was not dispatched to `created`, so it can be started again. Never raises."""

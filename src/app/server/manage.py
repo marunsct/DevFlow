@@ -447,7 +447,13 @@ MODEL_RETRY_SECONDS = 30
 
 
 def _the_model_is_not_up_yet(error: Exception) -> bool:
-    """Whether a resume was refused only because the model server did not answer."""
+    """Whether a resume was refused only for "not now": the model server did not answer, or the machine could not
+    take the work yet (`app.server.admission`: memory where commands run, a pool process that answers). Such a run is
+    tried again until it is taken, never left failed by a sweep that ran while the machine was short."""
+    from app.server.admission import is_a_refusal
+
+    if type(error).__name__ == "RunNotAdmitted" or is_a_refusal(error):
+        return True
     return type(error).__name__ == "RunConflict" and "No model server answered" in str(error)
 
 
@@ -462,7 +468,8 @@ def _resume_when_the_model_answers(run_id: str, *, wait: float = MODEL_WAIT_SECO
     import time
 
     pause = sleep or time.sleep
-    logger.warning("Run %s waits for its model server before it resumes (up to %d min)", run_id, int(wait // 60))
+    logger.warning("Run %s waits for its model server, or for the machine to take it, before it resumes (up to %d min)",
+                   run_id, int(wait // 60))
 
     def attempt() -> None:
         waited = 0.0

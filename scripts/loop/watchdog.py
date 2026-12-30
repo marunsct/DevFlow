@@ -9,7 +9,11 @@ once, and the gaps before each resume came to a mean of 34 minutes a run.
 
 One check reads, in this order: whether the worker container is up; the model the settings name (the same
 `model_ready.py` `loop.sh ready` runs, in the worker); the host's and the containers' disks (`disk_ready.py`); the
-host's available memory; each live run's last activity (its transcript's last write) and each recently failed run.
+host's available memory, and the memory available where the harness and every command's container run (read inside
+the worker container: under Docker Desktop that is the Docker VM, which was the limit that killed workers while the
+host had 60 GB free); each live run's last activity (its transcript's last write) and each recently failed run. A
+memory reading under its floor is taken again `WATCHDOG_READING_GAP_SECONDS` (5) later and counts as low only when
+both are (single low samples that recovered within thirty seconds paused runs needlessly).
 
 What it may do, and nothing else:
   * write alerts to `data/loop/alerts.log` (one line each, JST), the same alert at most once an hour
@@ -23,7 +27,8 @@ What it may do, and nothing else:
     (any run named on a line of docs/STATE.md or docs/owner-decisions.md that speaks of the owner or a hold, or in
     `data/loop/watchdog-hold.txt`), at most `WATCHDOG_MAX_RESUMES` (2) times in the window; and never while a deploy,
     build, ship-live, rollback or rewind runs, while the deploy's call gate is held, with the model not ready (busy with
-    our own runs counts as ready), the disk under its floor or memory under `WATCHDOG_MIN_MEMORY_GB` (6). A paused run
+    our own runs counts as ready), the disk under its floor, the host's memory under `WATCHDOG_MIN_MEMORY_GB` (6) or
+    the memory where commands run under `WATCHDOG_MIN_VM_MEMORY_GB` (1.5). A paused run
     is someone's decision and is never touched; a `running` run that went quiet is told, never resumed (its worker may
     still hold it: two writers on one thread is the damage recovery exists to prevent);
   * start a model server that stopped answering, only when the operator declared the command
@@ -40,6 +45,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -83,6 +89,8 @@ class Settings:
     window_hours: float = 12
     max_resumes: int = 2
     min_memory_gb: float = 6
+    min_vm_memory_gb: float = 1.5
+    reading_gap_seconds: float = 5
     repeat_minutes: float = 60
     model_start_command: str = ""
     webhook_url: str = ""
@@ -103,6 +111,8 @@ class Settings:
             window_hours=number("WATCHDOG_WINDOW_HOURS", 12),
             max_resumes=int(number("WATCHDOG_MAX_RESUMES", 2)),
             min_memory_gb=number("WATCHDOG_MIN_MEMORY_GB", 6),
+            min_vm_memory_gb=number("WATCHDOG_MIN_VM_MEMORY_GB", 1.5),
+            reading_gap_seconds=number("WATCHDOG_READING_GAP_SECONDS", 5),
             repeat_minutes=number("WATCHDOG_REPEAT_MINUTES", 60),
             model_start_command=(environ.get("WATCHDOG_MODEL_START_COMMAND") or "").strip(),
             webhook_url=notification_target(environ, dotenv),
@@ -154,6 +164,8 @@ class Observation:
     gate_held: bool
     runs: list[Run]
     held: set[str]
+    #: Available where the harness and its command containers run (the worker container's view: the Docker VM's).
+    vm_memory_gb: float | None = None
 
 
 @dataclass
@@ -227,6 +239,18 @@ def available_gb(meminfo: str) -> float | None:
     return None
 
 
+def two_readings(read: Callable[[], float | None], floor: float, sleep: Callable[[float], None],
+                 gap: float) -> float | None:
+    """One reading, or, when it is under `floor`, the higher of it and a second taken `gap` seconds later: memory is
+    low only when two readings in a row are."""
+    first = read()
+    if first is None or first >= floor:
+        return first
+    sleep(gap)
+    second = read()
+    return first if second is None else max(first, second)
+
+
 def when(value) -> datetime | None:
     if value in (None, ""):
         return None
@@ -271,6 +295,11 @@ def decide(seen: Observation, settings: Settings, state: dict) -> Decision:
         out.alerts.append(("memory", f"{seen.memory_gb:.1f} GB of memory available, under the "
                                      f"{settings.min_memory_gb:g} GB floor: the model server is what the kernel kills"))
         blocked.append("memory is low")
+    if seen.vm_memory_gb is not None and seen.vm_memory_gb < settings.min_vm_memory_gb:
+        out.alerts.append(("vm-memory", f"{seen.vm_memory_gb:.1f} GB of memory available where the harness and its "
+                                        f"commands run (the worker's machine: the Docker VM), under the "
+                                        f"{settings.min_vm_memory_gb:g} GB floor: the worker is what the kernel kills"))
+        blocked.append("memory where commands run is low")
     ready, unreachable = model_verdict(seen.model_lines)
     if seen.worker_up and not ready:
         said = [line[:220] for line in seen.model_lines if line.startswith("NOTREADY")] or ["no answer"]
@@ -452,10 +481,20 @@ def observe(settings: Settings, now: datetime) -> Observation:
         model_lines = _text(_run(["docker", "compose", "exec", "-T", "worker", "python", "-"], timeout=300,
                                  stdin=HERE / "model_ready.py")).splitlines()
     disk = _run([sys.executable, str(HERE / "disk_ready.py")], timeout=300)
-    try:
-        memory = available_gb(Path("/proc/meminfo").read_text(encoding="utf-8"))
-    except OSError:
-        memory = None
+
+    def host_memory() -> float | None:
+        try:
+            return available_gb(Path("/proc/meminfo").read_text(encoding="utf-8"))
+        except OSError:
+            return None
+
+    def worker_memory() -> float | None:
+        return available_gb(_text(_run(["docker", "compose", "exec", "-T", "worker", "cat", "/proc/meminfo"],
+                                       timeout=30)))
+
+    memory = two_readings(host_memory, settings.min_memory_gb, time.sleep, settings.reading_gap_seconds)
+    vm_memory = (two_readings(worker_memory, settings.min_vm_memory_gb, time.sleep, settings.reading_gap_seconds)
+                 if worker_up else None)
     runs = runs_from_the_run_store(settings.window_hours)
     gate_held, activity = False, {}
     if worker_up:
@@ -475,7 +514,7 @@ def observe(settings: Settings, now: datetime) -> Observation:
     return Observation(now=now, worker_up=worker_up, model_ready=model_verdict(model_lines)[0], model_lines=model_lines,
                        disk_code=disk.returncode, disk_lines=_text(disk).splitlines(), memory_gb=memory,
                        deploying=deploying(processes_from_proc()), gate_held=gate_held, runs=runs,
-                       held=held_runs(texts, hold_file))
+                       held=held_runs(texts, hold_file), vm_memory_gb=vm_memory)
 
 
 def runs_from_the_run_store(hours: float) -> list[Run]:
@@ -544,6 +583,7 @@ def main(argv: list[str]) -> int:
     summary = {"at": now.astimezone(JST).isoformat(timespec="seconds"), "dry_run": dry_run,
                "worker_up": seen.worker_up, "model_ready": seen.model_ready, "disk_code": seen.disk_code,
                "memory_gb": None if seen.memory_gb is None else round(seen.memory_gb, 1),
+               "vm_memory_gb": None if seen.vm_memory_gb is None else round(seen.vm_memory_gb, 1),
                "deploying": seen.deploying, "runs_running": sum(1 for r in seen.runs if r.status == "running"),
                "alerts": [key for key, _ in decision.alerts], "resumed": decision.resumes,
                "model_start": decision.start_model,

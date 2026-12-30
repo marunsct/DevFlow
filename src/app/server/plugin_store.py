@@ -8,8 +8,9 @@ from typing import Any, Optional, Dict
 import psycopg2
 from psycopg2.pool import ThreadedConnectionPool
 
+from app.server.db_pool import session_options
 from app.server.process_local import owned_here
-from app.server.schema_lock import lock_schema
+from app.server.schema_lock import ensure_schema
 
 _CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS plugin_instructions (
@@ -30,6 +31,13 @@ CREATE TABLE IF NOT EXISTS plugin_instructions (
 GENERATED_MARKER = "<!-- generated-v3 -->"
 
 
+#: Provenance, for `_seed_default_instructions`. Added rather than declared so a table created before them gains them.
+_COLUMNS = {
+    "origin": "ALTER TABLE plugin_instructions ADD COLUMN IF NOT EXISTS origin TEXT",
+    "seeded_instructions": "ALTER TABLE plugin_instructions ADD COLUMN IF NOT EXISTS seeded_instructions TEXT",
+}
+
+
 def database_url() -> str:
     return os.environ.get("DB_URL", "postgresql://postgres:postgres@localhost:5432/postgres")
 
@@ -42,7 +50,7 @@ class PluginStore:
     _shared_lock = threading.Lock()
 
     def __init__(self, db_url: str | None = None) -> None:
-        self._pool = ThreadedConnectionPool(1, 10, db_url or database_url())
+        self._pool = ThreadedConnectionPool(1, 10, db_url or database_url(), options=session_options())
         self._ensure_schema()
         self._seed_default_instructions()
 
@@ -60,14 +68,10 @@ class PluginStore:
     def _ensure_schema(self) -> None:
         with self.get_connection() as conn:
             with conn.cursor() as cur:
-                lock_schema(cur)
-                cur.execute(_CREATE_TABLE)
-                # Provenance, for `_seed_default_instructions`. Added rather
-                # than declared so a table created before them gains them.
-                cur.execute("ALTER TABLE plugin_instructions ADD COLUMN IF NOT EXISTS origin TEXT")
-                cur.execute(
-                    "ALTER TABLE plugin_instructions ADD COLUMN IF NOT EXISTS seeded_instructions TEXT"
-                )
+                # Read from the catalogue first, changed only when behind: a store is built in every new pool
+                # process, and an `ALTER TABLE` run each time waited behind any reader of the table while holding
+                # the schema lock every other new process queues on (`schema_lock.ensure_schema`).
+                ensure_schema(cur, "plugin_instructions", _CREATE_TABLE, columns=_COLUMNS)
             conn.commit()
 
     @contextmanager

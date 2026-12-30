@@ -35,6 +35,7 @@ from psycopg2.pool import ThreadedConnectionPool
 
 from app.server.runner import RunRecord
 
+from app.server.db_pool import session_options
 from app.server.process_local import owned_here
 from app.server.schema_lock import lock_schema
 
@@ -245,7 +246,7 @@ class RunStore:
     _shared_lock = threading.Lock()
 
     def __init__(self, db_url: str | None = None) -> None:
-        self._pool = ThreadedConnectionPool(1, 20, db_url or database_url())
+        self._pool = ThreadedConnectionPool(1, 20, db_url or database_url(), options=session_options())
         self._ensure_schema()
 
     @classmethod

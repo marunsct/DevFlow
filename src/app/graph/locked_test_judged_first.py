@@ -211,11 +211,14 @@ def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], t
     (`suite_against_the_brief.NEVER_GIVES`) - with that line; the set of the last lock replaces the one before. The
     titles kept. Never raises (LF.2430)."""
     try:
+        from app.acceptance.expected_values_blind import SAID as WORKED_OUT_BLIND
         from app.acceptance.suite_against_the_brief import NEVER_GIVES, SAID
 
         if not root:
             return []
-        lines = [str(line) for line in open_problems or () if SAID in str(line) and NEVER_GIVES in str(line)]
+        # The reading against the brief's line, or a value worked out blind that the test gives otherwise (LF.2449).
+        lines = [str(line) for line in open_problems or ()
+                 if (SAID in str(line) or WORKED_OUT_BLIND in str(line)) and NEVER_GIVES in str(line)]
         contested = {title_of(name): line[:MOST_EVIDENCE_CHARS] for name in tests or () for line in lines
                      if title_of(name) and names_the_test(line, name)}
         data = _read(root)

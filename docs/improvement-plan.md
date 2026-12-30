@@ -149,6 +149,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   test failed, and the acceptance run invoked itself. hours-cli passed every hidden test but shipped AC-8 deferred and
   not deliverable (15 rounds, 27 defects, 7 fixes reverted). Prove such a criterion from the harness's own run of the
   test commands (exit status and a pass/fail summary), not from a test that re-runs its own suite.
+- M2.11 The chained cut can put a resource's plain list read in a later part than its create: the second medium-1 cut gave
+  part 1 `POST /tasks` and `GET/PATCH/DELETE /tasks/{id}` but moved `GET /tasks` (one brief line holding the list and its
+  filters) to part 2. Part 1 delivered records it could not list. Its hidden score fell to 7/17, against 12/17 for the
+  first cut's part 1, with most losses answered 405 on the list. A cut should keep the unfiltered list with the create
+  and move only the filters, or the fit check should flag a create whose list is in a later part.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

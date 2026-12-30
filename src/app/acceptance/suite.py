@@ -7642,14 +7642,78 @@ _SETTLE_A_DISPUTE = (absences_a_longer_text_also_meets, picks_of_their_own_recor
 MOST_CODE_FOR_A_DISPUTE = 16000
 
 
+#: A relative module a script file imports or requires: `require('./support/session')`, `from '../x.js'`, `import('./y')`.
+_A_SCRIPT_IMPORT = re.compile(r"""(?:\brequire\s*\(|\bimport\s*\(|\bfrom\s+|^\s*import\s+)\s*(['"])(\.{1,2}/[^'"]+)\1""", re.M)
+#: A module a Python file imports: `from .helpers import x`, `from support.session import y`, `import helpers`.
+_A_PYTHON_IMPORT = re.compile(r"^\s*(?:from\s+(\.*[\w.]*)\s+import\b|import\s+([\w.]+))", re.M)
+#: The endings a script import may leave off.
+_SCRIPT_ENDINGS = ("", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".tsx", ".jsx",
+                   "/index.js", "/index.ts", "/index.mjs")
+
+
+def _files_it_imports(path: Path, text: str, root: Path) -> list[Path]:
+    """The files of the workspace `path` imports by a relative name, in the order it names them; for a Python test
+    also each `conftest.py` beside it or above it inside the workspace, whose fixtures it takes without naming them.
+    Installed packages are never among them."""
+    found: list[Path] = []
+
+    def keep(candidate: Path) -> None:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            return
+        if (resolved.is_file() and root.resolve() in resolved.parents and "node_modules" not in resolved.parts
+                and resolved != path.resolve() and resolved not in found):
+            found.append(resolved)
+
+    if path.suffix.lower() == ".py":
+        for match in _A_PYTHON_IMPORT.finditer(text):
+            name = match.group(1) or match.group(2) or ""
+            dots = len(name) - len(name.lstrip("."))
+            base = path.parent
+            for _ in range(max(dots - 1, 0)):
+                base = base.parent
+            parts = [part for part in name.lstrip(".").split(".") if part]
+            if not parts:
+                continue
+            for start in (base, *([] if dots else [root])):
+                module = start.joinpath(*parts)
+                for candidate in (module.with_suffix(".py"), module / "__init__.py"):
+                    if candidate.is_file():
+                        keep(candidate)
+                        break
+        folder = path.parent
+        while root.resolve() in folder.resolve().parents or folder.resolve() == root.resolve():
+            keep(folder / "conftest.py")
+            if folder.resolve() == root.resolve():
+                break
+            folder = folder.parent
+        return found
+    for match in _A_SCRIPT_IMPORT.finditer(text):
+        module = path.parent / match.group(2)
+        for ending in _SCRIPT_ENDINGS:
+            candidate = Path(str(module) + ending)
+            if candidate.is_file():
+                keep(candidate)
+                break
+    return found
+
+
 def the_code_for_a_dispute(repo_root: str | Path, names: Sequence[str], most: int = MOST_CODE_FOR_A_DISPUTE) -> str:
-    """The suite's files as a dispute is shown them, those holding a test of `names` first, cut at `most` characters.
+    """The suite's files as a dispute is shown them, those holding a test of `names` first, then the files those
+    import, then the rest, cut at `most` characters.
 
     In the runner's order the cut fell first on the files of the tests being judged (LF.1618): measured on one run, the
     suite's first two files filled the 16,000 characters, the file holding two of the three failing tests was never
-    shown, and the judge ruled on code it wrote out from memory - wrongly for all three."""
+    shown, and the judge ruled on code it wrote out from memory - wrongly for all three.
+
+    And the helpers they import come next, never last (LF.2402): measured on a medium run, nine failing tests stopped
+    at one line of the suite's shared sign-up helper, the helper's file sorted after the other test files and fell past
+    the cut, and the dispute ruled for 505 minutes on tests whose cause it was never shown. A helper outside the
+    suite's folder is shown too."""
     root = Path(repo_root)
-    files = []
+    files: list[tuple[int, str, str]] = []
+    holding: list[tuple[Path, str]] = []
     for path in suite_files(repo_root):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -7659,8 +7723,31 @@ def the_code_for_a_dispute(repo_root: str | Path, names: Sequence[str], most: in
         titles = [match.group(1 if python else 2).strip()
                   for match in (_A_PYTHON_TEST if python else _A_TEST_STARTS).finditer(text)]
         holds = any(_fails(title, [name]) for title in titles for name in names)
-        files.append((not holds, path.relative_to(root).as_posix(), text))
-    files.sort(key=lambda item: item[0])
+        files.append((0 if holds else 2, path.relative_to(root).as_posix(), text))
+        if holds:
+            holding.append((path, text))
+    imported: list[str] = []
+    for path, text in holding:
+        for helper in _files_it_imports(path, text, root):
+            try:
+                shown = helper.relative_to(root.resolve()).as_posix()
+            except ValueError:
+                continue
+            if shown not in imported:
+                imported.append(shown)
+    ranked = {shown: rank for rank, shown, _ in files}
+    for shown in imported:
+        if ranked.get(shown) == 0:
+            continue
+        if shown in ranked:
+            files = [(1 if item[1] == shown else item[0], item[1], item[2]) for item in files]
+        else:
+            try:
+                files.append((1, shown, (root / shown).read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+    order = {shown: at for at, shown in enumerate(imported)}
+    files.sort(key=lambda item: (item[0], order.get(item[1], 0) if item[0] == 1 else 0))
     return "\n\n".join(f"--- {shown} ---\n{text}" for _, shown, text in files)[:most]
 
 

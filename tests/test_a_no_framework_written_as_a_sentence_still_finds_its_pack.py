@@ -69,3 +69,23 @@ def test_a_field_that_does_not_open_with_a_no_framework_word_is_read_as_before(f
     """"Nonesuch" is no "None", and a field naming a framework first names it whatever follows."""
     plain = choose_pack(_stack("TypeScript", "None", "http_api"), "")
     assert choose_pack(_stack("TypeScript", framework, "http_api"), "") != plain
+
+
+@pytest.mark.parametrize("framework", [
+    "None beyond Falcon", "None besides Falcon 3", "None other than Falcon", "None apart from Falcon",
+    "None except Falcon", "None, plus falcon-api", "None - with Falcon", "None, using Falcon", "None; served on Falcon",
+])
+def test_a_framework_no_pack_knows_chosen_after_a_no_framework_opening_gets_no_pack(framework):
+    """The field chose that framework: built on another framework's pack, the product would not be the one asked for."""
+    assert choose_pack(_stack("Python", framework, "http_api"), "") is None
+
+
+@pytest.mark.parametrize("language, framework, kind", [
+    ("Python", "None - runs on Python 3 with the standard library", "http_api"),
+    ("JavaScript", "None, on Node.js using node:http", "http_api"),
+    ("Python", "None, using Click", "cli"),
+])
+def test_a_language_runtime_or_no_framework_pack_s_tool_after_a_connector_is_no_choice(language, framework, kind):
+    plain = choose_pack(_stack(language, "None", kind), "")
+    assert plain is not None
+    assert choose_pack(_stack(language, framework, kind), "") == plain

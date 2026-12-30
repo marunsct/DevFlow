@@ -19,12 +19,15 @@ committed before the first run. Each line names a family and sets every arm swit
 `check` is what `loop.sh start` asks first: a name in SWITCHES_ON or SWITCHES_OFF that is no switch, a built-in fix
 (no longer switchable) or set both ways is refused, where before it was silently ignored and an off arm ran on.
 
-`analyse` compares each arm switch on against off within family over the ledger and the scored records: for each
-headline measure (`headline.py`) the difference of the means, weighted by family (n_on * n_off / (n_on + n_off)), with
-a 95% interval from the pooled within-family spread; and the must-hold check, that the share of runs passing every
-hidden and quality test is not more than 5 points lower with the switch on. Interactions: clean delivery in the four
-combinations of each pair. Runs of one harness commit only, a mixed-version run left out; a run's switches are the
-ones its queue line set when it took one, else its ledger row's.
+`analyse` compares each arm switch on against off over the queue's own runs only (the taken ledger names them; a run
+from before or beside the queue is never an "off" run), within each family and harness version block: for each
+measure (`COMPARED`) the difference of the means, weighted by stratum (n_on * n_off / (n_on + n_off)), with a 95%
+interval from the pooled within-stratum spread; and the must-hold check, that the share of runs passing every hidden
+and quality test is not more than 5 points lower with the switch on. Beside the minutes, which move with the shared
+model's load, it reads output tokens and model calls, which do not. For each switch it prints how many on-runs it
+acted in (the ledger's `switches_fired`). Interactions: clean delivery in the four combinations of each pair. A run's
+switches are the ones its queue line set; a run on more than one version is kept, in the block it started on, unless
+`--commit` asks for one version alone.
 
 The queue is committed (`reports/arms/arm-queue.json`); which lines were taken is the loop's state
 (`data/loop/arm-queue-taken.json`, under a lock). No model, no network.
@@ -50,6 +53,7 @@ ROOT = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import headline  # noqa: E402
+import starts  # noqa: E402
 
 QUEUE = ROOT / "reports" / "arms" / "arm-queue.json"
 TAKEN = ROOT / "data" / "loop" / "arm-queue-taken.json"
@@ -253,10 +257,25 @@ def stratified(groups: dict[str, tuple[list[float], list[float]]]) -> tuple[floa
     return estimate, estimate - half, estimate + half, len(weights), on_runs, off_runs
 
 
-#: The measures compared per switch: (key, label, a point's unit for printing).
-COMPARED = (("clean", "clean delivery", "share"), ("full_pass", "every hidden and quality test passed", "share"),
-            ("mutation", "locked-suite mutation score", "score"), ("closed", "defects closed (per run)", "share"),
-            ("open", "defects left open per run", "count"), ("second_pass", "second-pass minutes", "count"))
+#: The measures compared per switch: (key, label, a point's unit for printing). Minutes move with the load on the one
+#: shared model (ten runs at once wait on each other); output tokens and model calls do not, so they stand beside them.
+COMPARED = (
+    ("hidden", "hidden score", "share"),
+    ("full_pass", "every hidden and quality test passed", "share"),
+    ("clean", "clean delivery", "share"),
+    ("cuts", "verdict delivered with cuts", "share"),
+    ("silent_loss", "silent loss", "share"),
+    ("false_acceptance", "false acceptance", "share"),
+    ("false_alarm", "false alarm", "share"),
+    ("mutation", "locked-suite mutation score", "score"),
+    ("closed", "defects closed (per run)", "share"),
+    ("open", "defects left open per run", "count"),
+    ("active", "active minutes", "count"),
+    ("first_pass", "first-pass minutes", "count"),
+    ("second_pass", "second-pass minutes", "count"),
+    ("output_tokens", "output tokens (load-free)", "whole"),
+    ("model_calls", "model calls (load-free)", "whole"),
+)
 
 
 def _value(measure: dict, key: str) -> float | None:
@@ -264,48 +283,109 @@ def _value(measure: dict, key: str) -> float | None:
     return None if value is None else float(value)
 
 
-def runs_of(bench: Path, ledger: Path, commit: str = "", taken: dict[str, set[str]] | None = None) -> list[dict]:
-    """{family, on: set of switches, measures} per scored record whose ledger row is on one harness commit (`commit`,
-    a prefix, when given) and not mixed."""
-    taken = taken or {}
+def _number(value) -> float | None:
+    try:
+        return None if value in (None, "", "None") else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def measures(record: dict, row: dict | None = None) -> dict:
+    """The headline measures (`headline.measures`) and the ones the arms are also read by: the hidden score, the
+    verdict's honesty flags and its cuts (on finished runs the hidden tests scored), and the time and load-free cost."""
+    row = row or {}
+    found = headline.measures(record, row)
+    scored = (not record.get("unscored") and not record.get("brief_mismatch") and record.get("score") is not None
+              and not found["rig_miss"])
+    judged = scored and starts.status_of(record) == "completed"
+    verdict = starts.verdict_of(record)
+
+    def flag(key: str) -> bool | None:
+        return bool(record.get(key)) if judged and key in record else None
+
+    found.update(
+        hidden=float(record["score"]) if scored else None,
+        cuts=(verdict == "delivered_with_cuts") if judged and verdict else None,
+        silent_loss=flag("silent_loss"), false_acceptance=flag("false_acceptance"), false_alarm=flag("false_alarm"),
+        active=_number(row.get("active_minutes")), first_pass=_number(row.get("first_pass_minutes")),
+        output_tokens=_number(row.get("output_tokens")), model_calls=_number(row.get("model_calls")))
+    return found
+
+
+def _switch_names(text) -> set[str]:
+    return {name for name in str(text or "").split() if name != "none"}
+
+
+def _ledger(ledger: Path) -> dict[str, dict]:
     try:
         with ledger.open(encoding="utf-8", newline="") as handle:
-            rows = {row.get("run", ""): row for row in csv.DictReader(handle) if row.get("run")}
+            return {row.get("run", ""): row for row in csv.DictReader(handle) if row.get("run")}
     except OSError:
-        rows = {}
+        return {}
+
+
+def runs_of(bench: Path, ledger: Path, commit: str = "", taken: dict[str, set[str]] | None = None) -> list[dict]:
+    """The arm queue's own runs that have a scored record: {run, family, on, block, mixed, acted, reached, recorded,
+    measures}.
+
+    Only the runs a queue line started (`taken`, run -> the switches its line set on): read over every scored record,
+    the "off" groups held the runs from before the queue too (650 of them) and every switch showed a difference that was
+    the period, not the switch. `block` is the harness version the run started on, so a comparison can be made within
+    each version as well as within each family; a run that ran on more than one is `mixed` and kept, in the block it
+    started on. With `commit` (a prefix), only the runs that ran on that version alone. `acted` and `reached` are the
+    ledger's record of which switches acted and were reached in the run; `recorded` is whether the row has that record.
+    """
+    rows = _ledger(ledger)
     out = []
-    for path in sorted(bench.glob("run-*.json")):
-        row = rows.get(path.stem)
-        if row is None:
-            continue
-        commits = str(row.get("harness_commits") or "").split()
-        if len(commits) != 1 or str(row.get("mixed_versions") or "") == "True":
-            continue
-        if commit and not commits[0].lower().startswith(commit.lower()):
-            continue
+    for run, on in (taken or {}).items():
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
+            record = json.loads((bench / f"{run}.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        on = taken.get(path.stem)
-        if on is None:
-            on = set(str(row.get("switches_on") or "").split())
-        out.append({"run": path.stem, "family": str(record.get("benchmark") or row.get("benchmark") or "?"),
-                    "on": on, "measures": headline.measures(record, row)})
-    return out
+        if not isinstance(record, dict):
+            continue
+        row = rows.get(run) or {}
+        commits = str(row.get("harness_commits") or "").split()
+        if not commits and record.get("harness_sha"):
+            commits = [str(record["harness_sha"])]
+        mixed = len(commits) > 1 or str(row.get("mixed_versions") or "") == "True" or record.get("mixed_versions") is True
+        if commit and (mixed or not commits or not commits[0].lower().startswith(commit.lower())):
+            continue
+        out.append({"run": run, "family": str(record.get("benchmark") or row.get("benchmark") or "?"), "on": set(on),
+                    "block": commits[0][:8] if commits else "unknown", "mixed": mixed,
+                    "acted": _switch_names(row.get("switches_fired")), "reached": _switch_names(row.get("switches_reached")),
+                    "recorded": bool(str(row.get("switches_fired") or "").strip()), "measures": measures(record, row)})
+    return sorted(out, key=lambda r: r["run"])
+
+
+def not_scored(bench: Path, taken: dict[str, set[str]]) -> list[str]:
+    """The queue's started runs with no scored record: failed starts no figure counts."""
+    return sorted(run for run in taken if not (bench / f"{run}.json").is_file())
 
 
 def compare(runs: list[dict], switch: str) -> dict[str, tuple]:
-    """{measure key: `stratified`} for one switch over these runs."""
+    """{measure key: `stratified`} for one switch over these runs, within each family and harness version block."""
     out = {}
     for key, _, _ in COMPARED:
-        groups: dict[str, tuple[list[float], list[float]]] = defaultdict(lambda: ([], []))
+        groups: dict[tuple[str, str], tuple[list[float], list[float]]] = defaultdict(lambda: ([], []))
         for run in runs:
             value = _value(run["measures"], key)
             if value is not None:
-                groups[run["family"]][0 if switch in run["on"] else 1].append(value)
+                groups[(run["family"], run.get("block", ""))][0 if switch in run["on"] else 1].append(value)
         out[key] = stratified(dict(groups))
     return out
+
+
+def acted(runs: list[dict], switch: str) -> dict[str, int]:
+    """How often the switch acted where it was on: a switch on that never acts pulls its measured effect toward zero.
+
+    `on`: on-runs; `recorded`: of those, with the ledger's record of what acted; `acted`, `reached`: of those;
+    `acted_off`: off-runs with a record where it acted anyway (none, when the off arm was truly off)."""
+    on = [r for r in runs if switch in r["on"]]
+    recorded = [r for r in on if r.get("recorded")]
+    return {"on": len(on), "recorded": len(recorded), "acted": sum(switch in r["acted"] for r in recorded),
+            "reached": sum(switch in r["reached"] for r in recorded),
+            "acted_off": sum(switch in r["acted"] for r in runs if switch not in r["on"] and r.get("recorded"))}
 
 
 def must_hold(figures: dict[str, tuple]) -> str:
@@ -318,15 +398,15 @@ def must_hold(figures: dict[str, tuple]) -> str:
 
 
 def _difference(figure: tuple, unit: str) -> str:
-    estimate, low, high, families, on, off = figure
+    estimate, low, high, strata, on, off = figure
     if estimate is None:
         return f"- (on {on}, off {off})"
-    scale, digits, suffix = (100, 0, " pts") if unit == "share" else (1, 2, "")
+    scale, digits, suffix = {"share": (100, 1, " pts"), "whole": (1, 0, "")}.get(unit, (1, 2, ""))
     said = f"{estimate * scale:+.{digits}f}{suffix}"
     if low is not None:
         clear = " clear of zero" if low > 0 or high < 0 else ""
         said += f" ({low * scale:+.{digits}f} to {high * scale:+.{digits}f}{clear})"
-    return f"{said}; {families} families, on {on}, off {off}"
+    return f"{said}; {strata} strata, on {on}, off {off}"
 
 
 def interactions(runs: list[dict], switches: list[str]) -> list[str]:
@@ -343,15 +423,34 @@ def interactions(runs: list[dict], switches: list[str]) -> list[str]:
     return out
 
 
-def analysis(runs: list[dict], switches: list[str], commit: str = "") -> list[str]:
+def blocks(runs: list[dict]) -> str:
+    """"57de4b64 22 (10 mixed), c25e5891 65": the runs per harness version block, in the order they first appear."""
+    counted: dict[str, list[int]] = {}
+    for run in runs:
+        seen = counted.setdefault(run.get("block", "unknown"), [0, 0])
+        seen[0] += 1
+        seen[1] += bool(run.get("mixed"))
+    return ", ".join(f"{block} {n}" + (f" ({mixed} mixed)" if mixed else "") for block, (n, mixed) in counted.items())
+
+
+def analysis(runs: list[dict], switches: list[str], commit: str = "", unscored: list[str] | tuple = ()) -> list[str]:
+    where = (f"on commit {commit} alone, mixed runs left out" if commit
+             else "of every harness version, each in the block it started on")
     out = [f"# Arms, {datetime.now(JST).date().isoformat()}", "",
-           f"{len(runs)} scored runs on {'commit ' + commit if commit else 'one harness commit each'}, none mixed. "
-           "Each figure is on minus off within family (shares in points), with its 95% interval. Must hold: every "
-           f"hidden and quality test passed is no more than {MUST_HOLD_POINTS * 100:.0f} points lower with the switch "
-           "on.", ""]
+           f"{len(runs)} scored runs of the arm queue, {where}; no run from outside the queue. Version blocks: "
+           f"{blocks(runs) or 'none'}. Each figure is on minus off within family and version block (shares in "
+           "points), with its 95% interval. Minutes move with the shared model's load; output tokens and model calls "
+           f"do not. Must hold: every hidden and quality test passed is no more than {MUST_HOLD_POINTS * 100:.0f} "
+           "points lower with the switch on.", ""]
+    if unscored:
+        out += [f"{len(unscored)} run(s) the queue started have no scored record (failed starts, in no figure): "
+                + ", ".join(run[:12] for run in unscored), ""]
     for switch in switches:
         figures = compare(runs, switch)
-        out += [f"## `{switch}`", "", f"Must hold: {must_hold(figures)}", ""]
+        did = acted(runs, switch)
+        out += [f"## `{switch}`", "", f"Must hold: {must_hold(figures)}", "",
+                f"Acted in {did['acted']} of {did['recorded']} on-runs with a record of what acted ({did['on']} on-runs; "
+                f"reached in {did['reached']}); off-runs where it acted: {did['acted_off']}.", ""]
         out += [f"- {label}: {_difference(figures[key], unit)}" for key, label, unit in COMPARED]
         out.append("")
     if len(switches) > 1:
@@ -445,8 +544,9 @@ def main(argv: list[str] | None = None) -> int:
     if not switches:
         print("name the switches (--switches) or write the queue first", file=sys.stderr)
         return 2
-    text = "\n".join(analysis(runs_of(args.bench, args.ledger, args.commit, assigned(args.taken)), switches,
-                              args.commit))
+    taken = assigned(args.taken)
+    text = "\n".join(analysis(runs_of(args.bench, args.ledger, args.commit, taken), switches, args.commit,
+                              not_scored(args.bench, taken)))
     print(text)
     if args.write:
         target = ROOT / "reports" / "arms" / f"{datetime.now(JST).date().isoformat()}-analysis.md"

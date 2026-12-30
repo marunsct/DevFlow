@@ -244,6 +244,13 @@ class LanguageSupport:
     #: (`proxy_environment`): a command fetching through the sandbox's egress proxy, on a network whose only way out is
     #: that proxy, reaches no registry when its toolchain reads none of the variables it was given.
     through_a_proxy: Mapping[str, str] | Gap = Gap("its toolchain reads the HTTP_PROXY and HTTPS_PROXY variables")
+    #: Hosts its toolchain fetches from beyond the package registries (`install_egress.ALLOWED_HOSTS`): where a package
+    #: built from source fetches the runtime's own parts, where a registry sends the package files themselves, where
+    #: its test runner fetches what it drives. One a line of the egress proxy's list, which is generated from these and
+    #: the registries (`app.tools.egress_hosts`; `.example.org` holds every name under it). Measured on a guestbook
+    #: service, 9 of 9 hidden tests: a native module's build fetched its runtime's headers from a host the list did not
+    #: hold, the proxy refused it, and the release's fresh install failed on it.
+    fetch_hosts: tuple[str, ...] | Gap = Gap("its toolchain fetches only from its package registries")
 
 
 _NODE_INSTALLED = ("node_modules",)
@@ -775,6 +782,9 @@ def _rows() -> tuple[LanguageSupport, ...]:
         file_prints=_JS_FILE_PRINTS,
         type_declarations=Gap("its source declares no types"),
         package_markers=Gap("an `index` file is as often the product's code as a list of re-exports"),
+        # A native module with no prebuilt binary is built by node-gyp, which fetches the running Node's headers from
+        # the runtime's own host; the browser test runner fetches its browsers from its own hosts.
+        fetch_hosts=("nodejs.org", "cdn.playwright.dev", "playwright.download.prss.microsoft.com"),
     )
     typescript = replace(
         javascript, name="typescript", suffixes=(".ts", ".tsx", ".mts", ".cts"),
@@ -857,6 +867,8 @@ def _rows() -> tuple[LanguageSupport, ...]:
         ),
         LanguageSupport(
             name="go",
+            # The module proxy sends each module's archive from a storage host of its own.
+            fetch_hosts=("storage.googleapis.com",),
             suffixes=(".go",),
             manifests=("go.mod",),
             lockfiles=("go.sum",),
@@ -911,6 +923,8 @@ def _rows() -> tuple[LanguageSupport, ...]:
         ),
         LanguageSupport(
             name="rust",
+            # The toolchain's own components and releases.
+            fetch_hosts=("static.rust-lang.org",),
             suffixes=(".rs",),
             manifests=("Cargo.toml",),
             lockfiles=("Cargo.lock",),

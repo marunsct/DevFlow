@@ -485,8 +485,10 @@ Exit code 127 is a program missing from the image; exit code 0 at once is a comm
 
 The overlay gives a fetching command the internal `devflow-sandbox-egress` network, whose only way out is the egress
 proxy (`deploy/sandbox-egress`), HTTPS tunnels to the hosts in `allowed-hosts.txt` only; a toolchain that fetches
-elsewhere fails naming the host: add it there (and to `INSTALL_ALLOWED_HOSTS` if the install check refuses it), then
-`docker compose build sandbox-egress && docker compose up -d sandbox-egress`. The way back is the two `.env` lines
+elsewhere fails naming the host (the proxy's log: `refused: <host>:443 is not on the list`): add it to that language's
+`fetch_hosts` row in `src/app/stacks/languages.py` and run `scripts/loop/egress_list.py`, which writes the file (a test
+holds the file to it; an operator's own registry, also in `INSTALL_ALLOWED_HOSTS`, is added after each generation),
+then `docker compose build sandbox-egress && docker compose up -d sandbox-egress`. The way back is the two `.env` lines
 removed and a deploy.
 
 **Escape check (U4).** `loop.sh deploy` ends with it; `loop.sh escape-check` runs it alone. It runs a program as a

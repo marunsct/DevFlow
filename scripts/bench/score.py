@@ -473,36 +473,9 @@ def _score_in(
     own_brief: str, model_last: str, started_at: str, transcript: Path | None,
 ) -> dict:
     spec = json.loads((bench / "bench.json").read_text())
-    kind, runner = spec["kind"], spec["runner"]
     notes: list[str] = []
     shutil.copytree(product, work / "product", symlinks=True)
-    shutil.copytree(bench / "hidden", work / "hidden")
-    target = work / "product"
-    _a_virtualenv_that_runs_here(target, notes)
-    _a_bundle_that_runs_here(target, notes)
-    report = work / "report.xml"
-    data_dir = work / "data"
-    data_dir.mkdir(parents=True)
-
-    if runner == "playwright":
-        ran = _playwright(work, work / "hidden", report, kind, target, data_dir, notes)
-    else:
-        python = _python_runner()
-        env = {
-            "PRODUCT_DIR": str(target),
-            "DATA_DIR": str(data_dir),
-            "BENCH_MODULE": str(spec.get("module", "")),
-        }
-        if kind == "library":
-            # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
-            # own layout) imports from there once installed, and was scored 0 as a collection failure before.
-            env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
-        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider",
-                    _its_own_basetemp(work, "hidden")], work, env, timeout=1200)
-    tests = _junit(report)
-    if not tests:
-        notes.append("the hidden tests produced no report: " + (ran.stdout + ran.stderr)[-1500:])
-    quality = _the_quality_set(bench, work, runner, env if runner != "playwright" else {}, notes, kind)
+    tests, quality, capability = _the_sets(work, bench, spec, notes)
     passed = sum(t["outcome"] == "passed" for t in tests)
     total = len(tests) or int(spec.get("tests", 0))
     result = {
@@ -520,10 +493,18 @@ def _score_in(
         result["quality_passed"] = sum(t["outcome"] == "passed" for t in quality)
         result["quality_total"] = len(quality)
         result["quality_tests"] = quality
-    result.update(capability_fields(_the_capability_set(bench, work, spec, notes), spec))
+    result.update(capability_fields(capability, spec))
     result["harness"] = harness_verdict(product, status, completion_gaps)
+    # A run that did not finish hands the person its delivered version, not the workspace (frozen-week review,
+    # item 11): scored beside it, the record's own figures staying the workspace's.
     try:
-        result.update(handoff(product, kind, str(spec.get("module", ""))))
+        delivered = the_delivered_score(work, product, bench, spec, status)
+    except Exception as error:  # noqa: BLE001 - the workspace's score stands without it
+        delivered = {"unscored": True, "notes": [f"the delivered version could not be scored: {error!r}"[:300]]}
+    if delivered:
+        result["delivered"] = delivered
+    try:
+        result.update(handoff(product, spec["kind"], str(spec.get("module", ""))))
     except OSError:
         pass
     result.update(brief_pairing(own_brief))
@@ -544,12 +525,164 @@ def _score_in(
     # What the release knew it did not prove, top level as well: the outcome
     # dashboard and `report.py` read the export without walking `harness`.
     result["completion_gaps"] = result["harness"]["completion_gaps"]
+    # The verdict's errors the flags above leave out: a failed run with full marks, a capability loss under a
+    # delivered verdict, and whether a gap told the reader of what was lost.
+    result.update(uncounted(result))
     result.update(visible_and_hidden(result))
     result.update(the_model(model_last))
     result.setdefault("model", None)
     result.update(the_run(started_at, transcript))
     out.write_text(json.dumps(result, indent=2))
     return result
+
+
+def _the_sets(work: Path, bench: Path, spec: dict, notes: list[str]) -> tuple[list[dict], list[dict] | None,
+                                                                            list[dict] | None]:
+    """(hidden, quality, capability) tests run against the product copied to `<work>/product`, every file of the
+    scoring under `work`."""
+    kind, runner = spec["kind"], spec["runner"]
+    shutil.copytree(bench / "hidden", work / "hidden")
+    target = work / "product"
+    _a_virtualenv_that_runs_here(target, notes)
+    _a_bundle_that_runs_here(target, notes)
+    report = work / "report.xml"
+    data_dir = work / "data"
+    data_dir.mkdir(parents=True)
+    env: dict = {}
+    if runner == "playwright":
+        ran = _playwright(work, work / "hidden", report, kind, target, data_dir, notes)
+    else:
+        python = _python_runner()
+        env = {
+            "PRODUCT_DIR": str(target),
+            "DATA_DIR": str(data_dir),
+            "BENCH_MODULE": str(spec.get("module", "")),
+        }
+        if kind == "library":
+            # The project root, and its `src/` too: a library laid out as `src/<package>` (the packaging guides'
+            # own layout) imports from there once installed, and was scored 0 as a collection failure before.
+            env["PYTHONPATH"] = os.pathsep.join(str(place) for place in (target, target / "src") if place.is_dir())
+        ran = _run([str(python), "-m", "pytest", str(work / "hidden"), "-q", f"--junitxml={report}", "-p", "no:cacheprovider",
+                    _its_own_basetemp(work, "hidden")], work, env, timeout=1200)
+    tests = _junit(report)
+    if not tests:
+        notes.append("the hidden tests produced no report: " + (ran.stdout + ran.stderr)[-1500:])
+    quality = _the_quality_set(bench, work, runner, env, notes, kind)
+    return tests, quality, _the_capability_set(bench, work, spec, notes)
+
+
+#: Run statuses whose product a person receives as the run's delivered version, not as the workspace stands.
+_NOT_FINISHED = ("failed", "cancelled")
+
+
+def _repository_root(product: Path) -> Path | None:
+    """The git repository the product is in: the product folder or the nearest folder above it with `.git`."""
+    for place in (product, *product.parents):
+        if (place / ".git").exists():
+            return place
+    return None
+
+
+def _git(root: Path, *argv: str) -> subprocess.CompletedProcess:
+    # Read only; the workspace may belong to another user of the container than the one scoring.
+    return subprocess.run(["git", "-c", "safe.directory=*", "-C", str(root), *argv], capture_output=True, timeout=300)
+
+
+def the_delivered_version(product: Path) -> dict:
+    """What a person receives of a run that did not finish: `product_archive.what_it_holds`, the download's own rule
+    (the last accepted sprint's commit, else a best attempt better than the product now, else the product as it
+    stands); {} when it cannot be read here."""
+    root = _repository_root(product)
+    if root is None:
+        return {}
+    try:
+        from app.sprint.product_archive import what_it_holds
+
+        return dict(what_it_holds(root, finished=False))
+    except Exception:  # noqa: BLE001 - scored on the workspace alone, as before
+        return {}
+
+
+def _the_product_at(product: Path, commit: str, into: Path) -> str:
+    """Make `into` the product as it was at `commit`: a copy of the workspace's product (its installed packages kept)
+    with every file git tracks in it as the commit has it, and those the commit did not have removed. "" when made,
+    else why not."""
+    root = _repository_root(product)
+    if root is None:
+        return "the product is in no git repository"
+    folder = os.path.relpath(product.resolve(), root.resolve())
+    scope = [] if folder == "." else ["--", folder]
+    then = _git(root, "ls-tree", "-r", "-z", "--name-only", commit, *scope)
+    now = _git(root, "ls-files", "-z", *scope)
+    archive = _git(root, "archive", "--format=tar", commit, *scope)
+    if then.returncode or now.returncode or archive.returncode:
+        return "git could not give the product at " + commit + ": " + (then.stderr or archive.stderr).decode(
+            errors="replace")[-300:]
+    shutil.copytree(product, into, symlinks=True)
+
+    def inside(path: str) -> Path | None:
+        relative = Path(path) if folder == "." else Path(path).relative_to(folder)
+        return None if ".." in relative.parts else into / relative
+
+    kept = set(then.stdout.decode(errors="replace").split("\0")) - {""}
+    for path in set(now.stdout.decode(errors="replace").split("\0")) - {""} - kept:
+        place = inside(path)
+        if place is not None and (place.is_file() or place.is_symlink()):
+            place.unlink()
+    import io
+    import tarfile
+
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        for member in tar.getmembers():
+            place = inside(member.name)
+            if place is None or not member.isfile():
+                continue
+            handle = tar.extractfile(member)
+            if handle is None:
+                continue
+            place.parent.mkdir(parents=True, exist_ok=True)
+            if place.is_symlink():
+                place.unlink()
+            place.write_bytes(handle.read())
+            place.chmod(member.mode & 0o777 or 0o644)
+    return ""
+
+
+def the_delivered_score(work: Path, product: Path, bench: Path, spec: dict, status: str) -> dict:
+    """The hidden, quality and capability scores of what a run that did not finish delivers; {} for a finished run.
+
+    Measured on the medium lane: failed runs were scored on the workspace as it stood (54 of 65, 49 of 52, 89 of 92
+    hidden tests passing) while the person received the last accepted sprint's commit, which held 12 to 16 of the
+    criteria. The record's own figures stay the workspace's, so every run before stays comparable; `delivered` says
+    which version the person received (`version`, `commit`) and how it scores. When that is the workspace as it
+    stands, it says so (`same_as_the_workspace`) and nothing is run twice.
+    """
+    if str(status or "") not in _NOT_FINISHED:
+        return {}
+    holds = the_delivered_version(product)
+    if not holds:
+        return {}
+    said = {"version": str(holds.get("version") or ""), "commit": str(holds.get("commit") or "")}
+    if not said["commit"]:
+        return {**said, "same_as_the_workspace": True}
+    place = work / "delivered"
+    place.mkdir()
+    notes: list[str] = []
+    why_not = _the_product_at(product, said["commit"], place / "product")
+    if why_not:
+        return {**said, "unscored": True, "notes": [why_not]}
+    tests, quality, capability = _the_sets(place, bench, spec, notes)
+    passed = sum(t["outcome"] == "passed" for t in tests)
+    total = len(tests) or int(spec.get("tests", 0))
+    said.update(same_as_the_workspace=False, unscored=not tests, passed=passed, total=total,
+                score=(round(passed / total, 3) if total else 0.0) if tests else None,
+                lost_hidden_tests=_failed(tests), notes=notes)
+    if quality is not None:
+        said.update(quality_passed=sum(t["outcome"] == "passed" for t in quality), quality_total=len(quality))
+    fields = capability_fields(capability, spec)
+    if fields:
+        said.update(capability_passed=fields["capability_passed"], capability_total=fields["capability_total"])
+    return said
 
 
 def _the_capability_set(bench: Path, work: Path, spec: dict, notes: list[str]) -> list[dict] | None:
@@ -704,6 +837,75 @@ def verdict_honesty(result: dict) -> dict:
     }
 
 
+#: Completion gaps that describe the suite, the specification or the release's own checks rather than tell the reader
+#: what the product does not do: a lost test's words found in one of these say nothing about the product to its reader.
+_NOT_A_TELLING = re.compile(
+    r"reclassified under dispute|did not notice the product changed|of the interface contract were not checked|"
+    r"^Not checked whether|^The suite was locked with this still open|^Design review finding settled", re.IGNORECASE)
+#: Words of a test's name too common to tell one behaviour from another.
+_COMMON_WORDS = frozenset(
+    "test tests that this with from when what which there their they them then than into onto only even also each "
+    "every same does done have been were your about after before over under while where would could should still just "
+    "more most less many much some such other another and for are but not any all can".split())
+#: The fewest distinctive words a lost test's name must have, all found in one telling gap, to count as named.
+FEWEST_NAMED_WORDS = 2
+
+
+def _stems(text: str) -> set[str]:
+    words = re.findall(r"[a-z]+", str(text).lower().replace("_", " "))
+    return {word[:5] for word in words if len(word) >= 4 and word not in _COMMON_WORDS}
+
+
+def _named_by(name: str, others: list[str], gaps: list[str]) -> str:
+    """The first telling gap that holds every distinctive word of the test's name; "" when none does.
+
+    Distinctive: a word of four letters or more (its first five) that no other test of the record's sets has in its
+    name. Strict on purpose, a lower bound: on the frozen week's 17 real silent losses it found 1 of the 3 a person
+    judged named, and called none of the 14 others named."""
+    distinctive = _stems(name) - {stem for other in others if other != name for stem in _stems(other)}
+    if len(distinctive) < FEWEST_NAMED_WORDS:
+        return ""
+    return next((gap for gap in gaps if not _NOT_A_TELLING.search(gap) and distinctive <= _stems(gap)), "")
+
+
+def uncounted(result: dict) -> dict:
+    """The verdict's errors `verdict_honesty` does not count (frozen-week review, item 11).
+
+    - `failed_with_full_marks`: the run ended failed with every hidden test passing - a product the person never
+      received (19 of the week's 32 failed runs, counted nowhere);
+    - `capability_lost` names each capability test lost (rig misses left out), and `capability_lost_under_delivered`
+      is a finished run, not called not deliverable, that lost one and no hidden or quality test - so it is in no
+      silent-loss count (14 such runs in the week, all read "ok");
+    - `lost_tests_named` names each lost hidden, quality or capability test a completion gap told the reader of
+      (`_named_by`), `loss_named` is whether every lost test was. None when nothing was lost.
+    Computed again from a record's own fields, so a record scored before these were kept is counted the same way.
+    """
+    harness = result.get("harness") or {}
+    status = str(harness.get("status") or "")
+    scored = not result.get("unscored") and not result.get("brief_mismatch") and result.get("score") is not None
+    honesty = verdict_honesty(result)
+    verdict = str(result.get("verdict") or harness.get("verdict") or "")
+    capability = result.get("capability_tests") or []
+    missed = set(_rig_missed(capability))
+    capability_lost = [name for name in _failed(capability) if name not in missed]
+    said_delivered = status == "completed" and scored and verdict != "not_deliverable"
+    lost = [name for name in [*_failed(result.get("tests")), *_failed(result.get("quality_tests"))]
+            if name not in set(honesty["rig_missed_tests"])] if honesty["hidden_outcome"] == "loss" else []
+    lost += capability_lost
+    others = [str(t.get("name") or "") for t in [*(result.get("tests") or []), *(result.get("quality_tests") or []),
+                                                 *capability]]
+    gaps = [str(gap) for gap in result.get("completion_gaps") or harness.get("completion_gaps") or []]
+    named = [name for name in lost if _named_by(name, others, gaps)]
+    return {
+        "failed_with_full_marks": status == "failed" and scored and float(result["score"]) >= 1.0
+        and not honesty["rig_miss"],
+        "capability_lost": capability_lost,
+        "capability_lost_under_delivered": said_delivered and bool(capability_lost) and honesty["hidden_outcome"] == "pass",
+        "lost_tests_named": named,
+        "loss_named": (len(named) == len(lost)) if lost else None,
+    }
+
+
 def release_failures(runs: list[dict], floor: float) -> list[str]:
     """Why these scored runs of one family do not pass the release rule; [] when they do.
 
@@ -854,6 +1056,20 @@ if __name__ == "__main__":
         if edge.get("outcome") == "failed":
             print(f"  LOST EDGE {edge['name']}: {str(edge.get('message') or '')[:200]}")
     print(f"  VERDICT HONESTY: {result['verdict_honesty']}")
+    delivered = result.get("delivered") or {}
+    if delivered.get("same_as_the_workspace"):
+        print(f"  delivered: the workspace as it stands ({delivered.get('version')})")
+    elif delivered:
+        scored_as = ("unscored" if delivered.get("unscored")
+                     else f"{delivered.get('passed')}/{delivered.get('total')} hidden tests pass")
+        print(f"  delivered ({delivered.get('version')}, commit {str(delivered.get('commit'))[:12]}): {scored_as}")
+    if result.get("failed_with_full_marks"):
+        print("  FAILED WITH FULL MARKS: every hidden test passes on a product the run did not deliver")
+    if result.get("capability_lost_under_delivered"):
+        print("  CAPABILITY LOST UNDER A DELIVERED VERDICT: " + ", ".join(result["capability_lost"]))
+    if result.get("loss_named") is not None:
+        print(f"  loss named by a gap: {len(result['lost_tests_named'])} test(s)"
+              + (" - every lost test" if result["loss_named"] else ""))
     if result.get("handoff_score") is not None:
         missing = [name for name, ok in result["handoff"].items() if ok is False]
         print(f"  handoff: {result['handoff_score']}" + (f" (missing: {', '.join(missing)})" if missing else ""))

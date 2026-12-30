@@ -52,7 +52,9 @@
 #   scripts/loop/loop.sh score [run] [name]  score a run's product against the benchmark's hidden tests
 #                                            (scripts/bench/score.py); the result lands in data/bench/<run>.json; a run
 #                                            that ended failed or cancelled with no product gets a start record there
-#                                            (outcome, stage, reason; scripts/bench/start_record.py)
+#                                            (outcome, stage, reason; scripts/bench/start_record.py). A run scored
+#                                            already is refused; RIG_FIX=<fix> scores it again beside its record
+#                                            (data/bench/rig-fixed/<run>.json, scripts/bench/rig_fixed.py)
 #   scripts/loop/loop.sh scorecard [--write] the weekly scorecard from data/bench and the KPI ledger: per week, per family,
 #                                            per harness version and each blocking check's precision; delivered by starts
 #                                            (failed starts counted) with 95% Wilson intervals and pass^2; --write keeps it
@@ -295,6 +297,17 @@ arms)
 
 score)
   run="${2:-$(current)}"
+  # A score is never written over (frozen-week review, item 11): scoring a past run again overwrote its bench, mutation,
+  # quality and KPI records. After a rig fix, RIG_FIX=<the fix> scores it beside its record instead, as a side record
+  # (scripts/bench/rig_fixed.py) the counts read over it. RESCORE=1 is for a record that is no score of the product:
+  # the start record of a run resumed since.
+  if [ -n "${RIG_FIX:-}" ]; then
+    [ -f "data/bench/$run.json" ] || { echo "$run has no record for a rig fix to score again beside" >&2; exit 2; }
+  elif [ -f "data/bench/$run.json" ] && [ "${RESCORE:-0}" != 1 ]; then
+    echo "$run is scored already (data/bench/$run.json): a score is never written over; after a rig fix," \
+      "RIG_FIX=<the fix> loop.sh score $run writes a side record beside it" >&2
+    exit 2
+  fi
   # The benchmark is the one whose brief this run was started from, by content: the brief last started on the host
   # belongs to whichever port started last (measured: a web-todo run scored against the full-stack hidden tests).
   name="${3:-}"
@@ -314,6 +327,7 @@ score)
     # A run that ended failed or cancelled before it wrote a project is still a start (Fable review C2): its record
     # says so, with the stage and the reason, so no rate over data/bench leaves it out.
     status=$("${DB[@]}" "select status from runs where run_id='$run'" | tr -d '[:space:]')
+    [ -z "${RIG_FIX:-}" ] || { echo "$run has no product for a rig fix to score again" >&2; exit 2; }
     case "$status" in
       failed|cancelled)
         stage=$("${DB[@]}" "select current_stage from runs where run_id='$run'" 2>/dev/null | head -1)
@@ -355,6 +369,16 @@ score)
   docker compose exec -T worker python "$src/score.py" "$ws/$project" "$src/$name" "/tmp/bench-$run.json" "$status" "$gaps" "$own" "$model_last" \
     "$started_at" "/app/data/transcripts/$run.jsonl"
   mkdir -p data/bench
+  if [ -n "${RIG_FIX:-}" ]; then
+    # Beside the record, never over it: no mutation, quality or KPI record is made again either.
+    fresh=$(mktemp)
+    said=0
+    docker cp "$WORKER_C:/tmp/bench-$run.json" "$fresh" >/dev/null \
+      && "$PY" "$ROOT/scripts/bench/rig_fixed.py" data/bench "$run" "$fresh" "$RIG_FIX" || said=1
+    rm -f "$fresh"
+    docker compose exec -T -u root worker rm -rf "$src" "/tmp/bench-$run.json" || true
+    exit $said
+  fi
   docker cp "$WORKER_C:/tmp/bench-$run.json" "data/bench/$run.json" >/dev/null && echo "result: data/bench/$run.json"
   # What each of this run's gap kinds has meant before (HR2.G.3).
   "$PY" "$HERE/gap_precision.py" data/bench "data/bench/$run.json" 2>/dev/null || true

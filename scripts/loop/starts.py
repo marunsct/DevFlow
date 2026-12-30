@@ -12,7 +12,10 @@ criteria (`qualify.py`) and the failure taxonomy (`taxonomy.py`) share:
 - `rig_miss`: the hidden rig could not find the product's shape, so the tests it lost are no loss;
 - `percentile`: nearest-rank, for the time criterion.
 
-No model, no network; reads no file but `scripts/bench/score.py`'s own code.
+- `read_record`: a scored record as the counts read it, a rig fix's side record laid over it
+  (`scripts/bench/rig_fixed.py`), so a record a fixed rig scored again counts as the fixed rig scores it.
+
+No model, no network; reads no file but the records it is asked for and `scripts/bench`'s own code.
 """
 from __future__ import annotations
 
@@ -81,6 +84,21 @@ def _score_module():
     return sys.modules["bench_score_for_starts"]
 
 
+def read_record(path) -> dict | None:
+    """The scored record at `path`, with a rig fix's side record laid over it; None when it cannot be read."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    if "bench_rig_fixed_for_starts" not in sys.modules:
+        source = Path(__file__).resolve().parents[1] / "bench" / "rig_fixed.py"
+        spec = importlib.util.spec_from_file_location("bench_rig_fixed_for_starts", source)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["bench_rig_fixed_for_starts"] = module
+        spec.loader.exec_module(module)
+    return sys.modules["bench_rig_fixed_for_starts"].read(Path(path))
+
+
 def rig_miss(record: dict) -> bool:
     """Whether the run lost tests only because the hidden rig could not find the product's shape (combined plan
     2026-12-22, item 1): the record's own `rig_miss`, or for a record scored before it was kept, read from its tests'
@@ -144,4 +162,4 @@ def percentile(values: list[float], share: float) -> float | None:
 
 
 __all__ = ["DELIVERED", "FAILED", "HELD", "UNFINISHED", "full_marks", "lost_something", "outcome", "pass_twice",
-           "percentile", "quality_lost", "rate", "rig_miss", "status_of", "verdict_of", "wilson"]
+           "percentile", "quality_lost", "rate", "read_record", "rig_miss", "status_of", "verdict_of", "wilson"]

@@ -52,6 +52,28 @@ def switches_on() -> list[str]:
     return on
 
 
+def with_the_overrides(on: list[str], overrides: list[str] | None) -> list[str]:
+    """`on` with the run's own settings (`NAME=on` / `NAME=off`, as a segment records them) applied over it.
+
+    Measured: five queue runs' KPI rows listed none of their arms though each segment's `switch_overrides` named them
+    and the arms acted - the switches were read without the run's settings. The run's own settings are what it ran
+    with, so they win over what the process read. A built-in fix is always on and stays listed.
+    """
+    from app.switches import BUILT_IN
+
+    found = list(on or [])
+    for entry in overrides or []:
+        name, _, state = str(entry).partition("=")
+        name, state = name.strip(), state.strip().lower()
+        if not name or state not in ("on", "off"):
+            continue
+        if state == "on" and name not in found:
+            found.append(name)
+        elif state == "off" and name in found and name not in BUILT_IN:
+            found.remove(name)
+    return sorted(found)
+
+
 def the_segment(record: Any = None, profile: Any = None) -> dict[str, Any]:
     """This segment's provenance, every value a plain scalar or list. Never raises."""
     segment: dict[str, Any] = {"harness_commit": harness_commit(), "switches_on": switches_on()}
@@ -92,6 +114,7 @@ def record_the_segment(run_id: str, record: Any = None, profile: Any = None) -> 
             overrides = RunStore.shared().switch_overrides(run_id)
             if overrides:
                 segment["switch_overrides"] = [f"{name}={'on' if on else 'off'}" for name, on in sorted(overrides.items())]
+                segment["switches_on"] = with_the_overrides(segment.get("switches_on") or [], segment["switch_overrides"])
         except Exception:  # noqa: BLE001 - the switches on are recorded either way
             pass
         transcript_record(run_id, "", "provenance", **segment)
@@ -109,15 +132,19 @@ def summary(records: list[dict]) -> dict[str, Any]:
     if any(r.get("kind") in ("model_request", "model_response") for r in records[:first]):
         commits = list(dict.fromkeys([UNKNOWN, *commits]))
     last = segments[-1] if segments else {}
-    switches = sorted({name for r in segments for name in (r.get("switches_on") or [])})
+    switches = sorted({name for r in segments
+                       for name in with_the_overrides(r.get("switches_on") or [], r.get("switch_overrides"))})
     return {
         "harness_commits": " ".join(commits),
         "mixed_versions": len(commits) > 1,
         "served_model": str(last.get("served_model") or ""),
         "quantisation": str(last.get("quantisation") or ""),
         "switches_on": " ".join(switches),
+        # Whether product commands ran in sealed containers or in the worker (U2): no column could tell them apart.
+        "execution_mode": str(last.get("execution_mode") or ""),
         "segments": len(segments),
     }
 
 
-__all__ = ["SWITCHES", "harness_commit", "record_the_segment", "summary", "switches_on", "the_segment"]
+__all__ = ["SWITCHES", "harness_commit", "record_the_segment", "summary", "switches_on", "the_segment",
+           "with_the_overrides"]

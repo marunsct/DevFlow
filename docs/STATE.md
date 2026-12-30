@@ -5,7 +5,7 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 09:11 JST (written by `loop.sh state`). Harness 1d0c5ab7 committed; 30c00827 deployed (not the same).
+**As of:** 12-30 09:13 JST (written by `loop.sh state`). Harness 000feabb committed; 30c00827 deployed (not the same).
 **Live, and stopped in the last day:** run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed
 **Last scored:** run-b9ecaa82 medium-2 20/20 (failed, 370 active min, handoff 0.75; scored 12-30 06:59 JST); run-37f9be71 web-todo 10/10 (completed, 165 active min, handoff 1.0; scored 12-30 06:51 JST); run-3fa78e16 roombook-api 10/10 (completed, 73 active min, handoff 1.0; scored 12-30 06:38 JST).
 <!-- /state:generated -->
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 1d0c5ab7 committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
+| Harness | 000feabb committed; 30c00827 deployed (not the same); the fix log's latest row LF.2381. |
 | Runs | 3 live: run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed. |
 | Switches | 56 fixes built in (always on); 106 optional switches in 23 groups, 52 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
@@ -69,6 +69,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 **12-30: the frozen week is over** (last refill 05:24, last run done 06:51 JST; every run scored; no run live, none to start before the owner decides).
 Fable deep review done: `reports/reviews/2026-12-30-fable-frozen-week-review.md` (synthesis, owner decisions, ranked 12-item after-week plan)
 plus six angle reports (`...-arms|honesty|time|stages|platform|medium.md`); six versions ran (164 of 317 on cba9b18e).
+09:10: arm settings per `docs/owner-decisions.md` 12-30; the review's sure items (1, 2, 4, 5, 6, 9, 10, 11) building in seven worktrees (plan 3.000); one deploy after both suites.
 **12-29: owner pause 10:11-10:28.** 18:47: LF.2381 deployed (30c00827); worker restart cleared item 59; two runs resumed (mixed), tasks-api-change cannot (item 60).
 00. **Frozen week from 12-23 08:55 JST on 57de4b64; 19:23 outcome-changing deploy 1c95d483 (LF.2368); 12-24 00:35 b8430861 (LF.2369); 02:18 c25e5891 (LF.2370); 12-25 09:01 cba9b18e (LF.2371-2376).** The shakedown
    passed (18 of 20 delivered, 2 refusals fixed: LF.2364, LF.2367); U2 stays on; `escape-check` HELD. Queue `reports/arms/arm-queue.json`: 312 lines, 39 families x 8, arms A C D E
@@ -87,7 +88,7 @@ plus six angle reports (`...-arms|honesty|time|stages|platform|medium.md`); six 
    start the next family on each port through the gated start (`ready` must print ALL READY).
 2. Internet lookups: WL.3-WL.7 built (`WEB_LOOKUP_WHEN_STUCK`, `WEB_TOOLS_AFTER_TWO_FAILED_FIXES` off, measured per run)
    (`docs/improvement-plan.md` 3.1). Owner action: enter a free Stack Apps key and a no-scope GitHub token on /admin (Lookup keys); a paid key optional.
-   Web tools ON for every run (owner 2026-11-23: `WEB_LOOKUP_WHEN_STUCK`, `WEB_TOOLS_OFFERED`, `WEB_TOOLS_AFTER_TWO_FAILED_FIXES`, new-run form default "always"); measured from here, medium and high briefs not counted.
+   Web tools ON for every run (owner 11-23; new-run form default "always").
 3. Workspace view: WS.1-WS.5 and WS.7 built (LF.1164-1181); next WS.6 take over (last, a service, measured): `docs/improvement-plan.md` 3.2.
    Preview: on and working through the broker (checked 12-22 on three product shapes).
 4. Backlog (plan 3.3): stack-decision check

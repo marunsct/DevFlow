@@ -16,8 +16,7 @@ stop both on. Ran 00:22 to about 01:25 JST, alongside five other runs.
   no configuration is read, and another conflicts with it. 3 contract lines were not checked, because they read sample
   files the builders wrote and the harness did not.
 - notes-api-hono: the mutation score fell to 0.583, against a 5-run mean of 0.817. Escalation DR-13 left a review finding
-  on the unit tests open. The `bash start.sh` contract line was refused to the testing role again: this is M2.1, its
-  13th `bash` record.
+  on the unit tests open. The `bash start.sh` contract line was refused to the testing role again (M2.1).
 
 ## Features to improve
 

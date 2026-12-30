@@ -487,6 +487,11 @@ class RunQueueFull(RunConflict):
     """
 
 
+class RunNotAdmitted(RunConflict):
+    """The machine cannot take the run's work now: memory where its commands run, or a worker pool process that
+    answers (`app.server.admission`). A "not now", like `RunQueueFull`; nothing about the run itself is wrong."""
+
+
 _SECRET_OVERRIDE_KEYS = frozenset({"openai_api_key", "anthropic_api_key", "google_api_key"})
 
 _DEPLOYMENT_OVERRIDE_KEYS = frozenset({"openai_base_url"})
@@ -1117,6 +1122,18 @@ class WorkflowRunner:
         if reason:
             raise RunConflict(reason)
 
+    async def _require_admission(self) -> None:
+        """Refuse work the machine cannot take now, saying what is short (`app.server.admission`)."""
+        from app.server import admission
+
+        try:
+            why = await asyncio.to_thread(admission.refusal)
+        except Exception:  # noqa: BLE001 - a check that cannot run refuses nothing
+            logger.warning("The admission check could not be taken", exc_info=True)
+            return
+        if why:
+            raise RunNotAdmitted(why)
+
     def _require_a_ceiling_that_can_hold(self) -> None:
         """Refuse to start under a spending ceiling that could not stop this run.
 
@@ -1245,6 +1262,8 @@ class WorkflowRunner:
         await self._require_command_execution()
         self._require_a_ceiling_that_can_hold()
         self._require_a_reachable_model(snapshot=snapshot)
+        # Last, before the row is touched: a refused start leaves the run `created`, as it was.
+        await self._require_admission()
 
         record.repo_root = str(repository.root_path)
         record.review_policy = review_policy or {}
@@ -1304,8 +1323,11 @@ class WorkflowRunner:
     interleaved, so resuming reads a state no single run ever produced.
     """
 
-    async def resume_run(self, run_id: str) -> None:
-        """Resume a failed or budget-paused run from its last checkpoint."""
+    async def resume_run(self, run_id: str, *, admit: bool = True) -> None:
+        """Resume a failed or budget-paused run from its last checkpoint.
+
+        `admit=False` skips the admission check, for a run carried on to its next segment by the job that ran the
+        last one: the work is already on the machine, and the carrying job holds a pool process itself."""
         record = self.run_store.load(run_id)
         if record is not None and (record.error or "").startswith(self.UNRESUMABLE_ERROR_MARKER):
             raise RunConflict(
@@ -1318,6 +1340,8 @@ class WorkflowRunner:
         await self._require_command_execution()
         self._require_a_ceiling_that_can_hold()
         self._require_a_reachable_model(run_id)
+        if admit:
+            await self._require_admission()
 
         now = datetime.now(timezone.utc).isoformat()
         # A run parked at its spending ceiling, paused by its owner or cancelled

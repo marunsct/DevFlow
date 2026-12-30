@@ -30,7 +30,7 @@ class _Redis:
 
 
 def _runner(status):
-    async def resume_run(run_id):
+    async def resume_run(run_id, **_):
         runner.resumed.append(run_id)
 
     runner = SimpleNamespace(resumed=[], run_store=SimpleNamespace(load=lambda run_id: SimpleNamespace(status=status)),

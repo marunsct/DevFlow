@@ -245,6 +245,10 @@ def pytest_configure(config):
         "markers",
         "real_execution_readiness: keep the runner's command-execution gate in this test",
     )
+    config.addinivalue_line(
+        "markers",
+        "real_admission: keep the runner's admission check (memory, a pool process that answers) in this test",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -284,6 +288,24 @@ def workers_can_run_commands(request, monkeypatch):
             return None
 
         monkeypatch.setattr(WorkflowRunner, "_require_command_execution", ready)
+    yield
+
+
+@pytest.fixture(autouse=True)
+def the_machine_admits_every_run(request, monkeypatch):
+    """Tests that start or resume a run do not depend on this machine's memory or on a worker pool.
+
+    `WorkflowRunner` admits a run only when memory is available where commands run and a worker pool process
+    answers (`app.server.admission`); a test has no pool, and the developer's machine's memory is not the test's.
+    A test of the check marks itself `real_admission`.
+    """
+    if request.node.get_closest_marker("real_admission") is None:
+        from app.server.runner import WorkflowRunner
+
+        async def admitted(self) -> None:
+            return None
+
+        monkeypatch.setattr(WorkflowRunner, "_require_admission", admitted)
     yield
 
 

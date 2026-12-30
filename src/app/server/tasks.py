@@ -113,7 +113,7 @@ def carry_to_a_new_segment(runner: Any, run_id: str, *, client: Any = None) -> b
         logger.warning("Run %s has used its %d segments; left paused for a person", run_id, MOST_SEGMENTS)
         return False
     logger.warning("Run %s reached its segment's limit and stopped at a stage boundary; resumed in a new worker job", run_id)
-    asyncio.run(runner.resume_run(run_id))
+    asyncio.run(runner.resume_run(run_id, admit=False))
     return True
 
 
@@ -753,6 +753,13 @@ def diagnose_the_model(full: bool = False) -> None:
     run(full=bool(full))
 
 
+@celery_app.task(name="admission_ping", ignore_result=False)
+def admission_ping() -> int:
+    """A no-op a free pool process runs at once: the admission check's proof that the pool answers
+    (`app.server.admission`)."""
+    return os.getpid()
+
+
 @celery_app.task(
     bind=True, name="execute_workflow_run", max_retries=2, ignore_result=True
 )
@@ -927,4 +934,4 @@ def execute_workflow_run(
         raise
 
 
-__all__ = ["celery_app", "execute_workflow_run"]
+__all__ = ["admission_ping", "celery_app", "execute_workflow_run"]

@@ -531,6 +531,11 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         criteria_of={name: criterion for name, criterion, _ in failing},
     )
     called_wrong = list(named)
+    # A failing test that fails the same way as one the judge ruled wrong - one line of a shared helper with one
+    # answer, or one error thrown - goes to the same repair, as one fault (LF.2403).
+    from app.graph import one_fault
+
+    named, one_way = one_fault.with_the_tests_failing_the_same_way(named, failing)
     # A test the harness read cannot pass is named even when the judge kept it.
     for name, finding in shown_by_the_code:
         if not any(f"`{name}`" in item for item in named):
@@ -596,6 +601,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     proven_tests = {*(name for name, _ in shown_by_the_code), *refused_by_a_limit}
     proven = [*(item for item in named if any(f"`{name}`" in item for name in proven_tests)), *isolation_faults]
     groups = acceptance_nodes.by_shared_cause([item for item in named if item not in proven], code)
+    groups = one_fault.merged(groups, one_way)
     if contesting:
         # And rulings quoting the same code at fault, written inline in several tests (CONTESTED_TESTS_CONFIRMED).
         groups = contested_tests.by_shared_expression(groups, repairs, root)

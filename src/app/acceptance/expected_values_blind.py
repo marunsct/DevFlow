@@ -17,8 +17,7 @@ So, for each test file of the suite as it would be locked:
 2. one call shown only the brief and that blanked file - the test's own calls, inputs and steps, never its values -
    fills in each blank the brief's words decide, with its working and the brief's sentence;
 3. the harness compares the two, as values. A difference is kept only when the brief holds the quoted sentence word
-   for word, the test's own value is not one the brief writes, the value worked out uses no word that neither the
-   brief nor the test file has (so it cannot invent a message, a field or a format), and the two differ in a number,
+   for word, the value worked out uses no word that neither the brief nor the test file has (so it cannot invent a message, a field or a format), and the two differ in a number,
    or in a text the test or the brief already writes;
 4. a second reading, shown the brief, the blanked file and both values in an order of the texts' own (neither said to
    be the test's), must pick the value worked out; "neither" drops it. Replayed on stored suites, the first reading
@@ -104,9 +103,11 @@ def mark_request(name: str, text: str) -> str:
         "assertion, in a table or list of cases, in a variable or constant an assertion reads, and in a comment or "
         "docstring that states what a result is. Do not list inputs: the values a test sends, the arguments it calls "
         "with, the file contents it writes, the names and amounts it makes up. In a row or pair that holds an input "
-        "and its result, list the result alone. Never list a statement, a call or a name: only a value. For each, "
-        "give its line number and its text exactly as the file writes it on that line: a whole literal with its "
-        "quotes when it has them, or the number of a comment that states the result.\n\n"
+        "and its result, list the result alone. An expected record or list counts value by value: list each field's "
+        "value and each item it expects, on whichever line each is written, also when the record runs over several "
+        "lines. Never list a statement, a call or a name: only a value. For each, give its line number and its text "
+        "exactly as the file writes it on that line: a whole literal with its quotes when it has them, or the number "
+        "of a comment that states the result.\n\n"
         'Reply with one JSON object and nothing else: {"expected": [{"line": 12, "text": "the literal as written", '
         '"test": "the name of the test it belongs to"}]}. An empty list when the file writes no expected result, as '
         "a file of helpers or set-up does."
@@ -126,13 +127,16 @@ def derive_request(brief: str, name: str, blanked_text: str, blanks: Sequence[in
         "it is the result of, going through each step the test takes, in its order: never take it from another line "
         "of the file, its comments or its names, which were written by the same author, and never assume two inputs "
         "give one result because the test groups them or says so. Read each input exactly as written, one character "
-        "at a time: an input that looks like one the brief gives may differ from it in a single character. Give a "
+        "at a time: an input that looks like one the brief gives may differ from it in a single character. Where the "
+        "brief's rule reads an input after changing its form (its case, its spacing), write the changed form out and "
+        "check it keeps every character of the input. Give a "
         "value only when the brief's words decide it: a rule or a worked example of the brief applied "
         "to these inputs, a value the brief writes, or a sum, count, order or state its rules give. Where the brief "
         "leaves the value open - the wording of a message, a status or exit code the brief does not give, a name, "
         "an id or anything the product chooses, anything only a specification could say - the value is null. Write "
         "each value in the form the test itself uses around the blank (its quotes, its list, the words beside a "
-        "number): that form is the test's and is not in question, only the value is. A blank inside a comment holds "
+        "number), copied exactly, with only the value changed: that form is the test's and is not in question, only "
+        "the value is. A blank inside a comment holds "
         "what the comment's author worked out; work it out the same way. Quote, word for word, the sentence of the "
         "brief that decides each value.\n\n"
         'Reply with one JSON object and nothing else: {"blanks": [{"blank": 1, "input": "the test\'s own input '
@@ -242,18 +246,45 @@ def is_a_value(text: str) -> bool:
     return bool(str(text or "").strip()) and re.fullmatch(r"[\s\d.,:;+\-()\[\]{}%]*", rest) is not None
 
 
+#: A number, true, false or none, outside any quotes.
+_BARE_VALUE = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?(?![\w.])|\b(?:true|false|True|False|null|None|nil)\b")
+
+
+def _inner_values(literal: str) -> list[tuple[int, int]]:
+    """Where the values written inside `literal` are, a record or list that also holds code
+    (`{"id": bo["id"], "name": "Bo"}`): each quoted text that is neither a key nor the subscript of a name, and each
+    number, true, false or none outside quotes; as (start, end), left to right."""
+    found: list[tuple[int, int]] = []
+    masked = list(literal)
+    for quoted in _QUOTED.finditer(literal):
+        start, end = quoted.span()
+        masked[start:end] = " " * (end - start)
+        a_key = re.match(r"\s*:", literal[end:]) is not None
+        a_subscript = (start >= 2 and literal[start - 1] == "[" and re.match(r"[\w)\]]", literal[start - 2])
+                       and literal[end:end + 1] == "]")
+        if not a_key and not a_subscript:
+            found.append((start, end))
+    found.extend(bare.span() for bare in _BARE_VALUE.finditer("".join(masked)))
+    return sorted(found)
+
+
 def blanked(text: str, marks: Iterable[Expected]) -> tuple[str, list[Slot]]:
     """`text` with each marked expected result replaced by a numbered blank, and the blanks. A mark is kept only where
     its text is found on its line, or on a line next to it; the last place on that line not yet blanked is taken, an
-    expected value being written after the call it is compared with."""
+    expected value being written after the call it is compared with. A record or list marked whole that also holds
+    code has each value inside it blanked instead (replayed on a stored suite, `{"id": bo["id"], "name": "Bo AC9"}`
+    was left whole, and its name led the reading to the test's own wrong answer)."""
     lines = str(text).splitlines()
     slots: list[Slot] = []
     original_lines = list(lines)
     for mark in marks:
         literal = mark.text.strip()
-        if not literal or len(literal) > 400 or mark.line <= 0 or not is_a_value(literal):
+        if not literal or len(literal) > 400 or mark.line <= 0:
             continue
-        pattern = _bounded(literal)
+        whole = is_a_value(literal)
+        if not whole and not (literal[:1] in "{[(" and _inner_values(literal)):
+            continue
+        pattern = _bounded(literal) if whole else re.compile(re.escape(literal))
         for at in (mark.line, mark.line - 1, mark.line + 1, mark.line - 2, mark.line + 2):
             if not 1 <= at <= len(lines):
                 continue
@@ -261,9 +292,17 @@ def blanked(text: str, marks: Iterable[Expected]) -> tuple[str, list[Slot]]:
             if not places:
                 continue
             last = places[-1]
-            n = len(slots) + 1
-            lines[at - 1] = lines[at - 1][:last.start()] + BLANK.format(n=n) + lines[at - 1][last.end():]
-            slots.append(Slot(n, at, literal, mark.test.strip(), original_lines[at - 1].strip()))
+            if whole:
+                n = len(slots) + 1
+                lines[at - 1] = lines[at - 1][:last.start()] + BLANK.format(n=n) + lines[at - 1][last.end():]
+                slots.append(Slot(n, at, literal, mark.test.strip(), original_lines[at - 1].strip()))
+                break
+            inside = literal
+            for start, end in reversed(_inner_values(literal)):
+                n = len(slots) + 1
+                inside = inside[:start] + BLANK.format(n=n) + inside[end:]
+                slots.append(Slot(n, at, literal[start:end], mark.test.strip(), original_lines[at - 1].strip()))
+            lines[at - 1] = lines[at - 1][:last.start()] + inside + lines[at - 1][last.end():]
             break
     return "\n".join(lines), slots
 
@@ -386,12 +425,6 @@ def _words(text: str) -> set[str]:
     return {word for word in re.findall(r"[^\W\d_]{2,}", str(text).lower())}
 
 
-def _written_in(literal: str, brief: str) -> bool:
-    """Whether the brief writes `literal` itself, as a whole value."""
-    bare = _unquoted(literal)
-    return bool(bare) and re.search(rf"(?<![\w-]){re.escape(bare)}(?![\w-])", brief) is not None
-
-
 @dataclass(frozen=True)
 class Difference:
     """A test's expected value the brief alone gives otherwise."""
@@ -412,8 +445,9 @@ class Difference:
 def differences(name: str, slots: Sequence[Slot], derived: Derived | None, brief: str,
                 blanked_text: str) -> list[Difference]:
     """The blanks whose value worked out from the brief differs from the test's own, kept only when the texts confirm
-    it: the brief holds the quoted rule, the test's value is not one the brief writes, and the value worked out uses no
-    word that neither the brief nor the blanked file has."""
+    it: the brief holds the quoted rule, the value worked out uses no word that neither the brief nor the blanked file
+    has, and the two differ as values (`_comparable`). A test value the brief writes is still questioned: replayed on a
+    stored suite, the wrong value was the brief's own example's (1994), expected for another input."""
     if derived is None or not str(brief or "").strip():
         return []
     from app.acceptance.suite_against_the_brief import the_brief_s_words
@@ -427,7 +461,7 @@ def differences(name: str, slots: Sequence[Slot], derived: Derived | None, brief
         if slot is None or not value or value.lower() in ("null", "none"):
             continue
         rule = the_brief_s_words(item.brief_rule, brief)
-        if not rule or _written_in(slot.original, brief) or not _words(value) <= known:
+        if not rule or not _words(value) <= known:
             continue
         if same(slot.original, value) or not _comparable(slot.original, value, brief, blanked_text):
             continue
@@ -478,8 +512,10 @@ def confirm_request(brief: str, name: str, blanked_text: str, found: Sequence["D
         f"blanks:\n\n{blanked_text[:MOST_FILE_CHARS]}\n\n"
         "For each blank below two values are proposed. Work the result out yourself from the brief's own words, for "
         "this test's own input and steps, reading each input one character at a time, and say which of the two it "
-        "is. Answer \"neither\" when the brief's words do not decide the value (a message's wording, a status or "
-        "exit code the brief does not give, anything the product chooses), or when the result is neither value.\n\n"
+        "is. The two may be written in different forms (spacing, punctuation, quotes, the words beside a number): the "
+        "form is the test's and is not in question, only the value is, so judge the values alone. Answer "
+        "\"neither\" when the brief's words do not decide the value (a message's wording, a status or exit code the "
+        "brief does not give, anything the product chooses), or when the result is neither value.\n\n"
         + "\n".join(asked)
         + '\n\nReply with one JSON object and nothing else: {"answers": [{"item": 1, "working": "how the brief\'s '
         'words give the result", "answer": "A, B or neither"}]}, one entry for each item.'

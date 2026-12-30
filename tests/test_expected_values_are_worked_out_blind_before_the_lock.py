@@ -181,10 +181,17 @@ def test_a_value_whose_rule_is_not_the_brief_s_own_words_is_not_sent(tmp_path, m
     assert _lines(model, monkeypatch, tmp_path) == []
 
 
-def test_a_value_the_brief_itself_writes_is_not_questioned(tmp_path, monkeypatch):
-    model = Model(_marked("'anna -30'"), _worked("'anna -45'"))
+def test_the_brief_s_own_example_value_expected_for_another_input_is_still_questioned(tmp_path, monkeypatch):
+    """Replayed on a stored suite: the brief says `mcmxciv` is 1994, and the test expected 1994 of `mMcMxCiV`."""
+    brief = "`from_roman(text)` reads upper, lower or mixed case alike, so `mcmxciv` is 1994 too.\n"
+    suite_text = 'def test_mixed():\n    assert from_roman("mMcMxCiV") == 1994\n'
+    model = Model({"expected": [{"line": 2, "text": "1994", "test": "test_mixed"}]},
+                  {"blanks": [{"blank": 1, "input": "mMcMxCiV", "working": "MMCMXCIV is 2994", "value": "2994",
+                               "brief_rule": "reads upper, lower or mixed case alike"}]}, picks="2994")
 
-    assert _lines(model, monkeypatch, tmp_path, brief=SPLIT_BRIEF + "\nFor example `anna -30`.\n") == []
+    lines = _lines(model, monkeypatch, tmp_path, suite_text=suite_text, brief=brief)
+
+    assert len(lines) == 1 and "expects 1994" in lines[0] and "gives 2994" in lines[0]
 
 
 def test_an_unchanged_file_is_not_asked_about_twice(tmp_path, monkeypatch):
@@ -204,21 +211,36 @@ def test_a_statement_marked_as_an_expected_result_is_never_blanked():
     assert text == "assert result.isupper()\nassert to_roman(4) == ⟦1⟧" and [s.original for s in slots] == ["'IV'"]
 
 
+def test_a_record_that_also_holds_code_has_each_value_inside_it_blanked():
+    """Replayed on a stored suite: the record was left whole, and the name in it led the reading to the test's own
+    wrong answer (a freed place given to a person who already had one)."""
+    line = 'assert after["placed"] == [{"id": bo["id"], "name": "Bo AC9"}]'
+
+    text, slots = blind.blanked(line, [blind.Expected(line=1, text='[{"id": bo["id"], "name": "Bo AC9"}]')])
+
+    assert text == 'assert after["placed"] == [{"id": bo["id"], "name": ⟦1⟧}]'
+    assert [slot.original for slot in slots] == ['"Bo AC9"']
+
+
 def test_the_readers_are_told_what_to_mark_and_to_work_each_value_out_on_its_own():
     marking = blind.mark_request("t.py", SPLIT_SUITE)
     working = blind.derive_request(SPLIT_BRIEF, "t.py", SPLIT_SUITE, [1, 2])
 
     assert "Do not list inputs" in marking and "list the result alone" in marking
     assert "Never list a statement, a call or a name: only a value" in marking
+    assert "An expected record or list counts value by value" in marking
+    assert "also when the record runs over several lines" in marking
     assert "never take it from another line of the file, its comments or its names" in working
     assert "never assume two inputs give one result because the test groups them" in working
     assert "Read each input exactly as written, one character at a time" in working
+    assert "write the changed form out and check it keeps every character of the input" in working
     assert "the value is null" in working and "Quote, word for word, the sentence of the brief" in working
-    assert "that form is the test's and is not in question, only the value is" in working
+    assert "copied exactly, with only the value changed: that form is the test's and is not in question" in working
     confirming = blind.confirm_request(SPLIT_BRIEF, "t.py", SPLIT_SUITE, [blind.Difference(
         "t.py", TEST, 7, "'anna -30'", "'anna -45'", "", RULE, "")], {1: 1})
     assert "Work the result out yourself from the brief's own words" in confirming
     assert 'Answer "neither" when the brief\'s words do not decide the value' in confirming
+    assert "the form is the test's and is not in question, only the value is, so judge the values alone" in confirming
 
 
 def test_what_the_readers_and_the_writers_are_told_avoids_the_banned_words():

@@ -1380,11 +1380,18 @@ def defect_fix_gather_node(state: WorkflowGraphState, config: RunnableConfig) ->
         )
         cycle = _noted_as_reverted(cycle, [index for index, _ in reverted], broke, in_a_batch=whole)
         alone_next = sorted({*(state.get("fixes_one_at_a_time") or []), *(name for _, name in reverted)})
+        # Put back for breaking a locked test the evidence says may be wrong: judged against the brief now, each test
+        # once, as for a fix alone (LF.2383).
+        from app.graph import locked_test_judged_first
+
+        judged_first = locked_test_judged_first.after_a_batch_revert(
+            state, cycle, reverted, broke, f"defect_fix_{round_}_batch")
         if whole:
-            return _handing_on(
-                stage="defect_remediation", remediation=cycle, fix_batch=[], fix_base_commit="",
-                fixes_one_at_a_time=alone_next,
-            )
+            return _handing_on(**{
+                "stage": "defect_remediation", "remediation": cycle, "fix_batch": [], "fix_base_commit": "",
+                "fixes_one_at_a_time": alone_next, **(judged_first or {})})
+    else:
+        judged_first = None
     settled_cycle = cycle
     blamed = False
     update: dict[str, Any] = {}
@@ -1425,6 +1432,8 @@ def defect_fix_gather_node(state: WorkflowGraphState, config: RunnableConfig) ->
         blamed = blamed or blames
     update.update(remediation=settled_cycle, fix_batch=[], fix_base_commit="", fix_batch_started="", fixes_tried=tried)
     update.update(_the_unit_tests_a_kept_fix_broke(state))
+    if judged_first is not None:
+        return _handing_on(**{**update, **judged_first})
     if blamed and _a_dispute_may_be_held_now(state):
         logger.warning("A fix in the batch blames the locked suite; the QA lead judges its failing tests")
         return _handing_on(**update, stage="acceptance_dispute", dispute_returns_to="test_and_triage")

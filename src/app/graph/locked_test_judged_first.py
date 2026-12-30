@@ -24,7 +24,8 @@ So the existing dispute (`acceptance_dispute`: once per attempt, while the suite
   cites the specification or the brief was measured and its tests still fail; an earlier change for it was put back
   or set aside for breaking a unit test. And a defect about a failing unit test that a measured change tied to a
   locked test (`link`) goes to the dispute, the locked test contested, while no ruling on it exists.
-- `after_a_revert`: a fix put back for breaking a locked test goes to the dispute at once, the test contested, when
+- `after_a_revert` / `after_a_batch_revert`: a fix put back for breaking a locked test - alone, or in a parallel batch,
+  each test judged once whatever number of the batch's fixes broke it - goes to the dispute at once, the test contested, when
   a blocker or a line of the reading names that test, the fix cites the specification or the brief, or the fix made
   a failing unit test pass (`link_a_revert`). Before it, a second revert was needed and the judge could not name a
   passing test at all.
@@ -586,46 +587,84 @@ def _to_the_dispute(state: Any, text: str, *, contested: Sequence[str] = (), **m
                           "dispute_contested": [title_of(name) for name in contested] or None})
 
 
+def _judged_after_reverts(state: Any, cycle: Any, fixes: Sequence[tuple[int, Any, str]], broke: Sequence[str],
+                          measured_as: str) -> dict[str, Any] | None:
+    """The dispute's fields when fixes put back for breaking `broke` leave a locked test to be judged; else None.
+
+    `fixes`: (defect index, its fix's answer, its stage) of each fix put back; `measured_as`: the stage the changes were
+    measured under, which the ties they showed carry. Each locked test is judged once, with the evidence of every fix
+    that broke it."""
+    from app.acceptance import mutation_guided, suite
+    from app.graph import what_a_revert_broke
+
+    root = state["repository"].root_path
+    fixes = [(index, result, stage) for index, result, stage in fixes
+             if not mutation_guided.is_a_finding(cycle.defects[index])]
+    locked = list(dict.fromkeys(str(item) for item in broke or () if str(item).startswith(_LOCKED)
+                                and ruling_on(root, item) is None))
+    if not fixes or not locked or not suite.is_locked(root):
+        return None
+    why: dict[str, list[str]] = {}
+    for index, result, _ in fixes:
+        found = evidence(state, root, locked, defect=cycle.defects[index], also=[result] if result is not None else [])
+        for name, lines in found.items():
+            why[name] = list(dict.fromkeys([*why.get(name, []), *lines]))
+    titles = {title_of(n) for n in locked}
+    units = list(dict.fromkeys(u for entry in _links(root) if entry.get("stage") == measured_as
+                               and titles & set(entry.get("locked") or []) for u in entry.get("unit") or []))
+    cites = list(dict.fromkeys(" ".join(_field(result, "decisions"))[:MOST_EVIDENCE_CHARS]
+                               for _, result, _ in fixes if _cites(" ".join(_field(result, "decisions")))))
+    for name in locked:
+        more = [*(f"the change put back cites the specification or the brief: {did}" for did in cites),
+                *([f"the change put back made the failing unit test(s) {', '.join(f'`{u}`' for u in units[:3])} "
+                   "pass"] if units else [])]
+        if more:
+            why[name] = list(dict.fromkeys([*why.get(name, []), *more]))
+    if not why or not _may_be_held(state, list(why)):
+        return None
+    changes = []
+    for index, _, stage in fixes:
+        reverts = what_a_revert_broke._reverts(root, cycle.defects[index])
+        if reverts and reverts[-1].get("stage") == stage and reverts[-1].get("diff"):
+            changes.append(str(reverts[-1]["diff"]))
+    brief = str(getattr(state.get("document"), "text", "") or "")
+    text = reason(root, brief, why, unit=units, change="\n".join(changes))
+    _awaiting(root, list(why), why, units)
+    for index, _, stage in fixes:
+        _note(state, stage, cycle.defects[index], index, "; ".join(f"{title_of(n)}: {w[0]}" for n, w in why.items()))
+    logger.warning("%d fix(es) put back for breaking the locked test(s) %s; they are judged against the brief now",
+                   len(fixes), ", ".join(title_of(n) for n in why))
+    return {"stage": "acceptance_dispute", "dispute_returns_to": "test_and_triage", "fix_base_commit": "",
+            "dispute_reason": text, "dispute_contested": [title_of(name) for name in why]}
+
+
 def after_a_revert(state: Any, cycle: Any, index: int, broke: Sequence[str], fix_result: Any, stage: str,
                    update: dict[str, Any]) -> dict[str, Any] | None:
     """The update holding the dispute after a fix was put back for breaking a locked test that is to be judged; else
     None. `cycle` is the remediation with the revert noted; `update`, the fix's update so far. Never raises."""
     try:
-        from app.acceptance import mutation_guided, suite
-
-        defect = cycle.defects[index]
-        root = state["repository"].root_path
-        locked = [str(item) for item in broke or () if str(item).startswith(_LOCKED)
-                  and ruling_on(root, item) is None]
-        if not locked or mutation_guided.is_a_finding(defect) or not suite.is_locked(root):
+        fields = _judged_after_reverts(state, cycle, [(index, fix_result, stage)], broke, stage)
+        if fields is None:
             return None
-        why = evidence(state, root, locked, defect=defect, also=[fix_result] if fix_result is not None else [])
-        did = " ".join(_field(fix_result, "decisions"))
-        units = [u for entry in _links(root) if entry.get("stage") == stage
-                 and {title_of(n) for n in locked} & set(entry.get("locked") or []) for u in entry.get("unit") or []]
-        for name in locked:
-            more = [*(["the change put back cites the specification or the brief: " + did[:MOST_EVIDENCE_CHARS]]
-                      if _cites(did) else []),
-                    *([f"the change put back made the failing unit test(s) {', '.join(f'`{u}`' for u in units[:3])} "
-                       "pass"] if units else [])]
-            if more:
-                why[name] = [*why.get(name, []), *more]
-        if not why or not _may_be_held(state, list(why)):
-            return None
-        from app.graph import what_a_revert_broke
+        from app.graph.workflow import _handing_on
 
-        reverts = what_a_revert_broke._reverts(root, defect)
-        change = str(reverts[-1].get("diff") or "") if reverts and reverts[-1].get("stage") == stage else ""
-        brief = str(getattr(state.get("document"), "text", "") or "")
-        text = reason(root, brief, why, unit=units, change=change)
-        _awaiting(root, list(why), why, units)
-        _note(state, stage, defect, index, "; ".join(f"{title_of(n)}: {w[0]}" for n, w in why.items()))
-        logger.warning("A fix was put back for breaking the locked test(s) %s; they are judged against the brief now",
-                       ", ".join(title_of(n) for n in why))
-        return _to_the_dispute(state, text, contested=list(why),
-                               **{**update, "remediation": cycle, "defect_cursor": index + 1})
+        return _handing_on(**{**update, "remediation": cycle, "defect_cursor": index + 1, **fields})
     except Exception:  # noqa: BLE001 - the revert stands, as before
         logger.debug("Could not judge a locked test after a revert", exc_info=True)
+        return None
+
+
+def after_a_batch_revert(state: Any, cycle: Any, put_back: Sequence[tuple[int, str]], broke: Sequence[str],
+                         batch_stage: str) -> dict[str, Any] | None:
+    """The dispute's fields (stage, reason, contested tests) after fixes of a batch were put back for breaking a locked
+    test that is to be judged; else None. `put_back`: (defect index, its fix stage) of each fix put back;
+    `batch_stage`: the stage the batch was measured under. Each locked test is judged once. Never raises."""
+    try:
+        outputs = state.get("specialist_outputs") or {}
+        return _judged_after_reverts(state, cycle, [(index, outputs.get(stage), stage) for index, stage in put_back],
+                                     broke, batch_stage)
+    except Exception:  # noqa: BLE001 - the revert stands, as before
+        logger.debug("Could not judge a locked test after a batch was put back", exc_info=True)
         return None
 
 
@@ -687,6 +726,6 @@ def held_for_a_ruling(root: str | Path | None, keys: Iterable[str]) -> str:
 
 
 __all__ = ["ASKED", "HELD", "OPENING", "PASSES_NOW", "RECORD_KIND", "RULINGS", "SUPPORTS_THE_LOCKED_TEST",
-           "SUPPORTS_THE_OTHER_SIDE", "after_a_revert", "before_the_fixer", "contested_entries", "contested_in", "evidence",
+           "SUPPORTS_THE_OTHER_SIDE", "after_a_batch_revert", "after_a_revert", "before_the_fixer", "contested_entries", "contested_in", "evidence",
            "held_for_a_ruling", "link", "link_a_candidate", "link_a_kept_fix", "link_a_revert", "names_the_test",
            "reason", "rule", "ruling_on", "the_brief_s_sentences", "title_of"]

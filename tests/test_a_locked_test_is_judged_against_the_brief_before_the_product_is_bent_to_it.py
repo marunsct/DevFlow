@@ -235,6 +235,35 @@ def test_a_fix_put_back_with_no_evidence_on_the_locked_test_is_put_back_as_befor
     assert update.get("stage") != "acceptance_dispute"
 
 
+@pytest.mark.parametrize("culprits", [[0, 1], [1]], ids=["the whole batch put back", "one fixer put back"])
+def test_a_batch_put_back_for_breaking_a_locked_test_sends_that_test_to_the_judge_once(
+        tmp_path, monkeypatch, culprits):
+    """Parallel mode measures fixes as a batch: a batch fix put back for breaking a locked test, its change citing the
+    brief, goes to the judge at once as a fix alone does; the test is judged once however many fixes broke it."""
+    from app.graph.nodes.fixes import defect_fix_gather_node
+
+    root = _a_locked_workspace(tmp_path, outcome="passed")
+    names = [f"defect_fix_2_{index}" for index in (0, 1)]
+    put_back = [names[index] for index in culprits]
+    monkeypatch.setattr(engineering, "after_a_batch",
+                        lambda *args, **kwargs: ([f"acceptance: acceptance/test_counts.py \u203a {TEST}"], put_back))
+    monkeypatch.setattr("app.graph.workflow._settle_the_fix",
+                        lambda state, cycle, index, stage, result, **kwargs: (
+                            {"remediation": cycle, "specialist_outputs": state["specialist_outputs"]}, False))
+    cited = SpecialistOutput(changed_files=["words/count.py"],
+                             decisions=["Kept an apostrophe inside a word, as the brief's rule says"])
+    state = a_state(root, a_defect("The word count splits an apostrophe"), a_defect("A word with a digit is split"),
+                    document=SimpleNamespace(text=BRIEF), fix_batch=[0, 1], fix_base_commit="base",
+                    specialist_outputs={names[0]: cited, names[1]: cited})
+
+    update = defect_fix_gather_node(state, the_fix_stage.CONFIG)
+
+    assert update.get("stage") == "acceptance_dispute" and update["dispute_contested"] == [TEST]
+    assert update["dispute_reason"].count(f"- `{TEST}`") == 1, "one test, judged once"
+    assert update["fix_batch"] == [] and update["fix_base_commit"] == ""
+    assert not BANNED.search(update["dispute_reason"])
+
+
 # --- the judge rules on a contested test that passes (LF.2383) --------------------------------------------------------
 
 

@@ -152,7 +152,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
 - M2.11 The chained cut can put a resource's plain list read in a later part than its create: the second medium-1 cut gave
   part 1 `POST /tasks` and `GET/PATCH/DELETE /tasks/{id}` but moved `GET /tasks` (one brief line holding the list and its
   filters) to part 2. Part 1 delivered records it could not list. Its hidden score fell to 7/17, against 12/17 for the
-  first cut's part 1, with most losses answered 405 on the list. A cut should keep the unfiltered list with the create
+  first cut's part 1, with lost tests answered 405 (Method Not Allowed) on the list. A cut should keep the unfiltered list with the create
   and move only the filters, or the fit check should flag a create whose list is in a later part.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)

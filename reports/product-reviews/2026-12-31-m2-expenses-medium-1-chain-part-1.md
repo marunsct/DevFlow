@@ -16,7 +16,7 @@ a person uses) started by itself at 06:01 and is running.
   first chain's part 1 (4.7 h), with 0 defects left open. Part 2 started by itself. This is the first medium-1 chain on
   this SHA past part 1 without a memory kill so far.
 - It scores 7/17 against the whole medium-1 brief, against 12/17 for the first chain's part 1. The scorer marks it a SILENT
-  LOSS, but most of the losses come from how this cut was made. Part 1 got `POST /tasks` and the single-task routes,
+  LOSS, but several of the losses come from how this cut was made. Part 1 got `POST /tasks` and the single-task routes,
   while `GET /tasks` (the list, in the same brief line as its filters) went to part 2. The product has no list route,
   so hidden tests that read the list ("nothing is stored") are answered 405. Filed as M2.11. Scoring a part against its
   whole brief is M2.6.

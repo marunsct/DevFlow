@@ -8,9 +8,10 @@ previous part's delivered product (a run seeded from a run, `server.change_reque
 green tests are held as its regression baseline when its own suite is locked (`acceptance.regression_contract`).
 
 The cut is a model call, so it is checked mechanically and refused on any doubt (`refusal`): two or three parts, none
-empty, each but the last naming the interface it freezes for the next, each part's brief green by the fit check, and
-together the parts carry every statement of the brief (`run_fit.statements_in`). Refused, the brief runs as before,
-whole, with its notice and budget.
+empty, each but the last naming the interface it freezes for the next, each part's brief green by the fit check but
+for the structure the whole brief has too (`holds`, `run_fit.STRUCTURAL`: every part shares it, each built on the
+product before it), and together the parts carry every statement of the brief (`run_fit.statements_in`). Refused, the
+brief runs as before, whole, with its notice and budget.
 
 The plan of the parts travels with the runs in `PLAN_FILE`: which run built which part and how it ended (`settle`), and
 what the next part's start request is (`next_part`), which the runner sends, once, when a part is delivered
@@ -157,11 +158,38 @@ def uncovered(brief: str, parts: tuple[Part, ...] | list[Part]) -> list[str]:
     return [said for said in statements_in(brief) if _plain(said) and _plain(said) not in carried]
 
 
+def own_text(part: Part) -> str:
+    """What a part adds, as the fit check measures it: its title and its own text, not the interface it is handed."""
+    return f"# {part.title}\n\n{part.text}"
+
+
+def holds(fit: dict[str, Any], structure: dict[str, Any]) -> str:
+    """How a part's fit fails the cut, or "" when it holds: green by the fit check, or green but for the structure the
+    whole brief has too (`structure`, `run_fit.structure_of` the brief's fit) with its size measured. Every part of a
+    brief shares that structure - a later part is built on the product before it, its database server, its page with
+    its service and accounts - so the first part, which keeps the page and the accounts, could never be green (LF.2446).
+    Pure."""
+    from app.graph import run_fit
+
+    fit = fit or {}
+    if fit.get("verdict") == run_fit.GREEN:
+        return ""
+    left = run_fit.but_for_the_structure(fit, structure)
+    measured = bool(left.get("size")) and left.get("size") != run_fit.SIZE_NOT_MEASURED
+    if left.get("excused") and left.get("verdict") == run_fit.GREEN and measured:
+        return ""
+    why = "; ".join(left.get("reasons") or []) or str(left.get("size") or "not measured")
+    shared = "; ".join(left.get("excused") or [])
+    return (f"{fit.get('verdict') or 'not measured'} by the fit check ({why})"
+            + (f", besides what the whole brief has ({shared})" if shared else ""))
+
+
 def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callable[[str], dict[str, Any]] | None = None
             ) -> str:
     """Why this cut is not taken, or "" when it holds: two or three parts, none empty, each but the last naming the
-    interface it freezes, each part green by the fit check on what it adds (its own text), and every statement of the
-    brief in a part. `fit_of` is the fit check, the run's own (`run_fit.at_the_start`) unless given."""
+    interface it freezes, each part green by the fit check on what it adds (its own text) but for the structure the
+    whole brief has too (`holds`), and every statement of the brief in a part. `fit_of` is the fit check, the run's own
+    (`run_fit.at_the_start`) unless given."""
     from app.graph import run_fit
 
     fit_of = fit_of or run_fit.at_the_start
@@ -175,11 +203,15 @@ def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callabl
         if number < len(parts) and not part.freezes.strip():
             return f"part {number} names no interface for the part after it"
     # Each part is measured on what it adds: the interface it is handed is built and held already.
+    structure: dict[str, Any] | None = None
     for number, part in enumerate(parts, start=1):
-        fit = fit_of(f"# {part.title}\n\n{part.text}") or {}
+        fit = fit_of(own_text(part)) or {}
         if fit.get("verdict") != run_fit.GREEN:
-            why = "; ".join(fit.get("reasons") or []) or "not measured"
-            return f"part {number} is {fit.get('verdict') or 'not measured'} by the fit check ({why})"
+            if structure is None:
+                structure = run_fit.structure_of(fit_of(brief) or {})
+            why = holds(fit, structure)
+            if why:
+                return f"part {number} is {why}"
     missing = uncovered(brief, parts)
     if missing:
         return f"{len(missing)} statement(s) of the brief are in no part, the first: {missing[0][:120]}"
@@ -241,15 +273,39 @@ def asking(model: Any) -> Callable[[str], str]:
 
 # The plan of the parts, kept in each part's workspace.
 
-def plan_of(parts: tuple[Part, ...] | list[Part], *, run_id: str = "") -> dict[str, Any]:
-    """The plan of a cut: each part with its title, its run's brief, what it freezes, and its run (the first part's is
-    the run that cut it)."""
+def plan_of(parts: tuple[Part, ...] | list[Part], *, run_id: str = "", structure: dict[str, Any] | None = None
+            ) -> dict[str, Any]:
+    """The plan of a cut: each part with its title, its run's brief, what it adds (`own_text`, as the cut measured it),
+    what it freezes, and its run (the first part's is the run that cut it); and the structure the whole brief has
+    (`run_fit.structure_of`), which every part shares."""
     return {
         "at": datetime.now(timezone.utc).isoformat(),
+        "structure": dict(structure or {}),
         "parts": [{"title": part.title, "freezes": part.freezes, "brief": brief_of(parts, index),
-                   "run_id": run_id if index == 0 else "", "outcome": "", "why": ""}
+                   "adds": own_text(part), "run_id": run_id if index == 0 else "", "outcome": "", "why": ""}
                   for index, part in enumerate(parts)],
     }
+
+
+def past_the_envelope(plan: dict[str, Any] | None, index: int) -> str:
+    """Why part `index` (from 0) of a plan is past the measured envelope on its own, or "": red by the fit check on
+    what it adds, as the cut measured it, the structure the whole brief has left out (LF.2447). Measured on its run's
+    brief instead, the interface it is handed counts as its own (a later part naming every route of the part before it
+    was red for its routes after a cut that held), and the brief's shared structure made it red. A plan kept before
+    either was recorded is measured on the part's brief, as before. Never raises."""
+    from app.graph import run_fit
+
+    try:
+        parts = list((plan or {}).get("parts") or [])
+        part = parts[index] if 0 <= index < len(parts) and isinstance(parts[index], dict) else {}
+        fit = run_fit.at_the_start(str(part.get("adds") or part.get("brief") or ""))
+        left = run_fit.but_for_the_structure(fit, dict((plan or {}).get("structure") or {}))
+        if left.get("verdict") != run_fit.RED:
+            return ""
+        return "; ".join(left.get("reasons") or []) or "red"
+    except Exception as error:  # noqa: BLE001 - the part starts: the cut measured it already
+        degraded("chained_parts.past_the_envelope", error)
+        return ""
 
 
 def write(root: str | Path, plan: dict[str, Any]) -> None:
@@ -304,7 +360,7 @@ def at_intake(state: Any, model: Any, *, run_id: str, root: str | Path,
         if not done.parts:
             _record(run_id, f"the brief was not cut, so it runs whole: {done.why_not}", parts=0)
             return {"chained_parts": {"parts": [], "why_not": done.why_not}}
-        plan = plan_of(done.parts, run_id=run_id)
+        plan = plan_of(done.parts, run_id=run_id, structure=run_fit.structure_of(fit))
         write(root, plan)
         _name_the_run(run_id, plan, 0)
         _record(run_id, f"{CUT_SAID}: {len(done.parts)} parts ("
@@ -473,7 +529,8 @@ def _record(run_id: str, message: str, **fields: Any) -> None:
 
 __all__ = ["CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED",
            "NOT_FINISHED", "NOT_STARTED", "NO_DEFERRAL_SAID", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part",
-           "RECORD_KIND", "asking", "at_intake", "brief_of", "builds_a_part", "cut", "enabled", "name_of", "next_part", "outcomes", "part_of", "parts_in", "plan_of", "read", "refusal",
+           "RECORD_KIND", "asking", "at_intake", "brief_of", "builds_a_part", "cut", "enabled", "holds", "name_of",
+           "next_part", "outcomes", "own_text", "part_of", "parts_in", "past_the_envelope", "plan_of", "read", "refusal",
            "request_for", "said", "settle", "started", "uncovered", "write"]
 
 

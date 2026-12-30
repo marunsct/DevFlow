@@ -154,7 +154,7 @@ async def start_the_next_part(runner: Any, previous: Any) -> str | None:
 
 
 async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
-    from app.graph import chained_parts, run_fit
+    from app.graph import chained_parts
     from app.models.model_pin import as_the_run
     from app.server import change_request_runs
 
@@ -178,11 +178,11 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
               why="a later part starts from the previous part's product, and runs seeded from a run are switched "
                   "off (CHANGE_REQUEST_RUNS)")
         return None
-    fit = await asyncio.to_thread(run_fit.at_the_start, str(following.get("brief") or ""))
-    if run_fit.needs_confirmation(fit):
+    # Measured as the cut measured it: what the part adds, without the structure the whole brief has (LF.2447).
+    past = await asyncio.to_thread(chained_parts.past_the_envelope, plan, int(following["part"]) - 1)
+    if past:
         _note(previous.run_id, NOT_STARTED, part=following["part"],
-              why="the part's brief is past the measured envelope on its own: "
-                  + ("; ".join(fit.get("reasons") or []) or "red"))
+              why=f"the part's brief is past the measured envelope on its own: {past}")
         return None
 
     tenant_id = previous.tenant_id

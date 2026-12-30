@@ -75,7 +75,7 @@ _ANNOTATION = re.compile(r"\s*\((?:a success measure|an MVP feature)[^)]*\)\s*$"
 class Criterion:
     id: str
     text: str
-    source: str  # "brief" | "intake"
+    source: str  # "brief" | "intake" | "specification"
     #: The brief's feature lines this criterion carries as well (`FEWER_OVERLAPPING_CRITERIA`): each is proven by its
     #: tests, so it is traced here rather than numbered again.
     covers: tuple[str, ...] = ()
@@ -269,6 +269,31 @@ def number(brief: str, intake: Any = None) -> list[Criterion]:
             seen[key] = len(criteria)
             criteria.append(Criterion(id=f"AC-{len(criteria) + 1}", text=text, source="brief"))
     return criteria
+
+
+#: A specification's own label on a criterion: "AC-3:", "**AC-3** -", "AC-3." at the start of its line.
+_ITS_OWN_ID = re.compile(r"^\s*\**\s*(AC-\d+)\s*\**\s*[:.)\u2013\u2014-]?\s*", re.I)
+
+
+def from_specification(lines: Iterable[Any]) -> list[Criterion]:
+    """AC-1..n from the approved specification's own acceptance criteria, for a brief and an intake that give none.
+
+    Measured on two runs (a prose brief with no list under a heading, an intake with no success measures): nothing was
+    numbered, the author handed straight on to sprint planning, and the run shipped with no suite locked while its
+    specification held AC-1..AC-13. The specification's ids are kept when every line carries one and none repeats -
+    its interface contract names criteria by them - else its lines are numbered in order."""
+    texts: list[tuple[str, str]] = []
+    for line in lines or ():
+        text = " ".join(str(line or "").split())
+        if not text:
+            continue
+        found = _ITS_OWN_ID.match(text)
+        texts.append((found.group(1).upper() if found else "", _plain(text[found.end():] if found else text)))
+    texts = [(given, text) for given, text in texts if _key(text)]
+    ids = [given for given, _ in texts]
+    keep = all(ids) and len(set(ids)) == len(ids)
+    return [Criterion(id=given if keep else f"AC-{index}", text=text, source="specification")
+            for index, (given, text) in enumerate(texts, start=1)]
 
 
 # --- FEWER_OVERLAPPING_CRITERIA (review 2026-12-09, small item 8) -------------------------------------------------------

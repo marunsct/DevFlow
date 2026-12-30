@@ -164,11 +164,47 @@ def test_the_author_numbers_the_criteria_and_records_what_it_cannot_test(tmp_pat
     assert "AC-1" in (tmp_path / "docs" / "acceptance_criteria.md").read_text()
 
 
-def test_no_criteria_means_no_suite(tmp_path, gated) -> None:
-    state = _state(tmp_path)
-    state["document"] = SimpleNamespace(text="Make something nice.")
+#: A brief all in prose: no list under a heading, so nothing in it is numbered.
+PROSE_BRIEF = ("# Dupes\n\nA command-line program that finds files with the same content under a folder and prints "
+               "each group of duplicates, largest first, so a person can decide what to delete.\n")
+SPECIFICATION_CRITERIA = [
+    "AC-1: `dupes <folder>` prints each group of files with the same content, one path a line, groups apart",
+    "AC-2: groups are printed largest first",
+    "AC-3: a folder that does not exist exits 2 and says so on standard error",
+]
+
+
+def test_criteria_the_brief_and_intake_do_not_give_are_numbered_from_the_approved_specification(
+        tmp_path, gated, one_sprint) -> None:
+    """Measured on two runs (a CLI finding duplicate files, a room-booking service): the brief was all prose and the
+    intake named no success measures, so no criterion was read; the author handed straight on to sprint planning while
+    the approved specification held its own acceptance criteria, and the run shipped with no suite locked - "not
+    deliverable" on two products that passed every hidden test."""
+    gated.answers["acceptance_author"] = [SimpleNamespace(blockers=[])]
+    state = _state(tmp_path, technical_specification=SimpleNamespace(acceptance_criteria=SPECIFICATION_CRITERIA))
+    state["document"] = SimpleNamespace(text=PROSE_BRIEF)
+
     update = nodes.acceptance_author(state, CONFIG, CTX)
-    assert update["stage"] == "scrum_master" and gated.asked == []
+
+    assert gated.asked == ["acceptance_author_0"] and update["stage"] == "acceptance_review"
+    assert [(c.id, c.text) for c in suite.criteria(tmp_path)] == [
+        ("AC-1", "dupes <folder> prints each group of files with the same content, one path a line, groups apart"),
+        ("AC-2", "groups are printed largest first"),
+        ("AC-3", "a folder that does not exist exits 2 and says so on standard error"),
+    ]
+    [record] = [d for d in update["decisions"] if d["point"] == "acceptance_tests"]
+    assert "specification" in record["decision"] and "AC-1" in record["decision"]
+
+
+def test_with_no_criteria_anywhere_the_run_stops_rather_than_planning_sprints_with_no_suite(tmp_path, gated) -> None:
+    state = _state(tmp_path, technical_specification=SimpleNamespace(acceptance_criteria=[]))
+    state["document"] = SimpleNamespace(text=PROSE_BRIEF)
+
+    update = nodes.acceptance_author(state, CONFIG, CTX)
+
+    assert update["stage"] == "escalation" and gated.asked == []
+    assert "no acceptance criteria" in update["escalation"]["error"].lower()
+    assert suite.criteria(tmp_path) == []
 
 
 def _authored(root: Path, spec: str) -> None:
@@ -473,3 +509,17 @@ def test_a_suite_the_lead_has_read_is_locked_at_the_limit_without_asking_again(t
         last = nodes.acceptance_review(_state(tmp_path, acceptance_round=nodes.MAX_ACCEPTANCE_ROUNDS), config, CTX)
 
     assert gated.asked == [] and last["stage"] == "scrum_master" and suite.is_locked(tmp_path)
+
+
+@pytest.mark.parametrize(("lines", "ids"), [
+    (["AC-2: groups are printed largest first", "AC-5 - an empty folder prints nothing"], ["AC-2", "AC-5"]),
+    (["groups are printed largest first", "an empty folder prints nothing"], ["AC-1", "AC-2"]),
+    (["AC-1: groups are printed largest first", "AC-1: an empty folder prints nothing"], ["AC-1", "AC-2"]),
+], ids=["its own ids kept", "no ids numbered", "a repeated id numbered"])
+def test_the_specification_s_own_criterion_ids_are_kept_only_when_each_line_has_its_own(lines, ids) -> None:
+    from app.acceptance.criteria import from_specification
+
+    found = from_specification(lines)
+
+    assert [c.id for c in found] == ids
+    assert [c.text for c in found] == ["groups are printed largest first", "an empty folder prints nothing"]

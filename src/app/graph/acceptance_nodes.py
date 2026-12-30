@@ -640,8 +640,9 @@ def acceptance_author(state: Any, config: RunnableConfig, ctx: Context) -> dict[
         brief = getattr(state.get("document"), "text", "") or ""
         criteria = number(brief, state.get("product_intake"))
         if not criteria:
-            logger.warning("No acceptance criteria could be read from the brief or the intake")
-            return _handing_on(stage="scrum_master")
+            # Never a silent hand-on to sprint planning with nothing to lock (measured on two runs: a prose brief, an
+            # intake with no success measures, and a release with no suite while the specification held AC-1..AC-13).
+            return _criteria_from_the_specification(state, config, ctx, root)
         suite.save_criteria(root, criteria)
         # The brief's requirement and constraint lines numbered as criteria, recorded once, when first numbered (PQ.1).
         from app.acceptance.brief_requirements import decision
@@ -654,6 +655,41 @@ def acceptance_author(state: Any, config: RunnableConfig, ctx: Context) -> dict[
             record_decision(state, update, **added)
             return update
     return _writing_the_suite(state, config, ctx, root, criteria)
+
+
+#: Why a run with no criteria from the brief, the intake or the specification stops before any sprint is planned.
+NO_CRITERIA = (
+    "No acceptance criteria could be numbered: the brief lists fewer than two behaviours, the intake gives no success "
+    "measures and the approved specification states no acceptance criteria. Nothing is built without a suite to lock; "
+    "every sprint gate and the release would say \"every acceptance criterion passes\" over nothing."
+)
+
+
+def _criteria_from_the_specification(state: Any, config: RunnableConfig, ctx: Context, root: str) -> dict[str, Any]:
+    """The suite written from the approved specification's own criteria, recorded as a decision; the run stopped
+    (`_escalate_to_a_human`) when it states none either."""
+    from app.acceptance.criteria import from_specification
+    from app.decisions import record_decision
+    from app.graph.workflow import _escalate_to_a_human
+
+    criteria = from_specification(getattr(state.get("technical_specification"), "acceptance_criteria", None) or ())
+    if not criteria:
+        logger.error("No acceptance criteria could be read from the brief, the intake or the specification")
+        return _escalate_to_a_human(state, error=NO_CRITERIA)
+    logger.warning("No acceptance criteria could be read from the brief or the intake: %d numbered from the "
+                   "approved specification", len(criteria))
+    suite.save_criteria(root, criteria)
+    update = _writing_the_suite(state, config, ctx, root, criteria)
+    record_decision(
+        state, update, point="acceptance_tests",
+        question="Where do the acceptance criteria come from?",
+        options=["the approved specification's own criteria", "stop the run"],
+        decision=f"{criteria[0].id}..{criteria[-1].id} numbered from the approved specification's own criteria",
+        rationale=("The brief lists fewer than two behaviours and the intake gives no success measures, so neither "
+                   "numbers a criterion; the approved specification states its own, and the suite is written and "
+                   "locked from them as from the brief's."),
+    )
+    return update
 
 
 #: How a product fault the suite's writers named, changing nothing, reaches the fixers.

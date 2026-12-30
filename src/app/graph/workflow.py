@@ -623,6 +623,8 @@ class WorkflowGraphState(TypedDict, total=False):
     disputed_sprints: list[str]
     dispute_returns_to: str | None
     dispute_reason: str | None
+    # Locked tests that pass and are judged beside the failing ones, by title (`locked_test_judged_first`, LF.2383).
+    dispute_contested: list[str] | None
     carried_forward: list[str]
     lessons: list[str]
     milestone_plan: MilestonePlanOutput

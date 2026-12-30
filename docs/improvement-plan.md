@@ -93,8 +93,10 @@ defaults (D built in, E on, A and C off; C's rework open), 11 (arm tool in-perio
 side records, delivered-commit score). Finished and removed from 3.00: 4, 15, 21, 29, 41, 46, 50, 60, 64, 65.
 11:20 also deployed (1cb35f96): 27's pack pin (LF.2426, Spring Boot 4.1.4); item 3's mechanical part and item 7's small part
 (LF.2427-LF.2432: duplicate-unique creates, assertions that never read the product, steps on what was shown absent, contested
-at the lock, a repair keeps its distinguishing input, a held bound settled only when unstated). Still open: the model halves
-of 3 and 7 (offline replays first, need the model), 8, 12, C's rework, a new arm queue without D.
+at the lock, a repair keeps its distinguishing input, a held bound settled only when unstated). 12:15 deployed (eaa40e65, LF.2434-LF.2445): 8 (pace profile, records; bands not yet recalibrated), 12's always-on part
+and its switch `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` (off, an arm for the next queue), C's rework (two switches, off;
+23 finished). Still open: the model halves of 3 and 7 (offline replays need the model), 8's band recalibration once paced
+rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
@@ -218,23 +220,6 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    combination, then of each family), so the next 48 fill the twelve missing combinations four times each. After the
    week: make `queue` balanced at every prefix (start each family on a different row), with a test that fails on the
    old order.
-23. Review findings filtered below the severity their reviewer gave ship open (12-24, web-todo-react): over the week's
-   67 scored queue runs, 10 such findings in 5 runs (blocking recorded minor 3, major recorded minor 6, major recorded
-   medium 1), for example "over the brief's 500-line limit" and "the project's own type check fails"; a further 5 runs
-   released past a finding still of a gating severity. None cost a hidden test, and the release names each one
-   (`open_findings_at_release`), by design: a finding filtered on a green suite was measured more often wrong than right.
-   `GATING_FINDING_HOLDS_RELEASE` is on (compose) and held web-todo-react's release once; the findings were still open
-   after that one pass. After the week: read what the held pass did in these runs, and whether a finding that names a
-   brief's own stated limit should never be filtered. Also: a finding that a configured host goes into the listening address unchecked was named
-   at release as one that "says the product loses stored data" (notes-api-csharp); the data-loss reading misfired.
-   The first there with a hidden test lost (12-28 18:23, numerals-lib: 7/8 hidden, silent loss and false acceptance): the
-   milestone review gave [blocking] to a case fold that drops the second of two adjacent same letters in different
-   cases (`from_roman("MmXxIv")` answers 1014, not 2024), quoting the code line; it was recorded minor and shipped. Two
-   of today's runs had a filtered finding that named the real cause (also notes-api-ruby, item 52). Weigh keeping a
-   blocking finding that quotes the product's code and names a criterion it breaks from being filtered on a green suite.
-   Also 12-28 23:44, roombook-api (10/10): a [major] security finding that the README had shrunk to three lines was
-   recorded medium and shipped; no hidden test lost. And 12-29 05:29, textkit-lib (8/8): a milestone [major] finding
-   that the docstrings' escape sequences break the documented doctest check was recorded minor; no hidden test lost.
 24. Arm A (`LOCKED_SUITE_STRENGTHENED_BEFORE_LOCK`) ends after one round when the model offers no test, even with
    changes still unnoticed (12-24, notes-api-rust: 5 of 10 unnoticed, 0 offered, suite left at 0.5). In the week's
    arm-A transcripts this happened 4 times (unnoticed 1, 1, 2, 5), a fifth at 11:33 (notes-api-csharp, 4 unnoticed), and a sixth at 20:21 (notes-api-js, 8 of 10 unnoticed, suite left

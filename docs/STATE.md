@@ -5,7 +5,7 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-30 11:22 JST (written by `loop.sh state`). Harness 1cb35f96 committed; 1cb35f96 deployed.
+**As of:** 12-30 11:45 JST (written by `loop.sh state`). Harness eaa40e65 committed; eaa40e65 deployed.
 **Live, and stopped in the last day:** run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed
 **Last scored:** run-b9ecaa82 medium-2 20/20 (failed, 370 active min, handoff 0.75; scored 12-30 06:59 JST); run-37f9be71 web-todo 10/10 (completed, 165 active min, handoff 1.0; scored 12-30 06:51 JST); run-3fa78e16 roombook-api 10/10 (completed, 73 active min, handoff 1.0; scored 12-30 06:38 JST).
 <!-- /state:generated -->
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 1cb35f96 committed; 1cb35f96 deployed; the fix log's latest row LF.2432. |
+| Harness | eaa40e65 committed; eaa40e65 deployed; the fix log's latest row LF.2445. |
 | Runs | 3 live: run-7e5d37c0 failed at failed; run-f32580a8 failed at ?; run-bfe6a593 failed at failed. |
-| Switches | 56 fixes built in (always on); 105 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
+| Switches | 56 fixes built in (always on); 108 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 1cb35f96 (clean tree, 2026-12-30 11:20 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
+| Suites | `suite` green on eaa40e65 (clean tree, 2026-12-30 11:42 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -72,7 +72,9 @@ plus six angle reports (`...-arms|honesty|time|stages|platform|medium.md`); six 
 **Deployed 7f64029a 10:00 JST** (LF.2382-LF.2425, both suites green 20,271; egress proxy rebuilt, `nodejs.org` allowed): the review's
 items 1, 2, 4, 5, 6, 9, 11 and 10's defaults (D built in, E on, A and C off; `docs/owner-decisions.md` 12-30). Next: a new arm queue
 without D before any arm run (the old one names D and is refused); no run until the owner asks. **11:20: 1cb35f96 deployed**
-(LF.2426 Java pack on Spring Boot 4.1.4; LF.2427-2432 the suite read against itself before the lock). Left: the model halves of items 3/7 (offline replays need the model).
+(LF.2426 Java pack on Spring Boot 4.1.4; LF.2427-2432 the suite read against itself before the lock). **11:40: eaa40e65 deployed** (LF.2434-2445: cross-run pace profile and paced/waited minutes in every record;
+a review after every accepted escalation, never silent; arm C split into `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS` and
+`WORK_ORDERS_PROVED_BEFORE_THE_REVIEW`; `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` built, all three off). Left: the model halves of items 3/7.
 **12-29: owner pause 10:11-10:28.** 18:47: LF.2381 deployed (30c00827); worker restart cleared item 59; two runs resumed (mixed), tasks-api-change cannot (item 60).
 00. **Frozen week (over):** 12-23 08:55 to 12-30 06:51 JST on six versions (history in git, reviews `reports/reviews/2026-12-30-fable-frozen-week-*`).
    Start form for arm runs: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1

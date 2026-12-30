@@ -52,11 +52,55 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
+#: The only names of the scorer's own environment a product, its tests and the scorer's installs are given, as every
+#: sandbox command is (`app.tools.sandbox._ENV_PASSTHROUGH`): its locale, its zone and the way out to the network.
+_PASSED_ON = ("LANG", "LC_ALL", "TZ", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy")
+#: Where a stranger's PATH starts when nothing of the scorer's is left on it.
+_A_PLAIN_PATH = "/usr/local/bin:/usr/bin:/bin"
+
+
+def a_stranger_s_path(path: str) -> str:
+    """`path` without the programs of any interpreter environment (a folder beside a `pyvenv.cfg`, the scorer's own
+    among them, or the scorer's own interpreter's folder) and without a project's tool folder (`node_modules/.bin`):
+    the folders a stranger's machine has, not the harness's (LF.2408)."""
+    own = os.path.realpath(os.path.join(sys.prefix, "bin")) if sys.prefix != sys.base_prefix else ""
+    kept: list[str] = []
+    for entry in str(path or "").split(os.pathsep):
+        if not entry or entry in kept:
+            continue
+        real = os.path.realpath(entry)
+        if real == own or os.path.isfile(os.path.join(os.path.dirname(real), "pyvenv.cfg")) \
+                or real.replace(os.sep, "/").endswith("/node_modules/.bin"):
+            continue
+        kept.append(entry)
+    return os.pathsep.join(kept) or _A_PLAIN_PATH
+
+
+def a_product_s_environment() -> dict:
+    """The environment a scored product starts in, built from nothing (LF.2407): `_PASSED_ON`, a stranger's PATH, a home
+    of the scorer's own (caches kept across scores, never the worker's home), and where the scorer's browsers are.
+
+    Measured: the scorer started each product with the worker's whole environment, less `VIRTUAL_ENV`: every scored
+    product, a program a model wrote, was handed the database's, the signing key's, the object store's and the model
+    providers' secrets, the harness's settings and import path, and a PATH led by the harness's own virtualenv, whose
+    `gunicorn` a start file ran by its bare name - a product that crashed on a tool it never shipped, and one class of
+    product that would pass on tools it never shipped. Not the scorer's own virtualenv either: a start script that
+    honoured `VIRTUAL_ENV` started the scorer's interpreter and failed every hidden test.
+    """
+    environment = {key: os.environ[key] for key in _PASSED_ON if os.environ.get(key)}
+    environment["PATH"] = a_stranger_s_path(os.environ.get("PATH", ""))
+    home = RUNNERS / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    environment["HOME"] = str(home)
+    browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or os.path.expanduser("~/.cache/ms-playwright")
+    if os.path.isdir(browsers):
+        environment["PLAYWRIGHT_BROWSERS_PATH"] = browsers
+    return environment
+
+
 def _run(argv: list[str], cwd: Path, env: dict | None = None, timeout: int = 900) -> subprocess.CompletedProcess:
-    # Not the scorer's own virtualenv: a product's start script that honours VIRTUAL_ENV started the scorer's interpreter
-    # (without the product's framework) and failed every hidden test. A stranger starts it with no one else's active.
-    inherited = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
-    return subprocess.run(argv, cwd=cwd, env={**inherited, **(env or {})}, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(argv, cwd=cwd, env={**a_product_s_environment(), **(env or {})}, capture_output=True,
+                          text=True, timeout=timeout)
 
 
 def _node_runner() -> Path:

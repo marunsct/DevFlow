@@ -103,6 +103,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   in 12 run records with sh and 10 with bash on cba9b18e-5c8656ca, league-api in Measure run 2 among them. Check it with the start probe the
   release already runs (stranger replay), not as a one-shot command. Earlier program refusals (`hours`, `split`) were LF.1741's. Recurred for a product's own program:
   wordstats-cli in Measure run 2 shipped 10 contract lines unchecked ("'wordstats' is not permitted"); find why LF.1741 missed it.
+- M2.8 A chained part that cannot defer an interface-bound criterion can die on one stuck defect the whole build passes:
+  medium-2 chained part 1 (419 min, 12 rounds) ended not deliverable on AC-7 (`POST /auth/register` answered 401 without a
+  token; the brief exempts the auth routes by "Every other request"), left open 10 times, 2 fixes reverted; the whole
+  medium-2 build passed every hidden test. The part prompts carried the brief's sentence verbatim (the plan's `freezes`
+  paraphrase dropped "other" but reached no prompt). Look at why ten fixes missed a one-route exemption before changing
+  the no-defer rule.
 - M2.2 The registry lookup note before drafting a manifest gives counts only ("8 asked of packagist, 2 found"): name the names
   not found, so platform entries are told from a lookup fault.
 - M2.3 Schema conformance reads a constructor call in a record's example as a field: the openhours-lib spec's `Shop` line

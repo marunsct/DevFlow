@@ -64,7 +64,8 @@ def _the_partial_delivery(state: dict[str, Any], criteria: list[dict[str, Any]])
     def listed(ids: list[str]) -> list[str]:
         return [f"- {cid}: {_one_line(text.get(cid))}" if text.get(cid) else f"- {cid}" for cid in ids] or ["- none"]
 
-    lines += [f"## {PARTIAL}", "", said(partial), "", "Proven by the accepted sprints:", "",
+    by = "the accepted sprints and the best attempt" if partial.get("version") == "best" else "the accepted sprints"
+    lines += [f"## {PARTIAL}", "", said(partial), "", f"Proven by {by}:", "",
               *listed(list(partial.get("proven") or [])), "", "Not proven:", "",
               *listed(list(partial.get("not_proven") or [])), ""]
     return lines

@@ -723,6 +723,8 @@ class WorkflowGraphState(TypedDict, total=False):
     # The last rung: a stuck sprint's decision. See `app.graph.escalation`.
     escalation: dict[str, Any] | None
     escalation_count: int
+    # The same counted where each was: "design", or the sprint's number ("1", "2"); `MAX_ESCALATIONS` holds for each.
+    escalations_by_sprint: dict[str, int]
     # Of those, the ones about the design (an architecture review still asking for changes): they say nothing about
     # whether the build model can build, so the build rung does not count them (`GraphContext.the_model_for_this_attempt`).
     design_escalation_count: int

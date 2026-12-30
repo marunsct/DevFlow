@@ -23,9 +23,11 @@ def sprint_advance_node(state: WorkflowGraphState, config: RunnableConfig) -> di
     summary = _record_sprint_summary(state, "Completed")
     # The best product of the sprint just accepted is not the next sprint's: found in a code review, its record
     # stayed, and the next sprint's first batch was undone for passing fewer tests than the last one's best.
-    from app.graph import best_attempt
+    from app.graph import accepted_sprints, best_attempt
 
     if state.get("repository") is not None:
+        # What the accepted product passed, which later stop rules weigh a later measurement against (LF.2399, LF.2401).
+        accepted_sprints.record(state["repository"].root_path, int(state.get("current_sprint_index", 0)) + 1)
         best_attempt.forget(state["repository"].root_path)
     # What this sprint hands the next one's lead: findings it neither fixed
     # nor was blocked by, and what failed repeatedly. See `app.sprint.record`.

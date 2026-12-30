@@ -171,9 +171,16 @@ def note(root: str | Path) -> None:
         commit = ci.commit(root, f"Best attempt so far: {passed} acceptance tests pass")
         if not commit:
             return
+        # Which tests and criteria it passed, so a stop can tell whether it holds all an accepted sprint proved
+        # (LF.2401, `partial_delivery`).
+        from app.acceptance import suite
+        from app.graph.accepted_sprints import passed_criteria, passed_tests
+
+        saved = suite.last_result(root) or {}
         (root / _FILE).parent.mkdir(parents=True, exist_ok=True)
         (root / _FILE).write_text(
-            json.dumps({"passed": passed, "commit": commit, "tests": _the_suite(root)}) + "\n", encoding="utf-8")
+            json.dumps({"passed": passed, "commit": commit, "tests": _the_suite(root),
+                        "passing": passed_tests(saved), "criteria": passed_criteria(saved)}) + "\n", encoding="utf-8")
     except Exception as error:  # noqa: BLE001 - a record of the best is never worth a failed round
         degraded("best_attempt.note", error)
 

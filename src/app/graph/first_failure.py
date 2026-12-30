@@ -443,6 +443,82 @@ def refused_reason(refused: Sequence[tuple[str, str]], root: str | Path | None =
             + SPEND_A_LIMIT_ONCE)
 
 
+# --- a route the harness's own smoke passed, where locked tests are refused ------------------------------------------
+
+#: Answers that say a route is not there or is spent, read by their own rules: never evidence against the suite here.
+_NOT_A_REFUSAL_OF_THE_SUITE = frozenset({"404", "405", "429"})
+
+
+def refused_where_the_smoke_passed(root: str | Path | None) -> list[tuple[str, str]]:
+    """(test, what it said) for each locked test the latest measurement found refused - a 4xx other than "not there"
+    or a limit - at a route the harness's foundation smoke passed at its last asking; [] for none. Never raises.
+
+    The smoke asks the product the way the contract says, with fresh values of its own, so a route it passed works;
+    tests refused there are the suite's to answer for first (LF.2404). Measured on a medium run: the smoke made an
+    account, signed in, made and read a record, while nine locked tests stopped at the suite's sign-up helper answered
+    409 - it re-registered one fixed name in a fresh process - and fixers were sent at a product that passed 19 of 20
+    hidden tests. A route under the smoke's failing step is not counted: there the product is in question too.
+    """
+    if not root:
+        return []
+    try:
+        from app.acceptance import first_failing_step, foundation_smoke
+        from app.graph import fresh_evidence
+
+        last = foundation_smoke.last(root)
+        routes = [str(route) for route in last.get("routes") or []]
+        saved = fresh_evidence.latest(root) if routes else None
+        if not saved:
+            return []
+
+        def key(method: str, path: str) -> str:
+            resource = first_failing_step._resource(path)  # noqa: SLF001 - the round's own reading of a request
+            return f"{method.upper()} {resource}" if resource else ""
+
+        proved = {key(*route.split(" ", 1)) for route in routes if " " in route}
+        if last.get("held") is False:
+            proved.discard(key(str(last.get("method") or ""), str(last.get("path") or "")))
+        proved.discard("")
+        failed = [t for t in _the_tests_measured(saved) if t.get("outcome") == "failed"]
+        found: dict[str, str] = {}
+        for failure in first_failing_step.read([("", t) for t in failed], root):
+            answer = failure.answer
+            if (answer[:1] == "4" and answer not in _NOT_A_REFUSAL_OF_THE_SUITE and failure.request in proved
+                    and (name := str(failure.test.get("name") or ""))):
+                found.setdefault(name, f"{failure.request} answered {answer}")
+        return list(found.items())
+    except Exception:  # noqa: BLE001 - the product is blamed, as before
+        logger.debug("Could not weigh the suite's refusals against the foundation smoke", exc_info=True)
+        return []
+
+
+def suspect_reason(suspects: Sequence[tuple[str, str]], root: str | Path | None) -> str:
+    """Why the QA lead is asked about tests refused at routes the harness's smoke passed, with both measurements."""
+    from app.acceptance import foundation_smoke
+
+    last = foundation_smoke.last(root) if root else {}
+    shown = "; ".join(f"`{name}`: {said}" for name, said in suspects[:8]) + (
+        f"; and {len(suspects) - 8} more" if len(suspects) > 8 else "")
+    passed = ", ".join(foundation_smoke.STEPS.get(step, step) for step in last.get("passed") or [])
+    return (f"The harness's own smoke of the product passed at {', '.join(last.get('routes') or [])}"
+            + (f" ({passed})" if passed else "") + f", and {len(suspects)} locked test"
+            + ("s were" if len(suspects) != 1 else " was") + f" refused at the same route: {shown}. The suite is the "
+            "suspect before the product: look first at how these tests or their shared helper call the route - a fixed "
+            "value made twice, a missing or stale credential, a body the contract does not give - and repair the test "
+            "where it is the cause; a test that calls the route as the contract says stays as it is.")
+
+
+def _about_the_suspects(defect: Any, suspects: Sequence[tuple[str, str]]) -> bool:
+    """Whether `defect` is about the tests `suspects` names: its text names one of them, or one of their criteria."""
+    from app.acceptance.junit import tags_in
+
+    text = " ".join(str(getattr(defect, field, "") or "") for field in ("description", "actual_behavior"))
+    if any(name in text for name, _ in suspects):
+        return True
+    theirs = {tag for name, _ in suspects for tag in tags_in(name) if tag.startswith(("AC-", "CR-"))}
+    return bool(theirs & {tag for tag in tags_in(text) if tag.startswith(("AC-", "CR-"))})
+
+
 def _about_the_limit(defect: Any, spent: Sequence[tuple[str, str]]) -> bool:
     """Whether `defect` is about the refusals `spent` names: its text names the limit's answer, or its criterion is
     one of theirs."""
@@ -498,6 +574,22 @@ def held_as_a_dispute(state: Any, cycle: Any, index: int) -> dict[str, Any] | No
             return _handing_on(stage="acceptance_dispute", dispute_returns_to="test_and_triage", fix_base_commit="",
                                dispute_reason=refused_reason(spent, root)
                                + (f"\n{dispute_reason(defect, held)}" if held else ""))
+        # Tests refused at a route the harness's own smoke passed: the suite is the suspect, before any fixer (LF.2404).
+        suspects = refused_where_the_smoke_passed(root)
+        if suspects and _about_the_suspects(defect, suspects):
+            from app.graph.workflow import _a_dispute_may_be_held_now, _handing_on
+
+            if _a_dispute_may_be_held_now(state):
+                from app.observability import defect_ledger
+
+                defect_ledger.note("held for the lead", f"defect_fix_{state.get('test_round', 0)}_{index}",
+                                   defect=defect, round_=state.get("test_round", 0), index=index,
+                                   sprint=state.get("current_sprint_index", 0),
+                                   detail=f"{len(suspects)} test(s) refused at a route the foundation smoke passed")
+                logger.warning("Defect '%s': %d test(s) refused at a route the harness's smoke passed; the suite is "
+                               "judged before a fixer is sent", str(defect.description)[:80], len(suspects))
+                return _handing_on(stage="acceptance_dispute", dispute_returns_to="test_and_triage",
+                                   fix_base_commit="", dispute_reason=suspect_reason(suspects, root))
         if not _its_criteria(defect):
             return None
         from app.graph.workflow import _a_dispute_may_be_held_now, _handing_on
@@ -587,5 +679,6 @@ def after_a_write(root: str | Path, defect: Any) -> str:
 __all__ = [
     "HEADING", "MOST_SHOWN", "UNLOGGED_HEADING", "after_a_write", "dispute_reason", "for_a_fixer",
     "held_as_a_dispute", "held_for_the_lead", "named_by_a_review", "received", "refused_by_a_limit", "refused_reason",
+    "refused_where_the_smoke_passed", "suspect_reason",
     "result", "review_reason", "run_alone", "unlogged", "unlogged_section",
 ]

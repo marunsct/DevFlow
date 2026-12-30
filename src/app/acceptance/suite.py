@@ -7642,14 +7642,38 @@ _SETTLE_A_DISPUTE = (absences_a_longer_text_also_meets, picks_of_their_own_recor
 MOST_CODE_FOR_A_DISPUTE = 16000
 
 
+def _files_they_import(repo_root: Path, paths: Sequence[str]) -> list[str]:
+    """The workspace files `paths` (workspace-relative) import, as the harness's code graph resolves each language's
+    imports (`analysis.project_graph`), in the order the graph lists them; [] when it cannot say. Never raises."""
+    try:
+        from app.analysis.project_graph import build
+
+        graph = build(repo_root)
+    except Exception:  # noqa: BLE001 - no graph, no helpers shown first
+        return []
+    found: list[str] = []
+    for path in paths:
+        for target in (graph.get(path) or {}).get("imports") or []:
+            if target not in found and target not in paths:
+                found.append(str(target))
+    return found
+
+
 def the_code_for_a_dispute(repo_root: str | Path, names: Sequence[str], most: int = MOST_CODE_FOR_A_DISPUTE) -> str:
-    """The suite's files as a dispute is shown them, those holding a test of `names` first, cut at `most` characters.
+    """The suite's files as a dispute is shown them, those holding a test of `names` first, then the files those
+    import, then the rest, cut at `most` characters.
 
     In the runner's order the cut fell first on the files of the tests being judged (LF.1618): measured on one run, the
     suite's first two files filled the 16,000 characters, the file holding two of the three failing tests was never
-    shown, and the judge ruled on code it wrote out from memory - wrongly for all three."""
+    shown, and the judge ruled on code it wrote out from memory - wrongly for all three.
+
+    And the helpers they import come next, never last (LF.2402): measured on a medium run, nine failing tests stopped
+    at one line of the suite's shared sign-up helper, the helper's file sorted after the other test files and fell past
+    the cut, and the dispute ruled for 505 minutes on tests whose cause it was never shown. A helper outside the
+    suite's folder is shown too. What a file imports is read by the code graph, through each language's resolver."""
     root = Path(repo_root)
-    files = []
+    files: list[tuple[int, str, str]] = []
+    holding: list[Path] = []
     for path in suite_files(repo_root):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -7659,8 +7683,23 @@ def the_code_for_a_dispute(repo_root: str | Path, names: Sequence[str], most: in
         titles = [match.group(1 if python else 2).strip()
                   for match in (_A_PYTHON_TEST if python else _A_TEST_STARTS).finditer(text)]
         holds = any(_fails(title, [name]) for title in titles for name in names)
-        files.append((not holds, path.relative_to(root).as_posix(), text))
-    files.sort(key=lambda item: item[0])
+        files.append((0 if holds else 2, path.relative_to(root).as_posix(), text))
+        if holds:
+            holding.append(path)
+    imported = _files_they_import(root, [path.relative_to(root).as_posix() for path in holding]) if holding else []
+    ranked = {shown: rank for rank, shown, _ in files}
+    for shown in imported:
+        if ranked.get(shown) == 0:
+            continue
+        if shown in ranked:
+            files = [(1 if item[1] == shown else item[0], item[1], item[2]) for item in files]
+        else:
+            try:
+                files.append((1, shown, (root / shown).read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                continue
+    order = {shown: at for at, shown in enumerate(imported)}
+    files.sort(key=lambda item: (item[0], order.get(item[1], 0) if item[0] == 1 else 0))
     return "\n\n".join(f"--- {shown} ---\n{text}" for _, shown, text in files)[:most]
 
 

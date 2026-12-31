@@ -159,12 +159,17 @@ def project_snapshot(repo_root: str | Path, only_whether_empty: bool = False) ->
             "sprint builds: " + ", ".join(held_back) + "."
             if held_back else ""
         )
+        from app.agents import notes_in_place
+
+        # Kept where they were sent, the listing's changes stand through the conversation (LF.2460).
+        where = ("the workspace listing and the \"[Workspace update]\" notes after it give every file's latest line "
+                 "count" if notes_in_place.kept_in_place_switch.enabled() else
+                 "the workspace listing at the end of each request gives every file's current line count")
         return (
             f"The project's files as they stood when this stage started "
             f"({_when()}), numbered the way `read_file` numbers them. "
             "You do not need to read a file below to know what it says. Another "
-            "task may change a file after this point: the workspace listing at the "
-            "end of each request gives every file's current line count, and if it "
+            f"task may change a file after this point: {where}, and if it "
             "differs from the count here, read that file again before you change it."
             + omitted + "\n\n" + "\n".join(shown)
         )

@@ -511,7 +511,7 @@ def prompt_blocks(messages: list[dict[str, Any]], kwargs: dict[str, Any] | None 
             add("project_memory", memory - spec)
             text, size = text[memory:], size - memory
         stripped = text.lstrip()
-        if stripped.startswith("The workspace as it stands"):
+        if stripped.startswith(("The workspace as it stands", "The workspace as it stood here")):
             kind = "workspace"
         elif stripped.startswith(MEMORY_UPDATE_NOTE):
             # The note at the end of a call naming what a write changed since the memory was taken: the volatile

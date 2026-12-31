@@ -2,7 +2,9 @@
 
 A prompt cache reuses a request's prefix up to its first differing byte. The fixer's memory led with the code every
 fix changes, so the acceptance criteria and the specification behind it, the same for every fixer of a sprint, were
-read again on each call. With the switch on the same blocks come documents first; what is held does not change.
+read again on each call. With the switch on the same blocks come documents first; what is held does not change. The
+specification's sections are chosen by the defect, so they come after the code held whole (LF.2457): ahead of it, a
+second defect's sections made the server read the code, the largest part, again.
 """
 from __future__ import annotations
 
@@ -55,7 +57,7 @@ def test_on_a_fixer_s_memory_leads_with_the_documents(tmp_path):
     text, held = _render(root, "on", focus="Storage: notes do not survive", for_a_fixer=True)
     assert stable_memory_order.SAID in text
     criteria, spec = text.index("=== docs/acceptance_criteria.md"), text.index("=== docs/technical_specification.md")
-    assert criteria < spec < text.index("=== notes-api/storage.py") and spec < text.index("=== notes-api/titles.py")
+    assert criteria < text.index("=== notes-api/storage.py") < text.index("=== notes-api/titles.py") < spec
     assert "DATA_DIR/notes.json" in text and "Plans. Plans." not in text
 
 

@@ -168,6 +168,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   once more and one page test timed out ("element is not stable"); the part was "not deliverable" and the chain
   stopped. Recognise the acceptance step by what it runs (the suite's folder), not its exact text, or rerun once a
   locked test that already passed at release.
+- M2.14 The worker's pool processes keep their memory when idle: at 06:14 JST 01-01 the ten Celery children held
+  480-590 MB each (about 5.5 GB of the 9.9 GB Docker VM) with six runs live, the VM fell to 573 MB, and the kernel
+  killed a pool process (`ForkPoolWorker-4`, idle; no run lost work, by luck). Recycle a child that grew past a bound
+  once its task ends (`--max-memory-per-child`), keeping the owner's concurrency of 10, and measure the VM after.
+- M2.15 A start the server refuses (409) leaves a run in `created` that the API will not delete either (409): two so far
+  in Measure run 2, each retried by the bench under a new id. Say why the start was refused, and let the bench delete
+  or reuse what it created.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

@@ -159,7 +159,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   wordstats-cli the locked suite's oracle regex `[^\W_']+` dropped the apostrophe from words, the product copied it,
   and the product's correct unit test (an apostrophe stays inside a word) was marked skipped at release: a silent
   loss of 7/8. When a unit test and the locked suite disagree, decide from the brief which one is right before
-  skipping either; this is also evidence for review item 3 (LF.2449, expected values worked out blind).
+  skipping either; this is also evidence for review item 3 (LF.2449, expected values worked out blind). A second
+  case, notes-api-java: the set-aside unit test refused `{"title":123}` with 400 (the brief: the title is a string,
+  invalid input is refused), the product stored it with 201; no hidden test reaches it, so it cost no score.
 - M2.13 The stranger replay runs the locked acceptance suite again when the product's own CI file names it with other
   flags: `the_test_steps` leaves out only the pack's acceptance command as exact text. Medium-1 chain part 2 passed the
   locked suite 82/82 at release, then its CI step `pytest acceptance -q --confcutdir=acceptance --junitxml=...` ran

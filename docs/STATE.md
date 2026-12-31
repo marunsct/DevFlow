@@ -5,7 +5,7 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-01 08:22 JST (written by `loop.sh state`). Harness 5c148f72 committed; 5c8656ca deployed (not the same).
+**As of:** 01-01 08:22 JST (written by `loop.sh state`). Harness bfb60a44 committed; 5c8656ca deployed (not the same).
 **Live, and stopped in the last day:** run-54304826 running at test_and_triage; run-67da97d1 running at principal_architect; run-4e700be4 running at escalation; run-03eea75b running at principal_architect; run-646ac5ae running at technical_lead; run-38da7cb0 running at principal_architect
 **Last scored:** run-74fd7916 medium-2 19/20 (completed, handoff 1.0; scored 01-01 08:20 JST); run-2390df7b web-todo-react 10/10 (completed, 86 active min (55 paced, 31 waited on the model), handoff 1.0; scored 01-01 07:53 JST); run-162175f5 isbn-lib 9/9 (completed, 67 active min (44 paced, 23 waited on the model), handoff 1.0; scored 01-01 07:52 JST).
 <!-- /state:generated -->
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 5c148f72 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
+| Harness | bfb60a44 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
 | Runs | 6 live: run-54304826 running at test_and_triage; run-67da97d1 running at principal_architect; run-4e700be4 running at escalation; run-03eea75b running at principal_architect; run-646ac5ae running at technical_lead; run-38da7cb0 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
@@ -66,7 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 ## Next actions
 **12-31 owner pause** 10:27-23:55 JST (GPU); all six resumed 23:47-23:55 once the model server was ready.
 **01-01:** wordstats-cli 7/8 is Measure run 2's first small-brief loss (silent: wrong oracle in the locked suite, the right unit test set aside; M2.12).
-Medium-1 chain part 2: 16/17 vs the whole brief but "not deliverable" (stranger replay reran the locked suite, one flaky page test; M2.13), so no part 3.
+Both chains stopped at part 2 by the release replay, one part from done: medium-1 16/17 (M2.13), medium-2 19/20 (M2.16).
 **12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Starts at 12:10 and 12:53 cancelled in their first 40 min for chained cuts refused by harness bugs (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Six at once: four queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;
 starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`, no ARMS_KEPT_ON) and two capability lanes, medium-1 and medium-2 in

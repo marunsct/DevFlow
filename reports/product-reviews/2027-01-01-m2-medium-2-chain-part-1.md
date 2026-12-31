@@ -11,7 +11,7 @@ not paused. Part 2 (run-74fd7916) started by itself at 05:15.
 
 ## What happened
 
-- Delivered at the 4th test round with 15 of 15 criteria passing. This is the first medium-2 chain on this SHA past part 1:
+- Delivered: its last test round measured 15 of 15 criteria passing (48 of 48 tests). This is the first medium-2 chain on this SHA past part 1:
   the first chain's part 1 died on AC-7 (the register route refused without a token, M2.8).
 - The same failure showed again: in round 0 all 60 acceptance tests were answered 401. This time it was fixed. AC-15 (clerks
   cannot change the catalogue) was closed without a fixer.

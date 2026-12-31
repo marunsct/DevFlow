@@ -58,6 +58,7 @@ No firing signature yet (36): `ASK_SPECIFICATION`, `BUILDER_FACTS`, `CANONICAL_M
 | `LEAN_TOOL_LISTS` | Context and cost | on | 776 | 434 of 443 | 768 | 0 | not measured: needs 0 more on and 2 more off |
 | `NOTES_KEPT_IN_PLACE` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `OBSERVATION_FOLDING` | Context and cost | on | 797 | 429 of 443 | 20 | 1 | not measured: needs 0 more on and 1 more off |
+| `OLD_MESSAGES_FOLDED_WHEN_NEEDED` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `OPENING_ROOM_FOR_REVIEWS` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `QA_PROMPT_TRIMMED` | Context and cost | off | 3 | 0 of 0 | 2 | 735 | measured: hidden 1.00 on / 0.97 off; minutes 118.60 / 95.80 |
 | `READS_SIZED_TO_THE_ROOM` | Context and cost | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |

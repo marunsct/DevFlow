@@ -155,6 +155,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   filters) to part 2. Part 1 delivered records it could not list. Its hidden score fell to 7/17, against 12/17 for the
   first cut's part 1, with lost tests answered 405 (Method Not Allowed) on the list. A cut should keep the unfiltered list with the create
   and move only the filters, or the fit check should flag a create whose list is in a later part.
+- M2.12 A unit test that fails beside a green locked suite is set aside without being judged against the brief. On
+  wordstats-cli the locked suite's oracle regex `[^\W_']+` dropped the apostrophe from words, the product copied it,
+  and the product's correct unit test (an apostrophe stays inside a word) was marked skipped at release: a silent
+  loss of 7/8. When a unit test and the locked suite disagree, decide from the brief which one is right before
+  skipping either; this is also evidence for review item 3 (LF.2449, expected values worked out blind).
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

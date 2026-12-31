@@ -157,3 +157,28 @@ def test_with_the_switches_off_no_block_is_placed(product, monkeypatch, stage, o
 
     monkeypatch.setattr("app.agents.oldest_change_first.placed", lambda *a, **k: pytest.fail("placed"))
     assert _memory(product, stage, opening)
+
+
+def test_siblings_that_open_a_new_workspace_together_find_every_file_of_one_age(tmp_path, monkeypatch):
+    """Two readings at once: the second began after the first had read a file, and gave the rest a later age."""
+    names = [f"module_{n}.py" for n in range(6)]
+    for name in names:
+        (tmp_path / name).write_text(f"# {name}\n")
+    candidates = project_memory._candidates
+    readings: list[int] = []
+
+    def one_file_read_then_a_sibling_opens(root):
+        readings.append(1)
+        if len(readings) > 1:
+            yield from candidates(root)
+            return
+        first, *others = candidates(root)
+        yield first
+        yield others[0]
+        project_memory.current(tmp_path)
+        yield from others[1:]
+
+    monkeypatch.setattr(project_memory, "_candidates", one_file_read_then_a_sibling_opens)
+    project_memory.current(tmp_path)
+
+    assert set(project_memory.changed_when(tmp_path, names).values()) == {0}

@@ -218,3 +218,20 @@ def test_the_metadata_of_the_graph_around_a_call_is_kept(monkeypatch):
 
     assert config_for_this_run("defect_fix", "diagnosis")["config"]["metadata"] == {
         "langgraph_node": "fixes", "app_helper": "diagnosis"}
+
+
+def test_a_hosted_api_is_sent_no_key_it_may_find_too_long():
+    """A host that refuses a long key refuses the call, and every later call of the run then goes out with no key."""
+    server = _Server("https://api.example-host.com/v1")
+    run = _TASK_RUN.set("0f8c2f0a-6f0e-4c55-9b7e-1d6f5a2b3c4d")
+    try:
+        with asked_for("principal_architect", "0f8c2f0a-6f0e-4c55-9b7e-1d6f5a2b3c4d"):
+            server.ask("first", helper="specification_revision")
+            server.ask("second", helper="specification_revision")
+            server.ask("other", helper="specification_meaning")
+    finally:
+        _TASK_RUN.reset(run)
+
+    first, second, other = server.keys()
+    assert first == second != other and first.startswith("0f8c2f0a-6f0e-4c55-9b7e-1d6f5a2b3c4d:")
+    assert all(len(key) <= 64 for key in server.keys())

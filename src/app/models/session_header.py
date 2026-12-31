@@ -43,6 +43,7 @@ call, let no helper's request reuse the opening of the one before it. A helper's
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import os
 import re
 import threading
@@ -57,6 +58,10 @@ DEFAULT_SESSION_HEADER = "X-Olla-Session-ID"
 
 #: Longest value sent; a run id and a stage name are far shorter.
 _MOST_CHARS = 200
+
+#: Longest cache key sent to a hosted API. One that refuses a longer key refuses the call, and is sent no key again
+#: (`cache_hints.remember_the_refusal`), so one long key would cost every later call its own.
+_MOST_HOSTED_KEY_CHARS = 64
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._:\-]")
 
@@ -243,6 +248,14 @@ def conversation_key() -> str:
     return session_value(run, stage, f"{helper[0]}:{helper[1]}" if helper else _PART.get(), "conversation", "")
 
 
+def _short_enough_for_a_host(key: str) -> str:
+    """`key`, or its opening with a digest of the whole when it is longer than a hosted API may take."""
+    if len(key) <= _MOST_HOSTED_KEY_CHARS:
+        return key
+    digest = hashlib.sha256(key.encode()).hexdigest()[:16]
+    return f"{key[:_MOST_HOSTED_KEY_CHARS - len(digest) - 1]}:{digest}"
+
+
 def session_headers(environment: Mapping[str, str] | None = None) -> dict[str, str]:
     """The header naming the running call's session; empty when the setting is off."""
     name = session_header_name(environment)
@@ -267,7 +280,7 @@ def with_the_session_named(
 
     server = (str(address), str(model or ""))
     if not is_self_hosted(address, environment):
-        with_the_cache_key(payload, conversation_key(), "hosted", server, environment)
+        with_the_cache_key(payload, _short_enough_for_a_host(conversation_key()), "hosted", server, environment)
         return
     value = _this_request_s_session(environment)
     if not value:

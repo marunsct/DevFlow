@@ -178,7 +178,10 @@ def current(repo_root: str | Path) -> dict[str, str]:
             before = _FILES.get((key, relative))
             if before is None or before[2] != text:
                 _CHANGED[(key, relative)] = this_reading
-                _CHANGES_SEEN[key] = max(this_reading, _CHANGES_SEEN.get(key, 0))
+                # Not before a first reading has ended: siblings that open together read a new workspace at once, and
+                # what each finds is of the same first age.
+                if key in _CHANGES_SEEN:
+                    _CHANGES_SEEN[key] = max(this_reading, _CHANGES_SEEN[key])
             _FILES[(key, relative)] = (stat.st_mtime_ns, stat.st_size, text)
         files[relative] = text
     with _LOCK:

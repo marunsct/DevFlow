@@ -580,7 +580,7 @@ def fix_request(root: Path, path: str, defect: Any, failure: str, specification:
     from app.agents import project_memory
 
     if project_memory.enabled():
-        # The whole project as it is now, the files the failure names first,
+        # The whole project as it is now, chosen with the files the failure names first,
         # rather than only the files this one imports. See `app.agents.project_memory`.
         neighbours, held = project_memory.render(root, MEMORY_CHARACTERS, focus=f"{path}\n{failure}", for_a_fixer=True)
     else:

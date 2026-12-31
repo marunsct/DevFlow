@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 12-31 23:24 JST (written by `loop.sh state`). Harness 37d962eb committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-28d24dc0 paused at technical_lead; run-8a0452fe paused at security_review; run-7d9b2f92 paused at principal_architect; run-812352a9 paused at principal_architect; run-84f1cc81 paused at principal_architect; run-fd3f19af paused at principal_architect
+**As of:** 12-31 23:56 JST (written by `loop.sh state`). Harness f909c8c1 committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-7d9b2f92 running at architecture_review; run-84f1cc81 running at acceptance_author_1; run-812352a9 running at principal_architect; run-28d24dc0 running at specialist_testing_1; run-8a0452fe running at milestone_review; run-fd3f19af running at principal_architect
 **Last scored:** run-a4a6cf0f polls-api 9/9 (completed, 107 active min (68 paced, 38 waited on the model), handoff 1.0; scored 12-31 10:04 JST); run-68489b3c notes-api-csharp 9/9 (completed, 98 active min (68 paced, 30 waited on the model), handoff 1.0; scored 12-31 10:01 JST); run-3b9dd8ab tasks-api 10/10 (completed, 106 active min (70 paced, 36 waited on the model), handoff 1.0; scored 12-31 09:57 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 37d962eb committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2455. |
-| Runs | 6 live: run-28d24dc0 paused at technical_lead; run-8a0452fe paused at security_review; run-7d9b2f92 paused at principal_architect; run-812352a9 paused at principal_architect; run-84f1cc81 paused at principal_architect; run-fd3f19af paused at principal_architect. |
+| Harness | f909c8c1 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2455. |
+| Runs | 6 live: run-7d9b2f92 running at architecture_review; run-84f1cc81 running at acceptance_author_1; run-812352a9 running at principal_architect; run-28d24dc0 running at specialist_testing_1; run-8a0452fe running at milestone_review; run-fd3f19af running at principal_architect. |
 | Switches | 56 fixes built in (always on); 108 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -66,7 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**12-31 10:27 JST: owner pause** of all six runs (GPU); 23:25: resume when the model server is back (watcher).
+**12-31 owner pause** 10:27-23:55 JST (GPU); all six resumed 23:47-23:55 once the model server was ready.
 **12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Starts at 12:10 and 12:53 cancelled in their first 40 min for chained cuts refused by harness bugs (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Six at once: four queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;
 starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`, no ARMS_KEPT_ON) and two capability lanes, medium-1 and medium-2 in

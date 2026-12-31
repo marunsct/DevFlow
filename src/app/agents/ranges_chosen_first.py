@@ -16,6 +16,9 @@ and its lines are in the file (at most `MOST_LINES` of one). The memory then hol
 file, under `SAID`; the other code files only in the outline, to be read by range; the documents as before. Asked
 once per stage visit (`chosen` remembers its answer); a call that names nothing leaves the memory as it was.
 
+With `CANONICAL_MEMORY` on, the outline comes before what failed and the request (LF.2459): every such call shares it
+until the code changes, so a server's prompt cache reuses it.
+
 A transcript record (`RECORD_KIND`) keeps the ranges, for `loop.sh effects` (`effects_lines`): reads in those stages,
 repeat reads, and the files read that no range named. Nothing here names a language or a framework. Never raises.
 """
@@ -124,15 +127,20 @@ def _what_failed(opening: str) -> str:
 
 
 def _prompt(opening: str, outline_text: str) -> str:
+    from app.agents.canonical_memory import enabled as canonical_order
+
     failed = _what_failed(opening)
+    outlined = f"An outline of the project's code, each definition and test with its first and last line:\n{outline_text}\n\n"
+    first = canonical_order()
     return (
         "A stage of the build is about to start on the request below. The project is too large to hold whole, so its "
         "memory will hold only the lines you name.\n\n"
+        + (outlined if first else "")
         + (f"What failed, which this work plans around - name first the lines it points at:\n{failed}\n\n"
            if failed else "")
         + f"The request:\n{str(opening)[:MOST_ASK_CHARACTERS]}\n\n"
-        f"An outline of the project's code, each definition and test with its first and last line:\n{outline_text}\n\n"
-        f"Name at most {MOST_RANGES} ranges of lines this work needs to read, most needed first, each as "
+        + ("" if first else outlined)
+        + f"Name at most {MOST_RANGES} ranges of lines this work needs to read, most needed first, each as "
         "`file: lines a-b` with the file's path as the outline writes it. Answer with one JSON object with the field "
         "`ranges`, a list of those strings, nothing else."
     )

@@ -10,6 +10,11 @@ and the project's map of definitions and answers `{files, symbols,
 hypothesis}`; a file is kept only if it exists, may be written, and - when
 symbols are named - holds one of them. The hypothesis is logged as the
 defect's diagnosis.
+
+With `STABLE_MEMORY_ORDER` on, the map comes before the defect in this call's
+request and in the diagnosis's (LF.2459): it is the same for every defect until
+a file changes, so a server's prompt cache reuses it. Past its limit the map is
+chosen by the defect, and little is shared in either order.
 """
 
 from __future__ import annotations
@@ -62,6 +67,14 @@ def _the_map(root: Path, focus: str = "") -> str:
         return ""
 
 
+def _with_the_map(the_map: str, the_defect: str) -> str:
+    """The request's two first parts: the map, which every defect shares, ahead of what differs, or as they were."""
+    from app.agents import stable_memory_order
+
+    of_the_files = f"What each file of the project defines:\n{the_map}\n\n"
+    return of_the_files + the_defect if stable_memory_order.enabled() else the_defect + of_the_files
+
+
 def _confirmed(root: Path, answer: Localisation, may_write: Callable[[str], bool]) -> list[str]:
     kept = []
     symbols = [s.strip() for s in answer.symbols if s.strip()]
@@ -102,11 +115,12 @@ def asked(defect: Any, failure: str, root: str | Path, model: Any, may_write: Ca
 
         base = Path(root)
         focus = "\n".join([*found, str(getattr(defect, "description", "")), str(failure)])
-        prompt = (
+        prompt = _with_the_map(
+            _the_map(base, focus),
             f"A defect: {getattr(defect, 'description', '')}\nExpected: {getattr(defect, 'expected_behavior', '')}\n"
-            f"Actual: {getattr(defect, 'actual_behavior', '')}\n\nWhat failed:\n{str(failure)[:_MOST_FAILURE_CHARS]}\n\n"
-            f"What each file of the project defines:\n{_the_map(base, focus)}\n\n"
-            + (f"The failure text names these files: {', '.join(found)}.\n" if found else "")
+            f"Actual: {getattr(defect, 'actual_behavior', '')}\n\nWhat failed:\n{str(failure)[:_MOST_FAILURE_CHARS]}\n\n",
+        ) + (
+            (f"The failure text names these files: {', '.join(found)}.\n" if found else "")
             + f"Name at most {MOST_FILES} files whose change fixes this, the symbols in them the cause is in, and "
             "one sentence saying what is wrong. Answer with one JSON object with the fields `files`, `symbols` "
             "and `hypothesis`, nothing else."
@@ -165,11 +179,12 @@ def diagnosis_with_files(defect: Any, failure: str, root: str | Path, model: Any
 
         base = Path(root)
         focus = "\n".join([str(getattr(defect, "description", "")), str(failure)])
-        prompt = (
+        prompt = _with_the_map(
+            _the_map(base, focus),
             f"A defect: {getattr(defect, 'description', '')}\nExpected: {getattr(defect, 'expected_behavior', '')}\n"
             f"Actual: {getattr(defect, 'actual_behavior', '')}\n\nWhat failed:\n{str(failure)[:_MOST_FAILURE_CHARS]}\n\n"
-            f"What was tried on it before, and how each ended:\n{str(tried).strip()[:_MOST_FAILURE_CHARS]}\n\n"
-            f"What each file of the project defines:\n{_the_map(base, focus)}\n\n"
+            f"What was tried on it before, and how each ended:\n{str(tried).strip()[:_MOST_FAILURE_CHARS]}\n\n",
+        ) + (
             "Those attempts did not fix it. Say why: what they changed that could not reach the cause, and where the "
             f"cause really is. Name at most {MOST_FILES} files and the symbols in them, and in `hypothesis` two or three "
             "sentences a fixer can act on. Answer with one JSON object with the fields `files`, `symbols` and "

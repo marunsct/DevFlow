@@ -39,6 +39,7 @@ before this existed.
 from __future__ import annotations
 
 import logging
+import threading
 from collections import OrderedDict
 from typing import Any
 
@@ -50,6 +51,9 @@ logger = logging.getLogger(__name__)
 MAX_STAGES_REMEMBERED = 64
 
 _MEMORY: OrderedDict[tuple[str, str], dict] = OrderedDict()
+#: The stages holding something in `_MEMORY`, the one used longest ago first.
+_STAGES: OrderedDict[str, None] = OrderedDict()
+_STAGES_LOCK = threading.Lock()
 
 
 #: The key the workflow has declared for the agent it is running, if any. Set
@@ -147,10 +151,15 @@ def store(purpose: str, fallback: dict) -> dict:
     if slot is None:
         slot = {}
         _MEMORY[(key, purpose)] = slot
-        while len(_MEMORY) > MAX_STAGES_REMEMBERED:
-            _MEMORY.popitem(last=False)
-    else:
-        _MEMORY.move_to_end((key, purpose))
+    # Counted by stage, not by what each holds: a stage holds a dozen slots, so 64 slots were five stages, and among
+    # more than that at once each lost its memory between two of its calls (LF.2462).
+    with _STAGES_LOCK:
+        _STAGES[key] = None
+        _STAGES.move_to_end(key)
+        while len(_STAGES) > MAX_STAGES_REMEMBERED:
+            oldest, _ = _STAGES.popitem(last=False)
+            for slot_key in [held for held in list(_MEMORY) if held[0] == oldest]:
+                _MEMORY.pop(slot_key, None)
     return slot
 
 
@@ -166,6 +175,7 @@ def forget(*purposes: str) -> None:
 def forget_everything() -> None:
     """Drop all remembered stages. For tests, which must not leak into each other."""
     _MEMORY.clear()
+    _STAGES.clear()
 
 
 __all__ = [

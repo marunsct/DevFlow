@@ -109,6 +109,17 @@ def test_the_store_is_bounded_and_keeps_the_newest_stages(in_a_stage) -> None:
     assert (newest, oldest) == (stages - 1, None)
 
 
+def test_the_bound_counts_stages_not_what_each_holds(in_a_stage) -> None:
+    """A stage holds a dozen slots, so 64 slots were five stages (LF.2462)."""
+    for index in range(stage_memory.MAX_STAGES_REMEMBERED):
+        in_a_stage["thread_id"] = f"run-1:stage-{index}:x"
+        for purpose in range(13):
+            stage_memory.store(f"q{purpose}", {})["seen"] = index
+
+    in_a_stage["thread_id"] = "run-1:stage-0:x"
+    assert stage_memory.store("q0", {}).get("seen") == 0
+
+
 def test_two_purposes_do_not_share_a_slot(in_a_stage) -> None:
     stage_memory.store("read_digests", {})["a"] = 1
 

@@ -175,6 +175,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
 - M2.15 A start the server refuses (409) leaves a run in `created` that the API will not delete either (409): two so far
   in Measure run 2, each retried by the bench under a new id. Say why the start was refused, and let the bench delete
   or reuse what it created.
+- M2.16 A later chain part's change makes an earlier part's unit test stale, and the part is refused at release. On the
+  medium-2 chain, part 2 (orders) added a migration; part 1's `tests/db.test.js` still asserted the migrations were
+  `['001_init']`, the one permitted edit to it was never applied, and its new `tests/orders.test.js` had a `register`
+  helper that could not pass (two blocking milestone findings open at release). The locked suite passed 59/59, but the
+  stranger replay's `npm test` failed twice and the part was "not delivered", so part 3 never started. Find why these
+  failures were not set aside beside the green suite (as `unit_test_quarantine` does elsewhere), and have a change
+  part list the earlier parts' tests its change touches.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

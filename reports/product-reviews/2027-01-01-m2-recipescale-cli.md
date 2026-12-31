@@ -1,6 +1,6 @@
 # recipescale-cli, second run (Measure run 2, queue line 43), 2026-12-31/2027-01-01
 
-`Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off, 5c8656ca throughout (not mixed). Started 10:12 JST 12-31, paused by the
+`Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off, 5c8656ca throughout (not mixed), both arms off. Started 10:12 JST 12-31, paused by the
 owner 10:27-23:52 (805 min, the model server down for the owner's GPU use), resumed and finished about 00:15 JST.
 
 | Run | Hidden | Quality | Capability | Mutation (with unit tests) | Handoff | Verdict | Active (paced / waited) | Rounds | Defects |
@@ -16,5 +16,5 @@ owner 10:27-23:52 (805 min, the model server down for the owner's GPU use), resu
 
 ## Features to improve
 
-- None specific to this run. It is the cleanest recipescale-cli on record in Measure run 2; the first run took 62 minutes
+- None specific to this run. It is cleaner than the first recipescale-cli run of Measure run 2, which took 62 minutes
   over 5 rounds.

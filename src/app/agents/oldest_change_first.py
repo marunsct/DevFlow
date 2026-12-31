@@ -1,4 +1,4 @@
-"""A stage's memory puts what changed last at its end, and what the request chose after that (LF.2457).
+"""A stage's memory puts what changed last at its end, and what the request chose after that (LF.2457, LF.2458).
 
 A server's prompt cache reuses a request's opening up to the first character that differs. The memory's blocks came in
 the order they were chosen in: the files a request names first, a changed file in its place among the unchanged ones,
@@ -19,7 +19,8 @@ sprints, a lead's memory shared 43% with an earlier one so and 29% with every do
 sprint plan is written again at each re-plan, and ahead of the code it changed everything behind it. For a fixer the
 documents held whole stay ahead of the code, as its memory says they do (`stable_memory_order.SAID`).
 
-No switch of its own: `STABLE_MEMORY_ORDER` places a fixer's memory and a rewrite's; no other stage's is placed.
+No switch of its own: `STABLE_MEMORY_ORDER` places a fixer's memory and a rewrite's, `CANONICAL_MEMORY` every other
+stage's.
 """
 from __future__ import annotations
 

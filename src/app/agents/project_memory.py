@@ -806,7 +806,7 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
     from app.agents import stable_memory_order
 
     stable = for_a_fixer and stable_memory_order.enabled()
-    placed_by_age = stable
+    placed_by_age = stable if for_a_fixer else canonical
     whole_documents: list[str] = []
     chosen_documents: list[str] = []
     left_out: list[str] = []
@@ -984,8 +984,8 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
         left_out = [path for path in left_out if path not in in_the_outline]
     if placed_by_age:
         # Chosen as above, then placed: the files held whole, the last changed at the end, then what this request
-        # chose of the rest (LF.2457). The outline comes after the files held whole: it names the others, so
-        # it changes whenever those do.
+        # chose of the rest (LF.2457, LF.2458). The outline comes after the files held whole: it names the others, so
+        # it changes whenever those do, and ahead of them it left only the documents to the server's cache.
         from app.agents.oldest_change_first import placed
 
         own_order = _ranked(files, "", unserved, last=kept_by_the_harness(repo_root))

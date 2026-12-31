@@ -15,8 +15,8 @@ paused.
   - a design point left open by escalation (the specification describes the acceptance test two ways);
   - a major milestone finding: two of the five unit test files the sprint scope names are not on disk.
 - The interface line for AC-8 (`npm run test:acceptance` exits 0) was not checked at release, because it runs the
-  locked suite itself. This is the M2.10 case, criteria about the test suite, now in the release note and not a
-  criterion that fails.
+  locked suite itself. Here it was only noted; on hours-cli the same kind of criterion (one about the test suite,
+  M2.10) was tested inside the suite and cost the verdict.
 
 ## Features to improve
 

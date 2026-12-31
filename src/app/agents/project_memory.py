@@ -29,7 +29,7 @@ import os
 import re
 import threading
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from app.switches import BUILT, declare_switch
 
@@ -108,6 +108,10 @@ def is_a_runner_report(path: str, text: str = "") -> bool:
 _LOCK = threading.Lock()
 #: (root, relative path) -> (modification time, size, content).
 _FILES: dict[tuple[str, str], tuple[int, int, str]] = {}
+#: root -> how many readings of it (`current`) found a file new or changed; 0 at its first reading.
+_CHANGES_SEEN: dict[str, int] = {}
+#: (root, relative path) -> the reading that first found its present text (`changed_when`); 0 for the first one.
+_CHANGED: dict[tuple[str, str], int] = {}
 
 
 def _ignored(parts: tuple[str, ...]) -> bool:
@@ -148,6 +152,9 @@ def current(repo_root: str | Path) -> dict[str, str]:
     key = str(root.resolve())
     files: dict[str, str] = {}
     present = set()
+    with _LOCK:
+        # What stands at the first reading is of one age, whatever its times on disk say (`changed_when`).
+        this_reading = _CHANGES_SEEN[key] + 1 if key in _CHANGES_SEEN else 0
     for relative in _candidates(root):
         path = root / relative
         try:
@@ -168,12 +175,36 @@ def current(repo_root: str | Path) -> dict[str, str]:
             present.discard(relative)
             continue
         with _LOCK:
+            before = _FILES.get((key, relative))
+            if before is None or before[2] != text:
+                _CHANGED[(key, relative)] = this_reading
+                # Not before a first reading has ended: siblings that open together read a new workspace at once, and
+                # what each finds is of the same first age.
+                if key in _CHANGES_SEEN:
+                    _CHANGES_SEEN[key] = max(this_reading, _CHANGES_SEEN[key])
             _FILES[(key, relative)] = (stat.st_mtime_ns, stat.st_size, text)
         files[relative] = text
     with _LOCK:
         for gone in [k for k in _FILES if k[0] == key and k[1] not in present]:
             _FILES.pop(gone, None)
+            _CHANGED.pop(gone, None)
+        _CHANGES_SEEN.setdefault(key, 0)
     return files
+
+
+def changed_when(repo_root: str | Path, paths: Iterable[str]) -> dict[str, int]:
+    """The age of each of `paths`' text, for an order that puts what changed last at the end; {} when one is unknown.
+
+    0 for what stood when this process first read the workspace, then higher for each later reading that found a file
+    new or its text changed; files found changed by one reading are of one age. Counted from the text, not taken from
+    the file's modification time: a restore or a copy of the workspace writes every file again, in an order that says
+    nothing. Measured, the files of a product written in one go and ordered by their times shared 32% of the memory
+    between two visits, and 81% as files of one age. A rewrite of the same text is no change. After a restart every
+    file is of one age again: the order is the memory's own, and one opening is read again."""
+    key = str(Path(repo_root).resolve())
+    with _LOCK:
+        found = {path: _CHANGED.get((key, path)) for path in paths}
+    return {} if None in found.values() else {path: when for path, when in found.items() if when is not None}
 
 
 #: The section a request names later sprints' criteria under: their tests are not this work's.
@@ -766,6 +797,8 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
     if chosen_ranges:
         by_definitions = {**by_definitions, **chosen_ranges}
     held: dict[str, str] = {}
+    #: Each block that is a file held whole, as it is, with its path: what this request chose of a file is not one.
+    whole: dict[str, str] = {}
     parts: list[str] = []
     from app.agents.canonical_memory import enabled as canonical_order
 
@@ -776,6 +809,7 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
     from app.agents import stable_memory_order
 
     stable = for_a_fixer and stable_memory_order.enabled()
+    placed_by_age = stable if for_a_fixer else canonical
     whole_documents: list[str] = []
     chosen_documents: list[str] = []
     left_out: list[str] = []
@@ -907,10 +941,12 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
             if not memory_slices.named(ask, path, product):
                 left_out.append(path)
                 continue
+        quoted_sections: list[str] = []
         if path.endswith("technical_specification.md"):
-            text, quoted = _without_the_quoted_sections(text, focus)
-            if quoted:
-                text += ("\n(Not repeated here because this request quotes them in full: " + ", ".join(quoted) + ".)\n")
+            text, quoted_sections = _without_the_quoted_sections(text, focus)
+            if quoted_sections:
+                text += ("\n(Not repeated here because this request quotes them in full: " + ", ".join(quoted_sections)
+                         + ".)\n")
         block = f"=== {path} ===\n{text.rstrip()}\n"
         # A small product's documents are held as a digest sooner (`STABLE_STAGE_PREFIX`, off until measured).
         largest = (shorter_documents or LARGEST_FILE_CHARACTERS) if path.startswith("docs/") else LARGEST_FILE_CHARACTERS
@@ -935,6 +971,8 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
             continue
         (whole_documents if stable and path.startswith("docs/") else parts).append(block)
         held[path] = text
+        if not quoted_sections:
+            whole[block] = path
         used += len(block)
         outline_left -= len(outline_blocks.get(path, ""))
     stable = stable and bool(whole_documents or chosen_documents)
@@ -947,6 +985,16 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
         parts = ([b for b in parts if b.startswith("=== docs/")] + ([outlined_text] if outlined_text else [])
                  + [b for b in parts if not b.startswith("=== docs/")])
         left_out = [path for path in left_out if path not in in_the_outline]
+    if placed_by_age:
+        # Chosen as above, then placed: the files held whole, the last changed at the end, then what this request
+        # chose of the rest (LF.2457, LF.2458). The outline comes after the files held whole: it names the others, so
+        # it changes whenever those do, and ahead of them it left only the documents to the server's cache.
+        from app.agents.oldest_change_first import placed
+
+        own_order = _ranked(files, "", unserved, last=kept_by_the_harness(repo_root))
+        changed = changed_when(repo_root, own_order)
+        parts = placed(parts, whole, {path: (changed[path], place) for place, path in enumerate(own_order)}
+                       if changed else {}, for_a_fixer=for_a_fixer, sliced=the_slice is not None, outline=outlined_text)
     if not parts:
         return "", {}
     head = (

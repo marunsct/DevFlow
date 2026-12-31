@@ -204,7 +204,7 @@ def _ask(model: Any, messages: list[Any]) -> Any:
     from app.agents.thinking import the_server_refused_the_request, without_the_effort_field
     from app.observability.direct_calls import config_for_this_run
 
-    recorded = config_for_this_run("plugin_instructions")
+    recorded = config_for_this_run("plugin_instructions", "plugin_instructions")
     try:
         reply = model.invoke(messages, **recorded)
     except Exception as error:

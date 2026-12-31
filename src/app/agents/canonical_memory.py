@@ -10,6 +10,13 @@ without a time, the memory's order no longer depends on the request (the
 held-files line at the request's end already points at what to start with),
 and digested documents follow the code, so siblings of one fan-out share
 everything up to them.
+
+Past the memory's room the files a request's work bears on are still chosen
+first (LF.1468), but they no longer stand first: the blocks are placed after
+they are chosen, the files held whole by when their text last changed, then
+what the request chose (`oldest_change_first`, LF.2458), so two visits whose
+requests name different files, or with a file changed between them, share the
+memory up to where they really differ.
 """
 
 from __future__ import annotations

@@ -12,8 +12,8 @@
 - Full marks after a memory pause; the resume from the stage boundary worked.
 - AC-2/AC-9 (marking items done and not done) and AC-16 (responsive layout) failed in round 0 and passed by release.
   The ledger counts 5 defects left open (5-run mean 2.4), and none cost a test.
-- Two sandbox containers were killed for memory while it was scored (07:55 JST). Its mutation score still covers 12
-  conclusive changes of 12 tried, so the kills did not cut it short.
+- Two sandbox containers were killed for memory at 07:55 JST, while this run and two others were being scored; which
+  sandboxes they were is not recorded. Its mutation score still covers 12 conclusive changes of 12 tried.
 
 ## Features to improve
 

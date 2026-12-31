@@ -1452,9 +1452,14 @@ def files_held_line(held: Any) -> str:
     # "As they were when this stage began", not "current": the line is fixed for the visit, and the "[Project memory
     # update]" note at the end of a later request names a file changed since (`changes_since`). Measured: 675 of
     # 1,089 requests called one file both current here and changed there (deep review 2026-11-25, item 8).
+    from app.agents import notes_in_place
+
+    # Kept where they were sent, the updates stand through the conversation, not at its end (LF.2460).
+    where = ("The notes below that open with \"[Project memory update]\" name every one changed since; reading one none "
+             "of them names" if notes_in_place.kept_in_place_switch.enabled()
+             else "A note at the end of a request names any changed since; reading one it does not name")
     return (f"\n\n[Already in front of you, whole, in the project memory at the start of this message, as they "
-            f"were when this stage began: {shown}. A note at the end of a request names any changed since; "
-            f"reading one it does not name returns nothing new, so work from the memory.]")
+            f"were when this stage began: {shown}. {where} returns nothing new, so work from the memory.]")
 
 
 def _the_request_first(messages: list[Any]) -> list[int]:
@@ -1831,6 +1836,8 @@ def build_project_memory_middleware(repo_root: str) -> Any:
             super().__init__()
             # This instance's own visit, used outside a graph run.
             self._own: dict[str, Any] = {}
+            # Behind `NOTES_KEPT_IN_PLACE`: the updates sent, for a conversation outside a graph run.
+            self._own_notes: dict[str, Any] = {}
 
         def _visit(self) -> dict[str, Any]:
             """The visit's memory: the snapshot, the files it holds, the files as the visit began.
@@ -1849,6 +1856,28 @@ def build_project_memory_middleware(repo_root: str) -> Any:
             from app.agents.stage_memory import store
 
             return store(_VISIT, self._own)
+
+        def _with_the_update(self, messages: list[Any], taken: dict[str, str]) -> list[Any]:
+            """`messages` ending with what changed since the memory was `taken`, when something did.
+
+            Behind `NOTES_KEPT_IN_PLACE` each update stays where it was sent and the next names only what changed
+            after it."""
+            from app.agents import notes_in_place
+
+            now = current(repo_root)
+            if not notes_in_place.kept_in_place_switch.enabled():
+                note = changes_since(taken, now)
+                return [*messages, {"role": "user", "content": note}] if note else messages
+            withheld = _the_read_tool_is_withheld()
+            # A record the workflow writes is never named as new, so never as changed after that either.
+            now = {path: text for path, text in now.items() if path in taken or not _RECORDS.match(path)}
+
+            def new(told: dict[bool, dict[str, str]] | None) -> tuple[str, Any] | None:
+                # While reading is withheld the changes are shown, not named: each way tells its own, from the memory on.
+                note = changes_since((told or {}).get(withheld, taken), now)
+                return (note, {**(told or {}), withheld: now}) if note else None
+
+            return notes_in_place.with_notes(messages, "memory update", self._own_notes, new)
 
         def wrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
             messages = getattr(request, "messages", None)
@@ -1916,9 +1945,7 @@ def build_project_memory_middleware(repo_root: str) -> Any:
                 if changed is None and messages is not getattr(request, "messages", None):
                     changed = messages  # a request rewritten here, and no memory to put before it
                 if changed is not None:
-                    note = changes_since(visit.get("files") or {}, current(repo_root))
-                    if note:
-                        changed = [*changed, {"role": "user", "content": note}]
+                    changed = self._with_the_update(changed, visit.get("files") or {})
                     request = request.override(messages=changed)
             except Exception:  # noqa: BLE001 - the stage reads for itself
                 logger.debug("Could not hand the project memory to a call", exc_info=True)

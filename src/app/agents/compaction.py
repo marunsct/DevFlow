@@ -21,6 +21,7 @@ has written, and the summariser is handed the latest work it can summarise.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from typing import Any
 
@@ -428,6 +429,11 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         # How many messages the shortened part grows by at a time; None is `observation_folding.FOLD_STEP` (a larger one
         # on a server with a large window, `large_window`).
         self._fold_step = fold_step
+        # Behind `OLD_MESSAGES_FOLDED_WHEN_NEEDED` (`fold_when_needed`): the place reached, for a conversation outside
+        # a graph run, and this call's further shortening - the messages as the last call sent them, and the tokens it
+        # took out, which the last reply's reported size still counts.
+        self._own_place: dict = {}
+        self._newly_shortened: tuple[list[AnyMessage], int] | None = None
 
     def _prepare(self, messages: list[AnyMessage]) -> list[AnyMessage]:
         """What the summariser is handed; records the request and the files for the message."""
@@ -555,8 +561,12 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         messages at a time (`observation_folding.boundary`), so what is
         shortened stays the same, and cached, between steps.
         """
-        from app.agents import observation_folding, old_reads_stubbed
+        from app.agents import fold_when_needed, observation_folding, old_reads_stubbed
 
+        as_kept = messages
+        self._newly_shortened = None
+        needed = fold_when_needed.when_needed_switch.enabled()
+        remembered = needed and fold_when_needed.is_remembered(messages, self._own_place)
         stubbing = old_reads_stubbed.applies_here()
         stubbed = False
         if stubbing:
@@ -572,6 +582,60 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         if kept_from >= len(messages):
             return messages, stubbed
         cutoff = observation_folding.boundary(kept_from, self._fold_step)
+        if not needed:
+            return self._shortened_before(cutoff, messages, stubbing, stubbed)
+        # Shortened as far as it was already, and further only once the summary is near.
+        reached, was = fold_when_needed.held(as_kept, self._own_place)
+        place = min(reached, kept_from)
+        sent = self._shortened_before(place, messages, stubbing, stubbed)
+        if cutoff > place:
+            tokens = total_tokens
+            if sent[1]:
+                tokens -= self.token_counter(as_kept) - self.token_counter(sent[0])
+            if remembered and not self._nearing_the_summary(sent[0], tokens):
+                fold_when_needed.note(cutoff - place, tokens)
+            else:
+                was = (place if was is None else was) if remembered else None
+                fold_when_needed.reached(as_kept, cutoff, self._own_place, was)
+                sent = self._shortened_before(cutoff, messages, stubbing, stubbed)
+        if was is not None:
+            # Rewritten since the last reply, whose reported size still counts what this took out.
+            from app.models import request_fit
+
+            before = self._shortened_before(was, messages, stubbing, stubbed)[0]
+            taken_out = request_fit.request_chars(before) - request_fit.request_chars(sent[0])
+            self._newly_shortened = (before, max(0, int(taken_out / request_fit.chars_per_token())))
+        return sent
+
+    def _nearing_the_summary(self, messages: list[AnyMessage], tokens: int) -> bool:
+        """Whether the request is within `fold_when_needed.NEAR` of what it would be summarised at: the trigger that
+        holds for this conversation, or the room its slot has."""
+        from app.agents.fold_when_needed import NEAR
+        from app.models import request_fit
+
+        trigger = getattr(self._lc_helper, "trigger", None)
+        if not (isinstance(trigger, tuple) and len(trigger) == 2 and trigger[0] == "tokens"):
+            return True
+        usual = self._the_trigger() or int(trigger[1])
+        later = self._past_the_opening(messages, usual)
+        if later is not None:
+            near = later.upcoming >= NEAR * later.trigger
+        else:
+            near = tokens >= NEAR * usual
+        if near:
+            return True
+        try:
+            room = request_fit.room_tokens(self._reserve(), window=self._window)
+            upcoming = request_fit.next_request_tokens(messages)
+            return bool(room and upcoming and upcoming >= NEAR * room * request_fit.MARGIN)
+        except Exception:  # noqa: BLE001 - the trigger alone
+            return False
+
+    def _shortened_before(self, cutoff: int, messages: list[AnyMessage], stubbing: bool,
+                          stubbed: bool) -> tuple[list[AnyMessage], bool]:
+        """`messages` with the long arguments, and unless `stubbing` the long results, before `cutoff` shortened."""
+        from app.agents import observation_folding
+
         if cutoff <= 0:
             return messages, stubbed
         shortened: list[AnyMessage] = []
@@ -684,8 +748,11 @@ class RequestKeepingSummarization(SummarizationMiddleware):
             return None
         from app.agents import summary_trigger
 
-        found = summary_trigger.measured(messages, reserve=self._reserve(), window=self._window,
+        as_sent, taken_out = self._newly_shortened or (messages, 0)
+        found = summary_trigger.measured(as_sent, reserve=self._reserve(), window=self._window,
                                          ratio=self._soft_ratio)
+        if found is not None and taken_out:
+            found = dataclasses.replace(found, upcoming=max(0, found.upcoming - taken_out))
         return found if found is not None and found.trigger > usual else None
 
     def _past_the_room(self, messages: list[AnyMessage]) -> bool:
@@ -698,6 +765,8 @@ class RequestKeepingSummarization(SummarizationMiddleware):
         try:
             room = request_fit.room_tokens(self._reserve(), window=self._window)
             upcoming = request_fit.next_request_tokens(messages)
+            if upcoming and self._newly_shortened:
+                upcoming = max(0, upcoming - self._newly_shortened[1])
             if not room or not upcoming or upcoming <= room * request_fit.MARGIN:
                 return False
             cutoff = self._determine_cutoff_index(messages)

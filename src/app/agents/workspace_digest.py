@@ -32,6 +32,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from app.agents import notes_in_place
 from app.switches import declare_switch
 
 logger = logging.getLogger(__name__)
@@ -327,6 +328,13 @@ _REFRESH_HEADER = (
     "length leaves its entry looking the same - the tool result of the edit is "
     "what tells you it was applied."
 )
+#: The same for a listing kept where it was sent (`notes_in_place`): it is sent once, not with every call.
+_KEPT_HEADER = (
+    "The workspace as it stood here, read from disk. It is reference, not a new request, and nothing was "
+    "interrupted: the conversation above it is unbroken. It shows names and line counts, not contents, so an edit "
+    "that kept a file's length leaves its entry looking the same - the tool result of the edit is what tells you it "
+    "was applied."
+)
 _REFRESH_FOOTER = (
     "Nothing here asks you to read anything again. A file you have already "
     "read in this stage is still what that result showed you unless you or "
@@ -560,7 +568,7 @@ def _opens_on_a_summary(messages: list[Any]) -> bool:
     return False
 
 
-def already_known(messages: list[Any]) -> str:
+def already_known(messages: list[Any], after: int = 0) -> str:
     """What this conversation already holds, from its own calls: a line for the end of each call; "" if nothing.
 
     17-47% of tool calls across runs were exact repeats, most of them reads of
@@ -569,7 +577,8 @@ def already_known(messages: list[Any]) -> str:
     model reads last, what it already has - each file it read and whether a
     write here changed it since, each command it ran and how it ended - so the
     repeat is not needed. Built from the messages alone, so it is the same
-    bytes for the same conversation.
+    bytes for the same conversation. With `after`, only what the calls after that
+    one added or changed.
     """
     calls: dict[str, tuple[int, str, dict]] = {}
     order = 0
@@ -621,6 +630,9 @@ def already_known(messages: list[Any]) -> str:
                 written_at[changed] = n
                 by_a_command.add(changed)
                 read_lines.pop(changed, None)
+    if after:
+        read_at = {p: n for p, n in read_at.items() if max(n, written_at.get(p, 0)) > after}
+        ran = {command: told for command, told in ran.items() if told[0] > after}
     if not read_at and not ran:
         return ""
     # After a summary the calls before it are gone, and the count starts again from it (LF.1424): measured on one
@@ -709,6 +721,21 @@ def build_workspace_digest_middleware(repo_root: str) -> Any:
             super().__init__()
             # Behind `UNCHANGED_LISTING_AS_ONE_LINE`: where each conversation's listing was last sent in full.
             self._listings = KeptListings()
+            # Behind `NOTES_KEPT_IN_PLACE`: the notes sent, for a conversation outside a graph run.
+            self._notes: dict = {}
+
+        def _with_notes_kept(self, messages: list[Any], digest: str, say_known: bool) -> list[Any]:
+            """The listing where it was first sent and what changed since, then what the conversation already holds."""
+            listing = digest.replace(_REFRESH_HEADER, _KEPT_HEADER)
+            root = Path(repo_root)
+            sent = notes_in_place.with_notes(
+                messages, "listing", self._notes,
+                notes_in_place.listing_note(listing, lambda name: (root / name).exists()))
+            if not say_known:
+                return sent
+            return notes_in_place.with_notes(
+                sent, "known", self._notes,
+                notes_in_place.known_note(lambda after: already_known(messages, after), _calls_in(messages)))
 
         def wrap_model_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
             messages = getattr(request, "messages", None)
@@ -720,11 +747,17 @@ def build_workspace_digest_middleware(repo_root: str) -> Any:
             known = ""
             if os.environ.get("ALREADY_KNOWN", "1").lower() not in ("0", "false", "off"):
                 known = already_known(messages)
-            if digest and listing_once_switch.enabled():
-                try:
-                    return handler(request.override(messages=self._listings.sent_with(messages, digest, known)))
-                except Exception:  # noqa: BLE001 - the call as it was below
-                    logger.debug("Could not keep the workspace listing in place", exc_info=True)
+            kept = None
+            try:
+                if notes_in_place.kept_in_place_switch.enabled():
+                    kept = request.override(messages=self._with_notes_kept(messages, digest, bool(known)))
+                elif digest and listing_once_switch.enabled():
+                    kept = request.override(messages=self._listings.sent_with(messages, digest, known))
+            except Exception:  # noqa: BLE001 - the call as it was below
+                logger.debug("Could not keep the workspace notes in place", exc_info=True)
+            if kept is not None:
+                # Outside the `try`: a model call that fails is the caller's to see, not to be made again here.
+                return handler(kept)
             if known:
                 digest = f"{digest}\n\n{known}" if digest else known
             if not digest:

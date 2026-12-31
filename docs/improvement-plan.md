@@ -160,6 +160,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   and the product's correct unit test (an apostrophe stays inside a word) was marked skipped at release: a silent
   loss of 7/8. When a unit test and the locked suite disagree, decide from the brief which one is right before
   skipping either; this is also evidence for review item 3 (LF.2449, expected values worked out blind).
+- M2.13 The stranger replay runs the locked acceptance suite again when the product's own CI file names it with other
+  flags: `the_test_steps` leaves out only the pack's acceptance command as exact text. Medium-1 chain part 2 passed the
+  locked suite 82/82 at release, then its CI step `pytest acceptance -q --confcutdir=acceptance --junitxml=...` ran
+  once more and one page test timed out ("element is not stable"); the part was "not deliverable" and the chain
+  stopped. Recognise the acceptance step by what it runs (the suite's folder), not its exact text, or rerun once a
+  locked test that already passed at release.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-01 00:58 JST (written by `loop.sh state`). Harness ba130682 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-8fb4aeb1 running at principal_architect; run-8a0452fe running at specialist_testing_1; run-812352a9 running at milestone_review; run-10bb8f7a running at consult_ui_ux; run-57117067 running at acceptance_review_5; run-28d24dc0 running at escalation
-**Last scored:** run-7d9b2f92 wordstats-cli 7/8 (completed, FALSE ACCEPTANCE, 60 active min (35 paced, 25 waited on the model), handoff 1.0; scored 01-01 00:54 JST); run-fd3f19af pantry-api 10/10 (completed, 64 active min (43 paced, 22 waited on the model), handoff 1.0; scored 01-01 00:52 JST); run-84f1cc81 recipescale-cli 9/9 (completed, 42 active min (27 paced, 15 waited on the model), handoff 1.0; scored 01-01 00:21 JST).
+**As of:** 01-01 01:34 JST (written by `loop.sh state`). Harness c4e8f662 committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-10bb8f7a running at acceptance_author_1; run-4e700be4 running at consult_database; run-d7fead81 running at architecture_review; run-a6db6725 running at principal_architect; run-8fb4aeb1 running at defect_fix_2_0; run-b6cded12 failed at failed
+**Last scored:** run-8a0452fe medium-1 16/17 (completed, handoff 1.0; scored 01-01 01:30 JST); run-28d24dc0 medium-2 20/20 (completed, handoff 1.0; scored 01-01 01:26 JST); run-812352a9 fullstack-bookmarks-py 8/8 (completed, 75 active min (53 paced, 23 waited on the model), handoff 1.0; scored 01-01 01:21 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | ba130682 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2459. |
-| Runs | 6 live: run-8fb4aeb1 running at principal_architect; run-8a0452fe running at specialist_testing_1; run-812352a9 running at milestone_review; run-10bb8f7a running at consult_ui_ux; run-57117067 running at acceptance_review_5; run-28d24dc0 running at escalation. |
+| Harness | c4e8f662 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2459. |
+| Runs | 6 live: run-10bb8f7a running at acceptance_author_1; run-4e700be4 running at consult_database; run-d7fead81 running at architecture_review; run-a6db6725 running at principal_architect; run-8fb4aeb1 running at defect_fix_2_0; run-b6cded12 failed at failed. |
 | Switches | 56 fixes built in (always on); 108 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -47,8 +47,6 @@ Kept by hand (the table above is written by `loop.sh state`):
 - Operations: nightly backups (`loop.sh backup --check`); parallel execution mode; batch audit cron every 15 minutes; weekly scorecard Tuesdays, Fable review every 4 weeks.
 - 12-19 23:38 to 12-20 11:52 JST: about 30 briefs delivered after `diagnose --again --deep` (reviews in `reports/product-reviews/`).
 - 12-20 11:54-23:46 JST: the owner had every run paused while the GPUs were in other use; 23:46 all six resumed on the owner's word (engine up, `ready` ALL READY); audit cron recreated.
-- 12-21 00:00-05:14 JST: twenty runs scored; LF.2319-2322 deployed (02e5e0b2, 49dff59b).
-- 12-21 12:34-12-22 00:34 JST: the host was off 05:22-11:45 (383 min); runs resumed by themselves. runs scored since, all passing every hidden and quality test (reviews in `reports/product-reviews/`); notable ones are in the reviews.
 - 12-22 14:05 JST: eight more runs at full hidden marks. LF.2337 merged; LF.2338 `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` ON for every run started from 17:30 (owner; `SWITCHES_ON`, measuring.md M23); Fable quality-plateau review running; LF.2336-2339 deployed 15:09 (ffaa4998, both suites green 19,576): 24 of 294 runs escalated on own unit tests alone (reports/research).
 - 12-22 evening: **combined plan deployed 20:28 JST at 4667f630** (11 bundles + LF.2358-2359; both suites green). Preview fixed end to end (LF.2357, LF.2360-2363; `reports/audits/2026-12-22-preview-through-the-broker.md`). Every run scored 19:25-02:00 kept full hidden marks but web-todo-react (budget, 10/10 hidden; filed). Reviews in `reports/product-reviews/`.
 - 12-22: LF.2332-2334 (engine-agnostic capacity, window, refusals) deployed 65a3733c; LF.2326-2331 deployed 87479da7 (LF.2328-2331 off, need an A/B). Scorecard `reports/scorecard/2026-12-22.md`.
@@ -68,6 +66,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 ## Next actions
 **12-31 owner pause** 10:27-23:55 JST (GPU); all six resumed 23:47-23:55 once the model server was ready.
 **01-01:** wordstats-cli 7/8 is Measure run 2's first small-brief loss (silent: wrong oracle in the locked suite, the right unit test set aside; M2.12).
+Medium-1 chain part 2: 16/17 vs the whole brief but "not deliverable" (stranger replay reran the locked suite, one flaky page test; M2.13), so no part 3.
 **12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Starts at 12:10 and 12:53 cancelled in their first 40 min for chained cuts refused by harness bugs (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Six at once: four queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;
 starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`, no ARMS_KEPT_ON) and two capability lanes, medium-1 and medium-2 in

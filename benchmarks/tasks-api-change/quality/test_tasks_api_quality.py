@@ -28,7 +28,11 @@ def test_a_password_is_never_stored_as_given(api, service):
     sign_up_and_in(api, password=secret)
     for path in Path(service.data_dir).rglob("*"):
         if path.is_file():
-            assert secret.encode() not in path.read_bytes(), f"{path.name} holds the password as given"
+            try:
+                held = path.read_bytes()
+            except FileNotFoundError:
+                continue  # removed since the listing (a database's write-ahead log at a checkpoint): nothing kept
+            assert secret.encode() not in held, f"{path.name} holds the password as given"
 
 
 def test_a_title_of_only_spaces_is_refused_and_nothing_is_stored(api):

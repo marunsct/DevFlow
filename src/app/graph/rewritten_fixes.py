@@ -741,6 +741,13 @@ def _system_for(text: str) -> str:
     return anchored_edits.SYSTEM if anchored_edits.too_long_to_rewrite(text) else WHOLE_FILE_SYSTEM
 
 
+def _helper_for(text: str) -> str:
+    """The rewrite's name in the prompt cache's key: a long file's system line is another, so it shares no opening."""
+    from app.graph import anchored_edits
+
+    return "anchored_edits" if anchored_edits.too_long_to_rewrite(text) else "rewritten_fixes"
+
+
 def _the_reply_s_file(path: str, original: str, reply: Any) -> str:
     """The file a reply makes of `original`: its whole content, or `original` with its anchored edits made.
 
@@ -926,7 +933,7 @@ def fix_by_rewriting(
                 reply = active_model.invoke([
                     SystemMessage(content=_system_for(current)),
                     HumanMessage(content=asked),
-                ], **config_for_this_run("defect_fix"))
+                ], **config_for_this_run("defect_fix", _helper_for(current)))
                 try:
                     content = _the_reply_s_file(path, current, reply)
                 except RepositoryToolError as unapplied:
@@ -1094,7 +1101,7 @@ def fix_by_candidates(
             reply = active_model.invoke([
                 SystemMessage(content=_system_for(originals[path])),
                 HumanMessage(content=asked),
-            ], **seeded, **config_for_this_run("defect_fix"))
+            ], **seeded, **config_for_this_run("defect_fix", _helper_for(originals[path])))
             # A long file's anchored edits that cannot be made leave this
             # candidate without the file, like a reply that failed.
             return index, path, _the_reply_s_file(path, originals[path], reply)

@@ -12,8 +12,9 @@ balancer (`app.models.session_header`); a hosted server was told nothing. Three 
   is ignored, never refused.
 - **hosted** - a hosted OpenAI-compatible request carries `prompt_cache_key`, the conversation it belongs to
   (`<run>:<stage>`, as `session_header.session_value` names it), so the host keeps one conversation's requests where
-  its cache is. A call with no conversation to reuse carries the run alone, never a fresh value: a key no other
-  request shares would spread the run's calls away from their cache.
+  its cache is; a helper's call carries `<run>[:<stage>]:<helper>:<place>`, the same from one call of the helper to
+  the next (LF.2456). A call with neither carries the run alone, never a fresh value: a key no other request shares
+  would spread the run's calls away from their cache.
 - **local** - a self-hosted request carries the same value as `prompt_cache_key` besides the session header, for a
   server that keys its cache on it; llama.cpp and olla ignore a field they do not know.
 

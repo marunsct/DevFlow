@@ -841,6 +841,7 @@ class CompatibleChatOpenAI(ChatOpenAI):
         (`settled_answer`).
         """
         from app.models.call_gate import _stop_if_this_run_was_stopped, a_model_call
+        from app.models.session_header import as_a_helper_s_call
 
         _stop_if_this_run_was_stopped()
         # The owner's direction, for a call no agent middleware gave it to (drafting, rewrites, parts...).
@@ -849,8 +850,9 @@ class CompatibleChatOpenAI(ChatOpenAI):
         messages = with_the_direction(messages)
         messages = _without_lone_surrogates(messages)
 
-        # A deploy waits for this call to return (`app.models.call_gate`).
-        with a_model_call(self._served_by()[0]):
+        # A deploy waits for this call to return (`app.models.call_gate`). A helper's call is keyed as the helper's in
+        # the server's prompt cache, not as the agent's it may run beside (`app.models.session_header`, LF.2456).
+        with a_model_call(self._served_by()[0]), as_a_helper_s_call(getattr(run_manager, "metadata", None)):
             return self._generate_once(messages, stop=stop, run_manager=run_manager, **kwargs)
 
     def _generate_once(self, messages, stop=None, run_manager=None, **kwargs):

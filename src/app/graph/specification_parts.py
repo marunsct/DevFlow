@@ -260,7 +260,7 @@ def sections_to_revise(specification: Any, required_changes: str, model: Any) ->
     )
     try:
         found = _the_object_in(model.invoke(
-            [HumanMessage(content=request)], **config_for_this_run("principal_architect"),
+            [HumanMessage(content=request)], **config_for_this_run("principal_architect", "sections_to_revise"),
         )) or {}
     except Exception as error:  # noqa: BLE001 - the architect revises as before
         logger.info("Could not tell which sections a revision touches: %s", str(error)[:200])
@@ -387,7 +387,7 @@ def revision_reply(model: Any, request: str, names: tuple[str, ...], parameters:
         reply = model.invoke([
             SystemMessage(content="You revise sections of software technical specifications as JSON."),
             HumanMessage(content=request),
-        ], **config_for_this_run("principal_architect"))
+        ], **config_for_this_run("principal_architect", "specification_revision"))
         found = _the_object_in(reply) or {}
         decoded = with_structure_decoded({k: v for k, v in found.items() if k in names}, parameters)
         written = {k: v for k, v in decoded.items() if v not in (None, "", [], {})}

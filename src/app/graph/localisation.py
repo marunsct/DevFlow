@@ -176,7 +176,7 @@ def diagnosis_with_files(defect: Any, failure: str, root: str | Path, model: Any
             "`hypothesis`, nothing else."
         )
         reply = model.invoke([SystemMessage(content=DIAGNOSIS_ROLE), HumanMessage(content=prompt)],
-                             max_tokens=MOST_DIAGNOSIS_TOKENS, **config_for_this_run("defect_fix"))
+                             max_tokens=MOST_DIAGNOSIS_TOKENS, **config_for_this_run("defect_fix", "diagnosis"))
         from app.models.reply_text import reply_text
 
         text = reply_text(reply)

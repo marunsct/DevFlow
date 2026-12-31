@@ -272,7 +272,7 @@ def accepting_blank_values(specification: Any, model: Any, known: Any = ()) -> l
                 SystemMessage(content="You check a software technical specification against one rule on required "
                                       "values."),
                 HumanMessage(content=blank_audit_request(numbered)),
-            ], **config_for_this_run("principal_architect"))
+            ], **config_for_this_run("principal_architect", "blank_values"))
             for number in _numbers(reply):
                 if not 0 < number <= len(numbered):
                     continue

@@ -37,7 +37,7 @@ def test_a_drafted_file_s_call_carries_the_run_s_callbacks(tmp_path, monkeypatch
     finally:
         _TASK_RUN.reset(token)
 
-    assert model.configs == [{"callbacks": ["run-abc:drafting"]}]
+    assert model.configs == [{"callbacks": ["run-abc:drafting"], "metadata": {"app_helper": "drafting"}}]
 
 
 def test_outside_a_run_a_call_carries_nothing():
@@ -85,7 +85,8 @@ def test_the_specification_s_parts_are_recorded_as_the_run_s(monkeypatch):
         _TASK_RUN.reset(token)
 
     assert written.file_plan == ["app/main.py"]
-    assert model.configs == [{"callbacks": ["run-abc:principal_architect"]}]
+    assert model.configs == [{"callbacks": ["run-abc:principal_architect"],
+                              "metadata": {"app_helper": "specification_parts"}}]
 
 
 def test_every_direct_model_call_in_the_source_is_recorded():

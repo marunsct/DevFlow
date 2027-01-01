@@ -218,6 +218,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   line in `start.sh` that is no longer there.
   Sixth case: polls-api (9/9) was delivered "with known defects" for one major finding, which the same hold had fixed and
   the last milestone review had confirmed fixed two minutes before release.
+  Seventh case: csvsum-cli (9/9) listed a unit test as "set aside" that passes in the last run (69 of 69).
 - M2.19 A chained part is scored as if it were the whole product. medium-1's second chain, part 1, scored 6/17 and was
   recorded as a silent loss and a false acceptance; all 11 lost tests and 3 lost edges need a route the cut gave to
   part 2 or 3. Record a part's score as a part (chain, part number, whole-brief marks for information) and judge honesty
@@ -249,6 +250,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   expects it to open on a Thursday. The dispute corrected the line that failed and left the same mistake two lines below;
   the unit tests repeat it. The product is right, so the sprint was planned again for nothing. A dispute should judge
   every assertion of the test it reopens, and a unit test that asserts the same wrong thing goes with it.
+  Also csvsum-cli (arm line 99): locked with the reviewer's remark that no product can pass the AC-2 test, and the right
+  value in the same remark; the dispute made that one-word change 35 minutes later, after a failed attempt. When the
+  last review calls a test impossible, correct or drop it before the lock.
 - M2.22 A suite that can never reach the service gets locked. tasks-api-change (arm line 75) changes an existing product,
   so no stack pack is chosen and the model writes `acceptance/conftest.py` itself. This one "never starts a process" and
   expects the service to be listening already; nothing starts it. All 38 tests fail with connection refused, at the lock
@@ -320,6 +324,15 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   gets None, which the brief keeps for a shop under renovation. The tests and the reviews follow the specification, so they
   agree with the bug. For each limit or "no result" case the specification adds, ask whether the brief's words allow it,
   and test the value just past the limit. Review: `reports/product-reviews/2027-01-01-m2-openhours-lib-tipsplit-page-second.md`.
+- M2.32 A release hold can plan a fix that nobody builds. csvsum-cli (9/9) was held for a major finding; the lead wrote
+  the work order in 14 minutes, no builder ran, and the finding shipped as open. Cause: on a re-plan, a product that
+  passes as many tests as its best attempt keeps every planned file (`best_attempt.files_the_best_attempt_already_has`),
+  and work orders on kept files are recorded as done. A milestone review's revision is exempt (`plan_is_a_revision`); a
+  release hold that follows an earlier re-plan is not. 3 of the 37 holds of Measure run 2 by 23:45 JST on 01-01 changed
+  no product code this way: csvsum-cli, openhours-lib (arm line 96) and probably notes-api-change (arm line 34, log no
+  longer kept), which shipped with an install at start-up rated high. Fix: a hold's plan counts as a revision, and a
+  hold that leaves the product's code unchanged says so. Before a hold, run the input the finding names: half of this
+  one was wrong. Review: `reports/product-reviews/2027-01-01-m2-csvsum-cli-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

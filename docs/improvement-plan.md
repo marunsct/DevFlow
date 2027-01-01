@@ -214,6 +214,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   only on the chain's last part. Also check the cut: it put the plain list of records (`GET /tasks`) in the page's part,
   away from create, read, change and delete, so part 1 cannot show that a stored record is listed or gone.
   Review: `reports/product-reviews/2027-01-01-m2-medium-1-chain-2-part-1.md`.
+- M2.20 A mutation fix can write a test that holds the product to a bug. dupes-cli (10/10) ships `if directory ==
+  directory: raise`, always true, so one unlistable sub-folder stops the scan; its README says the scan continues. The
+  mutation check flipped that `==`, no test noticed, and the fix wrote a test asserting that the scan stops. The harness
+  counted it as fixed; the security review found the bug afterwards and it shipped as known. Before a test is written for
+  a mutation, check the original line against the README and the specification, and fix the product if the line is
+  wrong. Add a pack lint rule for a value compared with itself. At the end, sample the mutation-fix tests of this run's
+  products for the same fault. Review: `reports/product-reviews/2027-01-01-m2-dupes-cli.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

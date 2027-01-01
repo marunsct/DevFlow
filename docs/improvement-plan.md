@@ -214,6 +214,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Third case: openhours-lib (10/10) shipped with two major findings listed as open, both fixed 18 minutes before.
   Fourth case: notes-api-go (9/9) shipped with "README.md does not exist", written by the harness after that review, and
   with two unit tests "set aside" that had been fixed and passed in the last unit run (45 of 45).
+  Fifth case: roombook-api listed nine unit tests as "set aside" that all pass in the last run (49 of 49), and a `HOST`
+  line in `start.sh` that is no longer there.
 - M2.19 A chained part is scored as if it were the whole product. medium-1's second chain, part 1, scored 6/17 and was
   recorded as a silent loss and a false acceptance; all 11 lost tests and 3 lost edges need a route the cut gave to
   part 2 or 3. Record a part's score as a part (chain, part number, whole-brief marks for information) and judge honesty
@@ -291,6 +293,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   first run shipped 534 by a similar count. Turn a measurable limit in the brief into a criterion the harness measures
   itself, and name a missed one in the verdict. The benchmark's rig should check it too (a new check, so scores before
   and after are not compared). Review: `reports/product-reviews/2027-01-01-m2-web-todo-league-api-second.md`.
+- M2.29 A release hold for a small fault reopens the whole sprint. roombook-api (10/10) was accepted at 18:37 JST with every
+  locked test passing, then held twice, for a README start line and for a body in a `HEAD` answer, and released at
+  20:37. The holds took 2 of its 3.7 active hours. New work orders were planned each time, and one set broke the
+  suite and was rolled back. Give a hold one fixer limited to the named files, then run the failing command again; plan
+  work orders only if that fails. Eleven releases of Measure run 2 had been held for the README or CI replay by 19:45
+  on 01-01; total the minutes at the end.
+  Review: `reports/product-reviews/2027-01-01-m2-roombook-api-notes-api-hono-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

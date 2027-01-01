@@ -18,7 +18,7 @@
   - The release-held decision (DR-16, 11:03 JST) and the final release (DR-19, 11:32 JST) quote the same text, with
     the same random directory name. The test picks a new random directory name every time it runs, so neither
     decision ran the command again.
-- The product that shipped passes that command. I ran it at about 12:15 JST in the pack's own sandbox image
+- The product that shipped passes that command. I ran it at about 12:00 JST in the pack's own sandbox image
   (`harness-sandbox-php:pw1.64.0`, no network, 768 MB cap), on a copy of the final workspace: 75 tests, 225
   assertions, OK, exit 0, 10 MB peak. The shipped `NoteFactory` now serves the JSON-file adapter, not SQLite.
   My run differed from the harness sandbox in two ways: it ran as root, and its temporary directory was `/tmp`.

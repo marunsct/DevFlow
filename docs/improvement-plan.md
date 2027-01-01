@@ -423,6 +423,15 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   same. Fix: a summary keeps the files the work order owns and the ones edited or read last, whole, up to a share of
   the budget. Measure with `OLD_MESSAGES_FOLDED_WHEN_NEEDED` (LF.2461), which should make summaries rarer.
 
+- M2.42 A product is changed to satisfy a test already ruled wrong. hours-cli (arm line 117, 9/9): one locked test leaves
+  its own fixture's `Acme` line out of the expected report. A repair sent for two other tests corrected it, and the
+  harness put the wrong version back three times ("the repair was not sent for"). The dispute then ruled the test wrong,
+  but past the cap (`contested_tests.py`), so it stayed locked; four minutes later a fixer made the product skip such
+  lines. The shipped program silently loses those hours (3.5 reported, 4.5 worked; checked by running it). The review's
+  fix was undone because it broke the wrong test, and two correct unit tests were skipped at release. Hidden tests miss
+  it. Fix: a test ruled wrong is never given to a product fixer and never counts against a fix, past the cap or not; a
+  correction to a test outside the repair's list goes to the dispute instead of being put back unseen.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

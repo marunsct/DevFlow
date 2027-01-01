@@ -246,6 +246,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Outcome: the run failed, and its product scored 15/15 hidden, 7/7 quality and 7/7 capability. Also check that the
   suite reaches the product when fixing ends because nothing moved, before the run is failed.
   Review: `reports/product-reviews/2027-01-01-m2-tasks-api-change.md`.
+  Second case: notes-api-change (arm line 86), the other change to an existing product. Its conftest also starts nothing
+  ("the suite's setup starts it before pytest runs"), and all 32 tests fail on a refused connection before the build.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,
@@ -258,6 +260,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   file does not use the chosen framework; name the served file from what the start command runs; when a release edit makes
   a unit test fail, undo the edit before setting the test aside.
   Review: `reports/product-reviews/2027-01-01-m2-dupes-cli-notes-api-falcon-second.md`.
+- M2.25 The release's contract check reports faults the product does not have. textkit-lib (8/8) was delivered "with
+  known defects" on two lines: an example the dispute had already ruled wrong against the brief, and
+  `-> "ab..." and len(...) == 5`, where the product returned exactly `ab...`. Drop or correct a specification example
+  when a dispute overrules the test made from it, and read a value followed by a further condition as two checks.
+  Review: `reports/product-reviews/2027-01-01-m2-textkit-lib-recipescale-cli.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

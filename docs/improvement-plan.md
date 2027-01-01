@@ -386,6 +386,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Review: `reports/product-reviews/2027-01-02-m2-web-todo-react-second.md`.
   A review finding too: tasks-api (arm line 113, 10/10) was held for a missing unit test, the hold built it, and the finding
   still shipped as open, so the verdict was "with known defects". Review: `reports/product-reviews/2027-01-02-m2-tasks-api-third.md`.
+  Third case: notes-api-go (arm line 119, 9/9). The release hold built the JSON 404 and 405 answers and `server_test.go`,
+  and the report still says neither exists. The run also shipped two compiled files, 19 MB (see M2.22, what a run created).
 - M2.37 A run that builds on existing code never runs its unit tests. The test round's command comes from
   `.harness/stack-pack.json`, and a project that already has its manifest (`scaffold.already_set_up`) gets no such file.
   Every round then logs "unit tests not recorded" and passes on the locked suite. In the 72 hours to 03:10 JST on 01-02

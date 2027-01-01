@@ -372,6 +372,17 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   tests stop at a shared step" went to a fixer after the suite had passed 14 of 14, came back "unverified", and counted
   as open when the sprint was planned again. Close such a defect when the tests it names pass, before any fixer is sent.
   Review: `reports/product-reviews/2027-01-02-m2-web-todo-react-second.md`.
+- M2.37 A run that builds on existing code never runs its unit tests. The test round's command comes from
+  `.harness/stack-pack.json`, and a project that already has its manifest (`scaffold.already_set_up`) gets no such file.
+  Every round then logs "unit tests not recorded" and passes on the locked suite. In the 72 hours to 03:10 JST on 01-02
+  this was so for all four chained part 2 runs that reached a test round and all five runs of the two `-api-change` briefs;
+  the three notes-api-stale-knowledge runs, whose seed carries the file, were measured. The failures first show at
+  release, in the CI replay, which holds once: medium-2's third chain, part 2 (56 of 56 locked tests), shipped
+  `tests/test_orders.py` with 6 failures and 24 errors, and an earlier chain stopped at part 2 on `npm test` the same way.
+  Fix: an existing project gets the record too, marked as not scaffolded, with its commands proven by running them once;
+  a part carries it over from the part before. A missing unit command is an open gap at the test round, not silence.
+  Every check that reads the record is off in these runs as well: list them and test one continuation run end to end.
+  Review: `reports/product-reviews/2027-01-02-m2-medium-2-chain-3-part-2-signups-api-third.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

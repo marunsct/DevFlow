@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 02:44 JST (written by `loop.sh state`). Harness c2926216 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-4887d9f3 running at specialist_testing_0; run-b74ae5b7 running at specialist_testing_1; run-f29005bc running at specialist_testing_2; run-001370f5 running at technical_lead; run-3b89a166 running at acceptance_author_0; run-a8bf42bd running at principal_architect
-**Last scored:** run-bf0036db notes-api-php 9/9 (completed, 134 active min (72 paced, 62 waited on the model), handoff 1.0; scored 01-02 02:41 JST); run-a3e9ad4a notes-api-stale-knowledge 9/9 (completed, 168 active min (95 paced, 73 waited on the model), handoff 1.0; scored 01-02 01:42 JST); run-e5e5946c medium-1 17/17 (completed, 673 active min (391 paced, 282 waited on the model), handoff 1.0; scored 01-02 01:42 JST).
+**As of:** 01-02 03:15 JST (written by `loop.sh state`). Harness b5ac54a0 committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-f29005bc running at test_and_triage; run-a8bf42bd running at milestone_review; run-b74ae5b7 running at test_and_triage; run-001370f5 running at technical_lead; run-3b89a166 running at specialist_dispatch; run-8ab49148 running at principal_architect
+**Last scored:** run-3910fbb8 medium-2 17/20 (completed, 170 active min (86 paced, 84 waited on the model), handoff 1.0; scored 01-02 03:11 JST); run-4887d9f3 signups-api 10/10 (completed, 169 active min (82 paced, 88 waited on the model), handoff 1.0; scored 01-02 03:11 JST); run-bf0036db notes-api-php 9/9 (completed, 134 active min (72 paced, 62 waited on the model), handoff 1.0; scored 01-02 02:41 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | c2926216 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
-| Runs | 6 live: run-4887d9f3 running at specialist_testing_0; run-b74ae5b7 running at specialist_testing_1; run-f29005bc running at specialist_testing_2; run-001370f5 running at technical_lead; run-3b89a166 running at acceptance_author_0; run-a8bf42bd running at principal_architect. |
+| Harness | b5ac54a0 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
+| Runs | 6 live: run-f29005bc running at test_and_triage; run-a8bf42bd running at milestone_review; run-b74ae5b7 running at test_and_triage; run-001370f5 running at technical_lead; run-3b89a166 running at specialist_dispatch; run-8ab49148 running at principal_architect. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -65,8 +65,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 
 ## Next actions
 **12-31 owner pause** 10:27-23:55 JST (GPU); all six resumed 23:47-23:55 once the model server was ready.
-**01-01:** Fix first: M2.22 (tasks-api-change 15/15 in a failed run: its suite never reached the service), M2.18 (releases judged on stale results), M2.21 (impossible page tests), M2.32 (a release hold whose fix nobody builds), M2.34 (plans rejected over the suite's file: 809 min). Only small-brief loss: wordstats-cli 7/8 (M2.12).
-medium-1 whole: 17/17 three times of three. Chains that stopped at part 2: medium-1 16/17 (M2.13), 15/17 (M2.26), medium-2 19/20 (M2.16). medium-2 again after part 1 (M2.33), continued by hand 01-02, reported apart.
+**01-01:** Fix first: M2.22 (tasks-api-change 15/15 in a failed run: its suite never reached the service), M2.37 (unit tests never run on existing code, so chained part 2 stops), M2.18 (stale results), M2.21 (impossible page tests), M2.32 (a release hold whose fix nobody builds), M2.34 (plans rejected over the suite's file: 809 min). Only small-brief loss: wordstats-cli 7/8 (M2.12).
+medium-1 whole: 17/17 three times of three. Chains that stopped at part 2: medium-1 16/17 (M2.13), 15/17 (M2.26), medium-2 19/20 (M2.16). medium-2 again after part 1 (M2.33), continued by hand 01-02, then part 2 (M2.37).
 **12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Two starts cancelled for refused chained cuts (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Six at once: four queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;
 starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`, no ARMS_KEPT_ON) and two capability lanes, medium-1 and medium-2 in

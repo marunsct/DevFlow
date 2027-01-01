@@ -243,6 +243,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Also fullstack-reading-list (10/10): a locked test types a valid title and expects "Title is required."; it is named for
   AC-10, which is not a criterion, and was locked with that remark. Drop such a test before the lock.
   Review: `reports/product-reviews/2027-01-01-m2-fullstack-reading-list-second.md`.
+  Also openhours-lib (arm line 96, live at 22:10 JST on 01-01): a shop open only on Wednesdays, and a locked test that
+  expects it to open on a Thursday. The dispute corrected the line that failed and left the same mistake two lines below;
+  the unit tests repeat it. The product is right, so the sprint was planned again for nothing. A dispute should judge
+  every assertion of the test it reopens, and a unit test that asserts the same wrong thing goes with it.
 - M2.22 A suite that can never reach the service gets locked. tasks-api-change (arm line 75) changes an existing product,
   so no stack pack is chosen and the model writes `acceptance/conftest.py` itself. This one "never starts a process" and
   expects the service to be listening already; nothing starts it. All 38 tests fail with connection refused, at the lock

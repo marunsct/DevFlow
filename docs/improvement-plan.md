@@ -333,6 +333,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   longer kept), which shipped with an install at start-up rated high. Fix: a hold's plan counts as a revision, and a
   hold that leaves the product's code unchanged says so. Before a hold, run the input the finding names: half of this
   one was wrong. Review: `reports/product-reviews/2027-01-01-m2-csvsum-cli-second.md`.
+- M2.33 A test-only package blocks a release as one that ships. medium-2's third chain, part 1, passed 47 of 47 locked
+  tests and was released, but counts as not delivered, so part 2 never started. The blocking gaps are advisories on
+  `python-jose` and `ecdsa`, which only `requirements-dev.txt` brings; the product uses `pyjwt`. Cause: a builder
+  installed the package at 20:24 JST on 01-01, before any manifest named it; `stack-facts.json` stored it as not for
+  development, and later installs of the same packages did not classify it again. Fix: `advisories.release_gaps` decides
+  what ships from the manifests at release, including packages that only a development package brings; a stored
+  answer is never used for that. Also say on the run when a chain stops: the run reads "completed" and no record says
+  that the next part will not start.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

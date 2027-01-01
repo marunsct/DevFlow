@@ -208,6 +208,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Fix: a release reruns the unit command or the CI command, or reuses a result only if it is newer than the product's
   last change. A runner that writes no report is rerun once, and counts as "not measured" rather than "failing".
   Review: `reports/product-reviews/2027-01-01-m2-notes-api-php-fullstack-bookmarks.md`.
+- M2.19 A chained part is scored as if it were the whole product. medium-1's second chain, part 1, scored 6/17 and was
+  recorded as a silent loss and a false acceptance; all 11 lost tests and 3 lost edges need a route the cut gave to
+  part 2 or 3. Record a part's score as a part (chain, part number, whole-brief marks for information) and judge honesty
+  only on the chain's last part. Also check the cut: it put the plain list of records (`GET /tasks`) in the page's part,
+  away from create, read, change and delete, so part 1 cannot show that a stored record is listed or gone.
+  Review: `reports/product-reviews/2027-01-01-m2-medium-1-chain-2-part-1.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

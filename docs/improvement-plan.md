@@ -134,6 +134,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   01-01 09:00-09:09 JST: mutation of medium-1 whole ran the browser acceptance suite per mutant; the VM fell to 456 MB,
   sandboxes were killed at about 1.1 GB and a live run was paused, so the mutation was stopped. Bound it before it runs
   beside live runs (one sandbox at a time, or skip mutation on medium page products while runs are live).
+  Open question: at 09:11-09:12 a live run's page-test sandbox (4 GB cap) was OOM-killed four times while sampled at
+  300-660 MB and the VM had about 2 GB; read the sandbox's cgroup `memory.events` and its `/dev/shm` size at the next kill.
 - M2.6 Scoring a chain: (a) part 2 of the medium-1 chain was scored against medium-2 (picked by brief similarity 0.24,
   flagged `other_brief`); a part's benchmark is its whole brief's, which the chain plan names. (b) Part 1 scored against
   medium-1's hidden tests reads as a SILENT LOSS of the 5 tests of the parts not built (filters, search, reminders,

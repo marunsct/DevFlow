@@ -243,6 +243,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   runs of this benchmark reached full hidden marks. Before the lock of a change to a working product, run the suite on that product as it is:
   the tests of behaviour that must not change have to pass. If every test fails on a refused connection, the suite is at
   fault: send it back to its author, never to the product's fixer. Give a seeded product its stack's service fixture.
+  Outcome: the run failed, and its product scored 15/15 hidden, 7/7 quality and 7/7 capability. Also check that the
+  suite reaches the product when fixing ends because nothing moved, before the run is failed.
+  Review: `reports/product-reviews/2027-01-01-m2-tasks-api-change.md`.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,

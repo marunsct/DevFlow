@@ -300,6 +300,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   work orders only if that fails. Eleven releases of Measure run 2 had been held for the README or CI replay by 19:45
   on 01-01; total the minutes at the end.
   Review: `reports/product-reviews/2027-01-01-m2-roombook-api-notes-api-hono-second.md`.
+- M2.30 The harness's edge check contradicts the run's own specification. In notes-api-js (9/9) the specification turns a
+  `body` that is not text into `""` (AC-15); the edge check demands a refusal and raised the same defect six times in an
+  hour, while unit tests written from the specification held the product to the other answer. Cost: most of two further
+  attempts, and three skipped unit tests. Where the specification states what a field does with a value of the wrong
+  type, check for that; where the two disagree, settle it once as a ruling and correct the specification, the tests and
+  the check together. Review: `reports/product-reviews/2027-01-01-m2-notes-api-js-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

@@ -256,7 +256,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   At 20:08 a fixer worked round it after 2 h 36 min, with a `conftest.py` in the product's root that starts the product: 1
   test passing became 38. Two of the last three find notes kept by earlier test runs (the service was started on the
   product's own `data/` folder, never a fresh one), and one is a mistake in the test. The fixes also committed those
-  test notes and 18 probe files to the product. Start the service on a new folder each time, and keep probe files and
+  test notes and 19 probe files to the product. Start the service on a new folder each time, and keep probe files and
   the data folder out of the product's commits.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it

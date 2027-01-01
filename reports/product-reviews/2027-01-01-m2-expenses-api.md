@@ -19,8 +19,8 @@ paused.
     assert absolute counts on a shared service). Here it ended in disputes, not "not deliverable".
   - A PATCH edge (`total` given as a list) stayed open from round 0 to round 2.
 - Mutation: 10 conclusive of 12 tried. Sandboxes were killed at their own memory caps during scoring at 08:52 JST, so
-  the 2 inconclusive changes were probably those kills (the M2.5 note). The unit tests caught 7 of 10, the locked
-  suite 4.
+  the 2 inconclusive changes were probably those kills (the M2.5 note). The locked suite caught 4 of 10, and 7 with
+  the unit tests added.
 - Both arms were on: the two-rounds stop did not end fixing earlier, even over 15 rounds. This is the M2.4 note (it never
   fires across attempts).
 

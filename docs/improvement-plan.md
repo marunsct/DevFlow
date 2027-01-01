@@ -236,6 +236,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Small products too: league-api (9/9) shipped AC-5 as unproven because its test filters rows on "Sum AC5" while its own
   team is "Summing Lions AC5". Before the lock, check that a marker a test filters on is in every name the test creates.
   Review: `reports/product-reviews/2027-01-01-m2-openhours-lib-league-api.md`.
+  Also fullstack-reading-list (10/10): a locked test types a valid title and expects "Title is required."; it is named for
+  AC-10, which is not a criterion, and was locked with that remark. Drop such a test before the lock.
+  Review: `reports/product-reviews/2027-01-01-m2-fullstack-reading-list-second.md`.
 - M2.22 A suite that can never reach the service gets locked. tasks-api-change (arm line 75) changes an existing product,
   so no stack pack is chosen and the model writes `acceptance/conftest.py` itself. This one "never starts a process" and
   expects the service to be listening already; nothing starts it. All 38 tests fail with connection refused, at the lock
@@ -246,8 +249,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Outcome: the run failed, and its product scored 15/15 hidden, 7/7 quality and 7/7 capability. Also check that the
   suite reaches the product when fixing ends because nothing moved, before the run is failed.
   Review: `reports/product-reviews/2027-01-01-m2-tasks-api-change.md`.
-  Second case: notes-api-change (arm line 86), the other change to an existing product. Its conftest also starts nothing
-  ("the suite's setup starts it before pytest runs"), and all 32 tests fail on a refused connection before the build.
+  Second case: notes-api-change (arm line 86), the other change to an existing product. Its suite was locked at 17:32 JST
+  with 39 of 41 tests failing on a refused connection; only two tests start a service of their own.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,

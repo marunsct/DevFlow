@@ -229,6 +229,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   test's own data; a test may not require a layout the brief does not state. After a fix round that closes nothing,
   dispute the test again with the page's code beside it. Compare with the first medium-2 whole run (M2.9).
   Review: `reports/product-reviews/2027-01-01-m2-medium-2-whole-second.md`.
+- M2.22 A suite that can never reach the service gets locked. tasks-api-change (arm line 75) changes an existing product,
+  so no stack pack is chosen and the model writes `acceptance/conftest.py` itself. This one "never starts a process" and
+  expects the service to be listening already; nothing starts it. All 38 tests fail with connection refused, at the lock
+  and through the first 70 minutes of fixing, and a dispute shown six of them called none wrong. The last 17 scored
+  runs of this benchmark reached full hidden marks. Before the lock of a change to a working product, run the suite on that product as it is:
+  the tests of behaviour that must not change have to pass. If every test fails on a refused connection, the suite is at
+  fault: send it back to its author, never to the product's fixer. Give a seeded product its stack's service fixture.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

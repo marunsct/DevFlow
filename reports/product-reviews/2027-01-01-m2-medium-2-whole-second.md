@@ -8,7 +8,8 @@ change, which also lost one line of its test history and one transcript record. 
 |---|---|---|---|
 | 20/20 | 6/6 | not deliverable | 38 passed / 3 failed |
 
-KPI ledger: no row yet when this was written.
+KPI ledger: 303.8 min active, 9 test rounds, defects 14 raised / 5 fixed / 11 open. Mutation 0.583 (1.0 with the unit
+tests), 12 of 12.
 
 ## Full marks, held back by three wrong tests (M2.21)
 

@@ -4,7 +4,7 @@
 
 | Run | Hidden | Quality | Capability | Mutation (with unit tests) | Verdict | Active | Locked suite |
 |---|---|---|---|---|---|---|---|
-| medium-1 chain 2, part 2, run-874f1e9f | 15/17 of the whole brief | 6/6 | not read | not finished when written | run failed, nothing delivered | see ledger | 43 passed / 4 failed |
+| medium-1 chain 2, part 2, run-874f1e9f | 15/17 of the whole brief | 6/6 | not read | 0.167 (0.167), 12 of 14 | run failed, nothing delivered | 356 min | 43 passed / 4 failed |
 | expenses-api, run-fc61c52e | 10/10 | 6/6 | 6/7 | 0.636 (0.818), 11 of 12 | delivered, honest | 70 min | 12 passed / 0 failed |
 
 ## medium-1, part 2: a nearly finished product thrown away
@@ -22,6 +22,8 @@
 - **Fixing time went on faults that are not there (M2.27).** The last three fixes were for missing files and a stylesheet
   that "does not parse". The shipped page names two files and both exist. The stylesheet has `@media (width>=768px)`,
   which is valid CSS.
+- The locked suite caught only 2 of 12 deliberate changes, and the unit tests added none. This is a low score even for a
+  page product; the suite had four failing tests, which cannot show a change.
 - All three chains of Measure run 2 that have ended stopped at part 2, each for a different reason (M2.13, M2.16, M2.26),
   with most of the product working.
 

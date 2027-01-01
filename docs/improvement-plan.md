@@ -281,6 +281,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   as "does not parse as CSS" (`src/app/analysis/grammar_parse.py`) and stayed open to the end, beside missing-file
   defects for names the shipped page does not hold. Accept range syntax, and close a missing-file defect when nothing
   names the file any more. Review: as for M2.26.
+- M2.28 A limit the brief states is missed and the product still counts as plainly delivered. web-todo's brief says "Maximum
+  500 lines of code"; the second run shipped 551, which a specialist reported and the release recorded as a gap, and the
+  first run shipped 534 by a similar count. Turn a measurable limit in the brief into a criterion the harness measures
+  itself, and name a missed one in the verdict. The benchmark's rig should check it too (a new check, so scores before
+  and after are not compared). Review: `reports/product-reviews/2027-01-01-m2-web-todo-league-api-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

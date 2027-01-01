@@ -335,6 +335,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   one was wrong. Review: `reports/product-reviews/2027-01-01-m2-csvsum-cli-second.md`.
   A hold for failing criteria too: medium-1 whole (live at 00:39 JST on 01-02, 54 of 57) got five work orders in 22
   minutes, all five were recorded as done because their files were kept, and the test round measured the same product.
+  Outside a hold as well: web-todo-react (arm line 105, 10/10) planned a contrast test, its file was kept and the work
+  order recorded as done; the milestone review then held the release because the test was missing, and the hold could not
+  write it either. A work order that adds to a kept file is new work: keep only files no work order changes.
 - M2.33 A test-only package blocks a release as one that ships. medium-2's third chain, part 1, passed 47 of 47 locked
   tests and was released, but counts as not delivered, so part 2 never started. The blocking gaps are advisories on
   `python-jose` and `ecdsa`, which only `requirements-dev.txt` brings; the product uses `pyjwt`. Cause: a builder
@@ -356,6 +359,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   "The specification adds soft delete" quotes a line that begins "Defers (not built, not stubbed)", and a ruling was
   spent on it. Skip a sentence or list whose heading says deferred, not built or out of scope.
   Review: `reports/product-reviews/2027-01-02-m2-notes-api-csharp-second.md`.
+- M2.36 A defect from the acceptance suite stays open after the whole suite passes. web-todo-react (10/10): "12 acceptance
+  tests stop at a shared step" went to a fixer after the suite had passed 14 of 14, came back "unverified", and counted
+  as open when the sprint was planned again. Close such a defect when the tests it names pass, before any fixer is sent.
+  Review: `reports/product-reviews/2027-01-02-m2-web-todo-react-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

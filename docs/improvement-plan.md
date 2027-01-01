@@ -333,6 +333,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   longer kept), which shipped with an install at start-up rated high. Fix: a hold's plan counts as a revision, and a
   hold that leaves the product's code unchanged says so. Before a hold, run the input the finding names: half of this
   one was wrong. Review: `reports/product-reviews/2027-01-01-m2-csvsum-cli-second.md`.
+  A hold for failing criteria too: medium-1 whole (live at 00:39 JST on 01-02, 54 of 57) got five work orders in 22
+  minutes, all five were recorded as done because their files were kept, and the test round measured the same product.
 - M2.33 A test-only package blocks a release as one that ships. medium-2's third chain, part 1, passed 47 of 47 locked
   tests and was released, but counts as not delivered, so part 2 never started. The blocking gaps are advisories on
   `python-jose` and `ecdsa`, which only `requirements-dev.txt` brings; the product uses `pyjwt`. Cause: a builder
@@ -341,6 +343,15 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   what ships from the manifests at release, including packages that only a development package brings; a stored
   answer is never used for that. Also say on the run when a chain stops: the run reads "completed" and no record says
   that the next part will not start.
+- M2.34 The plan check asks a builder to own the acceptance test file. The specification plans a file under `acceptance/`
+  by its own name (`bookmarks.spec.js`), the sprint's scope repeats it, and the QA stage writes the suite under other
+  names. The check then finds a file that "no work order lists" and sends the lead's plan back, usually twice, and hands
+  it out unchanged or with a second acceptance file added. By 00:42 JST on 01-02: 188 rejections in 44 of the 128 runs
+  with a transcript since the restart, and 809 minutes of the lead's model time after them, about 18 minutes a run (70 at
+  most). Nine runs were also sent back for `unit.xml`, a test report. Fix: in
+  `work_orders._files_the_sprint_names_and_nobody_is_given`, leave out a file the scope or the specification puts in
+  the locked suite's folder, and a file in the test results folder; the specification should not name suite files
+  at all. It changes no product, so it should cut time and no score.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

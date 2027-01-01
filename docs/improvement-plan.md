@@ -260,6 +260,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   product's own `data/` folder, never a fresh one), and one is a mistake in the test. The fixes also committed those
   test notes and 19 probe files to the product. Start the service on a new folder each time, and keep probe files and
   the data folder out of the product's commits.
+  Outcome of the second case: 14/14 hidden and delivered, in 304 active minutes against 71 for the earlier run. It shipped
+  a test's note in `data/notes.json`, which `start.sh` uses when `DATA_DIR` is not set, and probe reports. Remove what
+  the run itself created before release. Review: `reports/product-reviews/2027-01-01-m2-notes-api-change-second.md`.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,

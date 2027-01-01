@@ -375,6 +375,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   tests stop at a shared step" went to a fixer after the suite had passed 14 of 14, came back "unverified", and counted
   as open when the sprint was planned again. Close such a defect when the tests it names pass, before any fixer is sent.
   Review: `reports/product-reviews/2027-01-02-m2-web-todo-react-second.md`.
+  A review finding too: tasks-api (arm line 113, 10/10) was held for a missing unit test, the hold built it, and the finding
+  still shipped as open, so the verdict was "with known defects". Review: `reports/product-reviews/2027-01-02-m2-tasks-api-third.md`.
 - M2.37 A run that builds on existing code never runs its unit tests. The test round's command comes from
   `.harness/stack-pack.json`, and a project that already has its manifest (`scaffold.already_set_up`) gets no such file.
   Every round then logs "unit tests not recorded" and passes on the locked suite. In the 72 hours to 03:10 JST on 01-02
@@ -394,6 +396,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   must still run and pass; fewer parametrized cases of a test named for repair is not worse by itself. When failing tests
   share a helper or a table, the repair is of that piece, with every test that uses it in scope. A test called wrong goes to
   no product fixer. Review: `reports/product-reviews/2027-01-02-m2-isbn-lib-splitbill-cli-third.md`.
+- M2.39 A command that runs in its own container is refused for the worker's memory. At 04:39 JST on 01-02, with eight runs live
+  and a score just started in the worker, `resources.enough_headroom` refused three commands of medium-1 whole, an install
+  among them (6.9 of 8 GB in use). In container mode the command has a limit of its own, and the worker holds only its
+  client; the memory to ask about is the machine's. First time in 72 hours; the agent ran them again within a minute. Fix: in
+  container mode read the engine's free memory, and wait briefly before refusing. Slab memory the kernel can
+  reclaim counts as used today. Scores should run outside the worker.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

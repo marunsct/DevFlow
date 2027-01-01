@@ -270,6 +270,17 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   `-> "ab..." and len(...) == 5`, where the product returned exactly `ab...`. Drop or correct a specification example
   when a dispute overrules the test made from it, and read a value followed by a further condition as two checks.
   Review: `reports/product-reviews/2027-01-01-m2-textkit-lib-recipescale-cli.md`.
+- M2.26 A nearly finished part is thrown away because its criteria are few and wide. medium-1's second chain, part 2, had
+  47 tests under 3 criteria; 43 passed, yet the four failures touched two criteria, so the run stopped with "2 of 3
+  criteria undelivered - more than half the product" and part 3 never started. The product holds 15 of 17 hidden tests of
+  the whole brief. Measure the undelivered share by tests as well as criteria, split a criterion that lists several
+  behaviours, and let a chain go on from a part that is nearly done, with the open tests carried forward. All three
+  chains that ended in Measure run 2 stopped at part 2 (M2.13, M2.16, this).
+  Review: `reports/product-reviews/2027-01-01-m2-medium-1-chain-2-part-2-expenses-api.md`.
+- M2.27 The stylesheet check calls valid CSS broken. `@media (width>=768px)`, which current build tools write, was reported
+  as "does not parse as CSS" (`src/app/analysis/grammar_parse.py`) and stayed open to the end, beside missing-file
+  defects for names the shipped page does not hold. Accept range syntax, and close a missing-file defect when nothing
+  names the file any more. Review: as for M2.26.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

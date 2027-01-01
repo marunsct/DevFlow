@@ -320,6 +320,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   type, check for that; where the two disagree, settle it once as a ruling and correct the specification, the tests and
   the check together. Review: `reports/product-reviews/2027-01-01-m2-notes-api-js-second.md`.
   Second case: notes-api-stale-knowledge (9/9), where the product was changed to the check's answer and shipped so.
+  Third case: notes-api-php (arm line 107, 9/9). The product changed sides three times in two re-plans, then the unit
+  tests were rewritten to the check's answer and the specification was left saying the opposite.
+  Review: `reports/product-reviews/2027-01-02-m2-notes-api-php-second.md`.
 - M2.31 A limit the specification invents becomes a bug no stage can see. openhours-lib (10/10 hidden, 7/8 capability)
   searches seven days ahead for the next opening, a limit its specification chose; a shop whose one open day is a holiday
   gets None, which the brief keeps for a shop under renovation. The tests and the reviews follow the specification, so they

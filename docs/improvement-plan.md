@@ -438,6 +438,17 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   it. Fix: a test ruled wrong is never given to a product fixer and never counts against a fix, past the cap or not; a
   correction to a test outside the repair's list goes to the dispute instead of being put back unseen.
 
+- M2.43 Typed pages are built without a type check, so a page whose parts do not fit together goes to the fixers as a
+  puzzle. medium-1 whole: the app shell hands the sign-in screen `onSignedIn`, the screen calls `onAuthenticated`, so
+  signing in through the page does nothing. Three page tests failed at every round from the first; fixers rewrote the
+  screen at least four times without the shell, and at 07:23 JST on 01-02 the run put off registering, signing in and
+  creating a task (AC-1, AC-2, AC-26). The code review named the cause. One `tsc --noEmit` run on the product names it
+  first, with more than 20 other errors. The stacks' `build` is `vite build`, which drops types unchecked, and their
+  packs declare no `typecheck`: all five of `fullstack_frameworks.py` and `browser_svelte.py`; also see whether the
+  two TypeScript packs of `node_programs.py` check anywhere. Fix: every typed pack declares its type check; the harness
+  runs it after the work orders and before the first test round, and gives a fixer each error with both files it
+  concerns. General rule: a defect at a seam between two files goes to a fixer with both. Likely worth hidden marks.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

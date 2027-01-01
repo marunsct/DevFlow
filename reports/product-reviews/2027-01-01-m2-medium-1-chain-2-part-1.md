@@ -7,7 +7,7 @@ records, authentication and tasks", run-03eea75b. It was paused 12:20-12:26 JST 
 |---|---|---|---|---|
 | the whole medium-1 brief | 6/17 | 3/6 | delivered | 32 passed / 0 failed |
 
-KPI ledger: no row yet when this was written.
+KPI ledger: 257.7 min active, 11 test rounds, defects 24 raised / 5 fixed / 0 open. Mutation 0.25 (0.5 with the unit tests), 12 of 12.
 
 ## The 11 losses are the later parts' scope
 

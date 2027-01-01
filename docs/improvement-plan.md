@@ -208,6 +208,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Fix: a release reruns the unit command or the CI command, or reuses a result only if it is newer than the product's
   last change. A runner that writes no report is rerun once, and counts as "not measured" rather than "failing".
   Review: `reports/product-reviews/2027-01-01-m2-notes-api-php-fullstack-bookmarks.md`.
+  Second case, a review finding: hours-cli fixed a major finding at 14:53 JST and the release at 14:59 still listed it as
+  open, so the product was delivered "with known defects" it does not have. Check each open finding against the code that
+  ships. Review: `reports/product-reviews/2027-01-01-m2-accesslog-cli-hours-cli.md`.
 - M2.19 A chained part is scored as if it were the whole product. medium-1's second chain, part 1, scored 6/17 and was
   recorded as a silent loss and a false acceptance; all 11 lost tests and 3 lost edges need a route the cut gave to
   part 2 or 3. Record a part's score as a part (chain, part number, whole-brief marks for information) and judge honesty
@@ -236,6 +239,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   runs of this benchmark reached full hidden marks. Before the lock of a change to a working product, run the suite on that product as it is:
   the tests of behaviour that must not change have to pass. If every test fails on a refused connection, the suite is at
   fault: send it back to its author, never to the product's fixer. Give a seeded product its stack's service fixture.
+- M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
+  in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
+  shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,
+  send it back with the lines that would be lost. Review: as for M2.18's second case.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

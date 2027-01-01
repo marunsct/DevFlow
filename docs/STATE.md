@@ -5,7 +5,7 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-01 15:23 JST (written by `loop.sh state`). Harness f9b9ac14 committed; 5c8656ca deployed (not the same).
+**As of:** 01-01 15:23 JST (written by `loop.sh state`). Harness 335be202 committed; 5c8656ca deployed (not the same).
 **Live, and stopped in the last day:** run-8344e76c running at product_manager; run-dffa3c31 running at acceptance_author_0; run-5e04004e running at defect_fix_2_6; run-874f1e9f running at specialist_dispatch; run-e5e5946c running at acceptance_author_0
 **Last scored:** run-59c7eea5 hours-cli 9/9 (completed, 68 active min (33 paced, 36 waited on the model), handoff 1.0; scored 01-01 15:21 JST); run-23a7156b accesslog-cli 9/9 (completed, 153 active min (68 paced, 86 waited on the model), handoff 1.0; scored 01-01 15:20 JST); run-8f5d27ab notes-api 9/9 (completed, 113 active min (50 paced, 63 waited on the model), handoff 1.0; scored 01-01 14:50 JST).
 <!-- /state:generated -->
@@ -16,7 +16,7 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | f9b9ac14 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
+| Harness | 335be202 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
 | Runs | 5 live: run-8344e76c running at product_manager; run-dffa3c31 running at acceptance_author_0; run-5e04004e running at defect_fix_2_6; run-874f1e9f running at specialist_dispatch; run-e5e5946c running at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |

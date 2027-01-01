@@ -131,6 +131,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   a per-fork guard that fails the stage, not the container. Also seen: `pydantic_core`'s PyPI document read to the
   8 MB cap and failed 7 times in one run (`Unterminated string`), a repeat lookup with no memory of the failure. On 12-31 07:36-07:38 JST two sandbox containers were OOM-killed while a Rust product finished and was
   scored (Docker VM at 545 MB available); no run failed, but the scorer reached 7 mutations where most runs reach 12.
+  01-01 09:00-09:09 JST: mutation of medium-1 whole ran the browser acceptance suite per mutant; the VM fell to 456 MB,
+  sandboxes were killed at about 1.1 GB and a live run was paused, so the mutation was stopped. Bound it before it runs
+  beside live runs (one sandbox at a time, or skip mutation on medium page products while runs are live).
 - M2.6 Scoring a chain: (a) part 2 of the medium-1 chain was scored against medium-2 (picked by brief similarity 0.24,
   flagged `other_brief`); a part's benchmark is its whole brief's, which the chain plan names. (b) Part 1 scored against
   medium-1's hidden tests reads as a SILENT LOSS of the 5 tests of the parts not built (filters, search, reminders,

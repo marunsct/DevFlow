@@ -221,6 +221,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   a mutation, check the original line against the README and the specification, and fix the product if the line is
   wrong. Add a pack lint rule for a value compared with itself. At the end, sample the mutation-fix tests of this run's
   products for the same fault. Review: `reports/product-reviews/2027-01-01-m2-dupes-cli.md`.
+- M2.21 Wrong page tests hold a medium product back. medium-2 whole scored 20/20 and ended not deliverable on three
+  locked page tests, all wrong on reading: one never fills a field the contract requires (category), one fixes a layout
+  the brief does not (list items with their own field, where the page has table rows), and one waits for a word its own
+  test data already contains ("Cancelled-..."), so it reads the result too early. A dispute saw the first two and let
+  them stand. Before the lock: a form test fills every field the contract requires; a wait's text must not match the
+  test's own data; a test may not require a layout the brief does not state. After a fix round that closes nothing,
+  dispute the test again with the page's code beside it. Compare with the first medium-2 whole run (M2.9).
+  Review: `reports/product-reviews/2027-01-01-m2-medium-2-whole-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

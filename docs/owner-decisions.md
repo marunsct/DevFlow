@@ -375,3 +375,10 @@ Measure run 2 continues on 5c8656ca to its end. The owner's prompt-cache changes
 (`claude/stable-prompt-order`) and LF.2460-LF.2462 (`claude/longer-shared-history`; LF.2461 behind
 `OLD_MESSAGES_FOLDED_WHEN_NEEDED`, off until measured), are already merged on the branch. They deploy with the Fix batch,
 after a full suite on the combined code, not before.
+
+## 2027-01-01 12:18 JST: more memory for the Docker VM, eight runs at once, owner hands off
+
+Owner: "add that memory to the docker and restart also increase the run to 8", then "i give you all the permiossion and i
+will hands off take care of everything". The Docker VM goes from 10,204 MB to 14,300 MB. Eight runs at once replaces six
+(12-30 12:05): six from the arm queue and two capability lanes (my split). The memory gates on every start stay, so fewer
+than eight run while memory is short. Measure run 2 stays on 5c8656ca; the restart changes no harness code.

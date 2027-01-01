@@ -92,6 +92,23 @@ def test_one_containers_disk_read_through_two_services_is_one_line_and_says_noth
     assert not any(args[:2] == ("system", "df") for args in docker.asked)
 
 
+def test_a_containers_disk_running_low_is_warned_of_without_asking_docker_what_its_cache_holds(monkeypatch, capsys):
+    """Measured: at 97 GB free `docker system df` ran into its two-minute limit in every check, and one start makes
+    three or more, so four empty lanes took ten minutes each to fill."""
+    module = _disk_ready()
+    _host_with_room(monkeypatch, module)
+    docker = Docker("Filesystem 1024-blocks Used Available Capacity Mounted on\n"
+                    "/dev/vda1 527321528 398363756 102097896 80% /data\n")
+    monkeypatch.setattr(module, "_docker", docker)
+
+    code = module.main([])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "DISK LOW the containers' disk (redis /data): 97 GB free" in out and "docker builder prune" in out
+    assert not any(args[:2] == ("system", "df") for args in docker.asked)
+
+
 def test_a_containers_disk_no_service_answers_for_is_said_and_does_not_block(monkeypatch, capsys):
     module = _disk_ready()
     _host_with_room(monkeypatch, module)

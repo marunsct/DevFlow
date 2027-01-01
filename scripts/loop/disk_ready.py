@@ -112,8 +112,10 @@ def main(argv: list[str]) -> int:
     for where, total, free in disks:
         code, line = verdict(where, total, free, min_gb=min_gb, min_percent=min_percent)
         if not line.startswith("DISK OK"):
-            # Read only when short: measured, `docker system df` took 37 s on a large build cache.
-            line += what_is_safe_to_prune(_docker("system", "df", "--format", "{{json .}}", timeout=120))
+            # The cache's size is asked only when the disk blocks a start: `docker system df` took 37 s on a large build
+            # cache, and two minutes in every check of a disk that was only low (LF.2464).
+            line += what_is_safe_to_prune(
+                _docker("system", "df", "--format", "{{json .}}", timeout=120) if code else "")
         print(line)
         worst = max(worst, code)
     return worst

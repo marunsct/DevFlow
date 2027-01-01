@@ -315,6 +315,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   attempts, and three skipped unit tests. Where the specification states what a field does with a value of the wrong
   type, check for that; where the two disagree, settle it once as a ruling and correct the specification, the tests and
   the check together. Review: `reports/product-reviews/2027-01-01-m2-notes-api-js-second.md`.
+- M2.31 A limit the specification invents becomes a bug no stage can see. openhours-lib (10/10 hidden, 7/8 capability)
+  searches seven days ahead for the next opening, a limit its specification chose; a shop whose one open day is a holiday
+  gets None, which the brief keeps for a shop under renovation. The tests and the reviews follow the specification, so they
+  agree with the bug. For each limit or "no result" case the specification adds, ask whether the brief's words allow it,
+  and test the value just past the limit. Review: `reports/product-reviews/2027-01-01-m2-openhours-lib-tipsplit-page-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

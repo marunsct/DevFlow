@@ -387,9 +387,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
 - M2.38 The repair of wrong locked tests is thrown away and the product is sent to be fixed instead. isbn-lib (arm line 111,
   live at 03:45 JST on 01-02): 99 of 107 from 02:43 on, and all 8 failures are faults in the suite. Two pieces that
   the tests share are wrong: one variant builder drops the last two digits of a 13-digit number, and one table row takes
-  the first nine digits of an ISBN-13 where it should skip the prefix. The first dispute upheld two of the four tests it judged;
+  the first nine digits of an ISBN-13 where it should skip the prefix. The first dispute upheld at least two of the four tests it judged;
   the second found all six it judged wrong. Both repairs were undone, "left the suite worse" and then "ran out of
-  rounds", and three more fixers went to a correct product. Fix: when failing tests share a helper or a table, the
+  rounds", and two more fixers went to a correct product. Fix: when failing tests share a helper or a table, the
   repair is of that shared piece, with every test that uses it in scope; tests called wrong are not sent to a product fixer.
   Not yet known: what the repaired suite measured that made it worse.
 

@@ -366,6 +366,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   at all. It changes no product, so it should cut time and no score.
   The other side of it: in medium-2's chain 3, part 2, the lead made a work order for the locked suite and gave it no file,
   and the plan was sent back twice for that. Drop a work order that owns only the locked suite instead of rejecting it.
+  Also files the product makes when it runs: medium-2 whole (05:38 JST on 01-02) was sent back because no work order lists
+  `jwt-secret.txt`, which the specification has the service create in its data folder. Leave out a path under a folder
+  named by a setting.
 - M2.35 The check for behaviour the brief never asked for reads the list of what is not built. notes-api-csharp (9/9):
   "The specification adds soft delete" quotes a line that begins "Defers (not built, not stubbed)", and a ruling was
   spent on it. Skip a sentence or list whose heading says deferred, not built or out of scope.

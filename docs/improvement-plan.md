@@ -187,6 +187,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   stranger replay's `npm test` failed twice and the part was "not delivered", so part 3 never started. Find why these
   failures were not set aside beside the green suite (as `unit_test_quarantine` does elsewhere), and have a change
   part list the earlier parts' tests its change touches.
+- M2.17 One run's test command can get another run's tests killed: a test sandbox's cap (4 GB) is more than the Docker VM
+  has free with six runs live, so the sandbox never meets its own cap and the kernel kills processes across the VM
+  instead. Measured 01-01 09:19 JST with a cgroup sampler: a `phpunit --filter PersistenceTest` sandbox grew from
+  322 MB to 1.72 GB in 7 s; a second run's `npm run test:acceptance` sandbox, at 620 MB, logged `oom_kill 2` with
+  `max 0`/`oom 0` (its own cap never reached). The RAM guard samples too slowly for a 7 s rise. Size each sandbox's
+  cap from what the machine reports free and the runs live, so a runaway test meets its own cap and is reported to its
+  own run. This also answers the M2.5 open question.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

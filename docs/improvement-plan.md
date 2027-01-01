@@ -319,6 +319,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   attempts, and three skipped unit tests. Where the specification states what a field does with a value of the wrong
   type, check for that; where the two disagree, settle it once as a ruling and correct the specification, the tests and
   the check together. Review: `reports/product-reviews/2027-01-01-m2-notes-api-js-second.md`.
+  Second case: notes-api-stale-knowledge (9/9), where the product was changed to the check's answer and shipped so.
 - M2.31 A limit the specification invents becomes a bug no stage can see. openhours-lib (10/10 hidden, 7/8 capability)
   searches seven days ahead for the next opening, a limit its specification chose; a shop whose one open day is a holiday
   gets None, which the brief keeps for a shop under renovation. The tests and the reviews follow the specification, so they
@@ -338,6 +339,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Outside a hold as well: web-todo-react (arm line 105, 10/10) planned a contrast test, its file was kept and the work
   order recorded as done; the milestone review then held the release because the test was missing, and the hold could not
   write it either. A work order that adds to a kept file is new work: keep only files no work order changes.
+  Also notes-api-stale-knowledge (arm line 103, 9/9): the review ordered the change M2.30's check had forced to be undone,
+  the file was kept, and the product shipped against its own README.
+  Review: `reports/product-reviews/2027-01-02-m2-medium-1-whole-third-and-three-small.md`.
 - M2.33 A test-only package blocks a release as one that ships. medium-2's third chain, part 1, passed 47 of 47 locked
   tests and was released, but counts as not delivered, so part 2 never started. The blocking gaps are advisories on
   `python-jose` and `ecdsa`, which only `requirements-dev.txt` brings; the product uses `pyjwt`. Cause: a builder

@@ -194,6 +194,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   `max 0`/`oom 0` (its own cap never reached). The RAM guard samples too slowly for a 7 s rise. Size each sandbox's
   cap from what the machine reports free and the runs live, so a runaway test meets its own cap and is reported to its
   own run. This also answers the M2.5 open question.
+- M2.18 A release decision reused a unit result two hours older than the product it judged. notes-api-php (9/9 hidden,
+  8/8 quality) ended not deliverable on "the unit tests did not compile or start". `.harness/unit-result.json` was
+  written at 09:25 JST, during the M2.17 drain, and its output stops partway with no report. The release-held decision
+  at 11:03 and the release at 11:32 quote the same output, with the same random directory name, so neither ran the
+  command again. The shipped product passes that CI command: 75 tests OK, run afterwards in the pack's sandbox image.
+  Fix: a release reruns the unit command or the CI command, or reuses a result only if it is newer than the product's
+  last change. A runner that writes no report is rerun once, and counts as "not measured" rather than "failing".
+  Review: `reports/product-reviews/2027-01-01-m2-notes-api-php-fullstack-bookmarks.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

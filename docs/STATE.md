@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-01 11:28 JST (written by `loop.sh state`). Harness 7f2c0cd8 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-1ceeb155 running at acceptance_author_4; run-47343bb6 running at acceptance_review_5; run-67da97d1 running at defect_fix_2_0; run-03eea75b running at defect_fix_1_6; run-322d414a running at milestone_review
-**Last scored:** run-7aca523a csvsum-cli 9/9 (completed, 93 active min (62 paced, 33 waited on the model), handoff 1.0; scored 01-01 11:21 JST); run-7c97bce4 web-todo 10/10 (completed, 92 active min (65 paced, 27 waited on the model), handoff 1.0; scored 01-01 10:51 JST); run-b43ae0ae textkit-lib 8/8 (completed, 58 active min (39 paced, 19 waited on the model), handoff 1.0; scored 01-01 10:21 JST).
+**As of:** 01-01 12:01 JST (written by `loop.sh state`). Harness 39a662c7 committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-1ceeb155 running at specialist_backend_5; run-03eea75b running at test_and_triage; run-47343bb6 running at milestone_review
+**Last scored:** run-322d414a fullstack-bookmarks 8/8 (completed, 62 active min (44 paced, 18 waited on the model), handoff 1.0; scored 01-01 11:53 JST); run-67da97d1 notes-api-php 9/9 (completed, 205 active min (139 paced, 66 waited on the model), handoff 1.0; scored 01-01 11:51 JST); run-7aca523a csvsum-cli 9/9 (completed, 93 active min (62 paced, 33 waited on the model), handoff 1.0; scored 01-01 11:21 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 7f2c0cd8 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
-| Runs | 5 live: run-1ceeb155 running at acceptance_author_4; run-47343bb6 running at acceptance_review_5; run-67da97d1 running at defect_fix_2_0; run-03eea75b running at defect_fix_1_6; run-322d414a running at milestone_review. |
+| Harness | 39a662c7 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
+| Runs | 3 live: run-1ceeb155 running at specialist_backend_5; run-03eea75b running at test_and_triage; run-47343bb6 running at milestone_review. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -65,7 +65,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 
 ## Next actions
 **12-31 owner pause** 10:27-23:55 JST (GPU); all six resumed 23:47-23:55 once the model server was ready.
-**01-01:** wordstats-cli 7/8 is Measure run 2's first small-brief loss (silent: wrong oracle in the locked suite, the right unit test set aside; M2.12).
+**01-01:** notes-api-php 9/9 not deliverable on a unit result 2 h older than the product (M2.18; the shipped tests pass). wordstats-cli 7/8 is Measure run 2's first small-brief loss (silent: wrong oracle in the locked suite, the right unit test set aside; M2.12).
 Both chains stopped at part 2 by the release replay, one part from done: medium-1 16/17 (M2.13), medium-2 19/20 (M2.16).
 **12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Starts at 12:10 and 12:53 cancelled in their first 40 min for chained cuts refused by harness bugs (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Six at once: four queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;

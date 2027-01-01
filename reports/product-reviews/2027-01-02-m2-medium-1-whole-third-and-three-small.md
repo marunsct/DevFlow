@@ -10,12 +10,11 @@
 | notes-api-stale-knowledge, run-a3e9ad4a | line 103, LF.2338 on | 9/9 | 9/9 | 9/9 | 0.833 (0.917), 12 of 12 | delivered with known defects, honest | 168 min | 9 | 6 / 2 / 3 |
 | wordstats-cli, run-70e1ea35 | line 109, LF.2338 on | 8/8 | 6/6 | 6/6 | 1.0, 3 of 4 (thin) | delivered, honest | 44 min | 2 | 0 / 0 / 0 |
 
-## medium-1 whole: full marks, and six hours on five tests
+## medium-1 whole: full marks, and nearly six hours on four tests
 
 - Third whole medium-1 on this SHA, and the third 17/17. The chained attempts that reached part 2 ended at 16/17 and
   15/17 of the whole brief, both unfinished.
-- The locked suite stood at 52 of 57 at 19:17 and 55 of 57 at the end, 01:34. The six hours between moved it by three
-  tests, and the hidden tests pass in full. It shipped six criteria as deferred.
+- The locked suite stood at 53 of 57 at 19:50 and 55 of 57 at the end, 01:34. Nearly six hours moved it by two tests, and the hidden tests pass in full. It shipped six criteria as deferred.
 - The reviewer had named the faults of these tests before the lock: a title looked up by text that also stands in the
   reminders view, a heading name that matches two elements. Two later disputes called no test wrong (M2.21).
 - The same product measured 55 and then 54 of 57, so at least one test is not stable.
@@ -50,5 +49,5 @@
 ## Features to improve
 
 - M2.30 and M2.32 together ship a known contradiction. Fix both in the same batch.
-- M2.21: three more hours can be saved on a medium brief when the faults the reviewer names are repaired before the lock.
+- M2.21: repair the faults the reviewer names before the lock; most of this run's last six hours went on such tests.
 - M2.34: the plan check's price on fullstack-bookmarks was about 30 minutes.

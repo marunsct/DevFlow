@@ -279,6 +279,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   At 06:46 JST a fixer worked round it with a pytest plugin of its own that starts the product: 1 of 26 passing became
   25. The same commit put `data/tasks.db`, written by the tests, into the product. The one test left is wrong: it marks
   an item done, then expects the list of done items to be empty.
+  Outcome: 15/15 in 240 minutes, and that database shipped with 121 accounts, 145 working sign-in tokens and 913 items in
+  the folder `start.sh` uses by default. So: at release, refuse any data file the run created that git tracks, and say
+  which. It also kept a unit test red (409 on sign-up). Review:
+  `reports/product-reviews/2027-01-02-m2-csvsum-cli-tipsplit-page-tasks-api-change.md`.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,

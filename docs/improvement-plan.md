@@ -212,6 +212,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   open, so the product was delivered "with known defects" it does not have. Check each open finding against the code that
   ships. Review: `reports/product-reviews/2027-01-01-m2-accesslog-cli-hours-cli.md`.
   Third case: openhours-lib (10/10) shipped with two major findings listed as open, both fixed 18 minutes before.
+  Fourth case: notes-api-go (9/9) shipped with "README.md does not exist", written by the harness after that review, and
+  with two unit tests "set aside" that had been fixed and passed in the last unit run (45 of 45).
 - M2.19 A chained part is scored as if it were the whole product. medium-1's second chain, part 1, scored 6/17 and was
   recorded as a silent loss and a false acceptance; all 11 lost tests and 3 lost edges need a route the cut gave to
   part 2 or 3. Record a part's score as a part (chain, part number, whole-brief marks for information) and judge honesty

@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 05:41 JST (written by `loop.sh state`). Harness aee0ca44 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-f79723fb running at specialist_backend_0; run-8ab49148 running at specialist_dispatch; run-2666f4fd running at acceptance_review_1; run-0c5ebb4e running at acceptance_author_1; run-98861eb9 running at defect_fix_3_2; run-196a04c3 running at technical_lead
+**As of:** 01-02 06:10 JST (written by `loop.sh state`). Harness 82c8e65c committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-98861eb9 running at defect_fix_5_0; run-8ab49148 running at defect_remediation; run-94906de3 running at defect_fix_1_0; run-83d55845 running at specialist_dispatch; run-f79723fb running at acceptance_author_2; run-0c5ebb4e running at technical_lead
 **Last scored:** run-403f52ab pantry-api 10/10 (completed, 92 active min (44 paced, 49 waited on the model), handoff 1.0; scored 01-02 05:40 JST); run-3b89a166 tasks-api 10/10 (completed, 154 active min (85 paced, 69 waited on the model), handoff 1.0; scored 01-02 04:40 JST); run-001370f5 isbn-lib 9/9 (completed, 133 active min (73 paced, 60 waited on the model), handoff 1.0; scored 01-02 04:10 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | aee0ca44 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2464. |
-| Runs | 6 live: run-f79723fb running at specialist_backend_0; run-8ab49148 running at specialist_dispatch; run-2666f4fd running at acceptance_review_1; run-0c5ebb4e running at acceptance_author_1; run-98861eb9 running at defect_fix_3_2; run-196a04c3 running at technical_lead. |
+| Harness | 82c8e65c committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2464. |
+| Runs | 6 live: run-98861eb9 running at defect_fix_5_0; run-8ab49148 running at defect_remediation; run-94906de3 running at defect_fix_1_0; run-83d55845 running at specialist_dispatch; run-f79723fb running at acceptance_author_2; run-0c5ebb4e running at technical_lead. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

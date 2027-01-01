@@ -273,6 +273,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Outcome of the second case: 14/14 hidden and delivered, in 304 active minutes against 71 for the earlier run. It shipped
   a test's note in `data/notes.json`, which `start.sh` uses when `DATA_DIR` is not set, and probe reports. Remove what
   the run itself created before release. Review: `reports/product-reviews/2027-01-01-m2-notes-api-change-second.md`.
+  Third case: tasks-api-change again (arm line 116). Its `acceptance/conftest.py` says "Nothing here starts a server" and
+  falls back to port 8000; locked at 05:26 JST on 01-02, 25 of 26 tests refused at the first round. The cause is shared with
+  M2.37: a project that exists already gets no stack record, so its suite's author gets no service fixture.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,
@@ -413,6 +416,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   this way. Fix: a reply with no text and no call, from a stage that still owes files, is no answer: ask again in the same
   conversation for the first file, with thinking off or held short. Do not count the round. A claim of files nobody wrote is
   likewise no answer. Count with `empty-replies.py` (loop scripts folder).
+- M2.41 A stage on a large product reads the same files again after every summary. medium-1 whole, one testing work order,
+  05:16 to 06:07 JST on 01-02: 70 replies, 48 of them file reads, for 5 writes. The project's files are 560,000
+  characters against a budget of 184,800, so the stage's memory holds only digests, and each of its 10 summaries left "0
+  files whole"; the files it was working on had to be read again. Two other testing stages of the run show the
+  same. Fix: a summary keeps the files the work order owns and the ones edited or read last, whole, up to a share of
+  the budget. Measure with `OLD_MESSAGES_FOLDED_WHEN_NEEDED` (LF.2461), which should make summaries rarer.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

@@ -402,6 +402,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   client; the memory to ask about is the machine's. First time in 72 hours; the agent ran them again within a minute. Fix: in
   container mode read the engine's free memory, and wait briefly before refusing. Slab memory the kernel can
   reclaim counts as used today. Scores should run outside the worker.
+- M2.40 The test writer ends its reply while still thinking, and the harness takes that as the end of its work. The reply
+  has about 16,000 tokens of reasoning, no text and no call; the next request then asks for the closing report and forbids
+  writing files, so a whole round passes with no test written ("proved nothing"). In the 66 hours to 05:10 JST on
+  01-02: 31 such replies of the acceptance author in 23 runs, 91 minutes of model time, 30 of them followed at once by the
+  closing report; 3 more of the architect. openhours-lib (arm line 120) and medium-2 whole each lost their first two rounds
+  this way. Fix: a reply with no text and no call, from a stage that still owes files, is no answer: ask again in the same
+  conversation for the first file, with thinking off or held short. Do not count the round. A claim of files nobody wrote is
+  likewise no answer. Count with `empty-replies.py` (loop scripts folder).
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

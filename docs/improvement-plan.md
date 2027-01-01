@@ -368,6 +368,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   "The specification adds soft delete" quotes a line that begins "Defers (not built, not stubbed)", and a ruling was
   spent on it. Skip a sentence or list whose heading says deferred, not built or out of scope.
   Review: `reports/product-reviews/2027-01-02-m2-notes-api-csharp-second.md`.
+  Also notes-api-ruby (9/9): "adds a rate limit", from the list after "Defers, per the intake".
 - M2.36 A defect from the acceptance suite stays open after the whole suite passes. web-todo-react (10/10): "12 acceptance
   tests stop at a shared step" went to a fixer after the suite had passed 14 of 14, came back "unverified", and counted
   as open when the sprint was planned again. Close such a defect when the tests it names pass, before any fixer is sent.
@@ -383,6 +384,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   a part carries it over from the part before. A missing unit command is an open gap at the test round, not silence.
   Every check that reads the record is off in these runs as well: list them and test one continuation run end to end.
   Review: `reports/product-reviews/2027-01-02-m2-medium-2-chain-3-part-2-signups-api-third.md`.
+- M2.38 The repair of wrong locked tests is thrown away and the product is sent to be fixed instead. isbn-lib (arm line 111,
+  live at 03:45 JST on 01-02): 99 of 107 from 02:43 on, and all 8 failures are faults in the suite. Two pieces that
+  the tests share are wrong: one variant builder drops the last two digits of a 13-digit number, and one table row takes
+  the first nine digits of an ISBN-13 where it should skip the prefix. The first dispute upheld two of the four tests it judged;
+  the second found all six it judged wrong. Both repairs were undone, "left the suite worse" and then "ran out of
+  rounds", and three more fixers went to a correct product. Fix: when failing tests share a helper or a table, the
+  repair is of that shared piece, with every test that uses it in scope; tests called wrong are not sent to a product fixer.
+  Not yet known: what the repaired suite measured that made it worse.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

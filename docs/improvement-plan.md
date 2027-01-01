@@ -253,6 +253,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Review: `reports/product-reviews/2027-01-01-m2-tasks-api-change.md`.
   Second case: notes-api-change (arm line 86), the other change to an existing product. Its suite was locked at 17:32 JST
   with 39 of 41 tests failing on a refused connection; only two tests start a service of their own.
+  At 20:08 a fixer worked round it after 2 h 36 min, with a `conftest.py` in the product's root that starts the product: 1
+  test passing became 38. Two of the last three find notes kept by earlier test runs (the service was started on the
+  product's own `data/` folder, never a fresh one), and one is a mistake in the test. The fixes also committed those
+  test notes and 18 probe files to the product. Start the service on a new folder each time, and keep probe files and
+  the data folder out of the product's commits.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,

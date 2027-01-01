@@ -16,10 +16,12 @@ The first run had the same marks in 106 minutes and 8 rounds, with the same arms
   language service named the line, and one fix closed it. All 14 locked tests then passed.
 - The milestone review sent the work back once for a unit test that did not check the file on disk after a refused
   request. That took 20 minutes, and the release followed without a hold.
-- The design review raised "the specification adds soft delete", quoting `soft delete, undo, version history;`. A
-  ruling took the words out.
+- The design review raised "the specification adds soft delete", quoting `soft delete, undo, version history;`.
+  That is a false alarm: the words stand in the specification's list headed "Defers (not built, not stubbed)". A ruling
+  was spent on it.
 
 ## Features to improve
 
-- Nothing new. The run shows what this brief costs when no hold, dispute or rejected plan (M2.34) gets in the way: about
+- M2.35 (new): a behaviour named in a list of what is not built is not an addition.
+- The run shows what this brief costs when no hold, dispute or rejected plan (M2.34) gets in the way: about
   an hour.

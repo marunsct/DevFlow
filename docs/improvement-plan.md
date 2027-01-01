@@ -352,6 +352,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   `work_orders._files_the_sprint_names_and_nobody_is_given`, leave out a file the scope or the specification puts in
   the locked suite's folder, and a file in the test results folder; the specification should not name suite files
   at all. It changes no product, so it should cut time and no score.
+- M2.35 The check for behaviour the brief never asked for reads the list of what is not built. notes-api-csharp (9/9):
+  "The specification adds soft delete" quotes a line that begins "Defers (not built, not stubbed)", and a ruling was
+  spent on it. Skip a sentence or list whose heading says deferred, not built or out of scope.
+  Review: `reports/product-reviews/2027-01-02-m2-notes-api-csharp-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

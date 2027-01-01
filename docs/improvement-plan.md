@@ -250,6 +250,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,
   send it back with the lines that would be lost. Review: as for M2.18's second case.
+- M2.24 A replayed setup can plant another product's service. notes-api-falcon (9/9) started from a setup saved by a
+  bookings product: its `notes_api/main.py` is a bookings stub on `http.server`, in a brief that asks for Falcon. Every
+  stage was told that file is what the product serves, while `start.sh` runs `server.py`. Cost: a second attempt, high
+  findings open at release, and a `HOST` default added at release for a setting only the stub reads, which broke the
+  product's own test; the harness then skipped the test. Save a setup without product code, or refuse one whose served
+  file does not use the chosen framework; name the served file from what the start command runs; when a release edit makes
+  a unit test fail, undo the edit before setting the test aside.
+  Review: `reports/product-reviews/2027-01-01-m2-dupes-cli-notes-api-falcon-second.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

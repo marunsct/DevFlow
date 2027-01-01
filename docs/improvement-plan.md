@@ -177,6 +177,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   480-590 MB each (about 5.5 GB of the 9.9 GB Docker VM) with six runs live, the VM fell to 573 MB, and the kernel
   killed a pool process (`ForkPoolWorker-4`, idle; no run lost work, by luck). Recycle a child that grew past a bound
   once its task ends (`--max-memory-per-child`), keeping the owner's concurrency of 10, and measure the VM after.
+  Second kill, 12:09:50 JST, with only three runs live: the worker container grew from 3.5 GB to 5.6 GB in 20 s
+  (12:09:39-12:09:59) while medium-2 whole was in `specialist_testing_7`. Type-checker processes (`pyright`, 350-440 MB
+  each) were among its largest processes. The kernel killed `ForkPoolWorker-15`, the pool process running that run.
+  The harness left the run failed on purpose ("restarting them repeats the kill"). I resumed it at 12:11 with 4 GB free.
+  This time a run lost work. Bound the worker's own child tools (type checkers, linters) the way sandboxes are bounded,
+  or run them in a sandbox, so a spike is reported to its run instead of killing a pool process.
 - M2.15 A start the server refuses (409) leaves a run in `created` that the API will not delete either (409): two so far
   in Measure run 2, each retried by the bench under a new id. Say why the start was refused, and let the bench delete
   or reuse what it created.

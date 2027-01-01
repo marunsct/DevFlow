@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-01 12:01 JST (written by `loop.sh state`). Harness 39a662c7 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-1ceeb155 running at specialist_backend_5; run-03eea75b running at test_and_triage; run-47343bb6 running at milestone_review
+**As of:** 01-01 12:11 JST (written by `loop.sh state`). Harness ceda0f07 committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-47343bb6 running at release; run-03eea75b running at specialist_testing_0; run-78267338 running at product_manager; run-1ceeb155 running at specialist_testing_7
 **Last scored:** run-322d414a fullstack-bookmarks 8/8 (completed, 62 active min (44 paced, 18 waited on the model), handoff 1.0; scored 01-01 11:53 JST); run-67da97d1 notes-api-php 9/9 (completed, 205 active min (139 paced, 66 waited on the model), handoff 1.0; scored 01-01 11:51 JST); run-7aca523a csvsum-cli 9/9 (completed, 93 active min (62 paced, 33 waited on the model), handoff 1.0; scored 01-01 11:21 JST).
 <!-- /state:generated -->
 
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 39a662c7 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
-| Runs | 3 live: run-1ceeb155 running at specialist_backend_5; run-03eea75b running at test_and_triage; run-47343bb6 running at milestone_review. |
+| Harness | ceda0f07 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2463. |
+| Runs | 4 live: run-47343bb6 running at release; run-03eea75b running at specialist_testing_0; run-78267338 running at product_manager; run-1ceeb155 running at specialist_testing_7. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

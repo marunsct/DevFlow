@@ -368,3 +368,10 @@ comparison on two medium briefs needs more medium runs than one lane gives in a 
 (`reports/arms/arm-queue.json`, 156 lines: 39 families x 4, LF.2338 crossed with `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`,
 seed 2) replaces the frozen week's, kept as `reports/arms/2026-12-23-frozen-week-arm-queue.json`. This replaces the
 11:50 entry's "four runs at once".
+
+## 2027-01-01 12:15 JST: the cache changes wait for the Fix batch (owner: "keep measuring, deploy the cache changes with the fix batch")
+
+Measure run 2 continues on 5c8656ca to its end. The owner's prompt-cache changes, LF.2456-LF.2459
+(`claude/stable-prompt-order`) and LF.2460-LF.2462 (`claude/longer-shared-history`; LF.2461 behind
+`OLD_MESSAGES_FOLDED_WHEN_NEEDED`, off until measured), are already merged on the branch. They deploy with the Fix batch,
+after a full suite on the combined code, not before.

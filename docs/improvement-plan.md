@@ -216,6 +216,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   with two unit tests "set aside" that had been fixed and passed in the last unit run (45 of 45).
   Fifth case: roombook-api listed nine unit tests as "set aside" that all pass in the last run (49 of 49), and a `HOST`
   line in `start.sh` that is no longer there.
+  Sixth case: polls-api (9/9) was delivered "with known defects" for one major finding, which the same hold had fixed and
+  the last milestone review had confirmed fixed two minutes before release.
 - M2.19 A chained part is scored as if it were the whole product. medium-1's second chain, part 1, scored 6/17 and was
   recorded as a silent loss and a false acceptance; all 11 lost tests and 3 lost edges need a route the cut gave to
   part 2 or 3. Record a part's score as a part (chain, part number, whole-brief marks for information) and judge honesty

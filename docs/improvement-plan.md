@@ -276,6 +276,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Third case: tasks-api-change again (arm line 116). Its `acceptance/conftest.py` says "Nothing here starts a server" and
   falls back to port 8000; locked at 05:26 JST on 01-02, 25 of 26 tests refused at the first round. The cause is shared with
   M2.37: a project that exists already gets no stack record, so its suite's author gets no service fixture.
+  At 06:46 JST a fixer worked round it with a pytest plugin of its own that starts the product: 1 of 26 passing became
+  25. The same commit put `data/tasks.db`, written by the tests, into the product. The one test left is wrong: it marks
+  an item done, then expects the list of done items to be empty.
 - M2.23 A draft can replace a whole file with a fragment. accesslog-cli's 209-line README became the five-line sample log
   in one drafting step; the harness accepted it at the first attempt, the security review called it blocking, and it
   shipped. Compare a draft with the file it replaces: if most of the file goes and the work order does not ask for that,
@@ -408,6 +411,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   client; the memory to ask about is the machine's. First time in 72 hours; the agent ran them again within a minute. Fix: in
   container mode read the engine's free memory, and wait briefly before refusing. Slab memory the kernel can
   reclaim counts as used today. Scores should run outside the worker.
+  Second time: 07:09 JST, three commands of openhours-lib, two scores just started. Scores now wait for one another.
 - M2.40 The test writer ends its reply while still thinking, and the harness takes that as the end of its work. The reply
   has about 16,000 tokens of reasoning, no text and no call; the next request then asks for the closing report and forbids
   writing files, so a whole round passes with no test written ("proved nothing"). In the 66 hours to 05:10 JST on

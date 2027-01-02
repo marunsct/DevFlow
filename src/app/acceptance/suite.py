@@ -7995,17 +7995,23 @@ def tests_guarded_by_the_answer(repo_root: str | Path) -> list[str]:
     return problems
 
 
-def tests_that_pass_before_the_product(result: AcceptanceResult, nothing_built: bool) -> list[str]:
+def tests_that_pass_before_the_product(result: AcceptanceResult, nothing_built: bool,
+                                       on_an_existing_project: bool = False) -> list[str]:
     """When nothing of the product is built yet: the tests that already pass, if there are enough to mean something.
 
     The suite is written before the product and its tests are meant to fail now. A test that passes on the scaffold
     holds the product to nothing the scaffold does not already do (measured: more than half of two larger suites).
+
+    On an existing project the tests of what the change leaves as it was pass before it, and must: only a suite that
+    passes whole, asking nothing of the change, is named (LF.2615).
     """
     if not nothing_built or not result.ran:
         return []
     passing = [test.name for test in result.report.tests if getattr(test, "outcome", "") == "passed"]
     total = len(result.report.tests)
     if len(passing) < PASSING_BEFORE_THE_PRODUCT or len(passing) * 5 < total:
+        return []
+    if on_an_existing_project and len(passing) < total:
         return []
     shown = "; ".join(passing[:15]) + (f"; and {len(passing) - 15} more" if len(passing) > 15 else "")
     return [

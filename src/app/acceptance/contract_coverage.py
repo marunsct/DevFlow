@@ -81,8 +81,14 @@ def _a_call_through_a_name(method: str, text: str) -> bool:
 
 
 def _called(check: Any, files: list[list[str]], whole: str) -> bool:
+    """Whether a test makes the line's request. Its query is asked for by its parameters' names, wherever they are
+    written: a client takes them apart from the path (`params={"done": "true"}`, `list_items(done="true")`)."""
     verb = str(check.method).lower()
-    pattern = re.compile(_BEFORE_A_PATH + _route(check.path) + _AFTER_A_PATH)
+    path, _, query = str(check.path).partition("?")
+    names = [name for name in re.findall(r"(?:^|&)([\w.\-\[\]]+)", query) if name]
+    if not all(re.search(rf"(?<![\w]){re.escape(name)}(?![\w])", whole) for name in names):
+        return False
+    pattern = re.compile(_BEFORE_A_PATH + _route(path) + _AFTER_A_PATH)
     held = False
     for lines in files:
         for at, line in enumerate(lines):
@@ -92,7 +98,7 @@ def _called(check: Any, files: list[list[str]], whole: str) -> bool:
             near = "\n".join(lines[max(0, at - _LINES_BEFORE):at + _LINES_AFTER + 1]).lower()
             if verb in near or (verb == "get" and "fetch" in near):
                 return True
-    return (held or _held_in_parts(check.path, whole)) and _a_call_through_a_name(check.method, whole)
+    return (held or _held_in_parts(path, whole)) and _a_call_through_a_name(check.method, whole)
 
 
 def _held_in_parts(path: str, whole: str) -> bool:

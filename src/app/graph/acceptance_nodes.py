@@ -1432,8 +1432,11 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     problems.extend(_noted("criteria_tested_only_by_another_s_tests", alone))
     nothing_built = (not state.get("acceptance_return_to") and not int(state.get("current_sprint_index") or 0)
                      and not any(str(key).startswith("specialist_") for key in (state.get("specialist_outputs") or {})))
+    from app.stacks import existing_project
+
     problems.extend(_noted("tests_that_pass_before_the_product",
-                                         suite.tests_that_pass_before_the_product(result, nothing_built)))
+                                         suite.tests_that_pass_before_the_product(
+        result, nothing_built, on_an_existing_project=bool(existing_project.built_on(root)))))
     # Kept by name, so no later status line reads a criterion as met on them alone (LF.1446).
     from app.acceptance import passed_unbuilt
 

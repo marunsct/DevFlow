@@ -255,9 +255,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   last review calls a test impossible, correct or drop it before the lock.
   Another case: medium-1 whole. The specification has two forms, sign in and create account, with a link between them. Every
   page test fills in the fields as the page opens and presses the button it needs, once. The button of the form not shown
-  only switches forms, so the tests pass only with both buttons on one form. Fixers turned round which form opens first:
+  only switches forms, so the tests cannot pass on two plain forms. Fixers turned round which form opens first:
   the sign-in test then passed and the register tests failed. At 10:07 JST on 01-02, 10 of the 11 failing tests stop
-  there, and two disputes called none wrong. Check: when a suite's page tests start from the same page and need different
+  there, and two disputes called none wrong.
+  At 10:22 JST a fixer made the link between the forms also send what is typed: 64 of 67 pass, and a person who follows
+  the link with empty fields is told off for them. The product was shaped by the tests. Check: when a suite's page tests start from the same page and need different
   first steps, hold them to what the specification says is shown on opening.
 - M2.22 A suite that can never reach the service gets locked. tasks-api-change (arm line 75) changes an existing product,
   so no stack pack is chosen and the model writes `acceptance/conftest.py` itself. This one "never starts a process" and

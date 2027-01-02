@@ -103,10 +103,14 @@ def risks_section(state: Any) -> str:
     )
 
 
-def with_the_conditions(request: dict[str, Any], state: Any, *, risks: bool = False) -> dict[str, Any]:
-    """`request` with the conditions (and, with `risks`, the accepted risks) appended to its last message. Never raises."""
+def with_the_conditions(request: dict[str, Any], state: Any, *, risks: bool = False, notes: bool = False) -> dict[str, Any]:
+    """`request` with the conditions (and, with `risks`, the accepted risks; with `notes`, the findings the
+    specification was not revised for) appended to its last message. Never raises."""
     try:
+        from app.graph.specification_edits import notes_section
+
         section = conditions_section(state) + (risks_section(state) if risks else "")
+        section += notes_section(state) if notes else ""
         if section and request.get("messages"):
             last = request["messages"][-1]
             if isinstance(last, dict) and isinstance(last.get("content"), str):

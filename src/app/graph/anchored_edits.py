@@ -56,6 +56,15 @@ SYSTEM = (
     "by SEARCH/REPLACE edits; you reply with those edits and nothing else."
 )
 
+#: The form of one edit, as every request for edits shows it; `{source}` is what the lines are copied from.
+FORM = (
+    "<<<<<<< SEARCH\n"
+    "the lines to change, copied exactly from the {source} shown above\n"
+    "=======\n"
+    "the lines that replace them\n"
+    ">>>>>>> REPLACE"
+)
+
 #: A line that defines something, and the name it defines.
 _DEFINITION = re.compile(
     r"^\s*(?:export\s+(?:default\s+)?)?(?:pub(?:\([a-z]+\))?\s+)?(?:(?:public|private|protected|internal|static|"
@@ -179,11 +188,7 @@ def instruction(path: str) -> str:
     """How the model is asked to reply for a long file."""
     return (
         f"Reply with the edits to `{path}` that fix this, each in exactly this form:\n\n"
-        "<<<<<<< SEARCH\n"
-        "the lines to change, copied exactly from the file shown above\n"
-        "=======\n"
-        "the lines that replace them\n"
-        ">>>>>>> REPLACE\n\n"
+        + FORM.format(source="file") + "\n\n"
         "Each SEARCH must match the file exactly once: copy it from the lines shown, with their "
         "indentation and without the line numbers, and include a line next to the change if the "
         "lines alone could match elsewhere. Change only what the failure needs; keep every name, "
@@ -238,6 +243,6 @@ def applied(path: str, original: str, reply: str) -> str:
 
 
 __all__ = [
-    "AN_EDIT_NOT_APPLIED", "LARGEST_WHOLE_FILE_CHARACTERS", "SYSTEM", "applied", "edits_in", "excerpt",
+    "AN_EDIT_NOT_APPLIED", "FORM", "LARGEST_WHOLE_FILE_CHARACTERS", "SYSTEM", "applied", "edits_in", "excerpt",
     "in_the_memory", "instruction", "too_long_to_rewrite",
 ]

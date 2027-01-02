@@ -210,6 +210,8 @@ def effects(records: list[dict], decisions: str = "") -> list[str]:
         # LF.1524: fast delivery's design findings held as product-breaking, those not held, and the revisions they
         # took.
         ("LF.1524", "app.graph.fast_design_gate", lambda m: m.effects_lines(decisions)),
+        # LF.2603: the design findings kept as notes, and the revisions made by edits or written again.
+        ("LF.2603", "app.graph.specification_edits", lambda m: m.effects_lines(decisions)),
         # LF.1547: rewrites after a revert told what broke, repeats stopped, doubtful schema findings set aside.
         ("LF.1547", "app.graph.what_a_revert_broke", lambda m: m.effects_lines(records)),
         # LF.2090: the fixer per visit - the rewrite's yield per call, the candidates after a failed fix, the fixing

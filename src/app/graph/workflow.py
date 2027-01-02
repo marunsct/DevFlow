@@ -550,6 +550,8 @@ class WorkflowGraphState(TypedDict, total=False):
     design_gate: dict[str, Any]
     # Fast delivery's ledger of the design findings held as product-breaking. See `app.graph.fast_design_gate`.
     fast_design_gate: dict[str, Any]
+    # The design review's findings the specification was not revised for. See `app.graph.specification_edits`.
+    design_review_notes: list[str]
     # Thorough delivery's ledger of gating findings about the acceptance suite. See `app.graph.suite_gate`.
     suite_gate: dict[str, Any]
     specification_repair_count: int
@@ -8283,12 +8285,18 @@ def _collect_required_changes(state: WorkflowGraphState) -> list[str]:
         gating = [f for f in review.findings if f.severity in _GATING_SEVERITIES]
         advisory = [f for f in review.findings if f.severity not in _GATING_SEVERITIES]
 
-        if gating:
+        from app.graph import specification_edits
+
+        # Only the findings held as product-breaking, when the others are kept as notes for the builders (LF.2603).
+        sent_back = [_format_finding(finding) for finding in gating]
+        if held := specification_edits.what_is_sent_back(state):
+            sent_back, advisory = held, []
+        if sent_back:
             changes.append(
                 "MUST FIX - the review cannot pass while any of these remain. "
                 "Address every one of them in this revision:"
             )
-            changes.extend(_format_finding(finding) for finding in gating)
+            changes.extend(sent_back)
         if advisory:
             changes.append(
                 "Optional improvements. Do not spend this revision on them if "

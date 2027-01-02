@@ -796,7 +796,7 @@ def _the_planner_s_plan(
     # What the design review approved the specification on, and the risks it accepted (LF.1512).
     from app.agents.design_review_conditions import with_the_conditions
 
-    request = with_the_conditions(request, state, risks=True)
+    request = with_the_conditions(request, state, risks=True, notes=True)
     # Sent back at the plan gate: the owner's words, with the plan they read, in this request (plan WS.3).
     if owners_changes:
         request["messages"][-1]["content"] += plan_gate.the_owners_direction(

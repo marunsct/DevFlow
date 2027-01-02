@@ -177,7 +177,7 @@ def technical_lead_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
     # What the design review approved the specification on, and the risks it accepted (LF.1512).
     from app.agents.design_review_conditions import with_the_conditions
 
-    request = with_the_conditions(request, state, risks=True)
+    request = with_the_conditions(request, state, risks=True, notes=True)
     # A release held back hands on with no milestone plan, so the lead
     # plans afresh - and the planning request never read the comments:
     # a release held for a missing README or a credential in the code
@@ -878,7 +878,7 @@ def specialist_dispatch_node(state: WorkflowGraphState, config: RunnableConfig, 
         # What the design review approved the specification on (LF.1512).
         from app.agents.design_review_conditions import with_the_conditions
 
-        request = with_the_conditions(request, state)
+        request = with_the_conditions(request, state, notes=True)
         # The adopted advice of the domains its files are in, and their guidance (SK.1); a craft checklist (SK.2).
         from app.agents import domain_advice, domain_craft
 
@@ -985,7 +985,7 @@ def specialist_worker_node(state: dict, config: RunnableConfig, ctx: GraphContex
     # What the design review approved the specification on (LF.1512).
     from app.agents.design_review_conditions import with_the_conditions
 
-    request = with_the_conditions(request, state)
+    request = with_the_conditions(request, state, notes=True)
     # The adopted advice of the domains its files are in, and their guidance (SK.1); a craft checklist (SK.2).
     from app.agents import domain_advice, domain_craft
 

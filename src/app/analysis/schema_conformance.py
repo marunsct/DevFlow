@@ -37,11 +37,14 @@ _TYPE_WORD = (
     r"timestamptz|float|double|decimal|real|varchar|char|bigint|smallint|serial|bigserial|json|jsonb|list|array|"
     r"dict|map|object|enum|blob|bytes|binary|opaque|optional|nullable|required|unique|positive|non-empty|nonempty|"
     r"non-null|[ui](?:8|16|32|64|128|size)|f32|f64|vec|option|primary|auto|auto-generated|autoincrement|fk|foreign|"
-    r"iso|url|email|hash|hashed|long|short|byte|any|null)\b|[A-Z][A-Za-z0-9_]*)"
+    r"iso|url|email|hash|hashed|long|short|byte|any|null|frozenset|tuple|(?:set|sequence|mapping|iterable)(?=\[))\b|[A-Z][A-Za-z0-9_]*)"
 )
 #: `name (type, ...)`: a field and what its parentheses say of it.
 #: The name may be in backticks (`` `username` (unique string) ``); a name a backtick closes on its left is not one.
 _PAREN_FIELD = re.compile(r"(?<![.\w'\"`])`?([A-Za-z_][A-Za-z0-9_]*)`?\s*\(\s*(" + _TYPE_WORD + r"[^)]*)\)")
+#: A capitalised name with its bracket right after it: a constructor's call in an example, `Interval(time(9, 0), ...)`,
+#: where a field so spelled has a space, `Id (integer)` (M2.3).
+_A_CALL = re.compile(r"[A-Z]\w*\(")
 #: `name: Type` - a struct-like spelling (`Note { id: u64, title: String }`).
 _COLON_FIELD = re.compile(r"(?<![.\w'\"`])([a-z_][A-Za-z0-9_]*)\s*:\s*(" + _TYPE_WORD + r"[^,;}]*)")
 #: A record's line: an optional bullet, the record's name, then `:`, `{`, `(` or a dash.
@@ -151,7 +154,7 @@ def _fields_in(text: str, braced: bool = False) -> list[SpecField]:
             if pattern is _PAREN_FIELD and name.lower() in _TYPE_NAMES and _AFTER_A_NAME.search(text[:match.start()]):
                 # `title: string (required)`: the field's type, not a field named after it (LF.2294).
                 continue
-            if name.lower() in _A_VALUE_WORD:
+            if name.lower() in _A_VALUE_WORD or (pattern is _PAREN_FIELD and _A_CALL.match(text, match.start(1))):
                 continue
             if (name.isupper() and len(name) > 1) or said.split()[0].strip(",.;") in _NOT_A_TYPE:
                 # An environment setting (`PORT`, `DATA_DIR`) or a sentence, not a field.
@@ -353,6 +356,22 @@ def declarations_of(record: SpecRecord, sources: dict[Path, str], project: Path)
     return found
 
 
+def _answered_from_a_column(name: str, record: SpecRecord, columns: set[str], lines: Iterable[str]) -> bool:
+    """Whether the product gives the field `name` under its own name, from a column the record's declaration holds under
+    another: `"date": row["date_spent"]`, `date: row.dateSpent`, `date_spent AS date` (M2.3).
+
+    Measured on one run: a record's `date` was kept in a column `date_spent` and answered as `date` everywhere; the
+    check said the record lacks it, and the fix broke three unit tests and was undone. Only a column whose name holds the
+    field's is one for it, and never another field of the record.
+    """
+    others = {column for column in columns if normal(name) in column} - {normal(one.name) for one in record.fields}
+    field_name = re.escape(name)
+    as_a_key = re.compile(rf"(?<![\w.]){field_name}[\"'`\]]*\s*(?::|=>|=(?!=))\s*(?P<from>[^,;]+)")
+    renamed = re.compile(rf"(?P<from>[\w.]+)[\"'`]?\s+as\s+[\"'`]?{field_name}(?!\w)", re.I)
+    return any(_names_in(match.group("from")) & others
+               for line in lines if name in line for pattern in (as_a_key, renamed) for match in pattern.finditer(line))
+
+
 def _names_in(text: str) -> set[str]:
     return {normal(name) for name in _IDENTIFIER.findall(text)}
 
@@ -407,7 +426,8 @@ def compare(project: Path, records: Sequence[SpecRecord], sources: dict[Path, st
                 bodies += [d.body for d in declarations_of(SpecRecord(base, ""), sources, project)]
         body = "\n".join(bodies)
         names = _names_in(body) if declared else everywhere
-        missing = tuple(f.name for f in record.fields if normal(f.name) not in names)
+        missing = tuple(f.name for f in record.fields if normal(f.name) not in names and not (
+            declared and _answered_from_a_column(f.name, record, names, everything.splitlines())))
         fields += [(record.name, f.name, f.name not in missing) for f in record.fields]
         lines = (body if declared else everything).splitlines()
         for one in record.fields:

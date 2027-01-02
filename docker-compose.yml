@@ -215,7 +215,6 @@ x-app-env: &app-env
   # Cache review 2026-12-31: old results and arguments shortened in one rewrite when the summary is near, not ten messages at a time from half the window; off until measured.
   OLD_MESSAGES_FOLDED_WHEN_NEEDED: ${OLD_MESSAGES_FOLDED_WHEN_NEEDED:-off}
   EXPECTED_VALUES_WORKED_OUT_BLIND: ${EXPECTED_VALUES_WORKED_OUT_BLIND:-off}
-  OPEN_POINTS_HELD_TO_THE_BRIEF: ${OPEN_POINTS_HELD_TO_THE_BRIEF:-off}
   MUTATED_LINE_JUDGED_FIRST: ${MUTATED_LINE_JUDGED_FIRST:-off}
   UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF: ${UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF:-off}
   RELEASE_HOLD_ONE_FIXER: ${RELEASE_HOLD_ONE_FIXER:-off}

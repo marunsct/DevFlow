@@ -153,16 +153,49 @@ class _Finder:
         self.root, self.project = root, project
         self._found: dict[str, Path | None] = {}
         self._files: list[str] | None = None
+        self._texts: dict[str, str] | None = None
 
     def file_of(self, key: str) -> Path | None:
         from app import ci
 
         if ci.WHERE not in key:
             return None
-        where = key.rsplit(ci.WHERE, 1)[0].strip()
+        where, test = (part.strip() for part in key.rsplit(ci.WHERE, 1))
         if where not in self._found:
             self._found[where] = self._look(where)
-        return self._found[where]
+        return self._found[where] or self._holding(test)
+
+    def named_by_the_report(self, key: str) -> bool:
+        """Whether the report says which file the test is in; False where only the test's own name told it."""
+        from app import ci
+
+        self.file_of(key)
+        return self._found.get(key.rsplit(ci.WHERE, 1)[0].strip()) is not None
+
+    def _unit_test_files(self) -> list[str]:
+        if self._files is None:
+            from app.stacks import unit_test_home
+
+            self._files = unit_test_home.unit_test_files(self.root)
+        return self._files
+
+    def _holding(self, test: str) -> Path | None:
+        """The one unit test file that writes the test's own name before a parenthesis, for a report that names a
+        package, an assembly or a display name where others name a file (LF.2618); None when none or several do."""
+        name = re.split(r"[/(\[]", test, maxsplit=1)[0].strip()
+        name = re.split(r"\.|::", name)[-1].strip()
+        if not re.fullmatch(r"\w{4,}", name):
+            return None
+        if self._texts is None:
+            self._texts = {}
+            for path in self._unit_test_files():
+                try:
+                    self._texts[path] = (self.root / path).read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+        written = re.compile(rf"(?<!\w){re.escape(name)}\s*\(")
+        holding = [path for path, text in self._texts.items() if written.search(text)]
+        return (self.root / holding[0]).resolve() if len(holding) == 1 else None
 
     def _look(self, where: str) -> Path | None:
         from app import ci
@@ -173,14 +206,11 @@ class _Finder:
         for part in dict.fromkeys(parts):
             for base in (self.root / self.project, self.root):
                 candidate = (base / _from_the_workspace(part, self.root)).resolve()
-                if candidate.is_file() and candidate.is_relative_to(self.root.resolve()):
+                # A name with no extension is no test file: a package's name is its compiled program's too (LF.2618).
+                if candidate.suffix and candidate.is_file() and candidate.is_relative_to(self.root.resolve()):
                     return candidate
         # A class, not a file: the runner's report names no file (LF.1954).
-        if self._files is None:
-            from app.stacks import unit_test_home
-
-            self._files = unit_test_home.unit_test_files(self.root)
-        named = the_file_a_name_points_to(where, self._files)
+        named = the_file_a_name_points_to(where, self._unit_test_files())
         return (self.root / named).resolve() if named else None
 
 
@@ -274,7 +304,10 @@ def after_a_green_measurement(repo_root: str | Path, outcomes: dict[str, str], f
                 entry["file"] = str(path.relative_to(root.resolve()))
                 # Every test the file holds, by whichever name the report gives it (a nested class's tests too).
                 same_file = {k: o for k, o in outcomes.items() if finder.file_of(k) == path}
-                if same_file and all(o == "failed" for o in same_file.values()) and not held & set(same_file):
+                # Moved only where the report names the file: one of a package may hold what its other tests call, and
+                # no run follows here to show it. At release one does (`set_aside_failing_at_release`).
+                if same_file and finder.named_by_the_report(key) and all(o == "failed" for o in same_file.values()) \
+                        and not held & set(same_file):
                     target = root / FOLDER / entry["file"]
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(path), str(target))

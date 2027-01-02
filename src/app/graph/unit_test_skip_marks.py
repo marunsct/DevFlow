@@ -16,6 +16,8 @@ The table is small on purpose, one row per framework whose skip marker is certai
   `unittest.TestCase` class takes `@unittest.skip(...)` and `import unittest`.
 - JavaScript and TypeScript (Jest, Vitest, Mocha, Node's runner): the named `it(` or `test(` becomes `it.skip(` or
   `test.skip(`.
+- Go: `t.Skip("<reason>")` as the first statement of the test function, by the name its parameter has (LF.2618).
+- C#, xUnit: `[Fact]` above the method becomes `[Fact(Skip = "<reason>")]` (LF.2618).
 
 Anything else is not marked (`marked` returns None): another language, a file of no known framework, a name found
 none or twice in the file, a parametrised test (one name stands for several runs), a test already marked.
@@ -65,7 +67,38 @@ def marked(text: str, path: str, name: str, first_line: str = "") -> tuple[str, 
         return _python(text, name, reason_for(first_line))
     if suffix in _JAVASCRIPT:
         return _javascript(text, name)
+    if suffix == ".go":
+        return _go(text, name, reason_for(first_line))
+    if suffix == ".cs":
+        return _csharp(text, name.rsplit(".", 1)[-1], reason_for(first_line))
     return None
+
+
+def _quoted(reason: str) -> str:
+    return '"' + reason.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _go(text: str, name: str, reason: str) -> tuple[str, str] | None:
+    """A subtest (`TestX/case`) is not marked: its name stands for a row of a table."""
+    if not re.fullmatch(r"Test\w*", name):
+        return None
+    found = list(re.finditer(rf"^func[ \t]+{re.escape(name)}\([ \t]*(\w+)[ \t]+\*testing\.T[ \t]*\)[ \t]*\{{(?=[ \t]*\r?\n)", text, re.M))
+    if len(found) != 1 or found[0].group(1) == "_":
+        return None
+    # No `%`: the vet step of a test run refuses a formatting directive in this call.
+    marker = f"{found[0].group(1)}.Skip({_quoted(reason.replace('%', ''))})"
+    return f"{text[:found[0].end()]}{_newline(text)}\t{marker}{text[found[0].end():]}", marker
+
+
+def _csharp(text: str, name: str, reason: str) -> tuple[str, str] | None:
+    """Only a bare `[Fact]` of xUnit directly above its method: a `[Theory]` stands for several runs."""
+    if not re.fullmatch(r"\w+", name) or not re.search(r"^[ \t]*(?:global[ \t]+)?using[ \t]+Xunit[ \t]*;", text, re.M):
+        return None
+    found = list(re.finditer(rf"\[Fact\](?=\s*public\s+(?:async\s+)?[\w<>.]+\s+{re.escape(name)}\s*\()", text))
+    if len(found) != 1:
+        return None
+    marker = f"[Fact(Skip = {_quoted(reason)})]"
+    return text[:found[0].start()] + marker + text[found[0].end():], marker
 
 
 def _newline(text: str) -> str:

@@ -113,6 +113,8 @@ To watch on the first runs with them:
 - T4 wordstats-cli's quality tests: a leading apostrophe and Windows line ends (before the next Measure run starts, never during it).
 - T5 A product whose error handler answers an unexpected failure with a plain 400 and writes nothing to its log hides the cause from every
   fixer (medium-2: 17 tests on one 400, two fixes beside the cause). To check first: how many stored products do it, and what it cost.
+- T6 After each locked-suite run the product is started its user's way and held for the whole 30 s limit (notes-api-go: nine times in one half hour).
+  To look at: end it once the product has answered.
 
 - Next Measure run: two groups crossed over 39 briefs x 4. Judging: R2, `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`,
   `EXPECTED_VALUES_WORKED_OUT_BLIND`, `UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF`. One pass: R1, R6, R7. Judged on hidden and quality marks, the share of

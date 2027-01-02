@@ -378,10 +378,12 @@ def repaired(root: str | Path, *, model: Any, measure: Callable[[], tuple[bool |
     files, why_not = files_to_repair(failing.by_file, on_the_product_s_side=failing.on_the_product_s_side)
     # A unit test a measured change tied to a locked test is not rewritten to agree until the dispute has ruled that
     # the brief supports the locked test (LF.2384): it may hold the brief's rule against a wrong locked test.
-    from app.graph import locked_test_judged_first
+    from app.graph import locked_test_judged_first, unit_test_against_the_brief
 
     for name in list(files):
         held = locked_test_judged_first.held_for_a_ruling(base, failing.by_file.get(name) or [])
+        if not held and (right := unit_test_against_the_brief.supported(base, failing.by_file.get(name) or [])):
+            held = "the brief supports " + ", ".join(f"`{key}`" for key in right)
         if held:
             logger.warning("The unit test file %s is not rewritten beside the green suite: %s", name, held)
             _note(stage, name, HELD, held)

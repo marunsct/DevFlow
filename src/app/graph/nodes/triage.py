@@ -121,8 +121,12 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     def repaired_beside_a_green_suite(unit_ok: bool | None, unit_output: str) -> tuple[bool | None, str]:
         """The unit run after its failing test files were rewritten on their own, before any defect is raised
         (LF.2338, `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE`); as it was when the switch is off."""
-        from app.graph import unit_tests_repaired
+        from app.graph import unit_test_against_the_brief, unit_tests_repaired
+        from app.graph.context import a_model_to_call
 
+        if unit_ok is False:
+            # Which of them the brief supports, before any is rewritten or set aside.
+            unit_test_against_the_brief.judge_this_round(state, lambda: a_model_to_call(ctx))
         return unit_tests_repaired.before_raising(
             state, ctx.model or ctx.building_model, unit_ok, unit_output, stage=f"test_round_{test_round}",
             measure=lambda: _run_unit_tests_procedurally(state["repository"].root_path))

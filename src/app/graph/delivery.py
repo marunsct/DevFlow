@@ -690,7 +690,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # file is written, and its data cleared once more: the start may write some.
     from app.acceptance import stranger_replay
 
-    replayed = stranger_replay.what_a_stranger_finds(root)
+    from app.graph import specification_consistency, unit_test_against_the_brief
+
+    with unit_test_against_the_brief.judged_by(specification_consistency.the_brief(state),
+                                               unit_test_against_the_brief.ask_with(lambda: a_model_to_call(ctx))):
+        replayed = stranger_replay.what_a_stranger_finds(root)
     gaps.extend(replayed)
     # What the replay found the product's own files can repair: the release is held once for it, the failing command
     # and what it printed the last sprint's work (LF.2194); the release after that pass replays again and names what

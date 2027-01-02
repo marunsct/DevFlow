@@ -59,12 +59,13 @@ def begin(state: Any, config: Any, cycle: Any, defect_index: int, stage_name: st
             # LF.1902: a unit test that notices the change is added beside the others, never by rewriting them.
             added_tests_only.hold(run_id, stage_name)
         if tests_only_writes.enabled() and not mutation_guided.is_a_finding(defect):
-            from app.graph import settle_when_green
+            from app.graph import settle_when_green, unit_test_against_the_brief
 
             is_a_unit_failure = settle_when_green._a_unit_test_failure(defect, settle_when_green.the_acceptance_command(root))
             beside_green = is_a_unit_failure and _the_suite_is_green(state, root)
             first = failed_fix_tries(cycle, defect_index) == 0
-            held = beside_green and first
+            right = unit_test_against_the_brief.named_in(root, defect) if beside_green and first else {}
+            held = beside_green and first and not right
             # PA.15: a failure raised in the product's code before any assertion is the product's to fix at once.
             products = (unit_failure_side.the_product_s(str(getattr(defect, "description", "") or ""), root)
                         if held and unit_failure_side.enabled() else [])
@@ -73,7 +74,7 @@ def begin(state: Any, config: Any, cycle: Any, defect_index: int, stage_name: st
                 unit_failure_side.send_to_the_product(run_id, stage_name, products)
             if held:
                 tests_only_writes.hold(run_id, stage_name)
-            said = (unit_failure_side.MODE if products
+            said = (unit_test_against_the_brief.MODE if right else unit_failure_side.MODE if products
                     else tests_only_writes.explain_mode(held, unit_failure_beside_a_green_suite=beside_green))
             if said:
                 defect_ledger.note(
@@ -96,7 +97,13 @@ def end(config: Any, stage_name: str) -> None:
 def briefing(state: Any, config: Any, defect_index: int) -> str:
     """The section of the fixer's request that says what it may write; "" when nothing is held."""
     stage = f"defect_fix_{state.get('test_round', 0)}_{defect_index}"
-    return tests_only_writes.briefing(_run_id(config), stage) + unit_failure_side.briefing(_run_id(config), stage)
+    from app.graph import unit_test_against_the_brief
+
+    right = ""
+    if unit_test_against_the_brief.enabled():
+        right = unit_test_against_the_brief.section(unit_test_against_the_brief.named_in(
+            state["repository"].root_path, state["remediation"].defects[defect_index]))
+    return right + tests_only_writes.briefing(_run_id(config), stage) + unit_failure_side.briefing(_run_id(config), stage)
 
 
 def may_write(state: Any, config: Any, defect: Any, root: str | Path, path: str) -> bool:

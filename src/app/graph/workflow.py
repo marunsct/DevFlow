@@ -7399,6 +7399,14 @@ def _the_same_cause(one: Any, other: Any) -> bool:
     # parallel took turns at one file for half an hour.
     if _error_locations(_what_it_quotes(one)) & _error_locations(_what_it_quotes(other)):
         return True
+    # A product that does not start is another finding's problem only through an error both quote. Its one sentence is
+    # the harness's own plain words - start, product, reach - and a failing test's name holds them by chance: measured
+    # on one run, a start that failed for its own reason was merged into "the unit tests fail", and two rounds of fixes
+    # and a new plan were never shown why no request was answered.
+    from app.graph.start_first import is_a_start_defect
+
+    if is_a_start_defect(one) != is_a_start_defect(other):
+        return False
     text, other_text = str(getattr(one, "description", "") or ""), str(getattr(other, "description", "") or "")
     names, other_names = _names_in(text), _names_in(other_text)
     if names & other_names:

@@ -191,8 +191,10 @@ def section(root: str | Path, path: str, specification: Any, stack: Any = None) 
         with ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
             answers = list(pool.map(lambda name: package_registry.look_up(registry, name), names))
         lines = []
+        without: list[str] = []
         for name, answer in zip(names, answers):
             if answer.get("error") or not answer.get("version"):
+                without.append(name)
                 continue
             note = f" ({answer['note']})" if answer.get("note") else ""
             note += f" (withdrawn: {answer['withdrawn']}; choose another release)" if answer.get("withdrawn") else ""
@@ -207,7 +209,9 @@ def section(root: str | Path, path: str, specification: Any, stack: Any = None) 
             from app.observability import defect_ledger
 
             defect_ledger.note("lookup", "drafting", detail=(
-                f"T4 registry versions before drafting `{path}`: {len(names)} asked of {registry}, {len(lines)} found"))
+                f"T4 registry versions before drafting `{path}`: {len(names)} asked of {registry}, {len(lines)} found"
+                # Named (M2.2): a platform's own module in the list is as it should be, a package is a lookup at fault.
+                + (f"; not found: {', '.join(without)}" if without else "")))
         except Exception:  # noqa: BLE001 - a record must never fail the draft
             pass
         return shown

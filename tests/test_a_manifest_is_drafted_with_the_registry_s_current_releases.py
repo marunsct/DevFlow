@@ -69,6 +69,20 @@ def test_the_manifest_s_draft_is_shown_each_named_package_s_current_release(tmp_
     assert [entry["detail"].split(" registry")[0] for entry in recorded if entry.get("event") == "lookup"] == ["T4"]
 
 
+def test_the_record_names_each_package_the_registry_does_not_have(tmp_path, registry, monkeypatch):
+    """Measured: the record said eight were asked and two found, and not which, so entries that are no package of the
+    registry could not be told from a lookup that failed."""
+    recorded = []
+    monkeypatch.setattr("app.observability.transcript.record", lambda *a, **k: recorded.append(k))
+    monkeypatch.setattr("app.observability.transcript._run_id_from_config", lambda: "run-x")
+    asked = SPECIFICATION.model_copy(update={"library_usage": [*SPECIFICATION.library_usage, "ext-sample 8.1: f()"]})
+
+    _drafted(tmp_path, specification=asked)
+
+    (said,) = [entry["detail"] for entry in recorded if entry.get("event") == "lookup"]
+    assert "4 asked of npm, 3 found; not found: ext-sample" in said
+
+
 def test_it_holds_when_the_run_chose_no_internet_lookups(tmp_path, registry, monkeypatch):
     monkeypatch.setenv("WEB_LOOKUP_WHEN_STUCK", "off")
 

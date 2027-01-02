@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 import logging
 
 from app.server.db_pool import session_options
-from app.server.schema_lock import lock_schema
+from app.server.schema_lock import ensure_schema, lock_schema
 
 logger = logging.getLogger(__name__)
 
@@ -153,6 +153,45 @@ def close_db_pool():
     logger.info("Database connection pool closed")
 
 
+_USERS_TABLE = """
+    CREATE TABLE IF NOT EXISTS users (
+        username        TEXT PRIMARY KEY,
+        hashed_password TEXT NOT NULL,
+        disabled        BOOLEAN NOT NULL DEFAULT FALSE,
+        role            TEXT NOT NULL DEFAULT 'operator',
+        tenant_id       TEXT NOT NULL DEFAULT 'default'
+    )
+"""
+#: Columns added after the first release. Added only where the catalogue shows one missing (`ensure_schema`): an
+#: `ALTER TABLE` takes the table's exclusive lock even when the column exists, and the nightly dump holds the table for
+#: half an hour. Measured on one deploy inside a dump: the API could not start for as long as the dump ran.
+_USERS_COLUMNS = {
+    "role": "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'operator'",
+    "tenant_id": "ALTER TABLE users ADD COLUMN IF NOT EXISTS tenant_id TEXT NOT NULL DEFAULT 'default'",
+    # The owner's appearance (theme, accent, density), kept per user so it follows them across devices.
+    "preferences": "ALTER TABLE users ADD COLUMN IF NOT EXISTS preferences TEXT NOT NULL DEFAULT '{}'",
+    # Raised to end every session a person has (LR.36): a token carries the version it was made at.
+    "token_version": "ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0",
+}
+_AUDIT_TABLE = """
+    CREATE TABLE IF NOT EXISTS audit_log (
+        id             BIGSERIAL PRIMARY KEY,
+        occurred_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        actor          TEXT,
+        tenant_id      TEXT,
+        action         TEXT NOT NULL,
+        subject        TEXT,
+        outcome        TEXT NOT NULL,
+        correlation_id TEXT,
+        detail         JSONB NOT NULL DEFAULT '{}'::jsonb
+    )
+"""
+_AUDIT_INDEXES = {
+    "audit_log_occurred_at_idx": "CREATE INDEX IF NOT EXISTS audit_log_occurred_at_idx ON audit_log (occurred_at DESC)",
+    "audit_log_actor_idx": "CREATE INDEX IF NOT EXISTS audit_log_actor_idx ON audit_log (actor)",
+}
+
+
 def init_db():
     """Create the schema and seed the default admin.
 
@@ -177,47 +216,13 @@ def init_db():
             # Before any DDL. The losers block here until the winner commits,
             # then find every object already present and do nothing.
             lock_schema(c)
-            c.execute(
-                """
-                CREATE TABLE IF NOT EXISTS users (
-                    username        TEXT PRIMARY KEY,
-                    hashed_password TEXT NOT NULL,
-                    disabled        BOOLEAN NOT NULL DEFAULT FALSE,
-                    role            TEXT NOT NULL DEFAULT 'operator',
-                    tenant_id       TEXT NOT NULL DEFAULT 'default'
-                )
-                """
-            )
-            # Columns added after the first release; ADD COLUMN IF NOT EXISTS is
-            # idempotent so this is safe to run on every start.
-            c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'operator'")
-            c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS tenant_id TEXT NOT NULL DEFAULT 'default'")
-            # The owner's appearance (theme, accent, density), kept per user so it follows them across devices.
-            c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS preferences TEXT NOT NULL DEFAULT '{}'")
-            # Raised to end every session a person has (LR.36): a token carries the version it was made at.
-            c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0")
+            ensure_schema(c, "users", _USERS_TABLE, columns=_USERS_COLUMNS)
             # A database created before roles existed has an 'admin' account that
             # the ADD COLUMN default would silently demote to 'operator',
             # locking every administrative action out of an upgraded install.
             c.execute("UPDATE users SET role = 'admin' WHERE username = 'admin' AND role = 'operator'")
 
-            c.execute(
-                """
-                CREATE TABLE IF NOT EXISTS audit_log (
-                    id             BIGSERIAL PRIMARY KEY,
-                    occurred_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    actor          TEXT,
-                    tenant_id      TEXT,
-                    action         TEXT NOT NULL,
-                    subject        TEXT,
-                    outcome        TEXT NOT NULL,
-                    correlation_id TEXT,
-                    detail         JSONB NOT NULL DEFAULT '{}'::jsonb
-                )
-                """
-            )
-            c.execute("CREATE INDEX IF NOT EXISTS audit_log_occurred_at_idx ON audit_log (occurred_at DESC)")
-            c.execute("CREATE INDEX IF NOT EXISTS audit_log_actor_idx ON audit_log (actor)")
+            ensure_schema(c, "audit_log", _AUDIT_TABLE, indexes=_AUDIT_INDEXES)
 
             c.execute("SELECT 1 FROM users WHERE username = 'admin'")
             if not c.fetchone():

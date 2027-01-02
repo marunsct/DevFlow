@@ -77,6 +77,26 @@ def test_opening_the_instructions_store_beside_a_long_reader_returns_at_once(set
         reader.close()
 
 
+def test_the_api_starts_while_a_dump_holds_the_sign_in_tables(setup_db):
+    """Measured on one deploy inside the nightly dump: each start altered the accounts table, timed out behind the
+    dump and ended, so the API was down and every paused run stayed paused for as long as the dump ran."""
+    from app.server import auth
+
+    auth.init_db()  # the tables exist, as they do on a deployment
+    readers = [_reader_holding("users"), _reader_holding("audit_log")]
+    started: list[bool] = []
+    try:
+        starting = _in_a_thread(lambda: (auth.init_db(), started.append(True)))
+        starting.join(timeout=5)
+        assert not starting.is_alive(), "the start waited for the long reader"
+        _a_later_read_of("users")
+        assert started == [True]
+    finally:
+        for reader in readers:
+            reader.rollback()
+            reader.close()
+
+
 def test_a_profiles_table_made_before_its_later_column_still_gains_it(setup_db):
     from app.server import model_profiles
     from app.server.auth import get_db_connection

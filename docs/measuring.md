@@ -78,6 +78,7 @@ No firing signature yet (36): `ASK_SPECIFICATION`, `BUILDER_FACTS`, `CANONICAL_M
 | `DRAFTING_IN_WAVES` | Drafting order | on | 776 | 434 of 443 | 654 | 0 | not measured: needs 0 more on and 2 more off |
 | `EQUIVALENT_MUTANTS_REMEMBERED` | Efficiency | on | 797 | 429 of 443 | no signature | 1 | not measured: needs 0 more on and 1 more off |
 | `FIXERS_HOLD_WHAT_THEY_READ` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
+| `GREEN_PRODUCT_IN_ONE_PASS` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `FIX_ORDER_CRITERIA_FIRST` | Efficiency | on | 515 | 433 of 442 | 133 | 217 | measured: hidden 0.98 on / 0.95 off; minutes 93.16 / 101.49 |
 | `FIX_STAGES_STUB_OLD_READS` | Efficiency | off | 0 | 0 of 0 | 0 | 0 | not measured: needs 2 more on and 2 more off |
 | `FIX_STAGES_THAT_CLOSE_NOTHING` | Efficiency | on | 797 | 433 of 443 | 46 | 1 | not measured: needs 0 more on and 1 more off |

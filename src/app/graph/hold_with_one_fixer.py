@@ -38,7 +38,10 @@ WHAT_IS_WANTED = ("The README's lines, the project's own start and test configur
 
 
 def enabled() -> bool:
-    return is_on("RELEASE_HOLD_ONE_FIXER", ON_BY_DEFAULT)
+    from app.graph import one_pass_when_green
+
+    # A green product in one pass has no new plan for this either while one fixer can answer it.
+    return is_on("RELEASE_HOLD_ONE_FIXER", ON_BY_DEFAULT) or one_pass_when_green.enabled()
 
 
 def files_to_rewrite(gaps: Iterable[str], root: str | Path, project: str, locked: Iterable[str] = ()) -> list[str]:
@@ -124,7 +127,8 @@ def after_one_fixer(state: Any, ctx: Any, root: str, gaps: list[str]) -> list[st
         def rewrite(path: str) -> list[str]:
             output = fix_by_rewriting(
                 the_defect(gaps, path, owner), root, model, specification=state.get("technical_specification"),
-                stack=getattr(state.get("stack_selection"), "technology_stack", None), files=[path])
+                stack=getattr(state.get("stack_selection"), "technology_stack", None), files=[path],
+                may_name_another=False)
             return list(getattr(output, "changed_files", None) or [])
 
         return tried(

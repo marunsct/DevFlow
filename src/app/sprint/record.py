@@ -80,6 +80,7 @@ def with_dispositions(
     """
     if not findings:
         return []
+    from app.sprint import one_pass_marks
     from app.sprint.review_rounds import from_the_last_review
 
     out: list[dict[str, Any]] = []
@@ -89,7 +90,7 @@ def with_dispositions(
         elif not final_round:
             disposition = "fixed in a revision" if finding.get("gating") else "superseded by a later review"
         elif finding.get("gating"):
-            disposition = "open"
+            disposition = one_pass_marks.disposition(finding) or "open"
         else:
             disposition = "carried to the next sprint" if more_sprints else "known issue at release"
         out.append({**finding, "disposition": disposition})
@@ -103,12 +104,13 @@ def carried_from(
     """The findings the next sprint's lead must take or decline, as one line each."""
     if not findings:
         return []
+    from app.sprint import one_pass_marks
     from app.sprint.review_rounds import from_the_last_review
 
     lines: list[str] = []
     seen: set[str] = set()
     for finding, standing in zip(findings, from_the_last_review(findings, reviews)):
-        if not standing or finding.get("gating"):
+        if not standing or (finding.get("gating") and one_pass_marks.became(finding) != one_pass_marks.OPEN):
             continue
         description = _flat(finding.get("description"))
         if not description or description.lower() in seen:

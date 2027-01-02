@@ -38,6 +38,8 @@ def milestone_review_node(state: WorkflowGraphState, config: RunnableConfig, ctx
         from app.sprint.record import findings_of
 
         this_round = state.get("milestone_revision_count", 0) + 1
+        if "sprint_reviews" in result:
+            return result  # a pass recorded them, with the product this review read before its fixes (`one_pass_when_green`)
         result["sprint_findings"] = list(state.get("sprint_findings") or []) + findings_of(
             review, "milestone", this_round
         )
@@ -82,8 +84,9 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     changed_files = _the_files_this_milestone_changed(state, outputs)
     # Each work order's stated change looked for before the review: one not performed is sent back once, then
     # recorded (plan item 3, `WORK_ORDERS_PROVED_BEFORE_THE_REVIEW`, off until measured). On the review's first entry.
-    from app.graph import findings_on_a_check
+    from app.graph import findings_on_a_check, one_pass_when_green
 
+    one_pass_when_green.put_back_a_fix_cut_short(state["repository"].root_path)
     if not state.get("pending_inner_thread_id"):
         not_performed = findings_on_a_check.orders_not_performed(
             state, changed_files, most_revisions=FAST_MILESTONE_REVISIONS if _fast_delivery() else MAX_MILESTONE_REVISIONS)
@@ -244,6 +247,12 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     # disagree with it. See `app.agents.review_document`.
     _record_review_document(state, review, milestone.selected_sprint_goal)
 
+    # With `GREEN_PRODUCT_IN_ONE_PASS`: a green product's findings go to one fixer each, and no plan is asked for them.
+    one_pass = one_pass_when_green.at_the_milestone(state, ctx, review)
+    passed: dict[str, Any] = {}
+    if one_pass is not None:
+        state, passed = one_pass
+
     if review.status == "blocked":
         summary = _record_sprint_summary(state, "Failed", "Blocked by review")
         return _handing_on(
@@ -257,7 +266,7 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
             defect_cursor=0,
             milestone_revision_count=state.get("milestone_revision_count", 0) + 1,
         )
-    elif review.status == "changes_required" and (
+    elif one_pass is None and review.status == "changes_required" and (
         not review.findings
         or _milestone_findings_that_block(state, review)
     ):
@@ -513,6 +522,7 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     sent_back, noted = _the_adopted_advice_owed(state, review, MAX_MILESTONE_REVISIONS)
     if sent_back is not None:
         return sent_back
+    noted = {**passed, **noted}
     state = {**state, **noted}
 
     # Accepted: the tests ran, the reviewer read them and said yes. This is

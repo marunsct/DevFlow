@@ -21,7 +21,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.graph import design_revision_cross_checked as cross
-from app.graph import one_design_review
+from opposite_pairs import opposite_pairs
 
 STORED = json.loads((Path(__file__).parent / "captured" / "contradiction_check_stored_findings.json").read_text())
 
@@ -95,7 +95,7 @@ class _Spec(BaseModel):
 
 def test_an_item_under_a_deferred_heading_is_not_said_of_the_product():
     """Measured: "- Note body length limits" under "## Deferred scope" was taken as stating length limits."""
-    found = one_design_review.contradictions(_Spec(
+    found = opposite_pairs(_Spec(
         product_scope="## In scope\n- Create, read, update and delete notes\n\n## Deferred scope\n- Note body length "
                       "limits\n",
         domain_model=["Note: id, title, body. No length limits on title or body."]))
@@ -132,7 +132,7 @@ def test_a_case_captured_from_a_specification_is_not_a_denial(one, other):
 
 def test_a_bound_on_something_is_not_a_denial_of_it():
     """Measured: a decision "No request body size limit" was named against the create route's request body."""
-    found = one_design_review.contradictions(_Spec(
+    found = opposite_pairs(_Spec(
         decisions=[{"title": "No request body size limit", "context": "The brief leaves note size open.",
                     "alternatives": ["A 1 MB cap"], "decision": "Accept a body of any size."}],
         api_and_event_contracts=["POST /notes: creates a note from the request body {title, body}; 201."],

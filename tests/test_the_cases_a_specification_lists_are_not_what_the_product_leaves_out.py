@@ -20,7 +20,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.graph import design_revision_cross_checked as cross
-from app.graph import one_design_review
+from opposite_pairs import opposite_pairs
 
 PARSE_ERROR = (
     "HoursParseError: thrown by `parseHoursText` and `parseLine`. Fields: `lineNumber` (number, 1-based physical line "
@@ -126,7 +126,7 @@ class _Spec(BaseModel):
 
 
 def test_the_design_review_leaves_nothing_open_on_the_measured_specification():
-    found = one_design_review.contradictions(_Spec(
+    found = opposite_pairs(_Spec(
         product_scope=SCOPE, domain_model=[PARSE_ERROR], api_and_event_contracts=[JSON_FLAG, USAGE_ERRORS],
         testing=[UNIT_TESTS], acceptance_criteria=[MISUSE], interface_design=[TEXT_LAYOUT], file_plan=[UNIT_TEST_FILE],
         function_contracts=[PARSE_LINE, RENDER_TEXT], error_catalogue=[UNKNOWN_OPTION, NO_FILE],

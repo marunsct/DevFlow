@@ -41,7 +41,9 @@ CEILINGS = {
     # that brief printed "The 3", the count's key as first read, while their locked suites passed.
     # 14,300 since what the brief asks for and cannot be tested here is still specified and built (LF.2553): three of
     # four runs of a brief asking for a database server left its driver out of the product.
-    "principal_architect": 14_300,
+    # 14,950 since a brief's examples open a list, names are ordered as a person reads them, and a limit the
+    # specification adds gives no answer the brief does not (M2.46, M2.44, M2.31): the tests copied each fault.
+    "principal_architect": 14_950,
     "technical_lead": 10_800,
     "stack_selector": 10_100,
     "senior_architect_reviewer": 9_500,

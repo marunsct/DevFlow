@@ -70,10 +70,12 @@ _README_START_NOT_READ = (
 _BRIEF_REQUIREMENT_NEVER_BUILT = r"The last sprint was accepted, but the brief has a requirement this run never built"
 #: A text the specification fixes for a named control, which the page shows without its words (LF.2471): a person sees it.
 _A_FIXED_TEXT_NOT_SHOWN = re.escape("At release the page does not show a text the specification fixes:")
+#: The product counted at release against a limit the brief states (`app.analysis.size_limit_at_release`, M2.28).
+_OVER_THE_BRIEF_S_SIZE = r"At release the product is over the brief's limit on its size: "
 _KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
                            + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ)
                            + "|" + _AT_AN_ESCALATION + _BRIEF_REQUIREMENT_NEVER_BUILT
-                           + "|" + _A_FIXED_TEXT_NOT_SHOWN, re.S)
+                           + "|" + _A_FIXED_TEXT_NOT_SHOWN + "|" + _OVER_THE_BRIEF_S_SIZE, re.S)
 #: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
 #: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run
 #: whose unit tests did not all run and pass is not plainly delivered: it reads "delivered with cuts".

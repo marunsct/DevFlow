@@ -280,6 +280,27 @@ _IN_A_RULED_OUT_LIST = re.compile(
     rf"(?i)\b(?:no|without|never|nor)\s+{_ITEM}(?:(?:,\s*{_ITEM})*,?\s+(?:or|nor)|(?:,\s*{_ITEM})+,)\s+$")
 
 
+#: A sentence that opens a list of what is not built (M2.35): "Defers: ...", "Explicitly deferred, because the brief does
+#: not ask for them: ...", "Also out of scope by the brief's silence, and not added: ...". Every item to the sentence's
+#: end is left out, whatever separates them.
+_OPENS_WHAT_IS_LEFT_OUT = re.compile(
+    r"(?i)^[\s\-*`_(]*(?:(?:also|explicitly|deliberately|intentionally|everything|this release|the product)\s+)*"
+    r"(?:defers?|deferred|out of scope|not (?:built|included|added|in scope)|excluded|excludes|left out|leaves out)\b"
+    r"[^:]{0,120}:")
+#: Words anywhere in a sentence that turn what it names down: "its rate-limit clause is declined because ...", "No test
+#: asserts a duration, a rate limit ..., because the product has none of them".
+_TURNED_DOWN = re.compile(r"(?i)\bdeclined\b|\b(?:product|service|specification|release)\s+(?:has|adds|sets)\s+none\b|"
+                          r"\bnone\s+(?:is|are)\s+added\b")
+
+
+def _stated_sentences(line: str) -> list[str]:
+    """The sentences of a line that may state something built: a list of what is left out is dropped whole, its items
+    after a semicolon too. Measured on one batch of runs: 16 of the 18 findings read held a specification for an item
+    of such a list ("rate limiting or spam filtering;" after "Defers: accounts; ...") or for an option it turned down."""
+    return [sentence for whole in re.split(r"(?<=[.!?])\s+", line) if not _OPENS_WHAT_IS_LEFT_OUT.match(whole)
+            for sentence in re.split(r"(?<=;)\s+", whole) if not _TURNED_DOWN.search(sentence)]
+
+
 def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[str, str]]:
     """(behaviour, sentence) for each behaviour of the table the specification's own sections state and the brief
     does not name, first sentence each; [] for none, or with no brief to read (LF.2131). A sentence that keeps the
@@ -291,9 +312,13 @@ def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[s
     values = ([value for key, value in specification.items() if key not in _NOT_ITS_OWN_TEXT]
               if isinstance(specification, dict) else [specification])
     lines: list[str] = []
+    from app.graph.design_revision_cross_checked import _under_their_heading, claims
 
     def walk(value: Any) -> None:
-        if isinstance(value, dict):
+        if isinstance(value, dict) and "decision" in value:
+            # A decision's record states what was decided, not the alternatives it weighed.
+            lines.extend(claims(value))
+        elif isinstance(value, dict):
             for item in value.values():
                 walk(item)
         elif isinstance(value, (list, tuple)):
@@ -301,14 +326,12 @@ def in_the_specification_s_prose(specification: Any, brief: str) -> list[tuple[s
                 walk(item)
         elif value not in (None, ""):
             # The items of a list headed as leaving things out ("WHAT IS EXPLICITLY DEFERRED") state nothing built.
-            from app.graph.design_revision_cross_checked import _under_their_heading
-
             lines.extend(_under_their_heading(str(value)))
 
     walk(values)
     found: dict[str, str] = {}
     for line in lines:
-        for sentence in re.split(r"(?<=[.;!?])\s+", line.strip(" -*\t")):
+        for sentence in _stated_sentences(line.strip(" -*\t")):
             sentence = " ".join(sentence.split())
             for what, said, named in ADDED_BEHAVIOURS:
                 stated = said.search(sentence)

@@ -17,6 +17,7 @@ the review is now told such a step is an addition. The locked suite is checked f
 
 from __future__ import annotations
 
+from app.agents.brief_read_as_written import PAST_A_LIMIT_REVIEW_RULE
 from app.agents.normal_form import THE_FORM_THE_BRIEF_S_RULE_NAMES
 from app.switches import BUILT, declare_switch, is_on
 
@@ -132,6 +133,7 @@ def review_section(brief: str) -> str:
         "brief's control alone must do what the brief says.\n"
         + FREE_MOVES_REVIEW_RULE
         + DEFINED_VALUE_REVIEW_RULE
+        + PAST_A_LIMIT_REVIEW_RULE
         + KEPT_AS_IT_WAS_REVIEW_RULE
         + THE_FORM_THE_BRIEF_NAMES_REVIEW_RULE
         + "A rule on a subject the brief does not speak to is a design choice and no finding. So is the detail needed to "

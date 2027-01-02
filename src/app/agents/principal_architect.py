@@ -25,6 +25,7 @@ from app.acceptance.case_names import with_test_names_as_identifiers
 from app.acceptance.contract_lines import ContractEntry, rendered
 
 from app.agents.brief_over_spec import WHAT_THE_BRIEF_STATES
+from app.agents.brief_read_as_written import EXAMPLES_OPEN_A_LIST, NAMES_IN_ORDER, PAST_A_LIMIT_OF_YOUR_OWN
 from app.agents.scope_discipline import SCOPE_DISCIPLINE
 from app.agents.project_layout import PROJECT_LAYOUT
 from app.agents.testability import TESTABILITY_RULE
@@ -216,7 +217,7 @@ class TechnicalSpecificationOutput(BaseModel):
             "\"statuses\": [200]}` (the status it answers a bare request with; `condition` says what any other "
             "request is, as `for an id no order has`), a control on a page a visitor opens directly "
             "`{\"criterion\": \"AC-1\", \"page\": \"/login\", \"role\": \"textbox\", \"name\": \"Email\"}` (its ARIA "
-            "role and accessible name), or a command `{\"criterion\": \"AC-5\", \"command\": \"ledger add 12.50\", "
+            "role and accessible name: the words a person reads or hears, never its HTML id), or a command `{\"criterion\": \"AC-5\", \"command\": \"ledger add 12.50\", "
             "\"exit\": 0}` (`stdout` for text it prints). One route or one control an entry. Use the same paths "
             "and names as the routes, pages and commands above; the acceptance tests and the release check use "
             "exactly these. A library's request names the form its lines take instead, written as text."
@@ -237,7 +238,8 @@ class TechnicalSpecificationOutput(BaseModel):
         default_factory=list,
         description=(
             "Every file the product will have, one entry each: its path, its purpose, what it "
-            "exports (each name with its parameters and return value) and which files it imports from."
+            "exports (each name with its parameters and return value) and which files it imports from. "
+            "Leave out the acceptance suite's own test files: the harness writes them and chooses their names."
         ),
     )
     function_contracts: list[str] = Field(
@@ -650,6 +652,8 @@ Responsibilities:
   answer is the array of them itself. A wrapper around it is a name the brief
   never gave, which whoever reads the brief cannot know.
 - {A_GROUP_IN_ITS_NORMAL_FORM}
+- {EXAMPLES_OPEN_A_LIST}
+- {NAMES_IN_ORDER}
 - {WHAT_THE_BRIEF_STATES} Where the brief says one output
   replaces another ("instead", "only", "rather than"), that mode prints
   nothing else.
@@ -669,6 +673,7 @@ Responsibilities:
   and the files, and where the two disagree the build fails.
 {ONE_SOURCE_FOR_LIMITS}
 - {BUILT_THOUGH_NOT_TESTED_HERE}
+- {PAST_A_LIMIT_OF_YOUR_OWN}
 
 {SCOPE_DISCIPLINE}
 

@@ -528,6 +528,12 @@ def _owned_by_the_harness(repo_root: str | Path | None, path: str) -> str:
         return ""
 
 
+def _all_the_locked_suite_s(repo_root: str | Path | None, files: Sequence[str]) -> bool:
+    from app.stacks.contract import LOCKED_SUITE
+
+    return all(_owned_by_the_harness(repo_root, path) == LOCKED_SUITE for path in files)
+
+
 def with_the_harness_s_files_left_out(milestone: Any, repo_root: str | Path | None) -> Any:
     """The plan without the files the harness owns on any work order.
 
@@ -536,11 +542,16 @@ def with_the_harness_s_files_left_out(milestone: Any, repo_root: str | Path | No
     a change the harness puts back. Measured on one run: two work orders and
     a sprint goal aimed at the kept acceptance setup, then 35 refused calls
     across the stages that followed them. Never raises.
+
+    A work order that lists the locked suite's files alone goes too, with a line in the plan's notes (M2.34): measured on five plans of
+    one batch, "write the acceptance file the sprint scope names" lost its only file here and the plan was then sent
+    back because that order "names no files". The last work order is never dropped.
     """
     try:
         tasks = list(getattr(milestone, "delegated_tasks", None) or [])
         changed = False
         kept_out = []
+        emptied = []
         for task in tasks:
             files = [str(f) for f in getattr(task, "files", None) or []]
             owned = [f for f in files if _owned_by_the_harness(repo_root, f)]
@@ -555,10 +566,21 @@ def with_the_harness_s_files_left_out(milestone: Any, repo_root: str | Path | No
                     "files": [f for f in files if f not in owned],
                     "task_description": str(getattr(task, "task_description", "") or "") + note,
                 })
+                if len(owned) == len([f for f in files if f.strip()]) and _all_the_locked_suite_s(repo_root, owned):
+                    emptied.append(task)
+                    continue
             kept_out.append(task)
         if not changed:
             return milestone
-        return milestone.model_copy(update={"delegated_tasks": kept_out})
+        if not kept_out:
+            return milestone.model_copy(update={"delegated_tasks": emptied})
+        notes = ["Not handed out, every file it lists is the locked acceptance suite's: "
+                 + (str(getattr(task, "title", "") or "").strip()
+                    or str(getattr(task, "task_description", "") or "")[:120]) for task in emptied]
+        update: dict[str, Any] = {"delegated_tasks": kept_out}
+        if notes:
+            update["integration_notes"] = [*(getattr(milestone, "integration_notes", None) or []), *notes]
+        return milestone.model_copy(update=update)
     except Exception:  # noqa: BLE001 - the write guards still refuse the change
         return milestone
 
@@ -708,9 +730,13 @@ def _files_the_sprint_names_and_nobody_is_given(
         in_use = {name.rsplit(".", 1)[-1] for name in listed | existing if "." in name}
         named = files_named_in(sprint_scope, in_use)
         known = listed | existing
+        from app.analysis import files_nobody_is_given as nobody
+
+        text = f"{sprint_scope}\n{nobody.the_specification_s_text(repo_root)}"
+        folders = nobody.folders_written_by_others(repo_root)
         return sorted(
-            name for name in named
-            if name.lower() not in known and not _another_spelling_of(name.lower(), known)
+            name for name in named if not nobody.is_nobodys(name, text, folders)
+            and name.lower() not in known and not _another_spelling_of(name.lower(), known)
             and not _data_the_product_writes(name, sprint_scope, repo_root)
             and not _kept_by_the_harness(name, repo_root)
         )

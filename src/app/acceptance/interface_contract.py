@@ -3697,14 +3697,16 @@ def commands_that_differ_only_in_order(text: str) -> list[tuple[str, str]]:
     acceptances: a specification said `--top N --json` prints only the top words and `--json --top N` prints the
     counts as well; the suite tested both, the product printed the counts, and the hidden test failed.
     """
+    from app.acceptance.command_results import differ
+
     seen: dict[tuple[str, ...], list[tuple[tuple[str, ...], str, str]]] = {}
     pairs: list[tuple[str, str]] = []
     for found in _A_COMMAND_AND_ITS_RESULT.finditer(text or ""):
         argv = tuple(found.group("argv").replace("`", "").split())
-        result = " ".join(found.group("result").replace("`", "").split()).rstrip(".")
+        result = found.group("result")
         line = found.group(0).strip()
         for other_argv, other_result, other_line in seen.get(tuple(sorted(argv)), []):
-            if other_argv != argv and other_result != result and (other_line, line) not in pairs:
+            if other_argv != argv and differ(other_result, result) and (other_line, line) not in pairs:
                 pairs.append((other_line, line))
         seen.setdefault(tuple(sorted(argv)), []).append((argv, result, line))
     return pairs[:4]
@@ -3718,7 +3720,7 @@ _WRITTEN_AS_A_CALL = re.compile(r"^\W*(?:AC|CR)-\d+\S*\s+call\s", re.I)
 #: the specification contradicts (LF.2030).
 _A_FORM_FINDING = re.compile(
     r"\bline\(s\) of the interface contract (?:follow none of its forms|are calls of the product's own code)"
-    r"|\bpage line\(s\) name a control by a word that is no ARIA role")
+    r"|\bpage line\(s\) name (?:a control by a word that is no ARIA role|an element by its HTML id)")
 
 
 def is_a_form_finding(text: str) -> bool:

@@ -476,8 +476,6 @@ def the_pack(repo_root: str | Path | None) -> tuple[StackPack, dict[str, Any]] |
 
         pack = applied(pack, record["releases"])
     if record.get("install_with"):
-        import dataclasses
-
         folder = Path(str(repo_root)) / str(record.get("project") or "")
         pack = dataclasses.replace(pack, install=tuple(tuple(argv) for argv in install_commands(record, folder)))
     return pack, record

@@ -6030,9 +6030,9 @@ def _a_success_measure_the_specification_drops(state: Any, spec_text: str) -> An
     measures = [
         str(m) for m in (getattr(state.get("product_intake"), "success_measures", None) or []) if str(m).strip()
     ]
-    from app.agents.success_measures import capabilities_never_named
+    from app.agents.success_measures import capabilities_never_specified
 
-    missing = capabilities_never_named(spec_text, measures)
+    missing = capabilities_never_specified(spec_text, measures)
     if not missing:
         return None
     from app.agents.architecture_reviewer import ArchitectureReviewFinding
@@ -6231,7 +6231,7 @@ def _decided_after_one_revision(state: Any, spec_text: str) -> dict[str, Any] | 
     """The update for a specification revised once, decided by the deterministic gates instead of a second review.
 
     Behind `ONE_DESIGN_REVIEW` (`app.graph.one_design_review`); None - review it as usual - when off or not yet revised.
-    Approved when the workflow's own design checks and the contradiction check find nothing open; otherwise the design
+    Approved when the workflow's own design checks find nothing open; otherwise the design
     escalation, which records each open point as a known risk or settles it.
     """
     from app.graph import design_gate, one_design_review
@@ -6249,7 +6249,7 @@ def _decided_after_one_revision(state: Any, spec_text: str) -> dict[str, Any] | 
     open_points = [
         _format_finding(found) if hasattr(found, "description") else "A design check could not be asked again."
         for found in still
-    ] + one_design_review.contradictions(state.get("technical_specification"))
+    ]
     previous = state.get("architecture_review")
     answered = len((previous.get("findings") if isinstance(previous, dict) else getattr(previous, "findings", None)) or [])
     logger.info("The specification was %s: %d point(s) still open", one_design_review.SAID, len(open_points))
@@ -6275,7 +6275,7 @@ def _decided_after_one_revision(state: Any, spec_text: str) -> dict[str, Any] | 
         question="Is the specification ready to build from?",
         options=["approve", "send it back to the architect"], decision="approve",
         rationale=(f"The specification was {one_design_review.SAID}: one revision answered the review's {answered} "
-                   "finding(s), and the workflow's design checks and the contradiction check find nothing open."
+                   "finding(s), and the workflow's design checks find nothing open."
                    + what_is_carried(approved)),
     )
     update["stage"] = "user_review_specification" if _review_enabled(state, SPECIFICATION_REVIEW) else "scaffold"
@@ -6335,7 +6335,10 @@ def _contract_lines_nothing_can_read(state: Any) -> Any:
     # reading of the product's kind as the architect's request (OR.21), so the review never refuses a form it offered.
     library = contract_calls.is_a_library(state)
     lines = getattr(state.get("technical_specification"), "interface_contract", None) or ()
-    text = interface_contract.unread_lines_finding(lines, library=library)
+    from app.analysis.page_regions import ids_for_names_finding
+
+    text = " ".join(filter(None, (interface_contract.unread_lines_finding(lines, library=library),
+                                  ids_for_names_finding(lines, state.get("technical_specification")))))
     if not text:
         return None
     from app.agents.architecture_reviewer import ArchitectureReviewFinding

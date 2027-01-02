@@ -14,7 +14,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.graph import design_revision_cross_checked as cross
-from app.graph import one_design_review
+from opposite_pairs import opposite_pairs
 
 
 class _Spec(BaseModel):
@@ -30,7 +30,7 @@ def test_input_lacking_a_part_and_output_having_it_are_no_contradiction():
         data_contracts=["Each record the report writes ends with a closing marker (the writer adds it)."],
     )
 
-    assert one_design_review.contradictions(spec) == []
+    assert opposite_pairs(spec) == []
 
 
 @pytest.mark.parametrize("statement, subject", [

@@ -9,7 +9,7 @@ from app.acceptance import actions_within_a_view, awkward_data, client_limits, s
 from app.acceptance import product_interface
 from app.acceptance.api_reference import api_reference
 from app.acceptance.criteria import Criterion
-from app.agents import brief_over_spec
+from app.agents import brief_over_spec, brief_read_as_written
 from app.stacks import contract
 from app.plugins.seed import JUNIT_REPORTS
 
@@ -426,6 +426,7 @@ def build_author_request(
         "words the specification happened to choose. A product built to the brief fails a test that "
         "asserts wording nobody required, and the suite is locked with that failing.\n"
         + brief_over_spec.qa_rule()
+        + brief_read_as_written.FOR_THE_SUITE
         + TESTS_ASSUME_ONLY_WHAT_THEY_MADE
         # A limit on calling is spent by every file on the one service (LF.1894).
         + client_limits.author_rule(brief, [c.text for c in criteria], specification)

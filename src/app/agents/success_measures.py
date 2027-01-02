@@ -284,4 +284,60 @@ def capabilities_never_named(text: str, measures: list[str]) -> dict[int, list[s
     return missing
 
 
-__all__ = ["capabilities_never_named", "enumerations", "named_in", "names_the_word"]
+#: What stands right before a list that makes its items things someone can do with the product: "users can sort, pin
+#: and export", "lets a visitor print or share", "supports pinning and export".
+_SOMEONE_CAN = re.compile(
+    r"\b(?:can|could|(?:is|are|be)\s+able\s+to|(?:lets?|allows?|enables?)\s+(?:[\w'-]+\s+){1,3}?(?:to\s+)?|"
+    r"supports?|offers?|provides?)\s+(?:(?:also|then|be)\s+)?$", re.I)
+#: A verb as the quality of a record: "retrievable", "updatable", "deletable".
+_ABLE = re.compile(r"^(?P<verb>[a-z]{3,})(?:able|ible)$", re.I)
+#: Verbs that name what a user does to a record, each by the start its forms share.
+_ACTIONS = ("add", "creat", "edit", "updat", "modif", "chang", "renam", "delet", "remov", "complet", "toggl", "filter",
+            "search", "sort", "archiv", "duplicat", "reorder", "retriev", "export", "import", "undo", "restor", "shar",
+            "print", "download", "upload", "assign", "cancel")
+#: What else a specification calls such a verb.
+_ALSO_CALLED = {"retriev": ("get", "read", "fetch"), "updat": ("edit", "put", "patch", "replac"),
+                "delet": ("remov",), "remov": ("delet",)}
+
+
+def _the_action(item: str) -> str:
+    """The start of the user action `item` is a form of ("deletable", "edits", "Delete"), or ""."""
+    word = item.lower()
+    able = _ABLE.match(word)
+    root = able.group("verb") if able else word
+    return next((verb for verb in _ACTIONS if re.fullmatch(
+        re.escape(verb) + r"(?:e|es|ed|s|y|ies|ied|ing|ting|ion|ation)?", root)), "")
+
+
+def capabilities_never_specified(text: str, measures: list[str]) -> dict[int, list[str]]:
+    """`capabilities_never_named`, keeping only the items that name something the product lets someone do (M2.62).
+
+    A specification sent back costs a revision, so a word must be a capability and not merely stand in a list. Measured
+    on one batch of runs: the design check held "usable", "largest", "headless", "unattended", "metadata", "excludes"
+    and "puts" as missing capabilities in two of five specifications. An item counts when it is a form of a user's
+    action, or when its list follows what someone can do ("users can sort, pin and export"). One written as a
+    quality ("updatable") is named by its verb or by what else a specification calls it.
+    """
+    kept: dict[int, list[str]] = {}
+    for number, items in capabilities_never_named(text, measures).items():
+        measure = str(measures[number - 1])
+        for item in items:
+            action = _the_action(item)
+            if action and _ABLE.match(item) and any(
+                    named_in(name, text) for name in (action, *_ALSO_CALLED.get(action, ()))):
+                continue
+            if action or _in_a_list_of_what_someone_can_do(item, measure):
+                kept.setdefault(number, []).append(item)
+    return kept
+
+
+def _in_a_list_of_what_someone_can_do(item: str, measure: str) -> bool:
+    for pattern in (_ENUMERATION, _UNJOINED_LIST):
+        for match in pattern.finditer(measure):
+            if re.search(rf"(?<![\w-]){re.escape(item)}(?![\w-])", match.group(0)) and _SOMEONE_CAN.search(
+                    measure[: match.start()]):
+                return True
+    return False
+
+
+__all__ = ["capabilities_never_named", "capabilities_never_specified", "enumerations", "named_in", "names_the_word"]

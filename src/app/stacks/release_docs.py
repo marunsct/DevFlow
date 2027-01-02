@@ -471,7 +471,7 @@ def _names_a_file_not_shipped(example: str, places: list[Path]) -> bool:
 def _tidied(example: str) -> str:
     """An example as code, or "" when it is not: a call cut out of a sentence keeps half a pair of backticks.
 
-    Measured on one library release: the contract wrote several calls on one line (`call \`f("a")\` -> \`"a"\`; call
+    Measured on one library release: the contract wrote several calls on one line (`call `f("a")` -> `"a"`; call
     ...`), and the README's examples ran on into the sentence after the first. What a call gives ends where its
     backtick does; a call with a stray backtick is left out.
     """

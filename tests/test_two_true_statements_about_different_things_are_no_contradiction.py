@@ -1,6 +1,6 @@
 """Two true statements about different things are not "opposite things" in the specification (LF.1633).
 
-Measured over the 147 design escalations of 143 stored runs: the contradiction check (`one_design_review`, by
+Measured over the 147 design escalations of 143 stored runs: the contradiction check of the design gate, since removed (by
 `design_revision_cross_checked.opposite_statements`) named 989 pairs, and none of the hundreds read in full was a
 contradiction that mattered: "returns 204 with no response body" against "the response body is an array", "if N is not
 a positive integer" against "validates it is a positive integer", "without I/O side effects" against "without side
@@ -13,7 +13,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from app.graph import design_revision_cross_checked as cross
-from app.graph import one_design_review
+from opposite_pairs import opposite_pairs
 
 
 class _Spec(BaseModel):
@@ -116,7 +116,7 @@ def test_a_decision_s_rejected_alternative_is_not_what_the_specification_says():
         }],
     )
 
-    assert one_design_review.contradictions(specification) == []
+    assert opposite_pairs(specification) == []
 
 
 def test_a_denial_of_something_of_the_whole_product_is_still_caught():
@@ -131,7 +131,7 @@ def test_a_denial_of_something_of_the_whole_product_is_still_caught():
         data_flows=["Graceful shutdown is supported on SIGTERM."],
     )
 
-    found = one_design_review.contradictions(specification)
+    found = opposite_pairs(specification)
 
     assert len(found) == 2
     assert any('"rate limiting"' in point and "`product_scope`" in point and "`api_and_event_contracts`" in point

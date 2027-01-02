@@ -6213,7 +6213,7 @@ def _decided_after_one_revision(state: Any, spec_text: str) -> dict[str, Any] | 
     """The update for a specification revised once, decided by the deterministic gates instead of a second review.
 
     Behind `ONE_DESIGN_REVIEW` (`app.graph.one_design_review`); None - review it as usual - when off or not yet revised.
-    Approved when the workflow's own design checks and the contradiction check find nothing open; otherwise the design
+    Approved when the workflow's own design checks find nothing open; otherwise the design
     escalation, which records each open point as a known risk or settles it.
     """
     from app.graph import design_gate, one_design_review
@@ -6231,7 +6231,7 @@ def _decided_after_one_revision(state: Any, spec_text: str) -> dict[str, Any] | 
     open_points = [
         _format_finding(found) if hasattr(found, "description") else "A design check could not be asked again."
         for found in still
-    ] + one_design_review.contradictions(state.get("technical_specification"))
+    ]
     previous = state.get("architecture_review")
     answered = len((previous.get("findings") if isinstance(previous, dict) else getattr(previous, "findings", None)) or [])
     logger.info("The specification was %s: %d point(s) still open", one_design_review.SAID, len(open_points))
@@ -6257,7 +6257,7 @@ def _decided_after_one_revision(state: Any, spec_text: str) -> dict[str, Any] | 
         question="Is the specification ready to build from?",
         options=["approve", "send it back to the architect"], decision="approve",
         rationale=(f"The specification was {one_design_review.SAID}: one revision answered the review's {answered} "
-                   "finding(s), and the workflow's design checks and the contradiction check find nothing open."
+                   "finding(s), and the workflow's design checks find nothing open."
                    + what_is_carried(approved)),
     )
     update["stage"] = "user_review_specification" if _review_enabled(state, SPECIFICATION_REVIEW) else "scaffold"

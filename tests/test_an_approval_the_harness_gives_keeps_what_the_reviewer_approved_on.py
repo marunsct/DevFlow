@@ -75,7 +75,6 @@ def test_the_harness_s_approval_keeps_the_reviewer_s_conditions_risks_and_answer
         "app.graph.workflow._the_same_command_in_another_order": nothing,
         "app.graph.workflow._behaviour_the_specification_gives_kept_files": nothing,
         "app.graph.workflow._a_kept_signature_the_specification_calls_otherwise": nothing,
-        "app.graph.one_design_review.contradictions": lambda specification: [],
     })
 
     assert not asked, "approved without a second review"

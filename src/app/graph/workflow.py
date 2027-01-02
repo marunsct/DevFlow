@@ -622,6 +622,8 @@ class WorkflowGraphState(TypedDict, total=False):
     sprint_findings: list[dict[str, Any]]
     # What each milestone review of this sprint had before it (`sprint.review_rounds`).
     sprint_reviews: list[dict[str, Any]]
+    # What each plan of this sprint asked of each file, in order (`new_work_on_kept_files`).
+    sprint_plan_orders: list[dict[str, str]]
     nothing_left_but_carried: str | None
     # The failed attempts ("sprint index:attempts") whose locked tests the QA lead has judged.
     disputed_sprints: list[str]
@@ -726,6 +728,8 @@ class WorkflowGraphState(TypedDict, total=False):
     gating_findings_held_the_release: bool
     # The release was held once for a stranger replay that failed (`replay_at_release`, LF.2194).
     stranger_replay_held_the_release: bool
+    # The product and the reason of the release's last hold (`held_releases`).
+    release_held_on: dict[str, Any]
     # The last rung: a stuck sprint's decision. See `app.graph.escalation`.
     escalation: dict[str, Any] | None
     escalation_count: int

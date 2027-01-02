@@ -343,6 +343,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     update: dict[str, Any] = {}
     failing: list[Any] = []
     summary = "There is no acceptance suite; the milestone reviews were the gate."
+    from app.acceptance.unstable import fingerprint
+    from app.graph import held_releases
+
+    # Before this release writes any file of its own.
+    a_pass_of_nothing = held_releases.changed_nothing(state, fingerprint(root))
     if suite.is_locked(root):
         # A criterion deferred only because no test's name carries its id goes back to QA, before anything measures it.
         from app.graph.acceptance_nodes import naming_back_to_qa
@@ -485,6 +490,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             defect_cursor=0,
             milestone_revision_count=0,
             **{open_findings_at_release.HELD_ONCE: True},
+            **held_releases.held_on(root, "; ".join(held_for)),
         )
     if failing:
         attempts = int(state.get("release_attempts") or 0) + 1
@@ -515,6 +521,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                 test_round=0,
                 defect_cursor=0,
                 milestone_revision_count=0,
+                **held_releases.held_on(root, summary),
             )
         # Held until its attempts ran out, the product is still what someone receives: it gets its handoff too
         # (harness review HR2.PR.1 - 41 of 104 products went out with no README).
@@ -581,6 +588,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     )
     gaps.extend(undocumented)
     gaps.extend(stray_notes)
+    gaps.extend(a_pass_of_nothing)
     # The defaults the project's own start file was given at release, with the handoff (LF.2128): notes, never a hold.
     gaps.extend(release_docs.what_the_start_was_given(root))
     if shipped_failing_unit_tests:
@@ -740,6 +748,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             defect_cursor=0,
             milestone_revision_count=0,
             **{replay_at_release.HELD_ONCE: True},
+            **held_releases.held_on(root, "; ".join(replay_held_for)),
         )
     # The unit tests its CI run set aside, named as every set-aside is (LF.1954).
     gaps = unit_gaps_after_the_replay(root, gaps, set_aside_noted, shipped_failing_unit_tests)

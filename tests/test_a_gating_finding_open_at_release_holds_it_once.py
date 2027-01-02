@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 
+from app import completion_verdict
 from app.graph import delivery
 from app.sprint.record import findings_of
 
@@ -61,6 +63,31 @@ def test_on_the_release_after_that_pass_goes_on_and_names_the_finding_still_open
 
     assert released["stage"] != "technical_lead"
     assert any("int.is_integer()" in gap for gap in released.get("completion_gaps") or [])
+
+
+def _the_release_after_a_hold(tmp_path, monkeypatch, *, changed: bool) -> list[str]:
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "count.py").write_text("print(1)\n")
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t"]
+    for command in (["init", "-q"], ["add", "app/count.py"], ["commit", "-qm", "first"]):
+        subprocess.run([*git, *command], check=True)
+    held = _release(tmp_path, monkeypatch, "on")
+    if changed:
+        (tmp_path / "app" / "count.py").write_text("print(2)\n")
+    after = {key: held[key] for key in held if key.startswith(("gating_", "release_", "revision_"))}
+    gaps = _release(tmp_path, monkeypatch, "on", **after).get("completion_gaps") or []
+    return [gap for gap in gaps if "changed no file of the product" in gap]
+
+
+def test_a_hold_whose_pass_changed_nothing_says_so_in_a_note(tmp_path, monkeypatch):
+    """Measured on three of 37 holds: the pass built nothing and no record of the run said so."""
+    (said,) = _the_release_after_a_hold(tmp_path, monkeypatch, changed=False)
+
+    assert "int.is_integer()" in said and not completion_verdict.is_blocking(said)
+
+
+def test_a_hold_whose_pass_changed_the_product_says_nothing_of_it(tmp_path, monkeypatch):
+    assert _the_release_after_a_hold(tmp_path, monkeypatch, changed=True) == []
 
 
 @pytest.mark.parametrize(("switch", "severity"), [("off", "major"), ("on", "minor")])

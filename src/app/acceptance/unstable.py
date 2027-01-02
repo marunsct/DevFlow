@@ -79,8 +79,9 @@ def _the_blob_id(path: Path) -> str:
         return "?"
 
 
-def fingerprint(repo_root: str | Path) -> str:
-    """The product's files as they are on disk, as git would commit them; "" without a repository.
+def fingerprint(repo_root: str | Path, besides: tuple[str, ...] = ()) -> str:
+    """The product's files as they are on disk, as git would commit them, without the folders `besides`; "" without a
+    repository.
 
     The same before and after a commit of what is on disk: each file is known by its content's id, the committed
     one for a file unchanged since HEAD and the one git would give it for a changed or untracked file.
@@ -112,7 +113,8 @@ def fingerprint(repo_root: str | Path) -> str:
     # it read as unchanged, and a measurement taken before the change would stand (`measured_once`).
     for number, name in enumerate(sorted(name for name in untracked.split("\0") if name.strip())):
         files[name] = _the_blob_id(root / name) if number < MOST_UNTRACKED_FILES else "?"
-    listing = "\n".join(f"{path}\0{blob}" for path, blob in sorted(files.items()))
+    listing = "\n".join(f"{path}\0{blob}" for path, blob in sorted(files.items())
+                        if not (besides and path.startswith(tuple(f"{folder.strip('/')}/" for folder in besides))))
     return hashlib.sha256(listing.encode("utf-8", "replace")).hexdigest()[:20]
 
 

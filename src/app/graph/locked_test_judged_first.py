@@ -669,6 +669,10 @@ def before_the_fixer(state: Any, cycle: Any, index: int) -> dict[str, Any] | Non
         failing = _its_failing_locked_tests(state, defect)
         # A test already ruled on is not sent again on the same evidence: the ruling stands.
         failing = [item for item in failing if ruling_on(root, item[0]) is None]
+        from app.graph import judged_at_first_failure
+
+        # Nor one a dispute judged on this product with this failure (LF.2577; all of them with its switch off).
+        at_first, failing = failing, judged_at_first_failure.not_judged_yet(root, failing)
         # A test locked contested - the reading against the brief, confirmed in the texts, said it asserts a result
         # the brief never gives - goes to the dispute at its first failure, before any fixer (LF.2430).
         contested = {name: line for name, _, _ in failing if (line := contested_at_the_lock(root, name))}
@@ -705,7 +709,9 @@ def before_the_fixer(state: Any, cycle: Any, index: int) -> dict[str, Any] | Non
                 logger.warning("Defect '%s': its locked test(s) %s are judged against the brief before a fixer is sent",
                                str(defect.description)[:80], ", ".join(title_of(n) for n in why))
                 return _to_the_dispute(state, text)
-        if failing or not _links(root):
+        if (held := judged_at_first_failure.before_the_fixer(state, cycle, index, failing)) is not None:
+            return held
+        if at_first or not _links(root):
             return None
         from app.graph.workflow import _the_failing_unit_tests
 

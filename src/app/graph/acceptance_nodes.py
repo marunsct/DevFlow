@@ -3464,6 +3464,9 @@ def acceptance_for_round(state: Any) -> tuple[str, list[str]]:
         *suite.vacuous_green(root, result),
         *_due_criteria_with_no_test(root, due),
     ]
+    from app.graph import judged_at_first_failure
+
+    broken += judged_at_first_failure.in_their_own_code(root, result, broken)
     return acceptance_requests.acceptance_block(result, due), broken
 
 

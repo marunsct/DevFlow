@@ -37,7 +37,7 @@ def test_a_held_release_shows_five_notes_ranked_by_kind_and_names_the_file_for_t
 
     written = json.loads((tmp_path / terminal_state.MARKER).read_text())
 
-    assert written["shown"][:5] == [PROBE, CUT, KNOWN, UNCHECKED, UNIT]
+    assert written["shown"][:5] == [PROBE, UNIT, CUT, KNOWN, UNCHECKED]  # a failing unit test is named before other open points (LF.2589)
     assert len(written["shown"]) == 6 and EVERY in written["shown"][5] and "4" in written["shown"][5]
 
 

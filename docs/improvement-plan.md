@@ -479,6 +479,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   at 09:35 changed the shell too, and the type check is clean after it.
   The same step then failed for another reason (M2.21, medium-1 case), so not all of these tests are this fault's cost.
 
+- M2.44 Names sorted "from A to Z" put every capital before every small letter. league-api, two of four runs (7/8 capability
+  each, 9/9 hidden): "Zebras" comes before "ants", by choice, so that the order does not depend on the locale. Fix, as
+  general guidance to the specification and the test writer: an order a person reads ignores capitals unless the brief
+  says otherwise; a plain comparison breaks ties. One test sorts names that differ in capitals. Reviews:
+  `2027-01-01-m2-web-todo-league-api-second.md` and
+  `2027-01-02-m2-league-api-fourth.md`.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

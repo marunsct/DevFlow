@@ -13,6 +13,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from app.acceptance import junit, suite
 from app.acceptance.criteria import number
 from app.agents.scrum_master import SprintDefinition, SprintPlanOutput
@@ -44,7 +46,7 @@ def _measured(root: Path, outcomes: dict[str, bool]) -> None:
 SPRINT_ONE = {f"[AC-{n}] its own test": True for n in range(1, 5)}
 
 
-def _sprint_two(root: Path, *, own_tests_fail_again: bool = False) -> None:
+def _sprint_two(root: Path, *, own_tests_fail_again: bool = False, all_of_sprint_two_fails: bool = False) -> None:
     """Sprint 1 accepted with all its tests passing and kept; sprint 2's page tests, carrying AC-1 and AC-2's tags
     too, fail beside three of sprint 2's own criteria: five of eight criteria fail."""
     (root / ".project-directory").write_text("notes\n")
@@ -54,7 +56,7 @@ def _sprint_two(root: Path, *, own_tests_fail_again: bool = False) -> None:
     _measured(root, {
         **SPRINT_ONE, "[AC-1] its own test": not own_tests_fail_again, "[AC-3] its own test": not own_tests_fail_again,
         "[AC-5][AC-1] the page form": False, "[AC-6][AC-2] the page list": False,
-        "[AC-7] its own test": False, "[AC-8] its own test": True,
+        "[AC-7] its own test": False, "[AC-8] its own test": not all_of_sprint_two_fails,
     })
 
 
@@ -85,13 +87,16 @@ def test_earlier_criteria_whose_own_tests_fail_again_are_counted(tmp_path) -> No
     assert "Not counted: AC-2, accepted in an earlier sprint" in update["decisions"][-1]["rationale"]
 
 
-def test_without_a_record_of_the_accepted_sprint_every_failing_criterion_counts(tmp_path) -> None:
-    _sprint_two(tmp_path)
-    (tmp_path / accepted_sprints.FILE).unlink()
+@pytest.mark.parametrize("recorded, stage", [(True, "release"), (False, "failed")])
+def test_without_a_record_of_the_accepted_sprint_every_failing_criterion_counts(tmp_path, recorded, stage) -> None:
+    """Sprint 2's four criteria are half the product; AC-1 and AC-2, each failing one test of two, make it more."""
+    _sprint_two(tmp_path, all_of_sprint_two_fails=True)
+    if not recorded:
+        (tmp_path / accepted_sprints.FILE).unlink()
 
     update = escalation.escalation(_state(tmp_path), CONFIG, None)
 
-    assert update["stage"] == "failed"
+    assert update["stage"] == stage
 
 
 def test_the_accepted_sprint_s_passes_are_kept_as_it_advances(tmp_path) -> None:

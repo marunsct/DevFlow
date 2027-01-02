@@ -106,6 +106,13 @@ To watch on the first runs with them:
 - a unit test bent to a wrong product (the release note "A unit test was changed at release, not the product:"), and the time of up to three fixes;
 - more "delivered with known defects" where a unit test was set aside (13 of 188 stored releases would move there);
 - chains: a fault outside the interface inherited by later parts, a retry that only doubles the time, a carried test written under a new title.
+**Filed from the trial runs of 01-03** (`reports/product-reviews/2027-01-03-trial-*.md`):
+- T1 A file reply holding the file twice, with the model's own words between, is saved whole (LF.2608, being built).
+- T2 A review finding of any severity that names a request and a server error it causes is tried on the running product; when it happens it
+  is a defect with a proof, when not it is dropped (a reviewed `/notes/²` -> 500, rated low, shipped unnamed in the release).
+- T3 An exact value the specification gives for a term the brief defines (a word pattern) is checked against the brief's own words.
+- T4 wordstats-cli's quality tests: a leading apostrophe and Windows line ends (before the next Measure run starts, never during it).
+
 - Next Measure run: two groups crossed over 39 briefs x 4. Judging: R2, `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`,
   `EXPECTED_VALUES_WORKED_OUT_BLIND`, `UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF`. One pass: R1, R6, R7. Judged on hidden and quality marks, the share of
   right products called "delivered", and model time at the pace of one call alone.

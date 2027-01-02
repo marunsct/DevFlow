@@ -27,7 +27,7 @@ Some of those known defects are real faults that no hidden test looks for, so th
 | wordstats-cli, line 42 | 1 hidden, 1 quality | `it's` is counted as two words; the locked suite had the same fault, and the unit test that was right was set aside (M2.12) |
 | hours-cli, line 132 | 2 quality | 30 February and `--month november` are accepted; the specification took the brief's examples for the whole rule (M2.46) |
 | tasks-api, line 49 | nothing | the rig tripped over a database file removed while it looked; 7/7 with the rig fixed (LF.2463) |
-| pantry-api, line 136 | everything | the run failed after 50 minutes and delivered nothing |
+| pantry-api, line 136 | everything | one missing `;` in the database schema, so the service never starts; the two-rounds stop ended the run 2 min 40 s after the first test round, with no new plan |
 | openhours-lib, line 4 | nothing | the rig could not find the product's shape; 10/10 with the rig fixed (LF.2455) |
 
 ## The two switches
@@ -47,7 +47,8 @@ Each was on in 78 runs and off in 78. Differences are averaged inside each brief
   leaving out the two rig faults, five runs with it off lost something against none with it on, which could still be chance
   (p = 0.06), and only the wordstats-cli loss involved a unit test it could have acted on.
 - **The two-rounds stop: leave it off.** It was meant to save time and did not. It acted in only six runs, so the extra fixing
-  stages and open defects are mostly differences between runs, but nothing speaks for it.
+  stages and open defects are mostly differences between runs. But it ended pantry-api (line 136) before a new plan could find
+  the one-character fault, and all three runs that ended as failed had it on.
 
 ## The medium briefs
 

@@ -47,16 +47,7 @@ def nearly_done(result: Mapping[str, Any] | None) -> bool:
     return bool((result or {}).get("ran")) and passed > 0 and failed <= (passed + failed) * MOST_OPEN
 
 
-def left_open(result: Mapping[str, Any] | None, ids: Iterable[str]) -> list[dict[str, Any]]:
-    """Each criterion of `ids` with its text and its tests that did not pass, from the suite's last result."""
-    entries = (result or {}).get("criteria") or {}
-    return [{"id": cid, "text": str((entries.get(cid) or {}).get("text") or ""),
-             "tests": [str(t.get("name") or "") for t in (entries.get(cid) or {}).get("tests") or []
-                       if t.get("outcome") != "passed"]}
-            for cid in ids]
-
-
-__all__ = ["CARRIED_SAID", "MOST_OPEN", "ON_BY_DEFAULT", "enabled", "left_open", "more_than_half", "nearly_done", "share_of"]
+__all__ = ["CARRIED_SAID", "MOST_OPEN", "ON_BY_DEFAULT", "enabled", "more_than_half", "nearly_done", "share_of"]
 
 
 declare_switch("CHAIN_GOES_ON_FROM_A_NEARLY_DONE_PART", "Run scope", signal=CARRIED_SAID, review_by="2027-01-31")

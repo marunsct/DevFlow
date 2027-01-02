@@ -2899,6 +2899,10 @@ def _the_verdict(record: Any, state: Any = None) -> dict[str, Any]:
     if getattr(record, "status", "") != "completed":
         return {"verdict": "", "scope_cuts": []}
     gaps = [str(gap) for gap in (getattr(record, "completion_gaps", None) or [])]
+    from app.graph.whole_product import no_verdict_yet
+
+    if no_verdict_yet(state, gaps):  # the last part's is the brief's (LF.2594)
+        return {"verdict": "", "scope_cuts": [gap for gap in gaps if completion_verdict.is_a_cut(gap)]}
     return {"verdict": completion_verdict.verdict(gaps), "scope_cuts": [gap for gap in gaps if completion_verdict.is_a_cut(gap)]}
 
 

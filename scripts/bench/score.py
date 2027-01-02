@@ -386,8 +386,8 @@ def chain_part(product: Path, status: str = "") -> dict | None:
     last = index == len(parts) - 1
     return {
         "number": index + 1, "of": len(parts), "title": str(parts[index].get("title") or ""), "last": last,
-        "goes_on": not last and status == "completed" and parts[index].get("outcome") == "delivered",
-        "chain": str(parts[0].get("run_id") or ""),
+        "goes_on": not last and status == "completed" and str(parts[index].get("outcome")).startswith(("delivered", "built")),
+        "chain": str(plan.get("first_run") or parts[0].get("run_id") or ""),
         "not_built": [str(part.get("title") or "") for part in parts[index + 1:]],
     }
 

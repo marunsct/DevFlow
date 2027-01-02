@@ -167,12 +167,14 @@ async def test_an_ending_written_again_or_swept_starts_the_next_part_only_once(
     ("failed", []),
     ("complete", ["No acceptance suite was locked; the milestone reviews were the only gate."]),
 ], ids=["failed", "released with a gap that may mean breakage"])
-async def test_a_part_not_delivered_starts_no_next_part(runner, tmp_path, switched_on, dispatched, stage, gaps):
+async def test_a_part_that_cannot_be_built_on_is_built_once_more_and_the_next_part_is_not_started(runner, tmp_path, switched_on, dispatched, stage, gaps):
     record = _part_one(runner, tmp_path)
 
     await _ended(runner, record, stage, gaps)
 
-    assert _other_runs(runner) == [] and dispatched == []
+    [again] = _other_runs(runner)
+    assert [handed["run_id"] for handed in dispatched] == [again.run_id]
+    assert chained_parts.read(again.repo_root)["parts"][0]["run_id"] == again.run_id, "part 1 again, not part 2"
 
 
 async def test_with_the_switch_off_a_delivered_part_starts_nothing(runner, tmp_path, dispatched):

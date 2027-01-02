@@ -608,6 +608,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # problems noted shipped with them; a setup that was never proven leaves
     # every later proof weaker. See Initiative J.4 in docs/improvement-plan.md.
     gaps: list[str] = []
+    # The last part of a brief built in parts is released as the whole product (LF.2594); any other run as it was.
+    from app.graph import whole_product
+
+    state = whole_product.with_the_whole_brief(state)
+    gaps.extend(whole_product.what_the_earlier_parts_left(state, root))
     if not suite.is_locked(root):
         gaps.append("No acceptance suite was locked; the milestone reviews were the only gate.")
     gaps.extend(what_the_deferred_criteria_ship_as(root))

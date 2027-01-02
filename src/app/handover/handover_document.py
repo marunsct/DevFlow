@@ -93,7 +93,11 @@ def document(facts: dict[str, Any], state: dict[str, Any], steps: list[str], dep
     passed = [c for c in criteria if c.get("status") == "passed"]
 
     lines = [f"# Handover: {product}", ""]
-    if state.get("deliverable") is False:
+    from app.graph.whole_product import on_its_page
+
+    if a_part := on_its_page(parts):
+        lines += [a_part, ""]
+    elif state.get("deliverable") is False:
         lines += [f"**Not deliverable as it stands.** {_one_line(state.get('reason'), 600)}", ""]
     elif state:
         lines += ["**Delivered**" + (" with scope cuts, named below." if cuts else ".")

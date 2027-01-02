@@ -18,12 +18,12 @@ from app.agents.specialists import SpecialistOutput
 from app.graph import best_attempt, drafting, workflow
 
 
-def _dispatched(tmp_path, monkeypatch, *, revision: bool) -> dict:
+def _dispatched(tmp_path, monkeypatch, *, revision: bool, asked: str = "", earlier: list[dict] | None = None) -> dict:
     monkeypatch.setattr(delivery, "fast", lambda environment=None: True)
     monkeypatch.setattr(workflow, "_the_run_approves_its_own_writes", lambda run_id: True)
     monkeypatch.setattr(best_attempt, "files_the_best_attempt_already_has",
                         lambda root, paths, replans: {"src/store.ts"})
-    tasks = [SimpleNamespace(files=["src/store.ts"], specialist_role="database"),
+    tasks = [SimpleNamespace(files=["src/store.ts"], specialist_role="database", task_description=asked),
              SimpleNamespace(files=["src/new.ts"], specialist_role="backend")]
     state = {
         "repository": SimpleNamespace(root_path=str(tmp_path)),
@@ -32,6 +32,7 @@ def _dispatched(tmp_path, monkeypatch, *, revision: bool) -> dict:
         "specialist_outputs": {},
         "sprint_replan_count": 1,
         "plan_is_a_revision": revision,
+        "sprint_plan_orders": earlier or [],
     }
 
     def draft(tasks, *args, kept=None, **kwargs):
@@ -55,6 +56,38 @@ def test_a_work_order_on_a_kept_file_is_counted_done_only_outside_a_revision(tmp
     update = _dispatched(tmp_path, monkeypatch, revision=revision)
 
     assert set(update.get("specialist_outputs") or {}) == counted_done
+
+
+STORE = "Create the store that keeps bookmarks in a database table and lists them by date."
+
+
+@pytest.mark.parametrize(("asked", "counted_done"), [
+    (STORE + " Reject a second bookmark whose address already exists, answering conflict.", {"specialist_backend_1"}),
+    ("Create the store: it keeps bookmarks in the database table, listing them by date.",
+     {"specialist_database_0", "specialist_backend_1"}),
+], ids=["new work goes to its builder", "the same work in other words is done"])
+def test_a_re_plan_s_order_on_a_kept_file_is_done_only_when_it_asks_nothing_new(tmp_path, monkeypatch, asked,
+                                                                                counted_done):
+    """Measured on two runs outside a hold: a re-plan ordered a test, or a review's change, in a file the best attempt
+    kept; the order was recorded as done and the product went out without it."""
+    update = _dispatched(tmp_path, monkeypatch, revision=False, asked=asked,
+                         earlier=[{"src/store.ts": STORE}, {"src/store.ts": asked}])
+
+    assert set(update.get("specialist_outputs") or {}) == counted_done
+
+
+def test_a_plan_that_follows_a_release_hold_is_a_revision_and_each_plan_s_orders_are_kept(tmp_path):
+    """Measured on six holds: the hold clears the plan it sends back, so its work orders were counted done on the files
+    the best attempt kept, no builder started, and the findings shipped."""
+    from workflow_nodes import a_lead, a_plan, a_work_order
+
+    held, _ = a_lead(tmp_path, a_plan(a_work_order("database", "Ignore duplicate ids", ["src/store.ts"])), state={
+        "milestone_plan": None, "release_attempts": 1, "revision_comments": ["A finding is still open"],
+        "sprint_plan_orders": [{"src/store.ts": STORE}]})
+
+    assert held["plan_is_a_revision"] is True
+    assert [list(plan) for plan in held["sprint_plan_orders"]] == [["src/store.ts"], ["src/store.ts"]]
+    assert "Ignore duplicate ids" in held["sprint_plan_orders"][1]["src/store.ts"]
 
 
 def test_the_lead_s_plan_says_whether_it_revises_the_sprint(tmp_path):

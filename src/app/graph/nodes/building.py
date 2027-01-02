@@ -615,7 +615,13 @@ def technical_lead_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
     update["drafted_for_plan"] = False
     # A revision's work orders change what the sprint built: fast delivery's drafting leaves none of them done by the
     # best attempt's files (`_drafted_from_the_specification`, LF.1760).
-    update["plan_is_a_revision"] = bool(revising)
+    # A plan that follows a release hold is a revision too, though the hold cleared the plan it revises: measured on six
+    # runs, every work order of a hold was recorded as done on files the best attempt kept, and no builder started.
+    update["plan_is_a_revision"] = bool(revising) or int(state.get("release_attempts") or 0) > 0
+    from app.graph.new_work_on_kept_files import orders_by_file
+
+    update["sprint_plan_orders"] = [*(state.get("sprint_plan_orders") or []),
+                                    orders_by_file(milestone.delegated_tasks)]
     update["revision_comments"] = []
     # A plan's builders are sent back for unfinished work at most once each way (`unfinished_build`).
     update["unfinished_orders"] = {}
@@ -688,7 +694,13 @@ def _drafted_from_the_specification(state: Any, config: RunnableConfig, ctx: Gra
         advice=state.get("specialist_advice"),
     )
     if state.get("plan_is_a_revision"):
-        drafted =_with_a_revision_s_kept_files_left_to_their_builders(drafted, tasks, kept)
+        drafted = _with_a_revision_s_kept_files_left_to_their_builders(drafted, tasks, kept)
+    else:
+        # So is an order of any re-plan that asks something new of a kept file.
+        from app.graph.new_work_on_kept_files import files_with_new_work
+
+        drafted = _with_a_revision_s_kept_files_left_to_their_builders(drafted, tasks, files_with_new_work(
+            state["repository"].root_path, tasks, kept, list(state.get("sprint_plan_orders") or [])[:-1]))
     outputs = {
         f"specialist_{tasks[index].specialist_role}_{index}": output for index, output in drafted.items()
     }
@@ -718,7 +730,7 @@ def _with_a_revision_s_kept_files_left_to_their_builders(drafted: dict[int, Any]
     left = [index for index in drafted
             if index < len(tasks) and any(str(path) in kept for path in (getattr(tasks[index], "files", None) or []))]
     if left:
-        logger.info("A revision's work order(s) %s name files the best attempt keeps; left to their builders",
+        logger.info("Work order(s) %s change files the best attempt keeps; left to their builders",
                     ", ".join(str(index) for index in left))
     return {index: output for index, output in drafted.items() if index not in left}
 

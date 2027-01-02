@@ -25,7 +25,7 @@ import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from app.acceptance import junit, suite
 from app.stacks import contract
@@ -253,6 +253,26 @@ def keep_the_unit_run(
         pass
 
 
+def forget_a_run_without_a_report(root: str | Path) -> bool:
+    """Drop the kept unit run when it failed and wrote no report, so the release measures again; whether it did.
+
+    Such a run says nothing of any test, and the product's fingerprint cannot tell a build that fails from a run cut
+    short. Measured on one release: a run stopped partway was reused two hours later, twice, and the product held and
+    then shipped as not deliverable on it; its unit tests all passed. A run ended at its time limit is kept: it was
+    measured to its end.
+    """
+    target = Path(root) / UNIT_RUN_FILE
+    try:
+        saved = json.loads(target.read_text(encoding="utf-8"))
+        if (saved.get("unit") or {}).get(UNIT_TESTS_DID_NOT_RUN) != "failed" and (
+                saved.get("passed") or saved.get("found") or saved.get("unit")):
+            return False
+        target.unlink()
+        return True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 #: How the failures of one unit run, grouped by what they say, begin; `the_distinct_causes` reads them back.
 DISTINCT_CAUSES = "Distinct causes, most failing first:"
 #: Characters of one failure's message shown.
@@ -346,6 +366,25 @@ def what_the_failing_unit_tests_say(tests: Sequence[Any]) -> str:
         named = ", ".join(f"`{(m.within + ' › ') if m.within else ''}{m.name}`" for m in members[:2])
         lines.append(f"- {len(members)} failing, e.g. {named}: {cause or '(no message)'}")
     return listed + "\n" + DISTINCT_CAUSES + "\n" + "\n".join(lines)
+
+
+#: Failing tests named, and characters of each one's failure, in what a held release is told.
+MOST_FAILING_NAMED, MOST_SAID_EACH = 8, 300
+
+
+def each_failing_unit_test(messages: Mapping[str, str]) -> str:
+    """Each failing unit test (its key -> what it said) with its assertion, one a line; "" when none.
+
+    What a hold on the unit tests begins with. Measured on a delivered service: the hold quoted the run's raw output,
+    which was warnings cut off before any test's name; the pass it ordered repaired the other failing tests, and the
+    product shipped with the one left, a fault of its own.
+    """
+    lines = []
+    for name, message in list(messages.items())[:MOST_FAILING_NAMED]:
+        said = " / ".join(_what_it_says(message).split("\n"))
+        lines.append(f"- {name}: {' '.join(said.split())[:MOST_SAID_EACH] or '(no message)'}")
+    more = len(messages) - MOST_FAILING_NAMED
+    return "\n".join([*lines, *([f"... and {more} more"] if more > 0 else [])])
 
 
 def the_distinct_causes(output: str) -> str:
@@ -486,9 +525,14 @@ def _run_unit(root: str | Path, runner: Runner | None) -> tuple[dict[str, str], 
         return answered, junit.read(report)
 
     not_installed = unmeasured.in_the_repairs(installed_now)
-    outcome, parsed = unmeasured.once_more(
-        measure, lambda measured: not_installed or unmeasured.why(measured[0], reached_tests=bool(measured[1].tests)))
-    not_taken = not_installed or unmeasured.why(outcome, reached_tests=bool(parsed.tests))
+
+    def why_not(measured: tuple[dict[str, Any], Any]) -> str:
+        reached = bool(measured[1].tests)
+        return (not_installed or unmeasured.why(measured[0], reached_tests=reached)
+                or unmeasured.stopped_from_outside(measured[0], reached_tests=reached))
+
+    outcome, parsed = unmeasured.once_more(measure, why_not)
+    not_taken = why_not((outcome, parsed))
     if not_taken:
         raise NotMeasured(not_taken)
     unit = outcomes_of(parsed.tests)
@@ -526,11 +570,19 @@ class NotMeasured(Exception):
     """The harness could not run the measurement at all; the message says why (`unmeasured`)."""
 
 
+#: The stage a unit run the harness could not take is recorded at by `unit_failures`.
+UNIT_TESTS_MEASURED = "the project's unit tests"
+
+
 def unit_failures(root: str | Path, runner: Runner | None = None) -> list[str]:
-    """The project's own unit tests that do not pass now, by name; [] when all pass or none ran."""
+    """The project's own unit tests that do not pass now, by name; [] when all pass, none ran, or the run could not be
+    taken, which is recorded (`unmeasured.last`)."""
     try:
         unit, ran = _run_unit(root, runner)
-    except NotMeasured:
+    except NotMeasured as refused:
+        from app.acceptance import unmeasured
+
+        unmeasured.record(root, UNIT_TESTS_MEASURED, str(refused))
         return []
     if not ran:
         return [name for name in UNIT_RUNS_WITHOUT_A_REPORT if unit.get(name) == "failed"]

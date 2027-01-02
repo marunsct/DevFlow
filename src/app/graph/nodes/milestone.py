@@ -37,10 +37,22 @@ def milestone_review_node(state: WorkflowGraphState, config: RunnableConfig, ctx
     if review is not None and review is not state.get("milestone_review"):
         from app.sprint.record import findings_of
 
+        this_round = state.get("milestone_revision_count", 0) + 1
         result["sprint_findings"] = list(state.get("sprint_findings") or []) + findings_of(
-            review, "milestone", state.get("milestone_revision_count", 0) + 1
+            review, "milestone", this_round
         )
+        if result.get("stage") != "milestone_review":  # asked again at once: that is this same review
+            result["sprint_reviews"] = _with_this_review_marked(state, result["sprint_findings"], this_round)
     return result
+
+
+def _with_this_review_marked(state: WorkflowGraphState, findings: list[Any], this_round: int) -> list[dict[str, Any]]:
+    """The sprint's review marks with this one's: a later review of a changed product answers what it found."""
+    from app.acceptance.unstable import fingerprint
+    from app.sprint import review_rounds
+
+    return [*(state.get("sprint_reviews") or []),
+            review_rounds.mark(findings, this_round, fingerprint(state["repository"].root_path))]
 
 
 def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx: GraphContext) -> dict[str, Any]:
@@ -121,7 +133,9 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
         # worse than handing it nothing.
         previous_review=(
             state.get("milestone_review")
-            if state.get("milestone_revision_count", 0)
+            # Or this sprint was reviewed before and sent round again, its revisions counted from nothing: a finding
+            # the release was held for is the reviewer's to call fixed or still open.
+            if state.get("milestone_revision_count", 0) or state.get("sprint_reviews")
             else None
         ),
         revisions_used=state.get("milestone_revision_count", 0),
@@ -138,6 +152,11 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     request = with_the_conditions(request, state)
     request["messages"][-1]["content"] += _fixes_a_review_must_not_undo(state)
     request["messages"][-1]["content"] += _the_code_review_s_advice(state)
+    # The README's own examples, run and compared; once a review, as the suite is measured.
+    if not state.get("pending_inner_thread_id"):
+        from app.acceptance.readme_examples import told_to_the_review
+
+        request["messages"][-1]["content"] += told_to_the_review(state["repository"].root_path)
     # Each blocking or major finding asked for the check that shows it (plan item 3, off until measured).
     request = findings_on_a_check.with_checks_asked(request)
     # The contract the code is held to, whole: a service that drifted from
@@ -215,12 +234,10 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     # a sprint that ends on this review records the review that ended it.
     from app.sprint.record import findings_of
 
-    state = {
-        **state,
-        "sprint_findings": list(state.get("sprint_findings") or [])
-        + findings_of(review, "milestone", state.get("milestone_revision_count", 0) + 1),
-        "milestone_review": review,
-    }
+    found = list(state.get("sprint_findings") or []) + findings_of(
+        review, "milestone", state.get("milestone_revision_count", 0) + 1)
+    state = {**state, "sprint_findings": found,
+             "sprint_reviews": _with_this_review_marked(state, found, state.get("milestone_revision_count", 0) + 1)}
 
     # The document is rendered here, from the decision the workflow routes
     # on, rather than written by the reviewer as a second copy that can

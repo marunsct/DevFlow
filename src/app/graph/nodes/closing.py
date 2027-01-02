@@ -59,6 +59,8 @@ def sprint_advance_node(state: WorkflowGraphState, config: RunnableConfig) -> di
         "carried_forward": list(latest.get("carried_forward") or []),
         "lessons": list(latest.get("lessons") or []),
         "sprint_findings": [],
+        "sprint_reviews": [],
+        "sprint_plan_orders": [],
         "review_advice": [],
         "nothing_left_but_carried": None,
         "current_sprint_index": state.get("current_sprint_index", 0) + 1,

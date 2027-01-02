@@ -620,6 +620,10 @@ class WorkflowGraphState(TypedDict, total=False):
     # what the last sprint left for this one's lead to take or decline; and what
     # the harness saw fail repeatedly. See `app.sprint.record`.
     sprint_findings: list[dict[str, Any]]
+    # What each milestone review of this sprint had before it (`sprint.review_rounds`).
+    sprint_reviews: list[dict[str, Any]]
+    # What each plan of this sprint asked of each file, in order (`new_work_on_kept_files`).
+    sprint_plan_orders: list[dict[str, str]]
     nothing_left_but_carried: str | None
     # The failed attempts ("sprint index:attempts") whose locked tests the QA lead has judged.
     disputed_sprints: list[str]
@@ -724,6 +728,8 @@ class WorkflowGraphState(TypedDict, total=False):
     gating_findings_held_the_release: bool
     # The release was held once for a stranger replay that failed (`replay_at_release`, LF.2194).
     stranger_replay_held_the_release: bool
+    # The product and the reason of the release's last hold (`held_releases`).
+    release_held_on: dict[str, Any]
     # The last rung: a stuck sprint's decision. See `app.graph.escalation`.
     escalation: dict[str, Any] | None
     escalation_count: int
@@ -4648,7 +4654,9 @@ def _run_unit_tests_procedurally(repo_root: str) -> tuple[bool | None, str]:
             return runner(cmd, "test", project) or {}
 
         def not_taken(answered: dict[str, Any]) -> str:
-            return unmeasured.why(answered, reached_tests=any(junit.read(report).tests for report in reports))
+            reached = any(junit.read(report).tests for report in reports)
+            return (unmeasured.why(answered, reached_tests=reached)
+                    or unmeasured.stopped_from_outside(answered, reached_tests=reached))
 
         outcome = unmeasured.once_more(measure, not_taken)
         if not_taken(outcome):
@@ -7156,9 +7164,9 @@ def _record_sprint_summary(
             "work_orders": sprint_record.work_order_outcomes(plan, state.get("specialist_outputs") or {}),
             "defect_log": sprint_record.defect_log(cycle),
             "findings": sprint_record.with_dispositions(
-                findings, completed=completed, more_sprints=more, latest=state.get("milestone_review")),
+                findings, completed=completed, more_sprints=more, reviews=state.get("sprint_reviews")),
             "carried_forward": sprint_record.carried_from(
-                findings, sprint_index + 1, latest=state.get("milestone_review")) if completed else [],
+                findings, sprint_index + 1, state.get("sprint_reviews")) if completed else [],
             "lessons": sprint_record.lessons_from(
                 read_transcript(run_id, {"tool_call", "tool_result"}) if run_id else [], since=since
             ),

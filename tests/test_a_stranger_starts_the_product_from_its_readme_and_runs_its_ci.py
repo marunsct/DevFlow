@@ -129,6 +129,41 @@ def test_a_ci_file_a_team_wrote_is_replayed_by_each_step_that_names_a_test():
     assert stranger_replay.the_test_steps(steps, []) == ["npm test"]
 
 
+def _the_steps_it_runs(tmp_path, *steps):
+    """What the replay runs of a CI file the product wrote, beside a locked suite in `wordstats/acceptance`."""
+    contract.write(tmp_path, pack_named("python-cli"), "wordstats", "Wordstats")
+    suite.save_criteria(tmp_path, number("# Brief\n## Features\n- Count the words\n"))
+    spec = tmp_path / "wordstats" / "acceptance" / "test_words.py"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("def test_counts():\n    '[AC-1]'\n")
+    suite.lock(tmp_path)
+    workflow = tmp_path / "wordstats" / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("jobs:\n  test:\n    steps:\n" + "".join(f"      - run: {step}\n" for step in steps))
+    ran = []
+
+    def the_sandbox(argv, category, working_directory):
+        ran.append(" ".join(argv))
+        return {"returncode": 0, "stdout": ""}
+
+    assert stranger_replay.what_a_stranger_finds(tmp_path, runner=the_sandbox) == []
+    return ran
+
+
+def test_a_ci_step_that_runs_the_locked_suite_with_its_own_options_is_not_run_again(tmp_path):
+    """Measured on a delivered part: the locked suite passed 82 of 82, its CI step ran it once more with a report
+    option, one page test timed out, and the part was not deliverable."""
+    assert _the_steps_it_runs(
+        tmp_path, "pytest acceptance -q --confcutdir=acceptance --junitxml=out.xml", "python -m pytest ./acceptance/",
+        "pytest acceptance/test_words.py") == []
+
+
+def test_a_ci_step_that_runs_other_tests_is_still_run(tmp_path):
+    steps = ["pytest tests acceptance -q", "pytest --ignore acceptance", "pytest checks/test_style.py"]
+
+    assert _the_steps_it_runs(tmp_path, *steps) == steps
+
+
 def _a_cli_with_its_ci_file(tmp_path):
     pack = pack_named("python-cli")
     contract.write(tmp_path, pack, "wordstats", "Wordstats")
@@ -137,6 +172,28 @@ def _a_cli_with_its_ci_file(tmp_path):
     workflow.parent.mkdir(parents=True)
     workflow.write_text(ci_workflow(pack, "wordstats", "Wordstats"))
     return pack.commands("wordstats")["unit_test"]
+
+
+def test_a_failing_ci_step_is_told_by_its_failing_tests_and_their_assertions(tmp_path, monkeypatch):
+    """Measured on a delivered service: the gap quoted warnings and was cut off before any test's name, so the pass it
+    held the release for could not tell which test still failed."""
+    _a_cli_with_its_ci_file(tmp_path)
+    monkeypatch.setenv("MEASURE_ONCE", "off")
+    monkeypatch.setenv("UNIT_TEST_QUARANTINE", "off")
+
+    def the_sandbox(argv, category, working_directory):
+        report = tmp_path / "wordstats" / "test-results" / "unit.xml"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(
+            '<testsuites><testsuite><testcase classname="tests.test_count" name="test_counts"/>'
+            '<testcase classname="tests.test_count" name="test_refuses_a_number"><failure message="x">'
+            "self = object()\nE   assert 201 == 400</failure></testcase></testsuite></testsuites>")
+        return {"returncode": 1, "stdout": "DeprecationWarning: an Error is raised in a later release\n" * 40}
+
+    (gap,) = stranger_replay.what_a_stranger_finds(tmp_path, runner=the_sandbox)
+
+    assert "test_refuses_a_number" in gap and "201 == 400" in gap
+    assert "DeprecationWarning" not in gap and "test_counts" not in gap
 
 
 def test_a_ci_file_whose_unit_tests_fail_is_a_blocking_gap(tmp_path, monkeypatch):
@@ -150,7 +207,8 @@ def test_a_ci_file_whose_unit_tests_fail_is_a_blocking_gap(tmp_path, monkeypatch
 
     gaps = stranger_replay.what_a_stranger_finds(tmp_path, runner=the_sandbox)
 
-    assert ran == [(unit_test, "test", "wordstats")]
+    # Run once more, as the first run wrote no report.
+    assert ran == [(unit_test, "test", "wordstats")] * 2
     assert len(gaps) == 1
     assert gaps[0].startswith("At release the stranger replay fails: the CI file's test command fails as written: ")
     assert "20 failed" in gaps[0]
@@ -218,13 +276,13 @@ def test_a_service_whose_readme_names_no_start_line_fails(tmp_path, started_here
 
 def test_the_release_names_a_failing_stranger_start_as_a_known_defect(tmp_path, monkeypatch, started_here):
     """Through the release node: a green locked suite, and a README start line that fails as written. No pack: the
-    release runs no unit tests and writes no CI file, so the start is all that is replayed. Its start file checks
-    `DATA_DIR` itself, so the release gives it no default (LF.2128)."""
+    release runs no unit tests and writes no CI file, so the start is all that is replayed. Its start file stops
+    without a setting of its own, which the release gives no default."""
     monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "false")
     (tmp_path / ".project-directory").write_text("notes\n")
     _a_service(tmp_path, _HARNESS_README, with_a_pack=False)
     (tmp_path / "notes" / "start.sh").write_text(
-        '#!/bin/sh\n[ -n "$DATA_DIR" ] || { echo "DATA_DIR is not set" >&2; exit 1; }\nexec python3 server.py\n')
+        '#!/bin/sh\n[ -n "$NOTES_KEY" ] || { echo "NOTES_KEY is not set" >&2; exit 1; }\nexec python3 server.py\n')
     suite.save_criteria(tmp_path, number("# Brief\n## Features\n- Add a note\n"))
     spec = tmp_path / "notes" / "acceptance" / "test_notes.py"
     spec.parent.mkdir(parents=True)
@@ -244,7 +302,7 @@ def test_the_release_names_a_failing_stranger_start_as_a_known_defect(tmp_path, 
 
     replayed = [gap for gap in gaps if gap.startswith("At release the stranger replay fails: ")]
     assert replayed, json.dumps({k: str(v)[:600] for k, v in update.items()}, indent=1)
-    assert "DATA_DIR" in replayed[0]
+    assert "NOTES_KEY" in replayed[0]
     assert completion_verdict.verdict(gaps) == completion_verdict.DELIVERED_WITH_KNOWN_DEFECTS
 
 

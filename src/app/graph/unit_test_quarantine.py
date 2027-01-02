@@ -556,6 +556,43 @@ def not_set_aside_after_all(repo_root: str | Path, failing: list[str]) -> list[s
         return []
 
 
+def withdraw_what_passes(repo_root: str | Path) -> list[str]:
+    """Withdraw every set-aside test that passes in the product's last unit run, with its count of failures, so the
+    release does not say a test was set aside that runs and passes. Returns the names withdrawn. Never raises.
+
+    Measured on three delivered products: unit tests set aside early in the run were fixed or rewritten later, ran and
+    passed in the last unit run, and the release still listed them - nine on one product - as set aside. A test moved
+    out of its folder is withdrawn only when a test of that name runs and passes again; one marked skipped never does.
+    """
+    if not enabled():
+        return []
+    try:
+        from app import ci
+        from app.stacks import contract
+
+        root = Path(repo_root)
+        record = _read(root)
+        aside: dict[str, dict[str, str]] = dict(record.get("set_aside") or {})
+        if not aside:
+            return []
+        kept = ci.the_unit_run_kept(root, list((contract.read(root) or {}).get("unit_test") or []))
+        outcomes = (kept or {}).get("unit")
+        if not isinstance(outcomes, dict):
+            outcomes = (ci.unit_outcomes_in_the_pack_s_report(root) or ({}, False))[0]
+        by_name: dict[str, set[str]] = {}
+        for key, outcome in outcomes.items():
+            by_name.setdefault(ci.stable(str(key)), set()).add(str(outcome))
+        gone = [key for key in aside if by_name.get(ci.stable(key)) == {"passed"}]
+        if gone:
+            seen = {k: v for k, v in (record.get("seen") or {}).items() if k not in gone}
+            _write(root, {"seen": seen, "set_aside": {k: e for k, e in aside.items() if k not in gone}})
+            logger.info("No longer set aside, they pass in the last unit run: %s", ", ".join(gone[:10]))
+        return gone
+    except Exception as error:  # noqa: BLE001 - the release names them as it did
+        degraded("unit_quarantine.withdraw", error)
+        return []
+
+
 def _the_marks(root: Path, marking: dict[str, list[str]], said: dict[str, str]
                ) -> tuple[dict[str, tuple[bytes, bytes]] | None, dict[str, str]]:
     """(each file's bytes before and after its failing tests are marked skipped, each test's marker); (None, {}) when
@@ -643,7 +680,7 @@ __all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "LEAVES
            "enabled", "finder", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite",
            "record_the_data_left_behind", "release_note", "set_aside",
            "set_aside_failing_at_release", "set_aside_what_does_not_compile", "the_file_a_name_points_to",
-           "without_those_set_aside"]
+           "withdraw_what_passes", "without_those_set_aside"]
 
 
 declare_switch(

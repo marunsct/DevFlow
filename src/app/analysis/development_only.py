@@ -12,8 +12,13 @@ lock-file readers (`app.analysis.resolved_packages`), named the same way:
 - Bundler: gems declared only in `development` or `test` groups;
 - NuGet: a reference with `PrivateAssets` all, and every package of a test project.
 
-What no file says - a Go module used only by tests, a package a development tool brings that the lock does not mark -
-counts as shipped: the release then names it, rather than staying silent about something that ships.
+A package only a development package brings is for development too (`_brought_only_by`), read from what each package
+says it needs (`app.stacks.package_needs`); npm's and Composer's locks mark them already. Measured on a delivered part: a token library named only in the development requirements brought a
+signing package, both with a known advisory, and the product was refused for a package it does not ship. What a
+shipped package may bring, by any optional feature, is never called development only.
+
+What no file says - a Go module used only by tests, a package nothing declared - counts as shipped: the release then
+names it, rather than staying silent about something that ships.
 """
 
 from __future__ import annotations
@@ -22,6 +27,8 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from app.stacks.package_needs import needs_of
 
 
 @dataclass(frozen=True)
@@ -80,6 +87,19 @@ def _composer(directory: Path) -> set[str]:
             if isinstance(p, dict) and p.get("name")}
 
 
+def _brought_only_by(development: set[str], shipped: set[str], needs: dict[str, set[str]]) -> set[str]:
+    """`development` and every package reached from it by `needs` that `shipped` does not reach."""
+    def reached(start: set[str]) -> set[str]:
+        seen, left = set(start), list(start)
+        while left:
+            new = needs.get(left.pop(), set()) - seen
+            seen |= new
+            left += new
+        return seen
+
+    return reached(development - shipped) - reached(shipped)
+
+
 _A_REQUIREMENT = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 _DEVELOPMENT_FILES = ("requirements-dev*.txt", "requirements_dev*.txt", "dev-requirements*.txt",
                       "requirements-test*.txt", "requirements_test*.txt", "test-requirements*.txt")
@@ -118,7 +138,7 @@ def _python(directory: Path) -> set[str]:
     for package in _toml(directory / "poetry.lock").get("package") or []:
         if isinstance(package, dict) and package.get("category") == "dev" and package.get("name"):
             development.add(_key("pypi", package["name"]))
-    return development - shipped
+    return _brought_only_by(development, shipped, needs_of("pypi", directory))
 
 
 def _cargo(directory: Path) -> set[str]:
@@ -128,8 +148,11 @@ def _cargo(directory: Path) -> set[str]:
         return {str(spec.get("package") or name).lower() if isinstance(spec, dict) else str(name).lower()
                 for name, spec in (table.items() if isinstance(table, dict) else ())}
 
-    return names(manifest.get("dev-dependencies")) - names(manifest.get("dependencies")) - names(
-        manifest.get("build-dependencies"))
+    # A platform's own tables say what ships there as the plain ones do.
+    tables = [manifest, *(t for t in (manifest.get("target") or {}).values() if isinstance(t, dict))]
+    development = {name for table in tables for name in names(table.get("dev-dependencies"))}
+    shipped = {name for table in tables for key in ("dependencies", "build-dependencies") for name in names(table.get(key))}
+    return _brought_only_by(development, shipped, needs_of("crates", directory))
 
 
 _A_GEM = re.compile(r"""^\s*gem\s+["']([^"']+)["']""")
@@ -153,7 +176,7 @@ def _bundler(directory: Path) -> set[str]:
         if gem:
             only_here = re.search(r"group:\s*\[?\s*:(?:development|test)\b", line)
             (development if (groups and groups[-1]) or only_here else shipped).add(gem.group(1).lower())
-    return development - shipped
+    return _brought_only_by(development, shipped, needs_of("rubygems", directory))
 
 
 _A_REFERENCE = re.compile(r"<PackageReference\b([^>]*?)(?:/>|>(.*?)</PackageReference>)", re.I | re.S)

@@ -140,7 +140,8 @@ _NOTES = re.compile(
         # unit test file's strength made a product whose hidden tests all passed "delivered with known defects".
         _AT_AN_ESCALATION + re.escape(REVIEW_FINDING_ON_TESTS),
         # A sprint accepted unfinished whose tests the locked suite passes in full at release (LR.21).
-        r"An escalation left this open(?: \(DR-\d+\))?: every locked test passes at release: ",
+        r"An escalation left this open(?: \(DR-\d+\))?: every locked test (?:of the criteria not deferred )?passes at release"
+        r"(?: \(\d+ of a deferred criterion fails?\))?: ",
         # Worth knowing about what ships beside the product, or who judged it.
         r"Code the product does not run:",
         # Another product's scaffold taken out before the suite measured the product as it ships (LF.2151).

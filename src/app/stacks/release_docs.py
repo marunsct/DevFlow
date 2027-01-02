@@ -708,11 +708,47 @@ def _needs_its_own_python(base: Path, text: str) -> bool:
 
 
 def _gives_a_default(text: str, name: str) -> bool:
-    """Whether the start script sets `name` itself or guards against its absence: `${NAME:-x}`, `${NAME:=x}`,
-    `NAME=x`, `export NAME=x`, `[ -z "$NAME" ]` (comment lines aside)."""
+    """Whether the start script sets `name` itself or handles its absence: `${NAME:-x}`, `${NAME:=x}`, `NAME=x`,
+    `export NAME=x`, `[ -z "$NAME" ]` (comment lines aside).
+
+    An empty default (`${NAME:-}`) gives nothing, and a check that stops the start gives none either. Measured on a
+    delivered product: its start file said "DATA_DIR is not set" and exited, the check was read as handling it, and the
+    README's own start line failed for a stranger at release.
+    """
     code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
     n = re.escape(name)
-    return bool(re.search(rf"\$\{{{n}:?[-=]|(?<![\w${{]){n}=(?!=)|-[zn]\s+[\"']?\$\{{?{n}\b", code))
+    if re.search(rf"\$\{{{n}:?[-=](?!\}})", code):
+        return True
+    assigned = re.sub(rf"(?<![\w${{]){n}=[\"']?\$(?:{n}\b|\{{{n}(?::?-)?\}})[\"']?", "", code)
+    if re.search(rf"(?<![\w${{]){n}=(?!=)", assigned):
+        return True
+    return any(not _stops_the_start(code[check.start():])
+               for check in re.finditer(rf"-[zn]\s+[\"']?\$\{{?{n}\b", code))
+
+
+def _stops_the_start(check: str) -> bool:
+    """Whether the shell code from a check on ends the script with a failure: to the `fi` of a check that opens an
+    `if`, else on the check's own line, and the lines of a `{ ... }` it opens."""
+    line, _, rest = check.partition("\n")
+    block = line
+    if re.search(r"\bthen\b", line) or re.match(r"\s*then\b", rest):
+        block = re.split(r"(?m)(?:^|;)\s*fi\b", check, maxsplit=1)[0]
+    elif line.count("{") > line.count("}"):
+        block = re.split(r"(?m)^\s*\}", check, maxsplit=1)[0]
+    return re.search(r"\bexit\s+[1-9]", block) is not None
+
+
+def _asked_to_refuse_without(root: Path, name: str) -> bool:
+    """Whether a criterion or the locked interface says the start fails without `name`: a default would break it."""
+    from app.acceptance import suite
+    from app.acceptance.interface_contract import the_locked_contract
+
+    asked = [*(str(getattr(c, "text", "") or "") for c in suite.criteria(root) or []),
+             *(check.line for check in the_locked_contract(root))]
+    return any(re.search(rf"\b{re.escape(name)}\b", line)
+               and re.search(r"(?i)\b(?:unset|not set|missing|without|absent|no)\b", line)
+               and re.search(r"(?i)\bexits?\b|\brefus|\bfails?\b|\bstops?\b", line)
+               for text in asked for line in text.splitlines())
 
 
 def _the_interpreter(first_line: str) -> str:
@@ -759,7 +795,7 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
         text = raw.decode("utf-8", errors="replace")
         wanted = [name for name in START_DEFAULTS if not _gives_a_default(text, name)]
         read = _what_the_product_reads(base, wanted) if wanted else set()
-        missing = [name for name in wanted if read and name in read]
+        missing = [name for name in wanted if read and name in read and not _asked_to_refuse_without(root, name)]
         own_python = _needs_its_own_python(base, text)
         if not missing and not own_python:
             return []
@@ -798,15 +834,39 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
 
 def what_the_start_was_given(repo_root: str | Path) -> list[str]:
     """The notes `give_a_service_its_start_file` and `default_what_the_start_reads` made in this run, on any release
-    attempt; [] when none."""
+    attempt, that still hold of the file that ships; [] when none.
+
+    Measured on a delivered product: a later pass rewrote `start.sh` without the line, and the release still said it
+    had been given."""
     given: list[str] = []
+    root = Path(repo_root)
     for record in (_START_FILE_RECORD, _START_DEFAULTS_RECORD):
         try:
             notes = json.loads((Path(repo_root) / record).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         given += [str(note) for note in notes] if isinstance(notes, list) else []
-    return given
+    if not given:
+        return given
+    from app.stacks import contract
+
+    project = str((contract.read(root) or {}).get("project") or "") or _the_pinned_project(root)
+    try:
+        start = (root / project / "start.sh").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        start = ""
+    return [note for note in given if _still_given(note, start)]
+
+
+def _still_given(note: str, start: str) -> bool:
+    """Whether what a release note says `start.sh` was given is in the file as it ships."""
+    if note.startswith(START_FILE_WRITTEN):
+        return bool(start)
+    if not note.startswith(START_DEFAULTS_ADDED):
+        return True
+    shown = re.match(r"\s*`([^`]+)`", note[len(START_DEFAULTS_ADDED):])
+    lines = {line.strip() for line in start.splitlines()}
+    return all(part.strip() in lines for part in shown.group(1).split("; ")) if shown else bool(start)
 
 
 #: The release note on a start file the harness wrote (LF.2255); `completion_verdict` reads it as a note.

@@ -81,7 +81,7 @@ def _the_sprint_released(state: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
     findings = [f for f in state.get("sprint_findings") or () if isinstance(f, Mapping)]
     return {"sprint_index": current, "findings": with_dispositions(
-        findings, completed=True, more_sprints=False, latest=state.get("milestone_review"))}
+        findings, completed=True, more_sprints=False, reviews=state.get("sprint_reviews"))}
 
 
 def _filtered_from_gating(root: str | Path) -> list[dict[str, Any]]:

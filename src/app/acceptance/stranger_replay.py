@@ -37,7 +37,8 @@ Here, once the release files are written:
   hold, and the run was "not deliverable" for it alone. The checkout is removed afterwards.
 - **The CI file.** The test steps of the product's CI workflow (`.github/workflows`), as written: the step that is the
   pack's unit test command, or, in a CI file the product wrote itself, each step that names a test. The acceptance
-  suite's step is not run again: the release has just run the locked suite with that very command. A unit run of the
+  suite's step is not run again, whatever options it is written with: the release has just run the locked suite. A
+  unit run of the
   unchanged product with the same command stands (MEASURE_ONCE).
 
 When the pack's unit step fails beside a locked suite that passed in full, the unit tests failing in it are set aside
@@ -62,11 +63,12 @@ from __future__ import annotations
 
 import logging
 import os
+import posixpath
 import re
 import shlex
 import shutil
 import stat
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Collection, Sequence
 
 logger = logging.getLogger(__name__)
@@ -85,6 +87,9 @@ FRESH_INSTALL_FAILS = "the product's install fails on a fresh checkout of what s
 #: How the note opens when the replay's own network stopped the fresh install (a host not resolved, a fetch cut off):
 #: not a product failure, so the start is replayed in the workspace and nothing blocks (LF.2394).
 INSTALL_NOT_CHECKED = "Not checked whether the product installs on a fresh checkout of what ships: "
+#: How the note opens when the CI file's test command was stopped from outside both times it was run: not checked, not
+#: failing.
+CI_NOT_CHECKED = "Not checked whether the CI file's test command passes as written:"
 #: What a start gap adds when the start ran on a fresh checkout, installed by the product's own install commands.
 ON_A_FRESH_INSTALL = "on a fresh checkout of what ships, installed by its own install commands"
 
@@ -105,6 +110,8 @@ _MOST_SCRIPT_BYTES = 200_000
 
 #: The most of what the product printed that a gap carries.
 MOST_PRINTED = 600
+#: Characters of the failing tests named in place of it.
+MOST_FAILING = 2_400
 
 Runner = Callable[[Sequence[str], str, str], dict[str, Any]]
 
@@ -472,6 +479,38 @@ def the_test_steps(steps: Sequence[str], unit_commands: Sequence[str], not_run: 
     return [step for step in steps if step.strip() not in skipped and _TESTS.search(step) and not _INSTALLS.search(step)]
 
 
+#: An option whose value is what the run leaves out, so the folder it names is not what runs.
+_LEAVES_OUT = re.compile(r"^--?(?:ignore|exclude|deselect|skip)[\w-]*", re.I)
+
+
+def runs_the_locked_suite(step: str, folder: str, suite_folder: str, unit_folders: Sequence[str],
+                          command: str = "") -> bool:
+    """Whether a CI step runs the locked acceptance suite, whatever flags it was written with: it names the suite's
+    folder, or a path in it, and no unit test folder, or it is the suite's `command` with other options.
+
+    The release has just run that suite. Measured on a delivered part: its CI file ran the suite with a report option
+    of its own, one page test timed out in that second run, and a product that had passed 82 of 82 was not deliverable.
+    `folder` is where the step runs, each folder from the workspace's root.
+    """
+    try:
+        words = shlex.split(step)
+        ours = [word for word in shlex.split(command) if not word.startswith("-")]
+    except ValueError:
+        return False
+    named = [word for before, word in zip(["", *words], words)
+             if not word.startswith("-") and not _LEAVES_OUT.match(before)]
+    if ours and named == ours:
+        return True
+
+    def inside(path: str, parent: str) -> bool:
+        return bool(parent) and PurePosixPath(path).is_relative_to(PurePosixPath(parent))
+
+    places = [posixpath.normpath(posixpath.join(folder or ".", word)) for word in named]
+    if any(inside(place, unit) for place in places for unit in unit_folders):
+        return False
+    return any(inside(place, suite_folder) for place in places) or inside(posixpath.normpath(folder or "."), suite_folder)
+
+
 def _gap(what: str) -> str:
     return STRANGER_REPLAY_FAILS + what
 
@@ -481,6 +520,15 @@ def _printed(output: str) -> str:
     from app.tools.untrusted_text import defanged
 
     return defanged(where_it_failed(str(output or ""), MOST_PRINTED), MOST_PRINTED).strip() or "(nothing)"
+
+
+def _what_failed(root: Path, unit_step: bool, output: str) -> str:
+    """The failing tests the pack's own report names, each with its assertion; what was printed when it names none."""
+    from app import ci
+    from app.tools.untrusted_text import defanged
+
+    named = ci.each_failing_unit_test(ci.unit_failure_messages_in_the_pack_s_report(root)) if unit_step else ""
+    return f"these tests fail:\n{defanged(named, MOST_FAILING)}" if named else _printed(output)
 
 
 def _the_readme(root: Path, project: str) -> Path | None:
@@ -915,6 +963,7 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
 def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:
     """A gap when the CI file's test command fails as written; "" when it passes, or there is none to run."""
     from app import ci
+    from app.acceptance import unmeasured
     from app.stacks.scaffold import _exit_code
 
     files = sorted({*root.glob(".github/workflows/*.y*ml"), *((root / project).glob(".github/workflows/*.y*ml")
@@ -924,10 +973,17 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
     units: list[str] = []
     not_run: list[str] = []
     unit_argv: list[str] = []
+    from app.acceptance import suite
+
+    where = suite.location(root)
+    suite_folder = posixpath.join(where[0], where[1]) if where and suite.is_locked(root) else ""
+    unit_folders = [posixpath.join(project, pack.unit_dir)] if pack is not None and pack.unit_dir else []
+    acceptance = ""
     if pack is not None:
         commands = pack.commands(project, record.get("package"))
         unit_argv = [str(part) for part in (record.get("unit_test") or commands["unit_test"])]
         units = [shlex.join(commands["unit_test"]), shlex.join(unit_argv)]
+        acceptance = shlex.join(commands["acceptance_test"]) if suite_folder else ""
         not_run = [shlex.join(commands["acceptance_test"]), *(shlex.join(argv) for argv in commands["install"])]
     for workflow in files:
         folder, steps = ci_steps(workflow.read_text(encoding="utf-8", errors="replace"))
@@ -935,6 +991,9 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
             # A workflow in the project's own folder runs from there.
             folder = (Path(project) / folder).as_posix() if folder else project
         for step in the_test_steps(steps, units, not_run):
+            if step.strip() not in units and runs_the_locked_suite(step, folder, suite_folder, unit_folders, acceptance):
+                logger.info("The CI step runs the locked suite, which the release has just run: %s", step[:200])
+                continue
             try:
                 argv = shlex.split(step)
             except ValueError:
@@ -956,12 +1015,18 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 if unit_step and _passes_once_set_aside(root, project, argv, folder, runner, kept.get("unit")):
                     continue
                 return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` failed on the unchanged product: "
-                            f"{_printed(str(kept.get('output') or ''))}")
+                            f"{_what_failed(root, unit_step, str(kept.get('output') or ''))}")
             if unit_step:
                 from app.acceptance import junit
 
                 junit.clear(root / project / pack.unit_report)
             outcome = runner(argv, "test", folder) or {}
+            if unit_step and _failed_without_a_report(root, outcome):
+                # A run that says nothing of any test is measured once more, and one stopped both times is not checked.
+                outcome = runner(argv, "test", folder) or {}
+                stopped = _failed_without_a_report(root, outcome) and unmeasured.stopped_from_outside(outcome)
+                if stopped:
+                    return f"{CI_NOT_CHECKED} `{step[:200]}`: {stopped}, twice."
             if "returncode" not in outcome:
                 logger.info("The stranger replay could not run the CI step %s: %s", step[:200],
                             str(outcome.get("error") or "")[:200])
@@ -972,8 +1037,19 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 if read and read[1] and _passes_once_set_aside(root, project, argv, folder, runner, read[0]):
                     continue
                 said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
-                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_printed(said)}")
+                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_what_failed(root, unit_step, said)}")
     return ""
+
+
+def _failed_without_a_report(root: Path, outcome: dict[str, Any]) -> bool:
+    """Whether the pack's unit step ended with a failing code of its own and wrote no report."""
+    from app import ci
+    from app.stacks.scaffold import _exit_code
+
+    if "returncode" not in outcome or outcome.get("error") or _exit_code(outcome) == 0:
+        return False
+    read = ci.unit_outcomes_in_the_pack_s_report(root)
+    return read is not None and not read[1]
 
 
 def _the_locked_suite_passed_in_full(root: Path) -> bool:
@@ -1088,7 +1164,7 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
     return gaps
 
 
-__all__ = ["CI_COMMAND_FAILS", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "INSTALL_NOT_CHECKED", "NO_START_LINE",
+__all__ = ["CI_COMMAND_FAILS", "CI_NOT_CHECKED", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "INSTALL_NOT_CHECKED", "NO_START_LINE",
            "ON_A_FRESH_INSTALL",
            "README_START_FAILS", "STRANGER_REPLAY_FAILS", "answered_well",
            "ci_steps", "on_this_port", "the_route_to_ask", "the_start_lines", "the_test_steps", "what_a_stranger_finds"]

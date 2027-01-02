@@ -375,6 +375,8 @@ class StackPack:
     #: at release, under the testing role's own allowed commands. Measured on one release: every command line of a
     #: command-line tool named the program so, and each was refused as a program that role may not run.
     program: tuple[str, ...] = ()
+    #: The file `program` runs, from the project, by which a setup with no pack of its own is known to be run so too.
+    program_file: str = ""
     #: An error a product on this stack is known to raise, by a phrase of its message, and what causes it; added to a
     #: defect whose text carries the phrase (`app.stacks.known_errors`).
     known_errors: Mapping[str, str] = field(default_factory=dict)

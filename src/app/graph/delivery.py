@@ -224,10 +224,34 @@ def _unit_tests_failing(root: str) -> list[str]:
     try:
         from app import ci
 
+        # A kept run that wrote no report says nothing of any test: the release measures again (`ci`).
+        ci.forget_a_run_without_a_report(root)
         return ci.unit_failures(root)
     except Exception as error:  # noqa: BLE001 - a run that cannot be made holds nothing back
         degraded("release.unit_tests", error)
         return []
+
+
+def _what_they_say(root: str, failing: list[str]) -> str:
+    """What each of these failing unit tests said, from the runner's report; "" when it names none of them."""
+    from app import ci
+    from app.tools.untrusted_text import defanged
+
+    said = {name: text for name, text in ci.unit_failure_messages_in_the_pack_s_report(root).items() if name in failing}
+    return f"\nWhat each says:\n{defanged(ci.each_failing_unit_test(said), 2_400)}" if said else ""
+
+
+#: How the release's note of unit tests it could not run begins; a note, not a failure (`completion_verdict`).
+UNIT_TESTS_NOT_CHECKED = "Not checked: the project's own unit tests could not be run at release"
+
+
+def _unit_tests_not_checked(root: str) -> list[str]:
+    """The note of a release whose unit run could not be taken, just after it was tried; [] when it was."""
+    from app import ci
+    from app.acceptance import unmeasured
+
+    why = unmeasured.last(root, ci.UNIT_TESTS_MEASURED)
+    return [f"{UNIT_TESTS_NOT_CHECKED}: {why[:300]}."] if why else []
 
 
 def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[str],
@@ -257,6 +281,21 @@ _RELEASE_OPTIONS = ["release", _FIX_THE_CRITERIA, _FIX_THE_HANDOFF, _FIX_THE_FIN
 
 #: Said of an escalated sprint whose tests the release's run of the locked suite passes in full.
 PASSES_AT_RELEASE = "every locked test passes at release"
+#: Said instead when locked tests of deferred criteria fail, with how many.
+ALL_BUT_DEFERRED_PASS = "every locked test of the criteria not deferred passes at release"
+
+
+def _how_the_suite_passes(last: dict[str, Any]) -> str:
+    """What the release may say of a suite it holds green: never that every test passes while one does not.
+
+    Measured: a delivery said "every locked test passes at release" with two of 92 failing, both of a criterion the
+    run had deferred, which the release's own judgement leaves out.
+    """
+    failed = int(last.get("failed") or 0)
+    return f"{ALL_BUT_DEFERRED_PASS} ({failed} of a deferred criterion fail{'s' if failed == 1 else ''})" if failed \
+        else PASSES_AT_RELEASE
+
+
 _AN_UNFINISHED_SPRINT = re.compile(
     r"^Sprint '.*' was (?:re-planned \d+ times?|planned once) and still could not be accepted", re.S)
 
@@ -328,6 +367,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     update: dict[str, Any] = {}
     failing: list[Any] = []
     summary = "There is no acceptance suite; the milestone reviews were the gate."
+    from app.acceptance.unstable import fingerprint
+    from app.graph import held_releases
+
+    # Before this release writes any file of its own.
+    a_pass_of_nothing = held_releases.changed_nothing(state, fingerprint(root))
     if suite.is_locked(root):
         # A criterion deferred only because no test's name carries its id goes back to QA, before anything measures it.
         from app.graph.acceptance_nodes import naming_back_to_qa
@@ -384,6 +428,9 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     unit_failing = [] if failing or build_output else unit_test_quarantine.without_those_set_aside(
         root, _unit_tests_failing(root))
+    unit_not_checked = [] if failing or build_output or unit_failing else _unit_tests_not_checked(root)
+    if not failing and not build_output:
+        unit_test_quarantine.withdraw_what_passes(root)
     project_unit_failures = list(unit_failing)
     if build_output:
         failing = unit_failing = [production_build.THE_PRODUCT_DOES_NOT_BUILD]
@@ -397,6 +444,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             + ". They ship with the product and its CI pipeline runs them first. Fix the "
             "product where it is wrong, or the test where it asks for what the product was "
             "never meant to do."
+            + _what_they_say(root, unit_failing)
         )
     # Plans PN.2 and PN.1, off until measured: a handoff no one else could
     # run, or one with a credential in its code, is held back like a failing
@@ -467,6 +515,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             defect_cursor=0,
             milestone_revision_count=0,
             **{open_findings_at_release.HELD_ONCE: True},
+            **held_releases.held_on(root, "; ".join(held_for)),
         )
     if failing:
         attempts = int(state.get("release_attempts") or 0) + 1
@@ -497,6 +546,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                 test_round=0,
                 defect_cursor=0,
                 milestone_revision_count=0,
+                **held_releases.held_on(root, summary),
             )
         # Held until its attempts ran out, the product is still what someone receives: it gets its handoff too
         # (harness review HR2.PR.1 - 41 of 104 products went out with no README).
@@ -563,6 +613,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     )
     gaps.extend(undocumented)
     gaps.extend(stray_notes)
+    gaps.extend(a_pass_of_nothing)
     # The defaults the project's own start file was given at release, with the handoff (LF.2128): notes, never a hold.
     gaps.extend(release_docs.what_the_start_was_given(root))
     if shipped_failing_unit_tests:
@@ -582,7 +633,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps.extend(advisories.release_gaps(root))
     set_aside_noted = unit_test_quarantine.release_note(root)
     gaps.extend(set_aside_noted)
-    unit_gap = _no_unit_tests_ran(root)
+    gaps.extend(unit_not_checked)
+    unit_gap = "" if unit_not_checked else _no_unit_tests_ran(root)
     if unit_gap:
         gaps.append(unit_gap)
     scaffolded = state.get("scaffold_result") or {}
@@ -611,7 +663,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     green_at_release = suite.is_locked(root) and not failing and bool((suite.last_result(root) or {}).get("ran"))
     gaps.extend(
         f"An escalation left this open{f' ({accepted_at})' if accepted_at else ''}: "
-        + (f"{PASSES_AT_RELEASE}: " if green_at_release and _AN_UNFINISHED_SPRINT.search(issue) else "") + issue
+        + (f"{_how_the_suite_passes(suite.last_result(root) or {})}: " if green_at_release and _AN_UNFINISHED_SPRINT.search(issue) else "") + issue
         for issue in left_open
     )
     gaps.extend(_findings_recorded_as_risks(state))
@@ -707,6 +759,13 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     replay_held_for = replay_at_release.gaps_to_hold_for(
         state, replayed, attempts_left=int(state.get("release_attempts") or 0) < MAX_RELEASE_ATTEMPTS)
+    # With `RELEASE_HOLD_ONE_FIXER`: one fixer on the files it names first, then the replay again.
+    from app.graph import hold_with_one_fixer
+
+    left = hold_with_one_fixer.after_one_fixer(state, ctx, root, replay_held_for)
+    if left is not None:
+        gaps = [gap for gap in gaps if gap not in replayed] + left
+        replay_held_for = replay_at_release.gaps_to_hold_for(state, left, attempts_left=True)
     if replay_held_for:
         text = replay_at_release.the_work(replay_held_for)
         logger.warning("Release held back once for %d stranger replay gap(s)", len(replay_held_for))
@@ -729,6 +788,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
             defect_cursor=0,
             milestone_revision_count=0,
             **{replay_at_release.HELD_ONCE: True},
+            **held_releases.held_on(root, "; ".join(replay_held_for)),
         )
     # The unit tests its CI run set aside, named as every set-aside is (LF.1954).
     gaps = unit_gaps_after_the_replay(root, gaps, set_aside_noted, shipped_failing_unit_tests)

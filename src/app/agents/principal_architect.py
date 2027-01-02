@@ -215,7 +215,7 @@ class TechnicalSpecificationOutput(BaseModel):
             "\"statuses\": [200]}` (the status it answers a bare request with; `condition` says what any other "
             "request is, as `for an id no order has`), a control on a page a visitor opens directly "
             "`{\"criterion\": \"AC-1\", \"page\": \"/login\", \"role\": \"textbox\", \"name\": \"Email\"}` (its ARIA "
-            "role and accessible name), or a command `{\"criterion\": \"AC-5\", \"command\": \"ledger add 12.50\", "
+            "role and accessible name: the words a person reads or hears, never its HTML id), or a command `{\"criterion\": \"AC-5\", \"command\": \"ledger add 12.50\", "
             "\"exit\": 0}` (`stdout` for text it prints). One route or one control an entry. Use the same paths "
             "and names as the routes, pages and commands above; the acceptance tests and the release check use "
             "exactly these. A library's request names the form its lines take instead, written as text."

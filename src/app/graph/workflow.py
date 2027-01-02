@@ -6317,7 +6317,10 @@ def _contract_lines_nothing_can_read(state: Any) -> Any:
     # reading of the product's kind as the architect's request (OR.21), so the review never refuses a form it offered.
     library = contract_calls.is_a_library(state)
     lines = getattr(state.get("technical_specification"), "interface_contract", None) or ()
-    text = interface_contract.unread_lines_finding(lines, library=library)
+    from app.analysis.page_regions import ids_for_names_finding
+
+    text = " ".join(filter(None, (interface_contract.unread_lines_finding(lines, library=library),
+                                  ids_for_names_finding(lines, state.get("technical_specification")))))
     if not text:
         return None
     from app.agents.architecture_reviewer import ArchitectureReviewFinding

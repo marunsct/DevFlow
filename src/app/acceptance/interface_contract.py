@@ -3677,7 +3677,7 @@ _WRITTEN_AS_A_CALL = re.compile(r"^\W*(?:AC|CR)-\d+\S*\s+call\s", re.I)
 #: the specification contradicts (LF.2030).
 _A_FORM_FINDING = re.compile(
     r"\bline\(s\) of the interface contract (?:follow none of its forms|are calls of the product's own code)"
-    r"|\bpage line\(s\) name a control by a word that is no ARIA role")
+    r"|\bpage line\(s\) name (?:a control by a word that is no ARIA role|an element by its HTML id)")
 
 
 def is_a_form_finding(text: str) -> bool:

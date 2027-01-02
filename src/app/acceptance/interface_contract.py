@@ -1323,6 +1323,8 @@ _NO_CEILING = re.compile(
     # "maximum length unlimited", "max length: none", "max length unconstrained", "maximum length constrained only by"
     r"|\bmax(?:imum)?[\s_-]*length\s*(?:[:=]\s*|is\s+|of\s+)?(?:unlimited|unbounded|unconstrained|unrestricted|none|"
     r"n/a|not\s+set|not\s+enforced|not\s+specified|unspecified|not\s+stated|constrained\s+only)\b"
+    # a refusal said not to exist: "there is no \"title too long\" entry" (LF.2612); "must not be too long" is a ceiling
+    r"|\bno\s+(?:an?\s+)?[\"'`“‘]*(?:[A-Za-z_][\w-]*[\"'`”’]*\s+){0,4}too\s+long\b"
     # a maximum of nothing is no length: "treating an empty array as max 0"
     r"|\bmax(?:imum)?\s+(?:of\s+)?0\b(?![.,]\d)",
     re.I)

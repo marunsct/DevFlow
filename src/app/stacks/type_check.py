@@ -221,9 +221,6 @@ def prove(repo_root: str | Path, pack: Any, project: str, runner: Runner | None 
     return False, f"`{' '.join(pack.typecheck)}` exited {outcome.get('returncode')}: {said[:1500]}"
 
 
-_ONE_OF_ITS_ERRORS = re.compile(r"`(?P<file>[^`]+)` line \d+: (?P<message>.+?)(?=(?: \| |$))")
-
-
 def description(pair: Sequence[Fault]) -> str:
     """What the defect for one pair says, in a form `still_raised` reads back."""
     return (f"{DO_NOT_FIT}`{pair[0].file}` and `{pair[0].other}`. The type check reports "
@@ -238,8 +235,10 @@ def still_raised(repo_root: str | Path, said: str, runner: Runner | None = None)
     now = faults(repo_root, runner)
     if now is None:
         return None
-    named = [(m["file"], m["message"]) for m in _ONE_OF_ITS_ERRORS.finditer(said.partition("reports ")[2])]
-    return any(file == fault.file and message.startswith(_short(fault.message)) for fault in now for file, message in named)
+    # What is reported now is looked for in the defect, never the defect cut into its messages: a message may hold the
+    # mark they are joined with (`string | undefined`), and its defect was closed with nothing changed (LF.2566).
+    named = said.partition("reports ")[2]
+    return any(re.search(rf"`{re.escape(fault.file)}` line \d+: {re.escape(_short(fault.message))}", named) for fault in now)
 
 
 __all__ = ["DO_NOT_FIT", "Fault", "as_line", "description", "faults", "prove", "seams", "still_raised", "what_it_declares"]

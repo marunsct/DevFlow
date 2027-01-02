@@ -133,6 +133,15 @@ def test_the_defect_stands_until_the_type_check_is_clean(product, monkeypatch):
     assert engineering.no_longer_underlined(str(product), said)
 
 
+def test_the_defect_stands_when_its_message_holds_the_mark_its_errors_are_joined_with(product, monkeypatch):
+    """A union type is written `string | undefined`: cut there, the defect was closed with nothing changed."""
+    the_checker_says(monkeypatch, DOES_NOT_FIT.replace("{ onSignedIn: () => void; }", "{ onSignedIn: string | undefined; }"))
+    said = type_check.description(type_check.seams(product)[0])
+
+    assert "string | undefined" in said
+    assert type_check.still_raised(product, said) is True
+
+
 def test_a_type_s_opinion_and_a_test_s_own_error_send_nobody_back(product, monkeypatch):
     the_checker_says(monkeypatch, ONLY_OPINIONS)
 

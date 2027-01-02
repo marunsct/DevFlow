@@ -64,7 +64,7 @@ def test_a_stage_whose_process_outgrew_its_share_fails_with_the_reason():
     def stage() -> None:
         try:
             growth_guard.watch(10, read=lambda: 0, sleep=lambda _s: time.sleep(0.01))  # application code that never ends
-        except MemoryError as exc:
+        except growth_guard.GrewTooLarge as exc:
             ended_with.append(exc)
 
     worker = threading.Thread(target=stage)
@@ -74,6 +74,49 @@ def test_a_stage_whose_process_outgrew_its_share_fails_with_the_reason():
 
     assert stopped == [worker.name]
     assert "grew past what one run may hold" in str(ended_with[0])
+
+
+def test_work_that_catches_every_error_is_stopped_too_and_its_stage_fails_as_any_failure_does():
+    """Measured: the stop was swallowed twenty times out of twenty by checks that catch everything and go on."""
+    from langgraph.graph import END, START, StateGraph
+
+    from app.server import growth_guard
+
+    started = threading.Event()
+
+    def a_check_that_never_raises() -> None:
+        try:
+            growth_guard.watch(10, read=lambda: 0, sleep=lambda _s: time.sleep(0.01), looks=3)
+        except Exception:  # noqa: BLE001 - what is tested: this must not hold it
+            pass
+
+    def stage(state: dict) -> dict:
+        started.set()
+        ends = time.monotonic() + 20
+        while time.monotonic() < ends:
+            a_check_that_never_raises()
+        return {}
+
+    graph = StateGraph(dict)
+    graph.add_node("stage", growth_guard.fails_its_stage(stage))
+    graph.add_edge(START, "stage")
+    graph.add_edge("stage", END)
+    ended_with: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            graph.compile().invoke({"a": 1})
+        except Exception as exc:  # noqa: BLE001 - as the runner catches it
+            ended_with.append(exc)
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    started.wait(5)
+    growth_guard.stop_the_work(3 * GB, GB)
+    worker.join(10)
+
+    assert not worker.is_alive()
+    assert isinstance(ended_with[0], MemoryError) and "grew past what one run may hold" in str(ended_with[0])
 
 
 def test_an_idle_thread_is_left_alone():

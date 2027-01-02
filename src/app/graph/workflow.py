@@ -10941,12 +10941,15 @@ def build_workflow_graph(
     from app.graph import escalation as stuck
 
     graph = StateGraph(WorkflowGraphState)
+    from app.server import growth_guard
+
     # Every stage snapshots the workspace as it starts, so a run can be
     # rewound to it with its files as they were (`rewind_to`).
     _add_node = graph.add_node
 
     def add_node(name: str, action: Any, **kwargs: Any) -> Any:
-        return _add_node(name, _held_to_the_run_budget(name, _snapshotting(name, action)), **kwargs)
+        node = growth_guard.fails_its_stage(_held_to_the_run_budget(name, _snapshotting(name, action)))
+        return _add_node(name, node, **kwargs)
 
     graph.add_node = add_node  # type: ignore[method-assign]
     from langgraph.types import RetryPolicy, default_retry_on

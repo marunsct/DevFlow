@@ -60,6 +60,16 @@ def test_another_comparison_is_not_reported(tmp_path, name, line):
     assert [p for p in problems_that_break_the_product(_product(tmp_path, line + "\n", name)) if "itself" in p] == []
 
 
+@pytest.mark.parametrize("name, text", [
+    ("walk.py", "def is_number(cell):\n    number = float(cell)\n    return number == number and number not in (float('inf'), 0)\n"),
+    ("walk.js", "export function known(text) {\n  const value = Number(text);\n  return value === value;\n}\n"),
+    ("walk.go", "func known(v float64) bool {\n\treturn v == v\n}\n"),
+])
+def test_asking_whether_a_value_is_a_number_is_not_reported(tmp_path, name, text):
+    """Measured on a finished program that passed every check: its guard against "not a number" was reported as a fault."""
+    assert [p for p in problems_that_break_the_product(_product(tmp_path, text, name)) if "itself" in p] == []
+
+
 def test_no_test_is_asked_for_that_would_notice_a_value_compared_with_itself_changed(tmp_path, monkeypatch):
     monkeypatch.setattr("app.stacks.contract.the_pack",
                         lambda root: (SimpleNamespace(kind="python_service", kept_files=[]), {"project": ""}))

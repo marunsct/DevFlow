@@ -6,7 +6,8 @@ an hour, each "breaking" it, after the harness had itself recorded it as unstabl
 A test already seen passing and failing on one product (`acceptance/seen_both_ways.py`) breaks nothing. Where a fix
 that would be undone broke only locked tests, and few, the suite runs once more on the product as the fix left it: one
 that passes now is unstable. One that fails again is run on the product as it was before the fix: failing there too, it
-was not the fix. What is left is what the fix broke. Two suite runs at most, only where a fix is about to be undone.
+was not the fix; and it is unstable only when its pass was measured on that very product, not before an earlier fix that
+could not be measured (LF.2568). What is left is what the fix broke. Two suite runs at most, only where a fix is about to be undone.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from typing import Any
 
 from app import ci
 from app.acceptance import seen_both_ways
+from app.acceptance.unstable import fingerprint
 from app.observability.degraded import degraded
 
 logger = logging.getLogger(__name__)
@@ -63,15 +65,18 @@ def _passes(outcomes: dict[str, str], item: str) -> bool | None:
     return all(outcomes[key] == "passed" for key in same) if same else None
 
 
-def _before_the_fix(root: str, base: str) -> dict[str, str]:
-    """The suite's outcomes on the product as it was at `base`; the workspace is left as the fix left it, uncommitted.
+def _before_the_fix(root: str, base: str) -> tuple[dict[str, str], str]:
+    """The suite's outcomes on the product as it was at `base`, and that product's fingerprint; the workspace is left as the fix left it, uncommitted.
 
-    The fix is committed to be put back; {} when it could not be, with the workspace as it was."""
+    The fix is committed to be put back; no outcomes when it could not be, with the workspace as it was."""
     whole = ci.commit(root, "A fix as written, while what it broke is run on the product before it")
     if not whole or whole == base:
-        return {}
+        return {}, ""
     try:
-        return _measured(root)[0] if ci.revert_to(root, base) else {}
+        if not ci.revert_to(root, base):
+            return {}, ""
+        product = fingerprint(root)  # before the suite runs, which may leave files
+        return _measured(root)[0], product
     finally:
         if not (ci.revert_to(root, whole) or ci.revert_to(root, whole)):
             raise RuntimeError("the fix could not be put back after the product before it was measured")
@@ -79,9 +84,9 @@ def _before_the_fix(root: str, base: str) -> dict[str, str]:
         ci._git(root, "reset", "--quiet", base)
 
 
-def what_it_broke(root: str, base: str, broken: list[str], after: Any) -> list[str]:
-    """Those of `broken` the fix broke, each run again; `after` takes the outcome of one that passes now. Never raises:
-    `broken` as it was."""
+def what_it_broke(root: str, base: str, broken: list[str], after: Any, measured_on: str = "") -> list[str]:
+    """Those of `broken` the fix broke, each run again; `after` takes the outcome of one that passes now. `measured_on`:
+    the product their pass was measured on (`ci.Snapshot.product`). Never raises: `broken` as it was."""
     if not worth_running_again(broken, after):
         return broken
     try:
@@ -99,10 +104,11 @@ def what_it_broke(root: str, base: str, broken: list[str], after: Any) -> list[s
         left = [item for item in broken if item not in passing]
         if not left or not now:
             return left
-        was = _before_the_fix(root, base)
+        was, product = _before_the_fix(root, base)
         not_the_fix = [item for item in left if _passes(was, item) is False]
-        seen_both_ways.marked(root, [item.removeprefix(_LOCKED) for item in not_the_fix],
-                              "it passed once before a fix and failed when run again on that same product")
+        if product and product == measured_on:
+            seen_both_ways.marked(root, [item.removeprefix(_LOCKED) for item in not_the_fix],
+                                  "it passed once before a fix and failed when run again on that same product")
         return [item for item in left if item not in not_the_fix]
     except Exception as error:  # noqa: BLE001 - judged on the one measurement, as before
         degraded("broken_tests_run_again", error)

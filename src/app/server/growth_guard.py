@@ -7,10 +7,15 @@ Each pool process watches its own resident memory, twice a second. Past a share 
 comes near, it writes every thread's stack to the log and raises `GrewTooLarge` in the threads that run the workflow:
 the stage fails with a reason, and the other runs keep their memory. Service threads (heartbeats) are
 daemons and are left alone.
+
+`GrewTooLarge` is no `Exception`: the harness's many checks that "never raise" catch every one of those, and swallowed
+the stop each time (LF.2567). It becomes an ordinary failure once, where the stage ends (`fails_its_stage`).
 """
 from __future__ import annotations
 
 import ctypes
+import functools
+import inspect
 import logging
 import os
 import sys
@@ -19,7 +24,7 @@ import time
 import traceback
 from pathlib import Path
 from types import FrameType
-from typing import Callable
+from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +37,27 @@ _THE_APPLICATION = str(Path(__file__).resolve().parent.parent) + os.sep
 AGAIN_AT = 1.25
 
 
-class GrewTooLarge(MemoryError):
+class GrewTooLarge(BaseException):
     """This process passed what one run may hold of the container's memory."""
 
     def __init__(self, *args: object) -> None:
         super().__init__(*(args or ("This run's process grew past what one run may hold of the container's memory, so "
                                     "the stage was stopped; the log names what each thread was doing.",)))
+
+
+def fails_its_stage(action: Any) -> Any:
+    """A workflow node's `action`, its thread's stop handed on as the `MemoryError` the workflow reports as any failure."""
+    if not inspect.isfunction(action) or inspect.iscoroutinefunction(action):
+        return action
+
+    @functools.wraps(action)
+    def node(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return action(*args, **kwargs)
+        except GrewTooLarge as stopped:
+            raise MemoryError(str(stopped)) from stopped
+
+    return node
 
 
 def resident_bytes() -> int:
@@ -105,4 +125,4 @@ def start() -> None:
         logger.warning("Could not start the memory guard of this process", exc_info=True)
 
 
-__all__ = ["GrewTooLarge", "start", "stop_the_work", "watch"]
+__all__ = ["GrewTooLarge", "fails_its_stage", "start", "stop_the_work", "watch"]

@@ -13,6 +13,7 @@ import pytest
 
 from app import ci
 from app.acceptance import junit, seen_both_ways, suite
+from app.acceptance.unstable import fingerprint
 from app.graph import engineering
 
 BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
@@ -45,7 +46,7 @@ def fixed(tmp_path, monkeypatch):
     monkeypatch.setattr(suite, "is_locked", lambda root: True)
     monkeypatch.setattr(ci, "_run_unit", lambda root, runner: ({}, False))
 
-    def run(*measurements):
+    def run(*measurements, measured_on=None):
         left = list(measurements)
         seen = []
 
@@ -55,7 +56,8 @@ def fixed(tmp_path, monkeypatch):
             return _result(**left.pop(0))
 
         ci.save(tmp_path, ci.Snapshot(label="green", commit=base, acceptance=ci.outcomes_of(_result().report.tests),
-                                      acceptance_ran=True))
+                                      acceptance_ran=True,
+                                      product=fingerprint(tmp_path) if measured_on is None else measured_on))
         (tmp_path / "app.txt").write_text("after\n")
         monkeypatch.setattr(suite, "run", suite_run)
         broke = engineering.after_a_fix(str(tmp_path), base, "defect_fix_1_0", "a fix")
@@ -75,6 +77,16 @@ def test_a_fix_is_kept_when_the_test_it_broke_fails_on_the_product_before_it_too
 
     assert done.broke == [] and done.product == "after"
     assert done.measured == ["after", "after", "before"]
+
+
+@pytest.mark.parametrize("measured_on, unstable", [(None, [FLAKY]), ("an earlier product", []), ("", [])],
+                         ids=["this product", "the product before a fix nobody measured", "unknown"])
+def test_it_is_unstable_only_when_its_pass_was_measured_on_that_same_product(fixed, measured_on, unstable):
+    """An earlier fix kept without a measurement may have broken it: then it never passed on the product it fails on."""
+    done = fixed({"flaky": "failed"}, {"flaky": "failed"}, {"flaky": "failed"}, measured_on=measured_on)
+
+    assert done.broke == [] and done.product == "after"
+    assert seen_both_ways.unstable(done.root, [FLAKY]) == unstable
 
 
 def test_a_fix_that_breaks_a_test_each_time_and_only_after_it_is_undone(fixed):

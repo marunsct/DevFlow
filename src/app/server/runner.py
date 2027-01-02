@@ -45,6 +45,7 @@ from app.models.quota import OUT_OF_QUOTA_PHRASES, out_of_quota
 from app.observability.cost_tracker import RunCost, forget_run, run_cost
 from app.observability.metrics import MetricsTracker
 from app.server.events import EventBus, RunEvent, redact_metadata
+from app.server.growth_guard import GrewTooLarge
 from app.state import RepositoryContext
 from app.tracing import is_tracing_enabled, trace_metadata
 
@@ -1819,7 +1820,7 @@ class WorkflowRunner:
             logger.info("Run %s stopped at a stage boundary after cancellation", run_id)
             await self._finish_cancelled(record)
             return
-        except Exception as exc:
+        except (Exception, GrewTooLarge) as exc:
             # The full traceback goes to the log, keyed by correlation id. Only a
             # short message reaches the API, because run.error is rendered in the
             # browser and a traceback leaks paths, versions and module layout.

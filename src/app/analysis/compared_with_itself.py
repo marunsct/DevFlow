@@ -6,6 +6,8 @@ unnoticed by every test, and the test then written for it held the product to th
 
 Only equality, on the same plain value both sides - a name, a field or an element, never a call, whose two results may
 differ - with nothing else on either side. Not inequality: `x != x` is how several languages ask for "not a number".
+Nor equality where the lines around it deal in floating-point numbers: `x == x` is the same question asked the other way
+round (LF.2565). Replayed over the products of 178 runs, one of this check's two findings was such a guard, and right.
 """
 from __future__ import annotations
 
@@ -22,6 +24,17 @@ _SAME = re.compile(rf"(?<![\w$@.\])>:])(?P<value>{_VALUE})\s*(?P<operator>===?|\
 #: What may stand before and after the comparison for it to be a whole one: `a + x == x` and `x == x.next` are not.
 _BEFORE = re.compile(r"(?:^|[({\[,;?:]|&&|\|\||=>|(?<![=!<>+\-*/%&|^~.])=|\b(?:if|elif|unless|while|until|when|and|or|return|assert|case|guard))\s*$")
 _AFTER = re.compile(r"\s*(?:$|[)}\],;:{?]|&&|\|\||//|#|(?:and|or|then|if|else|unless|do)\b)")
+
+
+#: How near a line must be to say that the value is a floating-point number, and what says so in any language.
+_NEAR = 6
+_A_FLOAT = re.compile(r"(?i:\bis_?nan\b|\bnan\b|\binf(?:inity)?\b|\bis_?finite\b|infinity\b|\bto_f\b|floatval)"
+                      r"|\b(?:[Ff]loat(?:32|64)?|[Dd]ouble|f32|f64|Number|parseFloat|ParseFloat|parseDouble|Decimal)\b")
+
+
+def _may_ask_for_a_number(lines: list[str], number: int) -> bool:
+    """Whether the comparison on line `number` (from 1) may ask "is this not NaN", which no other value's does."""
+    return any(_A_FLOAT.search(line) for line in lines[max(0, number - 1 - _NEAR):number + _NEAR])
 
 
 def comparison(line: str) -> tuple[int, str] | None:
@@ -50,7 +63,8 @@ def problems(files: list[Path], root: Path) -> list[str]:
         not_code = _lines_that_are_not_code(lines, path.suffix)
         for number, line in enumerate(lines, start=1):
             found = comparison(line)
-            if found is None or number in not_code or _in_comment_or_string(line, found[0]):
+            if (found is None or number in not_code or _in_comment_or_string(line, found[0])
+                    or _may_ask_for_a_number(lines, number)):
                 continue
             said.append(
                 f"`{relative}` line {number} {SAYS} (`{found[1]}`): the answer is the same every time, so what it "

@@ -52,6 +52,8 @@ class Snapshot:
     #: Why the harness could not measure the product at all (its own refusal, a registry it could not resolve);
     #: "" when it measured. Such a snapshot judges no fix and replaces no baseline (A1, `unmeasured`).
     unmeasured: str = ""
+    #: The product that was measured (`unstable.fingerprint`), the same before and after its commit; "" when unknown.
+    product: str = ""
 
     def passing(self) -> set[str]:
         return {
@@ -620,7 +622,18 @@ def take(
         acceptance_ran=bool(acceptance is not None and acceptance.ran),
         problem=_unusable(acceptance),
         unmeasured=not_taken,
+        product=_the_product(root),
     )
+
+
+def _the_product(root: str | Path) -> str:
+    """The product's fingerprint; "" when it cannot be taken. Never raises."""
+    try:
+        from app.acceptance.unstable import fingerprint
+
+        return fingerprint(root)
+    except Exception:  # noqa: BLE001 - unknown is not a match
+        return ""
 
 
 def _unusable(acceptance: Any) -> str:

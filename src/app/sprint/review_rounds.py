@@ -41,7 +41,7 @@ def from_the_last_review(findings: Sequence[Mapping[str, Any]],
             standing.append(True)  # raised at the last review, or since
             continue
         read, now = str(marks[own].get("product") or ""), str(latest.get("product") or "")
-        changed = not read or not now or read != now
+        changed = bool(read and now) and read != now  # unknown answers nothing (LF.2569)
         standing.append(not changed and round_of(finding) >= round_of(latest))
     return standing
 

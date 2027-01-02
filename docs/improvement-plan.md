@@ -421,6 +421,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   container mode read the engine's free memory, and wait briefly before refusing. Slab memory the kernel can
   reclaim counts as used today. Scores should run outside the worker.
   Second time: 07:09 JST, three commands of openhours-lib, two scores just started. Scores now wait for one another.
+  Third time: 09:19 JST, three commands of notes-api-php with no score running (7.4 of 8 GB). The eight busy worker
+  processes hold 430 to 590 MB each after 21 hours, and a compiler started beside them takes 330 MB more. Nothing was
+  killed. Also see what a worker process keeps from one run to the next.
 - M2.40 The test writer ends its reply while still thinking, and the harness takes that as the end of its work. The reply
   has about 16,000 tokens of reasoning, no text and no call; the next request then asks for the closing report and forbids
   writing files, so a whole round passes with no test written ("proved nothing"). In the 66 hours to 05:10 JST on
@@ -455,6 +458,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   two TypeScript packs of `node_programs.py` check anywhere. Fix: every typed pack declares its type check; the harness
   runs it after the work orders and before the first test round, and gives a fixer each error with both files it
   concerns. General rule: a defect at a seam between two files goes to a fixer with both. Likely worth hidden marks.
+  The second sprint's build left the seam as it was: at 09:30 JST all 12 failing tests of 67 stopped at that step. The fix
+  at 09:35 changed the shell too, and the type check is clean after it.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

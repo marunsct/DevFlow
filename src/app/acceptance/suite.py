@@ -879,7 +879,7 @@ def _the_tests_of(text: str) -> tuple[str, dict[str, str]]:
     if not starts:
         found = list(_A_PYTHON_TEST.finditer(text))
         # A test begins at its decorators: read at its `def`, they were the test's above it (LF.2467).
-        begins = [(test.title, test.start) for test in suite_parts.python_tests(text) or []]
+        begins = [(test.title, test.start) for test in suite_parts.function_tests(text) or []]
         starts = [at for _, at in begins] or [m.start() for m in found]
         titles = [title for title, _ in begins] or [m.group(1) for m in found]
     if not starts:

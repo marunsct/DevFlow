@@ -39,11 +39,13 @@ class Runner:
         self.root = root
         self.unit: dict[str, str] = {"adds": "passed"}
         self.acceptance: dict[str, str] = {"[AC-1] adds": "passed", "[AC-2] deletes": "failed"}
+        self.adding_fails_on = lambda: False
 
     def __call__(self, argv, category, working_directory):
         if category == "test":
             unit = list(argv) == PACK.commands(working_directory)["unit_test"]
-            tests = self.unit if unit else self.acceptance
+            tests = self.unit if unit else {
+                **self.acceptance, **({"[AC-1] adds": "failed"} if self.adding_fails_on() else {})}
             cases = "".join(
                 f"<testcase name='{name}'>" + ("<failure message='no'/>" if outcome == "failed" else "") + "</testcase>"
                 for name, outcome in tests.items()
@@ -152,11 +154,12 @@ def test_a_major_finding_gets_one_fix_pass_that_is_kept_when_nothing_breaks(work
 
 
 def test_a_fix_pass_that_breaks_what_passed_is_put_back_and_its_finding_stays_open(workspace) -> None:
-    def breaks_adding() -> None:
-        workspace.runner.acceptance = {"[AC-1] adds": "failed", "[AC-2] deletes": "failed"}
+    broken = "export function remove() { throw new Error('x'); }\n"
+    # The suite fails on the broken product and passes again on the one put back.
+    workspace.runner.adding_fails_on = lambda: (workspace.root / PRODUCT_FILE).read_text() == broken
 
     before = (workspace.root / PRODUCT_FILE).read_text()
-    builder = Builder("export function remove() { throw new Error('x'); }\n", then=breaks_adding)
+    builder = Builder(broken)
 
     update = _accepted(workspace.root, Judge([MAJOR]), builder)
 

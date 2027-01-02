@@ -47,7 +47,7 @@ class OwnCode(NamedTuple):
     end: int
 
 
-def python_tests(text: str) -> list[OwnCode] | None:
+def function_tests(text: str) -> list[OwnCode] | None:
     """Each `test_` function of a Python file, its decorators included; None when the file does not parse."""
     try:
         tree = ast.parse(text)
@@ -106,11 +106,11 @@ def read(text: str) -> tuple[str, dict[str, str]]:
             block = text[start:calls[at + 1] if at + 1 < len(calls) else len(text)]
             tests.append(OwnCode(title_of_the_call(block) or f"#{at}", start, start + _where_the_call_ends(block)))
         return _joined(tests, text)
-    parsed = python_tests(text)
+    parsed = function_tests(text)
     if parsed is not None:
         return _joined(parsed, text)
     head, blocks = suite._the_tests_of(text)  # noqa: SLF001
     return head, dict(blocks)
 
 
-__all__ = ["OwnCode", "TITLE", "python_tests", "read", "said", "title_of_the_call"]
+__all__ = ["OwnCode", "TITLE", "function_tests", "read", "said", "title_of_the_call"]

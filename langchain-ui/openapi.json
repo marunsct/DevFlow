@@ -5708,7 +5708,7 @@
   },
   "/api/runs/{run_id}": {
    "delete": {
-    "description": "Delete a terminal run and everything it owns.\n\nDeletion cascades: uploads, workspace, checkpoints and event history all\ngo, and so do the transcript, ledger, journal and stored copies - see\n`app.server.run_retention` for the full contract. Previously only the\nmetadata row was removed, so documents and checkpoints accumulated\nforever - which is also a data-retention problem, not just a disk one.",
+    "description": "Delete a terminal run, or one never started, and everything it owns.\n\nDeletion cascades: uploads, workspace, checkpoints and event history all\ngo, and so do the transcript, ledger, journal and stored copies - see\n`app.server.run_retention` for the full contract. Previously only the\nmetadata row was removed, so documents and checkpoints accumulated\nforever - which is also a data-retention problem, not just a disk one.",
     "operationId": "delete_run_api_runs__run_id__delete",
     "parameters": [
      {

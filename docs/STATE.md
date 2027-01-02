@@ -64,7 +64,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**01-02 22:35 JST: the Fix batch is live at 34519681** (LF.2456-LF.2564: the cache changes, all seven bundles from the 63 entries of
+**01-02 22:24 JST: the Fix batch is live at 34519681** (LF.2456-LF.2564: the cache changes, all seven bundles from the 63 entries of
 Measure run 2, both suites green). No run is live; start none until the 14 changed packs pass `verify_packs` and the Fable review's look at the
 batch's code shows nothing that changes a run's outcome. Then a few shakedown runs with the watch list in `docs/improvement-plan.md`
 ("The Fix batch after Measure run 2").

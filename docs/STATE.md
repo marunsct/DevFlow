@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 16:13 JST (written by `loop.sh state`). Harness 23635411 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-46818590 running at architecture_review; run-b15e5635 running at milestone_review; run-85fac69e running at consult_testing; run-3a12b42e running at technical_lead; run-3acdf88d running at principal_architect; run-c6ffd660 running at release
-**Last scored:** run-81f02533 wordstats-cli 8/8 (completed, 94 active min (53 paced, 41 waited on the model), handoff 1.0; scored 01-02 16:12 JST); run-196a04c3 medium-2 20/20 (completed, 731 active min (364 paced, 367 waited on the model), handoff 1.0; scored 01-02 16:02 JST); run-34cfbc24 splitbill-cli 10/10 (completed, 92 active min (41 paced, 51 waited on the model), handoff 1.0; scored 01-02 15:40 JST).
+**As of:** 01-02 16:41 JST (written by `loop.sh state`). Harness ad5a4c6a committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-85fac69e running at principal_architect; run-e320a191 running at architecture_review; run-46818590 running at acceptance_author_2; run-e6029407 running at specialist_backend_6; run-3acdf88d running at acceptance_author_0; run-e056cd1b running at principal_architect
+**Last scored:** run-b15e5635 web-todo-react 10/10 (completed, handoff 1.0; scored 01-02 16:40 JST); run-c6ffd660 fullstack-reading-list 8/10 (completed, FALSE ACCEPTANCE, 348 active min (178 paced, 170 waited on the model), handoff 1.0; scored 01-02 16:33 JST); run-81f02533 wordstats-cli 8/8 (completed, 94 active min (53 paced, 41 waited on the model), handoff 1.0; scored 01-02 16:12 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 23635411 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
-| Runs | 6 live: run-46818590 running at architecture_review; run-b15e5635 running at milestone_review; run-85fac69e running at consult_testing; run-3a12b42e running at technical_lead; run-3acdf88d running at principal_architect; run-c6ffd660 running at release. |
+| Harness | ad5a4c6a committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
+| Runs | 6 live: run-85fac69e running at principal_architect; run-e320a191 running at architecture_review; run-46818590 running at acceptance_author_2; run-e6029407 running at specialist_backend_6; run-3acdf88d running at acceptance_author_0; run-e056cd1b running at principal_architect. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -34,7 +34,7 @@ Kept by hand (the table above is written by `loop.sh state`):
   - Delivered: 17 small-brief runs, all with full hidden marks; two with known defects, two with 12 defects left open (reviews in `reports/product-reviews/`).
   - Not delivered: textkit-lib 7/8, 5/7, honest (LF.2295); roombook-api 10/10, 5/5 (under-claim).
   - **Silent loss:** web-todo 10/10, 5/6, an empty title stored on an edit (LF.2296, LF.2298).
-  - Earlier, clean on 0aedd58c: wordstats-cli 8/8, hours-cli 9/9 (cuts), notes-api-hono 9/9, polls-api 8/9 (**silent loss**, LF.2290; left the held-out set, a new brief is owed).
+  - Earlier, clean on 0aedd58c: three small briefs full, polls-api 8/9 (**silent loss**, LF.2290; a new held-out brief is owed).
 - 12-19 21:00-23:30: 9 runs scored, all mixed (reviews `reports/product-reviews/2026-12-19-*.md`): all hidden tests pass in 8 (reading-list, openhours, pantry, dupes, guestbook, splitbill, accesslog, league);
   signups-api 0/10, **silent loss** (the start file ran the system's Python; fixed, LF.2303). Filed from them: plan section 3.3.
 - Deploys 12-19/20: LF.2290-2306; the latest is d4a48a13 (12-20 about 02:23 JST, live runs resumed).
@@ -64,7 +64,7 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**01-01:** Fix first: M2.22 (tasks-api-change 15/15 in a failed run: its suite never reached the service), M2.37 (unit tests never run on existing code, so chained part 2 stops), M2.45 (pantry-api 0/10: fixer could not reach the faulty file, then the two-rounds stop ended it), M2.38 (good test repairs undone), M2.42 (product bent to a test ruled wrong: hours-cli loses hours), M2.43 (typed pages never type-checked: medium-1's sign-in does nothing), M2.18 (stale results), M2.21 (impossible page tests), M2.32 (a release hold whose fix nobody builds), M2.34 (plans rejected over the suite's file: 809 min). Small-brief losses: pantry-api 0/10 (M2.45), wordstats-cli 7/8 (M2.12).
+**01-01:** Fix first: M2.22 (tasks-api-change 15/15 in a failed run: its suite never reached the service), M2.37 (unit tests never run on existing code, so chained part 2 stops), M2.45 (pantry-api 0/10: fixer could not reach the faulty file, then the two-rounds stop ended it), M2.38 (good test repairs undone), M2.42 and M2.61 (product bent to a wrong test: hours-cli, reading-list 8/10), M2.43 (typed pages never type-checked: medium-1's sign-in does nothing), M2.18 (stale results), M2.21 (impossible page tests), M2.32 (a release hold whose fix nobody builds), M2.34 (plans rejected over the suite's file: 809 min). Small-brief losses: pantry-api 0/10 (M2.45), wordstats-cli 7/8 (M2.12), reading-list 8/10 (M2.61).
 medium-1 whole: 17/17 four times of four. Chains that stopped at part 2: medium-1 16/17 (M2.13), 15/17 (M2.26), medium-2 19/20 (M2.16). medium-2 again after part 1 (M2.33), continued by hand 01-02, then part 2 (M2.37).
 **12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Two starts cancelled for refused chained cuts (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Eight at once since 01-01: six queue
 lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;

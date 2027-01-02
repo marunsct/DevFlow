@@ -620,6 +620,17 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   TypeError on a value looked up among the product's answers (`find`, `filter`, an index) is not the test's own fault; such a
   line is noted, not sent back, and judged by the first real run. Count how many dry-run findings in this Measure run were of
   this kind. Review: `reports/product-reviews/2027-01-02-m2-medium-2-whole-third.md`.
+- M2.61 Locked tests that contradict the specification's own text bend a right product (fullstack-reading-list, arm line 134:
+  **8/10, a silent loss**; its three earlier runs 10/10). The contract fixes the region's text as `Finished: N` and the first build
+  showed it. Seven lines of the locked suite demand the bare number, so a fixer removed the word, and the page shows a lone
+  `3`. A plan that put it back was undone as worse. Later a dispute's repair made one test expect `Finished: N` while the
+  others still demand `3`, and it was locked without a run: no product can pass that suite. Fix, in code: (1) before the
+  lock, compare each whole-text expectation on a named control with the text the contract fixes for it; a contradiction goes
+  back to the author; (2) a repaired test is run on the product before it is locked, and if it fails where the old one
+  passed, or asks for another text of the same control than a passing test does, it goes back once; (3) a fix that
+  removes text the contract fixes is not accepted, the test goes to the dispute; (4) an open deviation from the contract that
+  a person sees on the page counts as a known defect in the verdict. Same family as M2.42. Review:
+  `reports/product-reviews/2027-01-02-m2-fullstack-reading-list-fourth.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

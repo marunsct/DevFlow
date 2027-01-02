@@ -593,6 +593,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   an id (`#entries-list`) goes back once for the name a person reads; in the region check, an element of the right role
   whose id is that name counts as present, and a finding says "the list has no accessible name" when that is the cause.
   Review: `reports/product-reviews/2027-01-02-m2-guestbook-app-fourth.md`.
+- M2.57 Worked examples with wrong figures pass through the specification and the README (splitbill-cli, arm line 142,
+  10/10). The specification's contract gave wrong balances for the brief's own sample; the locked tests had them right.
+  The README copied the wrong ones, its repair made a new wrong figure, and the release called the product in breach of its
+  contract. Fix, in code: run each README example whose command and input file are in the product and compare the
+  output, before the milestone review; and when a contract line's output contradicts a passing locked test of the same
+  command and input, the contract line is corrected and the product is not blamed. Review:
+  `reports/product-reviews/2027-01-02-m2-splitbill-cli-fourth.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
@@ -638,6 +645,8 @@ boundary, a shakedown, then the frozen week (no deploys but an outcome-changing 
    override of the vulnerable dependency, confirmed by the milestone review three minutes before release): the release
    gap quoted the earlier review round. Re-check a gating finding against the shipped files (or the dependency resolution)
    before listing it as open.
+   Second case in Measure run 2: splitbill-cli (arm line 142), where the milestone review one minute earlier says the
+   finding "is fixed" and accepts the sprint. The last review of a finding decides whether it is open.
 14. With ten runs on an 8-slot server, the start gate's model probe got "HTTP 503 The server is busy; retry later" and
    refused a run ("the models are not all ready"); a second probe passed. A busy answer from a server that lists the
    model is a server at capacity, not one that is down: wait and retry within the probe before refusing.

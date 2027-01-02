@@ -1,5 +1,5 @@
 """A failing unit test file beside a green locked suite is repaired on its own before it is raised (LF.2338, behind
-`UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE`, off until measured).
+`UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE`, off in code, on in compose).
 
 Measured over 7 days: 24 of 294 runs ended "exhausted remediation attempts; every acceptance test due passes and only
 the unit tests fail". All 24 passed every hidden test, yet 22 were not delivered (a unit test set aside is a cut,
@@ -501,4 +501,5 @@ __all__ = ["HELD", "KEPT", "LEAST_OF_ITS_LINES", "MOST_FILES", "NAME", "ON_BY_DE
 
 
 declare_switch("UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE", "Unit test signal", signal=SAID, record=RECORD_KIND,
+               on="measured over 156 runs, half with it: no time lost, and no run with it lost a hidden test (2027-01-02)",
                review_by="2027-01-31")

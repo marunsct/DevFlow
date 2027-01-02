@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 18:41 JST (written by `loop.sh state`). Harness 3bb38313 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-0772c46b running at advice_review_ui_ux; run-e6029407 running at acceptance_review_4; run-e320a191 running at defect_remediation; run-d35ceff9 running at acceptance_author_3; run-83aae963 running at architecture_review; run-46818590 running at defect_fix_1_3
-**Last scored:** run-3acdf88d notes-api-csharp 9/9 (completed, 139 active min (81 paced, 58 waited on the model), handoff 1.0; scored 01-02 18:33 JST); run-e056cd1b isbn-lib 9/9 (completed, 102 active min (49 paced, 52 waited on the model), handoff 1.0; scored 01-02 18:33 JST); run-3a12b42e expenses-api 10/10 (completed, 117 active min (60 paced, 57 waited on the model), handoff 1.0; scored 01-02 17:36 JST).
+**As of:** 01-02 19:04 JST (written by `loop.sh state`). Harness 096ffa8d committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-85fac69e running at acceptance_author_2; run-d35ceff9 running at defect_fix_2_2; run-83aae963 running at acceptance_author_2; run-e6029407 running at acceptance_author_4; run-15063b79 running at principal_architect; run-12ae8941 running at acceptance_author_0
+**Last scored:** run-0772c46b accesslog-cli 9/9 (completed, 86 active min (39 paced, 47 waited on the model), handoff 1.0; scored 01-02 19:03 JST); run-3acdf88d notes-api-csharp 9/9 (completed, 139 active min (81 paced, 58 waited on the model), handoff 1.0; scored 01-02 18:33 JST); run-e056cd1b isbn-lib 9/9 (completed, 102 active min (49 paced, 52 waited on the model), handoff 1.0; scored 01-02 18:33 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 3bb38313 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
-| Runs | 6 live: run-0772c46b running at advice_review_ui_ux; run-e6029407 running at acceptance_review_4; run-e320a191 running at defect_remediation; run-d35ceff9 running at acceptance_author_3; run-83aae963 running at architecture_review; run-46818590 running at defect_fix_1_3. |
+| Harness | 096ffa8d committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
+| Runs | 6 live: run-85fac69e running at acceptance_author_2; run-d35ceff9 running at defect_fix_2_2; run-83aae963 running at acceptance_author_2; run-e6029407 running at acceptance_author_4; run-15063b79 running at principal_architect; run-12ae8941 running at acceptance_author_0. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

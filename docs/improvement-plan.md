@@ -555,6 +555,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   statements and must write the two results one input would give; only a pair with two different results is a finding,
   and only such a finding reaches the design review or the delivery. Replay it on the stored 159 before building: if
   it confirms almost none, remove the check.
+  The check "one command gives two results by the order of its options" has the same fault: on accesslog-cli (arm line 151)
+  the second line says "the same one line as ...", and the finding held the specification back twice as product-breaking, 12
+  minutes. The only run of this Measure run with it. Compare two outputs only when both are literal text.
 - M2.51 The delivery said "every locked test passes at release" with two of 92 failing (textkit-lib): the failing tests belong
   to a deferred criterion, which the count leaves out. The line is in 25 completed runs; how many are untrue is not
   counted. Fix: say it only when no locked test fails, else "every locked test of the criteria not deferred passes",

@@ -97,6 +97,31 @@ at the lock, a repair keeps its distinguishing input, a held bound settled only 
 and its switch `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` (off, an arm for the next queue), C's rework (two switches, off;
 23 finished). Still open: the model halves of 3 and 7 (offline replays need the model), 8's band recalibration once paced
 rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
+**Order of work after the deep review of Measure run 2** (01-02; `reports/reviews/2027-01-02-fable-measure-run-2-review.md` and its five angle
+reports, which hold the evidence and "how to tell" for each). Each item is independent; a new check is replayed over stored products first.
+- R1 A product that passes its locked suite goes to release in one pass: a review finding to one fixer held to the files it names, put back if
+  the suite turns red; planned again only when a locked test fails or the product does not start (time 3.1). Switch, off until measured.
+- R2 A failing locked test is judged at the first test run after a build, before any fixer; one that fails in its own code goes back to its
+  author unjudged (tests 1). Switch, off until measured.
+- R3 Each release sentence carries the product it was observed on and the files it names; changed since, it is measured again or printed
+  under "said earlier, not checked again" and cannot change the verdict, code review findings after an escalation included (verdicts C).
+- R4 A unit test that still fails on the shipped product gets one fix, and is named first, as a known defect (verdicts A; with M2.55).
+- R5 Chains: a part that is not the last goes on when it starts and the tests of its handed-on interface and of earlier parts pass; its
+  release findings go into the next part's brief; one retry of a failed part; the full verdict on the last part only; the limit of
+  three parts follows the brief's size; carried tests go through the dispute first (medium 1-3).
+- R6 The specification is revised by edits, for findings held as product-breaking only (time 3.2). Switch, off until measured.
+- R7 Suite review ends at a round that closed none of the open points before it; a finding that calls a test wrong locks it contested
+  (time 3.4, tests 2). Switch, off until measured.
+- R8 `loop.sh replay-check`: any check, old version against new, over stored products. Required before an always-on check is merged.
+- R9 Cached tokens on the run card (item 43).
+- R10 Remove: `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, `OPEN_POINTS_HELD_TO_THE_BRIEF`, release sentences that say nothing is wrong
+  ("nothing added", suite remarks that find no fault), a deferred criterion called a cut when its only failing test was ruled wrong.
+- Next Measure run: two groups crossed over 39 briefs x 4. Judging: R2, `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`,
+  `EXPECTED_VALUES_WORKED_OUT_BLIND`, `UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF`. One pass: R1, R6, R7. Judged on hidden and quality marks, the share of
+  right products called "delivered", and model time at the pace of one call alone.
+- After R5: a brief of 55 to 65 criteria, twice whole and twice chained.
+- Open: a ruling on one locked test covers one of the same title in another file; rulings (125 stored) name no file, so record it first.
+
 **The Fix batch after Measure run 2** (built 01-02, LF.2466-LF.2563, with the cache changes LF.2456-LF.2462; the 63 entries with
 their evidence are in `docs/archive/plans/measure-run-2-filed.md`). Left over from it:
 - M2.9 Two kinds of locked test no product can pass, for a check before the lock: an array compared with an object, and a

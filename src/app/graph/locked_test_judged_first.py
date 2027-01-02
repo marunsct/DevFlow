@@ -208,8 +208,11 @@ def _links(root: str | Path | None) -> list[dict[str, Any]]:
 def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], tests: Iterable[Any]) -> list[str]:
     """Keep as contested each locked test of `tests` (their names) that a line the suite is locked with open names as
     asserting a result the brief never gives - the reading against the brief's line, confirmed in the texts
-    (`suite_against_the_brief.NEVER_GIVES`) - with that line; the set of the last lock replaces the one before. The
-    titles kept. Never raises (LF.2430)."""
+    (`suite_against_the_brief.NEVER_GIVES`) - with that line; the set of the last lock replaces the one before. So is a
+    test whose every criterion id a line says is no criterion of the product (LF.2481): no criterion says its
+    expectation is right, so the brief is asked before a fixer bends the product to it. Measured on one run: such a
+    test typed a good title, expected the refusal of an empty one, and was locked with that line open. The titles kept.
+    Never raises (LF.2430)."""
     try:
         from app.acceptance.expected_values_blind import SAID as WORKED_OUT_BLIND
         from app.acceptance.suite_against_the_brief import NEVER_GIVES, SAID
@@ -221,12 +224,13 @@ def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], t
                  if (SAID in str(line) or WORKED_OUT_BLIND in str(line)) and NEVER_GIVES in str(line)]
         contested = {title_of(name): line[:MOST_EVIDENCE_CHARS] for name in tests or () for line in lines
                      if title_of(name) and names_the_test(line, name)}
+        contested = {**_of_no_criterion(open_problems, tests), **contested}
         data = _read(root)
         if contested or data.get("contested_at_the_lock"):
             data["contested_at_the_lock"] = contested
             _write(root, data)
         if contested:
-            logger.warning("Locked contested on the reading against the brief: %s", ", ".join(contested))
+            logger.warning("Locked contested: %s", ", ".join(contested))
         return list(contested)
     except Exception:  # noqa: BLE001 - nothing kept contested; the test is judged as before
         logger.debug("Could not keep the tests locked contested", exc_info=True)
@@ -269,6 +273,24 @@ def contest_what_was_put_back(root: str | Path | None, titles: Iterable[str], co
     except Exception:  # noqa: BLE001 - the test is judged as before
         logger.debug("Could not keep the corrections put back", exc_info=True)
         return []
+
+
+#: The suite's own line that a test carries the id of no criterion (`suite.gaps`).
+_NO_CRITERION = re.compile(r"\bnames (AC-\d+), which is not a criterion of this product")
+
+
+def _of_no_criterion(open_problems: Iterable[Any], tests: Iterable[Any]) -> dict[str, str]:
+    """Each test of `tests` that carries criterion ids, none of them one of the product's, by its title."""
+    from app.acceptance import junit
+
+    unknown = {found.group(1) for line in open_problems or () if (found := _NO_CRITERION.search(str(line)))}
+    kept: dict[str, str] = {}
+    for name in tests if unknown else ():
+        tags = junit.tags_in(str(name))
+        if tags and set(tags) <= unknown and title_of(name):
+            kept[title_of(name)] = (f"it carries {' and '.join(tags)}, no criterion of this product, so no criterion "
+                                    "says that what it expects is right")
+    return kept
 
 
 def contested_at_the_lock(root: str | Path | None, name: Any) -> str:

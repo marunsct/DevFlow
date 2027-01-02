@@ -22,12 +22,16 @@ SUITE_TEXT_CHARS = 24_000
 
 
 def criteria_text(criteria: Sequence[Criterion], deferred: dict[str, str] | None = None) -> str:
+    from app.acceptance import about_the_suite
+
     deferred = deferred or {}
     lines = []
     for criterion in criteria:
         line = f"- {criterion.id}: {criterion.text}"
         if criterion.id in deferred:
             line += f" (deferred: {deferred[criterion.id]})"
+        elif about_the_suite.is_about_the_suite(criterion.text):
+            line += f" ({about_the_suite.NOTE})"
         lines.append(line)
     return "\n".join(lines)
 

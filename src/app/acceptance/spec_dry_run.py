@@ -9,7 +9,10 @@ product would decide can fail. What is left throws on every product: a name neve
 exist, a method called on the response that it does not have, the response's method compared instead of its result.
 
 An error that could come from the stand-in's own answers (a thrown `Error`, a `JSON.parse` of its text, an index into a
-list it returned as null) is counted as inconclusive, never as a finding. Replayed on the 30 stored locked suites,
+list it returned as null) is counted as inconclusive, never as a finding. So is a value that is not there once the test
+has been given an answer, unless it was read from a member no response has: every answer here is alike, so a test that
+looks for the one refused among two, or for a row by its name, finds none, where a right product gives it one. Measured
+on one run: such a test was sent back twice, 93 minutes, and its author wrote code only this run could reach. Replayed on the 30 stored locked suites,
 each of which passed its hidden tests: see `tests/test_a_spec_dry_run_finds_what_throws_from_a_test_s_own_code.py`.
 
 The regular expressions stay until a measurement says they can go. On a copy of the suite; node is only ever given the

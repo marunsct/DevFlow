@@ -10,6 +10,7 @@ const Module = require('node:module');
 const path = require('node:path');
 const fs = require('node:fs');
 const EventEmitter = require('node:events');
+const { PassThrough } = require('node:stream');
 const childProcess = require('node:child_process');
 
 const [suiteArgument, reportFile, ...specs] = process.argv.slice(2);
@@ -22,6 +23,11 @@ const saveReport = () => fs.writeFileSync(reportFile, JSON.stringify(report));
 // --- stand-ins ---------------------------------------------------------------------------------------------------
 const pending = [];
 const STUB = Symbol('stub');
+// Whether anything of the running file has been given an answer yet (a hook may have kept one for the tests). A value looked up among answers that are all alike (the one
+// that was refused, a row by its name, an entry by its place) is not there, and nothing here tells it from a fault.
+let answered = false;
+// Whether the last member read from a response is one no response has: that value is undefined on every product.
+let noSuchMember = false;
 
 function anything(runsCallbacks) {
   const children = new Map();
@@ -44,6 +50,7 @@ function anything(runsCallbacks) {
     set(_, key, value) { own.set(key, value); return true; },
     has() { return true; },
     apply(_, __, args) {
+      answered = true;
       if (runsCallbacks) {
         for (const arg of args) {
           if (typeof arg === 'function' && !arg[STUB]) {
@@ -64,13 +71,23 @@ const browserSide = () => anything(false);
 
 const responseMethods = new WeakSet();
 function playwrightResponse() {
+  answered = true;
   const response = {
     status: () => 200, ok: () => true, statusText: () => 'OK', url: () => 'http://stub.invalid/',
     json: async () => data(), text: async () => data(), body: async () => Buffer.from(''),
     headers: () => data(), headersArray: () => [], dispose: async () => {},
   };
   for (const value of Object.values(response)) responseMethods.add(value);
-  return response;
+  return membersWatched(response);
+}
+// `then` is read by every `await` and is no member a test asked for.
+function membersWatched(response) {
+  return new Proxy(response, {
+    get(target, key) {
+      if (typeof key === 'string' && key !== 'then') noSuchMember = !(key in target);
+      return target[key];
+    },
+  });
 }
 function requestFixture() {
   const send = async () => playwrightResponse();
@@ -79,32 +96,34 @@ function requestFixture() {
     storageState: async () => data(), dispose: async () => {},
   };
 }
-globalThis.fetch = async () => ({
+globalThis.fetch = async () => (answered = true, membersWatched({
   status: 200, ok: true, statusText: 'OK', url: 'http://stub.invalid/', redirected: false, type: 'basic',
   headers: new Headers(), body: null, bodyUsed: false,
   json: async () => data(), text: async () => data(), arrayBuffer: async () => new ArrayBuffer(0), blob: async () => data(),
   formData: async () => data(), clone() { return this; },
-});
+}));
 
 // --- child processes and time: nothing starts, nothing waits -------------------------------------------------------
 function fakeChild() {
+  answered = true;
   const child = new EventEmitter();
   // Above any pid the kernel gives (at most 2^22), should a signal ever reach the system with it.
   Object.assign(child, { pid: 2 ** 30, exitCode: null, signalCode: null, killed: false, connected: false,
-    stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: new EventEmitter() });
-  child.stdout.setEncoding = child.stderr.setEncoding = () => {};
-  child.stdin.write = child.stdin.end = () => true;
+    // Streams as a started process has them (`resume`, `pipe`, read with `for await`), with nothing said on them.
+    stdout: new PassThrough(), stderr: new PassThrough(), stdin: new PassThrough() });
+  child.stdin.resume();
   child.unref = child.ref = child.disconnect = () => {};
   child.kill = () => {
     child.killed = true; child.exitCode = 0;
+    child.stdout.end(); child.stderr.end();
     setImmediate(() => { child.emit('exit', 0, null); child.emit('close', 0, null); });
     return true;
   };
   return child;
 }
 childProcess.spawn = childProcess.fork = childProcess.exec = childProcess.execFile = () => fakeChild();
-childProcess.spawnSync = () => ({ status: 0, signal: null, stdout: '', stderr: '', output: [] });
-childProcess.execSync = childProcess.execFileSync = () => '';
+childProcess.spawnSync = () => (answered = true, { status: 0, signal: null, stdout: '', stderr: '', output: [] });
+childProcess.execSync = childProcess.execFileSync = () => { answered = true; return ''; };
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...rest) => realSetTimeout(fn, Math.min(Number(ms) || 0, 1), ...rest);
 // A spec stops the service it started by signalling its process group: `process.kill(-child.pid, 'SIGTERM')`. Nothing it
@@ -120,6 +139,9 @@ process.on('uncaughtException', () => {});
 // --- whose fault an error is ---------------------------------------------------------------------------------------
 class OwnFault extends Error {}
 const OWN_TYPE_ERRORS = /is not a function|is not a constructor|is not iterable|Cannot read properties of undefined|Cannot set properties of undefined|Assignment to constant variable/;
+// A value that is not there: the test's own fault before any answer was given, or on a member no response has. After an
+// answer it may be what a right product would have given, so the suite's first real run says whose fault it is.
+const NOT_THERE = /is not iterable|(?:read|set) properties of undefined/;
 const inSuite = (file) => file.startsWith(suiteDir + path.sep);
 
 function topFrame(error) {
@@ -133,6 +155,7 @@ function topFrame(error) {
 function isOwn(error) {
   if (error instanceof OwnFault) return true;
   if (!(error instanceof ReferenceError || (error instanceof TypeError && OWN_TYPE_ERRORS.test(error.message)))) return false;
+  if (NOT_THERE.test(error.message) && answered && !noSuchMember) return false;
   return inSuite(topFrame(error).file);
 }
 function note(error, file, test) {
@@ -364,6 +387,7 @@ for (const extension of ['.ts', '.mts', '.cts']) Module._extensions[extension] =
     const file = path.join(suiteDir, relative);
     scope = newScope(null);
     report.files += 1;
+    answered = noSuchMember = false;
     const top = scope;
     try {
       require(file);

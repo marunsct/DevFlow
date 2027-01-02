@@ -93,8 +93,16 @@ _FAILS_A_CORRECT_PRODUCT = re.compile(
     r"\b(?:on|for) a correct product\b|regardless of whether the product|\bno product (?:could|can) pass\b"
     r"|\bcannot pass for any product\b|\beven though the product correctly\b", re.I)
 
+#: Said by a finding that no product at all can pass a test, however it is worded around the product: "No product that
+#: meets the criteria can pass this test", "can never pass, whatever the product does".
+_NO_PRODUCT_CAN_PASS = re.compile(
+    r"\bno (?:\w+ )?product\b[^.;]{0,60}?\b(?:could|can|will) (?:ever )?(?:pass|satisfy|meet)\b"
+    r"|\bcannot pass for any product\b|\b(?:can|could|will) never pass\b[^.;]{0,40}\b(?:whatever|any|no matter)\b", re.I)
+
 #: The suite's state key that says the one repair before the lock was made.
 REPAIRED_BEFORE_THE_LOCK = "correct_product_repaired_once"
+#: The suite's state key that says the second one was: only for a test the next review says no product can pass.
+REPAIRED_AGAIN_BEFORE_THE_LOCK = "no_product_can_pass_repaired_again"
 
 
 def fails_a_correct_product(findings: Iterable[Any], graded: dict[str, str] | None) -> list[str]:
@@ -113,11 +121,16 @@ def fails_a_correct_product(findings: Iterable[Any], graded: dict[str, str] | No
     found = []
     for finding in dict.fromkeys(str(item) for item in findings):
         severity = str(graded.get(finding) or "minor")
-        says_so = bool(_FAILS_A_CORRECT_PRODUCT.search(finding))
+        says_so = bool(_FAILS_A_CORRECT_PRODUCT.search(finding) or _NO_PRODUCT_CAN_PASS.search(finding))
         only_too_weak = not says_so and bool(_TOO_WEAK.search(finding))
         if (severity == "blocking" and not only_too_weak) or (_gates(severity) and says_so):
             found.append(finding)
     return found
+
+
+def no_product_can_pass(findings: Iterable[Any], graded: dict[str, str] | None) -> list[str]:
+    """Of the findings that a test fails on a correct product, those that say in words that no product can pass it."""
+    return [finding for finding in fails_a_correct_product(findings, graded) if _NO_PRODUCT_CAN_PASS.search(finding)]
 
 
 def repair_before_the_lock(root: Any, findings: Iterable[Any], graded: dict[str, str] | None) -> list[str]:
@@ -128,18 +141,23 @@ def repair_before_the_lock(root: Any, findings: Iterable[Any], graded: dict[str,
     blocking finding that a test left a record behind which made a later test fail "even though the product correctly
     rejected" the request. Fix rounds ran against that suite for 88 minutes before the harness's own check reached the
     same conclusion and reopened it; the repair took two more hours. Once per suite, so a repair that did not take
-    locks as before. Never raises.
+    locks as before - but for a test the review after that repair says, in those words, that no product can pass: it
+    goes back once more, alone (LF.2477). Measured on one run, the repair itself wrote a wrong expected value, the next
+    review said "No product that meets the criteria can pass this test" and gave the right one, and the suite locked
+    with that remark; a dispute made the one-word change 35 minutes and one failed sprint later. Never raises.
     """
     try:
         from app.acceptance import suite
         from app.graph.acceptance_nodes import REPAIR_ONLY
 
-        if suite._state(root).get(REPAIRED_BEFORE_THE_LOCK):
+        kept = suite._state(root)
+        if kept.get(REPAIRED_AGAIN_BEFORE_THE_LOCK):
             return []
-        found = fails_a_correct_product(findings, graded)
+        again = bool(kept.get(REPAIRED_BEFORE_THE_LOCK))
+        found = no_product_can_pass(findings, graded) if again else fails_a_correct_product(findings, graded)
         if not found:
             return []
-        suite._save_state(root, {**suite._state(root), REPAIRED_BEFORE_THE_LOCK: True})
+        suite._save_state(root, {**kept, (REPAIRED_AGAIN_BEFORE_THE_LOCK if again else REPAIRED_BEFORE_THE_LOCK): True})
         return [REPAIR_ONLY, *found]
     except Exception as error:  # noqa: BLE001 - the suite locks as before
         from app.observability.degraded import degraded

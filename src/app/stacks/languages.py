@@ -1344,6 +1344,14 @@ def helper_readings_by_suffix() -> dict[str, object]:
     return readings
 
 
+def readings_before_the_lock_by_suffix() -> dict[str, object]:
+    """Per test-file suffix, the pack module that reads what a suite's tests expect, type and narrow by
+    (`app.acceptance.read_before_the_lock`); a language with none is not read."""
+    from app.stacks.packs import _javascript_before_the_lock
+
+    return {suffix: _javascript_before_the_lock for suffix in (".js", ".mjs", ".cjs", ".ts", ".mts", ".tsx", ".jsx")}
+
+
 #: How the table's languages write code inside a quoted literal, each pattern with a group `code` (LF.2427,
 #: `app.acceptance.suite_against_itself`): `${...}` (JavaScript's templates, Kotlin, Swift's `\(...)` aside), `#{...}`
 #: (Ruby, Elixir), and `{...}` in a literal opened with a prefix that formats it (`FORMATTING_PREFIX`: Python's `f`,
@@ -1369,6 +1377,6 @@ LOCKFILE_PATTERN = "|".join(re.escape(name) for name in LOCKFILES)
 __all__ = [
     "BUILT_BY_NAME", "GENERATED_BESIDE", "Gap", "INSTALLED", "LANGUAGES", "LOCKFILES", "LOCKFILE_PATTERN",
     "LanguageSupport", "MANIFESTS", "NOT_THE_PRODUCT", "TEST_FILE_PATTERNS", "TOOL_FOLDERS", "TreeReading",
-    "helper_readings_by_suffix", "image_for_executable",
+    "helper_readings_by_suffix", "image_for_executable", "readings_before_the_lock_by_suffix",
     "image_of", "is_generated", "is_manifest", "language",
 ]

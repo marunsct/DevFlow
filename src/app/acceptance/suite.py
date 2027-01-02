@@ -396,11 +396,17 @@ def findings_about_the_suite(findings: list[str]) -> list[str]:
     ]
 
 def coverage(repo_root: str | Path) -> dict[str, list[str]]:
-    """Each criterion and change-request id, with the names of the tests that carry it."""
+    """Each criterion and change-request id, with the names of the tests that carry it; a criterion about the suite
+    itself is carried by the harness's own run of any suite that has a test (LF.2484)."""
+    from app.acceptance import about_the_suite
+
     covered: dict[str, list[str]] = {}
     for _, name in declared_tests(repo_root):
         for tag in junit.tags_in(name):
             covered.setdefault(tag, []).append(name)
+    for criterion in criteria(repo_root) if covered else ():
+        if criterion.id not in covered and about_the_suite.is_about_the_suite(criterion.text):
+            covered[criterion.id] = [about_the_suite.PROVEN_BY]
     return covered
 
 
@@ -2217,9 +2223,20 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     waiting = sprint_scope.waiting_tests(repo_root)
     # A criterion a later sprint delivers is neither failing nor untested: its tests are not run until then (LF.1265).
     later = set(sprint_scope.not_yet_due(repo_root))
+    # A criterion about the suite itself is judged by this run of it, whatever a test of it that starts the suite
+    # again says (LF.2484).
+    from app.acceptance import about_the_suite
+
+    own_runs = about_the_suite.tests_that_run_their_own_suite(repo_root)
+    finished = [test.outcome for test in result.report.tests if test.outcome in ("passed", "failed")]
 
     def judge(item_id: str, text: str) -> CriterionResult:
         tests = by_tag.get(item_id, [])
+        if item_id not in excused and item_id not in later and all(
+                any(name in test.name for name in own_runs) for test in tests) and (
+                shown := about_the_suite.proof(text, finished.count("passed"), finished.count("failed"),
+                                               result.exit_code)):
+            return CriterionResult(id=item_id, text=text, status="passed", tests=[shown])
         # A criterion about the whole interface whose every test needs a later sprint's work is not due yet
         # (`CROSS_CUTTING_CRITERIA_BY_SPRINT`): it is due a sprint at a time, for what each sprint has built.
         not_built_yet = False
@@ -5296,7 +5313,11 @@ def reads_of_what_the_test_does_not_have(repo_root: str | Path) -> list[str]:
         return []
     root = Path(repo_root)
     problems: list[str] = []
-    for path in suite_files(repo_root):
+    from app.acceptance.files_tests_run import files_tests_run
+
+    # Never the server script the suite's configuration starts: that one is right to read `PORT` (LF.2479).
+    for path in files_tests_run(root, suite_files(repo_root), lambda text: bool(_A_TEST_STARTS.search(text)),
+                                _files_they_import):
         if path.suffix.lower() not in (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"):
             continue
         try:
@@ -7576,6 +7597,9 @@ NOTES_FILE = f"{contract.HARNESS_DIR}/suite-notes.json"
 #: How a note opens.
 NOT_ACTED_ON = "Read in a locked test's text and not acted on, because the test named does not fail in the last measurement"
 
+#: How the note opens of a finding the suite was reopened for once and that stands after the repair (LF.2479).
+REOPENED_ONCE = "Read in a locked test's text and not acted on again, because it stood after the suite was repaired for it"
+
 
 def _the_tests_at(repo_root: str | Path, finding: str) -> list[str]:
     """The titles of the tests a finding points at, by the file and lines it names, or by its own `name`; [] for none."""
@@ -7624,6 +7648,7 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
         reading = getattr(found, "read_from_text", None)
         if reading is None or not is_locked(repo_root):
             return list(found)
+        from app.acceptance.check_findings import has_reopened_the_suite
         report = getattr(result, "report", None)
         tests = list(getattr(report, "tests", None) or ())
         nothing_measured = str(getattr(result, "problem", "") or "").startswith(PRODUCT_DID_NOT_START)
@@ -7635,13 +7660,18 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
         kept: list[str] = []
         notes: list[str] = []
         for finding in found:
+            if finding in reading and has_reopened_the_suite(repo_root, finding):
+                # It was sent, repaired for and locked again once: a test it names that still fails is for a dispute.
+                notes.append(f"{REOPENED_ONCE}: {finding}")
+                continue
             titles = _the_tests_at(repo_root, finding) if finding in reading else []
             if not titles or any(_fails(title, failing) for title in titles):
                 kept.append(finding)
             else:
                 notes.append(f"{NOT_ACTED_ON}: {finding}")
         if notes:
-            logger.warning("%d finding(s) read in the locked tests' text left as notes: the tests they name do not fail", len(notes))
+            logger.warning("%d finding(s) read in the locked tests' text left as notes: the tests they name do not fail, "
+                           "or the suite was reopened for them before", len(notes))
             _keep_notes(repo_root, notes)
         return kept
     except Exception:  # noqa: BLE001 - as before: every finding acts
@@ -7817,9 +7847,11 @@ _ADVICE = (items_found_again_after_an_action, answers_read_without_their_status)
 
 
 def advice_about_the_suite(repo_root: str | Path) -> list[str]:
-    """Every finding of the checks in `_ADVICE`; never raises."""
+    """Every finding of the checks in `_ADVICE`, and where page tests begin differently (LF.2483); never raises."""
     try:
-        return [finding for check in _ADVICE for finding in check(repo_root)]
+        from app.acceptance.read_before_the_lock import first_steps_that_differ
+
+        return [finding for check in (*_ADVICE, first_steps_that_differ) for finding in check(repo_root)]
     except Exception:  # noqa: BLE001 - advice that cannot be read is not given
         logger.debug("Could not read the suite's code for advice", exc_info=True)
         return []

@@ -213,6 +213,7 @@ x-app-env: &app-env
   MUTATED_LINE_JUDGED_FIRST: ${MUTATED_LINE_JUDGED_FIRST:-off}
   UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF: ${UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF:-off}
   RELEASE_HOLD_ONE_FIXER: ${RELEASE_HOLD_ONE_FIXER:-off}
+  CHAIN_GOES_ON_FROM_A_NEARLY_DONE_PART: ${CHAIN_GOES_ON_FROM_A_NEARLY_DONE_PART:-off}
   # Serving review 2026-12-21, item 6: a call held by a reasoning-off budget keeps its conversation's effort name where budgets are enforced; off until measured.
   ONE_EFFORT_NAME_A_CONVERSATION: ${ONE_EFFORT_NAME_A_CONVERSATION:-off}
   # OR.15: the product's own start not run again on code unchanged since it last ran; off until measured.

@@ -473,6 +473,9 @@ def lock(repo_root: str | Path) -> dict[str, str]:
     from app.acceptance import suite_repair
 
     suite_repair.closed(repo_root)
+    from app.stacks import existing_project
+
+    existing_project.adopt_the_suite_s_command(repo_root, _command(repo_root))
     # A reopened suite's findings go to its writers first, not compared with the rounds before this lock.
     from app.acceptance import check_findings
 
@@ -1482,7 +1485,7 @@ class AcceptanceResult:
 def _command(repo_root: str | Path) -> tuple[list[str], str, str] | None:
     """(argv, report path relative to the project, project) for this run's suite."""
     found = contract.the_pack(repo_root)
-    if found is not None:
+    if found is not None and contract.runs_the_suite(*found):
         pack, record = found
         return list(record.get("acceptance_test") or pack.acceptance_test), pack.acceptance_report, str(record.get("project"))
     suite_dir = directory(repo_root)
@@ -1710,7 +1713,8 @@ def _no_report(project_dir: Path, report_path: str, started: float, command: str
 def _declared_runs(repo_root: str | Path) -> list[tuple[list[str], str]]:
     """The runners this suite's `run.json` lists, when it lists more than one and no pack decides; else []."""
     suite_dir = directory(repo_root)
-    if suite_dir is None or contract.the_pack(repo_root) is not None:
+    found = contract.the_pack(repo_root)
+    if suite_dir is None or (found is not None and contract.runs_the_suite(*found)):
         return []
     try:
         runs = _the_runs(json.loads((suite_dir / DECLARED_COMMAND_FILE).read_text(encoding="utf-8")))
@@ -2218,8 +2222,13 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     # also needs a later sprint's work fails until then, whatever it carries.
     # See `sprint_scope.waiting_tests`. A criterion with no other test keeps
     # them all, as before.
-    from app.acceptance import sprint_scope
+    from app.acceptance import earlier_tests, sprint_scope
 
+    # A criterion this run has tests for is judged by them, not by a test the product came with that carries the same
+    # number of an earlier brief (M2.26).
+    earlier = earlier_tests.names(repo_root)
+    for tag, tests in by_tag.items() if earlier else ():
+        by_tag[tag] = [t for t in tests if not earlier_tests.is_one(t.name, earlier)] or tests
     waiting = sprint_scope.waiting_tests(repo_root)
     # A criterion a later sprint delivers is neither failing nor untested: its tests are not run until then (LF.1265).
     later = set(sprint_scope.not_yet_due(repo_root))
@@ -7477,7 +7486,8 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
     passes too much never charges the product for anything, so they stay with
     the review.
     """
-    from app.acceptance import ids_read_without_a_create, spec_dry_run, suite_against_itself
+    from app.acceptance import (ids_read_without_a_create, spec_dry_run, suite_against_itself, suite_reaches_the_product,
+                                the_way_in)
 
     # These have measured what they say: the spec was run with the product stood in for, or a failure of this run is
     # part of the finding. `findings_that_reopen` leaves them alone.
@@ -7486,6 +7496,8 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
     checks: dict[str, str] = {}
     measured = [
         *_by(checks, "spec_dry_run", spec_dry_run.findings(repo_root)),
+        *_by(checks, "suite_reaches_the_product", suite_reaches_the_product.findings(repo_root, result)),
+        *_by(checks, "the_way_in", the_way_in.findings(repo_root, result)),
         *_by(checks, "tests_that_broke_themselves", tests_that_broke_themselves(repo_root, result)),
         *_by(checks, "tests_that_follow_a_record_by_the_text_they_change",
              tests_that_follow_a_record_by_the_text_they_change(repo_root, result)),

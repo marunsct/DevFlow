@@ -328,8 +328,12 @@ score)
   # The benchmark is the one whose brief this run was started from, by content: the brief last started on the host
   # belongs to whichever port started last (measured: a web-todo run scored against the full-stack hidden tests).
   name="${3:-}"
+  # A part of a brief built in parts is scored against the whole brief's benchmark: the brief its first run was started from.
+  from_run=$(docker compose exec -T worker cat "/app/data/workspaces/default/workspace-$run/.harness/chained-parts.json" 2>/dev/null \
+    | "$PY" "$ROOT/scripts/bench/brief_match.py" --first-run "$run" 2>/dev/null) || true
+  from_run="${from_run:-$run}"
   if [ -z "$name" ]; then
-    first=$("${DB[@]}" "select document_paths from runs where run_id='$run'" 2>/dev/null \
+    first=$("${DB[@]}" "select document_paths from runs where run_id='$from_run'" 2>/dev/null \
       | "$PY" -c 'import json,sys;p=json.loads(sys.stdin.read() or "[]");print(p[0] if len(p)==1 else "")' 2>/dev/null)
     [ -n "$first" ] && name=$(docker compose exec -T worker cat "$first" 2>/dev/null \
       | "$PY" "$ROOT/scripts/bench/brief_match.py" --benchmark-of "$ROOT/benchmarks" 2>/dev/null)
@@ -372,7 +376,7 @@ score)
   # Whether the run was started from this benchmark's own brief, by content:
   # every benchmark's brief is named brief.md (Initiative W.1, score.py).
   own=""
-  doc=$("${DB[@]}" "select document_paths from runs where run_id='$run'" 2>/dev/null \
+  doc=$("${DB[@]}" "select document_paths from runs where run_id='$from_run'" 2>/dev/null \
     | "$PY" -c 'import json,sys;p=json.loads(sys.stdin.read() or "[]");print(p[0] if len(p)==1 else "")' 2>/dev/null)
   if [ -n "$doc" ] && docker compose exec -T worker test -f "$doc"; then
     # Normalised text and a similarity, not a byte comparison (Initiative AN).
@@ -402,7 +406,7 @@ score)
   # STATE.md's generated block names the newest scores (HR2.O.2).
   "$PY" "$HERE/state_blocks.py" >/dev/null 2>&1 || true
   # The score alone - no test names - for the outcome dashboard (app.server.outcomes).
-  "$PY" -c 'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d.get(k) for k in ("benchmark","passed","total","score","quality_passed","quality_total","completion_gaps","brief_mismatch","model","endpoint","silent_loss","hidden_lost","edges_lost","rig_miss","hidden_outcome")}))' "data/bench/$run.json" \
+  "$PY" -c 'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d.get(k) for k in ("benchmark","passed","total","score","quality_passed","quality_total","completion_gaps","brief_mismatch","model","endpoint","silent_loss","hidden_lost","edges_lost","rig_miss","hidden_outcome","part","whole_brief_score")}))' "data/bench/$run.json" \
     | docker compose exec -T worker sh -c "mkdir -p /app/data/outcomes && cat > /app/data/outcomes/$run.json" || true
   # The hidden tests and the copy they ran against leave the worker at once:
   # it is the container the harness's agents work in. Only this score's: score.py removes its own work folder, and

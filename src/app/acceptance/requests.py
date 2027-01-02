@@ -123,7 +123,7 @@ def shares_one_service(repo_root: str | Path) -> bool:
 
 def _how_to_write_them(repo_root: str | Path, project: str, acceptance_dir: str, stack: Any) -> str:
     found = contract.the_pack(repo_root)
-    if found is not None:
+    if found is not None and contract.runs_the_suite(*found):
         pack, record = found
         command = " ".join(record.get("acceptance_test") or pack.acceptance_test)
         guide = pack.filled(pack.acceptance_guide, project, record.get('title') or project, record.get('package'))

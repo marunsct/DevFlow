@@ -187,7 +187,8 @@ def with_the_scores(row: dict, bench: Path = Path("data/bench")) -> dict:
             row["benchmark"] = scored["benchmark"]
         # Counts the hidden score hides at its ceiling (HR2.E.3): two runs an arm scoring 1.0 and 0.9 read "0.95";
         # "one hidden test lost" is what the arm comparison needs.
-        if isinstance(scored.get("total"), int) and isinstance(scored.get("passed"), int):
+        if isinstance(scored.get("total"), int) and isinstance(scored.get("passed"), int) \
+                and not (scored.get("part") or {}).get("goes_on"):
             row["hidden_tests_failed"] = scored["total"] - scored["passed"]
         if "false_acceptance" in scored:
             row["false_acceptance"] = 1 if scored.get("false_acceptance") else 0

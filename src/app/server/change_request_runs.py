@@ -10,7 +10,8 @@ the old acceptance tests are files of the product, and the brief is the
 change.
 
 Left behind: the harness's records of the old run (`.harness`, whose locked
-suite and contract belong to that run) and what installs and test runs make,
+suite belongs to that run; the project's own record is carried, see
+`app.stacks.existing_project`) and what installs and test runs make,
 which the new run makes again.
 """
 
@@ -105,6 +106,11 @@ def seed_from_run(workspace: Path, finished: Path, run_id: str) -> dict[str, str
             shutil.rmtree(target, ignore_errors=True) if target.is_dir() else target.unlink(missing_ok=True)
         raise SeedError(f"Could not copy that run's product: {str(error)[:200]}") from error
     _enforce_size(workspace, "That run's product")
+    # Of the old run's records, the one that describes the product and not the run: its commands and kept setup, which
+    # every measurement of the new run reads (M2.37).
+    from app.stacks import existing_project
+
+    existing_project.carry(finished, workspace)
     return {"type": "run", "run_id": run_id, "commit": _head(workspace)}
 
 

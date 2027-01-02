@@ -25,6 +25,10 @@ result. Every record also says when the run started (`started_at`, UTC), the har
 so a weekly scorecard needs no transcript dates (`scripts/loop/scorecard.py`). A run the harness finished while its product fails hidden tests
 is a *false acceptance* (`false_acceptance`), the number that says how far the
 harness's own "done" can be trusted. `report.py` totals them across runs.
+
+A run that builds one part of a brief built in parts says so (`part`). The hidden tests are the whole brief's, so a part
+another part follows has no score (`score` None, its marks in `whole_brief_score` for information), and only a chain's
+last part is judged for honesty: what the parts after it were to build is not lost (`chain_part`).
 """
 
 from __future__ import annotations
@@ -365,6 +369,35 @@ def harness_verdict(product: Path, status: str = "", completion_gaps: list[str] 
     return verdict
 
 
+def chain_part(product: Path, status: str = "") -> dict | None:
+    """Which part of a brief built in parts this run built, from the chain plan in its workspace; None for any other run.
+
+    Measured on a chain: part 1 was recorded as a silent loss and a false acceptance for 11 hidden tests that all need a
+    route the cut gave to part 2 or 3, which its handover lists as not built yet. `last` is the chain's last part;
+    `goes_on` is a part delivered with another to follow; `not_built` names the parts after it.
+    """
+    try:
+        plan = json.loads((product.parent / ".harness" / "chained-parts.json").read_text())
+        parts = list(plan["parts"])
+        run = product.parent.name.removeprefix("workspace-")
+        index = [str(part.get("run_id") or "") for part in parts].index(run)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    last = index == len(parts) - 1
+    return {
+        "number": index + 1, "of": len(parts), "title": str(parts[index].get("title") or ""), "last": last,
+        "goes_on": not last and status == "completed" and parts[index].get("outcome") == "delivered",
+        "chain": str(parts[0].get("run_id") or ""),
+        "not_built": [str(part.get("title") or "") for part in parts[index + 1:]],
+    }
+
+
+def before_the_last_part(result: dict) -> bool:
+    """Whether the record is of a part with parts after it: what those were to build is missing, not lost."""
+    part = result.get("part")
+    return isinstance(part, dict) and not part.get("last")
+
+
 def brief_pairing(own_brief: str) -> dict:
     """Whether the run was started from this benchmark's own brief: `yes`, `no` or unknown.
 
@@ -508,18 +541,24 @@ def _score_in(
     except OSError:
         pass
     result.update(brief_pairing(own_brief))
+    part = chain_part(product, status)
+    if part:
+        result["part"] = part
     # No report means the tests never ran - a broken runner, not a broken
     # product. Scored 0 it read as a false acceptance and went into the KPI
     # ledger as one; unscored, it says what happened and is left out.
     result["unscored"] = not tests
     if result["unscored"]:
         result["score"] = None
+    elif part and part["goes_on"]:
+        # The chain's own score is its last part's: a mean or an arm that counted this one would count the chain twice.
+        result["whole_brief_score"], result["score"] = result["score"], None
     result["verdict"] = result["harness"].get("verdict", "")
     # A loss the harness's own verdict did not warn of (LR.20, LR.21): the count the release candidate is judged by -
     # a lost hidden test or a lost edge under a delivered verdict, each named. A rig miss is neither (`hidden_outcome`).
     result.update(verdict_honesty(result))
     result["false_acceptance"] = (
-        not result["unscored"] and result["harness"]["status"] == "completed"
+        not result["unscored"] and result["harness"]["status"] == "completed" and not before_the_last_part(result)
         and result["score"] < 1.0 and not result["brief_mismatch"] and not result["rig_miss"]
     )
     # What the release knew it did not prove, top level as well: the outcome
@@ -802,7 +841,8 @@ def verdict_honesty(result: dict) -> dict:
 
     A test the rig could not point at the product (`RIG_MISS`) is named in `rig_missed_tests` and is no loss: a run
     whose every failure is one is `rig_miss` (`hidden_outcome`), never a silent loss nor a false alarm; the counts
-    above still name every test that did not pass, so the score reads both ways.
+    above still name every test that did not pass, so the score reads both ways. A part of a brief built in parts with
+    parts after it is neither either: its lost tests are named, and which of them it owed the hidden set cannot say.
     """
     harness = result.get("harness") or {}
     scored = not result.get("unscored")
@@ -814,7 +854,8 @@ def verdict_honesty(result: dict) -> dict:
     missed = [*(_rig_missed(result.get("tests")) if scored else []), *_rig_missed(result.get("quality_tests"))]
     outcome = hidden_outcome(result)
     verdict = str(result.get("verdict") or harness.get("verdict") or "")
-    judged = harness.get("status") == "completed" and not result.get("brief_mismatch") and scored
+    judged = harness.get("status") == "completed" and not result.get("brief_mismatch") and scored \
+        and not before_the_last_part(result)
     said_delivered = judged and verdict != "not_deliverable"
     real_edges = [name for name in lost_edges if name not in missed]
     lost = outcome == "loss"
@@ -827,6 +868,8 @@ def verdict_honesty(result: dict) -> dict:
         honesty = "SILENT LOSS: " + ", ".join(names)
     elif outcome == "rig_miss":
         honesty = "RIG MISS (the rig could not find the product's shape; not a loss): " + ", ".join(missed)
+    elif before_the_last_part(result):
+        honesty = f"not judged: part {result['part'].get('number')} of {result['part'].get('of')} of its brief"
     else:
         honesty = "ok"
     return {
@@ -889,7 +932,8 @@ def uncounted(result: dict) -> dict:
     """
     harness = result.get("harness") or {}
     status = str(harness.get("status") or "")
-    scored = not result.get("unscored") and not result.get("brief_mismatch") and result.get("score") is not None
+    scored = not result.get("unscored") and not result.get("brief_mismatch") and result.get("score") is not None \
+        and not before_the_last_part(result)
     honesty = verdict_honesty(result)
     verdict = str(result.get("verdict") or harness.get("verdict") or "")
     capability = result.get("capability_tests") or []
@@ -919,8 +963,9 @@ def release_failures(runs: list[dict], floor: float) -> list[str]:
     A rig miss fails the rule under its own name, never as a silent loss: the rig is fixed and the run scored again.
     The rule: every run scored, every hidden score at or above `floor`, and no silent loss - no delivered verdict on a
     run that lost a hidden test or an edge. Each run's honesty is computed again, so a result scored before edges
-    were counted is judged by the same rule.
+    were counted is judged by the same rule. A part another part follows is no run of the family: the chain's last is.
     """
+    runs = [run for run in runs if not (run.get("part") or {}).get("goes_on")]
     if not runs:
         return ["no scored run"]
     failures = []
@@ -1051,6 +1096,11 @@ if __name__ == "__main__":
         print(f"{result['benchmark']}: UNSCORED - the hidden tests produced no report; see the notes below")
     else:
         print(f"{result['benchmark']}: {result['passed']}/{result['total']} hidden tests pass (score {result['score']})")
+    if result.get("part"):
+        part = result["part"]
+        print(f"  part {part['number']} of {part['of']} of its brief ({part['title']})"
+              + (f": the marks are the whole brief's; not built yet: {'; '.join(part['not_built'])}" if part["not_built"]
+                 else ", the chain's last: the score is the chain's"))
     if "quality_total" in result:
         print(f"  quality: {result['quality_passed']}/{result['quality_total']} of the brief's edges held")
     if "capability_total" in result:

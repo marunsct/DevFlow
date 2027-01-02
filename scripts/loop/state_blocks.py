@@ -57,6 +57,7 @@ def recent_scores(bench: Path, ledger: Path, count: int = 3) -> list[dict]:
             # The paced clock's minutes (LF.2436): its own work and its waits on the model, apart.
             "paced": row.get("paced_minutes", ""), "waited": row.get("waited_minutes", ""),
             "handoff": result.get("handoff_score"),
+            "part": "part {number} of {of}".format(**result["part"]) if result.get("part") else "",
         })
     return out
 
@@ -79,6 +80,7 @@ def render(now: float, head: str, deployed: str, live: list[tuple[str, str, str]
         lines.append("**Live, and stopped in the last day:** none.")
     lines.append("**Last scored:** " + ("; ".join(
         f"{r['run'][:12]} {r['family']} {r['passed']}/{r['total']} ({r['status'] or '?'}"
+        + (f", {r['part']} of its brief" if r.get("part") else "")
         + (", FALSE ACCEPTANCE" if r["false_acceptance"] else "") + (", mixed" if r["mixed"] else "")
         + (f", {float(r['active']):.0f} active min" if r["active"] not in ("", None) else "")
         + (f" ({float(r['paced']):.0f} paced, {float(r['waited']):.0f} waited on the model)"

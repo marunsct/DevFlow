@@ -255,6 +255,10 @@ def exclude_generated(repo_root: str | Path) -> list[str]:
                 continue
             kept.append(name)
         folders[:] = kept
+    # And what the run left by running the product: its tests' data, logs, compiled programs (M2.22).
+    from app.stacks.run_created import left_by_the_run
+
+    found += ["/" + re.sub(r"([\\*?\[])", r"\\\1", name) for name in left_by_the_run(root)]
     exclude = info / "exclude"
     try:
         text = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
@@ -369,6 +373,7 @@ def commit_all(repo_root: str | Path, message: str) -> str | None:
     root = Path(repo_root)
     if not is_repository(root) and not initialise_repository(root):
         return None
+    exclude_generated(root)
     if _git(root, "add", "-A") is None:
         return None
     subject, _, body = message.strip().partition("\n")

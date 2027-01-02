@@ -4695,9 +4695,10 @@ def _not_a_pass_on_no_test(repo_root: str, reports: list[Path], passed: bool, ou
     gate passed it each time, and the service's unit tests - written where the runner does not look - never ran.
     Before any unit test is written or planned, a run of none passes as it did.
     """
+    from app.stacks.unit_test_home import none_collected, none_to_collect
+
     if not passed:
-        return passed, output
-    from app.stacks.unit_test_home import none_collected
+        return none_to_collect(repo_root, reports, output), output
 
     why = none_collected(repo_root, reports, output)
     if not why:

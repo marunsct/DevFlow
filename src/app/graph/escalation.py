@@ -304,7 +304,10 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     lost = [e for e in failing if e.get("id") not in deferred]
     still_held = set(accepted_sprints.still_held_from_an_earlier_sprint(state, lost))
     after = len(deferred) + len([e for e in lost if e.get("id") not in still_held])
-    if after * 2 > len(criteria):
+    from app.graph import undelivered
+
+    # By tests as well as criteria: one failing test of a criterion that holds thirty is not that criterion lost (M2.26).
+    if undelivered.more_than_half(len(deferred), [e for e in lost if e.get("id") not in still_held], len(criteria)):
         record_decision(
             state, update, point="escalation",
             question="The sprint could not be finished: how does the run go on?",
@@ -332,7 +335,7 @@ def escalation(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     bound = chained_parts.must_not_defer(
         state, [str(e.get("id", "")) for e in failing if str(e.get("id", "")).startswith("AC-")])
-    if bound:
+    if bound and not chained_parts.may_go_on(state):
         return _the_foundation_first(state, update, failing, error,
                                      [f"{chained_parts.NO_DEFERRAL_SAID} ({', '.join(bound)})"])
 

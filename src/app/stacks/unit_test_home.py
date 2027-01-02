@@ -196,6 +196,29 @@ def _named_as_a_test(pack: Any, inside: str) -> bool:
     return any(fnmatch.fnmatchcase(name, pattern) for pattern in unit_test_names(pack)) or classify_file(name) == "test"
 
 
+def _no_test_ran(reports: Sequence[str | Path], output: str) -> bool:
+    """Whether a report was read and neither the reports nor the printed totals hold a test."""
+    from app.acceptance import junit
+    from app.tools.sandbox import _the_counts_a_test_run_reported
+
+    read = [junit.read(report) for report in reports]
+    if not any(r.found for r in read) or any(r.tests for r in read):
+        return False
+    return not int(_the_counts_a_test_run_reported({"stdout": str(output or "")}).get("tests") or 0)
+
+
+def none_to_collect(repo_root: str | Path, reports: Sequence[str | Path], output: str) -> bool:
+    """Whether a unit run that exited as a failure only had no test to run: a runner that ends with an error code when
+    it finds none, on a project that has no unit test and was ordered none yet. An existing product may have none when
+    its change starts (M2.37), and "the unit tests fail" then names a fault nobody can find. Never raises."""
+    try:
+        found = _the_pack(repo_root)
+        return (found is not None and _no_test_ran(reports, output)
+                and not any(_unit_tests_ordered(Path(repo_root), *found)))
+    except Exception:  # noqa: BLE001 - the run reads as it did
+        return False
+
+
 def none_collected(repo_root: str | Path, reports: Sequence[str | Path], output: str) -> str:
     """Why a unit run that exited as a pass is not one: it collected no test while unit tests were ordered; "" when it
     collected some, cannot be read, or none was ordered yet (a first round before any test is written). Never raises.
@@ -204,18 +227,10 @@ def none_collected(repo_root: str | Path, reports: Sequence[str | Path], output:
     and the printed totals say no test ran either.
     """
     try:
-        from app.acceptance import junit
-        from app.tools.sandbox import _the_counts_a_test_run_reported
-
         found = _the_pack(repo_root)
-        if found is None:
+        if found is None or not _no_test_ran(reports, output):
             return ""
         pack, record = found
-        read = [junit.read(report) for report in reports]
-        if not any(r.found for r in read) or any(r.tests for r in read):
-            return ""
-        if int(_the_counts_a_test_run_reported({"stdout": str(output or "")}).get("tests") or 0) > 0:
-            return ""
         root = Path(repo_root)
         written, planned = _unit_tests_ordered(root, pack, record)
         if not written and not planned:

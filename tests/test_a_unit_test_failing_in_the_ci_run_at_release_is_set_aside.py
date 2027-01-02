@@ -27,6 +27,7 @@ from app.graph import delivery, release_with_failing_unit_tests
 from app.graph import unit_test_quarantine as quarantine
 from app.stacks import contract, pack_named
 from app.stacks.release import ci_workflow
+from app.tools import version_control
 
 _BANNED = re.compile(r"\b(?:task|tasks|to-do|todo|button|click|checkbox)\b", re.I)
 W = ci.WHERE
@@ -131,6 +132,28 @@ def test_a_class_named_by_its_runner_failing_beside_a_green_suite_leaves_the_ci_
     assert "ApplicationContext failure threshold" in notes[0], "the first failure line is named"
     assert "project's own unit tests" in notes[0] and quarantine.FOLDER in notes[0]
     assert not completion_verdict.is_blocking(notes[0])
+
+
+def test_so_is_one_of_a_product_continued_from_a_finished_run(tmp_path, quarantine_on, monkeypatch):
+    """M2.16: a later part's stale unit test failed the CI step beside a green suite and was not set aside: the run had
+    no record of how its project is tested, so the step was not known as the unit tests' own."""
+    from app.server.change_request_runs import seed_from_run
+
+    monkeypatch.setenv("CHANGE_REQUEST_RUNS", "on")
+    finished, root = tmp_path / "finished", tmp_path / "new"
+    finished.mkdir(), root.mkdir()
+    _a_java_service(finished)
+    version_control.initialise_repository(finished)
+    version_control.commit_all(finished, "The part before")
+    seed_from_run(root, finished, "the-part-before")
+    suite.save_criteria(root, number("# Brief\n## Features\n- Add a note\n"))
+    suite.lock(root)
+    (root / suite.RESULT_FILE).write_text(json.dumps({"ran": True, "passed": 3, "failed": 0}))
+    (root / "notes-api" / "target" / "surefire-reports").mkdir(parents=True, exist_ok=True)
+
+    gaps = _the_ci_run_s(stranger_replay.what_a_stranger_finds(root, runner=_Maven(root)))
+
+    assert gaps == [] and (root / quarantine.FOLDER / _CONTROLLER_TEST).is_file()
 
 
 @pytest.mark.parametrize("product", [

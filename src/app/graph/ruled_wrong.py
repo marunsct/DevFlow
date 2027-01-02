@@ -75,6 +75,22 @@ def only_such_tests_fail(root: str | Path, criteria: Iterable[str]) -> bool:
         return False
 
 
+def proven_but_for_them(root: str | Path, criterion: str) -> tuple[list[str], int]:
+    """(the failing locked tests of a deferred criterion, how many of its tests pass) when each failing one was ruled
+    wrong and at least one other passes in the last measurement; ([], 0) otherwise (LF.2585).
+
+    Measured on four delivered products: a dispute ruled one case of a test wrong, 17 to 34 others of the same
+    criterion passed, and the release called the criterion cut. One with no passing test is still unproven."""
+    from app.acceptance import suite
+
+    if not only_such_tests_fail(root, [criterion]):
+        return [], 0
+    entry = ((suite.last_result(root) or {}).get("criteria") or {}).get(criterion) or {}
+    outcomes = [(str(test.get("name") or ""), test.get("outcome")) for test in entry.get("tests") or []]
+    passing = sum(1 for _, outcome in outcomes if outcome == "passed")
+    return ([name for name, outcome in outcomes if outcome == "failed"], passing) if passing else ([], 0)
+
+
 def _only_from_the_suite(defect: Any) -> bool:
     """Whether the locked suite's failing criteria alone raised `defect`. A review's finding on the same criterion, or a
     probe's merged with it, is about the product: measured, the review found what the fix for the wrong test had lost."""
@@ -110,4 +126,5 @@ def left_alone(state: Any, cycle: Any, index: int, stage: str) -> bool:
         return False
 
 
-__all__ = ["LEFT", "is_ruled_wrong", "left_alone", "only_such_tests_fail", "still_counted"]
+__all__ = ["LEFT", "is_ruled_wrong", "left_alone", "only_such_tests_fail", "proven_but_for_them",
+           "still_counted"]

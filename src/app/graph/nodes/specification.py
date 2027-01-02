@@ -512,7 +512,6 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         _approved_once_the_harness_s_findings_are_settled, _as_text,
         _a_kept_signature_the_specification_calls_otherwise, _a_limit_the_brief_never_sets,
         _a_bound_the_brief_never_states, _a_route_the_specification_moves, _behaviour_the_brief_never_names,
-        _an_open_point_the_specification_decides,
         _free_moves_held_to_an_order,
         _behaviour_the_specification_gives_kept_files, _contract_lines_nothing_can_read,
         _decided_after_one_revision, _findings_that_block, _format_finding, _hand_back, _missing_upstream,
@@ -680,22 +679,11 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
         update["specification_routes_checked"] = True
         fired.append("routes")
 
-    # A point the intake left open, decided with a refusal, a rule or a changed value the brief does not state
-    # (OPEN_POINTS_HELD_TO_THE_BRIEF, LF.2451).
-    open_points_finding = _an_open_point_the_specification_decides(state, spec_text)
-    if open_points_finding is not None:
-        review = review.model_copy(
-            update={"findings": [*review.findings, open_points_finding], "status": "changes_required"}
-        )
-        update["architecture_review"] = review
-        update["specification_open_points_checked"] = True
-        fired.append("open_points")
-
     raised_by_checks = {
         "coverage": coverage_finding, "deferrals": deferral_finding, "contract": unread_finding,
         "order": order_finding, "kept": kept_finding, "signature": signature_finding, "limits": limits_finding,
         "free_moves": free_moves_finding, "beyond_the_brief": beyond_finding, "bounds": bounds_finding,
-        "routes": routes_finding, "open_points": open_points_finding,
+        "routes": routes_finding,
     }
     if design_gate.applies():
         # Thorough delivery: each of the workflow's own checks is asked again on every review, so one it raised is open

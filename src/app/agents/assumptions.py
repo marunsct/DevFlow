@@ -216,18 +216,33 @@ def waits_for_answers(questions: list[str] | None, person_answers: bool) -> bool
     return asking() and person_answers and bool(assumed(questions))
 
 
+#: An answer that only points back at the brief, a sentence of it quoted beside or not (LF.2583).
+_ADDS_NOTHING = re.compile(
+    r"""^\W*(?:as\ the\ brief\ states?(?:\ it)?|the\ simplest\ reading\ that\ meets\ the\ brief)\W+nothing\ (?:added|beyond\ it)
+        \W*(?:\(the\ brief\ (?:says|states):?\s*["'“].*["'”]\W*\)\W*)?$""", re.I | re.X | re.S)
+
+
+def adds_something(answer: str) -> bool:
+    """Whether an assumed answer tells a reader anything the brief does not: a value, a rule, a reading. Pure."""
+    return _ADDS_NOTHING.match(" ".join(str(answer or "").split())) is None
+
+
 def at_release(state: Any) -> list[str]:
-    """Each assumption built to, as a note for the release's reader; [] when not asking. Never raises."""
+    """Each assumption built to that adds something to the brief, as a note for the release's reader; [] when not
+    asking. One answered "as the brief states it, nothing added" says nothing and is not listed (LF.2583): measured
+    over one batch of runs, such lines were a quarter of every release's sentences, and the one that named a real
+    loss was read past. The decision log keeps them all. Never raises."""
     if not asking():
         return []
     try:
-        return [f"{AT_RELEASE} {question} -> {answer}" for question, answer in _latest(state).items()]
+        return [f"{AT_RELEASE} {question} -> {answer}" for question, answer in _latest(state).items()
+                if adds_something(answer)]
     except Exception:  # noqa: BLE001
         return []
 
 
 __all__ = ["ASKING_RULE", "AT_RELEASE", "LITERAL", "MARK", "MOST_ASKED", "ON_BY_DEFAULT", "REQUIRED_STAYS_REQUIRED",
-           "RULE", "SIMPLEST", "a_person_answers", "active", "asking", "assumed", "at_release", "block", "enabled",
+           "RULE", "SIMPLEST", "a_person_answers", "active", "adds_something", "asking", "assumed", "at_release", "block", "enabled",
            "record", "waits_for_answers", "with_required_values_kept", "with_the_rule"]
 
 

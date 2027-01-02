@@ -113,7 +113,10 @@ def at_release(state: Mapping[str, Any], root: str | Path) -> list[str]:
             return []
         from app.agents.repeated_findings import same_finding
 
+        from app.graph import said_earlier
+
         filtered = _filtered_from_gating(root)
+        shipped = said_earlier.AtRelease(root)
         lines: list[str] = []
         said: list[str] = []
         for finding in attempt.get("findings") or []:
@@ -143,8 +146,10 @@ def at_release(state: Mapping[str, Any], root: str | Path) -> list[str]:
             opening = (DESTROYS_STORED_DATA if destroys and gated else SAYS_STORED_DATA_IS_LOST if destroys
                        else LEFT_BELOW_ITS_SEVERITY if raised else ACCEPTED_PAST)
             remediation = " ".join(str(finding.get("remediation") or "").split())
-            lines.append(f"{opening} ({source} review, {at}): {words}"[:900]
-                         + (f" - suggested: {remediation}"[:300] if remediation else ""))
+            line = (f"{opening} ({source} review, {at}): {words}"[:900]
+                    + (f" - suggested: {remediation}"[:300] if remediation else ""))
+            # Said of an earlier product, it is printed apart and holds nothing (LF.2586).
+            lines.append(shipped.sentence(line, text))
         return lines
     except Exception:  # noqa: BLE001 - the release goes on with the gaps it has
         logger.debug("Could not read the review findings still open at release", exc_info=True)

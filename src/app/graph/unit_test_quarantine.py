@@ -402,7 +402,7 @@ def _put_back(root: Path, moved: dict[str, dict[str, str]]) -> None:
 _PYTEST_S_ERROR = re.compile(r"^E\s+(\S.*)$")
 
 
-def _first_line(message: str) -> str:
+def first_line(message: str) -> str:
     from app.tools.untrusted_text import defanged
 
     lines = [line.strip() for line in str(message or "").splitlines() if line.strip()]
@@ -416,7 +416,7 @@ def record_the_data_left_behind(repo_root: str | Path, folders: list[str], faile
     try:
         target = Path(repo_root) / LEFT_BEHIND
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({"folders": list(folders), "failed": {k: _first_line(v) for k, v in failed.items()}},
+        target.write_text(json.dumps({"folders": list(folders), "failed": {k: first_line(v) for k, v in failed.items()}},
                                      indent=1) + "\n", encoding="utf-8")
     except OSError:
         logger.warning("Could not record the data the unit tests left behind")
@@ -511,7 +511,7 @@ def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str]
                 else:
                     entry = dict(aside.get(key) or {"why": WHY_AT_RELEASE, "kind": AT_RELEASE})
                     entry.update(file=name, moved_to=moved[name]["moved_to"])
-                entry["first"] = _first_line(said.get(key, ""))
+                entry["first"] = first_line(said.get(key, ""))
                 aside[key] = entry
         _write(root, {"seen": record.get("seen") or {}, "set_aside": aside})
         if marks:
@@ -583,6 +583,16 @@ def withdraw_what_passes(repo_root: str | Path) -> list[str]:
         for key, outcome in outcomes.items():
             by_name.setdefault(ci.stable(str(key)), set()).add(str(outcome))
         gone = [key for key in aside if by_name.get(ci.stable(key)) == {"passed"}]
+        # One left in its file that the last unit run does not hold at all was removed or renamed since: nothing of it
+        # fails on the product as it ships, and the release says it apart, as said earlier (LF.2590).
+        absent = {key for key, entry in aside.items()
+                  if by_name and ci.stable(key) not in by_name and not entry.get("moved_to") and not entry.get("marked")}
+        if absent != {key for key, entry in aside.items() if entry.get("absent")}:
+            for key, entry in aside.items():
+                entry.pop("absent", None)
+                if key in absent:
+                    entry["absent"] = "yes"
+            _write(root, {"seen": record.get("seen") or {}, "set_aside": aside})
         if gone:
             seen = {k: v for k, v in (record.get("seen") or {}).items() if k not in gone}
             _write(root, {"seen": seen, "set_aside": {k: e for k, e in aside.items() if k not in gone}})
@@ -610,7 +620,7 @@ def _the_marks(root: Path, marking: dict[str, list[str]], said: dict[str, str]
             return None, {}
         for key in keys:
             done = unit_test_skip_marks.marked(text, name, key.rsplit(ci.WHERE, 1)[-1],
-                                               _first_line(said.get(key, "")))
+                                               first_line(said.get(key, "")))
             if done is None:
                 return None, {}
             text, marks[key] = done
@@ -657,6 +667,8 @@ def release_note(repo_root: str | Path) -> list[str]:
     if not aside:
         return []
     notes = []
+    absent = sorted(name for name, entry in aside.items() if entry.get("absent"))
+    aside = {name: entry for name, entry in aside.items() if name not in absent}
     at_release = (DID_NOT_COMPILE, AT_RELEASE, MARKED_AT_RELEASE)
     for why, failed in ((WHY, {n: e for n, e in aside.items() if e.get("kind") not in at_release}),
                         (WHY_AT_RELEASE, {n: e for n, e in aside.items() if e.get("kind") == AT_RELEASE}),
@@ -671,13 +683,19 @@ def release_note(repo_root: str | Path) -> list[str]:
     if uncompiled:
         each = "; ".join(f"`{name}` (moved to {e.get('moved_to')}): {e.get('why')}" for name, e in uncompiled.items())
         notes.append(f"{len(uncompiled)} {FILES_SET_ASIDE} {each}."[:1200])
+    if absent:
+        from app.completion_verdict import SAID_EARLIER
+
+        notes.append((f"{SAID_EARLIER}: {len(absent)} unit test(s) set aside in the run are no longer among the "
+                      f"product's unit tests: " + "; ".join(absent[:6])
+                      + (f"; and {len(absent) - 6} more" if len(absent) > 6 else "") + ".")[:1200])
     return [*notes, *_the_data_left_behind_note(Path(repo_root))]
 
 
 __all__ = ["AT_RELEASE", "DID_NOT_COMPILE", "FILES_SET_ASIDE", "FOLDER", "LEAVES_DATA", "LEFT_BEHIND", "MARKED",
            "MARKED_AT_RELEASE", "ON_BY_DEFAULT",
            "SET_ASIDE", "STORE", "TIMES", "WHY", "WHY_AT_RELEASE", "WHY_MARKED_AT_RELEASE", "after_a_green_measurement",
-           "enabled", "finder", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite",
+           "enabled", "finder", "first_line", "marked_skipped", "not_set_aside_after_all", "raised_beside_a_green_suite",
            "record_the_data_left_behind", "release_note", "set_aside",
            "set_aside_failing_at_release", "set_aside_what_does_not_compile", "the_file_a_name_points_to",
            "withdraw_what_passes", "without_those_set_aside"]

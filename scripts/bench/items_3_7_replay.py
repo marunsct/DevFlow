@@ -1,17 +1,14 @@
-"""Offline replay of two checks on stored runs (frozen-week review 2026-12-30, section 6 items 3 and 7).
+"""Offline replay of a check on stored runs (frozen-week review 2026-12-30, section 6 item 3).
 
 - `blind`: the expected values of each run's first locked suite (`.harness/acceptance-locks/v1`) worked out again
-  from the brief alone (`app.acceptance.expected_values_blind`), two calls a test file;
-- `open-points`: each open point of the intake checked against the run's specification and decisions
-  (`app.graph.open_points`), one call a point.
+  from the brief alone (`app.acceptance.expected_values_blind`), two calls a test file.
 
-Nothing in the worker is written: the stored files are read with `docker exec ... tar -c` (or `cat`), and the model
+Nothing in the worker is written: the stored files are read with `docker exec ... tar -c`, and the model
 is asked from the host, at most `--parallel` requests at once (2 by default), each asked with reasoning and asked once
 more answering at once when its reply holds no JSON object. Each reply is kept in `--out`/cache by its request, so a
 second pass asks nothing again.
 
     python3 scripts/bench/items_3_7_replay.py blind <run id> [...] [--out DIR]
-    python3 scripts/bench/items_3_7_replay.py open-points <run id> [...] [--out DIR]
 
 Prints one line a run and writes `--out/<check>-<stamp>.json` with every run's findings.
 """
@@ -114,11 +111,6 @@ def _tar_of(worker: str, folder: str) -> dict[str, bytes]:
     return files
 
 
-def _cat(worker: str, path: str) -> str:
-    done = subprocess.run(["docker", "exec", worker, "cat", path], capture_output=True, timeout=120)
-    return done.stdout.decode("utf-8", errors="replace") if done.returncode == 0 else ""
-
-
 def _record(args: argparse.Namespace, run_id: str) -> dict:
     found = sorted(Path(args.records).glob(f"{run_id}*.json"))
     if not found:
@@ -165,38 +157,9 @@ def replay_blind(args: argparse.Namespace, model: Model, run_id: str) -> dict:
             "per_file": results}
 
 
-def replay_open_points(args: argparse.Namespace, model: Model, run_id: str) -> dict:
-    from app.graph import open_points
-
-    record = _record(args, run_id)
-    brief = _brief(args, record)
-    root = _workspace(record)
-    try:
-        decisions = json.loads(_cat(args.worker, f"{root}/.harness/decisions.json") or "[]")
-    except ValueError:
-        decisions = []
-    specification = _cat(args.worker, f"{root}/docs/technical_specification.md")
-    points = open_points.open_points(decisions)
-    texts = [specification, *open_points.decision_texts(decisions)]
-
-    def one(point):
-        return point, open_points.read_point(point, brief, texts, model.ask), len(open_points.on_the_point(point, texts))
-
-    held, per_point = [], []
-    with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        for point, found, shown in pool.map(one, points):
-            held.extend(found)
-            per_point.append({"point": point.id, "question": point.question, "answer": point.answer,
-                              "statements_shown": shown, "held": [h.as_dict() for h in found]})
-    return {"run": record["id"], "family": record["benchmark"], "hidden": f"{record.get('passed')}/{record.get('total')}",
-            "quality": f"{record.get('quality_passed')}/{record.get('quality_total')}", "lost": _lost(record),
-            "specification_chars": len(specification), "points": len(points), "held": [h.as_dict() for h in held],
-            "flagged": bool(held), "per_point": per_point}
-
-
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("check", choices=("blind", "open-points"))
+    parser.add_argument("check", choices=("blind",))
     parser.add_argument("runs", nargs="+")
     parser.add_argument("--out", default=str(REPO / "data" / "items-3-7-replay"))
     parser.add_argument("--records", default=str(REPO / "data" / "bench"))
@@ -210,19 +173,18 @@ def main(argv: list[str]) -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     model = Model(args.endpoint, args.model or _the_model(args.endpoint), out / "cache", args.parallel)
-    replay = replay_blind if args.check == "blind" else replay_open_points
     results = []
     for run_id in args.runs:
         started = time.monotonic()
         try:
-            found = replay(args, model, run_id)
+            found = replay_blind(args, model, run_id)
         except Exception as error:  # noqa: BLE001 - one run's trouble is reported, the rest go on
             found = {"run": run_id, "note": f"failed: {error}", "flagged": False}
         results.append(found)
         print(f"{found['run'][:12]} {found.get('family', '?'):24} hidden {found.get('hidden', '?'):6} "
               f"{'FLAGGED' if found['flagged'] else 'clean  '} {time.monotonic() - started:5.0f}s "
               f"(calls so far {model.asked}){' ' + found['note'] if found.get('note') else ''}", flush=True)
-        for item in found.get("differences") or found.get("held") or []:
+        for item in found.get("differences") or []:
             print("    " + json.dumps(item)[:400], flush=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (out / f"{args.check}-{stamp}.json").write_text(json.dumps(results, indent=1))

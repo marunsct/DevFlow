@@ -265,10 +265,18 @@ def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[st
     noted_now = unit_test_quarantine.release_note(root)
     if noted_now == noted_before:
         return gaps
-    old = release_with_failing_unit_tests.gap(shipped_failing) if shipped_failing else None
     still = unit_test_quarantine.without_those_set_aside(root, shipped_failing) if shipped_failing else []
-    kept = [gap for gap in gaps if gap not in noted_before and gap != old]
-    return [*kept, *([release_with_failing_unit_tests.gap(still)] if still else []), *noted_now]
+    kept = [gap for gap in gaps if gap not in noted_before and release_with_failing_unit_tests.SHIPS_FAILING not in gap]
+    return [*kept, *([_the_failing_unit_tests_gap(root, still)] if still else []), *noted_now]
+
+
+def _the_failing_unit_tests_gap(root: Any, failing: list[str]) -> str:
+    """The gap naming the unit tests that ship failing, each with the first line of what it said."""
+    from app import ci
+    from app.graph.unit_test_quarantine import first_line
+
+    said = ci.unit_failure_messages_in_the_pack_s_report(root)
+    return release_with_failing_unit_tests.gap(failing, {name: first_line(said.get(name, "")) for name in failing})
 
 
 #: What a release that is held back records. The handoff's own, for when no criterion fails: a README or a
@@ -311,6 +319,7 @@ def what_the_deferred_criteria_ship_as(root: str | Path) -> list[str]:
     from app.acceptance import criteria as _criteria
     from app.acceptance import start_output
     from app.acceptance.interface_contract import _its_criterion_passed
+    from app.graph import ruled_wrong
 
     deferred = suite.deferred(root)
     texts = {c.id: c.text for c in suite.criteria(root)}
@@ -330,6 +339,13 @@ def what_the_deferred_criteria_ship_as(root: str | Path) -> list[str]:
         if started:
             lines.append(f"{cid} is proven by the harness's own start: {started}. Deferred during the run: "
                          f"{deferred[cid][:300]}")
+            continue
+        # Its only failing tests were ruled wrong and the rest of its tests pass: a fault of the test, no cut (LF.2585).
+        wrong, passing = ruled_wrong.proven_but_for_them(root, cid)
+        if wrong:
+            lines.append(f"{cid} passes {passing} of its locked tests at release; {len(wrong)} more cannot pass whatever is "
+                         f"built, the dispute ruled, and prove{'s' if len(wrong) == 1 else ''} nothing of the product: "
+                         + "; ".join(wrong[:3]))
             continue
         lines.append(f"{cid} ships deferred, unproven by the suite: {deferred[cid]}")
     return lines
@@ -430,8 +446,13 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # test a fix stage had written for a deferred criterion.
     from app.graph import unit_test_quarantine
 
-    unit_failing = [] if failing or build_output else unit_test_quarantine.without_those_set_aside(
-        root, _unit_tests_failing(root))
+    unit_failing = []
+    if not failing and not build_output:
+        # Each test failing on the product about to ship gets one fix, one set aside included (LF.2588).
+        from app.graph import unit_test_one_fix
+
+        unit_failing = unit_test_quarantine.without_those_set_aside(root, unit_test_one_fix.each_once(
+            state, ctx, root, _unit_tests_failing(root), lambda: _unit_tests_failing(root)))
     unit_not_checked = [] if failing or build_output or unit_failing else _unit_tests_not_checked(root)
     if not failing and not build_output:
         unit_test_quarantine.withdraw_what_passes(root)
@@ -644,7 +665,10 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # The defaults the project's own start file was given at release, with the handoff (LF.2128): notes, never a hold.
     gaps.extend(release_docs.what_the_start_was_given(root))
     if shipped_failing_unit_tests:
-        gaps.append(release_with_failing_unit_tests.gap(shipped_failing_unit_tests))
+        gaps.append(_the_failing_unit_tests_gap(root, shipped_failing_unit_tests))
+    from app.graph import unit_test_one_fix
+
+    gaps.extend(unit_test_one_fix.at_release(root))
     gaps.extend(release_audits.licence_gaps(root))
     # A withdrawn dependency or a toolchain mismatch shipped (HK.1, `app.stacks.stack_facts`).
     from app.stacks import stack_facts
@@ -679,10 +703,12 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # run that carried them read as plain "completed" (Initiative AE).
     # A finding a decision settled is not open, and is stated as settled.
     settled, left_open = _settled_and_open([str(issue) for issue in state.get("known_issues") or []])
-    # Read against the product as it ships: a finding whose quoted code a later pass took out is not open (LF.2105).
-    from app.graph.review_after_escalation import still_in_the_product
+    # Read against the product as it ships: one said of an earlier product is printed apart (LF.2105, LF.2587).
+    from app.graph import said_earlier
 
-    left_open = still_in_the_product(root, left_open)
+    shipped = said_earlier.AtRelease(root)
+    gaps.extend(said for issue in left_open if (said := shipped.sentence(issue)) != issue)
+    left_open = [issue for issue in left_open if shipped.sentence(issue) == issue]
     gaps.extend(settled)
     # Linked to the decision that accepted them (HR2.G.8), so the release says who accepted what.
     accepted_at = _accepted_at_an_escalation({**state, **update})
@@ -696,7 +722,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         + (f"{_how_the_suite_passes(suite.last_result(root) or {})}: " if green_at_release and _AN_UNFINISHED_SPRINT.search(issue) else "") + issue
         for issue in left_open
     )
-    gaps.extend(_findings_recorded_as_risks(state))
+    gaps.extend(_findings_recorded_as_risks(state, shipped))
     # A review finding still open at the end that a filter moved below its severity, or that says the product destroys
     # stored data: named at the severity it was raised at (`app.graph.open_findings_at_release`).
     from app.graph import open_findings_at_release
@@ -841,6 +867,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps.extend(suite.STEPPED_AT_RELEASE + problem for problem in suite.values_reached_by_stepping_one_control(
         root, str(getattr(state.get("document"), "text", "") or "")))
     _clear_the_run_s_own_data(root)
+    # A unit test that fails on the product as it ships is named first (LF.2589); the rest keep their order.
+    gaps.sort(key=lambda gap: not completion_verdict.is_a_failing_unit_test(gap))
     if gaps:
         update["completion_gaps"] = gaps
     # Plan EV.2, off until measured: how the page looks, scored - never a gate.
@@ -855,7 +883,9 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     may_not_work, to_know = completion_verdict.split(gaps)
     cut = [gap for gap in to_know if completion_verdict.is_a_cut(gap)]
     known_defects = [gap for gap in to_know if completion_verdict.is_a_known_defect(gap)]
-    to_know = [gap for gap in to_know if not completion_verdict.is_a_cut(gap) and gap not in known_defects]
+    earlier = [gap for gap in to_know if gap.startswith(completion_verdict.SAID_EARLIER)]
+    to_know = [gap for gap in to_know
+               if not completion_verdict.is_a_cut(gap) and gap not in known_defects and gap not in earlier]
     record_decision(
         state, update, point="release",
         question="Is the product ready to release?",
@@ -870,6 +900,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                + "\n".join(f"- {gap}" for gap in known_defects) if known_defects else "")
             + ("\nShips with scope cuts, criteria with no proof:\n" + "\n".join(f"- {gap}" for gap in cut) if cut else "")
             + ("\nShips with notes for the reader:\n" + "\n".join(f"- {note}" for note in to_know) if to_know else "")
+            + (f"\nSaid earlier, of a product changed since (this one is {fingerprint(root)[:8]}); no part of the verdict:\n"
+               + "\n".join(f"- {line}" for line in earlier) if earlier else "")
             # Notes, not gaps: what a text check suspected of a locked test that passes.
             + ("\nNoted, not a gap:\n" + "\n".join(f"- {note[:400]}" for note in notes) if (notes := suite.notes_kept(root)) else "")
         ),
@@ -943,14 +975,21 @@ def _settled_and_open(issues: list[str]) -> tuple[list[str], list[str]]:
     return settled, [issue for issue in issues if issue not in settled]
 
 
-def _findings_recorded_as_risks(state: Any) -> list[str]:
-    """One gap per milestone review whose findings were recorded as risks, not fixed."""
+def _findings_recorded_as_risks(state: Any, shipped: Any = None) -> list[str]:
+    """One gap per milestone review whose findings were recorded as risks, not fixed; each finding said of an earlier
+    product than `shipped` (`said_earlier.AtRelease`) a line of its own."""
     gaps = []
     for record in state.get("decisions") or []:
         if not isinstance(record, dict) or record.get("decision") != RECORDED_AS_RISKS:
             continue
         rationale = str(record.get("rationale") or "")
         findings = rationale.split("\n", 1)[1] if "\n" in rationale else rationale
+        if shipped is not None:
+            read = [(line, shipped.sentence(line)) for line in findings.splitlines() if line.strip()]
+            gaps.extend(" ".join(said.split())[:600] for line, said in read if said != line)
+            findings = "\n".join(line for line, said in read if said == line)
+            if len(read) and not findings.strip():
+                continue
         # The gap is cut below, and the verdict reads its severity: the worst findings go first.
         findings = "\n".join(sorted(findings.splitlines(), key=lambda line: "[blocking]" not in line.lower()))
         gaps.append(

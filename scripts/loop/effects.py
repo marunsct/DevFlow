@@ -188,6 +188,7 @@ def effects(records: list[dict], decisions: str = "") -> list[str]:
         ("PA.15", "app.analysis.unit_failure_side", lambda m: m.effects_lines(records)),
         # LF.2338: failing unit test files rewritten on their own beside a green suite, kept and put back.
         ("LF.2338", "app.graph.unit_tests_repaired", lambda m: m.effects_lines(records)),
+        ("LF.2588", "app.graph.unit_test_one_fix", lambda m: m.effects_lines(records)),
         # LF.2349: the unit tests run when written: files checked, did not load, sent back, fixed, drift after rewrites.
         ("LF.2349", "app.graph.unit_tests_at_writing", lambda m: m.effects_lines(records)),
         # LF.2347: the locked suite strengthened by added, quoted tests before its last lock - offered, kept, refused.

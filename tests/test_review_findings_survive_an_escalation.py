@@ -396,34 +396,46 @@ def test_a_finding_that_claims_no_absence_the_files_contradict_stands(problem) -
 QUOTING = {**MAJOR, "problem": "remove() ends in `return [];`, so it drops every note, not only the one asked for"}
 
 
-def test_a_finding_whose_quoted_code_a_later_pass_took_out_is_not_open_at_release(workspace) -> None:
-    from app.graph.review_after_escalation import still_in_the_product
+def _at_release(root: Path, issue: str) -> str:
+    from app.graph.said_earlier import AtRelease
 
+    return AtRelease(root).sentence(issue)
+
+
+def test_a_finding_whose_quoted_code_a_later_pass_took_out_is_not_open_at_release(workspace) -> None:
     update = _accepted(workspace.root, Judge([QUOTING]),
                        Builder("export function remove(notes, id) { return notes.filter((n) => n.id !== id); }\n"))
 
     (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
-    assert still_in_the_product(workspace.root, [issue, "An unrelated note."]) == ["An unrelated note."]
+    said = _at_release(workspace.root, issue)
+    assert said.startswith("Said earlier, not checked again") and said.endswith(issue)
+    assert completion_verdict.verdict([said]) == "delivered"
 
 
-def test_a_finding_whose_quoted_code_is_still_there_stays_open_at_release(workspace) -> None:
-    from app.graph.review_after_escalation import still_in_the_product
-
+@pytest.mark.parametrize("rewritten", [
+    "export function remove(notes, id) { return []; }\n",
+    "// Deletes a note.\nexport function remove(notes,   id)\n{\n  return [];\n}\n",
+], ids=["not touched", "only its layout changed"])
+def test_a_finding_whose_quoted_code_is_still_there_stays_open_at_release(workspace, rewritten) -> None:
     unchanged = (workspace.root / PRODUCT_FILE).read_text()
     update = _accepted(workspace.root, Judge([QUOTING]), Builder(unchanged))
+    (workspace.root / PRODUCT_FILE).write_text(rewritten)
 
     (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
-    assert still_in_the_product(workspace.root, [issue]) == [issue]
+    assert _at_release(workspace.root, issue) == issue
+    assert completion_verdict.verdict([issue]) == "delivered_with_known_defects"
 
 
-def test_a_finding_about_code_that_was_never_there_stays_open_at_release(workspace) -> None:
-    from app.graph.review_after_escalation import still_in_the_product
-
-    missing = {**MAJOR, "problem": "remove() never calls `notes.filter((n) => n.id !== id)`, so it drops every note"}
-    update = _accepted(workspace.root, Judge([missing]), Builder("export function remove() { return null; }\n"))
+def test_a_finding_that_quotes_no_code_of_the_product_stays_open_until_its_file_changes(workspace) -> None:
+    missing = {**MAJOR, "problem": "remove() never calls `notes.filter((n) => n.id !== id)`, so it answers with the wrong list"}
+    update = _accepted(workspace.root, Judge([missing]), Builder((workspace.root / PRODUCT_FILE).read_text()))
 
     (issue,) = [line for line in update["known_issues"] if PRODUCT_FILE in line]
-    assert still_in_the_product(workspace.root, [issue]) == [issue]
+    (workspace.root / "notes" / "README.md").write_text("# Notes\n\nStart it with `npm start`.\n")
+    assert _at_release(workspace.root, issue) == issue, "another file's change answers nothing"
+
+    (workspace.root / PRODUCT_FILE).write_text("export function remove(notes, id) { return kept(notes, id); }\n")
+    assert _at_release(workspace.root, issue).startswith("Said earlier, not checked again")
 
 
 # --- Never silent, and the fix pass measured (LF.2438, LF.2439) -----------------------------------------------------

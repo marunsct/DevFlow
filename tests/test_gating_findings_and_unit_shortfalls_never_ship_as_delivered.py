@@ -33,11 +33,16 @@ def test_a_gating_review_finding_still_open_is_a_known_defect(gap):
     assert not is_blocking(gap)
 
 
-@pytest.mark.parametrize("gap", [_MARKED_SKIPPED, _SET_ASIDE, _SHIPPED_FAILING, _NONE_COLLECTED],
-                         ids=["marked skipped", "set aside", "shipped failing", "none collected"])
-def test_unit_tests_short_of_a_full_run_ship_with_cuts(gap):
-    assert verdict([_ASSUMED, gap]) == "delivered_with_cuts"
+@pytest.mark.parametrize("gap", [_MARKED_SKIPPED, _SET_ASIDE, _SHIPPED_FAILING],
+                         ids=["marked skipped", "set aside", "shipped failing"])
+def test_a_unit_test_that_fails_on_the_product_as_it_ships_is_a_known_defect(gap):
+    assert verdict([_ASSUMED, gap]) == "delivered_with_known_defects"
     assert not is_blocking(gap)
+
+
+def test_unit_tests_that_were_never_run_ship_with_cuts():
+    assert verdict([_ASSUMED, _NONE_COLLECTED]) == "delivered_with_cuts"
+    assert not is_blocking(_NONE_COLLECTED)
 
 
 def test_notes_alone_still_ship_as_delivered():

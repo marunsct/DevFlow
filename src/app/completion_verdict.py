@@ -17,8 +17,10 @@ scored full marks or almost nothing, and the verdict said nothing. A gap is one 
   release check replayed on the stored runs as predicting a lost test no better than chance - the interface contract
   not kept, the README's start line failing as written (LF.2203): the product is delivered with known defects, not
   plain delivered, each named to the reader.
-- **A unit shortfall:** the product's own unit tests set aside, marked skipped, failing, not compiling or none collected
-  at release (LF.2153): a note, read as "delivered with cuts", never plain delivered.
+- **A failing unit test:** one of the product's own unit tests that fails on the product as it ships, set aside or not,
+  after its one fix (`app.graph.unit_test_one_fix`): a known defect, named first (LF.2589).
+- **A unit shortfall:** the product's own unit test files that did not compile, or none collected, at release (LF.2153):
+  a note, read as "delivered with cuts", never plain delivered.
 
 Only the kinds listed here are notes or cuts; **a gap of any other kind blocks**, a new one included, because a false "not
 deliverable" costs a reader a look and a false "deliverable" costs them a product that does not work. The split
@@ -30,6 +32,10 @@ import re
 
 #: The start of a gap saying a design review finding has a decision. It is not left open.
 SETTLED_DESIGN_FINDING = "Design review finding settled by "
+
+#: The start of a sentence said of an earlier product than the one that ships, and not shown again on this one
+#: (`app.graph.said_earlier`, LF.2586): printed for the reader, and it cannot change the verdict.
+SAID_EARLIER = "Said earlier, not checked again"
 
 #: The start of a known issue for a code review's major finding still open after a sprint accepted at an escalation
 #: had its one fix pass (PQ.4, `app.graph.review_after_escalation`), and of one that fix pass changed the code for.
@@ -72,17 +78,20 @@ _BRIEF_REQUIREMENT_NEVER_BUILT = r"The last sprint was accepted, but the brief h
 _A_FIXED_TEXT_NOT_SHOWN = re.escape("At release the page does not show a text the specification fixes:")
 #: The product counted at release against a limit the brief states (`app.analysis.size_limit_at_release`, M2.28).
 _OVER_THE_BRIEF_S_SIZE = r"At release the product is over the brief's limit on its size: "
-_KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
+#: The product's own unit tests failing on the product as it ships, set aside, marked skipped or not, after their one fix
+#: (LF.2589). In November a failing unit test lost a hidden test no more often than any run did and was a cut. Replayed
+#: over 156 runs in January: 4 of the 12 that shipped one truly failing lost a hidden test, 11 of the other 144.
+_A_FAILING_UNIT_TEST = re.compile(r"\d+ unit test\(s\) were set aside, not raised as defects:|"
+                                  r"\d+ of the project's own unit tests still fail and ship failing")
+_KNOWN_DEFECT = re.compile(_A_FAILING_UNIT_TEST.pattern + "|" + _AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
                            + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ)
                            + "|" + _AT_AN_ESCALATION + _BRIEF_REQUIREMENT_NEVER_BUILT
                            + "|" + _A_FIXED_TEXT_NOT_SHOWN + "|" + _OVER_THE_BRIEF_S_SIZE, re.S)
-#: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
-#: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run
+#: The product's own unit tests short of a full run at release (LF.2153): not compiling, or none collected while test
+#: files exist. Each is a note - none predicted a lost hidden test - but a run
 #: whose unit tests did not all run and pass is not plainly delivered: it reads "delivered with cuts".
 _UNIT_SHORTFALL = re.compile("|".join((
-    r"\d+ unit test\(s\) were set aside, not raised as defects:",
     r"\d+ unit test file\(s\) did not compile and were set aside at release",
-    r"\d+ of the project's own unit tests still fail and ship failing",
     r"The product ships no unit tests: its unit test command ran none",
 )))
 
@@ -95,6 +104,7 @@ _NOTES = re.compile(
         # About the suite's own strength or history. The suite ran again at release and passed.
         r"\d+ locked test\(s\) were reclassified under dispute",  # a criterion left with no test is deferred, and blocks
         r"The suite was locked with this still open:",
+        re.escape(SAID_EARLIER) + r"\b",
         r"The locked suite did not notice the product changed:",
         r"No test holds the product to a behaviour a deliberate change showed:",
         # A locked test a dispute ruled wrong, left out of the CI file or still in it (LF.2108): about the test, not
@@ -115,6 +125,8 @@ _NOTES = re.compile(
         r"The product ships no unit tests:",
         # Unit tests that kept failing beside a green locked suite, set aside and named (B6).
         r"\d+ unit test\(s\) were set aside, not raised as defects:",
+        # A unit test corrected at release, not the product (LF.2588): the reader is told which.
+        r"A unit test was changed at release, not the product:",
         # Those tests leave data in the product's own folder a second run fails on (LF.2022): the step a stranger's
         # fresh checkout runs passed without it; the reader is told what failed on it.
         r"The project's unit tests leave data behind:",
@@ -232,6 +244,11 @@ def is_a_known_defect(gap: str) -> bool:
     return _KNOWN_DEFECT.match(str(gap).lstrip()) is not None
 
 
+def is_a_failing_unit_test(gap: str) -> bool:
+    """Whether this gap names unit tests that fail on the product as it ships, set aside or not (LF.2589)."""
+    return _A_FAILING_UNIT_TEST.match(str(gap).lstrip()) is not None
+
+
 def is_a_unit_shortfall(gap: str) -> bool:
     """Whether this gap says the product's own unit tests did not all run and pass at release (LF.2153)."""
     return _UNIT_SHORTFALL.match(str(gap).lstrip()) is not None
@@ -306,6 +323,7 @@ def split(gaps: list[str] | None) -> tuple[list[str], list[str]]:
 
 
 __all__ = ["DELIVERED", "DELIVERED_WITH_CUTS", "DELIVERED_WITH_KNOWN_DEFECTS", "NOT_DELIVERABLE", "OPEN_REVIEW_FINDING",
-           "REVIEW_FINDING_GIVEN_A_FIX", "REVIEW_FINDING_ON_TESTS", "SETTLED_DESIGN_FINDING", "is_a_cut", "is_a_known_defect",
+           "REVIEW_FINDING_GIVEN_A_FIX", "REVIEW_FINDING_ON_TESTS", "SAID_EARLIER", "SETTLED_DESIGN_FINDING", "is_a_cut", "is_a_failing_unit_test",
+           "is_a_known_defect",
            "is_a_unit_shortfall", "is_blocking", "split",
            "verdict"]

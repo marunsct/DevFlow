@@ -18,7 +18,7 @@ settled ones included, and the note that the sprint plan is the harness's.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.switches import BUILT, declare_switch, is_on
 
@@ -45,11 +45,17 @@ def may_ship(
     return accepted_at_an_escalation or release_attempts >= most_release_attempts
 
 
-def gap(unit_failures: Sequence[str]) -> str:
-    named = "; ".join(str(name) for name in unit_failures[:6])
+#: What every such gap says, whatever it names: the release finds its own line by it.
+SHIPS_FAILING = "of the project's own unit tests still fail and ship failing"
+
+
+def gap(unit_failures: Sequence[str], said: Mapping[str, str] | None = None) -> str:
+    """The gap naming each test that ships failing, with the first line of what it said (`said`) where known."""
+    first = {name: text for name, text in (said or {}).items() if text}
+    named = "; ".join(f"{name}: {first[name]}" if name in first else str(name) for name in unit_failures[:6])
     more = f" and {len(unit_failures) - 6} more" if len(unit_failures) > 6 else ""
     return (
-        f"{len(unit_failures)} of the project's own unit tests still fail and ship failing (the locked acceptance "
+        f"{len(unit_failures)} {SHIPS_FAILING} (the locked acceptance "
         f"suite passes; the fixes did not close them): {named}{more}."
     )
 

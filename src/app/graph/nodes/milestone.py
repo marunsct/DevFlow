@@ -43,6 +43,10 @@ def milestone_review_node(state: WorkflowGraphState, config: RunnableConfig, ctx
         result["sprint_findings"] = list(state.get("sprint_findings") or []) + findings_of(
             review, "milestone", this_round
         )
+        # Each new finding with the product it was read on, for the release (`app.graph.said_earlier`, LF.2586).
+        from app.graph import said_earlier
+
+        said_earlier.observe_new(state["repository"].root_path, result["sprint_findings"], state.get("sprint_reviews"))
         if result.get("stage") != "milestone_review":  # asked again at once: that is this same review
             result["sprint_reviews"] = _with_this_review_marked(state, result["sprint_findings"], this_round)
     return result

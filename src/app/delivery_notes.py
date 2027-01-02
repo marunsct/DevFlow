@@ -26,6 +26,13 @@ import re
 _NO_ISSUE = re.compile(
     r"\bno (?:issue|issues|finding|problem|defect|change needed)\b(?: here)?\s*[.!]?\s*$|"
     r"\bnot an? (?:test |design |real )*(?:defect|flaw|finding|problem|issue)\b", re.I | re.M)
+#: A remark that itself says it asks for nothing: "No change needed", "noted only so the next reader ..." (LF.2584).
+_ASKS_FOR_NOTHING = re.compile(
+    r"\bno (?:change|action|remediation)s? (?:is |are )?(?:needed|required|necessary)\b(?!,? (?:but|except|unless)\b| (?:to|in) the product)|"
+    r"\b(?:noted|recorded)(?: only| once)?,? (?:only )?(?:so|because)\b|\bnoted only\b", re.I)
+#: A change asked for after all.
+_BUT_ASKS = re.compile(r"\b(?:but|however|otherwise|instead)\b[^.]*\b(?:add|assert|change|remove|replace|narrow|must|should)\b",
+                       re.I)
 #: Praise of the test or the suite.
 _PRAISE = re.compile(
     r"\bthis is (?:a |an )?(?:very |both )?(?:comprehensive|thorough|well[- ]designed|strong|solid|sound|appropriate|"
@@ -44,6 +51,8 @@ def is_a_finding(remark: str) -> bool:
     if _NO_ISSUE.search(text):
         return False
     sentences = [part for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+    if _ASKS_FOR_NOTHING.search(" ".join(sentences[-2:])) and not _BUT_ASKS.search(" ".join(sentences[-2:])):
+        return False
     if sentences and _PRAISE.search(sentences[-1]):
         # A remark that closes on praise is the reviewer's verdict on it ("... This is comprehensive and well-designed").
         return False
@@ -103,13 +112,14 @@ SHOWN_AT_MOST = 5
 #: The file in the workspace root that holds every note, shown or not.
 ALL_NOTES = "DELIVERY-NOTES-ALL.md"
 #: The kinds, in the order they are shown.
-RUN_FAILED, CUT_OR_KNOWN_DEFECT, PROOF_NOT_MADE, OTHER_FACT, READ_OR_JUDGED = range(5)
+RUN_FAILED, CUT_OR_KNOWN_DEFECT, PROOF_NOT_MADE, OTHER_FACT, READ_OR_JUDGED, OF_AN_EARLIER_PRODUCT = range(6)
 KIND_NAMES = {
     RUN_FAILED: "A run of the product failed",
     CUT_OR_KNOWN_DEFECT: "Cut from the scope, or a known defect",
     PROOF_NOT_MADE: "A proof that was not made",
     OTHER_FACT: "Other facts about the product",
     READ_OR_JUDGED: "Read from documents or judged by a review, not shown by a run",
+    OF_AN_EARLIER_PRODUCT: "Said earlier, not checked again: no part of the verdict",
 }
 #: Notes about documents or a reviewer's judgement: the specification, the plan, the suite's review, an escalation.
 _READ_OR_JUDGED = re.compile("|".join((
@@ -140,6 +150,8 @@ def kind_of(note: str, blocking: bool = False) -> int:
     text = str(note or "").lstrip()
     if blocking or completion_verdict.is_blocking(text):
         return RUN_FAILED
+    if text.startswith(completion_verdict.SAID_EARLIER):
+        return OF_AN_EARLIER_PRODUCT
     if completion_verdict.is_a_cut(text) or completion_verdict.is_a_known_defect(text):
         return CUT_OR_KNOWN_DEFECT
     if completion_verdict.is_a_unit_shortfall(text):
@@ -157,7 +169,10 @@ def _ranked(notes: list[str] | None, blocking: list[str] | None) -> list[tuple[i
     lines = collapsed([*held, *(str(n) for n in notes or [])])
     held_lines = set(collapsed(held))
     ranked = [(kind_of(line, line in held_lines), line) for line in lines]
-    return sorted(ranked, key=lambda item: item[0])
+    from app import completion_verdict
+
+    # Within its kind, a unit test failing on the product as it ships comes first (LF.2589).
+    return sorted(ranked, key=lambda item: (item[0], not completion_verdict.is_a_failing_unit_test(item[1])))
 
 
 def capped(notes: list[str] | None, blocking: list[str] | None = None,
@@ -166,7 +181,7 @@ def capped(notes: list[str] | None, blocking: list[str] | None = None,
     by a review is never shown: no run backs it (the escalation notes were measured false). No line is lost: shown and
     filed together are every note, each once. Pure."""
     ranked = _ranked(notes, blocking)
-    shown = [line for kind, line in ranked if kind != READ_OR_JUDGED][:most]
+    shown = [line for kind, line in ranked if kind < READ_OR_JUDGED][:most]
     taken = set(shown)
     return {"shown": shown, "filed": [line for _, line in ranked if line not in taken]}
 

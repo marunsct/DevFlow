@@ -26,6 +26,13 @@ import re
 _NO_ISSUE = re.compile(
     r"\bno (?:issue|issues|finding|problem|defect|change needed)\b(?: here)?\s*[.!]?\s*$|"
     r"\bnot an? (?:test |design |real )*(?:defect|flaw|finding|problem|issue)\b", re.I | re.M)
+#: A remark that itself says it asks for nothing: "No change needed", "noted only so the next reader ..." (LF.2584).
+_ASKS_FOR_NOTHING = re.compile(
+    r"\bno (?:change|action|remediation)s? (?:is |are )?(?:needed|required|necessary)\b(?!,? (?:but|except|unless)\b| (?:to|in) the product)|"
+    r"\b(?:noted|recorded)(?: only| once)?,? (?:only )?(?:so|because)\b|\bnoted only\b", re.I)
+#: A change asked for after all.
+_BUT_ASKS = re.compile(r"\b(?:but|however|otherwise|instead)\b[^.]*\b(?:add|assert|change|remove|replace|narrow|must|should)\b",
+                       re.I)
 #: Praise of the test or the suite.
 _PRAISE = re.compile(
     r"\bthis is (?:a |an )?(?:very |both )?(?:comprehensive|thorough|well[- ]designed|strong|solid|sound|appropriate|"
@@ -44,6 +51,8 @@ def is_a_finding(remark: str) -> bool:
     if _NO_ISSUE.search(text):
         return False
     sentences = [part for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+    if _ASKS_FOR_NOTHING.search(" ".join(sentences[-2:])) and not _BUT_ASKS.search(" ".join(sentences[-2:])):
+        return False
     if sentences and _PRAISE.search(sentences[-1]):
         # A remark that closes on praise is the reviewer's verdict on it ("... This is comprehensive and well-designed").
         return False

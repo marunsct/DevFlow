@@ -311,6 +311,7 @@ def what_the_deferred_criteria_ship_as(root: str | Path) -> list[str]:
     from app.acceptance import criteria as _criteria
     from app.acceptance import start_output
     from app.acceptance.interface_contract import _its_criterion_passed
+    from app.graph import ruled_wrong
 
     deferred = suite.deferred(root)
     texts = {c.id: c.text for c in suite.criteria(root)}
@@ -330,6 +331,13 @@ def what_the_deferred_criteria_ship_as(root: str | Path) -> list[str]:
         if started:
             lines.append(f"{cid} is proven by the harness's own start: {started}. Deferred during the run: "
                          f"{deferred[cid][:300]}")
+            continue
+        # Its only failing tests were ruled wrong and the rest of its tests pass: a fault of the test, no cut (LF.2585).
+        wrong, passing = ruled_wrong.proven_but_for_them(root, cid)
+        if wrong:
+            lines.append(f"{cid} passes {passing} of its locked tests at release; {len(wrong)} more cannot pass whatever is "
+                         f"built, the dispute ruled, and prove{'s' if len(wrong) == 1 else ''} nothing of the product: "
+                         + "; ".join(wrong[:3]))
             continue
         lines.append(f"{cid} ships deferred, unproven by the suite: {deferred[cid]}")
     return lines

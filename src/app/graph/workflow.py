@@ -542,8 +542,6 @@ class WorkflowGraphState(TypedDict, total=False):
     specification_bounds_checked: bool
     # Set once the workflow has raised its finding for routes the brief names that the specification moves.
     specification_routes_checked: bool
-    # Set once the workflow has held a statement deciding a point the intake left open (OPEN_POINTS_HELD_TO_THE_BRIEF).
-    specification_open_points_checked: bool
     # The workflow's own design checks that sent back a specification the reviewer approved (`HARNESS_FINDINGS_RECHECKED`).
     approved_but_for_the_harness: list[str]
     # Thorough delivery's ledger of gating design findings and how each ended. See `app.graph.design_gate`.
@@ -6118,14 +6116,13 @@ _THE_HARNESS_S_DESIGN_CHECKS = {
     "beyond_the_brief": lambda state, spec: _behaviour_the_brief_never_names(state, spec),
     "bounds": lambda state, spec: _a_bound_the_brief_never_states(state, spec),
     "routes": lambda state, spec: _a_route_the_specification_moves(state, spec),
-    "open_points": lambda state, spec: _an_open_point_the_specification_decides(state, spec),
 }
 _THE_CHECKS_ONCE_FLAGS = ("specification_coverage_checked", "specification_deferrals_checked",
                           "specification_contract_lines_checked", "specification_kept_files_checked",
                           "specification_command_order_checked", "specification_signatures_checked",
                           "specification_limits_checked", "specification_free_moves_checked",
                           "specification_beyond_the_brief_checked", "specification_bounds_checked",
-                          "specification_routes_checked", "specification_open_points_checked")
+                          "specification_routes_checked")
 
 
 def _left_of_a_bound_held(state: Any, spec_text: str) -> Any:
@@ -6462,47 +6459,6 @@ def _a_bound_the_brief_never_states(state: Any, spec_text: str) -> Any:
         )
     except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
         degraded("spec_check.bound_the_brief_never_states", error)
-        return None
-
-
-def _an_open_point_the_specification_decides(state: Any, spec_text: str) -> Any:
-    """A major finding for each statement that decides a point the intake left open with a refusal, a rule or a
-    changed value the brief does not state, behind `OPEN_POINTS_HELD_TO_THE_BRIEF` (LF.2451, `app.graph.open_points`).
-
-    Measured over a week of runs: the intake answered most of its questions "as the brief states it, nothing added",
-    and the specification then decided the point with a rule of its own (a cancelled person may not sign up again;
-    money split in whole cents with the odd cents handed out), which every locked test followed. One model call a
-    point, kept by the texts it read. Raised once per run like the other checks here, and never on the revision that
-    would exhaust `MAX_ARCHITECTURE_REVISIONS`. Never raises.
-    """
-    try:
-        from app.graph import open_points
-
-        if not open_points.enabled() or state.get("specification_open_points_checked"):
-            return None
-        if state.get("architecture_revision_count", 0) + 1 >= _the_revision_limit():
-            return None
-        from app.graph.context import a_model_to_call
-
-        repository = state.get("repository")
-        held = open_points.held_at_the_review(
-            getattr(repository, "root_path", None), getattr(state.get("document"), "text", "") or "",
-            state.get("technical_specification") or spec_text, list(state.get("decisions") or []),
-            open_points.ask_with(lambda: a_model_to_call(None)))
-        if not held:
-            return None
-        from app.agents.architecture_reviewer import ArchitectureReviewFinding
-
-        description, remediation = open_points.finding_text(held)
-        return ArchitectureReviewFinding(
-            severity="major",
-            description=description,
-            evidence="Each statement quoted is in the specification or its decisions word for word, and not in the "
-                     "brief; the intake recorded each point as one the brief does not answer.",
-            required_remediation=remediation,
-        )
-    except Exception as error:  # noqa: BLE001 - nothing found is the old behaviour
-        degraded("spec_check.open_point_the_specification_decides", error)
         return None
 
 

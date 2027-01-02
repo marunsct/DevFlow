@@ -181,7 +181,13 @@ def _ecosystems() -> set[str]:
 # --- what each reader is told -------------------------------------------------------------------------------------
 
 def _by_package(root: str | Path | None) -> list[tuple[str, dict[str, Any], list[dict[str, Any]]]]:
-    """(folder, the package's release, its advisories) for each release with any, from the sheet."""
+    """(folder, the package's release, its advisories) for each release with any, from the sheet.
+
+    Whether it is for development only is read from the manifests as they are now, never from the sheet: measured, a
+    package was installed before any manifest named it, the sheet kept "ships", the development requirements named it
+    later, and the release refused a product for a package it does not ship.
+    """
+    from app.analysis.development_only import development_only
     from app.stacks import stack_facts
 
     out: list[tuple[str, dict[str, Any], list[dict[str, Any]]]] = []
@@ -190,8 +196,12 @@ def _by_package(root: str | Path | None) -> list[tuple[str, dict[str, Any], list
         for item in (checked or {}).get("found") or []:
             if isinstance(item, dict):
                 grouped.setdefault((item.get("ecosystem"), item.get("package"), item.get("version")), []).append(item)
+        folder = Path(root or ".") / str(where)
+        now = development_only(folder) if grouped and folder.is_dir() else None
         for items in grouped.values():
-            out.append((where, items[0], items))
+            release = items[0] if now is None else {
+                **items[0], "development": now.holds(str(items[0].get("ecosystem")), str(items[0].get("package")))}
+            out.append((where, release, items))
     return out
 
 

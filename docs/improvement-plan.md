@@ -108,8 +108,7 @@ To watch on the first runs with them:
 - chains: a fault outside the interface inherited by later parts, a retry that only doubles the time, a carried test written under a new title.
 **Filed from the trial runs of 01-03** (`reports/product-reviews/2027-01-03-trial-*.md`):
 - T1 Built: a file written twice in one reply (LF.2608), an unfenced document and a correction beside its file (LF.2609).
-- T2 A review finding of any severity that names a request and a server error it causes is tried on the running product; when it happens it
-  is a defect with a proof, when not it is dropped (a reviewed `/notes/²` -> 500, rated low, shipped unnamed in the release).
+- T2 Built smaller: the edge probe asks each id route with `²` (LF.2610). The reader that tries any request a review names is left out (3 of 300 runs).
 - T3 An exact value the specification gives for a term the brief defines (a word pattern) is checked against the brief's own words.
 - T4 wordstats-cli's quality tests: a leading apostrophe and Windows line ends (before the next Measure run starts, never during it).
 

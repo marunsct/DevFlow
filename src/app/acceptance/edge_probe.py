@@ -70,8 +70,12 @@ TEXT_WITH_SEPARATORS = 'Widget, large; "boxed" | 2'
 A_NON_ROUND_DECIMAL = 19.99
 #: The forms of a created record's text read back as they were sent.
 _KEPT_FORMS = ("long", "scripts", "separators")
-#: Ids no record has that a route must answer under 500: not a number, negative, past any integer column.
-IDS = ("not-a-number", "-1", "99999999999999999999")
+#: A superscript two as a URL carries it: a character many digit checks accept and no conversion to a number does.
+A_DIGIT_THAT_IS_NO_NUMBER = "%C2%B2"
+#: The id past any integer column.
+A_HUGE_ID = "99999999999999999999"
+#: Ids no record has that a route must answer under 500: not a number, one that only looks like a digit, negative, huge.
+IDS = ("not-a-number", A_DIGIT_THAT_IS_NO_NUMBER, "-1", A_HUGE_ID)
 
 #: Which case a test of the probe is: `edge 3:` in its title.
 _CASE_NUMBER = re.compile(r"\bedge (\d+):")
@@ -702,12 +706,24 @@ _A_HUGE_NUMBER = (
 )
 
 
+_A_DIGIT_CHECK = (
+    f" The id `{A_DIGIT_THAT_IS_NO_NUMBER}` is the character ², which a check for digits can accept although it converts to no "
+    "number: allow the digits 0 to 9 alone, or answer a failed conversion as the specification answers an unknown id."
+)
+
+
+def _about(value: str, advice: str, found: list[tuple[dict[str, Any], dict[str, Any]]]) -> str:
+    """`advice` when a request that failed sent the id `value`, else nothing."""
+    return advice if any(value in f"{case.get('shown')} {case.get('what')}" for case, _ in found) else ""
+
+
 def edge_description(found: list[tuple[dict[str, Any], dict[str, Any]]]) -> str:
     """The defect's description: each request, what came back, and what a product does with such a request."""
     each = "; ".join(f"{_the_request(case)} {what_came_back(case, f)}" for case, f in found[:8])
     more = f"; and {len(found) - 8} more" if len(found) > 8 else ""
     return (
-        f"{EDGE_CASES_FAILED} {each}{more}.{_A_HUGE_NUMBER if any(IDS[-1] in f"{c.get('shown')} {c.get('what')}" for c, _ in found) else ''}"
+        f"{EDGE_CASES_FAILED} {each}{more}.{_about(A_HUGE_ID, _A_HUGE_NUMBER, found)}"
+        f"{_about(A_DIGIT_THAT_IS_NO_NUMBER, _A_DIGIT_CHECK, found)}"
         " A request at the edge of what the contract describes - a body that cannot be parsed; a field missing, "
         "null, empty, only spaces, of the wrong type, very long, in another script or holding separators; a number "
         "that is a decimal not round, zero or negative; an id that is not a number, "

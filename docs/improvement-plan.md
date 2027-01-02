@@ -117,6 +117,8 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   as name and type) and neither real field. The defect "Shop lacks field(s) Interval" sent the fixer to add a meaningless
   `Interval` field to `Shop` in a run of 12 test rounds. Fix: a capitalised name before `(` is a call, not a field, and a
   backticked `name: type[...]` pair is read whole.
+  Second case: expenses-api (arm line 145) keeps the field `date` in a column `date_spent`, and the check said the record lacks
+  it. The fix broke three unit tests and was undone. A field the product's own answers carry is not missing.
 - M2.4 `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` (LF.2440) can hardly fire: it compares the two rounds before this one
   *of the same attempt*, and attempts end at round 2 by exhausted remediation and are planned again, so the count starts
   over. notes-api (both arms on) ran 4 attempts x 3 rounds, 21 test rounds, closed 1 of 17 defects, the same fingerprint

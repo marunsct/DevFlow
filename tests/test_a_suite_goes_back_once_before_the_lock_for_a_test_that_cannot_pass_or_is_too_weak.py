@@ -103,6 +103,24 @@ def test_the_tests_that_fail_on_a_correct_product_go_back_for_one_repair_then_th
     assert again == []
 
 
+WRONG_AFTER_THE_REPAIR = (
+    "AC-2: test_empty_cells asserts the most common name is \"Gadget\", but each name appears exactly once. The "
+    "specification breaks ties by first appearance, so \"Widget\" is right. No product that meets the criteria can pass "
+    "this test. Change the expectation to \"Widget\".")
+LEFT_BEHIND = next(iter(AT_THE_LOCK))
+
+
+def test_a_test_the_review_after_the_repair_says_no_product_can_pass_goes_back_alone_and_once(tmp_path):
+    graded = {**AT_THE_LOCK, WRONG_AFTER_THE_REPAIR: "blocking"}
+    suite_gate.repair_before_the_lock(tmp_path, [LEFT_BEHIND], graded)
+
+    second = suite_gate.repair_before_the_lock(tmp_path, [LEFT_BEHIND, WRONG_AFTER_THE_REPAIR], graded)
+    third = suite_gate.repair_before_the_lock(tmp_path, [WRONG_AFTER_THE_REPAIR], graded)
+
+    assert second == [nodes.REPAIR_ONLY, WRONG_AFTER_THE_REPAIR]
+    assert third == []
+
+
 def test_findings_that_only_ask_for_closer_checks_lock_as_before(tmp_path):
     minor = [finding for finding, severity in AT_THE_LOCK.items() if severity == "minor"]
 

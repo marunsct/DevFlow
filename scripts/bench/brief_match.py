@@ -62,10 +62,12 @@ def first_run_of(plan: str, run: str) -> str:
     benchmark's brief (0.24), and its product was scored against that benchmark's hidden tests.
     """
     try:
-        runs = [str(part.get("run_id") or "") for part in json.loads(plan)["parts"]]
+        found = json.loads(plan)
+        runs = [str(part.get("run_id") or "") for part in found["parts"]]
+        first = str(found.get("first_run") or runs[0])  # a first part built again is another run, on its part's text
     except (ValueError, KeyError, TypeError, AttributeError):
         return run
-    return runs[0] if run in runs and runs[0] else run
+    return first if run in runs and first else run
 
 
 if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--first-run":

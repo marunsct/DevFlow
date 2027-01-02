@@ -1935,7 +1935,21 @@ class WorkflowRunner:
                     from app import completion_verdict
                     from app.graph import terminal_state
 
+                    # A part of a brief built in parts records how it ended, for the run that carries the chain on and
+                    # the handover page's list of parts (`graph.chained_parts`); no plan, nothing is written. First: a
+                    # part its chain cannot go on from says so among its gaps (LF.2591).
+                    from app.graph import chained_parts
+
                     blocking, notes = completion_verdict.split(record.completion_gaps)
+                    plan = chained_parts.settle(
+                        record.repo_root, record.run_id, delivered=stage == "complete" and not blocking,
+                        partial=dict(state.get("partial_delivery") or {}) if stage == "failed" else None,
+                        why=str(record.error or "; ".join(blocking)), released=stage == "complete",
+                        gaps=record.completion_gaps,
+                    )
+                    if stage == "complete" and (stops := chained_parts.cannot_go_on(plan, record.run_id)):
+                        record.completion_gaps.append(stops)
+                        blocking, notes = completion_verdict.split(record.completion_gaps)
                     # The brief's fit and, for a failed run after accepted sprints, what they still deliver ride the
                     # marker to the handover page and the download (launch plan L3).
                     fit = dict(state.get("fit") or {})
@@ -1955,23 +1969,15 @@ class WorkflowRunner:
                             fit=fit,
                             partial=dict(state.get("partial_delivery") or {}) if stage == "failed" else None,
                         )
-                    # A part of a brief built in parts records how it ended, for the next part's start and the
-                    # handover page's list of parts (`graph.chained_parts`); no plan, nothing is written.
-                    from app.graph import chained_parts
-
-                    chained_parts.settle(
-                        record.repo_root, record.run_id, delivered=stage == "complete" and not blocking,
-                        partial=dict(state.get("partial_delivery") or {}) if stage == "failed" else None,
-                        why=str(record.error or "; ".join(blocking)),
-                    )
                 self._persist(record)
                 if stage == "complete":
                     await self._deliver_to_the_seeded_repository(record)
-                    # A delivered part of a brief built in parts starts the next part's run, once, seeded from this
-                    # one (`server.chained_part_runs`); no plan, or the switch off, nothing. Never raises.
-                    from app.server.chained_part_runs import start_the_next_part
+                # A part of a brief built in parts starts the run that carries the chain on, once: the next part's, or
+                # this part's again when it failed (`server.chained_part_runs`); no plan, or the switch off, nothing.
+                # Never raises.
+                from app.server.chained_part_runs import start_the_next_part
 
-                    await start_the_next_part(self, record)
+                await start_the_next_part(self, record)
                 await asyncio.to_thread(self._archive_artifacts, record)
                 await asyncio.to_thread(self._prune_scratch)
                 # The lookups each model was offered and called, kept with it: run evidence that can overrule the

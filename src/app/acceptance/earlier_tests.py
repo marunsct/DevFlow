@@ -13,7 +13,9 @@ from __future__ import annotations
 import json
 import logging
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -60,4 +62,14 @@ def is_one(name: str, earlier: frozenset[str]) -> bool:
     return any(name == title or name.endswith(f" {title}") or name.startswith(f"{title}[") for title in earlier)
 
 
-__all__ = ["is_one", "names"]
+def outcomes(repo_root: str | Path, tests: Iterable[Any]) -> dict[str, list[str]]:
+    """{"passed": names, "failed": names} of the reported `tests` the product came with; {} for a run not seeded from a
+    run. Kept with the suite's result: a criterion judged by its own run's tests says nothing of these."""
+    earlier = names(repo_root)
+    if not earlier:
+        return {}
+    here = [test for test in tests if is_one(test.name, earlier)]
+    return {kind: [test.name for test in here if test.outcome == kind] for kind in ("passed", "failed")}
+
+
+__all__ = ["is_one", "names", "outcomes"]

@@ -1,13 +1,13 @@
-"""A brief past the measured envelope built as two or three small products, each on the last (behind
+"""A brief past the measured envelope built as several small products, each on the last (behind
 `MEDIUM_BRIEF_AS_CHAINED_PARTS`, off until measured; deep review of the failed medium run, 2026-12-09, item 7).
 
 Measured: the small route passes nearly every scored run, and a red brief (`run_fit`) none, after one to two days
-each. So, with the switch on, a red brief is cut at intake into two or three part briefs, each inside the green
-envelope, and each is built as an ordinary small run with its own suite and release. A later part starts from the
+each. So, with the switch on, a red brief is cut at intake into part briefs (`most_parts`: as many as its size
+needs), each inside the green envelope, and each is built as an ordinary small run with its own suite and release. A later part starts from the
 previous part's delivered product (a run seeded from a run, `server.change_request_runs`), so the previous product's
 green tests are held as its regression baseline when its own suite is locked (`acceptance.regression_contract`).
 
-The cut is a model call, so it is checked mechanically and refused on any doubt (`refusal`): two or three parts, none
+The cut is a model call, so it is checked mechanically and refused on any doubt (`refusal`): two parts or more, none
 empty, each but the last naming the interface it freezes for the next, each part's brief green by the fit check but
 for the structure the whole brief has too (`holds`, `run_fit.STRUCTURAL`: every part shares it, each built on the
 product before it), and together the parts carry every statement of the brief (`run_fit.statements_in`). Refused, the
@@ -19,13 +19,19 @@ what the next part's start request is (`next_part`), which the runner sends, onc
 (`said`), so a chain that stops part way says which parts the person has and which they do not.
 
 Each part is built on a green base (combined plan 2026-12-22, item 8; the medium runs had sprints accepted with sign-up
-itself deferred and nothing later built on green). A run building a part accepts no sprint with a criterion deferred:
-its escalation plans the stuck sprint again, once, and then stops, rather than defer and go on (`builds_a_part`,
-`graph.escalation`). A part released with any criterion still deferred is held, recorded as a partial delivery, and the
-next part is not started on it (`settle`); with `CHAIN_GOES_ON_FROM_A_NEARLY_DONE_PART` on, a part all but a few of
-whose tests pass after that re-plan is released instead, and what it left open opens the next part's brief (M2.26). Each part's budget is its own measured fit's: green as cut, scaled by its
-plan's sprints when the plan grows past that, on the confirmation the person gave the whole brief, which every part
-carries (`server.chained_part_runs`).
+itself deferred and nothing later built on green). A run building a part accepts no sprint with a criterion deferred that
+the interface it hands on names: its escalation plans the stuck sprint again, once, and then stops, rather than defer and
+go on (`builds_a_part`, `graph.escalation`).
+
+A part that is not the last goes on by measurement, not by its release's verdict (LF.2591, `graph.part_ending`): the
+product starts, and the tests of the interface it hands on and of the earlier parts pass. What its release found and what
+it left open go into the next part's brief (`graph.part_briefs`), and the verdict is given on the last part, about the
+whole product (`graph.whole_product`). With `CHAIN_GOES_ON_FROM_A_NEARLY_DONE_PART` on, a part all but a few of whose
+tests pass after that re-plan goes on with an interface criterion open too (M2.26). A part that fails is built once more
+from the product before it, with why (LF.2593, `MOST_RETRIES`); failed twice, the chain ends there and says so.
+
+Each part's budget is its own measured fit's: green as cut, scaled by its plan's sprints when the plan grows past that,
+on the confirmation the person gave the whole brief, which every part carries (`server.chained_part_runs`).
 """
 from __future__ import annotations
 
@@ -37,7 +43,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from app.graph import part_lists, undelivered
+from app.graph import part_briefs, part_ending, part_lists, undelivered
 from app.observability.degraded import degraded
 from app.switches import declare_switch, is_on
 
@@ -45,9 +51,12 @@ logger = logging.getLogger(__name__)
 
 #: `MEDIUM_BRIEF_AS_CHAINED_PARTS` is off in code like every switch; the compose file says whether it is deployed on.
 ON_BY_DEFAULT = False
-#: The fewest and the most parts a cut may make: one part is no cut, and past three the seams outnumber the parts.
+#: The fewest parts a cut may make - one part is no cut - and the most for a brief of any size; a brief that needs more
+#: to keep each part inside the green band may have more (`most_parts`).
 LEAST_PARTS = 2
 MOST_PARTS = 3
+#: How many times a part that failed is built again.
+MOST_RETRIES = 1
 #: Where the plan of the parts is kept in a part's workspace.
 PLAN_FILE = ".harness/chained-parts.json"
 #: The transcript record of a cut made or refused, and the words of a cut made (the switch's firing signal).
@@ -65,6 +74,8 @@ CUTS_SAID = "stated cuts"
 
 #: How a part ended.
 DELIVERED = "delivered"
+#: A part the next one is built on, whose release found something or that leaves a criterion open: both are carried on.
+CARRIED_ON = "built, with what is open carried into the next part"
 PARTIAL = "partial delivery"
 NOT_DELIVERED = "not delivered"
 NOT_STARTED = "not started"
@@ -72,7 +83,7 @@ NOT_FINISHED = "not finished"
 
 #: What the model is asked: the brief follows it.
 CUT_PROMPT = """\
-This brief is larger than what has been measured to build well in one run. Cut it into two or three smaller briefs,
+This brief is larger than what has been measured to build well in one run. Cut it into {how_many} smaller briefs,
 in the order they are built. Each later part is built on the finished product of the part before it, so the first part
 is the foundation the others need (for example: the service and its stored records; then the page a person uses over
 that service; then reports and packaging).
@@ -117,6 +128,23 @@ class Cut:
     parts: tuple[Part, ...] = ()
     why_not: str = ""
     refused: tuple[str, ...] = ()
+
+
+def most_parts(fit: dict[str, Any] | None) -> int:
+    """The most parts a brief of this fit may be cut into: as many as its criteria (or, in prose, its statements) fill
+    at the green band's size, and one more, since no cut fills every part; never fewer than `MOST_PARTS`. Fixed at
+    three, a brief of 64 criteria could not be cut at all: three parts of 21 hold 63 (LF.2595). Pure."""
+    from app.graph import run_fit
+
+    measures = (fit or {}).get("measures") or {}
+    size = measures.get("criteria") if isinstance(measures.get("criteria"), int) else measures.get("statements")
+    holds_most = run_fit.ENVELOPE[0].most_criteria or 1
+    return max(MOST_PARTS, -(-int(size or 0) // holds_most) + 1)
+
+
+def goes_on(outcome: Any) -> bool:
+    """Whether a part that ended so is one the next part is built on."""
+    return outcome in (DELIVERED, CARRIED_ON)
 
 
 def enabled() -> bool:
@@ -218,7 +246,12 @@ def may_go_on(state: Any) -> bool:
 
 def request_for(brief: str, why: str = "") -> str:
     """What the model is sent to cut `brief`; with `why` an earlier cut was not taken, asked to put that right."""
-    return CUT_PROMPT + (brief or "").strip() + "\n" + (CUT_AGAIN.format(why=why) if why else "")
+    from app.graph import run_fit
+
+    most = most_parts(run_fit.at_the_start(brief or ""))
+    how_many = "two or three" if most == MOST_PARTS else f"two to {most}"
+    return (CUT_PROMPT.replace("{how_many}", how_many) + (brief or "").strip() + "\n"
+            + (CUT_AGAIN.format(why=why) if why else ""))
 
 
 def brief_of(parts: tuple[Part, ...] | list[Part], index: int) -> str:
@@ -234,6 +267,10 @@ def brief_of(parts: tuple[Part, ...] | list[Part], index: int) -> str:
                   "a whole this part adds to (a list, a count, a version) is brought up to date in the same change "
                   "that adds to it, with its other checks as they are; no other test of it changes. Its "
                   f"interface stays exactly as it is: {' '.join(before.freezes.split())}", ""]
+        # Handed only the last part's interface, a third part was never told the first one's stands too (LF.2595).
+        earlier = [f"- {each.title}: {' '.join(each.freezes.split())}" for each in parts[:index - 1] if each.freezes.strip()]
+        if earlier:
+            lines += ["So does what the parts before that one hand on:", "", *earlier, ""]
     return "\n".join(lines)
 
 
@@ -317,7 +354,7 @@ def holds(fit: dict[str, Any], structure: dict[str, Any]) -> str:
 
 def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callable[[str], dict[str, Any]] | None = None
             ) -> str:
-    """Why this cut is not taken, or "" when it holds: two or three parts, none empty, each but the last naming the
+    """Why this cut is not taken, or "" when it holds: from two parts to `most_parts` of the brief's size, none empty, each but the last naming the
     interface it freezes, each part green by the fit check on what it adds (its own text) but for the structure the
     whole brief has too (`holds`), and every statement of the brief in a part. `fit_of` is the fit check, the run's own
     (`run_fit.at_the_start`) unless given."""
@@ -326,8 +363,8 @@ def refusal(brief: str, parts: tuple[Part, ...] | list[Part], *, fit_of: Callabl
     fit_of = fit_of or run_fit.at_the_start
     if len(parts) < LEAST_PARTS:
         return f"{len(parts)} part(s): the brief was not cut"
-    if len(parts) > MOST_PARTS:
-        return f"{len(parts)} parts, past the {MOST_PARTS} a cut may make"
+    if len(parts) > MOST_PARTS and len(parts) > (most := most_parts(fit_of(brief))):
+        return f"{len(parts)} parts, past the {most} a cut of this brief may make"
     for number, part in enumerate(parts, start=1):
         if not part.title.strip() or not part.text.strip():
             return f"part {number} is empty"
@@ -438,6 +475,10 @@ def plan_of(parts: tuple[Part, ...] | list[Part], *, run_id: str = "", structure
     return {
         "at": datetime.now(timezone.utc).isoformat(),
         "structure": dict(structure or {}),
+        # The run started from the whole brief, whatever runs its first part is built by (`scripts/bench`).
+        "first_run": run_id,
+        # A plan kept before parts were built again names none, so no chain that ended earlier starts anew.
+        "retries": MOST_RETRIES,
         "parts": [{"title": part.title, "freezes": part.freezes, "brief": brief_of(parts, index),
                    "adds": own_text(part), "run_id": run_id if index == 0 else "", "outcome": "", "why": ""}
                   for index, part in enumerate(parts)],
@@ -554,49 +595,89 @@ def _measured_deferral(why: str) -> bool:
     return str(why or "").startswith((*suite.DEFERRED_BY_THE_HARNESS, suite.TESTS_NOT_WRITTEN, by_sprint.NEVER_WRITTEN))
 
 
-def _deferred_in(root: str | Path, freezes: str) -> tuple[list[str], list[str]]:
-    """(the deferred criteria that hold the part, its stated cuts): a criterion deferred because it failed that the
-    interface it hands on names holds it; every other deferral - QA's untestable ones included - is a stated cut,
-    "AC-n: why". ([], []) when none or when they cannot be read."""
-    try:
-        from app.acceptance import suite
+def _the_ending(root: str | Path, plan: dict[str, Any], index: int) -> dict[str, Any]:
+    """What the workspace's last measurement says of released part `index`: `stops` (why the next part cannot be built
+    on it), `held` (the criteria among them the handed-on interface names), `open` (what is unproven after it, what the
+    parts before it left open included) and `cuts` (its own unproven criteria, "AC-n: why")."""
+    from app.acceptance import suite
+    from app.graph.ruled_wrong import is_ruled_wrong
 
-        deferred = suite.deferred(root)
-        failed = [c for c in suite.criteria(root) if c.id in deferred and _measured_deferral(deferred[c.id])]
-        held = set(bound_to_the_interface(freezes, failed))
-        return (sorted(held), [f"{cid}: {' '.join(str(why).split())[:160]}" for cid, why in sorted(deferred.items())
-                               if cid not in held])
-    except Exception as error:  # noqa: BLE001 - read as none rather than fail the ending
-        degraded("chained_parts.deferred", error)
-        return [], []
+    part = plan["parts"][index]
+    result, deferred, criteria = suite.last_result(root) or {}, suite.deferred(root), suite.criteria(root)
+    wrong = suite.tests_ruled_wrong(root)
+
+    def ruled(name: str) -> bool:
+        return bool(wrong) and is_ruled_wrong(root, name, wrong)
+
+    bound = bound_to_the_interface(str(part.get("freezes") or ""), criteria)
+    untestable = [cid for cid, why in deferred.items() if not _measured_deferral(why)]
+    before = list(plan["parts"][index - 1].get("open") or []) if index else []
+    known = [name for entry in before for name in [*(entry.get("tests") or []), *(entry.get("ruled_wrong") or [])]]
+    own = part_ending.open_criteria(result, criteria, deferred, _measured_deferral, ruled, index + 1)
+    if result:
+        held = part_ending.interface_not_green(result, bound, untestable, ruled)
+        unmeasured = part_ending.unmeasured(result)
+        broken = part_ending.earlier_tests_broken(result, known, ruled)
+    else:  # no measurement to read: the deferrals the interface names, as before, and the release's word for the rest
+        held = {cid: f"{cid} {HELD_SAID}" for cid in bound if cid in deferred and cid not in untestable}
+        unmeasured, broken = "", []
+    other = [*([unmeasured] if unmeasured else []),
+             *(["tests of the earlier parts fail: " + "; ".join(broken[:4])
+                + (f" and {len(broken) - 4} more" if len(broken) > 4 else "")] if broken else [])]
+    if (held and not other and undelivered.enabled() and index + 1 < len(plan["parts"])
+            and undelivered.nearly_done(result)):
+        held = {}  # All but a few of its tests pass: what is open goes into the next part's brief (M2.26).
+    return {"stops": [*other, *held.values()], "held": sorted(held), "measured": bool(result),
+            "open": part_ending.still_open(before, result, own),
+            "cuts": [f"{entry['id']}: {entry['why'] or undelivered.CARRIED_SAID}" for entry in own
+                     if entry["id"] not in held]}
+
+
+def _may_be_built_again(root: str | Path, plan: dict[str, Any], index: int, *, released: bool, why: str) -> bool:
+    """Whether a part that is not gone on from is built once more. Not a last part that was released: its verdict is
+    given. Not a run that waits for its person's word, nor a first part built on code only its person can hand over."""
+    from app.acceptance.regression_contract import SEEDED_FILE
+    from app.graph import run_fit
+
+    part = plan["parts"][index]
+    if (len(part.get("tried") or []) >= int(plan.get("retries") or 0) or part.get("retried_as")
+            or (released and index == len(plan["parts"]) - 1) or str(why).startswith(run_fit.CONFIRMATION_STOP_SAID)):
+        return False
+    return index > 0 or not (Path(root) / SEEDED_FILE).is_file()
 
 
 def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str, Any] | None = None,
-           why: str = "") -> dict[str, Any] | None:
+           why: str = "", released: bool | None = None, gaps: list[str] | None = None) -> dict[str, Any] | None:
     """Record how run `run_id`'s part ended in the plan in its workspace; the plan, or None when the run is no part of
-    one. A part released with a criterion deferred because it failed, which the interface it hands on names, is held:
-    a partial delivery, so no next part starts on it (LF.2448). Every other deferral - one QA judged no automated test
-    can check, or a failed criterion the interface does not name - is a stated cut of the part, kept in its entry and
-    on the handover page. Never raises."""
+    one. `released`: the run completed; `delivered`: with no gap that blocks; `gaps`: what its release found.
+
+    A released part that is not the last is judged by its last measurement alone (LF.2591, `graph.part_ending`): gone
+    on from, its findings and what it leaves open are kept for the next part; held, a partial delivery that says why.
+    The last part, and a part that was not released, end as their run did. Never raises."""
     try:
         plan = read(root)
         index = part_of(plan, run_id)
         if plan is None or index is None:
             return None
-        held, cuts = _deferred_in(root, str(plan["parts"][index].get("freezes") or "")) if delivered else ([], [])
-        if held:
-            delivered, partial = False, {**(partial or {}), "deferred": held}
-            why = f"{', '.join(held)} {HELD_SAID}"
-            if undelivered.enabled() and undelivered.nearly_done(_last_result(root)) \
-                    and index + 1 < len(plan["parts"]):
-                # All but a few of its tests pass: what is open goes into the next part's brief (M2.26).
-                plan["parts"][index + 1] = with_what_was_left_open(
-                    plan["parts"][index + 1], undelivered.left_open(_last_result(root), held))
-                delivered, partial, why = True, None, ""
-                cuts = [*(f"{cid}: {undelivered.CARRIED_SAID}" for cid in held), *cuts]
-        outcome = DELIVERED if delivered else PARTIAL if partial else NOT_DELIVERED
-        plan["parts"][index] = {**plan["parts"][index], "outcome": outcome, "cuts": cuts,
-                                "why": "" if delivered else " ".join(str(why or "").split())[:300]}
+        released = delivered if released is None else released
+        last = index == len(plan["parts"]) - 1
+        ending = _the_ending(root, plan, index) if released else {}
+        found = part_ending.findings(gaps or [])
+        if released and not last:
+            # Without a measurement to read, the release's own verdict decides, as before.
+            stops = ending["stops"] or ([why or part_ending.NO_MEASURE] if not ending["measured"] and not delivered else [])
+        else:
+            stops = [] if delivered else [why]
+        if released and stops:
+            partial = {**(partial or {}), "deferred": ending["held"]} if ending["held"] else partial
+            why = "; ".join(stops)
+        carried = [entry for entry in ending.get("open") or [] if not entry.get("untestable")]
+        outcome = (CARRIED_ON if not last and (found or carried) else DELIVERED) if not stops \
+            else PARTIAL if partial else NOT_DELIVERED
+        plan["parts"][index] = {**plan["parts"][index], "outcome": outcome, "cuts": ending.get("cuts") or [],
+                                "why": "" if not stops else " ".join(str(why or "").split())[:300],
+                                "open": ending.get("open") or [], "findings": found,
+                                "again": bool(stops) and _may_be_built_again(root, plan, index, released=released, why=why)}
         write(root, plan)
         return plan
     except Exception as error:  # noqa: BLE001 - the run's end stands without its part's record
@@ -604,20 +685,21 @@ def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str,
         return None
 
 
+def cannot_go_on(plan: dict[str, Any] | None, run_id: str) -> str:
+    """The gap of a released part, not the last, that the next part cannot be built on; "" for any other run. Pure."""
+    from app.graph.whole_product import the_chain_ends_here
+
+    index = part_of(plan, run_id)
+    parts = (plan or {}).get("parts") or []
+    if index is None or index == len(parts) - 1 or goes_on(parts[index].get("outcome")):
+        return ""
+    return the_chain_ends_here(index + 1, len(parts), str(parts[index].get("why") or "was not delivered"))
+
+
 def _last_result(root: str | Path) -> dict[str, Any]:
     from app.acceptance import suite
 
     return suite.last_result(root) or {}
-
-
-def with_what_was_left_open(part: dict[str, Any], left: list[dict[str, Any]]) -> dict[str, Any]:
-    """The next part's plan entry with what the part before it left open stated in its brief, each with its tests. Pure."""
-    lines = ["## Left open by the previous part", "",
-             "Each of these does not hold yet in the product this part starts from, and is part of this part:", ""]
-    for entry in left:
-        tests = "; ".join(f"`{name}`" for name in entry.get("tests") or [])
-        lines.append(f"- {entry.get('text') or entry.get('id')}" + (f" (its failing tests: {tests})" if tests else ""))
-    return {**part, "brief": str(part.get("brief") or "").rstrip() + "\n\n" + "\n".join(lines) + "\n"}
 
 
 #: The most characters of a run's name (the run store keeps 80).
@@ -629,7 +711,7 @@ def name_of(plan: dict[str, Any] | None, index: int) -> str:
     is always kept. Pure."""
     parts = list((plan or {}).get("parts") or [])
     part = parts[index] if 0 <= index < len(parts) and isinstance(parts[index], dict) else {}
-    which = f" (part {index + 1} of {len(parts)})"
+    which = f" (part {index + 1} of {len(parts)}{', again' if part.get('tried') else ''})"
     title = " ".join(str(part.get("title") or "Part").split())
     return title[:max(NAME_CHARS - len(which), 1)] + which
 
@@ -647,27 +729,59 @@ def _name_the_run(run_id: str, plan: dict[str, Any], index: int) -> None:
         degraded("chained_parts.name", error)
 
 
+def _told(plan: dict[str, Any], index: int, *, again: str = "") -> dict[str, Any]:
+    """Part `index`'s plan entry as its run is started: its brief as cut, with what it is told of the parts before it."""
+    part = plan["parts"][index]
+    as_cut = str(part.get("as_cut") or part.get("brief") or "")
+    before = plan["parts"][index - 1] if index else {}
+    return {**part, "as_cut": as_cut, "brief": part_briefs.composed(
+        as_cut, left_open=before.get("open") or [], found=before.get("findings") or [], again=again)}
+
+
 def next_part(plan: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The start request of the next part, or None: the first part with no run, once every part before it was
-    delivered. Its brief, its name, the start body that seeds it from the previous part's run (so that product's
-    green tests are held as its baseline), and the plan to carry into its workspace (`started`). Pure."""
+    """The start request of the run that carries the chain on, or None: the first part with no run, once every part
+    before it is one to build on, or a part that failed, built once more (LF.2593). Its brief, its name, the start body
+    that seeds it from the previous part's run (so that product's green tests are held as its baseline; {} for the
+    first part, which starts from nothing), and the plan to carry into its workspace (`started`). Pure."""
     parts = list((plan or {}).get("parts") or [])
     for index, part in enumerate(parts):
-        if part.get("run_id"):
-            if part.get("outcome") != DELIVERED:
-                return None
-            continue
-        if index == 0:
+        again = ""
+        if part.get("retried_as"):
             return None
+        if part.get("run_id"):
+            if goes_on(part.get("outcome")):
+                continue
+            if not part.get("again"):
+                return None
+            again = part_briefs.again_said(str(part.get("why") or ""), first=index == 0)
+            tried = [*(part.get("tried") or []), {key: part.get(key) for key in ("run_id", "outcome", "why")}]
+            kept = {key: value for key, value in part.items() if key not in ("again", "open", "findings", "cuts")}
+            parts[index] = {**kept, "run_id": "", "outcome": "", "why": "", "tried": tried}
+        elif index == 0:
+            return None
+        carried = {**(plan or {}), "parts": parts}
+        parts[index] = _told(carried, index, again=again)
         return {
             "part": index + 1,
             "of": len(parts),
-            "brief": str(part.get("brief") or ""),
-            "name": name_of(plan, index),
-            "start": {"source": {"type": "run", "run_id": str(parts[index - 1]["run_id"])}},
-            "plan": plan,
+            "brief": str(parts[index].get("brief") or ""),
+            "name": name_of(carried, index),
+            "start": {"source": {"type": "run", "run_id": str(parts[index - 1]["run_id"])}} if index else {},
+            "again": bool(again),
+            "plan": carried,
         }
     return None
+
+
+def retried(root: str | Path, run_id: str, by: str) -> None:
+    """Keep, in the workspace of a part that failed, which run builds it again: resumed and ended later, the failed run
+    starts nothing more, so a chain never goes on twice. Never raises."""
+    plan = read(root)
+    index = part_of(plan, run_id)
+    if plan is None or index is None:
+        return
+    plan["parts"][index] = {**plan["parts"][index], "retried_as": by}
+    write(root, plan)
 
 
 def started(workspace: str | Path, plan: dict[str, Any], part: int, run_id: str) -> None:
@@ -691,10 +805,13 @@ def outcomes(plan: dict[str, Any] | None) -> list[dict[str, str]]:
             found.append({"part": str(number), "title": title, "outcome": NOT_STARTED, "run_id": "", "why": why})
             continue
         outcome = str(part.get("outcome") or NOT_FINISHED)
-        if outcome != DELIVERED and not stopped_at:
+        if not goes_on(outcome) and not stopped_at:
             stopped_at = number
         found.append({"part": str(number), "title": title, "outcome": outcome, "run_id": str(part["run_id"]),
-                      "why": str(part.get("why") or ""), "cuts": "; ".join(str(c) for c in part.get("cuts") or [])})
+                      "why": str(part.get("why") or ""), "again": str(part.get("retried_as") or ""),
+                      "tried": "; ".join(f"run {t.get('run_id')}, {t.get('outcome')}: {t.get('why')}"
+                                         for t in part.get("tried") or []),
+                      "cuts": "; ".join(str(c) for c in part.get("cuts") or [])})
     return found
 
 
@@ -704,17 +821,23 @@ def said(plan: dict[str, Any] | None) -> list[str]:
     listed = outcomes(plan)
     if not listed:
         return []
-    delivered = sum(1 for entry in listed if entry["outcome"] == DELIVERED)
+    delivered = sum(1 for entry in listed if goes_on(entry["outcome"]))
+    stands = next((entry for entry in reversed(listed) if goes_on(entry["outcome"])), None)
+    stopped = next((entry for entry in listed if entry["run_id"] and entry["outcome"] in (PARTIAL, NOT_DELIVERED)), None)
     head = (f"The brief was larger than the measured envelope, so it was cut into {len(listed)} parts, each built as "
             f"a small product on the one before it. {delivered} of {len(listed)} parts delivered.")
     if delivered < len(listed):
         head += " The brief as a whole is not delivered: the parts not delivered are not in this product."
+        if stopped and stands:
+            head += f" The last product that stands is part {stands['part']}'s, of run {stands['run_id']}."
     lines = ["## The brief in parts", "", head, ""]
     for entry in listed:
         run = f" (run {entry['run_id']})" if entry["run_id"] else ""
         why = f": {entry['why']}" if entry["why"] else ""
         cuts = f"; {CUTS_SAID}: {entry['cuts']}" if entry.get("cuts") else ""
-        lines.append(f"- Part {entry['part']}, {entry['title']}{run}: {entry['outcome']}{why}{cuts}")
+        tried = f"; the attempt before it, {entry['tried']}" if entry.get("tried") else ""
+        again = f"; built again by run {entry['again']}" if entry.get("again") else ""
+        lines.append(f"- Part {entry['part']}, {entry['title']}{run}: {entry['outcome']}{why}{cuts}{tried}{again}")
     return [*lines, ""]
 
 
@@ -727,11 +850,11 @@ def _record(run_id: str, message: str, **fields: Any) -> None:
         degraded("record.chained_parts", error)
 
 
-__all__ = ["CUTS_SAID", "CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED",
+__all__ = ["CARRIED_ON", "CUTS_SAID", "CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "MOST_RETRIES", "NOT_DELIVERED",
            "NOT_FINISHED", "NOT_STARTED", "NO_DEFERRAL_SAID", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part",
-           "RECORD_KIND", "asking", "at_intake", "bound_to_the_interface", "brief_of", "builds_a_part", "cut", "enabled", "holds", "may_go_on", "must_not_defer", "name_of",
+           "RECORD_KIND", "asking", "at_intake", "bound_to_the_interface", "brief_of", "builds_a_part", "cannot_go_on", "cut", "enabled", "goes_on", "holds", "may_go_on", "most_parts", "must_not_defer", "name_of",
            "next_part", "outcomes", "own_text", "part_of", "parts_in", "past_the_envelope", "plan_of", "read", "refusal",
-           "request_for", "said", "settle", "started", "uncovered", "write"]
+           "request_for", "retried", "said", "settle", "started", "uncovered", "write"]
 
 
 declare_switch("MEDIUM_BRIEF_AS_CHAINED_PARTS", "Run scope", signal=CUT_SAID, record=RECORD_KIND,

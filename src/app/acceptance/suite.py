@@ -2292,6 +2292,10 @@ def _keep_the_result(repo_root: str | Path, result: AcceptanceResult) -> str | N
         path = Path(repo_root) / RESULT_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
         saved = result.as_dict()
+        from app.acceptance import earlier_tests
+
+        if earlier := earlier_tests.outcomes(repo_root, result.report.tests):
+            saved["earlier"] = earlier  # what a part of a brief built in parts goes on by (LF.2591)
         # The product this measured, so a later probe can tell "unchanged" (`unstable`).
         from app.acceptance.unstable import fingerprint
 

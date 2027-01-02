@@ -156,14 +156,14 @@ def test_a_part_released_with_a_criterion_deferred_is_held_and_no_next_part_star
     first = plan["parts"][0]
     assert first["outcome"] == chained_parts.PARTIAL
     assert first["why"].startswith("AC-2 deferred")
-    assert chained_parts.next_part(plan) is None
+    assert chained_parts.next_part(plan)["part"] == 1, "built once more, never built on"
 
 
 @pytest.mark.parametrize("deferred", [
     {"AC-1": "no automated test can check the container file the brief asks for"},
     {"AC-3": "could not be made to pass after fixes and re-planning (assert 404 == 201)"},
 ], ids=["one QA judged no automated test can check", "a failed criterion the interface does not name"])
-def test_a_part_released_with_a_cut_its_interface_does_not_need_is_delivered_and_says_the_cut(
+def test_a_part_released_with_a_cut_its_interface_does_not_need_is_gone_on_from_and_says_the_cut(
         tmp_path, switched_on, a_measured_model, deferred):
     """LF.2448: the old settle held the part for any deferral, so the chain stopped at its first part."""
     _cut(tmp_path)
@@ -172,7 +172,7 @@ def test_a_part_released_with_a_cut_its_interface_does_not_need_is_delivered_and
 
     plan = chained_parts.settle(tmp_path, "run-a", delivered=True)
 
-    assert plan["parts"][0]["outcome"] == chained_parts.DELIVERED
+    assert chained_parts.goes_on(plan["parts"][0]["outcome"])
     assert chained_parts.next_part(plan)["part"] == 2
     listed = next(line for line in chained_parts.said(plan) if line.startswith("- Part 1"))
     assert f"{chained_parts.CUTS_SAID}: {criterion}: {why}" in listed

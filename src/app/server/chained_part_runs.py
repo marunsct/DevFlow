@@ -1,4 +1,4 @@
-"""The next part of a brief built in parts, started when the part before it is delivered (`graph.chained_parts`,
+"""The next part of a brief built in parts, started when the part before it can be built on (`graph.chained_parts`,
 behind `MEDIUM_BRIEF_AS_CHAINED_PARTS`).
 
 `chained_parts.next_part(plan)` says what the next part's run is: its brief, its name and a start body that seeds it
@@ -12,6 +12,10 @@ that plan rather than being stopped to ask again),
 its workspace allocated and seeded from the previous part's product as a change request is
 (`server.change_request_runs`), the plan carried into it (`chained_parts.started`), and the run started
 (`WorkflowRunner.start_run`).
+
+A part that failed is started once more the same way (LF.2593), from the product of the part before it, or from nothing
+when it is the first. One whose run failed without an ending of its own - its worker was killed, a stage raised - is
+settled by the sweep, when it has stayed failed for `LEFT_FAILED_SECONDS`: recovery or a person may resume it first.
 
 Started once: the next part's run id is derived from the previous part's run and the part's number, so a repeated
 end, a restarted worker or the sweep finds the run already there and starts nothing. With every run slot taken
@@ -29,18 +33,23 @@ import io
 import logging
 import os
 import re
+import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.observability.degraded import degraded
 
 logger = logging.getLogger(__name__)
 
-#: How many of the newest runs the sweep looks through for a delivered part whose next part waits.
+#: How many of the newest runs the sweep looks through for a part whose chain waits to be carried on.
 SWEPT_RUNS = 100
 #: What the transcript of the previous part says, under `chained_parts.RECORD_KIND`.
 STARTED = "next part started"
+STARTED_AGAIN = "part started again"
+#: How long a part's run must have stood failed before the sweep takes it as ended, and when each was first seen so.
+LEFT_FAILED_SECONDS = 30 * 60
+_SEEN_FAILED: dict[str, float] = {}
 WAITING = "next part waits for a run slot"
 NOT_STARTED = "next part not started"
 
@@ -112,7 +121,7 @@ def _prepared(workspace: Path, run_id: str) -> bool:
 def _prepare(runner: Any, previous: Any, following: dict[str, Any], run_id: str, tenant_id: str) -> Path:
     """The part's workspace, seeded from the previous part's product with the plan carried in, as the API's start
     prepares a seeded run. Raises on a failure, for the caller to record."""
-    from app.graph import chained_parts
+    from app.graph import carried_tests, chained_parts, terminal_state
     from app.models.model_pin import as_the_run
     from app.server import repository_delivery
     from app.server.models import StartRunRequest
@@ -124,6 +133,7 @@ def _prepare(runner: Any, previous: Any, following: dict[str, Any], run_id: str,
     if _prepared(workspace, run_id):
         return workspace
     source = StartRunRequest(**following["start"]).source
+    part = int(following["part"]) - 1
 
     def a_completed_run_s_workspace(finished_id: str) -> Path | None:
         found = runner.run_store.load(finished_id)
@@ -134,7 +144,12 @@ def _prepare(runner: Any, previous: Any, following: dict[str, Any], run_id: str,
     # Seeded as the previous run's switches have it: a change request is a switch of its own.
     with as_the_run(previous.run_id):
         seed_workspace(workspace, source, resolve_upload=lambda _: None, resolve_run=a_completed_run_s_workspace)
+    # What the previous run said of its own product at its end is not this product's.
+    for name in (terminal_state.MARKER, terminal_state.NOTES, terminal_state.EVERY_NOTE):
+        (workspace / name).unlink(missing_ok=True)
     initialise_repository(workspace)
+    if part:
+        carried_tests.contest(workspace, following["plan"]["parts"][part - 1].get("open") or [])
     repository_delivery.remember(run_id, workspace, source)
     # After seeding: seeding leaves the previous run's `.harness` behind. Last, so a workspace whose plan names the
     # run is one prepared in full.
@@ -143,8 +158,8 @@ def _prepare(runner: Any, previous: Any, following: dict[str, Any], run_id: str,
 
 
 async def start_the_next_part(runner: Any, previous: Any) -> str | None:
-    """Start the run of the part after run `previous`'s, when every part before it was delivered; the part's run id
-    when it is started or waits for a slot, else None. Never raises."""
+    """Start the run that carries the chain on after run `previous`: the next part's, when every part before it can be
+    built on, or its own part's again when it failed (`chained_parts.next_part`); the part's run id when it is started or waits for a slot, else None. Never raises."""
     try:
         return await _start_the_next_part(runner, previous)
     except Exception as error:  # noqa: BLE001 - the previous run's ending stands
@@ -158,7 +173,7 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
     from app.models.model_pin import as_the_run
     from app.server import change_request_runs
 
-    if getattr(previous, "status", "") != "completed" or not getattr(previous, "repo_root", None):
+    if getattr(previous, "status", "") not in ("completed", "failed") or not getattr(previous, "repo_root", None):
         return None
     with as_the_run(previous.run_id):
         if not chained_parts.enabled():
@@ -170,9 +185,12 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
         return None
     run_id = run_id_of(previous.run_id, int(following["part"]))
     existing = await asyncio.to_thread(runner.run_store.load, run_id)
+    again = bool(following["again"])
     if existing is not None and existing.status != "created":
+        if again:
+            await asyncio.to_thread(chained_parts.retried, previous.repo_root, previous.run_id, run_id)
         return run_id
-    which = f"part {following['part']} of {following['of']}"
+    which = f"part {following['part']} of {following['of']}" + (", again" if again else "")
     if not seeding_on:
         _note(previous.run_id, NOT_STARTED, part=following["part"],
               why="a later part starts from the previous part's product, and runs seeded from a run are switched "
@@ -207,7 +225,8 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
         await asyncio.to_thread(lambda: record_audit(
             actor=previous.owner, tenant_id=tenant_id, action="run.create", subject=run_id,
             detail={"documents": [names], "chained_from": previous.run_id, "part": which,
-                    "started_by": "the harness, when the part before it was delivered"}))
+                    "started_by": "the harness, when " + ("its first attempt failed" if again else
+                                                          "the part before it could be built on")}))
         existing = await asyncio.to_thread(runner.run_store.load, run_id)
 
     if not _a_slot_is_free(runner, run_id):
@@ -239,15 +258,35 @@ async def _start_the_next_part(runner: Any, previous: Any) -> str | None:
         # Every slot taken (or a start already won): left `created`, the sweep starts it when a slot is free.
         _note(previous.run_id, WAITING, part=following["part"], run=run_id, why=str(error)[:200])
         return run_id
-    _note(previous.run_id, STARTED, part=following["part"], run=run_id)
+    if again:
+        await asyncio.to_thread(chained_parts.retried, previous.repo_root, previous.run_id, run_id)
+    _note(previous.run_id, STARTED_AGAIN if again else STARTED, part=following["part"], run=run_id)
     logger.info("Run %s: %s started as run %s", previous.run_id, which, run_id)
     return run_id
 
 
-async def start_the_parts_waiting(runner: Any, *, newest: int = SWEPT_RUNS) -> int:
-    """Start every next part whose previous part was delivered and that is not running yet (a part that waited for a
-    slot, or one a stopped worker never started); how many delivered parts among the newest runs have their next
-    part's run (started now, waiting, or already running). Never raises. Nothing for a run whose own switch setting,
+def _settled_by_the_sweep(record: Any, now: float) -> None:
+    """Record the ending of a part whose run failed without one - its worker killed, a stage raised - once it has stood
+    failed for `LEFT_FAILED_SECONDS`, so it is built once more. Only a plan that says its parts may be (`retries`), and
+    never a run that was asked to stop."""
+    from app.graph import chained_parts
+
+    plan = chained_parts.read(record.repo_root)
+    index = chained_parts.part_of(plan, record.run_id)
+    if (plan is None or index is None or not plan.get("retries") or plan["parts"][index].get("outcome")
+            or getattr(record, "cancel_requested", False)):
+        return
+    if now - _SEEN_FAILED.setdefault(record.run_id, now) < LEFT_FAILED_SECONDS:
+        return
+    chained_parts.settle(record.repo_root, record.run_id, delivered=False, released=False,
+                         why=str(record.error or "its run stopped and no reason was recorded"))
+
+
+async def start_the_parts_waiting(runner: Any, *, newest: int = SWEPT_RUNS,
+                                  clock: Callable[[], float] = time.monotonic) -> int:
+    """Start every part its chain waits for and that is not running yet (one that waited for a slot, one a stopped
+    worker never started, or one to be built again); how many ended parts among the newest runs have the run that
+    carries their chain on (started now, waiting, or already running). Never raises. Nothing for a run whose own switch setting,
     or the deployment's, is off (`start_the_next_part` reads it as that run has it)."""
     try:
         records = await asyncio.to_thread(runner.run_store.list_all, limit=newest)
@@ -256,16 +295,20 @@ async def start_the_parts_waiting(runner: Any, *, newest: int = SWEPT_RUNS) -> i
         return 0
     started = 0
     for record in records:
-        if getattr(record, "status", "") != "completed" or not getattr(record, "repo_root", None):
+        if getattr(record, "status", "") != "failed":
+            _SEEN_FAILED.pop(getattr(record, "run_id", ""), None)
+        if getattr(record, "status", "") not in ("completed", "failed") or not getattr(record, "repo_root", None):
             continue
         from app.graph import chained_parts
 
         if not Path(record.repo_root, chained_parts.PLAN_FILE).is_file():
             continue
+        if record.status == "failed":
+            await asyncio.to_thread(_settled_by_the_sweep, record, clock())
         if await start_the_next_part(runner, record):
             started += 1
     return started
 
 
-__all__ = ["NOT_STARTED", "STARTED", "SWEPT_RUNS", "WAITING", "run_id_of", "start_the_next_part",
+__all__ = ["LEFT_FAILED_SECONDS", "NOT_STARTED", "STARTED", "STARTED_AGAIN", "SWEPT_RUNS", "WAITING", "run_id_of", "start_the_next_part",
            "start_the_parts_waiting"]

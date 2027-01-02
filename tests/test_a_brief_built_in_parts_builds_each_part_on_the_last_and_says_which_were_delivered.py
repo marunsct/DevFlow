@@ -138,8 +138,10 @@ def test_after_the_first_part_is_delivered_the_next_starts_from_its_product_with
 
 @pytest.mark.parametrize("delivered, partial", [(False, {"accepted_sprints": [1]}), (False, None)],
                          ids=["a partial delivery", "not delivered"])
-def test_no_part_starts_on_a_part_not_delivered(tmp_path, switched_on, delivered, partial):
-    assert chained_parts.next_part(_part_one_ended(tmp_path, delivered=delivered, partial=partial)) is None
+def test_no_part_starts_on_a_part_not_delivered_which_is_built_once_more(tmp_path, switched_on, delivered, partial):
+    following = chained_parts.next_part(_part_one_ended(tmp_path, delivered=delivered, partial=partial))
+
+    assert (following["part"], following["start"]) == (1, {}), "the same part, from nothing"
 
 
 def test_the_next_part_is_a_seeded_run_whose_previous_product_is_held_as_its_baseline(tmp_path, switched_on,

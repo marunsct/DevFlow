@@ -143,7 +143,7 @@ async def test_the_next_part_runs_on_the_whole_brief_s_confirmation_so_a_longer_
     assert run_fit.of_the_run(state)["budget_minutes"] == 600
 
 
-async def test_a_first_part_released_with_a_criterion_its_interface_names_deferred_seeds_nothing(
+async def test_a_first_part_released_with_a_criterion_its_interface_names_deferred_is_built_again_from_nothing(
         runner, tmp_path, dispatched):
     record, _ = _started_with_its_own_switch(runner, tmp_path)
     sign_in = next(criterion.id for criterion in number(RECORDS) if "/signin" in criterion.text)
@@ -151,8 +151,10 @@ async def test_a_first_part_released_with_a_criterion_its_interface_names_deferr
 
     await _released(runner, record)
 
-    assert _the_next(runner, record.run_id) == [] and dispatched == []
     assert chained_parts.read(record.repo_root)["parts"][0]["outcome"] == chained_parts.PARTIAL
+    [again] = _the_next(runner, record.run_id)
+    assert [part["run_id"] for part in chained_parts.read(again.repo_root)["parts"]] == [again.run_id, ""]
+    assert not (Path(again.repo_root) / ".harness" / "seeded.json").exists(), "its product seeds no run"
 
 
 async def test_a_part_that_waited_for_a_slot_is_started_by_the_sweep_on_the_run_s_own_switch(

@@ -107,7 +107,7 @@ To watch on the first runs with them:
 - more "delivered with known defects" where a unit test was set aside (13 of 188 stored releases would move there);
 - chains: a fault outside the interface inherited by later parts, a retry that only doubles the time, a carried test written under a new title.
 **Filed from the trial runs of 01-03** (`reports/product-reviews/2027-01-03-trial-*.md`):
-- T1 A file reply holding the file twice, with the model's own words between, is saved whole (LF.2608, being built).
+- T1 Built: a file written twice in one reply (LF.2608), an unfenced document and a correction beside its file (LF.2609).
 - T2 A review finding of any severity that names a request and a server error it causes is tried on the running product; when it happens it
   is a defect with a proof, when not it is dropped (a reviewed `/notes/²` -> 500, rated low, shipped unnamed in the release).
 - T3 An exact value the specification gives for a term the brief defines (a word pattern) is checked against the brief's own words.

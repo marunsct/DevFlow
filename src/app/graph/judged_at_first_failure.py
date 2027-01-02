@@ -175,7 +175,7 @@ def before_the_fixer(state: Any, cycle: Any, index: int,
         titles = ", ".join(title_of(name) for name in fresh)
         _note(state, f"defect_fix_{state.get('test_round', 0)}_{index}", cycle.defects[index], index,
               f"first failure after a build: {titles}")
-        switch_fired(NAME, "failing locked tests judged before the first fixer")
+        switch_fired("LOCKED_TEST_JUDGED_AT_ITS_FIRST_FAILURE", "failing locked tests judged before the first fixer")
         logger.warning("The locked test(s) %s fail in the first run after a build; judged before any fixer is sent", titles)
         return _to_the_dispute(state, REASON)
     except Exception:  # noqa: BLE001 - the fixer is sent, as before
@@ -191,7 +191,7 @@ def in_their_own_code(root: str | Path, result: Any, named: Sequence[str]) -> li
 
     found = failed_in_its_own_code.findings(root, result, named)
     if found:
-        switch_fired(NAME, "a test that fails in its own code sent back unjudged")
+        switch_fired("LOCKED_TEST_JUDGED_AT_ITS_FIRST_FAILURE", "a test that fails in its own code sent back unjudged")
     return found
 
 

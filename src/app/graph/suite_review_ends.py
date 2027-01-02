@@ -122,7 +122,7 @@ def closed_nothing(state: Any, root: str | Path, now: Iterable[Any]) -> bool:
                 return False
             left.remove(still)
         if before:
-            switch_fired(NAME, "the review ended at a round that closed nothing")
+            switch_fired("SUITE_REVIEW_ENDS_WHEN_NOTHING_CLOSES", "the review ended at a round that closed nothing")
             logger.warning("The round closed none of the %d point(s) open before it: the suite's review ends", len(before))
         return bool(before)
     except Exception:  # noqa: BLE001 - the review goes on, as before
@@ -197,7 +197,7 @@ def contested(root: str | Path, open_points: Iterable[Any], tests: Iterable[Any]
                 for name in _the_tests_of(root, point, names):
                     found.setdefault(title_of(name), f"the suite's review called it wrong: {point}"[:MOST_EVIDENCE_CHARS])
         if found:
-            switch_fired(NAME, "a test a finding calls wrong locked contested")
+            switch_fired("SUITE_REVIEW_ENDS_WHEN_NOTHING_CLOSES", "a test a finding calls wrong locked contested")
     except Exception:  # noqa: BLE001 - contested by the other rules alone
         logger.debug("Could not read which tests a finding calls wrong", exc_info=True)
     return found

@@ -18,7 +18,9 @@ leniency cannot make it red:
   a value its field cannot hold is refused, not accepted: a list or an object where the example holds one value, a
   text that is no number where it holds a number, a date that does not exist or a text that is no date where it holds
   a calendar date (LF.2000; measured: a service that turned a list and an object into text, and one that stored a
-  31st of a 30-day month, were each delivered with that loss, and the probe had sent neither form).
+  31st of a 30-day month, were each delivered with that loss, and the probe had sent neither form);
+  never against the specification's own word: where it says such a value is taken as something else, or the field is
+  not read from a request, the product follows it and there is no finding (M2.30, M2.48).
 
 With awkward data asked of the suite (`AWKWARD_DATA_IN_THE_SUITE`) and a criterion that computes or parses, each
 field is also sent awkward data, held to the same invariants (LF.2132): a text holding a comma, a semicolon, a quote
@@ -154,7 +156,8 @@ def _a_case(number: int, check: Any, what: str, **fields: Any) -> dict[str, Any]
         "id": f"edge {number}: {check.method} {check.path} {what}", "method": check.method, "shown": check.path,
         "path": check.path, "what": what, "made_through": "", "id_value": "", "before": "", "after": "",
         "parameter": "id", "bodies": [], "example": None, "send": None, "has_body": False, "list": "", "read": False,
-        "round_trip": {}, "get_before": "", "get_after": "", "unparsable": False, "invalid": False, **fields,
+        "round_trip": {}, "get_before": "", "get_after": "", "unparsable": False, "invalid": False, "field": "",
+        "form": "", **fields,
     }
 
 
@@ -230,6 +233,7 @@ def edge_cases(lines: list[Any], bodies: list[Any], *, awkward: bool = False) ->
                 kept = {name: value} if a_create and got and form in _KEPT_FORMS else {}
                 cases.append(_a_case(len(cases) + 1, check, f"with `{name}` {said}", example=example, send=sent,
                                      has_body=True, list=listed, round_trip=kept, invalid=cannot_hold and refuses,
+                                     field=name, form=form,
                                      **(back if kept else {}), **at))
     for check in lines:
         parameter = _one_parameter(check.path)
@@ -351,6 +355,9 @@ def test_edge(case, base_url):
         found["kind"] = "accepted_unparsable"
     elif case["invalid"] and 200 <= status < 300:
         found["kind"] = "accepted_invalid"
+        made = _record_of(_json(raw))
+        if isinstance(made, dict):
+            found["holds"] = {case["field"]: made[case["field"]]} if case["field"] in made else {}
     elif 400 <= status < 500 and before is not None and (after := _listed(base_url, case["list"], extra)) is not None \\
             and after != before:
         found.update(kind="stored_on_refusal" if len(after) != len(before) else "changed_on_refusal",
@@ -452,6 +459,10 @@ _JS_TEST = """test(%s, async ({ request }) => {
     found.kind = 'accepted_unparsable';
   } else if (c.invalid && got.status >= 200 && got.status < 300) {
     found.kind = 'accepted_invalid';
+    const made = recordOf(parsed(got.text));
+    if (made && typeof made === 'object' && !Array.isArray(made)) {
+      found.holds = c.field in made ? { [c.field]: made[c.field] } : {};
+    }
   } else if (got.status >= 400 && got.status < 500 && before !== null) {
     const after = await listed(request, c.list, headers);
     if (after !== null && JSON.stringify(after) !== JSON.stringify(before)) {
@@ -542,19 +553,62 @@ def edge_errors(repo_root: str | Path, *, runner: Any = None) -> list[tuple[dict
             if case is not None and getattr(test, "outcome", "") == "failed" \
                     and (finding := what_the_test_found(test)) is not None:
                 errors.append((case, finding))
-        kept = the_product_s(errors)
+        sent = the_product_s(errors)
+        kept = those_the_specification_does_not_settle(sent, _the_specification_s_statements(root))
         from app.acceptance import probe_coverage
 
         # Requests that never left the probe are the probe's own failure, recorded where the audit reads coverage.
-        unsent = [str(f.get("error")) for c, f in errors if not any(c is k for k, _ in kept)]
+        unsent = [str(f.get("error")) for c, f in errors if not any(c is k for k, _ in sent)]
         probe_coverage.write(root, "edges", {
             "asked": len(cases), "failed": len(kept), "never_sent": len(unsent),
+            "as_the_specification_says": [_the_request(c) for c, _ in sent if not any(c is k for k, _ in kept)],
             **({"never_sent_because": unsent[0][:200]} if unsent else {}),
         })
         return with_what_the_server_printed(kept, ic.what_the_server_printed(root / project_name))
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         logger.debug("Could not probe the contract at its edges", exc_info=True)
         return None
+
+
+def _the_specification_s_statements(root: Path) -> list[str]:
+    """The criteria the suite was written from, and what the specification document states."""
+    from app.acceptance import suite
+    from app.acceptance.stated_for_a_field import statements_of
+
+    path = root / "docs" / "technical_specification.md"
+    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    return [*(str(c.text) for c in suite.criteria(root)), *statements_of(text)]
+
+
+def those_the_specification_does_not_settle(
+    errors: list[tuple[dict[str, Any], dict[str, Any]]], statements: list[str],
+) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    """`errors` less each accepted value the product is right to accept (M2.30, M2.48): the specification says in words
+    what becomes of it (`stated_for_a_field`), or the write does not take the field at all - the record it answers has
+    no such field, or a route for one part of a record answers the field as it was. Any other finding stands."""
+    from app.acceptance.stated_for_a_field import what_is_stated
+
+    kept = []
+    for case, found in errors:
+        if found.get("kind") == "accepted_invalid" and case.get("field"):
+            fields = list(case.get("example") or {})
+            said = what_is_stated(case["field"], "date" not in str(case.get("form")), statements, fields)
+            if said or _the_write_does_not_take_it(case, found):
+                logger.info("An edge finding follows the specification and is no defect: %s%s", _the_request(case),
+                            f" - {said[:200]}" if said else " - the write does not take the field")
+                continue
+        kept.append((case, found))
+    return kept
+
+
+def _the_write_does_not_take_it(case: dict[str, Any], found: dict[str, Any]) -> bool:
+    holds = found.get("holds")
+    if not isinstance(holds, dict):
+        return False
+    if case["field"] not in holds:
+        return True
+    was = [body.get(case["field"]) for body in (case.get("example") or {}, *(case.get("bodies") or ())) if body]
+    return bool(str(case.get("after") or "").strip("/")) and holds[case["field"]] in was
 
 
 def the_product_s(errors: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[tuple[dict[str, Any], dict[str, Any]]]:

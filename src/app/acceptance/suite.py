@@ -2200,8 +2200,13 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     # also needs a later sprint's work fails until then, whatever it carries.
     # See `sprint_scope.waiting_tests`. A criterion with no other test keeps
     # them all, as before.
-    from app.acceptance import sprint_scope
+    from app.acceptance import earlier_tests, sprint_scope
 
+    # A criterion this run has tests for is judged by them, not by a test the product came with that carries the same
+    # number of an earlier brief (M2.26).
+    earlier = earlier_tests.names(repo_root)
+    for tag, tests in by_tag.items() if earlier else ():
+        by_tag[tag] = [t for t in tests if not earlier_tests.is_one(t.name, earlier)] or tests
     waiting = sprint_scope.waiting_tests(repo_root)
     # A criterion a later sprint delivers is neither failing nor untested: its tests are not run until then (LF.1265).
     later = set(sprint_scope.not_yet_due(repo_root))
@@ -7445,7 +7450,8 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
     passes too much never charges the product for anything, so they stay with
     the review.
     """
-    from app.acceptance import ids_read_without_a_create, spec_dry_run, suite_against_itself, suite_reaches_the_product
+    from app.acceptance import (ids_read_without_a_create, spec_dry_run, suite_against_itself, suite_reaches_the_product,
+                                the_way_in)
 
     # These have measured what they say: the spec was run with the product stood in for, or a failure of this run is
     # part of the finding. `findings_that_reopen` leaves them alone.
@@ -7455,6 +7461,7 @@ def tests_that_cannot_pass(repo_root: str | Path, result: AcceptanceResult) -> l
     measured = [
         *_by(checks, "spec_dry_run", spec_dry_run.findings(repo_root)),
         *_by(checks, "suite_reaches_the_product", suite_reaches_the_product.findings(repo_root, result)),
+        *_by(checks, "the_way_in", the_way_in.findings(repo_root, result)),
         *_by(checks, "tests_that_broke_themselves", tests_that_broke_themselves(repo_root, result)),
         *_by(checks, "tests_that_follow_a_record_by_the_text_they_change",
              tests_that_follow_a_record_by_the_text_they_change(repo_root, result)),

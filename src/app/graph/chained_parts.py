@@ -22,7 +22,8 @@ Each part is built on a green base (combined plan 2026-12-22, item 8; the medium
 itself deferred and nothing later built on green). A run building a part accepts no sprint with a criterion deferred:
 its escalation plans the stuck sprint again, once, and then stops, rather than defer and go on (`builds_a_part`,
 `graph.escalation`). A part released with any criterion still deferred is held, recorded as a partial delivery, and the
-next part is not started on it (`settle`). Each part's budget is its own measured fit's: green as cut, scaled by its
+next part is not started on it (`settle`); with `CHAIN_GOES_ON_FROM_A_NEARLY_DONE_PART` on, a part all but a few of
+whose tests pass after that re-plan is released instead, and what it left open opens the next part's brief (M2.26). Each part's budget is its own measured fit's: green as cut, scaled by its
 plan's sprints when the plan grows past that, on the confirmation the person gave the whole brief, which every part
 carries (`server.chained_part_runs`).
 """
@@ -36,6 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from app.graph import part_lists, undelivered
 from app.observability.degraded import degraded
 from app.switches import declare_switch, is_on
 
@@ -82,12 +84,19 @@ Rules for the cut:
 - Each part except the last names, in "freezes", the interface it hands to the next part, exactly as the brief states
   it: the routes with their methods, the request and reply shapes, the command or module names. The next part keeps
   that interface unchanged.
+- A part that creates records also has the route that lists them, even when the brief's line for that list names
+  filters or a search too: a part that cannot list what it stores cannot show that it stored it.
 - Give each part a short title.
 
 Reply with one JSON object and nothing else:
 {"parts": [{"title": "...", "text": "the part's brief, in the brief's own words", "freezes": "..."}]}
 
 The brief:
+"""
+#: What follows the brief when a first cut did not hold (M2.7).
+CUT_AGAIN = """
+An earlier cut of this brief was not taken: {why}.
+Cut it again, by the same rules, so that this is put right and everything that held still holds.
 """
 
 
@@ -102,10 +111,12 @@ class Part:
 
 @dataclass(frozen=True)
 class Cut:
-    """The parts of a cut brief, in build order, or none and why the cut was refused."""
+    """The parts of a cut brief, in build order, or none and why the cut was refused. `refused` is why each attempt that
+    was not taken was not, in order."""
 
     parts: tuple[Part, ...] = ()
     why_not: str = ""
+    refused: tuple[str, ...] = ()
 
 
 def enabled() -> bool:
@@ -189,9 +200,25 @@ def builds_a_part(state: Any) -> bool:
         return False
 
 
-def request_for(brief: str) -> str:
-    """What the model is sent to cut `brief`."""
-    return CUT_PROMPT + (brief or "").strip() + "\n"
+def may_go_on(state: Any) -> bool:
+    """Whether a stuck part is nearly done and its chain goes on from it, when it was planned again once already and a
+    later part is there to take what is open. Never raises."""
+    try:
+        if not undelivered.enabled() or not builds_a_part(state):
+            return False
+        chained = state.get("chained_parts")
+        index = int(state.get("current_sprint_index") or 0)
+        return (int(chained["this_part"]) + 1 < len(chained["parts"])
+                and index in [int(n) for n in state.get("foundation_replanned_sprints") or []]
+                and undelivered.nearly_done(_last_result(state["repository"].root_path)))
+    except Exception as error:  # noqa: BLE001 - stopped as before
+        degraded("chained_parts.may_go_on", error)
+        return False
+
+
+def request_for(brief: str, why: str = "") -> str:
+    """What the model is sent to cut `brief`; with `why` an earlier cut was not taken, asked to put that right."""
+    return CUT_PROMPT + (brief or "").strip() + "\n" + (CUT_AGAIN.format(why=why) if why else "")
 
 
 def brief_of(parts: tuple[Part, ...] | list[Part], index: int) -> str:
@@ -203,7 +230,9 @@ def brief_of(parts: tuple[Part, ...] | list[Part], index: int) -> str:
         before = parts[index - 1]
         lines += ["## Built on the previous part", "",
                   f"This product starts from the delivered product of the previous part ({before.title}). Everything "
-                  "that product already does keeps working, and its own tests stay as they are and keep passing. Its "
+                  "that product already does keeps working, and its own tests keep passing. A test of it that states "
+                  "a whole this part adds to (a list, a count, a version) is brought up to date in the same change "
+                  "that adds to it, with its other checks as they are; no other test of it changes. Its "
                   f"interface stays exactly as it is: {' '.join(before.freezes.split())}", ""]
     return "\n".join(lines)
 
@@ -340,11 +369,36 @@ def parts_in(reply: str) -> list[Part] | None:
     return None
 
 
+#: How many times the cut is asked: a second time with why the first was not taken.
+ATTEMPTS = 2
+
+
 def cut(brief: str, ask: Callable[[str], str], *, fit_of: Callable[[str], dict[str, Any]] | None = None) -> Cut:
     """The brief cut into parts by the model `ask` (a prompt in, its reply out), or no cut and why. Never raises: a
-    failed call, a reply that cannot be read or a cut that does not hold is no cut."""
+    failed call, a reply that cannot be read or a cut that does not hold is no cut.
+
+    Asked again once, with why the first cut was not taken: measured, one cut in three was refused for one part a few
+    criteria too large, and the brief was built whole (M2.7). A cut whose one fault is records listed in a later part
+    than their create (`part_lists`, M2.11) holds otherwise: it is taken when the second is no better."""
+    refused: list[str] = []
+    holds_but_for_a_list: Cut | None = None
+    for _attempt in range(ATTEMPTS):
+        done = _cut_once(brief, ask, refused[-1] if refused else "", fit_of)
+        late = part_lists.refusal([part.text for part in done.parts])
+        if done.parts and not late:
+            return replace(done, refused=tuple(refused))
+        if done.parts and holds_but_for_a_list is None:
+            holds_but_for_a_list = done
+        refused.append(done.why_not or late)
+    if holds_but_for_a_list is not None:
+        return replace(holds_but_for_a_list, refused=tuple(refused))
+    return Cut(why_not=refused[-1], refused=tuple(refused))
+
+
+def _cut_once(brief: str, ask: Callable[[str], str], why: str,
+              fit_of: Callable[[str], dict[str, Any]] | None) -> Cut:
     try:
-        reply = ask(request_for(brief))
+        reply = ask(request_for(brief, why))
     except Exception as error:  # noqa: BLE001 - no cut rather than no run
         degraded("chained_parts.ask", error)
         return Cut(why_not=f"the cut was not answered: {str(error)[:200]}")
@@ -461,13 +515,15 @@ def at_intake(state: Any, model: Any, *, run_id: str, root: str | Path,
             return {}
         done = cut(getattr(document, "text", "") or "", ask or asking(model))
         if not done.parts:
-            _record(run_id, f"the brief was not cut, so it runs whole: {done.why_not}", parts=0)
-            return {"chained_parts": {"parts": [], "why_not": done.why_not}}
+            _record(run_id, f"the brief was not cut, so it runs whole: {done.why_not}", parts=0,
+                    refused=list(done.refused))
+            return {"chained_parts": {"parts": [], "why_not": done.why_not, "refused": list(done.refused)}}
         plan = plan_of(done.parts, run_id=run_id, structure=run_fit.structure_of(fit))
         write(root, plan)
         _name_the_run(run_id, plan, 0)
         _record(run_id, f"{CUT_SAID}: {len(done.parts)} parts ("
-                + "; ".join(part.title for part in done.parts) + ")", parts=len(done.parts))
+                + "; ".join(part.title for part in done.parts) + ")", parts=len(done.parts),
+                refused=list(done.refused))
         update = _on_the_part(state, document, plan, 0)
         confirmed = fit.get("confirmed")
         if confirmed and isinstance(update.get("fit"), dict):
@@ -531,6 +587,13 @@ def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str,
         if held:
             delivered, partial = False, {**(partial or {}), "deferred": held}
             why = f"{', '.join(held)} {HELD_SAID}"
+            if undelivered.enabled() and undelivered.nearly_done(_last_result(root)) \
+                    and index + 1 < len(plan["parts"]):
+                # All but a few of its tests pass: what is open goes into the next part's brief (M2.26).
+                plan["parts"][index + 1] = with_what_was_left_open(
+                    plan["parts"][index + 1], undelivered.left_open(_last_result(root), held))
+                delivered, partial, why = True, None, ""
+                cuts = [*(f"{cid}: {undelivered.CARRIED_SAID}" for cid in held), *cuts]
         outcome = DELIVERED if delivered else PARTIAL if partial else NOT_DELIVERED
         plan["parts"][index] = {**plan["parts"][index], "outcome": outcome, "cuts": cuts,
                                 "why": "" if delivered else " ".join(str(why or "").split())[:300]}
@@ -539,6 +602,22 @@ def settle(root: str | Path, run_id: str, *, delivered: bool, partial: dict[str,
     except Exception as error:  # noqa: BLE001 - the run's end stands without its part's record
         degraded("chained_parts.settle", error)
         return None
+
+
+def _last_result(root: str | Path) -> dict[str, Any]:
+    from app.acceptance import suite
+
+    return suite.last_result(root) or {}
+
+
+def with_what_was_left_open(part: dict[str, Any], left: list[dict[str, Any]]) -> dict[str, Any]:
+    """The next part's plan entry with what the part before it left open stated in its brief, each with its tests. Pure."""
+    lines = ["## Left open by the previous part", "",
+             "Each of these does not hold yet in the product this part starts from, and is part of this part:", ""]
+    for entry in left:
+        tests = "; ".join(f"`{name}`" for name in entry.get("tests") or [])
+        lines.append(f"- {entry.get('text') or entry.get('id')}" + (f" (its failing tests: {tests})" if tests else ""))
+    return {**part, "brief": str(part.get("brief") or "").rstrip() + "\n\n" + "\n".join(lines) + "\n"}
 
 
 #: The most characters of a run's name (the run store keeps 80).
@@ -650,7 +729,7 @@ def _record(run_id: str, message: str, **fields: Any) -> None:
 
 __all__ = ["CUTS_SAID", "CUT_PROMPT", "CUT_SAID", "Cut", "DELIVERED", "HELD_SAID", "LEAST_PARTS", "MOST_PARTS", "NOT_DELIVERED",
            "NOT_FINISHED", "NOT_STARTED", "NO_DEFERRAL_SAID", "ON_BY_DEFAULT", "PARTIAL", "PLAN_FILE", "Part",
-           "RECORD_KIND", "asking", "at_intake", "bound_to_the_interface", "brief_of", "builds_a_part", "cut", "enabled", "holds", "must_not_defer", "name_of",
+           "RECORD_KIND", "asking", "at_intake", "bound_to_the_interface", "brief_of", "builds_a_part", "cut", "enabled", "holds", "may_go_on", "must_not_defer", "name_of",
            "next_part", "outcomes", "own_text", "part_of", "parts_in", "past_the_envelope", "plan_of", "read", "refusal",
            "request_for", "said", "settle", "started", "uncovered", "write"]
 

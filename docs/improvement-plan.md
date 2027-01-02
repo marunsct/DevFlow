@@ -501,6 +501,11 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
      and have that one rewritten in the same round.
   3. The two-rounds stop then ended the run, 2 min 40 s after the first test round, with no new plan. Fix: the stop never
      fires while no test has ever passed, or the product does not start; such a sprint is planned again as without it.
+  Second case, for 1, medium-2 whole: every `PATCH /products/{id}` was refused with 422 from at least 11:30 to after 12:55
+  JST, 48 of 57 tests in four measurements. The fault was one line of a schema in `validation.js`. The choosing step named
+  the schema (`productPatchSchema`), but the route file that imports it, and the harness accepted that because
+  the name appears in the file. Two rewrites of route files changed nothing; a fixer free to open files corrected it.
+  Fix: a named symbol brings in the file that defines it, ahead of files that only use it.
   Until 3 is built, the stop must not be switched on outside the queue.
   Each part gets its own test, proven to fail on the old code.
 
@@ -525,6 +530,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Fix, in code: before the suite locks, compare each criterion that accepts a value of the wrong type with what the edge
   check will ask, and send the line back once. If it stays, the check follows the specification and the finding is
   a note. Same rule for any harness check: a finding that contradicts a stated criterion never holds a sprint.
+
+- M2.49 A test a fixer showed to be impossible was never judged. medium-2 whole, 12:51 JST 01-02: the clerk test orders one
+  unit of a product, then expects the product to be exactly as before, stock included (10 expected, 9 found). The fixer
+  quoted the line and changed nothing, and the log said "the QA lead judges it first". The dispute at 12:54 was shown
+  six other failing tests, its most at once, and ruled none wrong, so the test stays locked and the sprint cannot be green.
+  Fix: a test a fixer declares impossible, with the line, is first among those shown; the dispute's record says which
+  declared tests it did not reach, and those are shown next.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

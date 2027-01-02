@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 20:57 JST (written by `loop.sh state`). Harness a6b6cf83 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-e6029407 running at defect_fix_2_6; run-1fce6187 failed at failed
-**Last scored:** run-12ae8941 notes-api-java 9/9 (completed, 151 active min (92 paced, 60 waited on the model), handoff 1.0; scored 01-02 20:51 JST); run-15063b79 notes-api-hono 9/9 (completed, 85 active min (48 paced, 37 waited on the model), handoff 1.0; scored 01-02 20:20 JST); run-74f33cd2 numerals-lib 8/8 (completed, 62 active min (32 paced, 30 waited on the model), handoff 1.0; scored 01-02 20:18 JST).
+**As of:** 01-02 22:26 JST (written by `loop.sh state`). Harness 34519681 committed; 34519681 deployed.
+**Live, and stopped in the last day:** run-1fce6187 failed at failed
+**Last scored:** run-e6029407 medium-1 17/17 (completed, 474 active min (288 paced, 186 waited on the model), handoff 1.0; scored 01-02 21:58 JST); run-12ae8941 notes-api-java 9/9 (completed, 151 active min (92 paced, 60 waited on the model), handoff 1.0; scored 01-02 20:51 JST); run-15063b79 notes-api-hono 9/9 (completed, 85 active min (48 paced, 37 waited on the model), handoff 1.0; scored 01-02 20:20 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | a6b6cf83 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
-| Runs | 2 live: run-e6029407 running at defect_fix_2_6; run-1fce6187 failed at failed. |
-| Switches | 56 fixes built in (always on); 112 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
+| Harness | 34519681 committed; 34519681 deployed; the fix log's latest row LF.2564. |
+| Runs | 1 live: run-1fce6187 failed at failed. |
+| Switches | 56 fixes built in (always on); 116 optional switches in 23 groups, 54 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
+| Suites | `suite` green on 34519681 (clean tree, 2027-01-02 22:19 JST); `suite-production` green on 34519681 (clean tree, 2027-01-02 22:23 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -64,13 +64,18 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**01-01:** Fix first: M2.22 (tasks-api-change 15/15 in a failed run: its suite never reached the service), M2.37 (unit tests never run on existing code, so chained part 2 stops), M2.45 (pantry-api 0/10: fixer could not reach the faulty file, then the two-rounds stop ended it), M2.38 (good test repairs undone), M2.42 and M2.61 (product bent to a wrong test: hours-cli, reading-list 8/10), M2.63 (notes-api-change 13/14: a delete drops the connection), M2.43 (typed pages never type-checked: medium-1's sign-in does nothing), M2.18 (stale results), M2.21 (impossible page tests), M2.32 (a release hold whose fix nobody builds), M2.34 (plans rejected over the suite's file: 809 min). Small-brief losses: pantry-api 0/10 (M2.45), wordstats-cli 7/8 (M2.12), reading-list 8/10 (M2.61).
-medium-1 whole: 17/17 four times of four. Chains that stopped at part 2: medium-1 16/17 (M2.13), 15/17 (M2.26), medium-2 19/20 (M2.16). medium-2 again after part 1 (M2.33), continued by hand 01-02, then part 2 (M2.37).
-**12-30 Measure run 2 (owner 11:50 and 12:05):** one SHA, any deploy ends it. Two starts cancelled for refused chained cuts (LF.2453, LF.2454); restarted 13:06-13:16 on 5c8656ca, six lanes (cancelled ledgers `data/loop/2026-12-30-*-cancelled-taken.json`). Items 3/7 model halves on branch `worktree-agent-affb1b7311bd9da4c` (both off; 3 passes narrowly, 7 fails), merged after this run. Eight at once since 01-01: six queue
-lanes (`reports/arms/arm-queue.json`, 156 lines, 39 families x 4, arms LF.2338 x `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, seed 2;
-starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`, no ARMS_KEPT_ON) and two capability lanes, medium-1 and medium-2 in
-turn, chained (`SWITCHES_ON="MEDIUM_BRIEF_AS_CHAINED_PARTS CHANGE_REQUEST_RUNS"`) against whole, `RUN_NAME="CAP <rig> chained|whole"`.
-Today's deploys before it (all after the frozen week, its Fable review `reports/reviews/2026-12-30-fable-frozen-week-review.md`):
+**01-02 22:35 JST: the Fix batch is live at 34519681** (LF.2456-LF.2564: the cache changes, all seven bundles from the 63 entries of
+Measure run 2, both suites green). No run is live; start none until the 14 changed packs pass `verify_packs` and the Fable review's look at the
+batch's code shows nothing that changes a run's outcome. Then a few shakedown runs with the watch list in `docs/improvement-plan.md`
+("The Fix batch after Measure run 2").
+- **Measure run 2 is over** (12-30 13:06 to 01-02 21:57, one version 5c8656ca; `reports/batches/2027-01-02-measure-run-2.md`): 156 small runs, 151
+  with every hidden test, 4 real silent losses, one run with nothing delivered; of 149 fully right runs only 77 "delivered".
+  medium-1 whole 17/17 five times, medium-2 whole 20/20 four times; no chain reached its last part (best 19/20 and 16/17).
+- Switches: `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` **on** since this deploy; `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` stays off.
+- **Fable deep review running** (five angles, then one report): `reports/reviews/2027-01-02-fable-measure-run-2-*.md`.
+- After it: cached tokens on the run card (plan 3.00, item 43).
+- Arm queue and lanes of that run: `reports/arms/arm-queue.json` (used up); starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`.
+Deploys of 12-30 before it (all after the frozen week, its Fable review `reports/reviews/2026-12-30-fable-frozen-week-review.md`):
 7f64029a, 1cb35f96, eaa40e65, 02c4209a, 5acfdd68, 5c8656ca = LF.2382-LF.2454 (review items 1-12 less the model halves of 3/7, which are built off-branch
 and replayed on the model, merged only after this run). D built in, E on, A and C off.
 00. **Frozen week (over):** 12-23 08:55 to 12-30 06:51 JST on six versions (history in git, reviews `reports/reviews/2026-12-30-fable-frozen-week-*`).

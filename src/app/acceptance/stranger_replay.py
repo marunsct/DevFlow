@@ -37,7 +37,8 @@ Here, once the release files are written:
   hold, and the run was "not deliverable" for it alone. The checkout is removed afterwards.
 - **The CI file.** The test steps of the product's CI workflow (`.github/workflows`), as written: the step that is the
   pack's unit test command, or, in a CI file the product wrote itself, each step that names a test. The acceptance
-  suite's step is not run again: the release has just run the locked suite with that very command. A unit run of the
+  suite's step is not run again, whatever options it is written with: the release has just run the locked suite. A
+  unit run of the
   unchanged product with the same command stands (MEASURE_ONCE).
 
 When the pack's unit step fails beside a locked suite that passed in full, the unit tests failing in it are set aside
@@ -62,11 +63,12 @@ from __future__ import annotations
 
 import logging
 import os
+import posixpath
 import re
 import shlex
 import shutil
 import stat
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Collection, Sequence
 
 logger = logging.getLogger(__name__)
@@ -473,6 +475,38 @@ def the_test_steps(steps: Sequence[str], unit_commands: Sequence[str], not_run: 
     if chosen:
         return chosen
     return [step for step in steps if step.strip() not in skipped and _TESTS.search(step) and not _INSTALLS.search(step)]
+
+
+#: An option whose value is what the run leaves out, so the folder it names is not what runs.
+_LEAVES_OUT = re.compile(r"^--?(?:ignore|exclude|deselect|skip)[\w-]*", re.I)
+
+
+def runs_the_locked_suite(step: str, folder: str, suite_folder: str, unit_folders: Sequence[str],
+                          command: str = "") -> bool:
+    """Whether a CI step runs the locked acceptance suite, whatever flags it was written with: it names the suite's
+    folder, or a path in it, and no unit test folder, or it is the suite's `command` with other options.
+
+    The release has just run that suite. Measured on a delivered part: its CI file ran the suite with a report option
+    of its own, one page test timed out in that second run, and a product that had passed 82 of 82 was not deliverable.
+    `folder` is where the step runs, each folder from the workspace's root.
+    """
+    try:
+        words = shlex.split(step)
+        ours = [word for word in shlex.split(command) if not word.startswith("-")]
+    except ValueError:
+        return False
+    named = [word for before, word in zip(["", *words], words)
+             if not word.startswith("-") and not _LEAVES_OUT.match(before)]
+    if ours and named == ours:
+        return True
+
+    def inside(path: str, parent: str) -> bool:
+        return bool(parent) and PurePosixPath(path).is_relative_to(PurePosixPath(parent))
+
+    places = [posixpath.normpath(posixpath.join(folder or ".", word)) for word in named]
+    if any(inside(place, unit) for place in places for unit in unit_folders):
+        return False
+    return any(inside(place, suite_folder) for place in places) or inside(posixpath.normpath(folder or "."), suite_folder)
 
 
 def _gap(what: str) -> str:
@@ -928,10 +962,17 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
     units: list[str] = []
     not_run: list[str] = []
     unit_argv: list[str] = []
+    from app.acceptance import suite
+
+    where = suite.location(root)
+    suite_folder = posixpath.join(where[0], where[1]) if where and suite.is_locked(root) else ""
+    unit_folders = [posixpath.join(project, pack.unit_dir)] if pack is not None and pack.unit_dir else []
+    acceptance = ""
     if pack is not None:
         commands = pack.commands(project, record.get("package"))
         unit_argv = [str(part) for part in (record.get("unit_test") or commands["unit_test"])]
         units = [shlex.join(commands["unit_test"]), shlex.join(unit_argv)]
+        acceptance = shlex.join(commands["acceptance_test"]) if suite_folder else ""
         not_run = [shlex.join(commands["acceptance_test"]), *(shlex.join(argv) for argv in commands["install"])]
     for workflow in files:
         folder, steps = ci_steps(workflow.read_text(encoding="utf-8", errors="replace"))
@@ -939,6 +980,9 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
             # A workflow in the project's own folder runs from there.
             folder = (Path(project) / folder).as_posix() if folder else project
         for step in the_test_steps(steps, units, not_run):
+            if step.strip() not in units and runs_the_locked_suite(step, folder, suite_folder, unit_folders, acceptance):
+                logger.info("The CI step runs the locked suite, which the release has just run: %s", step[:200])
+                continue
             try:
                 argv = shlex.split(step)
             except ValueError:

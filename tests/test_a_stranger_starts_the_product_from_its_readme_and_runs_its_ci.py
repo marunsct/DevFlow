@@ -129,6 +129,41 @@ def test_a_ci_file_a_team_wrote_is_replayed_by_each_step_that_names_a_test():
     assert stranger_replay.the_test_steps(steps, []) == ["npm test"]
 
 
+def _the_steps_it_runs(tmp_path, *steps):
+    """What the replay runs of a CI file the product wrote, beside a locked suite in `wordstats/acceptance`."""
+    contract.write(tmp_path, pack_named("python-cli"), "wordstats", "Wordstats")
+    suite.save_criteria(tmp_path, number("# Brief\n## Features\n- Count the words\n"))
+    spec = tmp_path / "wordstats" / "acceptance" / "test_words.py"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("def test_counts():\n    '[AC-1]'\n")
+    suite.lock(tmp_path)
+    workflow = tmp_path / "wordstats" / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("jobs:\n  test:\n    steps:\n" + "".join(f"      - run: {step}\n" for step in steps))
+    ran = []
+
+    def the_sandbox(argv, category, working_directory):
+        ran.append(" ".join(argv))
+        return {"returncode": 0, "stdout": ""}
+
+    assert stranger_replay.what_a_stranger_finds(tmp_path, runner=the_sandbox) == []
+    return ran
+
+
+def test_a_ci_step_that_runs_the_locked_suite_with_its_own_options_is_not_run_again(tmp_path):
+    """Measured on a delivered part: the locked suite passed 82 of 82, its CI step ran it once more with a report
+    option, one page test timed out, and the part was not deliverable."""
+    assert _the_steps_it_runs(
+        tmp_path, "pytest acceptance -q --confcutdir=acceptance --junitxml=out.xml", "python -m pytest ./acceptance/",
+        "pytest acceptance/test_words.py") == []
+
+
+def test_a_ci_step_that_runs_other_tests_is_still_run(tmp_path):
+    steps = ["pytest tests acceptance -q", "pytest --ignore acceptance", "pytest checks/test_style.py"]
+
+    assert _the_steps_it_runs(tmp_path, *steps) == steps
+
+
 def _a_cli_with_its_ci_file(tmp_path):
     pack = pack_named("python-cli")
     contract.write(tmp_path, pack, "wordstats", "Wordstats")

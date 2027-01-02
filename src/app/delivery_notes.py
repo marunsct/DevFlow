@@ -150,7 +150,7 @@ def kind_of(note: str, blocking: bool = False) -> int:
     text = str(note or "").lstrip()
     if blocking or completion_verdict.is_blocking(text):
         return RUN_FAILED
-    if text.startswith(completion_verdict.SAID_EARLIER):
+    if text.startswith(completion_verdict.OF_AN_EARLIER_PRODUCT):
         return OF_AN_EARLIER_PRODUCT
     if completion_verdict.is_a_cut(text) or completion_verdict.is_a_known_defect(text):
         return CUT_OR_KNOWN_DEFECT

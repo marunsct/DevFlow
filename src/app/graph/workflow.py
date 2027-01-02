@@ -9322,13 +9322,19 @@ _A_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 def _where_each_command_stands(repo_root: str) -> dict[str, bool]:
     """Each command of two words or more in the ledger, by whether its most
     recent run passed. One-word commands are left out: `node` or `jest` in a
-    sentence is not a claim about a command that was run."""
-    from app.tools.sandbox import read_execution_ledger
+    sentence is not a claim about a command that was run. Nor is a pass on an
+    earlier product: it answers nothing about this one (LF.2614)."""
+    from app.acceptance.unstable import code_fingerprint
+    from app.tools.sandbox import ran_on_an_earlier_product
 
     latest: dict[str, bool] = {}
+    product = code_fingerprint(repo_root)
     for entry in _the_ledger(repo_root, 10_000):
         argv = [str(part) for part in entry.get("command") or []]
         if len(argv) >= 2 and entry.get("returncode") is not None:
+            if entry.get("returncode") == 0 and ran_on_an_earlier_product(entry, product):
+                latest.pop(" ".join(argv), None)
+                continue
             latest[" ".join(argv)] = (
                 entry.get("returncode") == 0 and not _ran_no_test_that_passed(entry)
             )
@@ -9465,6 +9471,13 @@ def _findings_the_command_record_contradicts(review: Any, repo_root: str) -> Any
     being a reason to send the sprint back.
     """
     try:
+        # What a gating finding says fails is run once more when its last run was on an earlier product (LF.2614):
+        # seconds here, against a round of fixes for a failure already repaired.
+        from app.graph import measured_again
+
+        measured_again.measure(repo_root, [
+            getattr(finding, "description", "") for finding in getattr(review, "findings", None) or []
+            if _severity_gates(getattr(finding, "severity", ""))])
         standing = _where_each_command_stands(repo_root)
         if not standing:
             return review
@@ -9476,6 +9489,7 @@ def _findings_the_command_record_contradicts(review: Any, repo_root: str) -> Any
             command = (
                 _the_passing_command_it_says_fails(described, standing)
                 or _the_passing_suite_it_says_fails(described, tests)
+                or measured_again.passes_now(repo_root, described)
                 if _severity_gates(getattr(finding, "severity", ""))
                 else ""
             )

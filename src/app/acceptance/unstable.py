@@ -19,6 +19,7 @@ from app.tools.version_control import git_safely  # noqa: E402
 
 import hashlib
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -47,7 +48,8 @@ def _git(root: Path, *args: str) -> str | None:
     from app.tools.bounded_output import run_bounded
 
     try:
-        done = run_bounded([*git_safely(), "-C", str(root), *args], text=True, errors="replace", timeout=30)
+        # No optional lock: this reads after every command, and must not hold the index a stage is committing with.
+        done = run_bounded([*git_safely(), "--no-optional-locks", "-C", str(root), *args], text=True, errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None
@@ -86,6 +88,33 @@ def fingerprint(repo_root: str | Path, besides: tuple[str, ...] = ()) -> str:
     The same before and after a commit of what is on disk: each file is known by its content's id, the committed
     one for a file unchanged since HEAD and the one git would give it for a changed or untracked file.
     """
+    files = the_files(repo_root)
+    return "" if files is None else _digest_of(
+        {path: blob for path, blob in files.items()
+         if not (besides and path.startswith(tuple(f"{folder.strip('/')}/" for folder in besides)))})
+
+
+def _digest_of(files: dict[str, str]) -> str:
+    listing = "\n".join(f"{path}\0{blob}" for path, blob in sorted(files.items()))
+    return hashlib.sha256(listing.encode("utf-8", "replace")).hexdigest()[:20]
+
+
+#: Prose. Not `.txt`: that is a manifest in one language and a command's input in any.
+_PROSE = re.compile(r"\.(?:md|markdown|rst|adoc)$", re.I)
+
+
+def code_fingerprint(repo_root: str | Path) -> str:
+    """`fingerprint` without the documents: the product as the commands that check it see it; "" when unknown.
+
+    What the command ledger keeps beside each run. A README written after the tests ran does not make their result one
+    of an earlier product."""
+    files = the_files(repo_root)
+    return "" if files is None else _digest_of(
+        {path: blob for path, blob in files.items() if not _PROSE.search(path)})
+
+
+def the_files(repo_root: str | Path) -> dict[str, str] | None:
+    """Each of the product's files as it is on disk, by its content's id (see `fingerprint`); None without a repository."""
     root = Path(repo_root)
     # The product's files as committed, not the commit's id: the harness commits its own records between
     # measurements, and a fingerprint that began with HEAD read an unchanged product as changed (measured: the unit
@@ -95,7 +124,7 @@ def fingerprint(repo_root: str | Path, besides: tuple[str, ...] = ()) -> str:
     # suite's and the unit tests' runs were not reused, and nothing stored could say "unchanged" after a fix.
     tree = _git(root, "ls-tree", "-r", "-z", "HEAD")
     if tree is None:
-        return ""
+        return None
     files: dict[str, str] = {}
     # `ls-tree` takes no exclusions: the same paths are left out here as the pathspecs leave out below.
     for entry in tree.split("\0"):
@@ -113,9 +142,7 @@ def fingerprint(repo_root: str | Path, besides: tuple[str, ...] = ()) -> str:
     # it read as unchanged, and a measurement taken before the change would stand (`measured_once`).
     for number, name in enumerate(sorted(name for name in untracked.split("\0") if name.strip())):
         files[name] = _the_blob_id(root / name) if number < MOST_UNTRACKED_FILES else "?"
-    listing = "\n".join(f"{path}\0{blob}" for path, blob in sorted(files.items())
-                        if not (besides and path.startswith(tuple(f"{folder.strip('/')}/" for folder in besides))))
-    return hashlib.sha256(listing.encode("utf-8", "replace")).hexdigest()[:20]
+    return files
 
 
 def unchanged_since_the_suite_measured(repo_root: str | Path) -> bool:
@@ -150,4 +177,5 @@ def reason(criteria: list[str]) -> str:
             "what they read and not rely on what ran before them.")
 
 
-__all__ = ["fingerprint", "product_changed_since", "reason", "unchanged_since_the_suite_measured"]
+__all__ = ["code_fingerprint", "fingerprint", "product_changed_since", "reason", "the_files",
+           "unchanged_since_the_suite_measured"]

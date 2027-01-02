@@ -55,7 +55,8 @@ def last_test_run(
     """
     latest: Mapping[str, Any] | None = None
     for entry in entries or ():
-        if not _is_a_test_run(entry):
+        # A command run once more to settle a review finding may be one file's tests: never the suite (LF.2614).
+        if not _is_a_test_run(entry) or entry.get("measured_again"):
             continue
         at = entry.get("at")
         if since and isinstance(at, str) and at < since:

@@ -883,7 +883,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     may_not_work, to_know = completion_verdict.split(gaps)
     cut = [gap for gap in to_know if completion_verdict.is_a_cut(gap)]
     known_defects = [gap for gap in to_know if completion_verdict.is_a_known_defect(gap)]
-    earlier = [gap for gap in to_know if gap.startswith(completion_verdict.SAID_EARLIER)]
+    earlier = [gap for gap in to_know if gap.startswith(completion_verdict.OF_AN_EARLIER_PRODUCT)]
     to_know = [gap for gap in to_know
                if not completion_verdict.is_a_cut(gap) and gap not in known_defects and gap not in earlier]
     record_decision(

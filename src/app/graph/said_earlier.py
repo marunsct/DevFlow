@@ -20,6 +20,9 @@ that names no file of the product. A file counts as changed only when its words 
 before tests, and a document never does: the release itself writes in the README, which answers nothing. One that says the product destroys what a person stored is only answered by its quoted code being gone
 (`only_by_its_code`): a file edited since is no sign that the data is safe.
 
+A finding that rests on a command the run recorded failing is settled by that command, not by its files
+(`app.graph.measured_again`): run once more on the product as it ships when its last run was on an earlier one.
+
 A failing locked test, a product that does not start and every other check made at release never come here.
 """
 from __future__ import annotations
@@ -256,7 +259,12 @@ class AtRelease:
         """`line` as it is, or under `SAID_EARLIER` when the finding it carries was said of an earlier product."""
         try:
             from app.agents.data_loss_findings import says_stored_data_is_destroyed
+            from app.graph import measured_again
 
+            # A finding that a recorded command fails is settled by running it, whatever its files say (LF.2614).
+            ran = measured_again.read(self._root, finding or line)
+            if ran is not None:
+                return measured_again.told(line, ran)
             seen = self._seen(finding or line)
             if not seen:
                 return line

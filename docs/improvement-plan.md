@@ -646,6 +646,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   finds real losses). Fix: (1) and (2) count a word only where it is an action of a user or the program; (3) a value the
   specification gives for people to read, beside an exact one for programs, is no finding. Review:
   `reports/product-reviews/2027-01-02-m2-dupes-cli-fourth.md`.
+- M2.63 An answer that breaks the connection is seen by no test (notes-api-change, arm line 148: **13/14 and 7/8, a silent loss**). The
+  delete route answers 204 with a stated length of 0 and a body of `{}`; the server closes the connection, and the next request of a client
+  that keeps its connection open fails. Reproduced. The locked suite opened a connection for each request, and the harness's probes
+  skip a request whose connection drops. Fix: one check on a kept-open connection, after each kind of answer; a drop that
+  the answer did not announce, seen twice, is a defect with its usual cause. Review:
+  `reports/product-reviews/2027-01-02-m2-notes-api-change-fourth.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

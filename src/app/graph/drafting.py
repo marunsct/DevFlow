@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from typing import Any, Callable, Collection
 
-from app.graph import draft_fragment
+from app.graph import draft_fragment, last_copy
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,8 @@ _FENCE_LINE = re.compile(r"^[ \t]*```", re.M)
 def the_content_in(reply: Any) -> str:
     """The file a reply holds: its longest fenced block, or the whole reply when it has none; "" when it was cut off.
 
+    A file the reply wrote, took back and wrote again whole is the last of them (`last_copy`).
+
     A reply that reached the reply cap ends inside its block, with no closing
     fence. That was taken as a file with no fence at all - the whole reply,
     its opening ```` ```python ```` line included - and written over the file,
@@ -75,15 +77,13 @@ def the_content_in(reply: Any) -> str:
         return ""
     blocks = _the_outer_blocks(text)
     if blocks:
-        return max(blocks, key=len).rstrip() + "\n"
+        return last_copy.the_file_among(blocks).rstrip() + "\n"
     stripped = text.strip()
     return stripped + "\n" if stripped else ""
 
 
 #: A fence line: its run of backticks or tildes, then what follows on the line (a language, or nothing).
 _A_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*([^\n]*?)[ \t]*$")
-#: The languages that name a Markdown document: such a block holds fenced blocks of its own.
-_MARKDOWN = {"markdown", "md", "mdx", "gfm"}
 
 
 def _the_outer_blocks(text: str) -> list[str]:
@@ -104,12 +104,18 @@ def _the_outer_blocks(text: str) -> list[str]:
         if not opened or "`" in opened.group(2):
             i += 1
             continue
-        end = _the_close(lines, i, opened.group(1), opened.group(2).strip().lower())
+        language = opened.group(2).strip().lower()
+        end = _the_close(lines, i, opened.group(1), language)
         if end is None:
             break
-        blocks.append("".join(lines[i + 1:end]))
+        block = "".join(lines[i + 1:end])
+        blocks.extend(last_copy.copies_in(block) if _is_markdown(language) else [block])
         i = end + 1
     return blocks
+
+
+def _is_markdown(language: str) -> bool:
+    return language.split()[0:1] != [] and language.split()[0] in last_copy.MARKDOWN
 
 
 def _the_close(lines: list[str], start: int, fence: str, language: str) -> int | None:
@@ -122,7 +128,7 @@ def _the_close(lines: list[str], start: int, fence: str, language: str) -> int |
     bare = [j for j, run, rest in fences if not rest and len(run) >= len(fence)]
     if not bare:
         return None
-    if language.split()[0:1] and language.split()[0] in _MARKDOWN:
+    if _is_markdown(language):
         return bare[-1]
     if len(fence) > 3:
         return bare[0]

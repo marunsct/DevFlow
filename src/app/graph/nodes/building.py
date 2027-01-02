@@ -404,6 +404,8 @@ def technical_lead_node(state: WorkflowGraphState, config: RunnableConfig, ctx: 
         plan = with_the_harness_s_files_left_out(
             plan, state["repository"].root_path
         )
+        # The testing work order may have been the one that listed only the locked suite, and left with it (M2.34).
+        plan, _ = with_a_testing_work_order(plan, state["repository"].root_path, state.get("technical_specification"))
         plan = with_refused_commands_noted(
             plan, state["repository"].root_path
         )

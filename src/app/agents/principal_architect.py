@@ -236,7 +236,8 @@ class TechnicalSpecificationOutput(BaseModel):
         default_factory=list,
         description=(
             "Every file the product will have, one entry each: its path, its purpose, what it "
-            "exports (each name with its parameters and return value) and which files it imports from."
+            "exports (each name with its parameters and return value) and which files it imports from. "
+            "Leave out the acceptance suite's own test files: the harness writes them and chooses their names."
         ),
     )
     function_contracts: list[str] = Field(

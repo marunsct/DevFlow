@@ -43,6 +43,16 @@ def test_the_contract_is_the_same_bytes_on_every_call():
     assert environment_contract.the_environment_contract() == environment_contract_text()
 
 
+def test_the_network_line_is_of_the_place_commands_run_in_now(monkeypatch):
+    """Kept without that place, the first answer stood for both, and was false for the other."""
+    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "container")
+    apart = environment_contract_text()
+    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "in-container")
+
+    assert "There is no network except during dependency installation" in apart
+    assert "Commands share this machine's network" in environment_contract_text()
+
+
 def test_the_contract_goes_in_the_system_prompt_where_the_prefix_cache_holds_it():
     """Appended after the history, the same bytes were re-prefilled on every call."""
     from langchain_core.messages import SystemMessage

@@ -331,10 +331,10 @@ _MOST_CONTRACTS_KEPT = 64
 
 
 def environment_contract_text(repo_root: str | Path | None = None) -> str:
-    """The contract's bytes for this workspace, computed once per workspace and pinned stack."""
-    from app.tools.sandbox import project_stack
+    """The contract's bytes for this workspace, computed once per workspace, pinned stack and place commands run in."""
+    from app.tools.sandbox import execution_mode, project_stack
 
-    key = (str(repo_root or ""), project_stack(repo_root))
+    key = (str(repo_root or ""), project_stack(repo_root), execution_mode())
     text = _cached_contracts.get(key)
     if text is None:
         text = the_environment_contract(repo_root)

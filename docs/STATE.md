@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 16:12 JST (written by `loop.sh state`). Harness 74ab2082 committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-46818590 running at principal_architect; run-85fac69e running at consult_security_reliability; run-3a12b42e running at technical_lead; run-b15e5635 running at advice_review_together; run-3acdf88d running at principal_architect; run-c6ffd660 running at release
-**Last scored:** run-81f02533 wordstats-cli 8/8 (completed, handoff 1.0; scored 01-02 16:12 JST); run-196a04c3 medium-2 20/20 (completed, 731 active min (364 paced, 367 waited on the model), handoff 1.0; scored 01-02 16:02 JST); run-34cfbc24 splitbill-cli 10/10 (completed, 92 active min (41 paced, 51 waited on the model), handoff 1.0; scored 01-02 15:40 JST).
+**As of:** 01-02 16:13 JST (written by `loop.sh state`). Harness 23635411 committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-46818590 running at architecture_review; run-b15e5635 running at milestone_review; run-85fac69e running at consult_testing; run-3a12b42e running at technical_lead; run-3acdf88d running at principal_architect; run-c6ffd660 running at release
+**Last scored:** run-81f02533 wordstats-cli 8/8 (completed, 94 active min (53 paced, 41 waited on the model), handoff 1.0; scored 01-02 16:12 JST); run-196a04c3 medium-2 20/20 (completed, 731 active min (364 paced, 367 waited on the model), handoff 1.0; scored 01-02 16:02 JST); run-34cfbc24 splitbill-cli 10/10 (completed, 92 active min (41 paced, 51 waited on the model), handoff 1.0; scored 01-02 15:40 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 74ab2082 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
-| Runs | 6 live: run-46818590 running at principal_architect; run-85fac69e running at consult_security_reliability; run-3a12b42e running at technical_lead; run-b15e5635 running at advice_review_together; run-3acdf88d running at principal_architect; run-c6ffd660 running at release. |
+| Harness | 23635411 committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
+| Runs | 6 live: run-46818590 running at architecture_review; run-b15e5635 running at milestone_review; run-85fac69e running at consult_testing; run-3a12b42e running at technical_lead; run-3acdf88d running at principal_architect; run-c6ffd660 running at release. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |

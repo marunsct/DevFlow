@@ -66,10 +66,12 @@ def the_suite_expects(printed: str, line_s_text: str, folder: Path | None) -> st
     out, other = _plain(printed), _plain(line_s_text)
     if folder is None or len(out) < LEAST_PRINTED or not other:
         return ""
+    from app.tools.repository import IGNORED_DIRECTORIES
+
     named = ""
     try:
         for path in sorted(p for p in Path(folder).rglob("*") if p.is_file() and p.stat().st_size < 1_000_000):
-            if any(part in ("node_modules", ".venv", "__pycache__") for part in path.parts):
+            if IGNORED_DIRECTORIES & set(path.relative_to(folder).parts):
                 continue
             literals = [_plain(text) for text in _literals(path)]
             if any(other in text for text in literals):

@@ -277,7 +277,8 @@ def _node_script(cases: list[dict], package: str) -> str:
 #: package is imported by its own name - the Python package's name, the Node package's (`exports`, which a package's
 #: own files reach by its name) - so only what a caller can reach is called.
 RUNNERS: dict[str, dict[str, Any]] = {
-    "python": {"script": _python_script, "file": PYTHON_FILE, "program": (".venv/bin/python",), "name": "package"},
+    "python": {"script": _python_script, "file": PYTHON_FILE, "program": (".venv/bin/python",), "name": "package",
+               "conditions": True},
     "javascript": {"script": _node_script, "file": NODE_FILE, "program": ("node",), "name": "project"},
     "typescript": {"script": _node_script, "file": NODE_FILE, "program": ("node",), "name": "project"},
 }
@@ -333,7 +334,7 @@ def made(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
     cases: list[dict[str, Any]] = []
     conditions: dict[int, list[int]] = {}
     for n, c in enumerate(checks):
-        value, further = value_and_conditions(c.returns) if language == "python" and c.returns else (c.returns, [])
+        value, further = value_and_conditions(c.returns) if how.get("conditions") and c.returns else (c.returns, [])
         cases.append({"n": n, "imports": c.imports, "call": c.call, "returns": value, "raises": c.raises})
         for condition in further:
             conditions.setdefault(n, []).append(len(checks) + sum(map(len, conditions.values())))

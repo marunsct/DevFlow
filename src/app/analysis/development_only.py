@@ -13,8 +13,7 @@ lock-file readers (`app.analysis.resolved_packages`), named the same way:
 - NuGet: a reference with `PrivateAssets` all, and every package of a test project.
 
 A package only a development package brings is for development too (`_brought_only_by`), read from what each package
-says it needs: the installed packages' own records (Python), `Cargo.lock`, `Gemfile.lock`; npm's and Composer's locks
-mark them already. Measured on a delivered part: a token library named only in the development requirements brought a
+says it needs (`app.stacks.package_needs`); npm's and Composer's locks mark them already. Measured on a delivered part: a token library named only in the development requirements brought a
 signing package, both with a known advisory, and the product was refused for a package it does not ship. What a
 shipped package may bring, by any optional feature, is never called development only.
 
@@ -28,6 +27,8 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from app.stacks.package_needs import needs_of
 
 
 @dataclass(frozen=True)
@@ -137,27 +138,7 @@ def _python(directory: Path) -> set[str]:
     for package in _toml(directory / "poetry.lock").get("package") or []:
         if isinstance(package, dict) and package.get("category") == "dev" and package.get("name"):
             development.add(_key("pypi", package["name"]))
-    if not ((directory / "requirements.txt").is_file() or project or poetry):
-        return development - shipped  # no file says what ships, so nothing says what a development package alone brings
-    return _brought_only_by(development, shipped, _what_installed_python_packages_need(directory))
-
-
-def _what_installed_python_packages_need(directory: Path) -> dict[str, set[str]]:
-    """Each package installed in the project's own environment -> the packages its record requires, by any extra."""
-    needs: dict[str, set[str]] = {}
-    for record in directory.glob(".venv/lib/python*/site-packages/*.dist-info/METADATA"):
-        name, required = "", []
-        for line in _text(record).splitlines():
-            if not line.strip():
-                break  # the headers end where the description begins
-            header, _, value = line.partition(":")
-            if header == "Name":
-                name = _key("pypi", value)
-            elif header == "Requires-Dist":
-                required.append(value)
-        if name:
-            needs.setdefault(name, set()).update(_names(required))
-    return needs
+    return _brought_only_by(development, shipped, needs_of("pypi", directory))
 
 
 def _cargo(directory: Path) -> set[str]:
@@ -171,13 +152,7 @@ def _cargo(directory: Path) -> set[str]:
     tables = [manifest, *(t for t in (manifest.get("target") or {}).values() if isinstance(t, dict))]
     development = {name for table in tables for name in names(table.get("dev-dependencies"))}
     shipped = {name for table in tables for key in ("dependencies", "build-dependencies") for name in names(table.get(key))}
-    needs: dict[str, set[str]] = {}
-    for package in _toml(directory / "Cargo.lock").get("package") or []:
-        if isinstance(package, dict) and package.get("name"):
-            needs.setdefault(str(package["name"]).lower(), set()).update(
-                str(needed).split()[0].lower() for needed in package.get("dependencies") or [] if str(needed).strip())
-    # A workspace's members are not read here, so what they ship is not known.
-    return _brought_only_by(development, shipped, {} if manifest.get("workspace") else needs)
+    return _brought_only_by(development, shipped, needs_of("crates", directory))
 
 
 _A_GEM = re.compile(r"""^\s*gem\s+["']([^"']+)["']""")
@@ -201,17 +176,7 @@ def _bundler(directory: Path) -> set[str]:
         if gem:
             only_here = re.search(r"group:\s*\[?\s*:(?:development|test)\b", line)
             (development if (groups and groups[-1]) or only_here else shipped).add(gem.group(1).lower())
-    needs: dict[str, set[str]] = {}
-    package = ""
-    for line in _text(directory / "Gemfile.lock").splitlines():
-        locked = re.match(r"^( {4}| {6})([\w.-]+)(?: \(|$)", line)
-        if locked and len(locked.group(1)) == 4:
-            package = locked.group(2).lower()
-        elif locked and package:
-            needs.setdefault(package, set()).add(locked.group(2).lower())
-    # A project that takes its own gem's dependencies (`gemspec`) declares what ships in a file not read here.
-    unread = re.search(r"(?m)^\s*gemspec\b", _text(directory / "Gemfile"))
-    return _brought_only_by(development, shipped, {} if unread else needs)
+    return _brought_only_by(development, shipped, needs_of("rubygems", directory))
 
 
 _A_REFERENCE = re.compile(r"<PackageReference\b([^>]*?)(?:/>|>(.*?)</PackageReference>)", re.I | re.S)

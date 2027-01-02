@@ -25,7 +25,7 @@ import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from app.acceptance import junit, suite
 from app.stacks import contract
@@ -366,6 +366,25 @@ def what_the_failing_unit_tests_say(tests: Sequence[Any]) -> str:
         named = ", ".join(f"`{(m.within + ' › ') if m.within else ''}{m.name}`" for m in members[:2])
         lines.append(f"- {len(members)} failing, e.g. {named}: {cause or '(no message)'}")
     return listed + "\n" + DISTINCT_CAUSES + "\n" + "\n".join(lines)
+
+
+#: Failing tests named, and characters of each one's failure, in what a held release is told.
+MOST_FAILING_NAMED, MOST_SAID_EACH = 8, 300
+
+
+def each_failing_unit_test(messages: Mapping[str, str]) -> str:
+    """Each failing unit test (its key -> what it said) with its assertion, one a line; "" when none.
+
+    What a hold on the unit tests begins with. Measured on a delivered service: the hold quoted the run's raw output,
+    which was warnings cut off before any test's name; the pass it ordered repaired the other failing tests, and the
+    product shipped with the one left, a fault of its own.
+    """
+    lines = []
+    for name, message in list(messages.items())[:MOST_FAILING_NAMED]:
+        said = " / ".join(_what_it_says(message).split("\n"))
+        lines.append(f"- {name}: {' '.join(said.split())[:MOST_SAID_EACH] or '(no message)'}")
+    more = len(messages) - MOST_FAILING_NAMED
+    return "\n".join([*lines, *([f"... and {more} more"] if more > 0 else [])])
 
 
 def the_distinct_causes(output: str) -> str:

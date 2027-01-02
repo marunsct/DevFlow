@@ -110,6 +110,8 @@ _MOST_SCRIPT_BYTES = 200_000
 
 #: The most of what the product printed that a gap carries.
 MOST_PRINTED = 600
+#: Characters of the failing tests named in place of it.
+MOST_FAILING = 2_400
 
 Runner = Callable[[Sequence[str], str, str], dict[str, Any]]
 
@@ -518,6 +520,15 @@ def _printed(output: str) -> str:
     from app.tools.untrusted_text import defanged
 
     return defanged(where_it_failed(str(output or ""), MOST_PRINTED), MOST_PRINTED).strip() or "(nothing)"
+
+
+def _what_failed(root: Path, unit_step: bool, output: str) -> str:
+    """The failing tests the pack's own report names, each with its assertion; what was printed when it names none."""
+    from app import ci
+    from app.tools.untrusted_text import defanged
+
+    named = ci.each_failing_unit_test(ci.unit_failure_messages_in_the_pack_s_report(root)) if unit_step else ""
+    return f"these tests fail:\n{defanged(named, MOST_FAILING)}" if named else _printed(output)
 
 
 def _the_readme(root: Path, project: str) -> Path | None:
@@ -1004,7 +1015,7 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 if unit_step and _passes_once_set_aside(root, project, argv, folder, runner, kept.get("unit")):
                     continue
                 return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` failed on the unchanged product: "
-                            f"{_printed(str(kept.get('output') or ''))}")
+                            f"{_what_failed(root, unit_step, str(kept.get('output') or ''))}")
             if unit_step:
                 from app.acceptance import junit
 
@@ -1026,7 +1037,7 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 if read and read[1] and _passes_once_set_aside(root, project, argv, folder, runner, read[0]):
                     continue
                 said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
-                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_printed(said)}")
+                return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_what_failed(root, unit_step, said)}")
     return ""
 
 

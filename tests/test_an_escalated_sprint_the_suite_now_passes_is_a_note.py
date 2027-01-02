@@ -25,14 +25,14 @@ def test_an_escalated_sprint_is_a_note_with_or_without_the_release_s_words():
     assert not cv.is_blocking(f"An escalation left this open (DR-14): {SPRINT}")
 
 
-def _released(tmp_path, monkeypatch, *, locked: bool, issue: str) -> list[str]:
+def _released(tmp_path, monkeypatch, *, locked: bool, issue: str, result: dict | None = None) -> list[str]:
     """The release's gaps for a run carrying `issue`, whose suite (when `locked`) passes in full at release."""
     from app.analysis import integration_checks
 
     if locked:
         (tmp_path / suite.STATE_FILE).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / suite.STATE_FILE).write_text(json.dumps({"lock": {"files": {}}}))
-        (tmp_path / suite.RESULT_FILE).write_text(json.dumps({"ran": True}))
+        (tmp_path / suite.RESULT_FILE).write_text(json.dumps(result or {"ran": True}))
     green = suite.AcceptanceResult(ran=True, exit_code=0, command="npx playwright test",
                                    report=junit.Report(found=True, tests=[junit.TestResult(name="[AC-2] signs in",
                                                                                          outcome="passed")]))
@@ -58,3 +58,13 @@ def test_the_release_says_so_only_for_an_unfinished_sprint_and_a_green_suite(tmp
     escalated = [gap for gap in gaps if gap.startswith("An escalation left this open")]
     assert len(escalated) == 1
     assert (NOTE in escalated[0]) is noted
+
+
+def test_a_deferred_criterion_s_failing_tests_are_counted_not_called_passing(tmp_path, monkeypatch):
+    """Measured on a delivered library: "every locked test passes at release" with two of 92 failing."""
+    gaps = _released(tmp_path, monkeypatch, locked=True, issue=SPRINT, result={"ran": True, "passed": 90, "failed": 2})
+
+    (escalated,) = [gap for gap in gaps if gap.startswith("An escalation left this open")]
+    assert NOTE not in escalated
+    assert "every locked test of the criteria not deferred passes at release (2 of a deferred criterion fail)" in escalated
+    assert not cv.is_blocking(escalated)

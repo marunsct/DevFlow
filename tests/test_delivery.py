@@ -99,6 +99,28 @@ def test_a_failing_unit_test_holds_the_release_too(tmp_path, monkeypatch) -> Non
     assert delivery.release(_state(tmp_path), CONFIG, None)["stage"] == "complete"
 
 
+def test_a_hold_on_the_unit_tests_says_what_each_failing_test_said(tmp_path, monkeypatch) -> None:
+    """Measured on a delivered service: the hold named no assertion, the pass it ordered repaired other tests, and the
+    product shipped with one still failing."""
+    from app import ci
+    from app.stacks import contract, pack_named
+
+    _locked_suite(tmp_path)
+    contract.write(tmp_path, pack_named("python-cli"), "notes", "Notes")
+    report = tmp_path / "notes" / "test-results" / "unit.xml"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text('<testsuites><testsuite><testcase classname="tests.test_notes" name="test_refuses_a_number">'
+                      "<failure>E   assert 201 == 400</failure></testcase></testsuite></testsuites>")
+    monkeypatch.setattr(suite, "run", lambda root: _result(tmp_path))
+    failing = list(ci.unit_failure_messages_in_the_pack_s_report(tmp_path))
+    monkeypatch.setattr(ci, "unit_failures", lambda root, runner=None: failing)
+
+    held = delivery.release(_state(tmp_path), CONFIG, None)
+
+    assert held["stage"] == "technical_lead"
+    assert "assert 201 == 400" in held["revision_comments"][-1]
+
+
 def test_a_run_without_a_suite_releases_on_its_reviews(tmp_path) -> None:
     update = delivery.release(_state(tmp_path), CONFIG, None)
     assert update["stage"] == "complete"

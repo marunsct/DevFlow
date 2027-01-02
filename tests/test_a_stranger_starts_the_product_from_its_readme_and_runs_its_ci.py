@@ -174,6 +174,28 @@ def _a_cli_with_its_ci_file(tmp_path):
     return pack.commands("wordstats")["unit_test"]
 
 
+def test_a_failing_ci_step_is_told_by_its_failing_tests_and_their_assertions(tmp_path, monkeypatch):
+    """Measured on a delivered service: the gap quoted warnings and was cut off before any test's name, so the pass it
+    held the release for could not tell which test still failed."""
+    _a_cli_with_its_ci_file(tmp_path)
+    monkeypatch.setenv("MEASURE_ONCE", "off")
+    monkeypatch.setenv("UNIT_TEST_QUARANTINE", "off")
+
+    def the_sandbox(argv, category, working_directory):
+        report = tmp_path / "wordstats" / "test-results" / "unit.xml"
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(
+            '<testsuites><testsuite><testcase classname="tests.test_count" name="test_counts"/>'
+            '<testcase classname="tests.test_count" name="test_refuses_a_number"><failure message="x">'
+            "self = object()\nE   assert 201 == 400</failure></testcase></testsuite></testsuites>")
+        return {"returncode": 1, "stdout": "DeprecationWarning: an Error is raised in a later release\n" * 40}
+
+    (gap,) = stranger_replay.what_a_stranger_finds(tmp_path, runner=the_sandbox)
+
+    assert "test_refuses_a_number" in gap and "201 == 400" in gap
+    assert "DeprecationWarning" not in gap and "test_counts" not in gap
+
+
 def test_a_ci_file_whose_unit_tests_fail_is_a_blocking_gap(tmp_path, monkeypatch):
     unit_test = _a_cli_with_its_ci_file(tmp_path)
     monkeypatch.setenv("MEASURE_ONCE", "off")

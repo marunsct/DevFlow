@@ -166,10 +166,8 @@ def keeps(trial: Trial) -> tuple[bool, str]:
 # --- what the rewrite is told -----------------------------------------------------------------------------------------
 
 
-def the_defect(test_file: str, failure: str, product: Mapping[str, str], *, failing: int, held: int) -> Any:
-    """What one test file's rewrite is asked to put right: the defect `fix_by_rewriting` is given."""
-    from app.agents.specialists import ReportedDefect
-
+def as_built(product: Mapping[str, str]) -> str:
+    """The product files a failing test file uses, for its fixer to read; "" when there are none."""
     shown, used = [], 0
     for path, text in product.items():
         part = text if len(text) <= MOST_ONE_PRODUCT_FILE else text[:MOST_ONE_PRODUCT_FILE] + "\n... (cut)"
@@ -177,8 +175,15 @@ def the_defect(test_file: str, failure: str, product: Mapping[str, str], *, fail
             break
         shown.append(f"`{path}`:\n```\n{part}\n```")
         used += len(part)
-    built = ("\n\n--- The product files this test file uses, as they are built ---\n" + "\n\n".join(shown)) \
+    return ("\n\n--- The product files this test file uses, as they are built ---\n" + "\n\n".join(shown)) \
         if shown else ""
+
+
+def the_defect(test_file: str, failure: str, product: Mapping[str, str], *, failing: int, held: int) -> Any:
+    """What one test file's rewrite is asked to put right: the defect `fix_by_rewriting` is given."""
+    from app.agents.specialists import ReportedDefect
+
+    built = as_built(product)
     actual = (f"{failing} of {held} test(s) in `{test_file}` fail." if held
               else f"`{test_file}` does not compile, so none of its tests run.")
     return ReportedDefect(
@@ -496,7 +501,7 @@ def effects_lines(records: Iterable[Any]) -> list[str]:
 
 
 __all__ = ["HELD", "KEPT", "LEAST_OF_ITS_LINES", "MOST_FILES", "NAME", "ON_BY_DEFAULT", "PUT_BACK", "RECORD_KIND", "SAID",
-           "STORE", "Trial", "before_raising", "effects_lines", "enabled", "explanation", "files_to_repair", "keeps",
+           "STORE", "Trial", "as_built", "before_raising", "effects_lines", "enabled", "explanation", "files_to_repair", "keeps",
            "repaired", "the_defect"]
 
 

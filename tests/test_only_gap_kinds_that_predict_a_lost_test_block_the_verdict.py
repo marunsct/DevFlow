@@ -4,7 +4,7 @@ Deep review 2026-11-18, item B4: over 427 scored runs a "not deliverable" verdic
 more often than "delivered" (39 of 181 against 53 of 246). An escalation's open issue (106 runs, 17% lost), failing
 unit tests of the product's own (94 runs, 23%), a static re-reading's finding (19 runs, 21%) and write lines left
 unasked by the concurrent-write probe lost no more often than all runs (22%), so they are notes; a broken contract
-line (a known defect since LF.2203), an unproven setup and a milestone finding marked blocking still block.
+line (a known defect since LF.2203; a failing unit test since LF.2589, still never a block), an unproven setup and a milestone finding marked blocking still block.
 """
 from __future__ import annotations
 
@@ -33,8 +33,7 @@ BLOCKING = [
 @pytest.mark.parametrize("gap", NOTES)
 def test_a_gap_kind_that_lost_no_more_often_than_any_run_is_a_note(gap) -> None:
     assert not completion_verdict.is_blocking(gap)
-    # Unit tests short of a full run ship "with cuts", never blocked (LF.2153).
-    assert completion_verdict.verdict([gap]) in (completion_verdict.DELIVERED, completion_verdict.DELIVERED_WITH_CUTS)
+    assert completion_verdict.verdict([gap]) != completion_verdict.NOT_DELIVERABLE
 
 
 @pytest.mark.parametrize("gap", BLOCKING)

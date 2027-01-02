@@ -169,7 +169,10 @@ def _ranked(notes: list[str] | None, blocking: list[str] | None) -> list[tuple[i
     lines = collapsed([*held, *(str(n) for n in notes or [])])
     held_lines = set(collapsed(held))
     ranked = [(kind_of(line, line in held_lines), line) for line in lines]
-    return sorted(ranked, key=lambda item: item[0])
+    from app import completion_verdict
+
+    # Within its kind, a unit test failing on the product as it ships comes first (LF.2589).
+    return sorted(ranked, key=lambda item: (item[0], not completion_verdict.is_a_failing_unit_test(item[1])))
 
 
 def capped(notes: list[str] | None, blocking: list[str] | None = None,

@@ -265,10 +265,18 @@ def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[st
     noted_now = unit_test_quarantine.release_note(root)
     if noted_now == noted_before:
         return gaps
-    old = release_with_failing_unit_tests.gap(shipped_failing) if shipped_failing else None
     still = unit_test_quarantine.without_those_set_aside(root, shipped_failing) if shipped_failing else []
-    kept = [gap for gap in gaps if gap not in noted_before and gap != old]
-    return [*kept, *([release_with_failing_unit_tests.gap(still)] if still else []), *noted_now]
+    kept = [gap for gap in gaps if gap not in noted_before and release_with_failing_unit_tests.SHIPS_FAILING not in gap]
+    return [*kept, *([_the_failing_unit_tests_gap(root, still)] if still else []), *noted_now]
+
+
+def _the_failing_unit_tests_gap(root: Any, failing: list[str]) -> str:
+    """The gap naming the unit tests that ship failing, each with the first line of what it said."""
+    from app import ci
+    from app.graph.unit_test_quarantine import first_line
+
+    said = ci.unit_failure_messages_in_the_pack_s_report(root)
+    return release_with_failing_unit_tests.gap(failing, {name: first_line(said.get(name, "")) for name in failing})
 
 
 #: What a release that is held back records. The handoff's own, for when no criterion fails: a README or a
@@ -435,8 +443,13 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # test a fix stage had written for a deferred criterion.
     from app.graph import unit_test_quarantine
 
-    unit_failing = [] if failing or build_output else unit_test_quarantine.without_those_set_aside(
-        root, _unit_tests_failing(root))
+    unit_failing = []
+    if not failing and not build_output:
+        # Each test failing on the product about to ship gets one fix, one set aside included (LF.2588).
+        from app.graph import unit_test_one_fix
+
+        unit_failing = unit_test_quarantine.without_those_set_aside(root, unit_test_one_fix.each_once(
+            state, ctx, root, _unit_tests_failing(root), lambda: _unit_tests_failing(root)))
     unit_not_checked = [] if failing or build_output or unit_failing else _unit_tests_not_checked(root)
     if not failing and not build_output:
         unit_test_quarantine.withdraw_what_passes(root)
@@ -639,7 +652,10 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # The defaults the project's own start file was given at release, with the handoff (LF.2128): notes, never a hold.
     gaps.extend(release_docs.what_the_start_was_given(root))
     if shipped_failing_unit_tests:
-        gaps.append(release_with_failing_unit_tests.gap(shipped_failing_unit_tests))
+        gaps.append(_the_failing_unit_tests_gap(root, shipped_failing_unit_tests))
+    from app.graph import unit_test_one_fix
+
+    gaps.extend(unit_test_one_fix.at_release(root))
     gaps.extend(release_audits.licence_gaps(root))
     # A withdrawn dependency or a toolchain mismatch shipped (HK.1, `app.stacks.stack_facts`).
     from app.stacks import stack_facts
@@ -837,6 +853,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps.extend(suite.STEPPED_AT_RELEASE + problem for problem in suite.values_reached_by_stepping_one_control(
         root, str(getattr(state.get("document"), "text", "") or "")))
     _clear_the_run_s_own_data(root)
+    # A unit test that fails on the product as it ships is named first (LF.2589); the rest keep their order.
+    gaps.sort(key=lambda gap: not completion_verdict.is_a_failing_unit_test(gap))
     if gaps:
         update["completion_gaps"] = gaps
     # Plan EV.2, off until measured: how the page looks, scored - never a gate.

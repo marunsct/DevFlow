@@ -200,3 +200,229 @@ def sends_finding_checks(runner: str) -> bool:
 def finding_checks(runner: str, cases: list[dict[str, Any]], plan: dict[str, Any] | None = None) -> str:
     """The runner's module sending each case's request, held to its status and text, one test each named by its id."""
     return _FINDING_CHECKS[runner](cases, plan)
+
+
+# --- what an answer does to the connection it was sent on --------------------------------------------------------------
+
+#: Seconds a complete answer's connection is watched: an answer the server broke off ends it at once, while an idle
+#: connection is closed after a server's own timeout, which is seconds.
+QUIET_SECONDS = 0.5
+#: Seconds without one byte after which an answer is taken as not coming, or not coming whole.
+STALLED_SECONDS = 8
+
+_KEPT_CONNECTION_SPEC = (Path(__file__).parent / "packs" / "kept_connection_probe.js").read_text(encoding="utf-8")
+
+#: The same client as the spec's, step for step: the library calls here open one connection per request and never notice.
+_KEPT_CONNECTION_TAIL = r'''
+
+import re
+import socket
+import time
+
+KEPT = json.loads(%r)
+MARKER = %r
+SKIPPED = json.loads(%r)
+QUIET = %r
+STALLED = %r
+
+
+class _Wire:
+    def __init__(self, sock):
+        self.sock, self.held, self.ended = sock, b"", False
+
+    # True when more bytes came; False when the connection ended or nothing came within `seconds`.
+    def more(self, seconds):
+        if self.ended:
+            return False
+        self.sock.settimeout(max(seconds, 0.001))
+        try:
+            got = self.sock.recv(65536)
+        except TimeoutError:
+            return False
+        except OSError:
+            got = b""
+        self.ended = not got
+        self.held += got
+        return bool(got)
+
+    def until(self, text):
+        while text not in self.held:
+            if not self.more(STALLED):
+                return None
+        found, self.held = self.held.split(text, 1)
+        return found.decode("latin-1")
+
+    def bytes(self, count):
+        while len(self.held) < count:
+            if not self.more(STALLED):
+                return None
+        found, self.held = self.held[:count], self.held[count:]
+        return found
+
+
+# The whole chunked body, or None when it ended before its last chunk.
+def _chunked(wire):
+    whole = b""
+    while True:
+        size = re.match(r"\s*([0-9a-fA-F]+)", wire.until(b"\r\n") or "")
+        if size is None:
+            return None
+        size = int(size.group(1), 16)
+        if size == 0:
+            break
+        part = wire.bytes(size + 2)
+        if part is None:
+            return None
+        whole += part[:size]
+    while True:
+        trailer = wire.until(b"\r\n")
+        if trailer is None:
+            return None
+        if not trailer:
+            return whole
+
+
+# (status, body, finding) of one request on its own connection, or None when nothing answered it. Its connection is
+# watched after the answer unless `watched` is False: a request that only makes a record is a case of its own.
+def _asked(base_url, method, path, data, extra, watched=True):
+    base = urllib.parse.urlsplit(base_url)
+    try:
+        sock = socket.create_connection((base.hostname, base.port or 80), timeout=STALLED)
+    except OSError:
+        return None
+    with sock:
+        body = None if data is None else json.dumps(data).encode()
+        sent = {"host": base.netloc, "connection": "keep-alive", "accept": "*/*", **extra}
+        if body is not None:
+            sent.update({"content-type": "application/json", "content-length": str(len(body))})
+        lines = "".join(f"{name}: {value}\r\n" for name, value in sent.items())
+        try:
+            sock.sendall(f"{method} {base.path.rstrip('/')}{path} HTTP/1.1\r\n{lines}\r\n".encode() + (body or b""))
+        except OSError:
+            pass  # An answer sent before the body was read is still read below.
+        wire, status = _Wire(sock), 0
+        while status < 200:
+            head = wire.until(b"\r\n\r\n")
+            first = re.match(r"HTTP/(\d\.\d) (\d{3})", head or "")
+            if first is None:
+                return None
+            status = int(first.group(2))
+        given = {}
+        for line in head.split("\r\n")[1:]:
+            name, _, value = line.partition(":")
+            given[name.strip().lower()] = value.strip()
+        length = given.get("content-length", "")
+        declared = int(length) if re.fullmatch(r"[0-9]+", length) else None
+        bodiless = status in (204, 304)
+        says_close = re.search(r"\bclose\b", given.get("connection", ""), re.I)
+        judged = first.group(1) == "1.1" and not says_close and status < 500
+
+        def finding(kind, **more):
+            return {"kind": kind, "status": status, "declared": declared, "path": path, **more} if judged else None
+
+        whole = b""
+        if not bodiless and "chunked" in given.get("transfer-encoding", "").lower():
+            whole = _chunked(wire)
+            if whole is None:
+                return status, b"", finding("short", got=None) if wire.ended else None
+        elif not bodiless and declared is not None:
+            whole = wire.bytes(declared)
+            if whole is None:
+                return status, b"", finding("short", got=len(wire.held), ended=wire.ended)
+        elif not bodiless:
+            return status, b"", None  # Its end is the connection's own.
+        if not judged or not watched:
+            return status, whole, None
+        until = time.monotonic() + QUIET
+        while not wire.ended and time.monotonic() < until:
+            wire.more(until - time.monotonic())
+        said = wire.held.decode("utf-8", "replace").lstrip("\r\n")
+        if said:
+            return status, whole, finding("extra", extra=len(wire.held), said=said[:80])
+        return status, whole, finding("closed") if wire.ended else None
+
+
+def _id_in(raw, name):
+    try:
+        found = json.loads(raw or b"null")
+    except ValueError:
+        return None
+    if isinstance(found, dict) and "id" not in found and isinstance(found.get("data"), dict):
+        found = found["data"]
+    value = found.get(name, found.get("id")) if isinstance(found, dict) else None
+    return None if value is None else str(value)
+
+
+# (what one asking of the case found or None, why it could not be asked or "").
+def _one_asking(base_url, case, extra):
+    path = case["path"]
+    if case["made_through"]:
+        made = None
+        for data in case["bodies"]:
+            answer = _asked(base_url, "POST", case["made_through"], data, extra, watched=False)
+            if answer and 200 <= answer[0] < 300:
+                made = _id_in(answer[1], case["parameter"])
+                break
+        if made is None:
+            return None, SKIPPED["made"]
+        path = case["before"] + urllib.parse.quote(made, safe="") + case["after"]
+    for data in case["bodies"] if case["has_body"] else [None]:
+        answer = _asked(base_url, case["method"], path, data, extra)
+        if answer is None:
+            return None, SKIPPED["unanswered"]
+        if answer[2]:
+            return answer[2], ""
+        if answer[0] < 400:
+            break
+    return None, ""
+
+
+@pytest.mark.parametrize("case", KEPT, ids=[case["id"] for case in KEPT])
+def test_kept_connection(case, base_url):
+    if not base_url.startswith("http:"):
+        pytest.skip(SKIPPED["address"])
+    extra = _signed_in(base_url)
+    first, why = _one_asking(base_url, case, extra)
+    if why:
+        pytest.skip(why)
+    if first is None:
+        return
+    # One drop may have any cause: only what the same request does again is the product's.
+    again, _ = _one_asking(base_url, case, extra)
+    assert again is None or again["kind"] != first["kind"], MARKER + " " + json.dumps(again)
+'''
+
+
+def _kept_connection_module(cases: list[dict[str, Any]], plan: dict[str, Any] | None, marker: str,
+                            skipped: dict[str, str]) -> str:
+    from app.acceptance import interface_contract as ic
+
+    # The contract probe's sign-in and its call, without its own test.
+    head = ic._pytest_module([], plan).split("@pytest.mark.parametrize", 1)[0]  # noqa: SLF001
+    return head + _KEPT_CONNECTION_TAIL % (json.dumps(cases), marker, json.dumps(skipped), QUIET_SECONDS,
+                                           STALLED_SECONDS)
+
+
+def _kept_connection_spec(cases: list[dict[str, Any]], plan: dict[str, Any] | None, marker: str,
+                          skipped: dict[str, str]) -> str:
+    from app.acceptance import interface_contract as ic
+
+    source = _KEPT_CONNECTION_SPEC % (json.dumps(cases), json.dumps(marker), json.dumps(skipped),
+                                      int(QUIET_SECONDS * 1000), int(STALLED_SECONDS * 1000))
+    return ic._with_sign_in_js(source, plan)  # noqa: SLF001 - the contract probe's own sign-in
+
+
+#: Per runner, its module asking each case on a connection of the probe's own.
+_KEPT_CONNECTION: dict[str, Callable[..., str]] = {"pytest": _kept_connection_module, "playwright": _kept_connection_spec}
+
+
+def asks_on_a_kept_connection(runner: str) -> bool:
+    """Whether `runner` has a module that watches what an answer does to its connection."""
+    return runner in _KEPT_CONNECTION
+
+
+def kept_connection_checks(runner: str, cases: list[dict[str, Any]], plan: dict[str, Any] | None, marker: str,
+                           skipped: dict[str, str]) -> str:
+    """The runner's module asking each case, one test each named by its id: a finding is thrown after `marker` as JSON,
+    a case that could not be asked is skipped with one of `skipped` (`made`, `unanswered`, `address`)."""
+    return _KEPT_CONNECTION[runner](cases, plan, marker, skipped)

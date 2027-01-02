@@ -43,7 +43,7 @@ WHAT_RAN: tuple[tuple[str, str], ...] = (
     (r"mutation", "mutation probe"),
     (r"release_audits", "security audit"),
     (r"probes_at_release|interface_contract|round_trip_probe|edge_probe|order_probe|wrong_shape_body_probe"
-     r"|concurrent_write_probe", "release probe"),
+     r"|concurrent_write_probe|kept_connection_probe", "release probe"),
     (r"production_build", "production build"),
     (r"foundation_smoke", "foundation smoke"),
     (r"page_probe|page_view", "page check"),

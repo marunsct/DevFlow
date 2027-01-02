@@ -574,6 +574,13 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   `~/.gunicorn/gunicorn.ctl`; not tracked by git, so not shipped). Some command of the harness runs with a home that is not a
   path. Find which, give it the run's own home, and add `~` to what the release refuses (M2.22). The scorer crashed on
   the socket and is fixed (LF.2465).
+- M2.55 A release hold for a failing test command does not say which test fails (notes-api-stale-knowledge, arm line
+  139, 9/9 and "not deliverable"). The hold quoted runtime warnings and was cut off before any test name; its work
+  cleared the other failing tests, and the product was released with one still failing, a real fault (a number as `body`
+  answers 201, the specification says 400). Fix: the evidence of a hold starts with the failing tests and their
+  assertions, through the unit-test reader, not the raw output; and when a hold leaves a short list of named unit tests
+  failing, each goes to one fix of its own before the release. Review:
+  `reports/product-reviews/2027-01-02-m2-notes-api-stale-knowledge-fourth.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

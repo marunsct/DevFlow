@@ -28,11 +28,14 @@ class Runner:
         self.root = root
         self.unit: dict[str, str] = {"adds": "passed"}
         self.acceptance: dict[str, str] = {"[AC-1] adds": "passed", "[AC-2] deletes": "failed"}
+        #: While the product's `main.js` reads "broken", what the suite says instead.
+        self.acceptance_while_broken: dict[str, str] | None = None
 
     def __call__(self, argv, category, working_directory):
         if category == "test":
             unit = list(argv) == PACK.commands(working_directory)["unit_test"]
-            tests = self.unit if unit else self.acceptance
+            broken = self.acceptance_while_broken and "broken" in (self.root / "notes/src/main.js").read_text()
+            tests = self.unit if unit else self.acceptance_while_broken if broken else self.acceptance
             cases = "".join(
                 f"<testcase name='{name}'>" + ("<failure message='no'/>" if outcome == "failed" else "") + "</testcase>"
                 for name, outcome in tests.items()
@@ -153,7 +156,7 @@ def test_a_fix_that_breaks_what_passed_is_reverted(workspace) -> None:
 
     app.write_text("broken\n")
     (workspace.root / "notes" / "src" / "extra.js").write_text("// added by the fix\n")
-    workspace.runner.acceptance = {"[AC-1] adds": "failed", "[AC-2] deletes": "failed"}
+    workspace.runner.acceptance_while_broken = {"[AC-1] adds": "failed", "[AC-2] deletes": "failed"}
 
     broke = engineering.after_a_fix(root, base, "defect_fix_1_0", "Delete does nothing")
 

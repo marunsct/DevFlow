@@ -250,6 +250,9 @@ def after_a_green_measurement(repo_root: str | Path, outcomes: dict[str, str], f
         aside: dict[str, dict[str, str]] = dict(record.get("set_aside") or {})
         failing = sorted(key for key, outcome in outcomes.items() if outcome == "failed")
         held = {key for key in failing if shows_writes_at_once_failing(key, (messages or {}).get(key, ""))}
+        from app.graph import unit_test_against_the_brief
+
+        held |= set(unit_test_against_the_brief.supported(root, failing, messages))
         still: list[str] = []
         finder = _Finder(root, project)
         for key in failing:
@@ -463,6 +466,10 @@ def set_aside_failing_at_release(repo_root: str | Path, outcomes: dict[str, str]
         if not failing or any(key in ci.UNIT_RUNS_WITHOUT_A_REPORT for key in failing) \
                 or any(shows_writes_at_once_failing(key, said.get(key, "")) for key in failing):
             return None
+        from app.graph import unit_test_against_the_brief
+
+        if unit_test_against_the_brief.supported(root, failing, said):
+            return None  # the product is wrong where the brief supports the test: the release says that it fails
         finder = _Finder(root, project)
         files: dict[str, list[str]] = {}
         for key in failing:

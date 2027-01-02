@@ -362,8 +362,8 @@ JOURNAL = ".harness/mutation-in-flight.json"
 BACKUP = ".harness/mutation-backup"
 
 
-def _journal_before_changing(root: Path, project: Path, site: dict) -> bytes:
-    """Write down what is about to be changed, then change it; the original bytes.
+def _journal_before_writing(root: Path, path: Path) -> bytes:
+    """Write down that `path` is about to be changed; its original bytes.
 
     A process that dies between the change and the restore leaves a broken
     product that nothing else would notice. The journal and a byte copy are
@@ -372,7 +372,6 @@ def _journal_before_changing(root: Path, project: Path, site: dict) -> bytes:
     import hashlib
     import json
 
-    path = project / site["file"]
     original = path.read_bytes()
     backup = root / BACKUP / hashlib.sha256(str(path).encode()).hexdigest()[:16]
     backup.parent.mkdir(parents=True, exist_ok=True)
@@ -382,6 +381,12 @@ def _journal_before_changing(root: Path, project: Path, site: dict) -> bytes:
         "sha256": hashlib.sha256(original).hexdigest(),
         "backup": str(backup.relative_to(root)),
     }), encoding="utf-8")
+    return original
+
+
+def _journal_before_changing(root: Path, project: Path, site: dict) -> bytes:
+    """Write down what is about to be changed, then change it; the original bytes."""
+    original = _journal_before_writing(root, project / site["file"])
     apply(project, site)
     return original
 

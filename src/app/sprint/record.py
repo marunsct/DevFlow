@@ -64,8 +64,29 @@ def findings_of(review: Any, source: str, round_number: int) -> list[dict[str, A
     return out
 
 
+def _of_the_last_round(findings: Sequence[Mapping[str, Any]], latest: Any) -> list[bool]:
+    """For each finding, whether the last round of reviews made it.
+
+    The round alone does not say so for the milestone review: a release held for a finding sends the sprint round
+    again with its count of reviews starting over, and an accepting review adds no finding. Measured on two products:
+    the hold built what the finding asked for, the next milestone review accepted it, and the finding of the review
+    before was still written into the report as open. So a milestone finding is of the last round when the sprint's
+    latest milestone review, `latest`, makes it; without a `latest`, by its round like the others."""
+    last = max((int(f.get("round", 0) or 0) for f in findings), default=0)
+    by_round = [int(f.get("round", 0) or 0) == last for f in findings]
+    if latest is None:
+        return by_round
+    made = latest.get("findings") if isinstance(latest, Mapping) else getattr(latest, "findings", None)
+    now = {_flat(f.get("description") if isinstance(f, Mapping) else getattr(f, "description", "")) for f in made or []}
+    # The same words found again in a later round are that round's.
+    place = {_flat(f.get("description")): at for at, f in enumerate(findings) if f.get("source") == "milestone"}
+    return [by_round[at] if f.get("source") != "milestone"
+            else _flat(f.get("description")) in now and place[_flat(f.get("description"))] == at
+            for at, f in enumerate(findings)]
+
+
 def with_dispositions(
-    findings: Sequence[Mapping[str, Any]], *, completed: bool, more_sprints: bool
+    findings: Sequence[Mapping[str, Any]], *, completed: bool, more_sprints: bool, latest: Any = None,
 ) -> list[dict[str, Any]]:
     """Each finding with what became of it, decided by where it sits in the sprint.
 
@@ -74,14 +95,13 @@ def with_dispositions(
     "what you said last time". One that did not block, from the last round of
     an accepted sprint, was neither fixed nor forgotten: it is carried forward,
     or listed as a known issue when no sprint follows. In a sprint that did not
-    pass, everything from its last round is still open.
+    pass, everything from its last round is still open. `latest`: the sprint's latest milestone review, whose
+    findings are the milestone review's last round whatever its number (`_of_the_last_round`).
     """
     if not findings:
         return []
-    last = max(int(f.get("round", 0) or 0) for f in findings)
     out: list[dict[str, Any]] = []
-    for finding in findings:
-        final_round = int(finding.get("round", 0) or 0) == last
+    for finding, final_round in zip(findings, _of_the_last_round(findings, latest)):
         if not completed:
             disposition = "open - the sprint did not pass" if final_round else "sent back for revision"
         elif not final_round:
@@ -95,16 +115,15 @@ def with_dispositions(
 
 
 def carried_from(
-    findings: Sequence[Mapping[str, Any]], sprint_number: int
+    findings: Sequence[Mapping[str, Any]], sprint_number: int, latest: Any = None
 ) -> list[str]:
     """The findings the next sprint's lead must take or decline, as one line each."""
     if not findings:
         return []
-    last = max(int(f.get("round", 0) or 0) for f in findings)
     lines: list[str] = []
     seen: set[str] = set()
-    for finding in findings:
-        if int(finding.get("round", 0) or 0) != last or finding.get("gating"):
+    for finding, final_round in zip(findings, _of_the_last_round(findings, latest)):
+        if not final_round or finding.get("gating"):
             continue
         description = _flat(finding.get("description"))
         if not description or description.lower() in seen:

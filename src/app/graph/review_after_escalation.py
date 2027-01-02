@@ -321,7 +321,8 @@ def _a_rewrite(state: Any, root: str, model: Any) -> Callable[[Any, str], list[s
     def rewrite(defect: Any, path: str) -> list[str]:
         output = fix_by_rewriting(
             defect, root, model, specification=state.get("technical_specification"),
-            stack=getattr(state.get("stack_selection"), "technology_stack", None), files=[path])
+            stack=getattr(state.get("stack_selection"), "technology_stack", None), files=[path],
+            may_name_another=False)
         return list(getattr(output, "changed_files", None) or [])
 
     return rewrite

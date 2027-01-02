@@ -5,10 +5,12 @@ The rewrite takes its files from the defect and its failure text
 the 40-call agent loop to find them by reading; when it names many, each was
 rewritten. Separating where from what is how the strongest open repair
 harnesses work (Agentless, test-selected rollouts). With the switch on, one
-call without reasoning, at most `MOST_OUTPUT_TOKENS`, is given the failure
-and the project's map of definitions and answers `{files, symbols,
+call without reasoning, at most `MOST_OUTPUT_TOKENS`, is given the failure,
+what was tried on it before, the project's map of definitions and the files
+that define nothing (`files_beside_the_code`), and answers `{files, symbols,
 hypothesis}`; a file is kept only if it exists, may be written, and - when
-symbols are named - holds one of them. The hypothesis is logged as the
+symbols are named - holds one of them or is one that defines nothing. A named
+symbol brings in the file that defines it. The hypothesis is logged as the
 defect's diagnosis.
 
 With `STABLE_MEMORY_ORDER` on, the map comes before the defect in this call's
@@ -25,6 +27,7 @@ from typing import Any, Callable
 
 from pydantic import BaseModel, Field
 
+from app.graph import files_beside_the_code
 from app.switches import BUILT, declare_switch, is_on
 
 logger = logging.getLogger(__name__)
@@ -38,6 +41,11 @@ MOST_FILES = 3
 MOST_OUTPUT_TOKENS = 1_500
 _MOST_FAILURE_CHARS = 6_000
 _MOST_MAP_CHARS = 8_000
+
+
+#: What the localiser is told beside the attempts that failed (measured: it gave the same file again, not told one had).
+THE_FIX_BEFORE_FAILED = ("The file changed there did not fix this. Look for the cause in another file too: one it reads, "
+                         "imports or is called by.")
 
 
 class Localisation(BaseModel):
@@ -60,11 +68,37 @@ def _the_map(root: Path, focus: str = "") -> str:
         from app.agents.project_memory import current, importance_of, map_of
 
         files = {p: t for p, t in current(root).items() if not p.startswith(("docs/", ".harness/"))}
-        return map_of(files, focus=focus, most_characters=_MOST_MAP_CHARS,
-                      importance=importance_of(root) if sum(map(len, files.values())) > _MOST_MAP_CHARS else None,
-                      root=root)
+        the_map = map_of(files, focus=focus, most_characters=_MOST_MAP_CHARS,
+                         importance=importance_of(root) if sum(map(len, files.values())) > _MOST_MAP_CHARS else None,
+                         root=root)
+        return "\n\n".join(part for part in (the_map, files_beside_the_code.listing(files)) if part)
     except Exception:  # noqa: BLE001
         return ""
+
+
+def _what_they_read(root: Path, named: list[str], failure: str) -> str:
+    """The data files the files `named`, or the failure's own, read: their text, as a part of a request; "" when none."""
+    try:
+        from app.agents.project_memory import current
+        from app.graph.localised_fix import frames_in
+
+        files = current(root)
+        shown = files_beside_the_code.texts_read_by([*named, *frames_in(failure, files)], files)
+        return f"{shown}\n\n" if shown else ""
+    except Exception:  # noqa: BLE001 - the request without them
+        logger.debug("Could not read what the failing files read", exc_info=True)
+        return ""
+
+
+def _tried(root: Path, defect: Any) -> str:
+    """What was changed for this defect before and what the harness measured, as a part of a request; "" when nothing."""
+    from app.agents import ledger
+    from app.graph.cause_journal import tried_before
+
+    own = ledger.earlier_attempts(defect).strip()
+    shown = (getattr(defect, "attempts", None) or []) if own else ()
+    parts = [part for part in (own, tried_before(root, defect, shown=shown).strip()) if part]
+    return ("\n\n".join(parts) + f"\n{THE_FIX_BEFORE_FAILED}\n\n") if parts else ""
 
 
 def _with_the_map(the_map: str, the_defect: str) -> str:
@@ -85,10 +119,16 @@ def _confirmed(root: Path, answer: Localisation, may_write: Callable[[str], bool
             continue
         if symbols:
             text = path.read_text(encoding="utf-8", errors="replace")
-            if not any(symbol in text for symbol in symbols):
+            # A data file holds no symbol to confirm it by: the symbols named are of the code that reads it.
+            if not files_beside_the_code.holds_no_symbol(relative, text) and not any(symbol in text for symbol in symbols):
                 continue
         kept.append(relative)
-    return list(dict.fromkeys(kept))[:MOST_FILES]
+    kept = list(dict.fromkeys(kept))
+    if symbols:
+        from app.graph.localised_fix import the_product_s_code
+
+        kept = files_beside_the_code.with_their_definers(kept, symbols, the_product_s_code(root), may_write)
+    return kept[:MOST_FILES]
 
 
 def localised(defect: Any, failure: str, root: str | Path, model: Any, found: list[str],
@@ -118,7 +158,8 @@ def asked(defect: Any, failure: str, root: str | Path, model: Any, may_write: Ca
         prompt = _with_the_map(
             _the_map(base, focus),
             f"A defect: {getattr(defect, 'description', '')}\nExpected: {getattr(defect, 'expected_behavior', '')}\n"
-            f"Actual: {getattr(defect, 'actual_behavior', '')}\n\nWhat failed:\n{str(failure)[:_MOST_FAILURE_CHARS]}\n\n",
+            f"Actual: {getattr(defect, 'actual_behavior', '')}\n\nWhat failed:\n{str(failure)[:_MOST_FAILURE_CHARS]}\n\n"
+            + _tried(base, defect) + _what_they_read(base, list(found), str(failure)),
         ) + (
             (f"The failure text names these files: {', '.join(found)}.\n" if found else "")
             + f"Name at most {MOST_FILES} files whose change fixes this, the symbols in them the cause is in, and "
@@ -183,7 +224,8 @@ def diagnosis_with_files(defect: Any, failure: str, root: str | Path, model: Any
             _the_map(base, focus),
             f"A defect: {getattr(defect, 'description', '')}\nExpected: {getattr(defect, 'expected_behavior', '')}\n"
             f"Actual: {getattr(defect, 'actual_behavior', '')}\n\nWhat failed:\n{str(failure)[:_MOST_FAILURE_CHARS]}\n\n"
-            f"What was tried on it before, and how each ended:\n{str(tried).strip()[:_MOST_FAILURE_CHARS]}\n\n",
+            f"What was tried on it before, and how each ended:\n{str(tried).strip()[:_MOST_FAILURE_CHARS]}\n\n"
+            + _what_they_read(base, [], str(failure)),
         ) + (
             "Those attempts did not fix it. Say why: what they changed that could not reach the cause, and where the "
             f"cause really is. Name at most {MOST_FILES} files and the symbols in them, and in `hypothesis` two or three "

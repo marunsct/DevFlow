@@ -39,6 +39,7 @@ import json
 import re
 from pathlib import Path, PurePosixPath
 from typing import Any
+from app.analysis import compared_with_itself
 from app.analysis.walk import files_under
 from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT
 
@@ -7011,6 +7012,8 @@ def _persisted_data_parsed_without_a_guard(files: list[Path], root: Path) -> lis
 #: exists to end, so `test_every_declared_floor_names_a_real_check` fails loudly
 #: instead.
 _FLOORS: dict[str, str] = {
+    # One branch of what it decides is never reached, whatever the tests say.
+    "a value compared with itself, whose answer never changes": "BREAKS",
     # `getElementById` returns null and the guard around it swallows that: the feature does nothing.
     "the element ids scripts look up against the pages and the markup scripts write": "BREAKS",
     "clickable controls against the scripts that should operate them": "BREAKS",
@@ -7049,6 +7052,7 @@ BREAKS_WHATEVER_IT_SAYS = "BREAKS"
 #: a finding: only these checks can block. A run without one keeps every check
 #: as it was.
 _MECHANICAL = frozenset({
+    "a value compared with itself, whose answer never changes",
     # A literal id looked up against every page and every script's own markup: exact, not inferred.
     "the element ids scripts look up against the pages and the markup scripts write",
     "names a page calls against the import clause that should bind them",
@@ -7131,6 +7135,8 @@ def _floor_of(entry: tuple) -> str:
 
 
 _CHECKS: tuple[tuple[str, Any], ...] = (
+    ("a value compared with itself, whose answer never changes",
+     lambda files, root, stack, brief: compared_with_itself.problems(files, root)),
     ("names a page calls against the import clause that should bind them",
      lambda files, root, stack, brief: _called_without_being_imported(files, root)),
     ("stored data a product parses without handling a parse failure",

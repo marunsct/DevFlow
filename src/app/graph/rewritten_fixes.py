@@ -554,8 +554,9 @@ def _the_files(
 
 def fix_request(root: Path, path: str, defect: Any, failure: str, specification: Any,
                 stack: Any, others: list[str], diagnostics: list[str], co_failures: str = "", kept: str = "",
-                model: Any = None) -> str:
+                model: Any = None, may_name_another: bool = True) -> str:
     """What one file's rewrite is asked. `co_failures`: the other open defects that point at this file (`co_defect_failures`).
+    `may_name_another`: whether the reply may name another file to change instead (`another_file_named`).
 
     Past its input budget (`request_budget.opening_target` for `model`'s window, LF.1274) it opens with the defect's
     evidence and the file to correct, keeps what binds the fix whole, and cuts its standing context to what the
@@ -636,6 +637,12 @@ def fix_request(root: Path, path: str, defect: Any, failure: str, specification:
                    "code block. Change only what the failure needs; keep every name, signature and "
                    "message the specification gives. If this file needs no change for this failure, "
                    "reply with it unchanged.")
+    if may_name_another:
+        from app.graph import another_file_named
+
+        # Before the last sentence of either instruction, what to reply when nothing needs a change.
+        how, last, unchanged = instruction.rpartition("If this file needs no change")
+        instruction = f"{how}{another_file_named.offer(path)} {last}{unchanged}"
     from app.agents import stable_memory_order
 
     if stable_memory_order.enabled():
@@ -810,6 +817,20 @@ def _note_the_reply(defect: Any, path: str, kind: str) -> None:
         pass
 
 
+def _another_file(root: Path, named: str, path: str, may_write: Callable[[str], bool] | None) -> str:
+    """The product file a reply named instead of `path`, when it exists and this stage may write it; else "". Never a
+    test: a product fixer does not choose to change what judges it."""
+    from app.analysis.file_kinds import classify_file
+
+    target = _the_file_named(root, named)
+    if target is None:
+        return ""
+    relative = target.relative_to(root).as_posix()
+    allowed = (relative != path and classify_file(relative) != "test" and not relative.startswith((".harness/", ".git/"))
+               and (may_write is None or may_write(relative)))
+    return relative if allowed else ""
+
+
 def _note_what_the_rewrite_was_shown(defect: Any, asked: Any) -> None:
     """The ledger's `shown` record for a one-file rewrite, as every agent fixer has one. Never raises.
 
@@ -830,9 +851,12 @@ def fix_by_rewriting(
     write: Callable[[str, str, str], Any] | None = None,
     diagnose: Callable[[list[str]], list[str]] | None = None,
     files: list[str] | None = None, co_defects: Sequence[Any] = (), kept: str = "",
-    why: dict[str, str] | None = None,
+    why: dict[str, str] | None = None, may_name_another: bool = True,
 ) -> Any | None:
     """The fix stage's output for a defect fixed by rewriting its files, or None for the agent loop.
+
+    `may_name_another`: whether a file's rewrite may name another file to change instead, which is then rewritten in
+    the same pass (`another_file_named`); False where the caller settled the files.
 
     `co_defects`: the other open defects, whose failures that point at a file go into its rewrite (`co_defect_failures`).
     `why`, when given, is told under "why" what each file's rewrite came to when it returns None (LF.1403).
@@ -896,9 +920,16 @@ def fix_by_rewriting(
     # A file whose reply came back unchanged is not asked for again in this attempt (A5): measured, 194 of 462 replies
     # returned the file as it was, and every pass asked for every file the failure named.
     unchanged: set[str] = set()
+    from app.graph import another_file_named
+    from app.models.reply_text import reply_text
+
+    files = list(files)
+    # The files a reply named instead of its own and the harness followed, and those asked again without that choice.
+    followed: list[str] = []
+    settled: set[str] = set() if may_name_another else set(files)
     for _pass in range(MOST_PASSES):
         targets = files if not diagnostics else [f for f in files if any(f"`{f}`" in d for d in diagnostics)] or files
-        targets = [path for path in targets if path not in unchanged]
+        targets = [path for path in targets if path not in unchanged]  # grows as a reply names another file
         if not targets:
             break
         for path in targets:
@@ -919,7 +950,7 @@ def fix_by_rewriting(
                 current = (root / path).read_text(encoding="utf-8", errors="replace")
                 asked = fix_request(root, path, defect, failure, specification, stack,
                                     [f for f in files if f != path], diagnostics, co_failures.get(path, ""), kept=kept,
-                                    model=active_model)
+                                    model=active_model, may_name_another=path not in settled)
                 if repeated_rewrite_prompts.exhausted(root, asked):
                     logger.info("Rewrite of %s not sent: the same request has failed %d times", path,
                                 repeated_rewrite_prompts.MOST_IDENTICAL)
@@ -934,6 +965,25 @@ def fix_by_rewriting(
                     SystemMessage(content=_system_for(current)),
                     HumanMessage(content=asked),
                 ], **config_for_this_run("defect_fix", _helper_for(current)))
+                named = another_file_named.named_in(reply_text(reply))
+                if named:
+                    other = _another_file(root, named, path, may_write)
+                    _note_the_reply(defect, path, f"names another file ({named})")
+                    came_to[path] = f"was answered with another file to change, `{named}`"
+                    if path in settled:
+                        unchanged.add(path)
+                    elif other and (other in files or len(followed) < another_file_named.MOST_FOLLOWED):
+                        # Left as it is in this attempt: the fault is in the other file, by its own fixer.
+                        unchanged.add(path)
+                        if other not in files:
+                            followed.append(other)
+                            files.append(other)
+                            targets.append(other)
+                            logger.info("The rewrite of %s names %s as the file to change; rewriting that", path, other)
+                    else:
+                        settled.add(path)  # no such file, or not this stage's: asked once more for its own
+                        targets.append(path)
+                    continue
                 try:
                     content = _the_reply_s_file(path, current, reply)
                 except RepositoryToolError as unapplied:
@@ -1074,7 +1124,7 @@ def fix_by_candidates(
     #: Every request sent, so each is counted once as failed when no candidate passes (`repeated_rewrite_prompts`).
     sent: list[str] = []
 
-    def one(path_and_index: tuple[str, int]) -> tuple[int, str, str]:
+    def one(path_and_index: tuple[str, int], settled: bool = False) -> tuple[int, str, str]:
         path, index = path_and_index
         try:
             active_model = model
@@ -1089,7 +1139,7 @@ def fix_by_candidates(
                 return index, path, ""
             asked = fix_request(root, path, defect, failure, specification, stack,
                                 [f for f in files if f != path], [], co_failures.get(path, ""), kept=kept,
-                                model=active_model)
+                                model=active_model, may_name_another=not settled)
             if repeated_rewrite_prompts.exhausted(root, asked):
                 return index, path, ""
             sent.append(asked)
@@ -1102,6 +1152,17 @@ def fix_by_candidates(
                 SystemMessage(content=_system_for(originals[path])),
                 HumanMessage(content=asked),
             ], **seeded, **config_for_this_run("defect_fix", _helper_for(originals[path])))
+            from app.graph import another_file_named
+            from app.models.reply_text import reply_text
+
+            named = another_file_named.named_in(reply_text(reply))
+            if named:
+                # This candidate changes the file its reply named instead, asked for once (`another_file_named`).
+                other = "" if settled else _another_file(root, named, path, may_write)
+                if not other or other in files:
+                    return index, path, ""
+                originals.setdefault(other, (root / other).read_text(encoding="utf-8", errors="replace"))
+                return one((other, index), settled=True)
             # A long file's anchored edits that cannot be made leave this
             # candidate without the file, like a reply that failed.
             return index, path, _the_reply_s_file(path, originals[path], reply)

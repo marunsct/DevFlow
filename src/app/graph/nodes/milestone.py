@@ -219,6 +219,7 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
         **state,
         "sprint_findings": list(state.get("sprint_findings") or [])
         + findings_of(review, "milestone", state.get("milestone_revision_count", 0) + 1),
+        "milestone_review": review,
     }
 
     # The document is rendered here, from the decision the workflow routes

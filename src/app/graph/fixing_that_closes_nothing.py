@@ -15,6 +15,15 @@ a stopped sprint goes (`triage._replan_or_escalate` with no re-plan: the end-of-
 put the best attempt back; otherwise the escalation, which accepts it with the failing criteria deferred or stops it),
 and the defects still open are named in what is handed on.
 
+A new plan that brings the product back to a state an earlier attempt of the sprint measured closes nothing either: a
+fix round after it that changes nothing ends the fixing too. Measured: four attempts of three rounds each closed 1 of 17
+defects, and each attempt's count started over.
+
+It never fires while no test of the sprint has ever passed, nor while the product does not start: one fault then hides
+every outcome, so rounds that look alike say nothing of what a new plan would do. Measured: a schema file missing one
+separator kept a service from starting, and the run was stopped 2 min 40 s after its first test round, never planned
+again.
+
 Stated on checks and defects only: nothing about any language, framework or product. A round that measured nothing
 (no test outcome, no check) never ends it. A test round entered again after a pause answers as it did the first time.
 
@@ -60,15 +69,59 @@ def closed(cycle: Any) -> int:
     return sum(1 for defect in getattr(cycle, "defects", None) or [] if getattr(defect, "status", "") in CLOSED)
 
 
+def _sprint_of(attempt: Any) -> str:
+    """The sprint of an attempt's key, "4" of "4:2" (`workflow._this_attempt`)."""
+    return str(attempt or "").partition(":")[0]
+
+
+def _the_same(entry: Mapping[str, Any] | None, row: Mapping[str, Any]) -> bool:
+    return (entry is not None and entry.get("fingerprint") == row["fingerprint"]
+            and int(entry.get("closed", -1)) == int(row["closed"]))
+
+
 def two_rounds_closed_nothing(history: Sequence[Mapping[str, Any]], row: Mapping[str, Any]) -> bool:
-    """Whether the two test rounds before `row`, of its attempt, closed as many defects and measured the same
-    fingerprint as it: the two fix rounds between them closed nothing and changed no check. Pure."""
+    """Whether the last two things done to the product before `row` closed no defect and changed no check. Pure.
+
+    Either the two fix rounds before it, of its attempt; or the fix round before it and the new plan that opened its
+    attempt, which left the product in a state an earlier attempt of the sprint had measured."""
     if not row.get("fingerprint"):
         return False
     before = {int(entry.get("round", -9)): entry for entry in history if entry.get("attempt") == row.get("attempt")}
-    earlier = [before.get(int(row["round"]) - step) for step in (1, 2)]
-    return all(entry is not None and entry.get("fingerprint") == row["fingerprint"]
-               and int(entry.get("closed", -1)) == int(row["closed"]) for entry in earlier)
+    now = int(row["round"])
+    if not _the_same(before.get(now - 1), row):
+        return False
+    if _the_same(before.get(now - 2), row):
+        return True
+    # The round before opened the attempt: the count goes on over the new plan (its defects are raised anew, so only
+    # the measured state compares).
+    return now - 1 == min(before) and any(
+        entry.get("fingerprint") == row["fingerprint"] and entry.get("attempt") != row.get("attempt")
+        and _sprint_of(entry.get("attempt")) == _sprint_of(row.get("attempt")) for entry in history)
+
+
+def may_judge(history: Sequence[Mapping[str, Any]], row: Mapping[str, Any]) -> bool:
+    """Whether the sprint's measurements can tell a round that closes nothing: the product starts now, and some
+    acceptance test passes now or did in an earlier round of the sprint. Pure."""
+    if not row.get("starts", True):
+        return False
+    return any(int(entry.get("passed") or 0) > 0 for entry in [*history, row]
+               if _sprint_of(entry.get("attempt")) == _sprint_of(row.get("attempt")))
+
+
+def _started_and_passed(repo_root: str | Path) -> tuple[bool, int]:
+    """(whether the product started for the locked suite's last run, how many of its tests passed; of the unit
+    tests when no suite ran)."""
+    from app.acceptance import suite
+    from app.graph.findings_on_a_check import the_tests_now
+
+    saved = suite.last_result(repo_root) or {}
+    starts = not str(saved.get("problem") or "").startswith(suite.PRODUCT_DID_NOT_START)
+    tests = the_tests_now(repo_root)
+    # A sprint with no acceptance test measured is judged by its unit tests.
+    locked = {name: outcome for name, outcome in tests.items() if name.startswith("acceptance: ")} or (
+        {} if saved.get("ran") else tests)
+    passed = sum(1 for outcome in locked.values() if outcome == "passed")
+    return starts, max(passed, int(saved.get("passed") or 0))
 
 
 def ends_the_sprint_s_fixing(repo_root: str | Path, cycle: Any, *, attempt: str, test_round: int,
@@ -92,7 +145,8 @@ def ends_the_sprint_s_fixing(repo_root: str | Path, cycle: Any, *, attempt: str,
             return bool(again.get("ended"))
         row = {"attempt": attempt, "round": test_round, "closed": closed(cycle),
                "fingerprint": state_fingerprint(the_tests_now(repo_root), checks or {})}
-        row["ended"] = two_rounds_closed_nothing(history, row)
+        row["starts"], row["passed"] = _started_and_passed(repo_root)
+        row["ended"] = may_judge(history, row) and two_rounds_closed_nothing(history, row)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps([*history, row][-40:]), encoding="utf-8")
         return bool(row["ended"])
@@ -124,7 +178,7 @@ def note(cycle: Any, state: Any, stage: str) -> str:
 
 
 __all__ = ["MOST_NAMED", "NAME", "ON_BY_DEFAULT", "RECORD_KIND", "ROUNDS", "SAID", "closed", "enabled",
-           "ends_the_sprint_s_fixing", "note", "two_rounds_closed_nothing", "why"]
+           "ends_the_sprint_s_fixing", "may_judge", "note", "two_rounds_closed_nothing", "why"]
 
 
 declare_switch("FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING", "Efficiency", signal=SAID, record=RECORD_KIND,

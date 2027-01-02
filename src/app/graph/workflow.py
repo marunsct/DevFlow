@@ -4366,8 +4366,14 @@ def _a_mutation_finding_settled(state: Any, cycle: Any, defect_index: int, stage
     # changes is kept, and each is checked here - closed if settled, else left for its own fixer.
     bundled = mutation_gaps_bundled.Bundled(
         root, _bundle_co_defects(cycle, defect_index) if fix_result.changed_files else [])
+    # The line itself was wrong and the fix mended it: measured against the file as it was (`MUTATED_LINE_JUDGED_FIRST`).
+    from app.acceptance import mutated_line_judged_first
+
+    wrong = mutated_line_judged_first.wrong_because(fix_result)
+    base = mutation_retention.started_from(_run_id_from_config(), stage_name) if wrong else ""
     checked, put_back = mutation_retention.judged(
-        root, _run_id_from_config(), stage_name, lambda: mutation_guided.settled(root, defect),
+        root, _run_id_from_config(), stage_name,
+        lambda: (mutated_line_judged_first.settled(root, defect, base) if wrong else mutation_guided.settled(root, defect)),
         keeps=bundled.any_settled if bundled.open else None)
     if put_back:
         defect_ledger.note("retention", stage_name, defect=defect, detail=put_back, **where)
@@ -4377,11 +4383,14 @@ def _a_mutation_finding_settled(state: Any, cycle: Any, defect_index: int, stage
                               put_back=put_back)
 
     if checked is True:
-        detail = "the unit tests fail with the change and pass without it, measured by the harness"
+        with_what = "with the file as it was" if wrong else "with the change"
+        detail = f"the unit tests fail {with_what} and pass without it, measured by the harness"
+        if wrong:
+            detail = f"the line was wrong ({wrong}) and is mended; {detail}"
         defect_ledger.note("fixed", stage_name, defect=defect, detail=detail, **where)
         return with_the_bundled(mark_defect_fixed(
             cycle, defect_index,
-            regression_test="the unit tests, which fail with the change and pass without it",
+            regression_test=f"the unit tests, which fail {with_what} and pass without it",
             verified_by="the harness's mutation check", resolution=detail[0].upper() + detail[1:] + ".",
         ))
     why = mutation_guided.equivalent_because(fix_result)
@@ -7146,8 +7155,10 @@ def _record_sprint_summary(
         record = {
             "work_orders": sprint_record.work_order_outcomes(plan, state.get("specialist_outputs") or {}),
             "defect_log": sprint_record.defect_log(cycle),
-            "findings": sprint_record.with_dispositions(findings, completed=completed, more_sprints=more),
-            "carried_forward": sprint_record.carried_from(findings, sprint_index + 1) if completed else [],
+            "findings": sprint_record.with_dispositions(
+                findings, completed=completed, more_sprints=more, latest=state.get("milestone_review")),
+            "carried_forward": sprint_record.carried_from(
+                findings, sprint_index + 1, latest=state.get("milestone_review")) if completed else [],
             "lessons": sprint_record.lessons_from(
                 read_transcript(run_id, {"tool_call", "tool_result"}) if run_id else [], since=since
             ),
@@ -8466,10 +8477,37 @@ def _resolved_by_a_measurement(state: Any, defect: Any, *, measured_since: bool 
     started = _the_product_starts_now(state["repository"].root_path, defect)
     if started:
         return "the locked acceptance suite's run", started
+    from app.acceptance import suite as acceptance_suite
+    from app.graph import settled_by_the_suite
+
+    settled = settled_by_the_suite.why(defect, acceptance_suite.last_result(state["repository"].root_path) or {})
+    if settled:
+        return "the locked acceptance suite's run", settled
     page = _a_page_check_that_passes_now(state, defect, measured_since=measured_since)
     if page:
         return "the harness's page check", page
     return "", ""
+
+
+def _sent_to_the_repairer_of_an_unstable_test(state: Any, defect: Any, defect_index: int) -> dict[str, Any] | None:
+    """The update that sends a defect whose every failing locked test was seen passing and failing on one product to
+    the judge of the tests, with both results, instead of to a product fixer; None when it is no such defect."""
+    from app.acceptance import seen_both_ways
+    from app.acceptance.junit import tags_in
+
+    criteria = [t for t in tags_in(str(defect.description or "")) if t.startswith(("AC-", "CR-"))]
+    kept = seen_both_ways.behind(state["repository"].root_path, criteria) if criteria else []
+    if not kept or not _a_dispute_may_be_held_now(state):
+        return None
+    from app.observability import defect_ledger
+
+    defect_ledger.note(
+        "left open", f"defect_fix_{state.get('test_round', 0)}_{defect_index}", defect=defect,
+        round_=state.get("test_round", 0), index=defect_index, sprint=state.get("current_sprint_index", 0),
+        detail="its failing tests were measured both passing and failing on one product: unstable, sent to the judge of "
+               "the tests")
+    return _handing_on(stage="acceptance_dispute", dispute_returns_to="test_and_triage", defect_cursor=defect_index + 1,
+                       fix_base_commit="", dispute_reason=seen_both_ways.reason(kept))
 
 
 def _closed_if_an_earlier_fix_resolved_it(
@@ -8537,6 +8575,9 @@ def _closed_if_an_earlier_fix_resolved_it(
                 # committed file is rewritten by the probe itself, and read
                 # after it the product had always "changed".
                 unchanged = unstable.unchanged_since_the_suite_measured(root)
+                sent = _sent_to_the_repairer_of_an_unstable_test(state, defect, defect_index)
+                if sent is not None:
+                    return sent
                 if _the_defect_s_tests_pass(Path(root), defect):
                     # Passing alone on the very product the suite measured it
                     # failing on is not a fix: the tests depend on order or on
@@ -8545,6 +8586,10 @@ def _closed_if_an_earlier_fix_resolved_it(
                     from app.acceptance.junit import tags_in
 
                     criteria = [t for t in tags_in(str(defect.description or "")) if t.startswith(("AC-", "CR-"))]
+                    if criteria and unchanged:
+                        from app.acceptance import seen_both_ways
+
+                        seen_both_ways.passes_alone(root, criteria)
                     if criteria and unchanged and _a_dispute_may_be_held_now(state):
                         from app.observability import defect_ledger
 

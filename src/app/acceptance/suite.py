@@ -2250,6 +2250,9 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     if save:
         product = _keep_the_result(repo_root, result)
         if product is not None:
+            from app.acceptance import seen_both_ways
+
+            seen_both_ways.noted(repo_root, result.report.tests, product)  # a test that passed and failed on it (M2.53)
             try:
                 _keep_in_the_history(repo_root, result, product)
             except OSError:

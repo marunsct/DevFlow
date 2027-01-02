@@ -377,6 +377,11 @@ def _definitions(text: str) -> list[str]:
     return found
 
 
+def defines_something(text: str) -> bool:
+    """Whether a map of what each file defines (`map_of`) has a line for a file with this text."""
+    return bool(_definitions(text))
+
+
 def _by_relevance(entries: dict[str, list[str]], focus: str, importance: dict[str, int],
                   root: str | Path | None = None) -> list[str]:
     """The files most worth a place first: those `focus` names, their neighbours, those defining its words, the most imported.

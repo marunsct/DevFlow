@@ -562,6 +562,19 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   tell the architect: what cannot be tested here is still built, and named as not tested. Add a hidden test that installs
   from the dependency files and opens the configured engine. Review: `2027-01-02-m2-medium-1-whole-fourth.md`.
 
+- M2.53 Good fixes are undone for a test known to be unstable. fullstack-reading-list, 01-02: "filtering does not change the finished
+  count" failed at 13:07 JST on the very product that had passed 27 of 27, and at 13:50 the harness recorded that it passes
+  alone and fails in the whole suite on one product: "unstable". From 14:02 to 14:34 it then undid four fixes whole and
+  the product half of a fifth, each for "breaking" that test among others or alone. The test reads the count once,
+  straight after moving a book, and holds the page to that number, so a count that is a moment late fails it. Fix: a test
+  the harness has seen both pass and fail on one product never undoes a fix; before any undo, a broken test is run again
+  on the product before and after the fix; and the unstable test goes to its repairer, as a wrong one does, with both
+  results.
+- M2.54 A web server the harness started wrote into a folder really named `~` inside the product (roombook-api:
+  `~/.gunicorn/gunicorn.ctl`; not tracked by git, so not shipped). Some command of the harness runs with a home that is not a
+  path. Find which, give it the run's own home, and add `~` to what the release refuses (M2.22). The scorer crashed on
+  the socket and is fixed (LF.2465).
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

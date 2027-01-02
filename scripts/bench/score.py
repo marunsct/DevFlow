@@ -474,7 +474,7 @@ def _score_in(
 ) -> dict:
     spec = json.loads((bench / "bench.json").read_text())
     notes: list[str] = []
-    shutil.copytree(product, work / "product", symlinks=True)
+    shutil.copytree(product, work / "product", symlinks=True, ignore=_what_cannot_be_copied)
     tests, quality, capability = _the_sets(work, bench, spec, notes)
     passed = sum(t["outcome"] == "passed" for t in tests)
     total = len(tests) or int(spec.get("tests", 0))
@@ -603,6 +603,13 @@ def the_delivered_version(product: Path) -> dict:
         return {}
 
 
+def _what_cannot_be_copied(folder: str, names: list[str]) -> list[str]:
+    """The entries of `folder` that are no file, folder or link: a server's leftover socket or pipe, which is no part of
+    a product and stops a copy."""
+    return [name for name in names
+            if not (os.path.islink(path := os.path.join(folder, name)) or os.path.isfile(path) or os.path.isdir(path))]
+
+
 def _the_product_at(product: Path, commit: str, into: Path) -> str:
     """Make `into` the product as it was at `commit`: a copy of the workspace's product (its installed packages kept)
     with every file git tracks in it as the commit has it, and those the commit did not have removed. "" when made,
@@ -618,7 +625,7 @@ def _the_product_at(product: Path, commit: str, into: Path) -> str:
     if then.returncode or now.returncode or archive.returncode:
         return "git could not give the product at " + commit + ": " + (then.stderr or archive.stderr).decode(
             errors="replace")[-300:]
-    shutil.copytree(product, into, symlinks=True)
+    shutil.copytree(product, into, symlinks=True, ignore=_what_cannot_be_copied)
 
     def inside(path: str) -> Path | None:
         relative = Path(path) if folder == "." else Path(path).relative_to(folder)

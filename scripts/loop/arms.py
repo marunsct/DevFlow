@@ -2,6 +2,7 @@
 analysis per switch (combined plan 2026-12-22, items 1 and section 4).
 
     scripts/loop/loop.sh arms queue --switches A,B,C,D,E [--families all|a,b] [--per-family 8] [--seed 1]
+    scripts/loop/loop.sh arms queue --switches "Judging=A+B,Pass=C+D" ...   groups: each one's switches move together
     scripts/loop/loop.sh arms analyse [--commit SHA] [--write]
     ARM_QUEUE=1 scripts/loop/loop.sh bench [family]      takes the next line of the queue
     scripts/loop/loop.sh arms status                     lines taken, started and left
@@ -14,7 +15,12 @@ committed before the first run. Each line names a family and sets every arm swit
 - every pair of switches meets in all four on/off combinations equally often over the queue (the pairs are taken in
   turn from a strength-2 orthogonal array of eight rows and its fold-over, so each combination of two switches is met
   four times in sixteen rows);
+- two factors (switches or groups) meet in all four combinations within each family of four runs, so neither's effect is
+  read from families in which the other always moved with it;
 - the families are taken in rotation, in a seeded order within each round.
+
+A group is a set of switches set on or off together and compared as one: what one of its switches did alone is not
+measured, only how often each acted.
 
 `check` is what `loop.sh start` asks first: a name in SWITCHES_ON or SWITCHES_OFF that is no switch, a built-in fix
 (no longer switchable) or set both ways is refused, where before it was silently ignored and an off arm ran on.
@@ -105,6 +111,8 @@ def pairs(switches: list[str]) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
     if not 1 <= len(switches) <= MOST_SWITCHES:
         raise ValueError(f"between 1 and {MOST_SWITCHES} switches, not {len(switches)}")
     rows = [row[: len(switches)] for row in _ARRAY]
+    if len(switches) == 2:
+        rows = [(0, 0), (0, 1)] * (len(_ARRAY) // 2)  # each two pairs in turn hold all four combinations
     return [(row, tuple(1 - bit for bit in row)) for row in rows]
 
 
@@ -139,6 +147,38 @@ def queue(families: list[str], switches: list[str], per_family: int, seed: int =
     return lines
 
 
+def factors(text: str) -> dict[str, list[str]]:
+    """What `--switches` names, each with its switches: "A, Judging=B+C" is switch A alone and the group Judging."""
+    found: dict[str, list[str]] = {}
+    for item in _names(text):
+        name, is_group, members = item.partition("=")
+        switches = [member for member in members.split("+") if member] if is_group else [name]
+        if not name or not switches:
+            raise ValueError(f"{item}: a group is written Name=SWITCH+SWITCH")
+        if name in found:
+            raise ValueError(f"{name} is named twice")
+        found[name] = switches
+    every = [switch for switches in found.values() for switch in switches]
+    if twice := sorted({switch for switch in every if every.count(switch) > 1}):
+        raise ValueError(f"{', '.join(twice)}: in more than one group")
+    return found
+
+
+def with_switches(lines: list[dict], named: dict[str, list[str]]) -> list[dict]:
+    """The queue's lines with each factor written as the switches it sets."""
+    return [{**line, "on": [switch for name in line["on"] for switch in named[name]],
+             "off": [switch for name in line["off"] for switch in named[name]]} for line in lines]
+
+
+def in_groups(runs: list[dict], groups: dict[str, list[str]]) -> list[dict]:
+    """The runs with each group named beside its switches: on when they are, acted or reached when one of them was."""
+    def also(names: set[str], which) -> set[str]:
+        return names | {group for group, members in groups.items() if which(member in names for member in members)}
+
+    return [{**run, "on": also(run["on"], all), "acted": also(run["acted"], any), "reached": also(run["reached"], any)}
+            for run in runs]
+
+
 def balance(lines: list[dict], switches: list[str]) -> dict:
     """What the queue holds: per switch and family, runs on and off; per pair of switches, runs in each combination."""
     per_family: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
@@ -155,11 +195,11 @@ def balance(lines: list[dict], switches: list[str]) -> dict:
 
 
 def write_queue(path: Path, lines: list[dict], switches: list[str], families: list[str], per_family: int,
-                seed: int) -> None:
+                seed: int, groups: dict[str, list[str]] | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "written": datetime.now(JST).isoformat(timespec="minutes"), "switches": switches, "families": families,
-        "per_family": per_family, "seed": seed, "lines": lines}, indent=1) + "\n", encoding="utf-8")
+        "per_family": per_family, "seed": seed, **({"groups": groups} if groups else {}), "lines": lines}, indent=1) + "\n", encoding="utf-8")
 
 
 # --- taking a line ---------------------------------------------------------------------------------------------------
@@ -513,7 +553,11 @@ def blocks(runs: list[dict]) -> str:
     return ", ".join(f"{block} {n}" + (f" ({mixed} mixed)" if mixed else "") for block, (n, mixed) in counted.items())
 
 
-def analysis(runs: list[dict], switches: list[str], commit: str = "", unscored: list[str] | tuple = ()) -> list[str]:
+def analysis(runs: list[dict], switches: list[str], commit: str = "", unscored: list[str] | tuple = (),
+             groups: dict[str, list[str]] | None = None) -> list[str]:
+    """The report. `groups`: those among `switches` that are a group, with the switches it sets."""
+    groups = groups or {}
+    runs = in_groups(runs, groups)
     where = (f"on commit {commit} alone, mixed runs left out" if commit
              else "of every harness version, each in the block it started on")
     out = [f"# Arms, {datetime.now(JST).date().isoformat()}", "",
@@ -531,6 +575,10 @@ def analysis(runs: list[dict], switches: list[str], commit: str = "", unscored: 
         out += [f"## `{switch}`", "", f"Must hold: {must_hold(figures)}", "",
                 f"Acted in {did['acted']} of {did['recorded']} on-runs with a record of what acted ({did['on']} on-runs; "
                 f"reached in {did['reached']}); off-runs where it acted: {did['acted_off']}.", ""]
+        for member in groups.get(switch, []):
+            its = acted(runs, member)
+            out.append(f"- `{member}`, in this group: acted in {its['acted']}, reached in {its['reached']}, "
+                       f"acted in {its['acted_off']} off-runs")
         out += [f"- {label}: {_difference(figures[key], unit)}" for key, label, unit in COMPARED]
         out.append("")
     if len(switches) > 1:
@@ -548,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     made = sub.add_parser("queue", help="write the balanced queue")
-    made.add_argument("--switches", required=True)
+    made.add_argument("--switches", required=True, help="A,B or groups: Name=A+B,Other=C+D")
     made.add_argument("--families", default="all")
     made.add_argument("--per-family", type=int, default=8)
     made.add_argument("--seed", type=int, default=1)
@@ -586,14 +634,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"refused: {line}", file=sys.stderr)
         return 2 if problems else 0
     if args.command == "queue":
-        switches = _names(args.switches)
+        try:
+            named = factors(args.switches)
+        except ValueError as wrong:
+            print(f"refused: {wrong}", file=sys.stderr)
+            return 2
+        switches = [switch for members in named.values() for switch in members]
+        groups = {name: members for name, members in named.items() if members != [name]}
         problems = refusals(switches, [])
         if problems:
             print("\n".join(f"refused: {p}" for p in problems), file=sys.stderr)
             return 2
         families = _families() if args.families == "all" else _names(args.families)
-        lines = queue(families, switches, args.per_family, args.seed)
-        write_queue(args.out, lines, switches, families, args.per_family, args.seed)
+        lines = with_switches(queue(families, list(named), args.per_family, args.seed), named)
+        write_queue(args.out, lines, switches, families, args.per_family, args.seed, groups)
         print(f"{len(lines)} lines for {len(families)} families x {args.per_family} runs, {len(switches)} switches: "
               f"{args.out}")
         return 0
@@ -625,18 +679,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(lines)} lines: {begun} started, {len(taken) - begun} claimed and not started, "
               f"{len(lines) - len(taken)} left")
         return 0
-    switches = _names(args.switches)
+    switches, groups = _names(args.switches), {}
     if not switches:
-        try:
-            switches = list(json.loads(args.queue.read_text(encoding="utf-8")).get("switches") or [])
-        except (OSError, ValueError):
-            switches = []
+        written = _read(args.queue)
+        groups = dict(written.get("groups") or {})
+        grouped = {switch for members in groups.values() for switch in members}
+        switches = [*groups, *(name for name in written.get("switches") or [] if name not in grouped)]
     if not switches:
         print("name the switches (--switches) or write the queue first", file=sys.stderr)
         return 2
     taken = assigned(args.taken)
     text = "\n".join(analysis(runs_of(args.bench, args.ledger, args.commit, taken), switches, args.commit,
-                              not_scored(args.bench, taken)))
+                              not_scored(args.bench, taken), groups))
     print(text)
     if args.write:
         target = ROOT / "reports" / "arms" / f"{datetime.now(JST).date().isoformat()}-analysis.md"

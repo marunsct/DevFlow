@@ -28,7 +28,7 @@ def test_a_bracket_missing_beside_such_a_form_is_still_reported(sheet):
 def test_a_fault_after_such_a_form_is_reported_on_its_own_line():
     sheet = "@media (width\n  >= 768px) {\n  .a { color: red }\n}\n.b { color: red \n.c { } } }\n"
 
-    assert "line 5" in stylesheet_problem("site.css", sheet)
+    assert "on line 6" in stylesheet_problem("site.css", sheet)
 
 
 def _finding_for(root) -> str:

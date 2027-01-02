@@ -28,6 +28,7 @@ from typing import Any
 MOST_BYTES = 300 * 1024 * 1024
 #: Folders left out wherever they are: dependencies and build caches a person installs or rebuilds.
 _LEFT_OUT = frozenset({
+    "~",  # a home a program could not find, made in the product (`languages.TOOL_FOLDERS`)
     "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "target",
     "test-results", "playwright-report", "blob-report", "coverage", ".nyc_output", "htmlcov", ".turbo",
     ".parcel-cache", ".vite", ".cache",

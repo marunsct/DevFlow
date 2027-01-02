@@ -1215,7 +1215,10 @@ def language(name: str) -> LanguageSupport | None:
 
 #: Folders a tool fills that belong to no one language: version control, the sandbox's own caches (HOME points into
 #: the workspace, see `sandbox._child_environment`) and infrastructure state.
-TOOL_FOLDERS = frozenset({".git", ".hg", ".svn", ".agent-home", ".terraform"})
+#: `~` is a home that could not be worked out. Measured (M2.54), in six runs: a test started the product with nothing
+#: but its own settings in the environment, no HOME and no user record to read one from, and the server made its home
+#: folder, a socket in it, under that name inside the product.
+TOOL_FOLDERS = frozenset({".git", ".hg", ".svn", ".agent-home", ".terraform", "~"})
 
 #: Folders a package manager or interpreter fills, in any language, known by name alone: never written by hand.
 INSTALLED = frozenset({name for row in LANGUAGES for name in row.installed})

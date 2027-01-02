@@ -155,6 +155,22 @@ def changes_to_try(candidates: list[dict], count: int) -> list[dict]:
     return first + (mutation.spread(swaps, room) if swaps and room > 0 else [])
 
 
+def _without_a_value_compared_with_itself(project: Path, candidates: list[dict]) -> list[dict]:
+    """The candidates less each comparison of a value with itself: that line is wrong (`analysis.compared_with_itself`
+    names it to the round as a fault of the product), and a test that notices its change would hold the product to it."""
+    from app.analysis.compared_with_itself import comparison
+
+    texts: dict[str, list[str]] = {}
+    kept = []
+    for site in candidates:
+        if site["file"] not in texts:
+            texts[site["file"]] = (project / site["file"]).read_text(encoding="utf-8").splitlines()
+        found = comparison(texts[site["file"]][site["line"] - 1])
+        if found is None or found[0] != site["column"]:
+            kept.append(site)
+    return kept
+
+
 def probe(
     repo_root: str | Path, changed: list[str], *, count: int | None = None,
     run_unit: Callable[[], set[str] | bool | None] | None = None,
@@ -200,6 +216,7 @@ def probe(
         candidates = mutation_equivalents.without_the_known(root, project, mutation.sites(files, project))
         # One change of a setting its file repeats, its finding naming the others (OR.8).
         candidates = mutation_equivalents.one_per_setting(project, candidates)
+        candidates = _without_a_value_compared_with_itself(project, candidates)
         chosen = changes_to_try(candidates, count or changes_per_sprint())
     except Exception:  # noqa: BLE001 - a probe that cannot run finds nothing
         logger.debug("Could not probe what the tests notice", exc_info=True)
@@ -329,9 +346,12 @@ def what_settles_it(defect: Any, others: Any = ()) -> str:
     """What the fixer of a finding is told settles it, and the other open findings in its file; "" for any other defect."""
     if not is_a_finding(defect):
         return ""
+    from app.acceptance import mutated_line_judged_first
+
+    asked = mutated_line_judged_first.ASKED if mutated_line_judged_first.enabled() else "The product is not wrong here: "
     return _the_others_in_its_file(defect, others) + (
         "--- What settles this finding ---\n"
-        "The product is not wrong here: its tests are too weak to notice the change described "
+        + asked + "its tests are too weak to notice the change described "
         "above. Add a unit test to the product's own unit tests - not the locked "
         "acceptance suite, which no stage may edit - that checks the behaviour that line "
         "decides, so it fails with the change and passes on the code as it is now. Change no "

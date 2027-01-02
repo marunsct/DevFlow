@@ -4366,8 +4366,14 @@ def _a_mutation_finding_settled(state: Any, cycle: Any, defect_index: int, stage
     # changes is kept, and each is checked here - closed if settled, else left for its own fixer.
     bundled = mutation_gaps_bundled.Bundled(
         root, _bundle_co_defects(cycle, defect_index) if fix_result.changed_files else [])
+    # The line itself was wrong and the fix mended it: measured against the file as it was (`MUTATED_LINE_JUDGED_FIRST`).
+    from app.acceptance import mutated_line_judged_first
+
+    wrong = mutated_line_judged_first.wrong_because(fix_result)
+    base = mutation_retention.started_from(_run_id_from_config(), stage_name) if wrong else ""
     checked, put_back = mutation_retention.judged(
-        root, _run_id_from_config(), stage_name, lambda: mutation_guided.settled(root, defect),
+        root, _run_id_from_config(), stage_name,
+        lambda: (mutated_line_judged_first.settled(root, defect, base) if wrong else mutation_guided.settled(root, defect)),
         keeps=bundled.any_settled if bundled.open else None)
     if put_back:
         defect_ledger.note("retention", stage_name, defect=defect, detail=put_back, **where)
@@ -4377,11 +4383,14 @@ def _a_mutation_finding_settled(state: Any, cycle: Any, defect_index: int, stage
                               put_back=put_back)
 
     if checked is True:
-        detail = "the unit tests fail with the change and pass without it, measured by the harness"
+        with_what = "with the file as it was" if wrong else "with the change"
+        detail = f"the unit tests fail {with_what} and pass without it, measured by the harness"
+        if wrong:
+            detail = f"the line was wrong ({wrong}) and is mended; {detail}"
         defect_ledger.note("fixed", stage_name, defect=defect, detail=detail, **where)
         return with_the_bundled(mark_defect_fixed(
             cycle, defect_index,
-            regression_test="the unit tests, which fail with the change and pass without it",
+            regression_test=f"the unit tests, which fail {with_what} and pass without it",
             verified_by="the harness's mutation check", resolution=detail[0].upper() + detail[1:] + ".",
         ))
     why = mutation_guided.equivalent_because(fix_result)

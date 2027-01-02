@@ -61,6 +61,12 @@ def remember(run_id: str | None, stage: str, root: str | Path) -> None:
         logger.debug("Could not note what a mutation finding's fix starts from", exc_info=True)
 
 
+def started_from(run_id: str | None, stage: str) -> str:
+    """The commit the stage's fix started from, while its fix is not judged yet; "" when none was noted."""
+    with _lock:
+        return str((_before.get((str(run_id or ""), stage)) or {}).get("base") or "")
+
+
 def _forget(run_id: str | None, stage: str) -> dict[str, Any] | None:
     with _lock:
         return _before.pop((str(run_id or ""), stage), None)
@@ -136,7 +142,7 @@ def judged(
         return settle_once(), ""
 
 
-__all__: list[Any] = ["ON_BY_DEFAULT", "enabled", "judged", "remember"]
+__all__: list[Any] = ["ON_BY_DEFAULT", "enabled", "judged", "remember", "started_from"]
 
 
 #: Of the "Being measured" batch (LR.65, launch review, 2026-11-16): on in every run since release candidate 7 and

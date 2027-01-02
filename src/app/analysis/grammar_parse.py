@@ -345,13 +345,37 @@ def reads_stylesheet(relative_path: str) -> bool:
     return language is not None and _parser(language) is not None
 
 
+#: The opening of a rule that asks about the width or height of a page or a container, up to its block.
+_A_QUERY = re.compile(r"@(media|container)\b[^{};]*(?=\{)", re.I)
+#: One condition of it that compares (`width >= 768px`, `400px <= width <= 700px`), one level of parentheses inside it.
+_A_COMPARISON = re.compile(r"\((?:[^(){};<>=]|\([^(){};]*\))*(?:[<>]=?|=)(?:[^(){};]|\([^(){};]*\))*\)")
+#: The name of the container a rule asks about.
+_A_CONTAINER_NAME = re.compile(r"(@container\s+)(?!not\b|style\b|\()[\w-]+(?=\s*\()", re.I)
+#: A custom property's empty fallback, `var(--x,)`.
+_AN_EMPTY_FALLBACK = re.compile(r"(var\(\s*--[\w-]+\s*),(?=\s*\))", re.I)
+
+
+def _in_the_grammar_s_own_forms(content: str) -> str:
+    """`content` with the standard forms the grammar does not know written as ones it does, its lines kept.
+
+    Measured (M2.27): `@media (width>=768px)`, which current build tools write and every current browser reads, was
+    reported as not parsing and stayed open to the end of a run. Only whole conditions are replaced, so one with a
+    parenthesis missing is still reported.
+    """
+    def same_lines(found: re.Match[str]) -> str:
+        return "(width:1px)" + "\n" * found.group(0).count("\n")
+
+    content = _A_QUERY.sub(lambda query: _A_CONTAINER_NAME.sub(r"\1", _A_COMPARISON.sub(same_lines, query.group(0))), content)
+    return _AN_EMPTY_FALLBACK.sub(r"\1 ", content)
+
+
 def stylesheet_problem(relative_path: str, content: str) -> str | None:
     """What the stylesheet's grammar rejects, or None. Never raises."""
     language = _STYLESHEETS.get(_suffix(relative_path))
     if language is None or not content.strip():
         return None
     try:
-        found = _fault_in(language, content.encode("utf-8", "replace"))
+        found = _fault_in(language, _in_the_grammar_s_own_forms(content).encode("utf-8", "replace"))
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         return None
     if found is None:

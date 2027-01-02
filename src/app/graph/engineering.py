@@ -208,6 +208,7 @@ def still_underlined(root: str, description: str) -> bool:
     try:
         from app.analysis import dependency_drift
         from app.analysis import compiler_check
+        from app.analysis.integration_checks import still_references_what_is_missing
         from app.analysis.language_service import underlined_any
         from app.stacks import type_check
         from app.tools.repository import pinned_project_directory
@@ -215,6 +216,9 @@ def still_underlined(root: str, description: str) -> bool:
         unfitting = type_check.still_raised(root, description)
         if unfitting is not None:
             return unfitting
+        missing = still_references_what_is_missing(root, description)
+        if missing is not None:
+            return missing
         pinned = pinned_project_directory(Path(root))
         project = Path(root) / pinned if pinned else None
         left = dependency_drift.still_undeclared(project or Path(root), str(description or ""))
@@ -264,12 +268,16 @@ def no_longer_underlined(root: str, description: str) -> str:
     """
     try:
         from app.analysis import dependency_drift
+        from app.analysis.integration_checks import still_references_what_is_missing
         from app.stacks import type_check
         from app.tools.repository import pinned_project_directory
 
         unfitting = type_check.still_raised(root, description)
         if unfitting is not None:
             return "" if unfitting else "The type check no longer reports what it named."
+        missing = still_references_what_is_missing(root, description)
+        if missing is not None:
+            return "" if missing else "No page references the missing file it named any more, or the file is there."
         pinned = pinned_project_directory(Path(root))
         left = dependency_drift.still_undeclared(Path(root) / pinned if pinned else Path(root), str(description or ""))
         if left is not None:

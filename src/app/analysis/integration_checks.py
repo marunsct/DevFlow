@@ -2440,6 +2440,25 @@ def _redefined_instead_of_imported(files: list[Path], root: Path) -> list[str]:
     return problems
 
 
+#: A missing-file finding in a defect's own words, as `_broken_local_references` writes it.
+_A_MISSING_REFERENCE = re.compile(r"(?P<page>[^\s`]+) references `(?P<target>[^`]+)`, which does not exist in the workspace")
+
+
+def still_references_what_is_missing(root: str | Path, description: str) -> bool | None:
+    """Whether a page a missing-file defect names still references the missing file; None for any other defect.
+
+    Measured (M2.27): the page had been built again and named other files, both there, while three fixes in a row were
+    sent for names nothing held any more.
+    """
+    named = list(_A_MISSING_REFERENCE.finditer(str(description or "")))
+    if not named:
+        return None
+    base = Path(root)
+    pages = [base / match.group("page") for match in named]
+    now = _broken_local_references([page for page in pages if page.is_file()], base)
+    return any(match.group(0) in problem for match in named for problem in now)
+
+
 def _broken_local_references(files: list[Path], root: Path) -> list[str]:
     """`<script src>` and `<link href>` pointing at files that do not exist."""
     problems = []

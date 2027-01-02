@@ -39,7 +39,6 @@ def project(tmp_path):
 
 def test_the_native_pack_names_its_typecheck_command():
     assert pack_named("node-hono-native-api").typecheck == ("npm", "run", "typecheck")
-    assert pack_named("node-hono-api").typecheck == ()
 
 
 def test_the_errors_are_added_when_the_switch_is_on(project, monkeypatch):
@@ -72,7 +71,7 @@ def test_nothing_is_added_when_off_or_the_compiler_is_clean_or_cannot_run(projec
 
 def test_a_pack_with_no_typecheck_adds_nothing(tmp_path, monkeypatch):
     monkeypatch.setenv("START_DEFECT_NAMES_COMPILER_ERRORS", "on")
-    contract.write(tmp_path, pack_named("node-hono-api"), "notes", "Notes")
+    contract.write(tmp_path, pack_named("node-http-api"), "notes", "Notes")
     assert compiler_errors.the_errors(tmp_path, lambda *a: {"stdout": OUTPUT}) == ""
 
 

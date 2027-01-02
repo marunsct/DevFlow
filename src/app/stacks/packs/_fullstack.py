@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from app.stacks import StackPack
 from app.stacks.packs import _javascript as js
+from app.stacks.packs import _typescript as ts
 from app.stacks.packs import _python
 from app.stacks.packs._service import ON_THE_FILE_DATABASE
 from app.stacks.packs import _sandbox as sandbox
@@ -44,6 +45,8 @@ class Frontend:
     guide: str
     #: The page's root component the scaffold writes as a stub (`StackPack.entrypoints`).
     entry: str = ""
+    #: The command that checks its types (`StackPack.typecheck`); () for a page with none.
+    typecheck: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -169,6 +172,7 @@ createRoot(document.getElementById('root')!).render(
         "src/styles.css": STYLES,
     },
     unit_glob="*.test.tsx",
+    typecheck=ts.TSC,
     smoke_unit=("tests/client/scaffold-smoke.test.tsx", """import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { App } from '../../src/App';
@@ -228,6 +232,7 @@ createApp(App).mount('#app');
         "src/styles.css": STYLES,
     },
     unit_glob="*.test.ts",
+    typecheck=ts.VUE_TSC,
     smoke_unit=("tests/client/scaffold-smoke.test.ts", """import { describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import App from '../../src/App.vue';
@@ -775,6 +780,7 @@ def fullstack_pack(frontend: Frontend, service: Service) -> StackPack:
         files=files,
         install=service.install,
         unit_test=js.UNIT_TEST,
+        **(ts.checked_by(frontend.typecheck) if frontend.typecheck else {}),
         acceptance_test=js.ACCEPTANCE_TEST,
         acceptance_selection=js.playwright_selection,
         acceptance_exclusion=js.playwright_exclusion,

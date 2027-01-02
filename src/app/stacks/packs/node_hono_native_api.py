@@ -11,6 +11,7 @@ namespaces, no parameter properties), and relative imports that name the `.ts` f
 from __future__ import annotations
 
 from app.stacks.packs import _javascript as js
+from app.stacks.packs import _typescript as ts
 from app.stacks.packs._hono import HONO_KNOWN_ERRORS
 from app.stacks.packs._service import FACTORY_GUIDE, service_pack
 from app.switches import BUILT, declare_switch, is_on
@@ -162,7 +163,7 @@ PACK = service_pack(
     required_exports={"src/app.ts": ("createApp",)},
     required_exports_called_bare=True,
     relative_import_extension=".ts",
-    typecheck=("npm", "run", "typecheck"),
+    **ts.checked_by(("npm", "run", "typecheck")),
     list_routes=LIST_ROUTES,
     title="HTTP service in TypeScript on Hono, run by Node",
     language="typescript",

@@ -147,6 +147,13 @@ class StackPack:
     #: The command that type-checks the project without writing anything, run in the project directory; () when
     #: there is none. Read when the product does not start (`compiler_errors`).
     typecheck: tuple[str, ...] = ()
+    #: The type check's output -> its errors that are certain to fail when the code runs, each (file, line, code,
+    #: message); None when the pack has no reader. The harness runs the check once every work order is done
+    #: (`app.stacks.type_check`).
+    type_errors: Callable[[str], Sequence[tuple[str, int, int, str]]] | None = None
+    #: (project directory, file, line) -> (name, the product's file that defines it) for what that line uses of other
+    #: files: the two sides of a part that does not fit go to one fixer.
+    other_side: Callable[[Any, str, int], Sequence[tuple[str, str]]] | None = None
     #: The command that makes what would be shipped, run in the project directory, when the acceptance suite does not
     #: go through it (a suite on a development server); () when the suite's own start already proves it, or nothing
     #: is built. Run at each test round where the product changed and at release (`production_build`).

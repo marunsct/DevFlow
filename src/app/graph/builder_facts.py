@@ -157,29 +157,15 @@ Runner = Callable[[Sequence[str], str, str], dict]
 
 
 def compiler_lines(repo_root: str | Path, paths: Sequence[str], runner: Runner | None = None) -> list[str]:
-    """The compiler's errors on these drafted files, as the drafting repair reads findings; [] when off or clean."""
+    """The compiler's certain errors on these drafted files, as the drafting repair reads findings; [] when off or clean."""
     if not enabled() or not paths:
         return []
     try:
-        from app.stacks import compiler_errors, contract
+        from app.stacks import type_check
 
-        found = contract.the_pack(repo_root)
-        if found is None or not getattr(found[0], "typecheck", ()):
-            return []
-        pack, record = found
-        project = str(record.get("project") or "")
-        if runner is None:
-            from app.stacks.scaffold import sandbox_runner
-
-            runner = sandbox_runner(repo_root)
-        outcome = runner(list(pack.typecheck), "default", project) or {}
         wanted = set(paths)
-        lines = []
-        for file, line, _code, message in compiler_errors.parse(f"{outcome.get('stdout') or ''}\n{outcome.get('stderr') or ''}"):
-            relative = f"{project}/{file}" if project else file
-            if relative in wanted:
-                lines.append(f"- In `{relative}` line {line}: {message}")
-        return lines
+        return [type_check.as_line(repo_root, fault) for fault in type_check.faults(repo_root, runner) or []
+                if fault.file in wanted]
     except Exception:  # noqa: BLE001 - the repair goes on with what it has
         logger.debug("Could not read the compiler's errors for the drafts", exc_info=True)
         return []

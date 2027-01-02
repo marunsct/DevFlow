@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.stacks import StackPack
 from app.stacks.packs import _javascript as js
+from app.stacks.packs import _typescript as ts
 from app.stacks.packs._fullstack import VUE
 from app.stacks.packs import _sandbox as sandbox
 
@@ -129,6 +130,7 @@ PACK = StackPack(
     },
     install=js.INSTALL,
     unit_test=js.UNIT_TEST,
+    **ts.checked_by(ts.VUE_TSC),
     acceptance_test=js.ACCEPTANCE_TEST,
     acceptance_selection=js.playwright_selection,
     acceptance_exclusion=js.playwright_exclusion,

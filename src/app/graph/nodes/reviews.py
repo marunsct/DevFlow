@@ -463,10 +463,15 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     # round, and nothing to repair to the remediation it interrupted.
     returns_to = state.get("dispute_returns_to")
     # Keyed by the attempt it judges: the one running, or at a re-plan the one that just failed.
+    from app.graph import judged_at_first_failure
+
+    # The judgement at the first run after a build leaves the attempt its own dispute (LF.2577).
+    at_first = judged_at_first_failure.is_one(state.get("dispute_reason"))
     disputed = sorted({*map(str, state.get("disputed_sprints") or []),
-                       _this_attempt(state, judging_the_last=not returns_to)})
+                       *([] if at_first else [_this_attempt(state, judging_the_last=not returns_to)])})
     carry_on = "defect_remediation" if returns_to else "technical_lead"
-    failing = _the_locked_tests_still_failing(state)
+    failing = judged_at_first_failure.not_judged_yet(
+        state["repository"].root_path, _the_locked_tests_still_failing(state), state.get("dispute_contested") or ())
     # And the contested locked tests that pass, judged against the brief beside them (LF.2383): a product bent to a
     # wrong test passes it, so a passing test is the one to judge.
     from app.graph import locked_test_judged_first
@@ -519,6 +524,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                                   found_in_the_code=list(dict.fromkeys(finding for _, finding in shown_by_the_code)),
                                   suggested_by_the_code=list(dict.fromkeys(item for _, item in suggested_by_the_code)),
                                   named_by_the_harness=named_by_the_harness, declared=declared,
+                                  **({"heading": judged_at_first_failure.HEADING} if at_first else {}),
                                   noted=noted_at_the_lock(failing, acceptance_suite.open_problems_still_true(
                                       root, state.get("acceptance_open_problems") or []))),
             str(state.get("dispute_reason") or ""),
@@ -547,6 +553,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     declared_not_shown = declared_impossible.not_reached(root, declared, in_view)
     locked_test_judged_first.rule(root, in_view, called_wrong, answer,
                                   attempt=_this_attempt(state))
+    judged_at_first_failure.keep(root, failed, in_view, [name for name, _ in refused])
     # A failing test that fails the same way as one the judge ruled wrong - one line of a shared helper with one
     # answer, or one error thrown - goes to the same repair, as one fault (LF.2403).
     from app.graph import one_fault

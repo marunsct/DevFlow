@@ -310,6 +310,7 @@ def build_dispute_request(
     failing: Sequence[tuple[str, str, str]], test_code: str, brief: str, measured: Sequence[str] = (),
     *, noted: Sequence[str] = (), shared_service: bool = False, found_in_the_code: Sequence[str] = (), suggested_by_the_code: Sequence[str] = (),
     named_by_the_harness: Sequence[str] = (), declared: Mapping[str, str] | None = None,
+    heading: str = "The locked tests that failed through every round of the attempt",
 ) -> dict[str, list[dict[str, str]]]:
     """The QA lead's input: (test name, criterion, failure) for each, the suite's code, the brief, and what was measured.
 
@@ -335,7 +336,7 @@ def build_dispute_request(
     widened = len(chosen) > MOST_TESTS
     content = (
         "The workspace is rooted at '/'; all paths you use are relative to it.\n\n"
-        f"--- The locked tests that failed through every round of the attempt ---\n"
+        f"--- {heading} ---\n"
         + (f"{len(chosen)} of {total} failing tests are shown: {CHOSEN_BY_CAUSE} first, and last those the harness "
            "already sends to QA by itself" + (f"; {EVERY_CAUSE_SEEN}" if widened else "") + ".\n\n"
            if total > len(chosen) or widened else "")

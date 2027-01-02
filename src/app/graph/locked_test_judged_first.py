@@ -205,14 +205,16 @@ def _links(root: str | Path | None) -> list[dict[str, Any]]:
     return [entry for entry in _read(root).get("links") or [] if isinstance(entry, dict)]
 
 
-def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], tests: Iterable[Any]) -> list[str]:
+def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], tests: Iterable[Any],
+                        also: Mapping[str, str] | None = None) -> list[str]:
     """Keep as contested each locked test of `tests` (their names) that a line the suite is locked with open names as
     asserting a result the brief never gives - the reading against the brief's line, confirmed in the texts
     (`suite_against_the_brief.NEVER_GIVES`) - with that line; the set of the last lock replaces the one before. So is a
     test whose every criterion id a line says is no criterion of the product (LF.2481): no criterion says its
     expectation is right, so the brief is asked before a fixer bends the product to it. Measured on one run: such a
-    test typed a good title, expected the refusal of an empty one, and was locked with that line open. The titles kept.
-    Never raises (LF.2430)."""
+    test typed a good title, expected the refusal of an empty one, and was locked with that line open. `also` is
+    {title: line} of the tests contested for another reason (`suite_review_ends.contested`). The titles kept. Never
+    raises (LF.2430)."""
     try:
         from app.acceptance.expected_values_blind import SAID as WORKED_OUT_BLIND
         from app.acceptance.suite_against_the_brief import NEVER_GIVES, SAID
@@ -224,7 +226,7 @@ def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], t
                  if (SAID in str(line) or WORKED_OUT_BLIND in str(line)) and NEVER_GIVES in str(line)]
         contested = {title_of(name): line[:MOST_EVIDENCE_CHARS] for name in tests or () for line in lines
                      if title_of(name) and names_the_test(line, name)}
-        contested = {**_of_no_criterion(open_problems, tests), **contested}
+        contested = {**(also or {}), **_of_no_criterion(open_problems, tests), **contested}
         data = _read(root)
         if contested or data.get("contested_at_the_lock"):
             data["contested_at_the_lock"] = contested
@@ -305,16 +307,33 @@ def contested_at_the_lock(root: str | Path | None, name: Any) -> str:
 
 
 def ruling_on(root: str | Path | None, name: Any) -> dict[str, Any] | None:
-    """The judge's ruling on the locked test `name`, or None when it has none."""
+    """The judge's ruling on the locked test `name`, or None when it has none. One on a test of its title in another file
+    of the suite is not one on it (LF.2576)."""
+    from app.acceptance import which_file
+
     found = (_read(root).get("rulings") or {}).get(title_of(name))
-    return found if isinstance(found, dict) else None
+    if not isinstance(found, dict):
+        return None
+    return next((ruling for ruling in (found, *(found.get("in_other_files") or []))
+                 if which_file.covers(root, ruling.get("files"), name)), None)
+
+
+def _beside_the_last(last: Any, ruling: dict[str, Any]) -> dict[str, Any]:
+    """`ruling` with the earlier rulings on tests of its title in files it is not about."""
+    if not isinstance(last, dict) or not last.get("files") or not ruling["files"]:
+        return ruling
+    before = [{k: v for k, v in last.items() if k != "in_other_files"}, *(last.get("in_other_files") or [])]
+    others = [item for item in before if not set(item.get("files") or []) & set(ruling["files"])]
+    return {**ruling, "in_other_files": others} if others else ruling
 
 
 def _awaiting(root: str | Path, tests: Iterable[str], why: dict[str, list[str]], unit: Iterable[str]) -> None:
     data = _read(root)
+    from app.acceptance import which_file
+
     waiting = dict(data.get("awaiting") or {})
     for name in tests:
-        waiting[title_of(name)] = {"why": [str(line)[:MOST_EVIDENCE_CHARS] for line in why.get(name) or []],
+        waiting[title_of(name)] = {"files": which_file.told(root, name), "why": [str(line)[:MOST_EVIDENCE_CHARS] for line in why.get(name) or []],
                                    "unit": [_unit_key(u) for u in unit]}
     data["awaiting"] = waiting
     _write(root, data)
@@ -325,6 +344,8 @@ def rule(root: str | Path | None, judged: Sequence[str], called_wrong: Sequence[
     """Keep the judge's ruling on each test of `judged` that was waiting for one: the other side when the judge named
     it (`called_wrong`, its lines), else the locked test. Returns the titles ruled. Never raises."""
     try:
+        from app.acceptance import which_file
+
         data = _read(root)
         waiting = dict(data.get("awaiting") or {})
         if not root or not waiting:
@@ -338,9 +359,11 @@ def rule(root: str | Path | None, judged: Sequence[str], called_wrong: Sequence[
             if title not in waiting:
                 continue
             named = any(f"`{name}`" in line or f"`{title}`" in line for line in called_wrong)
-            rulings[title] = {"supports": SUPPORTS_THE_OTHER_SIDE if named else SUPPORTS_THE_LOCKED_TEST,
-                              "quoted": quotes.get(title, "")[:MOST_EVIDENCE_CHARS],
-                              "unit": list(waiting[title].get("unit") or []), "attempt": str(attempt)}
+            rulings[title] = _beside_the_last(rulings.get(title), {
+                "supports": SUPPORTS_THE_OTHER_SIDE if named else SUPPORTS_THE_LOCKED_TEST,
+                "quoted": quotes.get(title, "")[:MOST_EVIDENCE_CHARS],
+                "unit": list(waiting[title].get("unit") or []), "attempt": str(attempt),
+                "files": waiting[title].get("files") or which_file.told(root, name)})
             waiting.pop(title, None)
             ruled.append(title)
         data["rulings"], data["awaiting"] = rulings, waiting
@@ -648,6 +671,10 @@ def before_the_fixer(state: Any, cycle: Any, index: int) -> dict[str, Any] | Non
         failing = _its_failing_locked_tests(state, defect)
         # A test already ruled on is not sent again on the same evidence: the ruling stands.
         failing = [item for item in failing if ruling_on(root, item[0]) is None]
+        from app.graph import judged_at_first_failure
+
+        # Nor one a dispute judged on this product with this failure (LF.2577; all of them with its switch off).
+        at_first, failing = failing, judged_at_first_failure.not_judged_yet(root, failing)
         # A test locked contested - the reading against the brief, confirmed in the texts, said it asserts a result
         # the brief never gives - goes to the dispute at its first failure, before any fixer (LF.2430).
         contested = {name: line for name, _, _ in failing if (line := contested_at_the_lock(root, name))}
@@ -684,7 +711,9 @@ def before_the_fixer(state: Any, cycle: Any, index: int) -> dict[str, Any] | Non
                 logger.warning("Defect '%s': its locked test(s) %s are judged against the brief before a fixer is sent",
                                str(defect.description)[:80], ", ".join(title_of(n) for n in why))
                 return _to_the_dispute(state, text)
-        if failing or not _links(root):
+        if (held := judged_at_first_failure.before_the_fixer(state, cycle, index, failing)) is not None:
+            return held
+        if at_first or not _links(root):
             return None
         from app.graph.workflow import _the_failing_unit_tests
 

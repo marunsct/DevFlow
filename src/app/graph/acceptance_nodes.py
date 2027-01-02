@@ -1248,14 +1248,15 @@ def acceptance_review(state: Any, config: RunnableConfig, ctx: Context) -> dict[
     measurement below already runs with the environment the ruling names. The lock never comes before it.
     """
     from app.acceptance import client_limits
+    from app.graph import suite_review_ends
 
     reconciled: dict[str, Any] = {}
     client_limits.reconcile_before_the_lock(state, reconciled)
-    if not reconciled.get("decisions"):
-        return _reviewed_and_locked(state, config, ctx)
-    update = _reviewed_and_locked({**state, "decisions": reconciled["decisions"]}, config, ctx)
-    if isinstance(update, dict) and not update.get("decisions"):
-        update["decisions"] = reconciled["decisions"]
+    ruled = reconciled.get("decisions")
+    update = _reviewed_and_locked({**state, "decisions": ruled} if ruled else state, config, ctx)
+    if ruled and isinstance(update, dict) and not update.get("decisions"):
+        update["decisions"] = ruled
+    suite_review_ends.sent(state, update, _root(state))
     return update
 
 
@@ -1545,20 +1546,28 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
             stage="failed",
             error=f"The acceptance suite proves nothing after {rounds} rounds: " + "; ".join(vacuous)[:1500],
         )
-    if problems and rounds < MAX_ACCEPTANCE_ROUNDS:
+    # A round that closed none of the points open before it is the last, once the QA lead has read the suite; what no
+    # product can pass, said for the first time, still gets its one repair (LF.2579).
+    from app.graph import suite_review_ends
+
+    read_before = suite_review_ends.enabled() and _the_qa_lead_has_read_it(config)
+    ended = read_before and bool(problems) and suite_review_ends.closed_nothing(state, root, [*problems, *suspected])
+    if problems and rounds < MAX_ACCEPTANCE_ROUNDS and not ended:
         logger.info("Acceptance suite sent back to QA: %d problem(s)", len(problems))
         return _handing_on(stage="acceptance_author", acceptance_feedback=problems)
     sent_back = suite._state(root)
-    if partial and rounds >= MAX_ACCEPTANCE_ROUNDS and not sent_back.get("partial_strengthened_once"):
+    if partial and rounds >= MAX_ACCEPTANCE_ROUNDS and not ended and not sent_back.get("partial_strengthened_once"):
         logger.info("At the review's limit, %d output(s) held only in part go back once to be strengthened", len(partial))
         _keep_before_the_send_back(root)
         suite._save_state(root, {**sent_back, "partial_strengthened_once": True})
         return _handing_on(stage="acceptance_author", acceptance_feedback=[STRENGTHEN_ONLY, *partial])
-    if repair := cannot_pass_to_lock(cannot, rounds=rounds, limit=MAX_ACCEPTANCE_ROUNDS,
+    unsent = suite_review_ends.first_said(state, root, cannot) if ended else cannot
+    if repair := cannot_pass_to_lock(unsent, rounds=max(rounds, MAX_ACCEPTANCE_ROUNDS) if ended else rounds,
+                                     limit=MAX_ACCEPTANCE_ROUNDS,
                                      already_sent=bool(sent_back.get("cannot_pass_repaired_once"))):
-        logger.info("At the review's limit, %d test(s) no product could pass go back once to be repaired", len(cannot))
+        logger.info("At the review's limit, %d test(s) no product could pass go back once to be repaired", len(unsent))
         _keep_before_the_send_back(root)
-        suite._save_state(root, {**suite._state(root), "cannot_pass_repaired_once": True, "cannot_pass_sent": len(cannot)})
+        suite._save_state(root, {**suite._state(root), "cannot_pass_repaired_once": True, "cannot_pass_sent": len(unsent)})
         return _handing_on(stage="acceptance_author", acceptance_feedback=repair)
     if again := cannot_pass_again(cannot, rounds=rounds, limit=MAX_ACCEPTANCE_ROUNDS,
                                   last_sent=suite._state(root).get("cannot_pass_sent")):
@@ -1699,11 +1708,13 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
             # Fast delivery sends a suite back once; what is still open after
             # that is locked in as an open problem, as after the full count.
             limit = 2 if delivery.fast() else MAX_ACCEPTANCE_ROUNDS
-            if rounds < limit:
+            ended = ended or (read_before and suite_review_ends.closed_nothing(
+                state, root, [*problems, *findings, *suspected]))
+            if rounds < limit and not ended:
                 logger.info("QA lead sent the acceptance suite back: %d finding(s)", len(findings))
                 return _handing_on(**update, stage="acceptance_author", acceptance_feedback=findings)
             sent = bool(suite._state(root).get("strengthened_once"))
-            if weak := too_weak_to_lock(findings, rounds=rounds, limit=limit, already_sent=sent):
+            if weak := too_weak_to_lock(findings, rounds=rounds, limit=limit, already_sent=sent or ended):
                 logger.info("At the review's limit, %d test(s) too weak to lock go back once to be strengthened", len(weak))
                 _keep_before_the_send_back(root)
                 suite._save_state(root, {**suite._state(root), "strengthened_once": True})
@@ -1712,7 +1723,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
             # mode, rather than found by fix rounds against it (LF.1442).
             from app.graph import suite_gate as _the_gate
 
-            if repair := _the_gate.repair_before_the_lock(root, findings, graded):
+            to_repair = suite_review_ends.first_said(state, root, findings) if ended else findings
+            if repair := _the_gate.repair_before_the_lock(root, to_repair, graded):
                 logger.info("At the review's limit, %d finding(s) of tests that fail on a correct product go back once "
                             "to be repaired", len(repair) - 1)
                 _keep_before_the_send_back(root)
@@ -1795,7 +1807,9 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     # locked contested: its failure goes to the dispute before any fixer (LF.2430).
     from app.graph import locked_test_judged_first
 
-    locked_test_judged_first.contest_at_the_lock(root, open_problems, suite.test_bodies(root))
+    locked = suite.test_bodies(root)
+    locked_test_judged_first.contest_at_the_lock(
+        root, open_problems, locked, also=suite_review_ends.contested(root, open_problems, locked, graded))
     _record_document(state, "docs/acceptance_tests.md", _scenarios(root))
     tests = len(result.report.tests)
     _decide(
@@ -1808,7 +1822,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
             + (("every criterion is covered; locked again on the harness's checks, without the QA lead's review."
                 if targeted else "every criterion is covered and the QA lead approved.")
                if not open_problems else
-               f"locked after {rounds} round(s) with these still open: " + "; ".join(open_problems))
+               f"locked after {rounds} round(s)" + (f" ({suite_review_ends.SAID})" if ended else "")
+               + " with these still open: " + "; ".join(open_problems))
             + (f"\n{changed}" if (changed := suite.changes_at_this_lock(root)) else "")
         ),
     )
@@ -3464,6 +3479,9 @@ def acceptance_for_round(state: Any) -> tuple[str, list[str]]:
         *suite.vacuous_green(root, result),
         *_due_criteria_with_no_test(root, due),
     ]
+    from app.graph import judged_at_first_failure
+
+    broken += judged_at_first_failure.in_their_own_code(root, result, broken)
     return acceptance_requests.acceptance_block(result, due), broken
 
 

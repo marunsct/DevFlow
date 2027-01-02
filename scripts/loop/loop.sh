@@ -70,6 +70,9 @@
 #   scripts/loop/loop.sh gate-replay [--without KIND].. [--by gap|blocking] [--top N] [--from-dir DIR]
 #                                            today's verdict replayed on every scored run's recorded gaps: per gap
 #                                            kind fired/right/wrong, and what demoting a kind changes (gate_replay.py)
+#   scripts/loop/loop.sh replay-check MODULE:FUNCTION [--old COMMIT] [--new SRC] [--runs FILE | --last N] [--adapter FILE]
+#                                            one check over stored products, old code against new: the findings only in
+#                                            each, products read and not read; throwaway read-only containers (replay_check.py)
 #   scripts/loop/loop.sh defects [run-id]    each round's defect queue: the check that raised each
 #                                            defect and what became of it (defects.py)
 #   scripts/loop/loop.sh asked [run-id] <stage> [visit] [--full] [--system]
@@ -623,6 +626,12 @@ scorecard) shift; "$PY" "$HERE/scorecard.py" "$@" ;;
 qualify) shift; "$PY" "$HERE/qualify.py" "$@" ;;
 taxonomy) shift; "$PY" "$HERE/taxonomy.py" "$@" ;;
 gate-replay) shift; "$PY" "$HERE/gate_replay.py" "$@" ;;
+replay-check)
+  shift
+  # The runs and their briefs' paths, newest first: one read of the run database; the rest is throwaway containers.
+  { "${DB[@]}" "select run_id, document_paths from runs order by created_at desc" 2>/dev/null || true; } \
+    | "$PY" "$HERE/replay_check.py" --worker "$WORKER_C" "$@"
+  ;;
 blind-spots) shift; "$PY" "$HERE/blind_spots.py" "$@" ;;
 disputes) shift; docker exec -i "$WORKER_C" python3 - /app/data/workspaces/default < "$HERE/disputes.py" | "$PY" "$HERE/disputes.py" --join "$ROOT/data/kpi/ledger.csv" ;;
 stack-misses) shift; docker cp "$HERE/stack_misses.py" "$WORKER_C:/tmp/stack_misses.py" >/dev/null && docker exec -w /app "$WORKER_C" python3 /tmp/stack_misses.py ;;

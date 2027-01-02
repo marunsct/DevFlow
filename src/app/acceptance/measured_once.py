@@ -10,6 +10,8 @@ already calls unstable, not a change in the product.
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import logging
 from pathlib import Path
 from typing import Any
@@ -26,9 +28,23 @@ def enabled() -> bool:
     return is_on("MEASURE_ONCE", ON_BY_DEFAULT)
 
 
+#: Set while a measurement is asked again on purpose: what the same product does a second time is the question.
+_AGAIN: contextvars.ContextVar[bool] = contextvars.ContextVar("measured_again", default=False)
+
+
+@contextlib.contextmanager
+def measured_again():
+    """Within it the suite runs whatever was measured before."""
+    token = _AGAIN.set(True)
+    try:
+        yield
+    finally:
+        _AGAIN.reset(token)
+
+
 def saved_run_if_unchanged(repo_root: str | Path, command: str, report_file: Path) -> Any | None:
     """The last run as an `AcceptanceResult` when the product has not changed since; None when it must run again."""
-    if not enabled():
+    if not enabled() or _AGAIN.get():
         return None
     try:
         from app.acceptance import junit, suite
@@ -72,7 +88,7 @@ def saved_run_if_unchanged(repo_root: str | Path, command: str, report_file: Pat
         return None
 
 
-__all__ = ["ON_BY_DEFAULT", "enabled", "saved_run_if_unchanged"]
+__all__ = ["ON_BY_DEFAULT", "enabled", "measured_again", "saved_run_if_unchanged"]
 
 
 declare_switch("MEASURE_ONCE", BUILT)

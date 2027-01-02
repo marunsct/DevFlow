@@ -2857,8 +2857,10 @@ def failing_due_defects(state: Any, reported: list[Any]) -> list[Any]:
     # alone; the next round measures again and raises whatever still fails.
     page_is_dead = any(_THE_PAGE_DID_NOT_RUN.search(str(p)) for p in problems)
     if problems:
+        from app.graph import settled_by_the_suite
+
         defects.append(ReportedDefect(
-            description="The product reports errors by itself while it loads, before any test touches it.",
+            description=settled_by_the_suite.REPORTS_ERRORS_WHILE_IT_LOADS,
             severity="blocking",
             reproduction_steps=f"Run `{command}` in the project directory; its output lists them before the tests.",
             expected_behavior="The product loads without an uncaught error, a console error or a failed request.",

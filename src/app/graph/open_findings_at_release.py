@@ -80,7 +80,8 @@ def _the_sprint_released(state: Mapping[str, Any]) -> Mapping[str, Any] | None:
     from app.sprint.record import with_dispositions
 
     findings = [f for f in state.get("sprint_findings") or () if isinstance(f, Mapping)]
-    return {"sprint_index": current, "findings": with_dispositions(findings, completed=True, more_sprints=False)}
+    return {"sprint_index": current, "findings": with_dispositions(
+        findings, completed=True, more_sprints=False, latest=state.get("milestone_review"))}
 
 
 def _filtered_from_gating(root: str | Path) -> list[dict[str, Any]]:

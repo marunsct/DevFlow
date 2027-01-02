@@ -6,6 +6,7 @@ and passed in the last unit run (49 of 49 on one), and the release still told it
 from __future__ import annotations
 
 import json
+import subprocess
 
 import pytest
 
@@ -15,10 +16,18 @@ from app.graph import unit_test_quarantine
 ADDS, EDITS, SKIPS = (f"tests/notes.test.js › {name}" for name in ("adds a note", "edits a note", "skips a blank"))
 
 
+def _a_repository(root):
+    """Every run's workspace is one; without it nothing can say the product is unchanged."""
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty",
+                    "-m", "first"], cwd=root, check=True)
+
+
 @pytest.fixture
 def product(tmp_path, monkeypatch):
     monkeypatch.setenv("UNIT_TEST_QUARANTINE", "on")
     monkeypatch.setenv("MEASURE_ONCE", "on")
+    _a_repository(tmp_path)
     for state in ("first", "second"):
         unit_test_quarantine.after_a_green_measurement(
             tmp_path, {ADDS: "failed", EDITS: "failed", SKIPS: "failed", "other": "passed"}, state)

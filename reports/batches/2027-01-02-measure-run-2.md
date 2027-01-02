@@ -2,7 +2,6 @@
 
 One frozen version, 5c8656ca, `Qwen4 35B A3B GSQ-RCO` (`:2001`), frontier off. 39 small briefs, four runs each, with two
 switches crossed over them (156 runs), and the two medium briefs beside them. Scored by hidden tests only.
-**One run is still going** (medium-1 whole, run-e6029407); its line is added when it is scored.
 
 ## Result of the 156 small runs
 
@@ -54,10 +53,10 @@ Each was on in 78 runs and off in 78. Differences are averaged inside each brief
 
 | | Whole | In chained parts |
 |---|---|---|
-| medium-1 | 17/17 in all four runs scored so far, 420 to 714 min | no chain finished: best 16/17 after part 2 |
+| medium-1 | 17/17 in all five runs, 420 to 714 min | no chain finished: best 16/17 after part 2 |
 | medium-2 | 20/20 in all four runs, 304 to 731 min | no chain finished: best 19/20 after part 2 |
 
-- One of the four medium-1 runs was started as a chain, but the cut was refused and it was built whole.
+- One of the five medium-1 runs was started as a chain, but the cut was refused and it was built whole.
 - **Whole builds are complete but badly judged:** three of the four medium-2 products were "not deliverable"
   with every hidden test passing.
 - **Chains stop on the verdict, not the product.** Parts that passed their own locked tests were called not deliverable, and the next

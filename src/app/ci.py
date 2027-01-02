@@ -224,7 +224,9 @@ def the_unit_run_kept(root: str | Path, command: Sequence[Any]) -> dict[str, Any
         saved = json.loads((Path(root) / UNIT_RUN_FILE).read_text(encoding="utf-8"))
         if not isinstance(saved, dict) or saved.get("command") != [str(part) for part in command]:
             return None
-        if saved.get("fingerprint") != fingerprint(root):
+        # No fingerprint is not a match: where git cannot say what the files are, both are empty (LF.2564).
+        product = fingerprint(root)
+        if not product or saved.get("fingerprint") != product:
             return None
         return saved
     except Exception:  # noqa: BLE001 - when in doubt, run them

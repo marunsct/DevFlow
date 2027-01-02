@@ -6,12 +6,22 @@ output ended "(no output)" and no fixer learned that the command never finished.
 """
 from __future__ import annotations
 
+import subprocess
+
 from app import ci
 from app.stacks import contract, pack_named
 
 
+def _a_repository(root):
+    """Every run's workspace is one; without it nothing can say the product is unchanged."""
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty",
+                    "-m", "first"], cwd=root, check=True)
+
+
 def test_the_kept_run_says_the_command_timed_out(tmp_path, monkeypatch):
     monkeypatch.setenv("MEASURE_ONCE", "on")
+    _a_repository(tmp_path)
     pack = pack_named("node-http-api")
     contract.write(tmp_path, pack, "svc", "Svc")
     reason = "Command timed out after 300 seconds. A command that does not finish is usually one that was not meant to."

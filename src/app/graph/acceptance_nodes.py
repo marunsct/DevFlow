@@ -1097,7 +1097,8 @@ def a_repair_left_the_sprint_green(root: str | Path, result: Any) -> bool:
         if not getattr(result, "ran", False) or not tests or any(t.outcome != "passed" for t in tests):
             return False
         unit = json.loads((Path(root) / ci.UNIT_RUN_FILE).read_text(encoding="utf-8"))
-        return bool(unit.get("passed")) and unit.get("fingerprint") == fingerprint(root)
+        product = fingerprint(root)  # "" when git cannot say: no match (LF.2564)
+        return bool(unit.get("passed")) and bool(product) and unit.get("fingerprint") == product
     except Exception:  # noqa: BLE001 - planned again, as before
         return False
 

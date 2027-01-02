@@ -122,7 +122,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   over. notes-api (both arms on) ran 4 attempts x 3 rounds, 21 test rounds, closed 1 of 17 defects, the same fingerprint
   in attempts 1 and 2, and the rule never fired; the run then failed on its budget with a 9/9-hidden best commit. Fix
   batch: compare across attempts of a sprint (a re-plan that returns to a state already measured closes nothing), then
-  measure the arm again; the arm's Measure run 2 cells say nothing about the rule until then.
+  measure the arm again.
+  Corrected 01-02: it does fire. By 12:20 JST it had ended the fixing in five runs: notes-api-falcon, tipsplit-page and
+  notes-api-php completed, tasks-api-change and pantry-api failed. The arm's cells do measure it; pantry-api is M2.45.
 - M2.5 The worker container (8 GiB) was OOM-killed at 18:49 JST 12-30 with six runs live: one harness fork (not a sandboxed
   command) grew from 0.6 GB to 3.2 GB in 8 s (`vm-worker-top` samples 18:48:59-18:49:07), in the second part of the first
   chained medium run, in `acceptance_author_0` just after a model reply asking two small `read_file`s; the part was
@@ -485,6 +487,34 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   says otherwise; a plain comparison breaks ties. One test sorts names that differ in capitals. Reviews:
   `2027-01-01-m2-web-todo-league-api-second.md` and
   `2027-01-02-m2-league-api-fourth.md`.
+
+- M2.45 A product was given up with one character missing, because the fixer could not change the file the fault was in.
+  pantry-api, 11:46 JST 01-02 (the two-rounds stop on): 0 of 10 tests in three rounds, then "stop the run". The schema file
+  has no `;` between its two statements, so the database refuses both at start (`near "CREATE": syntax error`) and
+  nothing answers. Three causes, each in general form:
+  1. The step that picks the file to change is given a map of what each code file defines. The schema file was not in
+     that request at all, so it named the file that reads it, twice. The second request did not say that a fix there
+     had just failed. Fix: list every product file, data files too (schema, templates, settings), with those
+     the failing file reads; after a failed fix, give the earlier answer and what it changed.
+  2. The fixer is told "Correct one file of this product". It was shown the schema file, and the second fixer wrote the
+     cause in its docstring, but it could only rewrite the file it was handed. Fix: let it name another file it was shown,
+     and have that one rewritten in the same round.
+  3. The two-rounds stop then ended the run, 2 min 40 s after the first test round, with no new plan. Fix: the stop never
+     fires while no test has ever passed, or the product does not start; such a sprint is planned again as without it.
+  Until 3 is built, the stop must not be switched on outside the queue.
+  Each part gets its own test, proven to fail on the old code.
+
+- M2.46 Examples in a brief were read as the whole rule. hours-cli, one of four runs (quality 4/6, silent loss): "If a line
+  is wrong, like a time of 25:00, an end before the start or no client, don't guess" became "the only three reasons a
+  line is rejected", so 30 February is billed and `--month november` is an empty report with exit 0. Intake asked
+  what else counts as wrong and answered "nothing added". Fix, as general guidance to intake, specification and
+  test writer: words such as "like", "such as" and "for example" open a list; a value of a stated shape that cannot exist
+  is wrong too, in the input and in an option; one test holds a case the brief does not name. And an assumption that
+  accepts bad input silently is named in the verdict. Review: `2027-01-02-m2-hours-cli-fourth.md`.
+- M2.47 The release called `npm link` a broken promise (exit 226) because the sandbox's default install folder is
+  read-only. The locked test of the same command uses a writable folder and passes. Same run. Fix: run
+  interface commands at release with the same writable folders the locked suite had, and report a refusal by the sandbox
+  (a read-only or full disk) as not checked, never as a defect.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

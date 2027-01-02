@@ -111,6 +111,20 @@ _LOSSLESS = re.compile(r"(?i)\bfull[- ]precision\b|\bunrounded\b|\b(?:not|never|
                        r"\b(?:not|never)\s+rounded\b|\braw\s+(?:value|number|float)s?\b|\bas\s+computed\b|"
                        r"\b(?:carries|carry|keeps|keep|emits|emit|holds|hold)\s+(?:the\s+|only\s+)?exact\b|"
                        r"\bexact\s+\(unrounded\)|\bexact\s+in\b|\bdisplay\s+(?:only|approximation)\b")
+#: A statement about a form only people read (M2.62): "Display-only helper", "the two-decimal form exists only in the
+#: human report". Measured on two runs: a text formatter the specification calls display-only was held, and held again after
+#: the revision said so.
+_FOR_PEOPLE_ONLY = re.compile(
+    r"(?i)\bdisplay[- ]only\b|\bfor\s+(?:people|a\s+person|humans?)\s+(?:only|alone)\b|"
+    r"\bonly\s+in\s+the\s+(?:human|text|readable|human-readable|terminal)\b")
+#: What says no program is given the rounded form: none reads it, or the value a program reads is exact.
+_A_PROGRAM_IS_GIVEN_THE_VALUE = re.compile(
+    r"(?i)\b(?:never|not)\s+(?:parsed|read|consumed)\s+by\s+(?:a\s+|any\s+)?(?:program|script|machine|code)s?\b|"
+    r"\b(?:figures?|values?|numbers?|integers?|bytes?|counts?)\b[^.;\n]{0,40}\b(?:is|are|stays?)\s+(?:always\s+)?"
+    r"(?:the\s+)?exact\b|\b(?:json|csv|api|payload|response)\b[^.;\n]{0,40}\b(?:carries|carry|holds?|keeps?|emits?)\s+"
+    r"the\s+(?:exact|number|value|integer|raw)\b")
+#: One digit, not one place: "returns one decimal digit character", "a check digit, as one decimal digit".
+_A_DIGIT = re.compile(r"(?i)(?:1|one)[ -]decimal[ -]digit")
 #: A rounding rule a check applies to compare two values, not one an output is given in: "compared after rounding to
 #: 2 decimals" before it, or a tolerance anywhere in its sentence.
 _A_COMPARISON = re.compile(r"(?i)\bcompar\w*\b[^.;\n]{0,30}$")
@@ -227,13 +241,33 @@ def _sentences_keeping_values_whole(statement: str) -> list[str]:
     return found
 
 
-def _bounds_in(statement: str, section: str) -> list[Bound]:
+def _shown_to_people_only(statement: str, exact_elsewhere: bool) -> bool:
+    """The statement is about a form only people read, and the specification - there or elsewhere - gives a program the
+    exact value. One that rounds a program's output in a sentence of its own is not such a statement."""
+    if not _FOR_PEOPLE_ONLY.search(statement):
+        return False
+    return exact_elsewhere or bool(_A_PROGRAM_IS_GIVEN_THE_VALUE.search(statement))
+
+
+def _a_program_s_sentence(statement: str, start: int, end: int) -> bool:
+    """The rounding rule's own sentence gives it to a program's output, and not as what only people are shown."""
+    sentence = statement[slice(*_sentence(statement, start, end))]
+    return bool(_FOR_A_PROGRAM.search(sentence)) and not _FOR_PEOPLE_ONLY.search(sentence)
+
+
+def _bounds_in(statement: str, section: str, exact_elsewhere: bool = False) -> list[Bound]:
     found: list[Bound] = []
+    people_only = _shown_to_people_only(statement, exact_elsewhere)
     for_a_program = bool(_FOR_A_PROGRAM.search(statement) or _GIVEN_BACK.search(statement))
     if for_a_program and not _sentences_keeping_values_whole(statement):
         for pattern in _PRECISION:
             for match in pattern.finditer(statement):
                 n = _number(next(g for g in match.groups() if g))
+                if _A_DIGIT.fullmatch(match.group()) and not re.search(r"(?i)\b(?:to|with|at)\s*$",
+                                                                       statement[:match.start()]):
+                    continue
+                if people_only and not _a_program_s_sentence(statement, match.start(), match.end()):
+                    continue
                 if (n >= 0 and not _denied(statement, match.start())
                         and _for_a_program(statement, match.start(), match.end())):
                     found.append(Bound("precision", n, section, _quote(statement, match.start(), match.end())))
@@ -250,6 +284,13 @@ def _bounds_in(statement: str, section: str) -> list[Bound]:
                     found.append(Bound("cut", _number(match.group("n")), section,
                                        _quote(statement, match.start(), match.end())))
     return found
+
+
+def _a_program_is_given_the_value(statements: Any) -> bool:
+    """Whether some sentence naming a program's output says the value there is the exact one, or whole."""
+    return any(_FOR_A_PROGRAM.search(sentence)
+               and (_A_PROGRAM_IS_GIVEN_THE_VALUE.search(sentence) or _LOSSLESS.search(sentence))
+               for statement in statements for sentence in _SENTENCE_START.split(statement))
 
 
 def _numbers_the_brief_writes(brief: str) -> set[int]:
@@ -276,10 +317,11 @@ def bounds_only_the_specification_sets(specification: Any, brief: str) -> list[B
     # only what a person is shown.
     kept_whole = any(_FOR_A_PROGRAM.search(sentence) for _, lines in sections for s in lines
                      for sentence in _sentences_keeping_values_whole(s))
+    exact = _a_program_is_given_the_value(s for _, lines in sections for s in lines)
     found: dict[tuple[str, int], Bound] = {}
     for section, lines in sections:
         for statement in lines:
-            for bound in _bounds_in(statement, section):
+            for bound in _bounds_in(statement, section, exact):
                 if bound.kind == "precision" and kept_whole:
                     continue
                 if bound.number >= 0 and not _the_brief_s(bound, text):
@@ -358,7 +400,7 @@ def _what_the_builders_read(specification: Any) -> list[tuple[str, str]]:
     return found
 
 
-def _states(kind: str, number: int, statement: str, section: str) -> tuple[int, int] | None:
+def _states(kind: str, number: int, statement: str, section: str, exact: bool = False) -> tuple[int, int] | None:
     """Where `statement` states the bound (kind, number) - in the check's own words or, for a window, in others - or
     None."""
     if kind == "window":
@@ -371,7 +413,8 @@ def _states(kind: str, number: int, statement: str, section: str) -> tuple[int, 
                     return match.start(), match.end()
         return None
     if kind == "precision":
-        return next(((0, 0) for bound in _bounds_in(statement, section) if (bound.kind, bound.number) == (kind, number)),
+        return next(((0, 0) for bound in _bounds_in(statement, section, exact)
+                     if (bound.kind, bound.number) == (kind, number)),
                     None)
     for pattern in _CUT:
         for match in pattern.finditer(statement):
@@ -393,11 +436,13 @@ def statements_left(finding: Any, specification: Any) -> list[Bound]:
         if not held:
             return []
         left: list[Bound] = []
-        for section, statement in _what_the_builders_read(specification):
+        read = _what_the_builders_read(specification)
+        exact = _a_program_is_given_the_value(statement for _, statement in read)
+        for section, statement in read:
             if _AN_ASSUMPTION.search(statement):
                 continue  # the bound kept as an assumption the owner sees, as the finding allows
             for kind, number in held:
-                at = _states(kind, number, statement, section)
+                at = _states(kind, number, statement, section, exact)
                 if at is not None:
                     left.append(Bound(kind, number, section, _quote(statement, *at) if at != (0, 0) else
                                       statement[:QUOTE_LIMIT]))

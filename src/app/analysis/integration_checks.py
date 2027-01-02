@@ -5659,12 +5659,16 @@ def _actions_the_brief_requires(brief: str) -> dict[str, str]:
 #: review's two MUST FIX items claiming the project's documents require that a user can edit/rename files. No product
 #: code change ...". A milestone answering a review's finding, or this check's words paraphrased ("the project's
 #: documents require that a user can"), is about the complaint, not the product.
+#:
+#: And a chosen tool's own "Capability:" line, which says what the tool can do (M2.62): one run was held for `sort`, read
+#: from a database's entry, "supports the full filter/sort/stats queries".
 _NOT_A_REQUIREMENT = re.compile(
     r"replacement criteri|out of (?:this |the )?(?:release|scope)|not in (?:the )?(?:current )?scope|"
     r"enters? (?:the )?scope|none of these (?:is|are) in|not (?:in|part of) (?:the |this )?(?:current )?"
     r"(?:release|mvp|acceptance criteria)"
     r"|false positive|\bdescop|requested changes?\b|\bdisposition|beyond the (?:approved |operator's )?brief"
     r"|documents? requires? that a user can|brief requires that a user can"
+    r"|^\W*capability:"
     r"|\bmust fix\b|\b(?:respond\w*|in response|repl\w*) to (?:the |a |this |its |that )?(?:[\w-]+ )?review"
 )
 
@@ -5715,6 +5719,14 @@ _FORBIDDEN_AFTER_THE_LIST = re.compile(
 #: A clause that calls the product read-only, before a list no modal or "to" introduces as what a user does (LF.2251):
 #: "Read-only: delete, rename and move calls ...". "Read-only mode: admins can add, edit and delete" still requires them.
 _READ_ONLY = re.compile(r"\bread[- ]only\b")
+#: A sentence that opens by saying what is left out, before the list (M2.62): "Explicitly deferred (from the intake):
+#: acting on records (delete/move/archive)". Measured on one run of a read-only command: that sentence, inside a long
+#: line with "supports" in another sentence, was read as requiring `archive`, and then as the run's own deferral of it;
+#: the finished product was sent through a further plan and escalated. Only a label with its colon, so "users can add,
+#: edit and delete; sharing is deferred" still requires all three.
+_LEFT_OUT_BEFORE_THE_LIST = re.compile(
+    r"^\W*(?:(?:explicitly|deliberately|intentionally)\s+)?(?:deferred|defers|out of scope|not (?:built|included|"
+    r"supported|planned)|non-?goals?|excluded|left out)\b[^:]{0,60}:")
 #: Where a clause ends, for the two readings above.
 _A_CLAUSE_END = re.compile(r"[.;!?](?:\s|$)")
 
@@ -5725,6 +5737,8 @@ def _the_line_forbids_the_list(lowered: str, match: re.Match[str]) -> bool:
     if _A_NEGATED_LIST.search(before):
         return True
     clause_before = _A_CLAUSE_END.split(before)[-1]
+    if _LEFT_OUT_BEFORE_THE_LIST.search(clause_before):
+        return True
     clause_after = _A_CLAUSE_END.split(lowered[match.end():])[0]
     if _FORBIDDEN_AFTER_THE_LIST.search(clause_after):
         return True

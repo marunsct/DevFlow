@@ -6012,9 +6012,9 @@ def _a_success_measure_the_specification_drops(state: Any, spec_text: str) -> An
     measures = [
         str(m) for m in (getattr(state.get("product_intake"), "success_measures", None) or []) if str(m).strip()
     ]
-    from app.agents.success_measures import capabilities_never_named
+    from app.agents.success_measures import capabilities_never_specified
 
-    missing = capabilities_never_named(spec_text, measures)
+    missing = capabilities_never_specified(spec_text, measures)
     if not missing:
         return None
     from app.agents.architecture_reviewer import ArchitectureReviewFinding

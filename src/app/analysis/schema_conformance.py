@@ -172,6 +172,12 @@ def _field(name: str, said: str) -> SpecField:
     )
 
 
+#: A record's line that lists its fields itself, in whatever form ("... Fields: `id` INTEGER PRIMARY KEY; ...").
+_LISTS_ITS_FIELDS = re.compile(r"\b(?:fields?|columns?|attributes?|properties)\s*[`*]*\s*:[\s`*]*\w", re.I)
+#: What a bullet says after its name when it is a table of its own: "`applied_changes` (table) - ...".
+_A_TABLE_ITSELF = re.compile(r"^[\s`*]*\(?\s*(?:\w+\s+)?table\b", re.I)
+
+
 def records_in(lines: Iterable[str]) -> list[SpecRecord]:
     """The stored records of a domain model, from its lines (the document's bullets, or the specification's list).
 
@@ -179,6 +185,10 @@ def records_in(lines: Iterable[str]) -> list[SpecRecord]:
     unique)`, `Note { id: u64, title: String }`) or as the bullets that follow it (`id: A string ...`). Lines that
     list no field - an enum, a type alias, a note on storage - are not records. A record the line says is never
     stored (computed for a response, held in memory) is kept with `stored` False.
+
+    The bullets after a record are its fields only when its own line lists none, in any form, and a bullet that says it
+    is a table is never a field: one table, listed after a record whose fields were written as columns, was demanded as
+    that record's field (LF.2611).
     """
     records: list[SpecRecord] = []
     current: SpecRecord | None = None
@@ -201,7 +211,10 @@ def records_in(lines: Iterable[str]) -> list[SpecRecord]:
                 current.stored = not _NOT_STORED.search(line)
                 current.tables = [a or b for a, b in _TABLE_NAMED.findall(line)]
                 records.append(current)
-                takes_bullets = not current.fields
+                takes_bullets = not current.fields and not _LISTS_ITS_FIELDS.search(match.group("rest"))
+                continue
+            if match and _LOWER_IDENTIFIER.match(name) and _A_TABLE_ITSELF.match(line[match.end("name"):]):
+                current, takes_bullets = None, False
                 continue
             if match and current is not None and takes_bullets and _LOWER_IDENTIFIER.match(name):
                 current.fields.append(_field(name, match.group("rest")))

@@ -122,6 +122,8 @@ x-app-env: &app-env
   FLAT_MEASUREMENTS_END_THE_SPRINT: ${FLAT_MEASUREMENTS_END_THE_SPRINT:-off}
   # LF.1524: fast delivery holds the build on a design finding only when it says the product cannot work.
   FAST_DESIGN_GATE_ON_PRODUCT_BREAKING: ${FAST_DESIGN_GATE_ON_PRODUCT_BREAKING:-on}
+  # LF.2603: after its review the specification is revised by edits, only for the findings held as product-breaking (off until measured).
+  SPECIFICATION_REVISED_BY_EDITS: ${SPECIFICATION_REVISED_BY_EDITS:-off}
   # LF.2107: a review finding of a gating severity still open holds the release once (off until measured).
   GATING_FINDING_HOLDS_RELEASE: ${GATING_FINDING_HOLDS_RELEASE:-on}
   # LF.2348 (plan item 3, arm C): a gating review finding closes on a check, a work order on a proof (off until measured).

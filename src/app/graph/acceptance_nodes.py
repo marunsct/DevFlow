@@ -1703,8 +1703,13 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
             # The writers are going back anyway: what the last review found that gates goes with these lines. Sent only
             # the lines read against the brief, a major finding raised at two reviews never reached them (LF.2293).
             gating = [line for line in findings if line not in against and _severity_gates(graded.get(line))]
+            from app.acceptance import expected_values_blind as blind
+
+            # Lines of the expected values worked out blind carry their own heading (EXPECTED_VALUES_WORKED_OUT_BLIND).
+            headings = [heading for heading, own in ((against_the_brief.HEADING, False), (blind.HEADING, True))
+                        if any((blind.SAID in line) is own for line in against)]
             return _handing_on(**update, stage="acceptance_author",
-                               acceptance_feedback=[against_the_brief.HEADING, *against, *gating])
+                               acceptance_feedback=[*headings, *against, *gating])
         findings = [*findings, *(line for line in against if line not in findings)]
     if approved_by_a_person:
         findings = [*findings, *suite_gate.approved_qa_lead_findings(state)]
@@ -1837,10 +1842,10 @@ def _read_against_the_brief(state: Any, ctx: Any, root: str, adding: Any, open_f
     """What the suite read against the brief sends back (`app.acceptance.suite_against_the_brief`); [] when the switch
     is off, for a repair or a change request (told to change only what they were sent), and while a later sprint's
     criteria are not yet due (their rules are tested at that sprint's start)."""
-    from app.acceptance import by_sprint, suite_against_the_brief as against_the_brief
+    from app.acceptance import by_sprint, expected_values_blind as blind, suite_against_the_brief as against_the_brief
 
     brief = str(getattr(state.get("document"), "text", "") or "")
-    if (not against_the_brief.enabled() or not brief.strip() or state.get("acceptance_return_to")
+    if (not (against_the_brief.enabled() or blind.enabled()) or not brief.strip() or state.get("acceptance_return_to")
             or by_sprint.criteria_not_yet_due(root)):
         return []
     from app.graph.context import a_model_to_call
@@ -1848,6 +1853,10 @@ def _read_against_the_brief(state: Any, ctx: Any, root: str, adding: Any, open_f
     lines = against_the_brief.read_against_the_brief(
         root, brief, [str(item) for item in open_findings],
         against_the_brief.judge_with(lambda: a_model_to_call(ctx)))
+    # With EXPECTED_VALUES_WORKED_OUT_BLIND: each expected value worked out again from the brief alone, without the
+    # test's own value; a difference goes back with both workings, and is locked contested when still open (LF.2449).
+    worked = blind.worked_out_blind(root, brief, blind.ask_with(lambda: a_model_to_call(ctx)))
+    lines = [*lines, *(line for line in worked if line not in lines)]
     return by_sprint.about_the_addition(root, lines) if adding is not None else lines
 
 

@@ -224,10 +224,25 @@ def _unit_tests_failing(root: str) -> list[str]:
     try:
         from app import ci
 
+        # A kept run that wrote no report says nothing of any test: the release measures again (`ci`).
+        ci.forget_a_run_without_a_report(root)
         return ci.unit_failures(root)
     except Exception as error:  # noqa: BLE001 - a run that cannot be made holds nothing back
         degraded("release.unit_tests", error)
         return []
+
+
+#: How the release's note of unit tests it could not run begins; a note, not a failure (`completion_verdict`).
+UNIT_TESTS_NOT_CHECKED = "Not checked: the project's own unit tests could not be run at release"
+
+
+def _unit_tests_not_checked(root: str) -> list[str]:
+    """The note of a release whose unit run could not be taken, just after it was tried; [] when it was."""
+    from app import ci
+    from app.acceptance import unmeasured
+
+    why = unmeasured.last(root, ci.UNIT_TESTS_MEASURED)
+    return [f"{UNIT_TESTS_NOT_CHECKED}: {why[:300]}."] if why else []
 
 
 def unit_gaps_after_the_replay(root: Any, gaps: list[str], noted_before: list[str],
@@ -384,6 +399,9 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     unit_failing = [] if failing or build_output else unit_test_quarantine.without_those_set_aside(
         root, _unit_tests_failing(root))
+    unit_not_checked = [] if failing or build_output or unit_failing else _unit_tests_not_checked(root)
+    if not failing and not build_output:
+        unit_test_quarantine.withdraw_what_passes(root)
     project_unit_failures = list(unit_failing)
     if build_output:
         failing = unit_failing = [production_build.THE_PRODUCT_DOES_NOT_BUILD]
@@ -582,7 +600,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps.extend(advisories.release_gaps(root))
     set_aside_noted = unit_test_quarantine.release_note(root)
     gaps.extend(set_aside_noted)
-    unit_gap = _no_unit_tests_ran(root)
+    gaps.extend(unit_not_checked)
+    unit_gap = "" if unit_not_checked else _no_unit_tests_ran(root)
     if unit_gap:
         gaps.append(unit_gap)
     scaffolded = state.get("scaffold_result") or {}

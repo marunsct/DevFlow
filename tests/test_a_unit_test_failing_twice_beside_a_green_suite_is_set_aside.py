@@ -104,6 +104,21 @@ def test_the_release_is_not_held_by_a_test_set_aside_and_names_it_as_a_note(tmp_
     assert not any(completion_verdict.is_blocking(g) for g in named)
 
 
+def test_the_release_does_not_name_a_set_aside_test_that_passes_in_its_own_unit_run(tmp_path, monkeypatch):
+    """Measured on three delivered products: tests set aside early and fixed later were still listed at release."""
+    monkeypatch.setenv("UNIT_TEST_QUARANTINE", "on")
+    monkeypatch.setenv("MEASURE_ONCE", "on")
+    fixed = f"tests/test_b.py{W}test_fixed"
+    (tmp_path / ".harness").mkdir()
+    (tmp_path / quarantine.STORE).write_text(json.dumps({"seen": {}, "set_aside": {
+        fixed: {"why": quarantine.WHY, "file": "app/tests/test_b.py", "moved_to": ""}}}))
+    monkeypatch.setattr(ci, "the_unit_run_kept", lambda root, command: {"unit": {fixed: "passed"}, "found": True})
+
+    update = _released(tmp_path, monkeypatch, [])
+
+    assert not [g for g in update.get("completion_gaps") or [] if quarantine.SET_ASIDE in str(g)]
+
+
 def test_a_green_round_raises_the_unit_run_until_every_failing_test_is_set_aside(tmp_path, monkeypatch):
     from app.acceptance import unstable
 

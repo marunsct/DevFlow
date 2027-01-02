@@ -18,6 +18,9 @@ _CLAIMS = (
     re.compile(rf"(?i)\bthere (?:is|are) no ({_LIST}){_ENDS}"),
     re.compile(rf"(?i)({_LIST})\s+(?:(?:does|do) not exist|(?:is|are) absent|(?:was|were) never written"
                rf"|(?:is|are) missing{_ENDS})"),
+    # The finding opens with the file, then says where it was asked for, then that it is not there.
+    re.compile(rf"(?i)^\s*({_FILE})\s+(?:is|was)\s+(?:in|named|listed|planned|part|required|asked)\b"
+               r"(?:(?!\.\s|\n).){0,300}?\band\s+(?:does not exist|is absent|was never written)\b"),
 )
 def _there(root: Path, name: str) -> bool:
     from app.tools.repository import IGNORED_DIRECTORIES

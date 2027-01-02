@@ -28,6 +28,9 @@ def _product(tmp_path, *names):
     CLAIM,
     "`shop/test/app.test.ts` does not exist. The plan lists it in scope.",
     "`shop/test/` is absent, so store.test.ts and app.test.ts were never written.",
+    # Measured on a service run: a README the harness wrote after the review was still listed as missing at release.
+    "`shop/test/app.test.ts` is in this sprint's in-scope file list (docs/plan.md:20, docs/plan.md:31) and does not "
+    "exist in the project directory. A reader has no instructions.",
 ])
 def test_named_files_that_are_there_disprove_the_claim(tmp_path, text):
     root = _product(tmp_path, "validate.test.ts", "store.test.ts", "app.test.ts")
@@ -40,6 +43,7 @@ def test_named_files_that_are_there_disprove_the_claim(tmp_path, text):
     "There is no app.test.ts handling of an empty title.",
     "shop/test/app.test.ts is missing the case of an empty title.",
     "The list is not sorted.",
+    "`shop/test/app.test.ts` is in scope and the route it names does not exist.",
 ])
 def test_a_claim_the_files_do_not_disprove_stands(tmp_path, text):
     root = _product(tmp_path, "validate.test.ts", "app.test.ts")

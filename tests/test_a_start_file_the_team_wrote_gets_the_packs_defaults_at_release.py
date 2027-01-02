@@ -17,7 +17,7 @@ import pytest
 
 from app import completion_verdict
 from app.acceptance import junit, stranger_replay, suite
-from app.acceptance.criteria import number
+from app.acceptance.criteria import Criterion, number
 from app.graph import delivery
 from app.stacks import contract, pack_named, release_docs
 from app.stacks.custom_setup import PROVEN_SETUP, pack_from
@@ -130,14 +130,48 @@ def test_the_defaults_follow_its_comments_options_and_move_to_its_own_folder_and
     ': "${DATA_DIR:=./store}"\nexec python3 server.py',
     "DATA_DIR=./store exec python3 server.py",
     "export DATA_DIR=./store\nexec python3 server.py",
-    '[ -z "$DATA_DIR" ] && { echo "set DATA_DIR" >&2; exit 2; }\nexec python3 server.py',
+    '[ -z "$DATA_DIR" ] && DATA_DIR=./store\nexport DATA_DIR\nexec python3 server.py',
 ])
-def test_a_start_file_that_sets_or_checks_the_data_folder_itself_is_left_as_it_is(tmp_path, line):
+def test_a_start_file_that_gives_the_data_folder_itself_is_left_as_it_is(tmp_path, line):
     start = f"#!/bin/sh\n{line}\n"
     root = _a_proven_setup(tmp_path, start=start)
 
     assert release_docs.default_what_the_start_reads(root) == []
     assert (root / "notes" / "start.sh").read_text() == start
+
+
+@pytest.mark.parametrize("guard", [
+    '[ -z "$DATA_DIR" ] && { echo "set DATA_DIR" >&2; exit 2; }',
+    'if [ -z "${DATA_DIR:-}" ]; then\n  echo "DATA_DIR is not set" >&2\n  exit 1\nfi',
+    'DATA_DIR="${DATA_DIR:-}"\nif [ -z "$DATA_DIR" ]\nthen echo "DATA_DIR is not set" >&2; exit 1; fi',
+])
+def test_a_start_file_that_stops_without_the_data_folder_is_given_its_default(tmp_path, guard):
+    """Measured on a delivered product: the start file's own check stopped a stranger's start, and was read as giving
+    the setting a default, so the release gave none."""
+    root = _a_proven_setup(tmp_path, start=f'#!/bin/sh\n{guard}\necho "started in $DATA_DIR"\n')
+
+    release_docs.default_what_the_start_reads(root)
+
+    started = subprocess.run(["sh", "start.sh"], cwd=root / "notes", capture_output=True, text=True, timeout=30,
+                             env={"PATH": os.environ.get("PATH", ""), "PORT": "8123"})
+    assert (started.returncode, started.stdout) == (0, "started in data\n")
+
+
+def test_a_start_asked_to_refuse_without_the_data_folder_is_given_no_default(tmp_path):
+    start = '#!/bin/sh\n[ -n "$DATA_DIR" ] || exit 1\nexec python3 server.py\n'
+    root = _a_proven_setup(tmp_path, start=start)
+    suite.save_criteria(tmp_path, [
+        Criterion("AC-001", "The service exits with 1 when DATA_DIR is not set.", "brief")])
+
+    assert release_docs.default_what_the_start_reads(root) == []
+
+
+def test_a_default_a_later_pass_took_out_is_no_longer_said_to_be_given(tmp_path):
+    root = _a_proven_setup(tmp_path)
+    release_docs.default_what_the_start_reads(root)
+    (root / "notes" / "start.sh").write_text("#!/bin/sh\nexec python3 server.py --data data\n")
+
+    assert release_docs.what_the_start_was_given(root) == []
 
 
 def test_a_start_file_that_is_not_a_shell_script_is_named_not_changed(tmp_path):

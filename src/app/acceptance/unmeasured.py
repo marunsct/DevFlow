@@ -125,6 +125,24 @@ def why(outcome: Any, *, reached_tests: bool = False) -> str:
     return ""
 
 
+#: The exit codes of a program stopped by a signal from outside (kill, terminate), as a shell and as Python give them.
+_STOPPED_BY_A_SIGNAL = frozenset({"137", "143", "-9", "-15"})
+
+
+def stopped_from_outside(outcome: Any, *, reached_tests: bool = False) -> str:
+    """Why a test run a signal stopped before it reported any test measured nothing; "" for any other run.
+
+    Measured on one release: the containers were stopped while the unit tests ran, their output ended partway with no
+    report, and the product was called not deliverable for unit tests that "did not compile or start"; all 75 passed.
+    A command the harness itself ended, at its time or memory limit, says so in `error`: that is the product's.
+    """
+    if not isinstance(outcome, dict) or reached_tests or outcome.get("error"):
+        return ""
+    code = str(outcome.get("returncode", "")).strip()
+    return f"the run was stopped by a signal (exit {code}) before it reported a test" \
+        if code in _STOPPED_BY_A_SIGNAL else ""
+
+
 def in_the_repairs(repairs: Any) -> str:
     """The note of an install not taken among a measurement's repairs; ""."""
     return next((str(note) for note in repairs or () if str(note).startswith(NOT_INSTALLED)), "")
@@ -169,9 +187,11 @@ def taken(root: str | Path) -> None:
         pass
 
 
-def last(root: str | Path) -> str:
-    """Why the last measurement could not be taken, when no measurement has been taken since; ""."""
+def last(root: str | Path, stage: str = "") -> str:
+    """Why the last measurement could not be taken, when no measurement has been taken since; "". With `stage`, only
+    when it was that stage's."""
     try:
-        return str(json.loads((Path(root) / RECORD_FILE).read_text(encoding="utf-8")).get("why") or "")
+        kept = json.loads((Path(root) / RECORD_FILE).read_text(encoding="utf-8"))
+        return str(kept.get("why") or "") if not stage or kept.get("stage") == stage else ""
     except (OSError, ValueError, AttributeError):
         return ""

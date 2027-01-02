@@ -85,6 +85,9 @@ FRESH_INSTALL_FAILS = "the product's install fails on a fresh checkout of what s
 #: How the note opens when the replay's own network stopped the fresh install (a host not resolved, a fetch cut off):
 #: not a product failure, so the start is replayed in the workspace and nothing blocks (LF.2394).
 INSTALL_NOT_CHECKED = "Not checked whether the product installs on a fresh checkout of what ships: "
+#: How the note opens when the CI file's test command was stopped from outside both times it was run: not checked, not
+#: failing.
+CI_NOT_CHECKED = "Not checked whether the CI file's test command passes as written:"
 #: What a start gap adds when the start ran on a fresh checkout, installed by the product's own install commands.
 ON_A_FRESH_INSTALL = "on a fresh checkout of what ships, installed by its own install commands"
 
@@ -915,6 +918,7 @@ def _the_start_in(root: Path, project: str, pack: Any, record: dict[str, Any], r
 def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], runner: Runner | None) -> str:
     """A gap when the CI file's test command fails as written; "" when it passes, or there is none to run."""
     from app import ci
+    from app.acceptance import unmeasured
     from app.stacks.scaffold import _exit_code
 
     files = sorted({*root.glob(".github/workflows/*.y*ml"), *((root / project).glob(".github/workflows/*.y*ml")
@@ -962,6 +966,12 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
 
                 junit.clear(root / project / pack.unit_report)
             outcome = runner(argv, "test", folder) or {}
+            if unit_step and _failed_without_a_report(root, outcome):
+                # A run that says nothing of any test is measured once more, and one stopped both times is not checked.
+                outcome = runner(argv, "test", folder) or {}
+                stopped = _failed_without_a_report(root, outcome) and unmeasured.stopped_from_outside(outcome)
+                if stopped:
+                    return f"{CI_NOT_CHECKED} `{step[:200]}`: {stopped}, twice."
             if "returncode" not in outcome:
                 logger.info("The stranger replay could not run the CI step %s: %s", step[:200],
                             str(outcome.get("error") or "")[:200])
@@ -974,6 +984,17 @@ def _the_ci_run(root: Path, project: str, pack: Any, record: dict[str, Any], run
                 said = "\n".join(str(outcome.get(k) or "") for k in ("stdout", "stderr"))
                 return _gap(f"{CI_COMMAND_FAILS}`{step[:200]}` exited {code}: {_printed(said)}")
     return ""
+
+
+def _failed_without_a_report(root: Path, outcome: dict[str, Any]) -> bool:
+    """Whether the pack's unit step ended with a failing code of its own and wrote no report."""
+    from app import ci
+    from app.stacks.scaffold import _exit_code
+
+    if "returncode" not in outcome or outcome.get("error") or _exit_code(outcome) == 0:
+        return False
+    read = ci.unit_outcomes_in_the_pack_s_report(root)
+    return read is not None and not read[1]
 
 
 def _the_locked_suite_passed_in_full(root: Path) -> bool:
@@ -1088,7 +1109,7 @@ def what_a_stranger_finds(repo_root: str | Path, *, runner: Runner | None = None
     return gaps
 
 
-__all__ = ["CI_COMMAND_FAILS", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "INSTALL_NOT_CHECKED", "NO_START_LINE",
+__all__ = ["CI_COMMAND_FAILS", "CI_NOT_CHECKED", "FRESH_CHECKOUT", "FRESH_INSTALL_FAILS", "INSTALL_NOT_CHECKED", "NO_START_LINE",
            "ON_A_FRESH_INSTALL",
            "README_START_FAILS", "STRANGER_REPLAY_FAILS", "answered_well",
            "ci_steps", "on_this_port", "the_route_to_ask", "the_start_lines", "the_test_steps", "what_a_stranger_finds"]

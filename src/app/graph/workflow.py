@@ -4641,7 +4641,9 @@ def _run_unit_tests_procedurally(repo_root: str) -> tuple[bool | None, str]:
             return runner(cmd, "test", project) or {}
 
         def not_taken(answered: dict[str, Any]) -> str:
-            return unmeasured.why(answered, reached_tests=any(junit.read(report).tests for report in reports))
+            reached = any(junit.read(report).tests for report in reports)
+            return (unmeasured.why(answered, reached_tests=reached)
+                    or unmeasured.stopped_from_outside(answered, reached_tests=reached))
 
         outcome = unmeasured.once_more(measure, not_taken)
         if not_taken(outcome):

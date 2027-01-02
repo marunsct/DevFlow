@@ -7,9 +7,9 @@ no fixer closed is still the product's at release, so each probe that applies is
 finds is carried into `completion_gaps` in the very words the round's defect gave a fixer.
 
 The probes are the round's own (`interface_contract`'s server-error, emptied-field and kept-when-empty probes,
-`wrong_shape_body_probe`, `concurrent_write_probe`, `edge_probe`, `round_trip_probe`, `page_probe`,
-`encoding_mark_probe`), each on its own switch as at a round (the round-trip, kept-when-empty and byte-order-mark
-probes have none); a probe that cannot run says nothing, except the byte-order-mark probe: a product that reads text
+`wrong_shape_body_probe`, `concurrent_write_probe`, `edge_probe`, `round_trip_probe`,
+`kept_connection_probe`, `page_probe`, `encoding_mark_probe`), each on its own switch as at a round (the round-trip,
+kept-connection, kept-when-empty and byte-order-mark probes have none); a probe that cannot run says nothing, except the byte-order-mark probe: a product that reads text
 files it could not ask is named in a note (LF.2085). The foundation smoke's documentation step is asked too, alone
 (LF.2143): a page that answers the documentation or schema paths the product's documents name is a gap whether or not
 the locked suite asked them.
@@ -28,12 +28,13 @@ STILL_FINDS = "At release a harness probe still finds: "
 
 def _the_openings() -> tuple[str, ...]:
     """How the defect of each probe asked here opens, as the round raises it."""
-    from app.acceptance import (concurrent_write_probe, edge_probe, encoding_mark_probe, interface_contract, page_probe,
-                                round_trip_probe)
+    from app.acceptance import (concurrent_write_probe, edge_probe, encoding_mark_probe, interface_contract, kept_connection_probe,
+                                page_probe, round_trip_probe)
 
     return (interface_contract.SERVER_FAILED, interface_contract.EMPTIED_FIELD_ACCEPTED, interface_contract.KEPT_EMPTY_REFUSED,
             concurrent_write_probe.CONCURRENT_WRITES_LOST, edge_probe.EDGE_CASES_FAILED, page_probe.PAGE_CHECK_FAILED,
-            round_trip_probe.ROUND_TRIPS_FAILED, encoding_mark_probe.ENCODING_MARK_READ)
+            round_trip_probe.ROUND_TRIPS_FAILED, kept_connection_probe.CONNECTION_BROKEN,
+            encoding_mark_probe.ENCODING_MARK_READ)
 
 
 def carries_a_finding(defect: Any) -> bool:
@@ -103,6 +104,14 @@ def what_the_probes_still_find(repo_root: str | Path, *, runner: Any = None) -> 
             gaps.append(STILL_FINDS + round_trip_probe.round_trip_description(trips))
     except Exception:  # noqa: BLE001
         logger.debug("Could not ask the round-trip probe again at release", exc_info=True)
+    try:
+        from app.acceptance import kept_connection_probe
+
+        broken = kept_connection_probe.kept_connection_errors(repo_root, runner=runner) or []
+        if broken:
+            gaps.append(STILL_FINDS + kept_connection_probe.kept_connection_description(broken))
+    except Exception:  # noqa: BLE001
+        logger.debug("Could not ask the kept-connection probe again at release", exc_info=True)
     try:
         from app.acceptance import page_probe
 

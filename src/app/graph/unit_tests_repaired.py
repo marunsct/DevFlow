@@ -413,7 +413,7 @@ def repaired(root: str | Path, *, model: Any, measure: Callable[[], tuple[bool |
             return write_approved_artifact(where, path, content)
 
         try:
-            fix_by_rewriting(defect, base, model, specification=specification, stack=stack,
+            fix_by_rewriting(defect, base, model, may_name_another=False, specification=specification, stack=stack,
                              may_write=lambda path, _name=name: path == _name, write=write, files=[name])
         except Exception as error:  # noqa: BLE001 - the file goes back below
             from app.models.call_gate import raise_if_the_run_stopped

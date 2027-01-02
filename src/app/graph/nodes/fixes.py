@@ -644,7 +644,7 @@ def _repaired_forward(
             asked, root, fix_model or ctx.model or ctx.building_model,
             specification=state.get("technical_specification"),
             stack=getattr(state.get("stack_selection"), "technology_stack", None),
-            may_write=may_write, files=[path for path in files if may_write(path)],
+            may_write=may_write, files=[path for path in files if may_write(path)], may_name_another=False,
         )
     except Exception as error:  # noqa: BLE001 - reverted as before
         degraded("fix.repair_forward", error)

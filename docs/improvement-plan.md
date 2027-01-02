@@ -550,6 +550,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   counted. Fix: say it only when no locked test fails, else "every locked test of the criteria not deferred passes",
   with the number that fail. Review of both: `2027-01-02-m2-textkit-lib-notes-api-rust-fourth.md`.
 
+- M2.52 A database the brief asks for cannot be used from a fresh install. medium-1 asks for PostgreSQL when a database URL is set;
+  three of four finished whole runs shipped with no driver in any dependency file (17/17 hidden each time, as no
+  hidden test covers it). In the last, the specification left it out "because no database server can run here". The
+  check (LF.2134) finds it at release and only writes a note. Fix: run that check on the specification's dependency
+  list and after the work orders, as a defect for the builder; at release a missing driver holds the release once. And
+  tell the architect: what cannot be tested here is still built, and named as not tested. Add a hidden test that installs
+  from the dependency files and opens the configured engine. Review: `2027-01-02-m2-medium-1-whole-fourth.md`.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

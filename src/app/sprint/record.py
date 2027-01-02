@@ -65,7 +65,8 @@ def findings_of(review: Any, source: str, round_number: int) -> list[dict[str, A
 
 
 def with_dispositions(
-    findings: Sequence[Mapping[str, Any]], *, completed: bool, more_sprints: bool
+    findings: Sequence[Mapping[str, Any]], *, completed: bool, more_sprints: bool,
+    reviews: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Each finding with what became of it, decided by where it sits in the sprint.
 
@@ -74,14 +75,15 @@ def with_dispositions(
     "what you said last time". One that did not block, from the last round of
     an accepted sprint, was neither fixed nor forgotten: it is carried forward,
     or listed as a known issue when no sprint follows. In a sprint that did not
-    pass, everything from its last round is still open.
+    pass, everything from its last round is still open. `reviews` are the marks the sprint's milestone reviews left
+    (`review_rounds`), which say what a later review answered when the sprint was sent round again.
     """
     if not findings:
         return []
-    last = max(int(f.get("round", 0) or 0) for f in findings)
+    from app.sprint.review_rounds import from_the_last_review
+
     out: list[dict[str, Any]] = []
-    for finding in findings:
-        final_round = int(finding.get("round", 0) or 0) == last
+    for finding, final_round in zip(findings, from_the_last_review(findings, reviews)):
         if not completed:
             disposition = "open - the sprint did not pass" if final_round else "sent back for revision"
         elif not final_round:
@@ -95,16 +97,18 @@ def with_dispositions(
 
 
 def carried_from(
-    findings: Sequence[Mapping[str, Any]], sprint_number: int
+    findings: Sequence[Mapping[str, Any]], sprint_number: int,
+    reviews: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[str]:
     """The findings the next sprint's lead must take or decline, as one line each."""
     if not findings:
         return []
-    last = max(int(f.get("round", 0) or 0) for f in findings)
+    from app.sprint.review_rounds import from_the_last_review
+
     lines: list[str] = []
     seen: set[str] = set()
-    for finding in findings:
-        if int(finding.get("round", 0) or 0) != last or finding.get("gating"):
+    for finding, standing in zip(findings, from_the_last_review(findings, reviews)):
+        if not standing or finding.get("gating"):
             continue
         description = _flat(finding.get("description"))
         if not description or description.lower() in seen:

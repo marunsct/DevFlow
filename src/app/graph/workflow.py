@@ -620,6 +620,8 @@ class WorkflowGraphState(TypedDict, total=False):
     # what the last sprint left for this one's lead to take or decline; and what
     # the harness saw fail repeatedly. See `app.sprint.record`.
     sprint_findings: list[dict[str, Any]]
+    # What each milestone review of this sprint had before it (`sprint.review_rounds`).
+    sprint_reviews: list[dict[str, Any]]
     nothing_left_but_carried: str | None
     # The failed attempts ("sprint index:attempts") whose locked tests the QA lead has judged.
     disputed_sprints: list[str]
@@ -7146,8 +7148,10 @@ def _record_sprint_summary(
         record = {
             "work_orders": sprint_record.work_order_outcomes(plan, state.get("specialist_outputs") or {}),
             "defect_log": sprint_record.defect_log(cycle),
-            "findings": sprint_record.with_dispositions(findings, completed=completed, more_sprints=more),
-            "carried_forward": sprint_record.carried_from(findings, sprint_index + 1) if completed else [],
+            "findings": sprint_record.with_dispositions(
+                findings, completed=completed, more_sprints=more, reviews=state.get("sprint_reviews")),
+            "carried_forward": sprint_record.carried_from(
+                findings, sprint_index + 1, state.get("sprint_reviews")) if completed else [],
             "lessons": sprint_record.lessons_from(
                 read_transcript(run_id, {"tool_call", "tool_result"}) if run_id else [], since=since
             ),

@@ -39,7 +39,9 @@ CEILINGS = {
     # added "followed by three-count summary lines" to a mode the brief said prints the top words instead.
     # 14,100 since a group of values compared in a normal form is reported in that form (LF.1317): two more runs of
     # that brief printed "The 3", the count's key as first read, while their locked suites passed.
-    "principal_architect": 14_100,
+    # 14,750 since a brief's examples open a list, names are ordered as a person reads them, and a limit the
+    # specification adds gives no answer the brief does not (M2.46, M2.44, M2.31): the tests copied each fault.
+    "principal_architect": 14_750,
     "technical_lead": 10_800,
     "stack_selector": 10_100,
     "senior_architect_reviewer": 9_500,

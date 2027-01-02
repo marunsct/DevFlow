@@ -111,6 +111,8 @@ To watch on the first runs with them:
 - T2 Built smaller: the edge probe asks each id route with `²` (LF.2610). The reader that tries any request a review names is left out (3 of 300 runs).
 - T3 An exact value the specification gives for a term the brief defines (a word pattern) is checked against the brief's own words.
 - T4 wordstats-cli's quality tests: a leading apostrophe and Windows line ends (before the next Measure run starts, never during it).
+- T5 A product whose error handler answers an unexpected failure with a plain 400 and writes nothing to its log hides the cause from every
+  fixer (medium-2: 17 tests on one 400, two fixes beside the cause). To check first: how many stored products do it, and what it cost.
 
 - Next Measure run: two groups crossed over 39 briefs x 4. Judging: R2, `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`,
   `EXPECTED_VALUES_WORKED_OUT_BLIND`, `UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF`. One pass: R1, R6, R7. Judged on hidden and quality marks, the share of

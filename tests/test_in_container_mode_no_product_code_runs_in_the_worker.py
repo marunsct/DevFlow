@@ -29,6 +29,11 @@ class _Done:
         self.stdout, self.stderr, self.returncode = stdout, "", returncode
 
 
+def _reads_the_repository_only(argv: list[str]) -> bool:
+    """The harness's own git, with the repository's hooks and file monitor off: it lists files and runs no product code."""
+    return argv[0] == "git" and "core.hooksPath=/dev/null" in argv and "core.fsmonitor=false" in argv
+
+
 class _Processes:
     """Every process the worker starts: a `docker` one is answered by `answer(argv)`, any other is refused."""
 
@@ -47,7 +52,8 @@ class _Processes:
         raise OSError("a worker process was started")
 
     def outside_a_container(self) -> list[list[str]]:
-        return [argv for argv in self.started if Path(argv[0]).name != "docker"]
+        return [argv for argv in self.started
+                if Path(argv[0]).name != "docker" and not _reads_the_repository_only(argv)]
 
     def containers(self) -> list[list[str]]:
         return [argv for argv in self.started if Path(argv[0]).name == "docker" and argv[1:2] == ["run"]]

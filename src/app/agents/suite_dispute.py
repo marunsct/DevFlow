@@ -23,7 +23,7 @@ import logging
 import re
 
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -75,7 +75,7 @@ def _causes_of(failing: Sequence[tuple[str, str, str]]) -> list[str]:
 
 
 def the_failures_to_show(
-    failing: Sequence[tuple[str, str, str]], named_by_the_harness: Sequence[str] = (),
+    failing: Sequence[tuple[str, str, str]], named_by_the_harness: Sequence[str] = (), first: Iterable[str] = (),
 ) -> list[tuple[str, str, str]]:
     """The failing tests the QA lead is shown: all of them when they fit; else one for each different way they fail,
     taken criterion by criterion, before a second of any, and those the harness already names itself last.
@@ -87,6 +87,8 @@ def the_failures_to_show(
     first, a helper signing in with no password - were never in the window, so no dispute could rule on them and the
     fixers never reached the product's real fault behind them. With `DISPUTE_SEES_EVERY_CAUSE` on, the window widens to
     one test for each different way they fail, up to `MOST_CAUSES`.
+
+    `first`: the tests a fixer declared impossible, shown before any other (`graph.declared_impossible`, LF.2472).
     """
     failing = list(failing)
     already = set(named_by_the_harness)
@@ -97,8 +99,10 @@ def the_failures_to_show(
         most = max(MOST_TESTS, min(MOST_CAUSES, len({cause for _, cause in fresh})))
     if len(failing) <= most:
         return failing
-    shown: list[tuple[str, str, str]] = []
-    seen: set[str] = set()
+    wanted = list(first)
+    chosen = sorted((entry for entry in entries if entry[0][0] in wanted), key=lambda entry: wanted.index(entry[0][0]))
+    shown: list[tuple[str, str, str]] = [item for item, _ in chosen][:most]
+    seen: set[str] = {cause for _, cause in chosen[:most]}
     while len(shown) < most:
         # One new way of failing for each criterion in turn, so no one criterion's tests fill the window.
         taken: set[str] = set()
@@ -239,6 +243,16 @@ structured_verdict_switch = _StructuredDisputeVerdict()
 
 from app.agents.brief_over_spec import QA_RULE  # the rule the suite's writer was given
 
+#: Measured: a dispute corrected the line that failed and left the same mistake two lines below it, and the sprint was
+#: planned again for a right product; another let a test stand that never gives an input the contract requires.
+EVERY_LINE_OF_THE_TEST = (
+    "Judge the whole test, not only the line that failed: read each of its steps and each value it expects, before and "
+    "after that line, for a right product must pass them all. The same mistake often stands in the test more than once, "
+    "and a step that leaves out an input the interface requires makes the test impossible although every check in it is "
+    "fair. When you name a test, give every line of it that is wrong and what each should be, for its repair corrects "
+    "what you name."
+)
+
 #: What decides what a test may expect; the writers of a later sprint's tests are told it too (`by_sprint.note`).
 THE_PRODUCT_S_CODE_IS_NOT_THE_STANDARD = (
     "The product's code is not the standard: what "
@@ -257,7 +271,7 @@ _SYSTEM_PROMPT = (
     "records than it created, a state it never brought about, a way of picking out its own records that "
     "does not match every record it made), or it asks for something the "
     "criterion and the brief do not. A test the product fails because the product is wrong is "
-    "not named: that is the product's to fix. " + THE_PRODUCT_S_CODE_IS_NOT_THE_STANDARD + " "
+    "not named: that is the product's to fix. " + EVERY_LINE_OF_THE_TEST + " " + THE_PRODUCT_S_CODE_IS_NOT_THE_STANDARD + " "
     + QA_RULE.lstrip("- ").strip() + " "
     "An empty answer is a good answer. You write no code and no files."
     "\n\n" + STRUCTURED_RESPONSE_RULE
@@ -295,7 +309,7 @@ def noted_at_the_lock(failing: Sequence[tuple[str, str, str]], open_problems: Se
 def build_dispute_request(
     failing: Sequence[tuple[str, str, str]], test_code: str, brief: str, measured: Sequence[str] = (),
     *, noted: Sequence[str] = (), shared_service: bool = False, found_in_the_code: Sequence[str] = (), suggested_by_the_code: Sequence[str] = (),
-    named_by_the_harness: Sequence[str] = (),
+    named_by_the_harness: Sequence[str] = (), declared: Mapping[str, str] | None = None,
 ) -> dict[str, list[dict[str, str]]]:
     """The QA lead's input: (test name, criterion, failure) for each, the suite's code, the brief, and what was measured.
 
@@ -305,9 +319,12 @@ def build_dispute_request(
     absence its own locator could never give. `suggested_by_the_code`: `suite.what_the_code_suggests_of`, what may
     explain a failure and is weighed, never taken as proof. Measured on one run: fixers worked forty minutes on a product
     while the test looked inside an item by a text its own action had taken off it. `named_by_the_harness`: tests the
-    harness sends to the repair by itself, shown only when room is left (`the_failures_to_show`).
+    harness sends to the repair by itself, shown only when room is left (`the_failures_to_show`). `declared`: what a
+    builder or fixer said of a test it calls impossible; such a test is shown first (`graph.declared_impossible`).
     """
-    chosen = the_failures_to_show(failing, named_by_the_harness)
+    from app.graph import declared_impossible
+
+    chosen = the_failures_to_show(failing, named_by_the_harness, declared or ())
     # The same characters in all, however many are shown.
     chars = min(FAILURE_CHARS, FAILURE_CHARS * MOST_TESTS // max(1, len(chosen)))
     shown = "\n\n".join(
@@ -348,6 +365,7 @@ def build_dispute_request(
             "product can pass a test above, name that test.\n\n"
             if noted else ""
         )
+        + declared_impossible.for_the_judge(declared or {}, [name for name, _, _ in chosen])
         + (ONE_SHARED_SERVICE if shared_service else "")
         + f"--- The suite's code ---\n{test_code}\n\n"
         + (f"--- The brief ---\n{brief.strip()[:4000]}\n\n" if brief.strip() else "")

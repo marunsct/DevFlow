@@ -41,6 +41,7 @@ def outcome(
     confirmed: Iterable[str] = (),
     isolation_faults: Iterable[str] = (),
     product_faults: Iterable[str] = (),
+    declared_not_shown: Iterable[str] = (),
 ) -> dict[str, Any]:
     """One dispute's decision: what the QA lead was shown, what its ruling named, and what the harness kept locked."""
     refused = [(str(name), str(why)) for name, why in refused]
@@ -59,6 +60,8 @@ def outcome(
         # as the product's (it failed under the whole suite) and told to the fixers (LF.1708-1709).
         "isolation_faults": names_in(isolation_faults),
         "product_faults": names_in(product_faults),
+        # Declared impossible by a fixer, with no room among those shown; first at the next dispute (LF.2472).
+        "declared_not_shown": list(map(str, declared_not_shown)),
     }
     repaired = set(record["isolation_faults"])
     kept = {*(set(record["passed_alone"]) - repaired), *record["service_stopped"], *record["past_the_cap"]}
@@ -85,6 +88,7 @@ def summary(record: dict[str, Any]) -> str:
             ("product_faults", "at fault in the product beside the suite"), ("service_stopped", "service stopped"),
             ("past_the_cap", "past the cap"),
             ("confirmed_past_the_cap", "confirmed past the cap"), ("missing", "missing from the suite"),
+            ("declared_not_shown", "declared impossible and not reached"),
         )
         if record.get(key)
     )

@@ -492,7 +492,11 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
     # itself last (LF.2142): measured on a medium run's copy, six tests refused at one helper filled it.
     named_by_the_harness = [*(name for name, _ in shown_by_the_code), *refused_by_a_limit,
                             *(name for name, _, _ in failing if "missing from locked suite" in name)]
-    in_view = [name for name, _, _ in the_failures_to_show(failing, named_by_the_harness)]
+    # First of all the tests a fixer declared impossible; those with no room are kept for the next dispute (LF.2472).
+    from app.graph import declared_impossible
+
+    declared = declared_impossible.declared(state, root, failing)
+    in_view = [name for name, _, _ in the_failures_to_show(failing, named_by_the_harness, declared)]
     # The files of the tests judged first, so the cut never falls on them (LF.1618).
     code = acceptance_suite.the_code_for_a_dispute(root, in_view)
     # What may explain a failing test's failure without ruling the test out: weighed by the judge, never reopened alone.
@@ -514,7 +518,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
                                   shared_service=shares_one_service(root),
                                   found_in_the_code=list(dict.fromkeys(finding for _, finding in shown_by_the_code)),
                                   suggested_by_the_code=list(dict.fromkeys(item for _, item in suggested_by_the_code)),
-                                  named_by_the_harness=named_by_the_harness,
+                                  named_by_the_harness=named_by_the_harness, declared=declared,
                                   noted=noted_at_the_lock(failing, acceptance_suite.open_problems_still_true(
                                       root, state.get("acceptance_open_problems") or []))),
             str(state.get("dispute_reason") or ""),
@@ -538,8 +542,10 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
         criteria_of={name: criterion for name, criterion, _ in failing},
     )
     called_wrong = list(named)
-    # The ruling on each test judged first, which the unit tests tied to it wait for (LF.2384).
-    locked_test_judged_first.rule(root, [name for name, _, _ in failing], called_wrong, answer,
+    # The ruling on each test judged first, which the unit tests tied to it wait for (LF.2384). Only on a test the judge
+    # was shown: one with no room was taken as ruled for, and never judged again (LF.2472).
+    declared_not_shown = declared_impossible.not_reached(root, declared, in_view)
+    locked_test_judged_first.rule(root, in_view, called_wrong, answer,
                                   attempt=_this_attempt(state))
     # A failing test that fails the same way as one the judge ruled wrong - one line of a shared helper with one
     # answer, or one error thrown - goes to the same repair, as one fault (LF.2403).
@@ -664,7 +670,7 @@ def acceptance_dispute_node(state: WorkflowGraphState, config: RunnableConfig, c
             # By the rulings themselves, so each is the name `passed_alone` records for it.
             isolation_faults=[ruling for ruling in passed_alone
                               if any(line.startswith(str(ruling).rstrip()) for line in isolation_faults)],
-            product_faults=[name for name, _ in product_faults],
+            product_faults=[name for name, _ in product_faults], declared_not_shown=declared_not_shown,
         )
         dispute_outcomes.write(root, record, sprint=_this_attempt(state))
         record_decision(

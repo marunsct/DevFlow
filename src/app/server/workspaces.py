@@ -113,6 +113,12 @@ def resolve_within_workspace(workspace: str | Path, relative_path: str) -> Path:
     return resolved
 
 
+def workspace_of(run_id: str, tenant_id: str | None = None) -> Path | None:
+    """The workspace allocated to `run_id`, whatever its label; None when there is none."""
+    root = workspace_root() / tenant_segment(tenant_id)
+    return next((path for path in root.glob(f"*-{run_id}") if path.is_dir()), None) if run_id else None
+
+
 def delete_workspace(workspace: str | Path) -> None:
     """Remove a run's workspace, refusing anything outside the configured root.
 
@@ -135,5 +141,6 @@ __all__ = [
     "safe_label",
     "a_tenant_of_their_own",
     "tenant_segment",
+    "workspace_of",
     "workspace_root",
 ]

@@ -242,7 +242,8 @@ start)
   code=$(echo "$answer" | tail -n 1)
   echo "$answer" | sed '$d'
   if [ "$code" != "202" ]; then
-    echo "not started: the server answered HTTP $code" >&2
+    why=$(echo "$answer" | sed '$d' | "$PY" -c 'import json,sys;print(json.load(sys.stdin).get("detail") or "")' 2>/dev/null || true)
+    echo "not started: the server answered HTTP $code${why:+: $why}" >&2
     # 428: a confirmation is missing - a red brief (CONFIRM_LARGE=1) or, with FRONTIER=true, a paid model (CONFIRM_PAID=1).
     [ "$code" != "428" ] || echo "a confirmation is missing (said above): CONFIRM_LARGE=1 for a red brief, CONFIRM_PAID=1 for a paid model" >&2
     curl -s -X DELETE "$API/api/runs/$run" -H "Authorization: Bearer $token" >/dev/null

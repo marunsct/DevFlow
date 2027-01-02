@@ -534,6 +534,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   against its own specification, with a message that does not fit, and four shipped unit tests kept names that say "still
   answers 201". A fix that turns a test's expected result round renames the test too. Review:
   `2027-01-02-m2-notes-api-ruby-fourth.md`.
+  Second proven case: guestbook-app (arm line 141, 9/9). The specification says a `created_at` in the request is ignored;
+  the edge check wants a bad one refused. A fixer added the refusal, the code review's fix removed it, and the probe then
+  helped to make the product "not deliverable". A field the specification says the server sets or ignores is not probed
+  for bad values; a 2xx answer that does not hold the sent value is no finding.
 
 - M2.49 A test a fixer showed to be impossible was never judged. medium-2 whole, 12:51 JST 01-02: the clerk test orders one
   unit of a product, then expects the product to be exactly as before, stock included (10 expected, 9 found). The fixer
@@ -581,6 +585,14 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   assertions, through the unit-test reader, not the raw output; and when a hold leaves a short list of named unit tests
   failing, each goes to one fix of its own before the release. Review:
   `reports/product-reviews/2027-01-02-m2-notes-api-stale-knowledge-fourth.md`.
+- M2.56 The interface contract names a page element by its HTML id, and the region check reads it as the accessible name
+  (guestbook-app, arm line 141, 9/9 but "not deliverable": `list "entries-list"`). The list is always on the page; three
+  fixer attempts and a second plan could not close the finding, and its text never says the name is what is missing. Six
+  runs with kept transcripts have a finding of this check; two or three of them (`bookmark-list`, `entries`) look like ids
+  too, not checked one by one. Fix: when the specification is checked, a contract name that the same specification uses as
+  an id (`#entries-list`) goes back once for the name a person reads; in the region check, an element of the right role
+  whose id is that name counts as present, and a finding says "the list has no accessible name" when that is the cause.
+  Review: `reports/product-reviews/2027-01-02-m2-guestbook-app-fourth.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

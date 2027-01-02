@@ -150,6 +150,20 @@ def test_the_testing_task_gets_the_other_tasks_contract():
     assert contract_for_testing(code, [code, testing]) == ""
 
 
+def test_what_several_work_orders_promise_is_given_once():
+    """Measured: one order split into eleven parts carried every case in each part, and the contract of one testing
+    order took about 380,000 characters, more than its stage's window leaves."""
+    shared = [f"id: AC-{n}; criterion: the rule {n}; tests: [...]" for n in range(1, 30)]
+    parts = [_order("backend", test_cases=shared, interfaces=[f"part_{n}() -> int"]) for n in range(11)]
+    testing = _order("testing", test_cases=[])
+
+    text = contract_for_testing(testing, [*parts, testing])
+
+    assert [text.count(case) for case in shared] == [1] * 29
+    assert all(f"part_{n}() -> int" in text for n in range(11))
+    assert text.count("29 given above with an earlier work order") == 10
+
+
 def test_an_empty_work_order_adds_nothing():
     assert brief_for(SpecialistTask(specialist_role="backend", task_description="Do it.")) == ""
 

@@ -906,7 +906,12 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
             # back and the memory now stands in for it.
             held_back.append(f"{path} ({', '.join(later[path])})")
             continue
-        if path in by_definitions:
+        # A file chosen to be held first - what the stage wrote and read, after a summary - is held whole where it fits,
+        # and as its definitions only where it does not (M2.41: held as definitions, each was read again whole).
+        if path in by_definitions and (path not in under_review or chosen_ranges):
+            if under_review and not chosen_ranges and used + len(by_definitions[path]) > budget_characters:
+                left_out.append(path)
+                continue
             parts.append(by_definitions[path])
             used += len(by_definitions[path])
             continue
@@ -919,7 +924,12 @@ def render(repo_root: str | Path, budget_characters: int, focus: str = "",
 
             block = f"=== {path} {numbered_as or NUMBERED_MARK}\n{numbered(text)}\n"
             if len(text) > LARGEST_FILE_CHARACTERS or used + len(block) + outline_room(path) > review_room:
-                left_out.append(path)
+                shorter = by_definitions.get(path, "")
+                if shorter and used + len(shorter) + outline_room(path) <= review_room:
+                    parts.append(shorter)
+                    used += len(shorter)
+                else:
+                    left_out.append(path)
                 continue
             parts.append(block)
             held[path] = text

@@ -751,6 +751,13 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     replay_held_for = replay_at_release.gaps_to_hold_for(
         state, replayed, attempts_left=int(state.get("release_attempts") or 0) < MAX_RELEASE_ATTEMPTS)
+    # With `RELEASE_HOLD_ONE_FIXER`: one fixer on the files it names first, then the replay again.
+    from app.graph import hold_with_one_fixer
+
+    left = hold_with_one_fixer.after_one_fixer(state, ctx, root, replay_held_for)
+    if left is not None:
+        gaps = [gap for gap in gaps if gap not in replayed] + left
+        replay_held_for = replay_at_release.gaps_to_hold_for(state, left, attempts_left=True)
     if replay_held_for:
         text = replay_at_release.the_work(replay_held_for)
         logger.warning("Release held back once for %d stranger replay gap(s)", len(replay_held_for))

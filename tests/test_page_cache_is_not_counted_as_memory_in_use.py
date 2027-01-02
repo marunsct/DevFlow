@@ -29,6 +29,14 @@ def test_clean_page_cache_is_headroom(tmp_path, monkeypatch):
     assert resources.enough_headroom(GiB, state)[0] is True
 
 
+def test_slab_memory_the_kernel_can_take_back_is_headroom(tmp_path, monkeypatch):
+    """Measured with eight runs live: commands were refused while hundreds of megabytes were such slab memory."""
+    _a_cgroup(tmp_path, monkeypatch, current=int(7.4 * GiB),
+              stat={"anon": 5 * GiB, "active_file": 0, "inactive_file": 0, "slab_reclaimable": 2 * GiB})
+
+    assert resources.read_resource_state().memory_in_use < int(5.5 * GiB)
+
+
 def test_dirty_pages_still_count_as_in_use(tmp_path, monkeypatch):
     _a_cgroup(tmp_path, monkeypatch, current=int(7.45 * GiB),
               stat={"anon": GiB, "active_file": 4 * GiB, "inactive_file": int(2.4 * GiB),

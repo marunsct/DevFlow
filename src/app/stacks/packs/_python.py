@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Callable, Sequence
 
 from app.stacks.held_back import HeldBack
@@ -141,11 +142,11 @@ def pytest_selection(argv: Sequence[str], due: Sequence[str], files: Sequence[st
 def pytest_exclusion(argv: Sequence[str], names: Sequence[str]) -> tuple[str, ...] | None:
     """The suite's command asking pytest for every test but the functions `names`; or None.
 
-    `-k` reads its expression as words matched against each test's name, so only names that are plain identifiers are
-    asked for, and a command that already chooses by `-k` is left as it is.
+    `-k` reads its expression as words matched against each test's name, so only names it reads as one word - a
+    function's, or one case of it, `test_total[may-3]` - are asked for, and a command that already chooses by `-k` is left as it is.
     """
     argv = list(argv)
-    left_out = [name for name in dict.fromkeys(names) if name.isidentifier()]
+    left_out = [name for name in dict.fromkeys(names) if re.fullmatch(r"[A-Za-z_]\w*(?:\[[\w:+./-]+\])?", name)]
     if "-k" in argv or not left_out or len(left_out) != len(set(names)):
         return None
     return (*argv, "-k", " and ".join(f"not {name}" for name in left_out))

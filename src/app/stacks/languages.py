@@ -324,7 +324,7 @@ _COUNT_EXPECTED_GOT = (
     r"(?i:got|actual)\W{0,4}(?P<got>\d+)\b[^\n\d]{0,20}?(?i:expected|want(?:ed)?)\W{0,4}(?P<expected>\d+)\b",
 )
 #: `test('name', ...)`, `it("name", ...)`, `t.test(...)`: node:test, Jest, Vitest, Mocha.
-_JS_TEST_STARTS = (r"(?m)^[ \t]*(?:await\s+)?(?:\w+\.)?(?:it|test)\s*\(\s*(?P<q>['\"`])(?P<name>.*?)(?P=q)",)
+_JS_TEST_STARTS = (r"(?m)^[ \t]*(?:await\s+)?(?:\w+\.)?(?:it|test)\s*\(\s*(?P<q>['\"`])(?P<name>(?:\\.|(?!(?P=q)).)*)(?P=q)",)
 _JS_MORE_THAN_EXPECTED = (
     # node:assert's strictEqual: actual !== expected; its error's own fields.
     r"(?P<got>\d+) !== (?P<expected>\d+)",

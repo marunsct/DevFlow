@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from app.acceptance import junit
+from app.acceptance import junit, suite_parts
 from app.acceptance.failure_said import what_it_said
 from app.acceptance.criteria import Criterion, from_records
 from app.stacks import contract, test_runners
@@ -205,7 +205,7 @@ def undefer_what_a_test_now_carries(repo_root: str | Path) -> list[str]:
         def still_as_judged(cid: str) -> bool:
             tests = judged.get(cid) or {}
             return bool(tests) and all(
-                name not in sent and name in now and now[name].strip() == str(body).strip()
+                name not in sent and (_the_body_of(name, now) or "").strip() == str(body).strip()
                 for name, body in tests.items())
 
         stale = sorted(cid for cid, why in deferred(repo_root).items()
@@ -215,6 +215,13 @@ def undefer_what_a_test_now_carries(repo_root: str | Path) -> list[str]:
         return stale
     except Exception:  # noqa: BLE001 - a deferral that stays is what it was
         return []
+
+
+def _the_body_of(name: str, bodies: Mapping[str, str]) -> str | None:
+    """A test's code by its name, or by its name without the case a runner adds to it; None when neither is there."""
+    from app.acceptance.repair_outcome import its_own_name
+
+    return bodies.get(name, bodies.get(its_own_name(name)))
 
 
 #: Where the tests a deferral was judged on are kept, each with its code as judged, by criterion.
@@ -228,7 +235,8 @@ def record_judged_unpassable(repo_root: str | Path, judged: dict[str, list[str]]
         state = _state(repo_root)
         kept = dict(state.get(JUDGED_UNPASSABLE) or {})
         for cid, names in judged.items():
-            found = {name: bodies[name] for name in dict.fromkeys(names) if name in bodies}
+            # One case of a parametrized test is known by the case, and kept with the test's code.
+            found = {name: body for name in dict.fromkeys(names) if (body := _the_body_of(name, bodies)) is not None}
             if found:
                 kept[cid] = found
         state[JUDGED_UNPASSABLE] = kept
@@ -312,7 +320,7 @@ def judged_again(repo_root: str | Path, result: AcceptanceResult) -> AcceptanceR
 
 #: A test declared with a free-text title: `test('[AC-3] ...')`, `it("...")`,
 #: `test.describe('...')`, Go/Rust/Java names are identifiers like Python's.
-_TITLED = re.compile(r"""\b(?:test|it|describe|scenario)(?:\.\w+)*\(\s*(['"`])(.+?)\1""")
+_TITLED = re.compile(r"\b(?:test|it|describe|scenario)(?:\.\w+)*\(\s*" + suite_parts.TITLE)
 _NAMED = re.compile(r"\b(?:def|func|fn|void|function)\s+(\w*(?:test|Test|TEST)\w*)")
 
 
@@ -327,7 +335,7 @@ def declared_tests(repo_root: str | Path) -> list[tuple[str, str]]:
             continue
         shown = path.relative_to(root).as_posix()
         for match in _TITLED.finditer(text):
-            found.append((shown, match.group(2)))
+            found.append((shown, suite_parts.said(match.group(2))))
         for match in _NAMED.finditer(text):
             found.append((shown, match.group(1)))
     return found
@@ -700,7 +708,8 @@ def a_repair_that_made_it_worse(repo_root: str | Path, result: AcceptanceResult)
     # Against the better of the suite before the repair and the repair's best version so far: measured on one run, a
     # version that passed fewer than the best but more than before stayed, and was locked at the limit.
     best = the_best_of_the_repair(repo_root)
-    if _no_worse_than(tests, passed, before) and (not best or _no_worse_than(tests, passed, best)):
+    if suite_repair.no_worse_than(repo_root, result, before) and (
+            not best or suite_repair.no_worse_than(repo_root, result, best)):
         return ""
     changed = best.get("changed") or []
     came_back = (
@@ -732,9 +741,12 @@ def _counted(result: AcceptanceResult) -> tuple[int, int]:
     return _run_and_passed(result.report.passed, result.report.failed)
 
 
-def _no_worse_than(tests: int, passed: int, than: dict[str, Any]) -> bool:
-    """Whether a measurement runs no fewer tests and passes no fewer than `than` ({"tests", "passed"})."""
-    return tests >= int(than.get("tests") or 0) and passed >= int(than.get("passed") or 0)
+def a_repair_ran_fewer_tests(repo_root: str | Path, result: AcceptanceResult) -> bool:
+    """Whether the suite under repair runs fewer tests than it was locked with: a repair that took cases out of a test
+    it was sent for is read by the QA lead, never locked again on the checks alone (LF.2468)."""
+    from app.acceptance import suite_repair
+
+    return result.ran and _counted(result)[0] < int(suite_repair.before(repo_root).get("tests") or 0)
 
 
 def the_best_of_the_repair(repo_root: str | Path) -> dict[str, Any]:
@@ -751,7 +763,7 @@ def keep_the_best_of_the_repair(repo_root: str | Path, result: AcceptanceResult,
     measured it no worse than the suite before the repair and than the best kept so far: no fewer tests run, no fewer
     passing, with the product started. Whether it was kept. `put_back` when the harness, not the writers, left it.
 
-    A version that passes more by running fewer tests is never kept: a loss of tests is not a gain. A suite no
+    A version that lost a test it was not sent for is never kept: a loss of tests is not a gain. A suite no
     different from its lock is not kept either: the lock is what comes back without one. No model call. Never raises.
     """
     from app.acceptance import suite_repair
@@ -799,11 +811,11 @@ def _put_back_from(root: Path, kept_in: Path, said: str) -> list[str]:
 
 
 def _declared_in(text: str) -> set[str]:
-    return {m.group(2) for m in _TITLED.finditer(text or "")} | {m.group(1) for m in _NAMED.finditer(text or "")}
+    return {suite_parts.said(m.group(2)) for m in _TITLED.finditer(text or "")} | {m.group(1) for m in _NAMED.finditer(text or "")}
 
 
 def _skipped_in(text: str) -> set[str]:
-    return {m.group(2) for m in _WRITTEN_SKIPPED.finditer(text or "")}
+    return {suite_parts.said(m.group(2)) for m in _WRITTEN_SKIPPED.finditer(text or "")}
 
 
 def tests_a_repair_would_drop(repo_root: str | Path, relative_path: str, content: str) -> list[str]:
@@ -857,7 +869,10 @@ def _the_tests_of(text: str) -> tuple[str, dict[str, str]]:
     titles = None
     if not starts:
         found = list(_A_PYTHON_TEST.finditer(text))
-        starts, titles = [m.start() for m in found], [m.group(1) for m in found]
+        # A test begins at its decorators: read at its `def`, they were the test's above it (LF.2467).
+        begins = [(test.title, test.start) for test in suite_parts.python_tests(text) or []]
+        starts = [at for _, at in begins] or [m.start() for m in found]
+        titles = [title for title, _ in begins] or [m.group(1) for m in found]
     if not starts:
         return text, {}
     tests: dict[str, str] = {}
@@ -866,8 +881,7 @@ def _the_tests_of(text: str) -> tuple[str, dict[str, str]]:
         if titles is not None:
             tests[titles[at]] = block
             continue
-        titled = _A_TEST_TITLE.match(block)
-        tests[titled.group(1) if titled else f"#{at}"] = block
+        tests[suite_parts.title_of_the_call(block) or f"#{at}"] = block
     return text[:starts[0]], tests
 
 
@@ -956,9 +970,11 @@ def put_back_tests_the_repair_was_not_sent_for(repo_root: str | Path) -> list[st
             text = path.read_text(encoding="utf-8", errors="replace")
             if text == locked[relative]:
                 continue
-            before_head, before = _the_tests_of(locked[relative])
-            after_head, after = _the_tests_of(text)
-            changed_helpers = _helpers_changed(before_head, after_head)
+            # A test's own code alone: a table or helper that stands beside a test is every test's that reads it, and
+            # its correction is never put back as a change to the test above it (LF.2467).
+            before_shared, before = suite_parts.read(locked[relative])
+            after_shared, after = suite_parts.read(text)
+            changed_helpers = _helpers_changed(before_shared, after_shared)
             changed = text
             for title, block in after.items():
                 if title not in before or block == before[title] or title.startswith("#"):
@@ -1160,9 +1176,9 @@ def only_the_repaired_tests_changed(repo_root: str | Path) -> bool:
         for name, text in now.items():
             if text == locked[name]:
                 continue
-            before_head, before = _the_tests_of(locked[name])
-            after_head, after = _the_tests_of(text)
-            if before_head != after_head or set(before) != set(after):
+            before_shared, before = suite_parts.read(locked[name])
+            after_shared, after = suite_parts.read(text)
+            if before_shared != after_shared or set(before) != set(after):
                 return False
             for title, block in after.items():
                 if block == before[title]:
@@ -2332,7 +2348,7 @@ def _nothing_from_the_product_by_suffix() -> dict[str, tuple[Callable[[str, str,
 
 _NOTHING_FROM_THE_PRODUCT = _nothing_from_the_product_by_suffix()
 #: Where a test's body begins in a spec file: `test('name'`, `it("name"`.
-_A_TEST_STARTS = re.compile(r"""^\s*(?:test|it)(?:\.\w+)?\(\s*(['"`])(.+?)\1""", re.M)
+_A_TEST_STARTS = re.compile(r"^\s*(?:test|it)(?:\.\w+)?\(\s*" + suite_parts.TITLE, re.M)
 
 
 def _the_tests_sources(repo_root: str | Path) -> dict[str, tuple[str, str]]:
@@ -2344,7 +2360,7 @@ def _the_tests_sources(repo_root: str | Path) -> dict[str, tuple[str, str]]:
             starts = list(_A_TEST_STARTS.finditer(text))
             for index, match in enumerate(starts):
                 end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
-                found.setdefault(match.group(2).strip(), (text[match.start():end], path.suffix.lower()))
+                found.setdefault(suite_parts.said(match.group(2)).strip(), (text[match.start():end], path.suffix.lower()))
     except Exception:  # noqa: BLE001 - the failure messages alone, as before
         return {}
     return found
@@ -2356,7 +2372,7 @@ def _the_tests_files(repo_root: str | Path) -> dict[str, Path]:
     try:
         for path in suite_files(repo_root):
             for match in _A_TEST_STARTS.finditer(path.read_text(encoding="utf-8", errors="replace")):
-                found.setdefault(match.group(2).strip(), path)
+                found.setdefault(suite_parts.said(match.group(2)).strip(), path)
     except Exception:  # noqa: BLE001 - the failure messages alone, as before
         return {}
     return found
@@ -2849,7 +2865,7 @@ def _what_the_report_lost(
             if path.suffix.lower() not in _BRACKETED_SUITE_FILES:
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
-            declared = [(match.start(), match.group(2)) for match in _TITLED.finditer(text)]
+            declared = [(match.start(), suite_parts.said(match.group(2))) for match in _TITLED.finditer(text)]
             held = [at for at, name in declared if _in_the_report(name, reported)]
             if not held:
                 continue  # none of the file's tests ran: the file, not the report (`_a_file_the_runner_does_not_collect`)
@@ -3384,7 +3400,7 @@ def vacuous_green(repo_root: str | Path, result: AcceptanceResult) -> list[str]:
 #: A test declared skipped in the text, in the spellings of the runners that use titled tests:
 #: `test.skip(`, `it.fixme(`, `describe.todo(` and `xit(`; group 2 is its title.
 _WRITTEN_SKIPPED = re.compile(
-    r"""(?:\b(?:test|it|describe|scenario)(?:\.\w+)*\.(?:skip|fixme|todo)|\bx(?:it|test|describe))\(\s*(['"`])(.+?)\1""")
+    r"(?:\b(?:test|it|describe|scenario)(?:\.\w+)*\.(?:skip|fixme|todo)|\bx(?:it|test|describe))\(\s*" + suite_parts.TITLE)
 
 
 def tests_the_runner_skipped(repo_root: str | Path, result: AcceptanceResult) -> list[str]:
@@ -3405,7 +3421,7 @@ def tests_the_runner_skipped(repo_root: str | Path, result: AcceptanceResult) ->
     written: list[str] = []
     for path in suite_files(repo_root):
         try:
-            written.extend(m.group(2) for m in _WRITTEN_SKIPPED.finditer(path.read_text(encoding="utf-8", errors="replace")))
+            written.extend(suite_parts.said(m.group(2)) for m in _WRITTEN_SKIPPED.finditer(path.read_text(encoding="utf-8", errors="replace")))
         except OSError:
             continue
     nothing_failed = not any(test.outcome == "failed" for test in result.report.tests)
@@ -6482,10 +6498,6 @@ def tests_that_hold_a_summary_of_a_shared_store_exactly(repo_root: str | Path, r
     return whole_store_summaries.findings(repo_root, result)
 
 
-#: A test's title, from its declaration.
-_A_TEST_TITLE = re.compile(r"""test\s*\(\s*['"`]([^'"`]*)['"`]""")
-
-
 #: A test's declaration, not a regular expression's `.test(`: that would cut a test in two where it reads the file.
 _A_TEST_DECLARED = re.compile(r"(?<![.\w$])(?:test|it)(?:\.(?:only|fixme|fail|slow))?\s*\(")
 _A_DECLARED_TITLE = re.compile(r"""(?:test|it)(?:\.\w+)?\s*\(\s*['"`]([^'"`]*)['"`]""")
@@ -7577,7 +7589,7 @@ def _the_tests_at(repo_root: str | Path, finding: str) -> list[str]:
         path = files[0]
     text = path.read_text(encoding="utf-8", errors="replace")
     python = path.suffix.lower() == ".py"
-    starts = [(match.start(), match.group(1 if python else 2).strip())
+    starts = [(match.start(), suite_parts.said(match.group(1 if python else 2)).strip())
               for match in (_A_PYTHON_TEST if python else _A_TEST_STARTS).finditer(text)]
     lengths = [text.count("\n", 0, at) + 1 for at, _ in starts]
     titles: list[str] = []
@@ -7691,7 +7703,7 @@ def the_code_for_a_dispute(repo_root: str | Path, names: Sequence[str], most: in
         except OSError:
             continue
         python = path.suffix.lower() == ".py"
-        titles = [match.group(1 if python else 2).strip()
+        titles = [suite_parts.said(match.group(1 if python else 2)).strip()
                   for match in (_A_PYTHON_TEST if python else _A_TEST_STARTS).finditer(text)]
         holds = any(_fails(title, [name]) for title in titles for name in names)
         files.append((0 if holds else 2, path.relative_to(root).as_posix(), text))

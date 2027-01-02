@@ -1201,6 +1201,7 @@ def _the_repair_measured(root: str | Path) -> tuple[list[str], Any, str]:
     that leaves the suite worse is undone first, and the repair is judged as it was written.
     """
     as_repaired = _the_suite_s_files(root)
+    corrected = suite.test_bodies(root)
     untouched = suite.put_back_tests_the_repair_was_not_sent_for(root)
     if untouched:
         logger.warning("Put back %d test(s) the repair was not sent for: %s", len(untouched), ", ".join(untouched[:8]))
@@ -1218,6 +1219,11 @@ def _the_repair_measured(root: str | Path) -> tuple[list[str], Any, str]:
         if not suite.a_repair_that_made_it_worse(root, kept):
             logger.warning("Putting back %s broke the suite; the repair's version is kept", ", ".join(untouched[:4]))
             return suite.gaps(root), kept, ""
+    if untouched:
+        # A correction put back unseen is not lost: the test, failing, goes to the dispute before a fixer (LF.2470).
+        from app.graph import locked_test_judged_first
+
+        locked_test_judged_first.contest_what_was_put_back(root, untouched, corrected, result)
     return problems, result, worse
 
 
@@ -1304,6 +1310,11 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     problems.extend(suite.repairs_that_dropped_checks(root))
     # Nor take out the input that told its case apart for one other tests already give (LF.2431).
     problems.extend(suite_against_itself.repairs_that_dropped_their_distinguishing_input(root))
+    # Nor ask one control for another text than a test that passes does: sent back once, while a round is left (LF.2469).
+    if rounds < MAX_ACCEPTANCE_ROUNDS:
+        from app.acceptance import repaired_against_the_suite
+
+        problems.extend(repaired_against_the_suite.findings(root, result))
     if not result.ran:
         problems.append(
             f"The suite does not run: {result.problem}.\n{result.output[-1500:]}".strip()
@@ -1541,7 +1552,8 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
     graded: dict[str, str] | None = None
     update: dict[str, Any] = {}
     # Plan item 10: a repair that changed only the tests sent for it is judged by the checks above, not reviewed again.
-    targeted = not problems and suite.targeted_repair_switch.enabled() and suite.only_the_repaired_tests_changed(root)
+    targeted = not problems and suite.targeted_repair_switch.enabled() and suite.only_the_repaired_tests_changed(
+        root) and not suite.a_repair_ran_fewer_tests(root, result)
     if targeted:
         logger.info("The reopened suite changed only the tests sent for repair; locked again on the harness's checks")
     # A repair whose findings all stopped holding, with nothing changed, is the suite the QA lead approved at its lock.

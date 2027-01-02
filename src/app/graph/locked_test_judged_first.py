@@ -45,7 +45,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -233,10 +233,49 @@ def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], t
         return []
 
 
+#: The failing tests whose correction by a repair sent for others was put back, each with what it had changed.
+PUT_BACK_UNSEEN = "put_back_unseen"
+
+
+def contest_what_was_put_back(root: str | Path | None, titles: Iterable[str], corrected: Mapping[str, str],
+                              result: Any) -> list[str]:
+    """Keep as contested each of `titles` - tests put back as locked, the repair not having been sent for them - that
+    fails on the product as it is, with the lines the repair had written (`corrected`: each test's code as the repair
+    left it). Measured on one run: a repair put a wrong expectation right in passing, it was put back three times, and a
+    fixer then bent the product to it. The titles kept. Never raises (LF.2470)."""
+    try:
+        from app.acceptance import suite
+        from app.acceptance.repair_outcome import its_own_name
+
+        if not root or not getattr(result, "ran", False):
+            return []
+        failed = {its_own_name(test.name) for test in result.report.tests if test.outcome == "failed"}
+        now = suite.test_bodies(root)
+        kept: dict[str, str] = {}
+        for title in titles:
+            if its_own_name(title) not in failed or title not in corrected:
+                continue
+            as_locked = {" ".join(line.split()) for line in now.get(title, "").splitlines()}
+            wrote = [text for line in corrected[title].splitlines()
+                     if (text := " ".join(line.split())) and text not in as_locked]
+            if wrote:
+                kept[title_of(title)] = ("a repair sent for other tests changed this one too, and it was put back as "
+                                         "locked unread. The repair had written: " + " | ".join(wrote))[:MOST_EVIDENCE_CHARS]
+        if kept:
+            data = _read(root)
+            data[PUT_BACK_UNSEEN] = {**(data.get(PUT_BACK_UNSEEN) or {}), **kept}
+            _write(root, data)
+        return list(kept)
+    except Exception:  # noqa: BLE001 - the test is judged as before
+        logger.debug("Could not keep the corrections put back", exc_info=True)
+        return []
+
+
 def contested_at_the_lock(root: str | Path | None, name: Any) -> str:
     """The line the locked test `name` - a title, or a runner's measured name in any of its forms - was locked
-    contested on, or "" (LF.2430)."""
-    kept = _read(root).get("contested_at_the_lock") or {}
+    contested on (LF.2430), or what a repair had corrected in it before it was put back (LF.2470), or ""."""
+    data = _read(root)
+    kept = {**(data.get(PUT_BACK_UNSEEN) or {}), **(data.get("contested_at_the_lock") or {})}
     title = title_of(name)
     found = kept.get(title) or next((line for each, line in kept.items() if each in (_bare(title), _bare(str(name)))),
                                     None)
@@ -590,12 +629,22 @@ def before_the_fixer(state: Any, cycle: Any, index: int) -> dict[str, Any] | Non
         # A test locked contested - the reading against the brief, confirmed in the texts, said it asserts a result
         # the brief never gives - goes to the dispute at its first failure, before any fixer (LF.2430).
         contested = {name: line for name, _, _ in failing if (line := contested_at_the_lock(root, name))}
+        # So does one that wants a named control without the words the specification fixes for it, where the product
+        # shows them: a fixer would take them out (LF.2471).
+        from app.acceptance import fixed_page_text
+        from app.agents.specification_rulings import _the_specification
+
+        fixed_texts = _the_specification(state.get("technical_specification"), root) if failing else ""
+        contested |= {name: line for name, _, message in failing
+                      if name not in contested and (line := fixed_page_text.judged_first(fixed_texts, message))}
         tries = failed_fix_tries(cycle, index) if failing else 0
         if failing and (tries >= 1 or contested):
             names = [name for name, _, _ in failing] if tries >= 1 else list(contested)
             why = evidence(state, root, names, defect=defect)
             for name, line in contested.items():
-                said = f"it was locked contested: {' '.join(line.split())[:MOST_EVIDENCE_CHARS]}"
+                said = " ".join(line.split())[:MOST_EVIDENCE_CHARS]
+                if contested_at_the_lock(root, name):
+                    said = f"it was locked contested: {said}"
                 if not any(line[:80] in item for item in why.get(name, [])):
                     why[name] = [*why.get(name, []), said]
             followed = _followed_the_specification(root, defect)
@@ -779,7 +828,7 @@ def held_for_a_ruling(root: str | Path | None, keys: Iterable[str]) -> str:
 
 
 __all__ = ["ASKED", "HELD", "OPENING", "PASSES_NOW", "RECORD_KIND", "RULINGS", "SUPPORTS_THE_LOCKED_TEST",
-           "SUPPORTS_THE_OTHER_SIDE", "after_a_batch_revert", "after_a_revert", "before_the_fixer", "contest_at_the_lock",
+           "SUPPORTS_THE_OTHER_SIDE", "after_a_batch_revert", "after_a_revert", "before_the_fixer", "contest_at_the_lock", "contest_what_was_put_back",
            "contested_at_the_lock", "contested_entries", "contested_in", "evidence",
            "held_for_a_ruling", "link", "link_a_candidate", "link_a_kept_fix", "link_a_revert", "names_the_test",
            "reason", "rule", "ruling_on", "the_brief_s_sentences", "title_of"]

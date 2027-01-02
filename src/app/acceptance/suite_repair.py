@@ -14,7 +14,7 @@ This module alone writes `.harness/suite-repair.json`, and the suite's repair ch
 - `versions`: version 0 is the lock as measured before the repair; each later one is a measured version of the suite
   - who left it (`writers`, or `put back` by the harness), its digest, the tests run (a skipped test did not run),
   passed and failed, whether the product started, the failing names, and the sent tests it had changed;
-- `best`: the index of the version that ran the most tests and, among those, passed the most. Its files are kept under
+- `best`: the index of the last version that lost nothing against the one before it (`no_worse_than`). Its files are kept under
   `.harness/suite-repair/vN/`; version 0's are the lock's snapshot. A version measured while the product did not start
   is never the best: it measured nothing about the tests.
 
@@ -98,7 +98,7 @@ def opened(repo_root: str | Path, tests: list[str], bodies: dict[str, str], *, o
 
     `on` is what sent them (`ON_THE_CHECKS`, `ON_A_JUDGEMENT`), when the caller knows: a test first sent on the checks
     and then by a judgement is held to the judgement's rule (`suite.tests_left_unrepaired`)."""
-    from app.acceptance import suite
+    from app.acceptance import repair_outcome, suite
 
     record = read(repo_root)
     if not record:
@@ -106,7 +106,7 @@ def opened(repo_root: str | Path, tests: list[str], bodies: dict[str, str], *, o
         lock = {"by": "lock"}
         if last.get("ran"):
             tests_run, passed = suite._run_and_passed(int(last.get("passed") or 0), int(last.get("failed") or 0))
-            lock.update(tests=tests_run, passed=passed)
+            lock.update(tests=tests_run, passed=passed, outcomes=repair_outcome.of_the_saved(last))
         record = {"opened": {"at": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()),
                              "lock_version": suite._state(repo_root).get("lock_version")},
                   "sent": {}, "versions": [lock], "best": 0}
@@ -145,6 +145,14 @@ def shown(repo_root: str | Path, tests: list[str]) -> None:
         logger.debug("The tests the harness showed could not be marked: %s", error)
 
 
+def marked(repo_root: str | Path, key: str) -> None:
+    """Keep `key` as done for this repair; gone with the record at the lock. Nothing when no repair is open."""
+    record = read(repo_root)
+    if record:
+        record[key] = True
+        _write(repo_root, record)
+
+
 def shown_by_the_harness(repo_root: str | Path) -> set[str]:
     """The tests under repair whose fault the harness itself showed - sent on its checks alone, or marked `shown` - and
     so may lose a check the repair finds cannot hold; every other test keeps each check it was locked with (LF.2010)."""
@@ -152,9 +160,34 @@ def shown_by_the_harness(repo_root: str | Path) -> set[str]:
 
 
 def before(repo_root: str | Path) -> dict[str, Any]:
-    """What the suite measured before the repair ({"tests", "passed"}); {} when that was never measured."""
+    """What the suite measured before the repair ({"tests", "passed", "outcomes"}); {} when that was never measured."""
     versions = read(repo_root).get("versions") or [{}]
-    return {key: versions[0][key] for key in ("tests", "passed") if key in versions[0]} if "tests" in versions[0] else {}
+    kept = ("tests", "passed", "outcomes")
+    return {key: versions[0][key] for key in kept if key in versions[0]} if "tests" in versions[0] else {}
+
+
+def ruled_wrong(repo_root: str | Path) -> set[str]:
+    """The tests a judgement sent for repair - a dispute's ruling, a reviewer's finding; empty when no repair is open."""
+    return {str(name) for name, on in (read(repo_root).get("sent_on") or {}).items() if on == ON_A_JUDGEMENT}
+
+
+def no_worse_than(repo_root: str | Path, result: Any, than: dict[str, Any]) -> bool:
+    """Whether the suite as `result` measured it lost nothing against `than`, an earlier version of this repair: no
+    fewer tests run and passing, or - read test by test - nothing lost (`repair_outcome.loses_nothing`, LF.2468)."""
+    from app.acceptance import repair_outcome, suite
+
+    tests, passed = suite._counted(result)
+    if tests >= int(than.get("tests") or 0) and passed >= int(than.get("passed") or 0):
+        return True
+    return repair_outcome.loses_nothing(
+        than.get("outcomes") or {}, _outcomes_of(result), suite._state(repo_root).get("repairing") or [],
+        sorted(ruled_wrong(repo_root)))
+
+
+def _outcomes_of(result: Any) -> dict[str, str]:
+    from app.acceptance import repair_outcome
+
+    return repair_outcome.outcomes({"name": test.name, "outcome": test.outcome} for test in result.report.tests)
 
 
 def best(repo_root: str | Path) -> dict[str, Any]:
@@ -184,10 +217,10 @@ def did_not_start(result: Any) -> bool:
 
 def measured(repo_root: str | Path, result: Any, *, by: str = BY_THE_WRITERS) -> bool:
     """Record the suite as it stands, as `result` measured it, as the repair's next version; keep it as the best when
-    it ran no fewer tests and passed no fewer than the best so far (version 0, the lock, to begin with), the product
+    it lost nothing against the best so far (version 0, the lock, to begin with; `no_worse_than`), the product
     started, and it is not the lock itself. Whether it became the best. No model call. Never raises.
 
-    A version that passes more by running fewer tests is never the best: a loss of tests is not a gain.
+    A version that passes more by losing tests it was not sent for is never the best: a loss of tests is not a gain.
     """
     from app.acceptance import suite
 
@@ -206,6 +239,7 @@ def measured(repo_root: str | Path, result: Any, *, by: str = BY_THE_WRITERS) ->
             "at": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()),
             "digest": hashlib.sha1(json.dumps(now, sort_keys=True).encode("utf-8")).hexdigest()[:16],
             "tests": tests, "passed": passed, "failed": result.report.failed, "started": started,
+            "outcomes": _outcomes_of(result),
             "failing": [str(test.name) for test in result.report.tests if test.outcome == "failed"][:200],
             # The tests sent for repair this version changed: a test a kept version has rewritten is a changed one.
             "changed": sorted(name for name, body in (record.get("sent") or {}).items()
@@ -215,7 +249,7 @@ def measured(repo_root: str | Path, result: Any, *, by: str = BY_THE_WRITERS) ->
         versions.append(version)
         bar = versions[int(record.get("best") or 0)]
         better = bool("tests" in versions[0] and started and now
-                      and now != suite._the_files_of(root / suite.SNAPSHOT_DIR) and suite._no_worse_than(tests, passed, bar))
+                      and now != suite._the_files_of(root / suite.SNAPSHOT_DIR) and no_worse_than(repo_root, result, bar))
         if better:
             number = len(versions) - 1
             kept = root / VERSIONS_DIR / f"v{number}"
@@ -245,5 +279,6 @@ def closed(repo_root: str | Path) -> None:
 
 
 __all__ = ["BY_A_PUT_BACK", "BY_THE_WRITERS", "FILE", "ON_A_JUDGEMENT", "ON_THE_CHECKS", "VERSIONS_DIR", "before", "best",
-           "closed", "did_not_start", "measured", "opened", "read", "sent", "sent_on_the_checks", "shown",
+           "closed", "did_not_start", "marked", "measured", "no_worse_than", "opened", "read",
+           "ruled_wrong", "sent", "sent_on_the_checks", "shown",
            "shown_by_the_harness"]

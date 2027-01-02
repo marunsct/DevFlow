@@ -42,6 +42,8 @@ MOST_MESSAGE = 4_000
 #: A literal in a test file: quoted with ', " or `, on one line, holding a letter.
 _LITERAL = re.compile(r"'([^'\\\n]{2,80})'|\"([^\"\\\n]{2,80})\"|`([^`\\\n$]{2,80})`")
 _A_LETTER = re.compile(r"[A-Za-z]")
+#: A quote written with a backslash in a title.
+_ESCAPED_QUOTE = re.compile(r"\\(['\"`\\])")
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,8 @@ def tests_in(path: str, text: str) -> list[OneTest]:
         for match in pattern.finditer(text):
             name = match.groupdict().get("name") or match.groupdict().get("id") or ""
             if name.strip():
-                starts.setdefault(match.start(), name.strip())
+                # As its runner reports it: a quote written with a backslash in the title is the quote alone.
+                starts.setdefault(match.start(), _ESCAPED_QUOTE.sub(r"\1", name.strip()))
     ordered = sorted(starts.items())
     return [OneTest(name=name, start=start, end=ordered[i + 1][0] if i + 1 < len(ordered) else len(text))
             for i, (start, name) in enumerate(ordered)]

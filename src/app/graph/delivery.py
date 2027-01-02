@@ -656,6 +656,10 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.acceptance.probes_at_release import what_the_probes_still_find
 
     gaps.extend(what_the_probes_still_find(root))
+    # A text the specification fixes for a named control, which the page shows without its words (LF.2471).
+    from app.acceptance import fixed_page_text
+
+    gaps.extend(fixed_page_text.at_release(root, state.get("technical_specification")))
     # With BRIEF_ONLY_EXAMPLES_AT_RELEASE: examples a reader shown only the brief wrote, run against the product; a
     # disagreement is ruled for the brief and names the locked test making the same case (combined plan item 5).
     from app.acceptance import brief_examples

@@ -68,9 +68,12 @@ _README_START_NOT_READ = (
 #: runs it held in the last two batches lost nothing - the product used a word the specification did not (`Remove` for
 #: `delete`). A check that predicts a lost test no more often than chance is named to the reader, not a block.
 _BRIEF_REQUIREMENT_NEVER_BUILT = r"The last sprint was accepted, but the brief has a requirement this run never built"
+#: A text the specification fixes for a named control, which the page shows without its words (LF.2471): a person sees it.
+_A_FIXED_TEXT_NOT_SHOWN = re.escape("At release the page does not show a text the specification fixes:")
 _KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
                            + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ)
-                           + "|" + _AT_AN_ESCALATION + _BRIEF_REQUIREMENT_NEVER_BUILT, re.S)
+                           + "|" + _AT_AN_ESCALATION + _BRIEF_REQUIREMENT_NEVER_BUILT
+                           + "|" + _A_FIXED_TEXT_NOT_SHOWN, re.S)
 #: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
 #: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run
 #: whose unit tests did not all run and pass is not plainly delivered: it reads "delivered with cuts".

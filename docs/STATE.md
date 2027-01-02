@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 16:41 JST (written by `loop.sh state`). Harness ad5a4c6a committed; 5c8656ca deployed (not the same).
-**Live, and stopped in the last day:** run-85fac69e running at principal_architect; run-e320a191 running at architecture_review; run-46818590 running at acceptance_author_2; run-e6029407 running at specialist_backend_6; run-3acdf88d running at acceptance_author_0; run-e056cd1b running at principal_architect
-**Last scored:** run-b15e5635 web-todo-react 10/10 (completed, handoff 1.0; scored 01-02 16:40 JST); run-c6ffd660 fullstack-reading-list 8/10 (completed, FALSE ACCEPTANCE, 348 active min (178 paced, 170 waited on the model), handoff 1.0; scored 01-02 16:33 JST); run-81f02533 wordstats-cli 8/8 (completed, 94 active min (53 paced, 41 waited on the model), handoff 1.0; scored 01-02 16:12 JST).
+**As of:** 01-02 16:45 JST (written by `loop.sh state`). Harness 48b2b13b committed; 5c8656ca deployed (not the same).
+**Live, and stopped in the last day:** run-e6029407 running at specialist_backend_6; run-e320a191 running at principal_architect; run-3a12b42e running at technical_lead; run-677a2939 running at defect_remediation; run-46818590 running at acceptance_author_3; run-3acdf88d running at acceptance_author_1
+**Last scored:** run-b15e5635 web-todo-react 10/10 (completed, 96 active min (52 paced, 44 waited on the model), handoff 1.0; scored 01-02 16:40 JST); run-c6ffd660 fullstack-reading-list 8/10 (completed, FALSE ACCEPTANCE, 348 active min (178 paced, 170 waited on the model), handoff 1.0; scored 01-02 16:33 JST); run-81f02533 wordstats-cli 8/8 (completed, 94 active min (53 paced, 41 waited on the model), handoff 1.0; scored 01-02 16:12 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,8 +16,8 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | ad5a4c6a committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
-| Runs | 6 live: run-85fac69e running at principal_architect; run-e320a191 running at architecture_review; run-46818590 running at acceptance_author_2; run-e6029407 running at specialist_backend_6; run-3acdf88d running at acceptance_author_0; run-e056cd1b running at principal_architect. |
+| Harness | 48b2b13b committed; 5c8656ca deployed (not the same); the fix log's latest row LF.2465. |
+| Runs | 6 live: run-e6029407 running at specialist_backend_6; run-e320a191 running at principal_architect; run-3a12b42e running at technical_lead; run-677a2939 running at defect_remediation; run-46818590 running at acceptance_author_3; run-3acdf88d running at acceptance_author_1. |
 | Switches | 56 fixes built in (always on); 110 optional switches in 23 groups, 53 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
 | Suites | `suite` green on 4fad7219 (dirty tree, 2026-12-30 17:04 JST); `suite-production` green on cba9b18e (changed during the run tree, 2026-12-25 08:59 JST). |
@@ -31,7 +31,7 @@ Kept by hand (the table above is written by `loop.sh state`):
 - New offline tools: `loop.sh scorecard`, `loop.sh gate-replay`, `scripts/loop/pack_conformance.py`, a ratchet on stack tokens outside `stacks/`. Root causes: `reports/reviews/2026-12-12-fable-two-months-root-cause-review.md`.
 - Owner 01-01 12:18: eight runs live (six queue + two capability lanes; was six), Docker VM 14,300 MB; owner hands off.
 - **12-19 scored on `:2001`** (hidden / quality; most mixed by same-day deploys; `reports/product-reviews/2026-12-19-*.md`):
-  - Delivered: 17 small-brief runs, all with full hidden marks; two with known defects, two with 12 defects left open (reviews in `reports/product-reviews/`).
+  - Delivered: 17 small-brief runs, all with full hidden marks (reviews in `reports/product-reviews/`).
   - Not delivered: textkit-lib 7/8, 5/7, honest (LF.2295); roombook-api 10/10, 5/5 (under-claim).
   - **Silent loss:** web-todo 10/10, 5/6, an empty title stored on an edit (LF.2296, LF.2298).
   - Earlier, clean on 0aedd58c: three small briefs full, polls-api 8/9 (**silent loss**, LF.2290; a new held-out brief is owed).

@@ -1748,8 +1748,9 @@ def _thinking_is_off_here(
     reaches it.
     """
     from app.agents.deliberated_reads import stays_off_in, the_last_reply_deliberated_over_a_read
+    from app.agents.ended_while_thinking import asked_again
 
-    return _the_last_reply_was_all_reasoning(messages) or stays_off_in(_the_transcript_stage() or stage_name) or (
+    return asked_again(messages) or _the_last_reply_was_all_reasoning(messages) or stays_off_in(_the_transcript_stage() or stage_name) or (
         max(lost_before, _replies_that_were_all_reasoning(messages)) >= LOST_REPLIES_BEFORE_THINKING_STAYS_OFF
     ) or _a_fix_stage_s_salvaged_replies_turn_thinking_off(
         messages, lost_before, salvaged_before, last_salvaged
@@ -2764,6 +2765,12 @@ def build_settled_answer_middleware(
                             "it to return what it has",
                             stage_name or "?",
                         )
+                from app.agents import ended_while_thinking
+
+                if ended_while_thinking.asked_again(messages):
+                    # Nothing in it to correct: the stage is asked for its next step, its tools kept (LF.2480).
+                    correction = (f"{correction}\n\n{ended_while_thinking.NOTICE}" if correction
+                                  else ended_while_thinking.NOTICE)
                 # The tools go last, after whatever correction was already
                 # due. A schema failure still needs its validation errors -
                 # the model is being asked to answer, and it should know why
@@ -3568,6 +3575,16 @@ def build_settled_answer_middleware(
                         losses,
                     )
                     return {"jump_to": "model"}
+
+            # Nor does a reply that ended by itself with nothing in it, unless the stage has answered (LF.2480).
+            from app.agents import ended_while_thinking
+
+            if (schema is not None and not pending and ended_while_thinking.asked_again(messages)
+                    and _most_recent_answer(messages, schema) is None
+                    and not _answered_through_the_answer_tool(messages, schema)):
+                logger.warning("Stage %s ended a reply with no text and no tool call; asking again in the same "
+                               "conversation rather than ending the stage", stage_name or "?")
+                return {"jump_to": "model"}
 
             # An answer the model put in a file rather than in the response
             # channel is still an answer, and this turn is about to be refused

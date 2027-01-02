@@ -1379,6 +1379,13 @@ def _reviewed_and_locked(state: Any, config: RunnableConfig, ctx: Context) -> di
                            "locked stands", len(unrepaired))
             return kept
     cannot = [*cannot, *unrepaired, *_noted("tests_expecting_a_refusal_for_calling_too_often", refused)]
+    # Read from the suite's text before its first lock, each finding once (LF.2476, LF.2482). None when nothing could
+    # still send it back: it would only be locked as an open problem.
+    if result.ran and (rounds < MAX_ACCEPTANCE_ROUNDS or not suite._state(root).get("cannot_pass_repaired_once")):
+        from app.acceptance import read_before_the_lock
+
+        for check, found in read_before_the_lock.findings(root, _the_specification_on_disk(root)).items():
+            cannot.extend(_noted(check, found))
     problems.extend(cannot)
     # Against the specification's contract, before it is recorded at the lock (the rounds read the locked one).
     problems.extend(_noted("tests_that_want_json_from_a_204", suite.tests_that_want_json_from_a_204(

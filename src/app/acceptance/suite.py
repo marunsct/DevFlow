@@ -7815,9 +7815,11 @@ _ADVICE = (items_found_again_after_an_action, answers_read_without_their_status)
 
 
 def advice_about_the_suite(repo_root: str | Path) -> list[str]:
-    """Every finding of the checks in `_ADVICE`; never raises."""
+    """Every finding of the checks in `_ADVICE`, and where page tests begin differently (LF.2483); never raises."""
     try:
-        return [finding for check in _ADVICE for finding in check(repo_root)]
+        from app.acceptance.read_before_the_lock import first_steps_that_differ
+
+        return [finding for check in (*_ADVICE, first_steps_that_differ) for finding in check(repo_root)]
     except Exception:  # noqa: BLE001 - advice that cannot be read is not given
         logger.debug("Could not read the suite's code for advice", exc_info=True)
         return []

@@ -5,8 +5,8 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-03 02:20 JST (written by `loop.sh state`). Harness 5f768619 committed; 5f768619 deployed.
-**Live, and stopped in the last day:** run-859901e8 running at acceptance_author_1; run-60358bce running at specialist_dispatch; run-70891a9b running at technical_lead; run-1fce6187 failed at failed
+**As of:** 01-03 04:09 JST (written by `loop.sh state`). Harness 70b8649d committed; 70b8649d deployed.
+**Live, and stopped in the last day:** run-859901e8 running at specialist_backend_2; run-caf9e271 running at acceptance_author_1; run-70891a9b running at acceptance_dispute; run-1fce6187 failed at failed
 **Last scored:** run-bbdba09b fullstack-bookmarks 8/8 (completed, mixed, 131 active min (81 paced, 50 waited on the model), handoff 1.0; scored 01-03 02:11 JST); run-e7eb0368 notes-api-go 9/9 (completed, mixed, 127 active min (68 paced, 59 waited on the model), handoff 1.0; scored 01-03 01:49 JST); run-de0ad4f7 tasks-api-change 15/15 (completed, mixed, 111 active min (62 paced, 49 waited on the model), handoff 0.875; scored 01-03 01:06 JST).
 <!-- /state:generated -->
 
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 5f768619 committed; 5f768619 deployed; the fix log's latest row LF.2618. |
-| Runs | 4 live: run-859901e8 running at acceptance_author_1; run-60358bce running at specialist_dispatch; run-70891a9b running at technical_lead; run-1fce6187 failed at failed. |
+| Harness | 70b8649d committed; 70b8649d deployed; the fix log's latest row LF.2622. |
+| Runs | 4 live: run-859901e8 running at specialist_backend_2; run-caf9e271 running at acceptance_author_1; run-70891a9b running at acceptance_dispute; run-1fce6187 failed at failed. |
 | Switches | 56 fixes built in (always on); 118 optional switches in 23 groups, 54 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 5f768619 (clean tree, 2027-01-03 02:02 JST); `suite-production` green on 5f768619 (clean tree, 2027-01-03 02:06 JST). |
+| Suites | `suite` green on 70b8649d (clean tree, 2027-01-03 04:00 JST); `suite-production` green on 70b8649d (clean tree, 2027-01-03 04:05 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -37,7 +37,6 @@ Kept by hand (the table above is written by `loop.sh state`):
   - Earlier, clean on 0aedd58c: three small briefs full, polls-api 8/9 (**silent loss**, LF.2290; a new held-out brief is owed).
 - 12-19 21:00-23:30: 9 runs scored, all mixed (reviews `reports/product-reviews/2026-12-19-*.md`): all hidden tests pass in 8 (reading-list, openhours, pantry, dupes, guestbook, splitbill, accesslog, league);
   signups-api 0/10, **silent loss** (the start file ran the system's Python; fixed, LF.2303). Filed from them: plan section 3.3.
-- Deploys 12-19/20: LF.2290-2306; the latest is d4a48a13 (12-20 about 02:23 JST, live runs resumed).
 - Recurring: suites locked with review holes still open.
 - The model server on :2001 is restarted after a crash with the owner's command (`owner-decisions.md`); its prompt cache grows until about 4 GB is free, so no suite below 12 GB.
 - Hosted medium run run-cbe97dcc: stopped by provider credit 08:52 JST, pin on Sonnet kept, resume after funds (owner). Model served at :2001 (engine 'citron', 8 slots, 2 replicas; a stable cache key or none hits, a fresh key per request does not); the testing runs on it.
@@ -64,8 +63,8 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**01-03 02:10 JST: 5f768619a is live**: LF.2607-LF.2618 (file saving, edge probe, false findings, stale command results, a unit test's
-file) on top of b26e831f (01-02 23:38), the order of work of the deep review, R1-R10 (LF.2570-LF.2606), on top of the Fix batch and its five
+**01-03 04:08 JST: 70b8649d0 is live**: LF.2607-LF.2622 (file saving, edge probe, false findings, stale command results, a unit test's
+file, a start failure raised on its own, the API's start beside a dump, servers for a Python web app) on top of b26e831f (01-02 23:38), the order of work of the deep review, R1-R10 (LF.2570-LF.2606), on top of the Fix batch and its five
 review fixes (8e2ff8c3, 22:54). Both suites green. Always on: honest release sentences, one fix for a failing unit test, cached tokens on the
 run card, `loop.sh replay-check`, chains that go on by measurement. Off until measured: `GREEN_PRODUCT_IN_ONE_PASS`,
 `LOCKED_TEST_JUDGED_AT_ITS_FIRST_FAILURE`, `SPECIFICATION_REVISED_BY_EDITS`, `SUITE_REVIEW_ENDS_WHEN_NOTHING_CLOSES`.
@@ -73,7 +72,9 @@ run card, `loop.sh replay-check`, chains that go on by measurement. Off until me
   notes-api-go (all `mixed_versions`: started on 8e2ff8c3, resumed on b26e831f), then on b26e831f medium-1 chained and fullstack-bookmarks;
   notes-api-falcon. All mixed. Scored: wordstats-cli 8/8, notes-api-change 14/14, web-todo-react 10/10
   (its "known defect" is false, LF.2613), tasks-api-change 15/15, notes-api-go 9/9 (refused wrongly,
-  LF.2618), fullstack-bookmarks 8/8 (two visible faults ship, LF.2619). Next: LF.2619. Watch lists: `docs/improvement-plan.md` ("To watch ...", two lists). Score and review each.
+  LF.2618), fullstack-bookmarks 8/8 (two visible faults ship, LF.2619). Running: medium-2 whole, part 2 of the
+  chained medium-1, notes-api-falcon (rewound 03:45 on LF.2620; its specification names a server that cannot serve the app, LF.2622:
+  repeat the brief if it fails). Watch lists: `docs/improvement-plan.md` ("To watch ...", two lists). Score and review each.
 - **Then** the next Measure run: two groups crossed, 39 briefs x 4, one frozen version (plan, end of the order of work).
 - **Measure run 2 is over** (12-30 13:06 to 01-02 21:57, one version 5c8656ca; `reports/batches/2027-01-02-measure-run-2.md`): 156 small runs, 151
   with every hidden test, 4 real silent losses, one run with nothing delivered; of 149 fully right runs only 77 "delivered".
@@ -81,14 +82,10 @@ run card, `loop.sh replay-check`, chains that go on by measurement. Off until me
 - Switches: `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` **on** since this deploy.
 - **Fable deep review done**: `reports/reviews/2027-01-02-fable-measure-run-2-review.md` joins the five angle reports.
 - Arm queue and lanes of that run: `reports/arms/arm-queue.json` (used up); starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`.
-Deploys of 12-30 before it (all after the frozen week, its Fable review `reports/reviews/2026-12-30-fable-frozen-week-review.md`):
-7f64029a, 1cb35f96, eaa40e65, 02c4209a, 5acfdd68, 5c8656ca = LF.2382-LF.2454 (review items 1-12 less the model halves of 3/7, which are built off-branch
-and replayed on the model, merged only after this run). D built in, E on, A and C off.
 00. **Frozen week (over):** 12-23 08:55 to 12-30 06:51 JST on six versions (history in git, reviews `reports/reviews/2026-12-30-fable-frozen-week-*`).
    Start form for arm runs: `ARM_QUEUE=1 ARMS_KEPT_ON=UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE FRONTIER=false PIN_MODEL=1
    PIN_URL=... PIN_MODEL_NAME=... loop.sh bench`; capability lane `SWITCHES_OFF=MEDIUM_BRIEF_AS_CHAINED_PARTS RUN_NAME="CAP <rig> whole" CONFIRM_LARGE=1`.
    Paused memory-killed runs are not resumed (item 26). Starts gated at 12 GB host free; the RAM guard pauses below it.
-0c. The 12-16 launch path: superseded (00); its still-filed items are plan 3.00 item 36.
 0a. Older items are in git history (this file before 12-15) and `reports/product-reviews/`; still open for the owner: a GitHub token; the failed medium run-9e390449 is not resumed without the owner's word.
 1. Score the live runs when they finish (full run id), update this file, write the end-of-run review to `reports/product-reviews/`,
    start the next family on each port through the gated start (`ready` must print ALL READY).

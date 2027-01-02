@@ -5,7 +5,7 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-02 22:26 JST (written by `loop.sh state`). Harness 34519681 committed; 34519681 deployed.
+**As of:** 01-02 22:56 JST (written by `loop.sh state`). Harness 463fa360 committed; 8e2ff8c3 deployed (not the same).
 **Live, and stopped in the last day:** run-1fce6187 failed at failed
 **Last scored:** run-e6029407 medium-1 17/17 (completed, 474 active min (288 paced, 186 waited on the model), handoff 1.0; scored 01-02 21:58 JST); run-12ae8941 notes-api-java 9/9 (completed, 151 active min (92 paced, 60 waited on the model), handoff 1.0; scored 01-02 20:51 JST); run-15063b79 notes-api-hono 9/9 (completed, 85 active min (48 paced, 37 waited on the model), handoff 1.0; scored 01-02 20:20 JST).
 <!-- /state:generated -->
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 34519681 committed; 34519681 deployed; the fix log's latest row LF.2564. |
+| Harness | 463fa360 committed; 8e2ff8c3 deployed (not the same); the fix log's latest row LF.2569. |
 | Runs | 1 live: run-1fce6187 failed at failed. |
 | Switches | 56 fixes built in (always on); 116 optional switches in 23 groups, 54 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on 34519681 (clean tree, 2027-01-02 22:19 JST); `suite-production` green on 34519681 (clean tree, 2027-01-02 22:23 JST). |
+| Suites | `suite` green on 8e2ff8c3 (clean tree, 2027-01-02 22:48 JST); `suite-production` green on 8e2ff8c3 (clean tree, 2027-01-02 22:53 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -64,16 +64,17 @@ Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-3
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**01-02 22:24 JST: the Fix batch is live at 34519681** (LF.2456-LF.2564: the cache changes, all seven bundles from the 63 entries of
-Measure run 2, both suites green). No run is live; start none until the 14 changed packs pass `verify_packs` and the Fable review's look at the
-batch's code shows nothing that changes a run's outcome. Then a few shakedown runs with the watch list in `docs/improvement-plan.md`
-("The Fix batch after Measure run 2").
+**01-02 22:54 JST: 8e2ff8c3 is live**: the Fix batch (LF.2456-LF.2564, live since 22:24) and the five faults the Fable review found in it
+(LF.2565-LF.2569); both suites green, the 14 changed packs pass `verify_packs`.
+- **Trial runs on it** (names "TRIAL <brief>"): medium-2 whole, notes-api-change, web-todo-react, tasks-api-change, wordstats-cli, notes-api-go;
+  then fullstack-bookmarks and notes-api-falcon. No held-out brief. Watch list: `docs/improvement-plan.md` ("To watch in the first runs").
+- **Being built** (six worktree builders on branch `fix-batch`): R1-R10 of "Order of work after the deep review of Measure run 2" in the plan;
+  R8 (`loop.sh replay-check`) and R9 (cached tokens on the run card) are done there. Then: merge, both suites, deploy, next Measure run.
 - **Measure run 2 is over** (12-30 13:06 to 01-02 21:57, one version 5c8656ca; `reports/batches/2027-01-02-measure-run-2.md`): 156 small runs, 151
   with every hidden test, 4 real silent losses, one run with nothing delivered; of 149 fully right runs only 77 "delivered".
   medium-1 whole 17/17 five times, medium-2 whole 20/20 four times; no chain reached its last part (best 19/20 and 16/17).
 - Switches: `UNIT_TESTS_REPAIRED_BESIDE_A_GREEN_SUITE` **on** since this deploy; `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING` stays off.
-- **Fable deep review running** (five angles, then one report): `reports/reviews/2027-01-02-fable-measure-run-2-*.md`.
-- After it: cached tokens on the run card (plan 3.00, item 43).
+- **Fable deep review done**: `reports/reviews/2027-01-02-fable-measure-run-2-review.md` joins the five angle reports.
 - Arm queue and lanes of that run: `reports/arms/arm-queue.json` (used up); starts `ARM_QUEUE=1 FRONTIER=false PIN_MODEL=1 ... loop.sh bench`.
 Deploys of 12-30 before it (all after the frozen week, its Fable review `reports/reviews/2026-12-30-fable-frozen-week-review.md`):
 7f64029a, 1cb35f96, eaa40e65, 02c4209a, 5acfdd68, 5c8656ca = LF.2382-LF.2454 (review items 1-12 less the model halves of 3/7, which are built off-branch

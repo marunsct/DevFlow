@@ -295,6 +295,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   file does not use the chosen framework; name the served file from what the start command runs; when a release edit makes
   a unit test fail, undo the edit before setting the test aside.
   Review: `reports/product-reviews/2027-01-01-m2-dupes-cli-notes-api-falcon-second.md`.
+  Second case: notes-api-falcon (arm line 127) got the same bookings stub at 08:14 JST on 01-02. It passed 0 of 21 locked
+  tests in its first three rounds: first `start.sh` stopped under the plain shell (a bash-only option), then every request
+  failed on a wrong middleware signature. A first defect was closed "its own tests pass" while 0 of 21 passed.
 - M2.25 The release's contract check reports faults the product does not have. textkit-lib (8/8) was delivered "with
   known defects" on two lines: an example the dispute had already ruled wrong against the brief, and
   `-> "ab..." and len(...) == 5`, where the product returned exactly `ab...`. Drop or correct a specification example

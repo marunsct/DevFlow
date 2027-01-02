@@ -530,6 +530,10 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Fix, in code: before the suite locks, compare each criterion that accepts a value of the wrong type with what the edge
   check will ask, and send the line back once. If it stays, the check follows the specification and the finding is
   a note. Same rule for any harness check: a finding that contradicts a stated criterion never holds a sprint.
+  Outcome: 9/9 in 250 minutes (48 to 124 in its earlier runs). At 13:23 the product was changed to refuse the value,
+  against its own specification, with a message that does not fit, and four shipped unit tests kept names that say "still
+  answers 201". A fix that turns a test's expected result round renames the test too. Review:
+  `2027-01-02-m2-notes-api-ruby-fourth.md`.
 
 - M2.49 A test a fixer showed to be impossible was never judged. medium-2 whole, 12:51 JST 01-02: the clerk test orders one
   unit of a product, then expects the product to be exactly as before, stock included (10 expected, 9 found). The fixer

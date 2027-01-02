@@ -15,7 +15,7 @@ moved out of the test folder when it was set aside included, is given to one fix
 
 The harness's fix guard (`engineering.before_a_fix` / `after_a_fix`) puts back a change that breaks a passing test,
 locked or not. A change is also put back when it could not be measured, when the file's failures did not fall
-(`unit_tests_repaired.keeps`) or when a failing test was removed or skipped instead of passing. Which side was changed
+(`unit_tests_repaired.keeps`; for a change to the product alone, when no fewer unit tests fail in the whole run) or when a failing test was removed or skipped instead of passing. Which side was changed
 is recorded, and a test changed to agree with the product is named in the release (`at_release`), so a reader can
 judge it. What still fails is named first, as a known defect (`completion_verdict`). Nothing here names a language, a
 framework or a runner.
@@ -63,6 +63,18 @@ def not_passing_but_not_failing(targets: Iterable[str], after: Mapping[str, str]
     return sorted(key for key in targets if after.get(key) not in ("passed", "failed"))
 
 
+def mends_the_product(before: Mapping[str, str], after: Mapping[str, str]) -> bool:
+    """Whether a change to the product alone is a fix by the whole unit run: fewer tests fail, every test is still
+    reported and none that passed does not now.
+
+    The file the fix was for may still fail: one test can hold a right assertion and a wrong one. Measured: a right
+    correction was put back because its own test then stopped at a mistake of the test's, while a test of another file
+    passed with it; the product shipped with both faults, and the other test was rewritten to accept one (LF.2619)."""
+    failing = [sum(1 for outcome in run.values() if outcome == "failed") for run in (before, after)]
+    return (failing[1] < failing[0] and set(before) <= set(after)
+            and all(after[key] == "passed" for key, outcome in before.items() if outcome == "passed"))
+
+
 def the_defect(test_file: str, said: str, *, brief: str, the_product_s: str = "", product: Mapping[str, str] | None = None) -> Any:
     """What the one fixer is asked. `the_product_s`: why the cause is the product's, when it is; `product`: the product
     files the test uses, shown as they are built."""
@@ -106,16 +118,19 @@ def _read(root: Path) -> dict[str, dict[str, Any]]:
         return {}
 
 
-def _remember(root: Path, tests: Iterable[str], test_file: str, outcome: str, changed: Iterable[str]) -> None:
+def _remember(root: Path, tests: Iterable[str], test_file: str, outcome: str, changed: Iterable[str],
+              why: str = "") -> None:
+    """`why`: why a change was put back; kept here, where a log line goes with its process."""
     files = sorted(changed)
     try:
         known = _read(root)
-        known.update({key: {"file": test_file, "outcome": outcome, "changed": files} for key in tests})
+        known.update({key: {"file": test_file, "outcome": outcome, "changed": files, **({"why": why[:400]} if why else {})}
+                      for key in tests})
         (root / STORE).parent.mkdir(parents=True, exist_ok=True)
         (root / STORE).write_text(json.dumps(known, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     except OSError:
         logger.warning("Could not record the one fix of %s", test_file)
-    message = f"{SAID}: `{test_file}`, {outcome}" + (f" ({', '.join(files)})" if files else "")
+    message = f"{SAID}: `{test_file}`, {outcome}" + (f" ({', '.join(files)})" if files else "") + (f": {why[:400]}" if why else "")
     logger.warning(message)
     try:
         from app.observability.transcript import _run_id_from_config, record
@@ -237,13 +252,15 @@ def _one_fix(root: Path, name: str, project: str, model: Any, state: Any) -> Non
     wrote = [*changed, *([name] if test_changed else [])]
     broken = engineering.after_a_fix(str(root), base, FIX_STAGE, f"the failing unit tests of {name}")
     if broken:
-        _remember(root, tests, name, PUT_BACK, wrote)
+        _remember(root, tests, name, PUT_BACK, wrote, str(broken))
         return
     latest, head = ci.load(root, "latest"), ci.commit(root, f"After {FIX_STAGE}")
     now = _the_report(root)
     after = now[0] if now is not None else None
     kept, reason = keeps(Trial(before=before, after=after, in_the_file_before=held,
                                in_the_file_after=in_the_file(after) if after is not None else set()))
+    if not kept and not test_changed and after is not None and mends_the_product(before, after):
+        kept = True
     if latest is None or not head or latest.commit != head:
         kept, reason = False, "it could not be measured"
     elif after is not None and (gone := not_passing_but_not_failing(tests, after)):
@@ -255,7 +272,7 @@ def _one_fix(root: Path, name: str, project: str, model: Any, state: Any) -> Non
     logger.warning("Put back the one fix of %s: %s", name, reason)
     if not ci.revert_to(root, base):
         logger.error("Could not put back the one fix of %s", name)
-    _remember(root, tests, name, PUT_BACK, wrote)
+    _remember(root, tests, name, PUT_BACK, wrote, reason)
 
 
 def each_once(state: Any, ctx: Any, root: str | Path, failing: list[str], measure: Callable[[], list[str]]) -> list[str]:

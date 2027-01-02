@@ -201,6 +201,31 @@ def test_a_change_that_is_no_fix_is_put_back_and_the_test_still_fails(tmp_path, 
     assert (tmp_path / TEST).read_text() == tests
 
 
+def test_a_right_correction_stays_though_its_own_test_then_stops_at_a_mistake_of_its_own(tmp_path):
+    """One test held a right assertion and a wrong one: the corrected product was put back for it and shipped wrong."""
+    both = TESTS.replace('titles(["A", "a"]) == ["a"]', 'titles(["A", "a"]) == ["a"]\n    assert titles(["b"]) == []')
+    _a_workspace(tmp_path, WRONG, both)
+    other = tmp_path / PROJECT / "tests/test_titles.py"
+    other.write_text(MERGES_ONLY.replace("test_merges_titles_that_differ_in_case", "test_case_makes_no_second_title"))
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "a second test file")
+
+    still = _release_once(tmp_path, _Model(CHANGE_THE_PRODUCT, _file(RIGHT)))
+
+    assert (tmp_path / CODE).read_text() == RIGHT
+    assert [key.rsplit(" ", 1)[-1] for key in still] == ["test_merges_titles_that_differ_in_case"]
+
+
+def test_what_was_put_back_says_why(tmp_path):
+    from app.graph import unit_test_one_fix
+
+    _a_workspace(tmp_path, WRONG, TESTS)
+    _release_once(tmp_path, _Model(CHANGE_THE_PRODUCT, _file(WRONG + "\n# no change that matters\n")))
+
+    (entry,) = json.loads((tmp_path / unit_test_one_fix.STORE).read_text()).values()
+    assert entry["outcome"] == unit_test_one_fix.PUT_BACK and "did not fall" in entry["why"]
+
+
 def test_a_failing_test_is_given_one_fix_in_a_run_not_one_at_every_release(tmp_path):
     _a_workspace(tmp_path, WRONG, TESTS)
     _release_once(tmp_path, _Model(_file(TESTS)))

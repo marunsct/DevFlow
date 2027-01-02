@@ -115,6 +115,8 @@ To watch on the first runs with them:
   fixer (medium-2: 17 tests on one 400, two fixes beside the cause). To check first: how many stored products do it, and what it cost.
 - T6 After each green locked-suite run the product's own start is held for its whole 30 s limit: 1 to 35 times a run over the last 13 runs with a
   server, up to 17 minutes. Built and off: `OWN_START_ENDS_WHEN_IT_LISTENS`, `OWN_START_REUSED_ON_UNCHANGED_CODE`. To decide with the next queue.
+- T7 A unit test rewritten at release to agree with the product is checked against what the specification says of the thing it asserted before
+  (fullstack-bookmarks: a page left on "Loading..." accepted, one case). Weigh after LF.2619, which removes this case's cause.
 
 - Next Measure run: two groups crossed over 39 briefs x 4. Judging: R2, `REVIEW_FINDINGS_JUDGED_BY_THEIR_CHECKS`,
   `EXPECTED_VALUES_WORKED_OUT_BLIND`, `UNIT_TESTS_JUDGED_AGAINST_THE_BRIEF`. One pass: R1, R6, R7. Judged on hidden and quality marks, the share of

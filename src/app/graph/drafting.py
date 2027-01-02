@@ -24,7 +24,7 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from typing import Any, Callable, Collection
 
-from app.graph import draft_fragment, last_copy
+from app.graph import beside_the_file, draft_fragment, last_copy
 
 logger = logging.getLogger(__name__)
 
@@ -55,10 +55,11 @@ _A_PATH = re.compile(r"[\w./@-]+\.[A-Za-z0-9]{1,8}\b")
 _FENCE_LINE = re.compile(r"^[ \t]*```", re.M)
 
 
-def the_content_in(reply: Any) -> str:
+def the_content_in(reply: Any, path: str = "") -> str:
     """The file a reply holds: its longest fenced block, or the whole reply when it has none; "" when it was cut off.
 
-    A file the reply wrote, took back and wrote again whole is the last of them (`last_copy`).
+    A file the reply wrote, took back and wrote again whole is the last of them (`last_copy`). A document sent with no
+    block around it is the whole reply, not one of its examples (`beside_the_file`); `path` is the file asked for.
 
     A reply that reached the reply cap ends inside its block, with no closing
     fence. That was taken as a file with no fence at all - the whole reply,
@@ -76,10 +77,21 @@ def the_content_in(reply: Any) -> str:
     if len(_FENCE_LINE.findall(text)) % 2:
         return ""
     blocks = _the_outer_blocks(text)
-    if blocks:
+    if blocks and not beside_the_file.is_the_document(text, blocks, path):
         return last_copy.the_file_among(blocks).rstrip() + "\n"
     stripped = text.strip()
     return stripped + "\n" if stripped else ""
+
+
+def _taken_back_in(reply: Any, path: str) -> str:
+    """The reply's words that say a part of the file it gives is wrong (`beside_the_file.taken_back`), or ""."""
+    from app.models.reply_text import reply_text
+
+    text = reply_text(reply)
+    blocks = _the_outer_blocks(text)
+    if not blocks or beside_the_file.is_the_document(text, blocks, path):
+        return ""
+    return beside_the_file.taken_back(text, blocks, last_copy.the_file_among(blocks))
 
 
 #: A fence line: its run of backticks or tildes, then what follows on the line (a language, or nothing).
@@ -596,8 +608,9 @@ def draft_request(root: Path, path: str, task: Any, specification: Any, stack: A
 def _draft_one(model: Any, root: Path, path: str, task: Any, specification: Any, stack: Any,
                diagnostics: list[str] | None = None, code_under_test: Collection[str] = (),
                written_before: Collection[str] = (), advice: dict[str, list[str]] | None = None) -> str:
-    from langchain_core.messages import HumanMessage, SystemMessage
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
+    from app.models.reply_text import reply_text
     from app.observability.direct_calls import config_for_this_run
 
     try:
@@ -608,17 +621,29 @@ def _draft_one(model: Any, root: Path, path: str, task: Any, specification: Any,
         bounded = model
     request = draft_request(root, path, task, specification, stack, diagnostics, code_under_test, written_before,
                             advice)
+    taken_back, answered = "", []
     for attempt in range(2):
         reply = bounded.invoke([
             SystemMessage(content="You write source files for a software product from its specification. "
                                   "You reply with one file's complete content in one fenced code block."),
             HumanMessage(content=request),
+            *answered,
         ], **config_for_this_run("drafting"))
-        content = the_content_in(getattr(reply, "content", "") if not isinstance(reply, str) else reply)
-        if not repeats_itself(content):
-            return content
-        request += "\n\n" + DRAFT_REPEATS
-    return ""
+        said = getattr(reply, "content", "") if not isinstance(reply, str) else reply
+        content = the_content_in(said, path)
+        if repeats_itself(content):
+            request += "\n\n" + DRAFT_REPEATS
+            continue
+        words = _taken_back_in(said, path) if content and not attempt else ""
+        if not words:
+            # Nothing usable the second time: the file it took back in part is still the best there is.
+            return content or taken_back
+        # Asked once for the whole file with its own correction made in it, its reply in view (LF.2609).
+        told = beside_the_file.sent_back(path, words)
+        _noted(path, "first", f"refused for its content: {told}")
+        taken_back = content
+        answered = [AIMessage(content=reply_text(said)), HumanMessage(content=told)]
+    return taken_back
 
 
 Write = Callable[[str, str, str], Any]

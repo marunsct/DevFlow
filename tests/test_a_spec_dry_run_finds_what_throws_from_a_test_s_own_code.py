@@ -35,6 +35,10 @@ def _errors(tmp_path: Path, body: str, name: str = "a.spec.js") -> list[str]:
     ("test('x', async () => { const r = await fetch('/a'); expect(r.status()).toBe(200); });", "r.status is not a function"),
     ("test('x', async ({ request }) => { const r = await request.get('/a'); expect(r.statusCode).toBe(200); expect(r.status).toBe(200); });", "compares the response's method"),
     ("test('x', async ({ request }) => { const r = request.get('/a'); await r.json(); });", "r.json is not a function"),
+    # A value read from a member no response has is not there on any product.
+    ("test('x', async ({ request }) => { const r = await request.get('/a'); expect(r.data.id).toBe(1); });", "Cannot read properties of undefined"),
+    # Nor is one the test looked up in its own data, before the product said anything.
+    ("const KEPT = { a: 1 }; test('x', async ({ request }) => { await request.get(KEPT.paths.list); });", "Cannot read properties of undefined"),
     ("test.describe('g', () => { test.beforeEach(async () => { missing(); }); test('x', async () => {}); });", "missing is not defined"),
 ])
 def test_a_fault_of_the_test_s_own_code_is_found(tmp_path, body, expected):
@@ -54,6 +58,28 @@ def test_a_fault_of_the_test_s_own_code_is_found(tmp_path, body, expected):
     "const fs = require('node:fs'); const { make } = require('../src/product.js'); test('x', async () => { make(); fs.existsSync('x'); });",
 ])
 def test_nothing_a_product_would_decide_is_a_finding(tmp_path, body):
+    assert _errors(tmp_path, body) == []
+
+
+@pytest.mark.parametrize("body", [
+    # The one of two answers that was refused, where the stand-in refuses none.
+    "test('x', async ({ request }) => { const both = await Promise.all([request.post('/a'), request.post('/a')]); const refused = both.find((r) => r.status() === 409); expect(refused).toBeTruthy(); expect((await refused.json()).code).toBe('conflict'); });",
+    # A record by its place among those a filter kept, and by its name in a table made of them.
+    "test('x', async ({ request }) => { const r = await request.get('/a'); const rows = [...await r.json()]; expect(rows.filter((row) => row.t === 'mine')[0].id).toBe(1); });",
+    "test('x', async ({ request }) => { const r = await request.get('/a'); const by = Object.fromEntries([...await r.json()].map((row) => [row.team, row])); expect(by['Lions'].points).toBe(3); });",
+    # A body the suite's own reader could not parse.
+    "const read = async (r) => { try { return JSON.parse(await r.text()); } catch { return undefined; } }; test('x', async ({ request }) => { const list = await read(await request.get('/a')); expect(Array.isArray(list)).toBeTruthy(); for (const one of list) expect(one.id).toBe(1); });",
+    # What a started program printed, by its line.
+    "const { spawnSync } = require('node:child_process'); test('x', async () => { const out = spawnSync('tool', ['a']); expect(out.stdout.split('\\n')[1].trim()).toBe('3'); });",
+    # An answer a hook kept for the tests, and a response read for a member some runners' have.
+    "let rows; test.beforeAll(async ({ request }) => { rows = [...await (await request.get('/a')).json()]; }); test('x', async () => { expect(rows.find((row) => row.t === 'mine').id).toBe(1); });",
+    "const code = (r) => r.statusCode ?? r.status(); test('x', async ({ request }) => { const both = [await request.post('/a')]; expect(both.find((r) => code(r) === 409).ok()).toBe(false); });",
+    # A started process's output is a stream.
+    "const { spawn } = require('node:child_process'); test('x', async () => { const child = spawn('tool'); child.stdout.resume(); child.stderr.pipe(process.stderr); child.kill(); for await (const part of child.stdout) expect(part).toBeTruthy(); });",
+])
+def test_a_value_the_product_would_have_given_is_not_the_test_s_own_fault(tmp_path, body):
+    """Measured on one run: a test of two orders at once looks for the one refused; the stand-in refuses none, the test
+    stopped, and the suite was sent back twice as failing "the same way on every product", 93 minutes."""
     assert _errors(tmp_path, body) == []
 
 

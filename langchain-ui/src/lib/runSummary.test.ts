@@ -9,6 +9,8 @@ const cost = (extra: Partial<RunCostSummary> = {}): RunCostSummary => ({
   priced_requests: 0,
   prices_as_of: '2026-10',
   prompt_tokens: 900_000,
+  cached_tokens: 640_000,
+  cache_reported_requests: 412,
   successful_requests: 412,
   total_tokens: 1_200_000,
   unpriced_models: [],

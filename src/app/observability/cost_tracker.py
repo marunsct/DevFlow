@@ -195,6 +195,10 @@ class RunCost:
     unpriced_requests: int = 0
     usd: float = 0.0
     unpriced_models: set[str] = field(default_factory=set)
+    #: Of `prompt_tokens`, those the server answered from its cache, and how many calls said so. A server that reports
+    #: no cache figures leaves both at zero, and the second is what tells that from a cache that was never hit.
+    cached_tokens: int = 0
+    cache_reported_requests: int = 0
 
     @property
     def fully_priced(self) -> bool:
@@ -206,6 +210,8 @@ class RunCost:
             "total_tokens": self.total_tokens,
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
+            "cached_tokens": self.cached_tokens,
+            "cache_reported_requests": self.cache_reported_requests,
             "successful_requests": self.successful_requests,
             "priced_requests": self.priced_requests,
             "unpriced_requests": self.unpriced_requests,
@@ -262,6 +268,8 @@ def seed_from_the_transcript(run_id: str | None, provider: str = "", model: str 
         total.unpriced_requests += earlier.unpriced_requests
         total.usd += earlier.usd
         total.unpriced_models |= earlier.unpriced_models
+        total.cached_tokens += earlier.cached_tokens
+        total.cache_reported_requests += earlier.cache_reported_requests
 
 
 def run_cost(run_id: str | None) -> RunCost:
@@ -287,6 +295,8 @@ def run_cost(run_id: str | None) -> RunCost:
             unpriced_requests=current.unpriced_requests,
             usd=current.usd,
             unpriced_models=set(current.unpriced_models),
+            cached_tokens=current.cached_tokens,
+            cache_reported_requests=current.cache_reported_requests,
         )
 
 
@@ -304,13 +314,31 @@ def forget_run(run_id: str | None) -> None:
         _SEEDED.discard(str(run_id))
 
 
-def _record(run_id: str, price: Price | None, model: str, p: int, c: int, t: int) -> None:
+def _cached_input(usage: Any) -> int | None:
+    """The input tokens a call's usage says came from the server's cache; None when it says nothing about a cache.
+
+    Reads both shapes usage arrives in: the message's (`input_token_details.cache_read`) and the provider's own
+    (`prompt_tokens_details.cached_tokens`).
+    """
+    if not isinstance(usage, dict):
+        return None
+    for details, key in (("input_token_details", "cache_read"), ("prompt_tokens_details", "cached_tokens")):
+        held = usage.get(details)
+        if isinstance(held, dict) and held.get(key) is not None:
+            return int(held[key])
+    return None
+
+
+def _record(run_id: str, price: Price | None, model: str, p: int, c: int, t: int, cached: int | None = None) -> None:
     with _LOCK:
         total = _RUN_COSTS.setdefault(run_id, RunCost())
         total.prompt_tokens += p
         total.completion_tokens += c
         total.total_tokens += t
         total.successful_requests += 1
+        if cached is not None:
+            total.cached_tokens += cached
+            total.cache_reported_requests += 1
         if price is None:
             total.unpriced_requests += 1
             if model:
@@ -365,8 +393,8 @@ class CostTrackingCallbackHandler(BaseCallbackHandler):
         seed_from_the_transcript(self.run_id, provider, model)
 
     @staticmethod
-    def _counts(response: LLMResult) -> tuple[int, int, int] | None:
-        """Prompt, completion and total tokens, from wherever they arrived.
+    def _counts(response: LLMResult) -> tuple[int, int, int, int | None] | None:
+        """Prompt, completion and total tokens, from wherever they arrived, and the cached ones (None: not reported).
 
         A non-streamed response carries them in ``llm_output["token_usage"]``.
         A streamed one leaves ``llm_output`` as ``None`` and puts them on the
@@ -378,9 +406,10 @@ class CostTrackingCallbackHandler(BaseCallbackHandler):
         if usage:
             p = usage.get("prompt_tokens", 0)
             c = usage.get("completion_tokens", 0)
-            return p, c, usage.get("total_tokens", p + c)
+            return p, c, usage.get("total_tokens", p + c), _cached_input(usage)
 
         p = c = t = 0
+        cached: int | None = None
         found = False
         for generations in response.generations:
             for generation in generations:
@@ -394,7 +423,10 @@ class CostTrackingCallbackHandler(BaseCallbackHandler):
                 p += metadata.get("input_tokens", 0)
                 c += metadata.get("output_tokens", 0)
                 t += metadata.get("total_tokens", 0)
-        return (p, c, t or p + c) if found else None
+                read = _cached_input(metadata)
+                if read is not None:
+                    cached = (cached or 0) + read
+        return (p, c, t or p + c, cached) if found else None
 
     def _model_that_answered(self, response: LLMResult) -> str:
         """The model id the response reports, falling back to the configured one."""
@@ -411,8 +443,8 @@ class CostTrackingCallbackHandler(BaseCallbackHandler):
             if counts is None:
                 _record_call_without_usage(self.run_id, price, model)
                 return
-            p_tokens, c_tokens, total = counts
-            _record(self.run_id, price, model, p_tokens, c_tokens, total)
+            p_tokens, c_tokens, total, cached = counts
+            _record(self.run_id, price, model, p_tokens, c_tokens, total, cached)
         except Exception:  # noqa: BLE001
             logger.debug("Could not record the cost of a model call", exc_info=True)
 
@@ -480,6 +512,10 @@ def cost_from_transcript(
         total.completion_tokens += c
         total.total_tokens += int(usage.get("total_tokens", 0) or 0) or (p + c)
         total.successful_requests += 1
+        cached = _cached_input(usage)
+        if cached is not None:
+            total.cached_tokens += cached
+            total.cache_reported_requests += 1
         # The model that answered, where the line says (LF.1115): a hybrid run's judgement calls on a hosted model were
         # priced at the local default's $0 here, so its page showed $0.00 and a restart reset the ceiling's count.
         answered = str(entry.get("answered_by") or "").strip()

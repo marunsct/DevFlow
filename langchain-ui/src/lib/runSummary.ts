@@ -14,6 +14,23 @@ export function tokens(count: number): string {
   return String(count);
 }
 
+/**
+ * How much of the input came from the server's cache. A server that reports no
+ * cache figures is said to report none: a zero would read as a cache never hit.
+ */
+export function cachedInput(cost: RunCostSummary): { shown: string; why: string } {
+  const reported = cost.cache_reported_requests;
+  if (reported === 0) {
+    return { shown: 'cached not reported', why: 'The model server reported no cache figures for this run.' };
+  }
+  return {
+    shown: `${tokens(cost.cached_tokens)} cached`,
+    why: reported < cost.successful_requests
+      ? `${reported} of ${cost.successful_requests} model calls reported how much of their input was cached.`
+      : '',
+  };
+}
+
 export interface Spend {
   /** What the card shows. */
   shown: string;

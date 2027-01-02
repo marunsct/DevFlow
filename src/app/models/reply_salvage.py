@@ -675,8 +675,15 @@ def _summed(one: Any, two: Any) -> Any:
     if not one or not two:
         return two or one
     try:
-        return {**two, **{k: int(one.get(k) or 0) + int(two.get(k) or 0)
-                          for k in ("input_tokens", "output_tokens", "total_tokens")}}
+        summed = {**two, **{k: int(one.get(k) or 0) + int(two.get(k) or 0)
+                            for k in ("input_tokens", "output_tokens", "total_tokens")}}
+        # The cached part of that input too, where either call reported one: the answer's alone beside both calls' input
+        # read as a cache the cut-off call had missed.
+        read = [d["cache_read"] for d in (one.get("input_token_details") or {}, two.get("input_token_details") or {})
+                if d.get("cache_read") is not None]
+        if read:
+            summed["input_token_details"] = {**(two.get("input_token_details") or {}), "cache_read": sum(map(int, read))}
+        return summed
     except Exception:  # noqa: BLE001
         return two
 

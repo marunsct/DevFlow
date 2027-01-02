@@ -144,7 +144,7 @@ class _Server:
                           "total_tokens": ANSWER_PROMPT + ANSWER_OUTPUT}}
 
 
-def _model():
+def _model(cached=None):
     def result_of(response):
         usage = response["usage"]
         return ChatResult(generations=[ChatGeneration(
@@ -152,7 +152,7 @@ def _model():
                 content=response["choices"][0]["message"]["content"],
                 tool_calls=[{"id": "call-s", "name": "read_file", "args": {"file_path": "/api/acceptance/c.spec.js"}}],
                 usage_metadata={"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
-                                "total_tokens": usage["total_tokens"]},
+                                "total_tokens": usage["total_tokens"], **_cache(cached)},
                 response_metadata={"model_provider": "genericfakechatmodel"}),
             generation_info={"finish_reason": "tool_calls"})])
 
@@ -165,14 +165,18 @@ def _model():
     )
 
 
-def _salvaged() -> ChatResult:
+def _cache(read) -> dict:
+    return {} if read is None else {"input_token_details": {"cache_read": read}}
+
+
+def _salvaged(cut_cached=None, answer_cached=None) -> ChatResult:
     """The record's cut-off reply, salvaged from its reasoning."""
     cut = ChatResult(generations=[ChatGeneration(
-        message=AIMessage(content="", usage_metadata=dict(CUT),
+        message=AIMessage(content="", usage_metadata={**CUT, **_cache(cut_cached)},
                           response_metadata={"model_provider": "genericfakechatmodel"}),
         generation_info={"finish_reason": "length"})])
     reply_salvage.remember_reasoning(SALVAGED_REASONING)
-    return reply_salvage.salvaged(_model(), [HumanMessage(content="Plan the sprint.")], cut)
+    return reply_salvage.salvaged(_model(answer_cached), [HumanMessage(content="Plan the sprint.")], cut)
 
 
 def _reads_then(answer: AIMessage) -> list:
@@ -210,3 +214,15 @@ def test_a_salvaged_reply_still_records_what_both_its_calls_spent(lead, tmp_path
               if '"model_response"' in row]
     assert line["usage"]["input_tokens"] == 88_455
     assert line["usage"]["output_tokens"] == 4_233
+
+
+@pytest.mark.parametrize("cut_cached, answer_cached, said", [(30_000, 41_000, 71_000), (30_000, None, 30_000), (None, None, None)])
+def test_a_salvaged_reply_records_the_cached_input_of_both_its_calls(lead, tmp_path, cut_cached, answer_cached, said):
+    from app.observability.transcript import build_transcript_callback
+
+    build_transcript_callback("run-salvage", "technical_lead").on_llm_end(
+        SimpleNamespace(generations=[_salvaged(cut_cached, answer_cached).generations], llm_output=None))
+
+    [line] = [json.loads(row) for row in (tmp_path / "transcripts" / "run-salvage.jsonl").read_text().splitlines()
+              if '"model_response"' in row]
+    assert (line["usage"].get("input_token_details") or {}).get("cache_read") == said

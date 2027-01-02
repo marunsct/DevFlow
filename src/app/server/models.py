@@ -531,6 +531,12 @@ class RunCostSummary(BaseModel):
     total_tokens: int = Field(description="Tokens across every call, priced or not.")
     prompt_tokens: int = Field(description="Input tokens across every call.")
     completion_tokens: int = Field(description="Output tokens across every call.")
+    cached_tokens: int = Field(
+        default=0, description="Of the input tokens, those the server answered from its cache, over the calls that said."
+    )
+    cache_reported_requests: int = Field(
+        default=0, description="Calls that reported a cache figure; 0 means the server reported none, not that none were cached."
+    )
     successful_requests: int = Field(description="Model calls that completed.")
     priced_requests: int = Field(description="Calls charged at a known rate.")
     unpriced_requests: int = Field(

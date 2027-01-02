@@ -437,6 +437,10 @@ export interface RewindRequest {
 
 /** What a run has spent on model calls, and how much of it was priced. `estimated_cost_usd` on its own is a trap: a run whose model is absent from the price table would report `0.0`, which reads as "this was free" rather than "this was not measured". `fully_priced` and `unpriced_requests` are what tell those two apart, so they are not optional extras here. */
 export interface RunCostSummary {
+  /** Calls that reported a cache figure; 0 means the server reported none, not that none were cached. */
+  cache_reported_requests: number;
+  /** Of the input tokens, those the server answered from its cache, over the calls that said. */
+  cached_tokens: number;
   /** Output tokens across every call. */
   completion_tokens: number;
   /** Spend on calls that could be priced. */

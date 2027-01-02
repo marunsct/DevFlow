@@ -23,7 +23,7 @@ const run = (extra: Partial<RunStatusResponse> = {}): RunStatusResponse => ({
   run_name: null, internet_lookups: null, model_pinned: false, model_last: null,
   cost: {
     completion_tokens: 300_000, estimated_cost_usd: 0, fully_priced: false, priced_requests: 0, prices_as_of: '2026-10',
-    prompt_tokens: 900_000, successful_requests: 412, total_tokens: 1_200_000, unpriced_models: ['qwen'], unpriced_requests: 412,
+    prompt_tokens: 900_000, cached_tokens: 640_000, cache_reported_requests: 412, successful_requests: 412, total_tokens: 1_200_000, unpriced_models: ['qwen'], unpriced_requests: 412,
   },
   ...extra,
 });
@@ -35,10 +35,25 @@ describe('the run figures', () => {
     show(run());
 
     expect(screen.getByText('1.2 M')).toBeTruthy();
-    expect(screen.getByText(/900\.0 k in · 300\.0 k out/)).toBeTruthy();
+    expect(screen.getByText(/900\.0 k in \(640\.0 k cached\) · 300\.0 k out/)).toBeTruthy();
     expect(screen.getByText('not priced')).toBeTruthy();
     expect(screen.queryByText(/\$0\.00/)).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('says the cache was not reported, never zero, when the server gave no cache figures', () => {
+    const counted = run();
+    show({ ...counted, cost: { ...counted.cost!, cached_tokens: 0, cache_reported_requests: 0 } });
+
+    expect(screen.getByText(/900\.0 k in \(cached not reported\) · 300\.0 k out/)).toBeTruthy();
+    expect(screen.queryByText(/\b0 cached/)).toBeNull();
+  });
+
+  it('shows a reported zero as zero', () => {
+    const counted = run();
+    show({ ...counted, cost: { ...counted.cost!, cached_tokens: 0, cache_reported_requests: 412 } });
+
+    expect(screen.getByText(/900\.0 k in \(0 cached\)/)).toBeTruthy();
   });
 
   it('draws the token ceiling when the deployment sets one', () => {

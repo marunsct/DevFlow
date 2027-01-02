@@ -305,16 +305,33 @@ def contested_at_the_lock(root: str | Path | None, name: Any) -> str:
 
 
 def ruling_on(root: str | Path | None, name: Any) -> dict[str, Any] | None:
-    """The judge's ruling on the locked test `name`, or None when it has none."""
+    """The judge's ruling on the locked test `name`, or None when it has none. One on a test of its title in another file
+    of the suite is not one on it (LF.2576)."""
+    from app.acceptance import which_file
+
     found = (_read(root).get("rulings") or {}).get(title_of(name))
-    return found if isinstance(found, dict) else None
+    if not isinstance(found, dict):
+        return None
+    return next((ruling for ruling in (found, *(found.get("in_other_files") or []))
+                 if which_file.covers(root, ruling.get("files"), name)), None)
+
+
+def _beside_the_last(last: Any, ruling: dict[str, Any]) -> dict[str, Any]:
+    """`ruling` with the earlier rulings on tests of its title in files it is not about."""
+    if not isinstance(last, dict) or not last.get("files") or not ruling["files"]:
+        return ruling
+    before = [{k: v for k, v in last.items() if k != "in_other_files"}, *(last.get("in_other_files") or [])]
+    others = [item for item in before if not set(item.get("files") or []) & set(ruling["files"])]
+    return {**ruling, "in_other_files": others} if others else ruling
 
 
 def _awaiting(root: str | Path, tests: Iterable[str], why: dict[str, list[str]], unit: Iterable[str]) -> None:
     data = _read(root)
+    from app.acceptance import which_file
+
     waiting = dict(data.get("awaiting") or {})
     for name in tests:
-        waiting[title_of(name)] = {"why": [str(line)[:MOST_EVIDENCE_CHARS] for line in why.get(name) or []],
+        waiting[title_of(name)] = {"files": which_file.told(root, name), "why": [str(line)[:MOST_EVIDENCE_CHARS] for line in why.get(name) or []],
                                    "unit": [_unit_key(u) for u in unit]}
     data["awaiting"] = waiting
     _write(root, data)
@@ -325,6 +342,8 @@ def rule(root: str | Path | None, judged: Sequence[str], called_wrong: Sequence[
     """Keep the judge's ruling on each test of `judged` that was waiting for one: the other side when the judge named
     it (`called_wrong`, its lines), else the locked test. Returns the titles ruled. Never raises."""
     try:
+        from app.acceptance import which_file
+
         data = _read(root)
         waiting = dict(data.get("awaiting") or {})
         if not root or not waiting:
@@ -338,9 +357,11 @@ def rule(root: str | Path | None, judged: Sequence[str], called_wrong: Sequence[
             if title not in waiting:
                 continue
             named = any(f"`{name}`" in line or f"`{title}`" in line for line in called_wrong)
-            rulings[title] = {"supports": SUPPORTS_THE_OTHER_SIDE if named else SUPPORTS_THE_LOCKED_TEST,
-                              "quoted": quotes.get(title, "")[:MOST_EVIDENCE_CHARS],
-                              "unit": list(waiting[title].get("unit") or []), "attempt": str(attempt)}
+            rulings[title] = _beside_the_last(rulings.get(title), {
+                "supports": SUPPORTS_THE_OTHER_SIDE if named else SUPPORTS_THE_LOCKED_TEST,
+                "quoted": quotes.get(title, "")[:MOST_EVIDENCE_CHARS],
+                "unit": list(waiting[title].get("unit") or []), "attempt": str(attempt),
+                "files": waiting[title].get("files") or which_file.told(root, name)})
             waiting.pop(title, None)
             ruled.append(title)
         data["rulings"], data["awaiting"] = rulings, waiting

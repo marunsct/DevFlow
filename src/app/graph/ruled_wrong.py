@@ -22,17 +22,21 @@ _LOCKED = "acceptance: "
 LEFT = "every locked test it fails was ruled wrong by the dispute and stays locked: the product is not changed to pass it"
 
 
-def is_ruled_wrong(root: str | Path, name: Any, ruled: Iterable[str] | None = None) -> bool:
-    """Whether the locked test measured as `name` was ruled wrong and stays locked."""
-    from app.acceptance import suite
+def is_ruled_wrong(root: str | Path, name: Any, ruled: Iterable[str] | None = None, *,
+                   test: dict[str, Any] | None = None) -> bool:
+    """Whether the locked test measured as `name` was ruled wrong and stays locked. Where another file of the suite has a
+    test of its title, only when the ruling was on this one's file (LF.2576); `test` is its entry in a measurement."""
+    from app.acceptance import suite, which_file
     from app.acceptance.repair_outcome import its_own_name
 
     measured = str(name or "").removeprefix(_LOCKED)
     last = measured.rsplit(" › ", 1)[-1].rsplit("::", 1)[-1].strip()
-    for title in suite.tests_ruled_wrong(root) if ruled is None else ruled:
-        title = str(title).rsplit(" › ", 1)[-1].rsplit("::", 1)[-1].strip()
+    in_files = suite.files_ruled_wrong_in(root)
+    for named in suite.tests_ruled_wrong(root) if ruled is None else ruled:
+        title = str(named).rsplit(" › ", 1)[-1].rsplit("::", 1)[-1].strip()
         # A ruling on one case of a parametrized test is about that case; one on the test is about them all.
-        if last == title or (its_own_name(title) == title and its_own_name(last) == title):
+        if (last == title or (its_own_name(title) == title and its_own_name(last) == title)) and which_file.covers(
+                root, in_files.get(str(named)), measured, test):
             return True
     return False
 
@@ -62,9 +66,10 @@ def only_such_tests_fail(root: str | Path, criteria: Iterable[str]) -> bool:
 
         ruled = suite.tests_ruled_wrong(root)
         entries = (suite.last_result(root) or {}).get("criteria") or {}
-        failing = [str(test.get("name") or "") for criterion in criteria
+        failing = [test for criterion in criteria
                    for test in (entries.get(criterion) or {}).get("tests") or [] if test.get("outcome") == "failed"]
-        return bool(ruled and failing) and all(is_ruled_wrong(root, name, ruled) for name in failing)
+        return bool(ruled and failing) and all(
+            is_ruled_wrong(root, test.get("name"), ruled, test=test) for test in failing)
     except Exception:  # noqa: BLE001 - the fixer is sent, as before
         logger.debug("Could not read whether a defect's tests were ruled wrong", exc_info=True)
         return False

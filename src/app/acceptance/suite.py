@@ -226,20 +226,26 @@ def _the_body_of(name: str, bodies: Mapping[str, str]) -> str | None:
 
 #: Where the tests a deferral was judged on are kept, each with its code as judged, by criterion.
 JUDGED_UNPASSABLE = "judged_unpassable"
+#: And the files each of those tests was judged in, by criterion and test (LF.2576).
+JUDGED_IN_FILES = "judged_unpassable_files"
 
 
 def record_judged_unpassable(repo_root: str | Path, judged: dict[str, list[str]]) -> None:
     """Keep, for each deferred criterion, the tests it was judged unpassable on and their code as it stands. Never raises."""
     try:
+        from app.acceptance import which_file
+
         bodies = _test_bodies(repo_root)
         state = _state(repo_root)
         kept = dict(state.get(JUDGED_UNPASSABLE) or {})
+        in_files = dict(state.get(JUDGED_IN_FILES) or {})
         for cid, names in judged.items():
             # One case of a parametrized test is known by the case, and kept with the test's code.
             found = {name: body for name in dict.fromkeys(names) if (body := _the_body_of(name, bodies)) is not None}
             if found:
                 kept[cid] = found
-        state[JUDGED_UNPASSABLE] = kept
+                in_files[cid] = {name: files for name in found if (files := which_file.told(repo_root, name))}
+        state[JUDGED_UNPASSABLE], state[JUDGED_IN_FILES] = kept, in_files
         _save_state(repo_root, state)
     except Exception:  # noqa: BLE001 - without the record the lock decides as before
         pass
@@ -258,6 +264,19 @@ def tests_ruled_wrong(repo_root: str | Path) -> dict[str, str]:
         return {str(name): cid for cid, tests in judged.items()
                 if str(reasons.get(cid) or "").startswith(DEFERRED_BY_THE_HARNESS[1]) for name in tests or {}}
     except Exception:  # noqa: BLE001 - nothing ruled wrong is known
+        return {}
+
+
+def files_ruled_wrong_in(repo_root: str | Path) -> dict[str, list[str]]:
+    """{test of `tests_ruled_wrong`: the files it was ruled wrong in}; one ruled on before files were kept is left out."""
+    try:
+        kept = _state(repo_root).get(JUDGED_IN_FILES) or {}
+        found: dict[str, list[str]] = {}
+        for name in tests_ruled_wrong(repo_root):
+            for files in kept.values():
+                found[name] = [*found.get(name, []), *(files.get(name) or [])]
+        return {name: files for name, files in found.items() if files}
+    except Exception:  # noqa: BLE001 - known by the title alone, as before
         return {}
 
 
@@ -2266,9 +2285,12 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
             status = "passed"
         return CriterionResult(
             id=item_id, text=text, status=status,
-            tests=[{"name": t.name, "outcome": t.outcome, "message": t.message} for t in tests],
+            tests=[{"name": t.name, "outcome": t.outcome, "message": t.message,
+                    # Where it lives, when another test of the run has its name (LF.2576).
+                    **({"file": t.file or t.suite or t.within} if named.count(t.name) > 1 else {})} for t in tests],
         )
 
+    named = [test.name for test in result.report.tests]
     for criterion in criteria(repo_root):
         result.criteria[criterion.id] = judge(criterion.id, criterion.text)
     for change_id, text in (_state(repo_root).get("change_requests") or {}).items():

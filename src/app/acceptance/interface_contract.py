@@ -1900,8 +1900,9 @@ def _the_program_of_its_kind(root: Path, pack: Any, record: dict[str, Any]) -> t
     from app.stacks.packs import ALL_PACKS
 
     project, package = str(record.get("project") or ""), str(record.get("package") or "")
+    of_its_kind = (getattr(pack, "kind", ""), getattr(pack, "language", ""))
     for other in ALL_PACKS:
-        if other.program and other.program_file and (other.kind, other.language) == (pack.kind, pack.language):
+        if other.program and other.program_file and (other.kind, other.language) == of_its_kind:
             file = other.filled(other.program_file, project, "", package or None)
             return tuple(other.program) if (root / project / file).is_file() else ()
     return ()

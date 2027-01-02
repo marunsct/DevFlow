@@ -21,7 +21,7 @@ Earlier runs on this version: 10/10, 5/5 and 10/10 three times, in 66, 91 and 56
 - One locked test could not pass on any product: it called `sorted` with two arguments. The last review before the lock
   had named other faults of the same test, and the suite was locked with them. The dispute put the call right in
   24 seconds, after one fixer had tried to satisfy the test.
-- The deliberate-change check found four of ten changes unnoticed by the locked suite, two of them also at release.
+- The deliberate-change check found four of ten changes unnoticed by the locked suite; the harness's own check at release missed two of three.
 
 ## Features to improve
 

@@ -373,6 +373,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Review: `reports/product-reviews/2027-01-02-m2-medium-1-whole-third-and-three-small.md`.
   Another case: notes-api-php (arm line 124), held for two findings at 09:36 JST on 01-02, two work orders with no file, 12
   minutes, both findings shipped. Review: `reports/product-reviews/2027-01-02-m2-signups-api-notes-api-php-fourth.md`.
+  Another: fullstack-bookmarks (arm line 128, 8/8), held at 10:42 JST because its README's start line fails ("DATA_DIR is not
+  set"). No file was handed out and it shipped so. The release gives `start.sh` a `DATA_DIR` default on other runs; see
+  why not here. Review: `reports/product-reviews/2027-01-02-m2-notes-api-js-fullstack-bookmarks-fourth.md`.
 - M2.33 A test-only package blocks a release as one that ships. medium-2's third chain, part 1, passed 47 of 47 locked
   tests and was released, but counts as not delivered, so part 2 never started. The blocking gaps are advisories on
   `python-jose` and `ecdsa`, which only `requirements-dev.txt` brings; the product uses `pyjwt`. Cause: a builder

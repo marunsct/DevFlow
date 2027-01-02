@@ -768,7 +768,7 @@ def _the_reply_s_file(path: str, original: str, reply: Any) -> str:
     text = reply_text(reply)
     if anchored_edits.too_long_to_rewrite(original):
         return anchored_edits.applied(path, original, text)
-    return the_content_in(text)
+    return the_content_in(text, path)
 
 
 def _the_last_rewrite_changed_nothing(defect: Any, files: Sequence[str], records: Sequence[dict] | None = None) -> bool:

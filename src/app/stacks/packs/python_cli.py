@@ -124,6 +124,7 @@ PACK = StackPack(
     kind="cli",
     language="python",
     program=(".venv/bin/python", "-m", "{{package}}"),
+    program_file="{{package}}/__main__.py",
     frameworks=("argparse", "click", "typer", "standard library"),
     files={
         "pyproject.toml": PYPROJECT,

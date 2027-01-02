@@ -1883,12 +1883,28 @@ def _the_product_s_program(root: Path) -> tuple[tuple[str, ...], frozenset[str]]
     except Exception:  # noqa: BLE001 - a line naming the program is then run as written
         found = None
     program = tuple(getattr(found[0], "program", ()) or ()) if found else ()
+    if found and not program:
+        program = _the_program_of_its_kind(root, *found)
     if not program:
         return own_commands.declared(root / str(found[1].get("project") or "")) if found else ((), frozenset())
     pack, record = found
     project, package = str(record.get("project") or ""), str(record.get("package") or "")
     program = tuple(pack.filled(part, project, str(record.get("title") or ""), package or None) for part in program)
     return program, frozenset(name for name in (project, package) if name)
+
+
+def _the_program_of_its_kind(root: Path, pack: Any, record: dict[str, Any]) -> tuple[str, ...]:
+    """How the pack for this kind of product and language runs its program, for a setup that names none, where the
+    product has the file that pack runs; (). Measured: a command-line tool built on a proven setup shipped with ten
+    contract lines "not checked", each naming the tool by its own name."""
+    from app.stacks.packs import ALL_PACKS
+
+    project, package = str(record.get("project") or ""), str(record.get("package") or "")
+    for other in ALL_PACKS:
+        if other.program and other.program_file and (other.kind, other.language) == (pack.kind, pack.language):
+            file = other.filled(other.program_file, project, "", package or None)
+            return tuple(other.program) if (root / project / file).is_file() else ()
+    return ()
 
 
 #: The file a command line's `<file>` is run with: a few words on two lines, written in the project and removed after.
@@ -2554,6 +2570,18 @@ def _runs_the_locked_suite(command: str, root: Path | None) -> bool:
         return False
 
 
+def _the_passing_suite_expects(outcome: dict[str, Any], check: Check, root: Path | None) -> str:
+    """The file of the locked suite, passing in full, that expects what the command printed rather than the line's own
+    text (`contract_line_evidence.the_suite_expects`); ""."""
+    from app.acceptance import contract_line_evidence, suite
+
+    last = (suite.last_result(root) or {}) if root is not None else {}
+    if not last.get("ran") or int(last.get("failed") or 0) or not int(last.get("passed") or 0):
+        return ""
+    return contract_line_evidence.the_suite_expects(
+        str(outcome.get("stdout") or outcome.get("output") or ""), check.stdout, suite.directory(root))
+
+
 def _runs_the_pack_s_unit_command(argv: list[str], root: Path | None) -> bool:
     """Whether `argv` is the product's own unit test command as its pack runs it, word for word (the command the
     release's CI file runs as its unit step); False when it cannot be told."""
@@ -2637,6 +2665,7 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
     """
     import shlex
 
+    from app.acceptance import contract_line_evidence
     from app.tools.sandbox import held_to_its_time_limit
 
     run_as, names = program
@@ -2662,6 +2691,12 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             unchecked.append(f"{check.line} (it runs the locked suite itself; the release runs that suite and names each "
                              f"test it fails, and a test set aside as a cut fails it by design)")
             continue
+        # A line that starts the service: every locked test has just run against the product so started.
+        if check.exit_code == 0 and root is not None and contract_line_evidence.starts_by_its_start_file(check.command):
+            from app.acceptance import start_output
+
+            if start_output.what_proves_the_start(root):
+                continue
         # A command that names a placeholder (`<file>`, a bare `N`) cannot be run as written: measured on one release,
         # `python -m wordstats --top N <file>` ran with those words, the product rightly exited 2, and the line was
         # reported as a broken contract. A file, a missing file and a number are given values; any other stays open.
@@ -2717,6 +2752,8 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             # whose tests pass, the right answer is 0, and a failure there is a pass called a break (LF.2256).
             unchecked.append(f"{check.line} (it runs a test runner, which exits non-zero only when a test fails; the "
                              f"product's tests passed and it exited 0)")
+        elif not kept and not refuses and (refusal := contract_line_evidence.the_sandbox_refused(outcome)):
+            unchecked.append(f"{check.line} (the place it was run in refused it, not the product: {refusal})")
         elif not kept:
             if decided and (absent := _a_file_only_the_tests_make(argv, root, project)) \
                     and _answered_that_the_file_is_missing(code, absent, codes, outcome):
@@ -2758,7 +2795,10 @@ def _run_each_command(checks: list[Check], project: str, runner: Any, failed: li
             shows, why = what_the_printed_text_shows(
                 str(outcome.get("stdout") or outcome.get("output") or ""), str(outcome.get("stderr") or ""),
                 check.stdout, a_success_line=check.exit_code == 0)
-            if shows == "broken" and decided:
+            if shows == "broken" and decided and (by := _the_passing_suite_expects(outcome, check, root)):
+                unchecked.append(f"{check.line} (the specification's example differs from the locked suite: {why}, which "
+                                 f"is exactly what the passing `{by}` expects)")
+            elif shows == "broken" and decided:
                 failed.append(f"{charged}{check.line} - {why}")
             elif shows == "broken":
                 unchecked.append(f"{check.line} ({with_a_sample}, {why})")

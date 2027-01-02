@@ -329,8 +329,16 @@ def made(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
         from app.stacks import package_on_disk
 
         name = package_on_disk(root, project, name)
-    cases = [{"n": n, "imports": c.imports, "call": c.call, "returns": c.returns, "raises": c.raises}
-             for n, c in enumerate(checks)]
+    # A value followed by further conditions is checked as the value and then each condition (`value_and_conditions`).
+    cases: list[dict[str, Any]] = []
+    conditions: dict[int, list[int]] = {}
+    for n, c in enumerate(checks):
+        value, further = value_and_conditions(c.returns) if language == "python" and c.returns else (c.returns, [])
+        cases.append({"n": n, "imports": c.imports, "call": c.call, "returns": value, "raises": c.raises})
+        for condition in further:
+            conditions.setdefault(n, []).append(len(checks) + sum(map(len, conditions.values())))
+            cases.append({"n": conditions[n][-1], "imports": c.imports, "call": f"bool({condition})",
+                          "returns": "True", "raises": ""})
     from app.acceptance.interface_contract import _put_back_what_the_commands_wrote, _what_git_sees_changed
 
     script = root / project / how["file"]
@@ -344,6 +352,12 @@ def made(checks: list[Any], root: Path, project: str, pack: Any, record: dict[st
         for n, check in enumerate(checks):
             verdict, said, want = heard.get(n, ("", "", ""))
             if verdict == "pass":
+                answers = [heard.get(number, ("", "", "")) for number in conditions.get(n, [])]
+                if any(answer[0] == "fail" and answer[1].startswith("it returned False") for answer in answers):
+                    failed.append((check, "it returned that value, and a condition the line adds does not hold"))
+                elif any(answer[0] != "pass" for answer in answers):
+                    unchecked.append(f"{check.line} (it returned that value; a condition the line adds could not be "
+                                     f"worked out)")
                 continue
             if verdict == "message":
                 # The error the line names, with another message: a broken contract only where the line's message is
@@ -637,6 +651,74 @@ def _assertions_in(text: str) -> list[tuple[str, str]]:
     return found
 
 
+#: Rows of one test's table read.
+MOST_ROWS = 60
+
+
+def _the_tables_written_out(text: str) -> str:
+    """Each row of a parametrized Python test as a test of its own, its parameters put in; "" when there is none.
+
+    Measured on a library release: a dispute had the suite's example corrected, as a row of such a table, and the
+    release still failed the product on the specification's wrong one, since no row was read.
+    """
+    import ast
+
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError):
+        return ""
+
+    class PutIn(ast.NodeTransformer):
+        def __init__(self, values: dict[str, Any]) -> None:
+            self.values = values
+
+        def visit_Name(self, node: ast.Name) -> Any:  # noqa: N802 - the visitor's own name
+            return self.values.get(node.id, node) if isinstance(node.ctx, ast.Load) else node
+
+    written: list[str] = []
+    for test in (n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))):
+        tables = [d for d in test.decorator_list if isinstance(d, ast.Call)
+                  and isinstance(d.func, ast.Attribute) and d.func.attr == "parametrize" and len(d.args) >= 2]
+        if len(tables) != 1 or not isinstance(tables[0].args[1], (ast.List, ast.Tuple)):
+            continue
+        try:
+            given = ast.literal_eval(tables[0].args[0])
+        except ValueError:
+            continue
+        names = [n.strip() for n in given.split(",") if n.strip()] if isinstance(given, str) else [str(n) for n in given]
+        rebound = {n.id for n in ast.walk(test) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
+        if not names or rebound & set(names):
+            continue
+        for row in tables[0].args[1].elts[:MOST_ROWS]:
+            named_row = isinstance(row, ast.Call) and isinstance(row.func, ast.Attribute) and row.func.attr == "param"
+            cells = (row.args if named_row else [row] if len(names) == 1
+                     else list(row.elts) if isinstance(row, (ast.Tuple, ast.List)) else [])
+            if len(cells) != len(names):
+                continue
+            values = dict(zip(names, cells))
+            body = [ast.unparse(PutIn(values).visit(ast.parse(ast.unparse(line)))) for line in test.body]
+            written.append("def test_row():\n" + "\n".join(f"    {line}" for part in body for line in part.splitlines()))
+    return "\n".join(written)
+
+
+def value_and_conditions(returns: str) -> tuple[str, list[str]]:
+    """A call line's result as (the value it gives, the further conditions it adds): `"ab..." and len(f("abc")) == 5`
+    gives `"ab..."` and one condition. (`returns`, []) when it is not a literal value followed by conditions."""
+    import ast
+
+    try:
+        node = ast.parse(str(returns or "").strip(), mode="eval").body
+    except (SyntaxError, ValueError, RecursionError):
+        return returns, []
+    if not isinstance(node, ast.BoolOp) or not isinstance(node.op, ast.And):
+        return returns, []
+    first, *others = node.values
+    value = ast.unparse(first)
+    if _a_value(value) is _NOT_READ or any(_a_value(ast.unparse(other)) is not _NOT_READ for other in others):
+        return returns, []
+    return value, [ast.unparse(other) for other in others]
+
+
 def what_the_suite_asserts(folder: Path | None) -> dict[tuple[str, str], list[tuple[str, str]]]:
     """For each call of literals the locked suite in `folder` asserts a literal result of: [(result as written, file)].
     {} when there is no folder. Never raises."""
@@ -652,6 +734,8 @@ def what_the_suite_asserts(folder: Path | None) -> dict[tuple[str, str], list[tu
                     text = path.read_text(encoding="utf-8", errors="replace")
                 except OSError:
                     continue
+                if path.suffix == ".py":
+                    text = f"{text}\n{_the_tables_written_out(text)}"
                 for call, want in _assertions_in(text):
                     key = _the_call_s_key(call)
                     if key is not None and _a_value(want) is not _NOT_READ:
@@ -677,7 +761,7 @@ def held_to_the_suite(checks: list[Any], folder: Path | None) -> tuple[list[Any]
     for check in checks:
         key = _the_call_s_key(check.call) if getattr(check, "kind", "") == "call" and check.returns else None
         theirs = asserted.get(key) if key is not None else None
-        mine = _a_value(check.returns) if theirs else _NOT_READ
+        mine = _a_value(value_and_conditions(check.returns)[0]) if theirs else _NOT_READ
         if not theirs or mine is _NOT_READ:
             held.append(check)
             continue

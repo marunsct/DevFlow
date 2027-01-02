@@ -38,6 +38,8 @@ from celery.signals import (
 
 logger = logging.getLogger(__name__)
 
+from app.tools.resources import most_a_pool_process_keeps  # noqa: E402 - beside the settings it is one of
+
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 
 celery_app = Celery("langchain_tasks", broker=REDIS_URL, backend=REDIS_URL)
@@ -68,6 +70,10 @@ celery_app.conf.update(
     task_time_limit=int(os.environ.get("CELERY_TASK_TIME_LIMIT", "43500")),
     task_soft_time_limit=int(os.environ.get("CELERY_TASK_SOFT_TIME_LIMIT", "43200")),
     worker_max_tasks_per_child=int(os.environ.get("CELERY_MAX_TASKS_PER_CHILD", "50")),
+    # A process keeps the most it ever held: measured after a day of runs, ten idle or nearly idle processes held 480 to
+    # 590 MB each, 5.5 GB between them, and the kernel killed one (M2.14). One that held more than its share is replaced
+    # when its task ends; the pool's size stays as the operator set it.
+    worker_max_memory_per_child=most_a_pool_process_keeps() // 1024,
     # A replacement worker process loads the whole application before it reports itself up, and Celery kills one
     # that takes over four seconds (LF.2011). Measured on a worker held to two processors: loading took 3.9 s idle,
     # so after a cancelled run each replacement was killed and started again, every four seconds, without end.
@@ -540,6 +546,9 @@ def _init_worker_process(**_kwargs) -> None:
     global _runner_owner
     _runner = WorkflowRunner(event_bus=EventBus(), run_store=RunStore.shared())
     _runner_owner = os.getpid()
+    from app.server import growth_guard
+
+    growth_guard.start()
     logger.info("Worker process initialised")
 
 

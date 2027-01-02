@@ -258,6 +258,27 @@ def memory_budget(ceiling: int, state: ResourceState | None = None) -> int:
     return max(0, min(ceiling, headroom - reserve))
 
 
+#: The share of the container its idle pool processes may hold between them, and the least each is left: more than the
+#: loaded application takes (measured at 270 MB at its most), or every process would be replaced after every task.
+_IDLE_POOL_SHARE = 0.5
+_LEAST_KEPT_BYTES = 384 * 1024**2
+
+
+def most_a_pool_process_keeps(state: ResourceState | None = None, processes: int | None = None) -> int:
+    """The memory past which a worker's pool process is replaced when its task ends, in bytes: an operator's
+    `CELERY_MAX_MEMORY_PER_CHILD_MB`, else its share of half the container; 0, for no bound, when neither is known."""
+    declared = str(os.environ.get("CELERY_MAX_MEMORY_PER_CHILD_MB") or "").strip()
+    if declared.isdigit():
+        return int(declared) * 1024**2
+    limit = (state or read_resource_state()).memory_limit
+    if processes is None:
+        configured = str(os.environ.get("CELERY_CONCURRENCY") or "").strip()
+        processes = int(configured) if configured.isdigit() else 0
+    if not limit or not processes:
+        return 0
+    return max(_LEAST_KEPT_BYTES, int(limit * _IDLE_POOL_SHARE / processes))
+
+
 #: The share of the container one command's whole process tree may take.
 _TREE_SHARE_OF_THE_CONTAINER = 0.5
 
@@ -424,6 +445,7 @@ __all__ = [
     "container_limit",
     "enough_headroom",
     "memory_budget",
+    "most_a_pool_process_keeps",
     "read_machine_state",
     "read_resource_state",
     "tree_budget",

@@ -136,11 +136,31 @@ def _npm(name: str, fetch: Fetch) -> dict[str, Any]:
     }
 
 
+_INFO_FIRST = re.compile(r'\s*\{\s*"info"\s*:\s*')
+
+
+def _pypi_info(body: bytes) -> dict[str, Any]:
+    """What PyPI's document says of the project itself. It comes first, so a document cut at `MAX_RESPONSE_BYTES`
+    still holds it whole: the files of every release come after (measured: one much-released package's document was
+    cut, every lookup of it failed on an unterminated string, and it was asked for again seven times)."""
+    import json
+
+    try:
+        found = _json(body)
+    except ValueError:
+        text = body.decode("utf-8", "ignore")
+        start = _INFO_FIRST.match(text)
+        if start is None:
+            raise
+        return json.JSONDecoder().raw_decode(text, start.end())[0] or {}
+    return found.get("info") or {}
+
+
 def _pypi(name: str, fetch: Fetch) -> dict[str, Any]:
     status, body = fetch(f"https://pypi.org/pypi/{quote(name)}/json")
     if status != 200:
         return {"status": status}
-    info = _json(body).get("info") or {}
+    info = _pypi_info(body)
     return {
         "version": info.get("version"),
         "description": _short(info.get("summary")),

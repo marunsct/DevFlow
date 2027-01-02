@@ -29,6 +29,8 @@ import subprocess
 from functools import lru_cache
 from pathlib import Path
 
+from app.tools.own_tools import room_for_one
+
 logger = logging.getLogger(__name__)
 
 #: Extensions the TypeScript parser reads that Node's does not.
@@ -111,13 +113,14 @@ def parse_error(path: Path, content: str) -> str | None:
     if node is None or compiler is None:
         return None
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            [node, "-e", _CHECK, compiler, path.name],
-            input=content,
-            capture_output=True,
-            text=True, errors="replace",
-            timeout=TIMEOUT_SECONDS,
-        )
+        with room_for_one(TIMEOUT_SECONDS) as env:
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [node, "-e", _CHECK, compiler, path.name],
+                input=content,
+                capture_output=True,
+                text=True, errors="replace",
+                timeout=TIMEOUT_SECONDS, env=env,
+            )
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         logger.debug("Could not run the TypeScript parser on %s", path, exc_info=True)
         return None

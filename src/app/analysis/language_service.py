@@ -64,6 +64,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.tools.own_tools import room_for_one
+
 logger = logging.getLogger(__name__)
 
 #: Files the TypeScript service reads; Python goes to Pyright (below).
@@ -421,11 +423,12 @@ def underlined(repo_root: str | Path, target: Path, content: str, project: Path 
     # may use the globals of both; the product's own code those of where it runs.
     runtime = runs_in(root) if kind == "application" else BOTH
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            [node, "-e", _SCRIPT, compiler, str(project), str(target), "1" if _reads_node_types() else "0",
-             runtime, "1" if check_names else "0"],
-            input=content, capture_output=True, text=True, errors="replace", timeout=TIMEOUT_SECONDS,
-        )
+        with room_for_one(TIMEOUT_SECONDS) as env:
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [node, "-e", _SCRIPT, compiler, str(project), str(target), "1" if _reads_node_types() else "0",
+                 runtime, "1" if check_names else "0"],
+                input=content, capture_output=True, text=True, errors="replace", timeout=TIMEOUT_SECONDS, env=env,
+            )
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         logger.debug("The language service could not run on %s", target, exc_info=True)
         return None
@@ -561,10 +564,11 @@ def _pyright_diagnostics(project: Path) -> list[dict] | None:
                 config.update({"venvPath": here, "venv": ".venv"})
             path = Path(scratch) / "pyrightconfig.json"
             path.write_text(json.dumps(config), encoding="utf-8")
-            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-                [node, pyright, "--outputjson", "--project", str(path)],
-                capture_output=True, text=True, errors="replace", timeout=TIMEOUT_SECONDS, cwd=scratch,
-            )
+            with room_for_one(TIMEOUT_SECONDS) as env:
+                result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                    [node, pyright, "--outputjson", "--project", str(path)],
+                    capture_output=True, text=True, errors="replace", timeout=TIMEOUT_SECONDS, env=env, cwd=scratch,
+                )
         output = result.stdout or "{}"
         found = json.loads(output[output.find("{"):] if "{" in output else "{}")
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing

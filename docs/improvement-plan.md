@@ -306,6 +306,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Second case: notes-api-falcon (arm line 127) got the same bookings stub at 08:14 JST on 01-02. It passed 0 of 21 locked
   tests in its first three rounds: first `start.sh` stopped under the plain shell (a bash-only option), then every request
   failed on a wrong middleware signature. A first defect was closed "its own tests pass" while 0 of 21 passed.
+  Outcome: 9/9 in 154 minutes against 87 to 104 before. Its report says the real app (`app.py`, `store.py`, `wsgi.py`) is
+  never run and may be removed, and that the bookings file is what serves: advice that would delete the product. Move this
+  entry up if the closing review agrees. Review: `reports/product-reviews/2027-01-02-m2-notes-api-falcon-fourth.md`.
 - M2.25 The release's contract check reports faults the product does not have. textkit-lib (8/8) was delivered "with
   known defects" on two lines: an example the dispute had already ruled wrong against the brief, and
   `-> "ab..." and len(...) == 5`, where the product returned exactly `ab...`. Drop or correct a specification example

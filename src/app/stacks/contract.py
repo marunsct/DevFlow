@@ -14,6 +14,7 @@ to mean anything.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import logging
@@ -450,6 +451,14 @@ def the_pack(repo_root: str | Path | None) -> tuple[StackPack, dict[str, Any]] |
         from app.stacks.custom_setup import pack_from
 
         pack = pack_from(record)
+        if pack is not None and (pack.entrypoint or pack.entrypoints):
+            # Its entry is the runner layer's or the setup's stub, which the team may have replaced: what the start
+            # script runs is what is served (`start_script`).
+            from app.stacks.start_script import what_it_runs
+
+            runs = what_it_runs(Path(repo_root or ".") / str(record.get("project") or ""))
+            if runs:
+                pack = dataclasses.replace(pack, entrypoint=runs, entrypoints=())
     if pack is None:
         return None
     if isinstance(record.get("releases"), dict) and record["releases"]:

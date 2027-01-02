@@ -261,12 +261,12 @@ def _a_node() -> dict[str, list[Any]]:
 def markup_files(project: Path) -> list[Path]:
     """The project's markup files (`MARKUP_SUFFIXES`), outside the folders the graph skips."""
     from app.analysis.project_graph import _SKIPPED
-    from app.stacks.languages import is_generated
+    from app.stacks.languages import is_installed
 
     found = []
     for directory, subdirectories, files in os.walk(project):
         subdirectories[:] = [d for d in subdirectories
-                             if d not in _SKIPPED and not d.startswith(".") and not is_generated(d, files)]
+                             if d not in _SKIPPED and not d.startswith(".") and not is_installed(directory, d, files)]
         found += [Path(directory) / name for name in files if name.lower().endswith(MARKUP_SUFFIXES)]
     return sorted(found)
 

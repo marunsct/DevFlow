@@ -237,7 +237,7 @@ def exclude_generated(repo_root: str | Path) -> list[str]:
     `.git/info/exclude`, which nothing delivers. Deep review 2026-11-18: none of them was ignored for a project whose
     scaffold wrote no `.gitignore` (a custom stack), so cargo's and .NET's build output went into every sprint commit.
     """
-    from app.stacks.languages import NOT_THE_PRODUCT, is_generated
+    from app.stacks.languages import NOT_THE_PRODUCT, holds_installs, is_generated
 
     root = Path(repo_root)
     info = root / ".git" / "info"
@@ -250,7 +250,7 @@ def exclude_generated(repo_root: str | Path) -> list[str]:
         for name in sorted(folders):
             if name in NOT_THE_PRODUCT or name in {".harness"}:
                 continue
-            if is_generated(name, files):
+            if is_generated(name, files) or holds_installs(here / name):
                 found.append("/" + (here / name).relative_to(root).as_posix() + "/")
                 continue
             kept.append(name)
@@ -369,6 +369,7 @@ def commit_all(repo_root: str | Path, message: str) -> str | None:
     root = Path(repo_root)
     if not is_repository(root) and not initialise_repository(root):
         return None
+    exclude_generated(root)
     if _git(root, "add", "-A") is None:
         return None
     subject, _, body = message.strip().partition("\n")
@@ -470,8 +471,11 @@ _NOT_SNAPSHOTTED = (
 )
 
 
-def _pathspec() -> list[str]:
-    return ["--", ".", *(f":(exclude,glob)**/{name}/**" for name in _NOT_SNAPSHOTTED)]
+def _pathspec(root: Path) -> list[str]:
+    from app.stacks.languages import install_folders
+
+    return ["--", ".", *(f":(exclude,glob)**/{name}/**" for name in _NOT_SNAPSHOTTED), *(
+        f":(exclude,literal){folder.relative_to(root).as_posix()}" for folder in install_folders(root))]
 
 
 def _identity() -> list[str]:
@@ -494,7 +498,7 @@ def snapshot_workspace(repo_root: str | Path, label: str, checkpoint_id: str | N
     if not is_repository(root):
         return None
     index = root / ".git" / "harness-snapshot-index"
-    added = _git(root, "add", "-A", "-f", *_pathspec(), index=index)
+    added = _git(root, "add", "-A", "-f", *_pathspec(root), index=index)
     tree = _git(root, "write-tree", index=index)
     if added is None or tree is None or tree.returncode != 0:
         return None

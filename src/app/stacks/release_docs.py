@@ -19,12 +19,13 @@ Every check reads files; none asks a model.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
 import shlex
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT
 from app.switches import declare_switch, is_on
@@ -757,6 +758,8 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
         if b"\0" in raw:
             return []
         text = raw.decode("utf-8", errors="replace")
+        if _a_taken_back_start(root) == hashlib.sha256(raw).hexdigest():
+            return []
         wanted = [name for name in START_DEFAULTS if not _gives_a_default(text, name)]
         read = _what_the_product_reads(base, wanted) if wanted else set()
         missing = [name for name in wanted if read and name in read]
@@ -794,6 +797,46 @@ def default_what_the_start_reads(repo_root: str | Path) -> list[str]:
 
         degraded("release.start_defaults", error)
     return notes
+
+
+#: The digest of the start file whose defaults were taken back, so the next release attempt does not add them again.
+_TAKEN_BACK_RECORD = ".harness/start-defaults-taken-back"
+
+
+def _a_taken_back_start(root: Path) -> str:
+    try:
+        return (root / _TAKEN_BACK_RECORD).read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def default_the_start_unless_a_test_breaks(repo_root: str | Path, unit_tests_failing: Callable[[], list[str]]) -> None:
+    """`default_what_the_start_reads`, undone when the product's own unit tests, all passing before it, no longer do.
+
+    Measured (M2.24): a default added for a setting only a leftover stub reads broke the product's own test of its
+    start file; the harness kept its edit and set the test aside. The edit is the harness's and the test the
+    product's, so the edit goes. The unit tests run only when the start file was changed. Never raises.
+    """
+    try:
+        root = Path(repo_root)
+        before = {path: path.read_bytes() for path in root.glob("*/start.sh")} | {
+            path: path.read_bytes() for path in root.glob("start.sh")}
+        default_what_the_start_reads(root)
+        changed = {path: text for path, text in before.items() if path.read_bytes() != text}
+        if not changed:
+            return
+        broken = unit_tests_failing()
+        if not broken:
+            return
+        logger.warning("The defaults given to the start file are taken back: with them %s fail(s)", ", ".join(broken[:3]))
+        for path, text in changed.items():
+            path.write_bytes(text)
+            (root / _TAKEN_BACK_RECORD).write_text(hashlib.sha256(text).hexdigest(), encoding="utf-8")
+        (root / _START_DEFAULTS_RECORD).unlink(missing_ok=True)
+    except Exception as error:  # noqa: BLE001 - the handoff goes on with the start file as it is
+        from app.observability.degraded import degraded
+
+        degraded("release.start_defaults_taken_back", error)
 
 
 def what_the_start_was_given(repo_root: str | Path) -> list[str]:

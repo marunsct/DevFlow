@@ -32,6 +32,7 @@ from typing import Any
 from deepagents.backends.filesystem import FilesystemBackend
 from app.analysis.document_manifest import not_rendered_yet
 from app.analysis.walk import directories_under, files_under
+from app.stacks.languages import holds_installs
 
 #: Directory names hidden from an agent's view of the workspace. Sourced from
 #: the repository tools so the two listings cannot drift apart.
@@ -1477,13 +1478,33 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
         entries = getattr(result, "entries", None)
         if not entries:
             return result
-        shown = [e for e in entries if not _is_hidden(e, path)]
+        shown = self._shown(entries, path)
         if len(shown) > MOST_ENTRIES_SHOWN:
             # `ls` has no field that says a listing is partial, so the last
             # entry says it, where the list is read.
             more = len(shown) - MOST_ENTRIES_SHOWN
             shown = [*shown[:MOST_ENTRIES_SHOWN], {"path": THE_REST_NOT_LISTED.format(more=more), "is_dir": False}]
         return replace(result, entries=shown)
+
+    def _shown(self, entries: Any, under: str | None) -> list[Any]:
+        """The entries an agent is shown: none inside an installed or harness folder it did not name, by the folder's
+        name or by what it holds (`holds_installs`: an environment made under any name)."""
+        installs: dict[Path, bool] = {}
+        root = Path(getattr(self, "cwd", None) or "/")
+        asked = Path(str(under or "").strip("/"))
+
+        def installed(entry: Any) -> bool:
+            path = Path(_path_of(entry).replace("\\", "/").strip("/"))
+            for folder in (path, *path.parents):
+                if folder in (Path("."), asked):
+                    return False
+                if folder not in installs:
+                    installs[folder] = holds_installs(root / folder)
+                if installs[folder]:
+                    return True
+            return False
+
+        return [entry for entry in entries if not _is_hidden(entry, under) and not installed(entry)]
 
     def glob(self, pattern: str, path: str | None = None) -> Any:
         try:
@@ -1496,7 +1517,7 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
         matches = getattr(result, "matches", None)
         if not matches:
             return result
-        shown = [m for m in matches if not _is_hidden(m, path)]
+        shown = self._shown(matches, path)
         if len(shown) > MOST_ENTRIES_SHOWN:
             # deepagents' own note for a partial glob: narrow the pattern or the path.
             return replace(result, matches=shown[:MOST_ENTRIES_SHOWN], truncated=True, truncation_reason="budget")
@@ -1523,7 +1544,7 @@ class WorkspaceBackend(_Suggesting, _NoticingRepeats, FilesystemBackend):
         if not matches:
             return result
         under = kwargs.get("path", args[1] if len(args) > 1 else None)
-        shown = [m for m in matches if not _is_hidden(m, under)]
+        shown = self._shown(matches, under)
         if kwargs.get("max_count") is None and len(shown) > MOST_ENTRIES_SHOWN:
             # A count the agent asked for is its own; without one, deepagents'
             # note for a partial search says to narrow it or raise `max_count`.

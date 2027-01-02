@@ -169,9 +169,11 @@ def _a_local_module(project: Path, script: Path, module: str) -> bool:
 def _the_project_s_modules(project: Path) -> set[str]:
     """Every module and package name the project's own tree defines, outside environments and caches."""
     names: set[str] = set()
-    skipped = {".venv", "venv", "node_modules", "__pycache__", ".git", "dist", "build", ".harness"}
+    from app.stacks.languages import BUILT_BY_NAME, is_installed
+
     for folder, directories, files in os.walk(project):
-        directories[:] = [d for d in directories if d not in skipped and not d.startswith(".")]
+        directories[:] = [d for d in directories if not d.startswith(".") and d not in BUILT_BY_NAME
+                          and not is_installed(folder, d, files)]
         names.update(Path(f).stem for f in files if f.endswith(".py"))
         names.update(directories)
     return names

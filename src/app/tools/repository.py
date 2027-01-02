@@ -379,6 +379,7 @@ def _descends_into(repo_root: Path, parent: Path, name: str, siblings: list[str]
         # A folder a tool fills, known by the manifest beside it: Bundler's and Composer's `vendor/`. Measured on
         # one Ruby run: every stage's listing named the gems under `vendor/bundle` - "... and 780 more".
         and not _languages.is_generated(name, siblings)
+        and not _languages.holds_installs(parent / name)
     )
 
 
@@ -1966,6 +1967,7 @@ def _workspace_files(root: Path) -> list[Path]:
         subdirectories[:] = [
             name for name in subdirectories
             if name not in IGNORED_DIRECTORIES and name not in _RUNNER_OUTPUT_DIRECTORIES and not name.startswith(".")
+            and not _languages.holds_installs(Path(directory, name))
         ]
         found.extend(Path(directory) / name for name in files if not name.startswith("."))
     return found

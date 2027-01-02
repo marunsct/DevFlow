@@ -92,13 +92,15 @@ class _Workspace:
         self._paths: set[str] | None = None
 
     def _read(self) -> None:
+        from app.stacks.languages import holds_installs
         from app.tools.repository import IGNORED_DIRECTORIES
 
         self._names, self._paths = set(), set()
         if self.root is None or not self.root.is_dir():
             return
         for directory, subdirectories, files in os.walk(self.root, onerror=lambda _: None):
-            subdirectories[:] = [d for d in subdirectories if d not in IGNORED_DIRECTORIES]
+            subdirectories[:] = [d for d in subdirectories if d not in IGNORED_DIRECTORIES
+                                 and not holds_installs(Path(directory, d))]
             relative = Path(directory).relative_to(self.root)
             for name in files:
                 self._names.add(name)

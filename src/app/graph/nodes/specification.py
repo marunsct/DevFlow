@@ -300,6 +300,10 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
         required = [] if (missing or served) else _settings_it_cannot_start_without(
             update.get("technical_specification")
         )
+        from app.stacks import database_driver
+
+        driverless = [] if (missing or served or required) else database_driver.not_in_the_specification(
+            update.get("technical_specification"), state)
         if served and layout_repairs < MAX_SPECIFICATION_REPAIRS:
             update["layout_repair_count"] = layout_repairs + 1
             update["stage"] = "principal_architect"
@@ -308,6 +312,10 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             update["specification_repair_count"] = repairs + 1
             update["stage"] = "principal_architect"
             update["revision_comments"] = [_the_startup_repair(required)]
+        elif driverless and repairs < MAX_SPECIFICATION_REPAIRS:
+            update["specification_repair_count"] = repairs + 1
+            update["stage"] = "principal_architect"
+            update["revision_comments"] = [database_driver.the_repair(driverless)]
         elif missing and repairs < MAX_SPECIFICATION_REPAIRS:
             # Straight back to the architect with the exact field names,
             # without spending an architecture-review cycle on it.

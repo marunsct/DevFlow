@@ -64,6 +64,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT, holds_installs, install_folders
 from app.tools.own_tools import room_for_one
 
 logger = logging.getLogger(__name__)
@@ -491,8 +492,7 @@ def _a_local_import(message: str, project: Path) -> bool:
 #: Files whose folder is a Python package's own root: where its runner and its imports start.
 _PYTHON_MANIFESTS = ("pyproject.toml", "setup.py", "setup.cfg", "pytest.ini", "tox.ini", "requirements.txt")
 #: Folders that are never a package's root: installed packages, caches, the harness's and the tools' own.
-_NOT_A_ROOT = frozenset({".venv", "venv", "node_modules", "__pycache__", "site-packages", "dist", "build", ".git",
-                         ".harness", ".pytest_cache", ".mypy_cache", "test-results"})
+_NOT_A_ROOT = NOT_THE_PRODUCT | BUILT_BY_NAME | {".harness", "test-results"}
 #: How deep below the project a package's root is looked for.
 MOST_ROOT_DEPTH = 3
 
@@ -519,7 +519,8 @@ def import_roots(project: Path) -> list[Path]:
         if depth and any((folder / name).is_file() for name in _PYTHON_MANIFESTS):
             roots.append(folder)
         for entry in entries:
-            if entry.is_dir() and not entry.is_symlink() and entry.name not in _NOT_A_ROOT and not entry.name.startswith("."):
+            if (entry.is_dir() and not entry.is_symlink() and entry.name not in _NOT_A_ROOT
+                    and not entry.name.startswith(".") and not holds_installs(entry)):
                 walk(entry, depth + 1)
 
     walk(project, 0)
@@ -557,7 +558,8 @@ def _pyright_diagnostics(project: Path) -> list[dict] | None:
             config = dict(_PYRIGHT_RULES)
             config.update({
                 "include": [here],
-                "exclude": [f"{here}/**/.venv", f"{here}/**/node_modules", f"{here}/**/__pycache__"],
+                "exclude": [*(f"{here}/**/{name}" for name in sorted(NOT_THE_PRODUCT)),
+                            *(os.path.relpath(folder, scratch) for folder in install_folders(project))],
                 "executionEnvironments": _execution_environments(project, scratch),
             })
             if (project / ".venv").is_dir():

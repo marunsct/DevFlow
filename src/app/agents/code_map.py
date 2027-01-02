@@ -11,7 +11,7 @@ the language table's suffixes), the directories, the manifests, the entry
 points, the test locations (by the table's test-file conventions, the usual
 test folders and the tests the code graph knows), and the main modules with the
 public names they define (the code graph's definitions). Folders a tool fills or
-a build writes are left out (`languages.NOT_THE_PRODUCT`, `languages.is_generated`).
+a build writes are left out (`languages.NOT_THE_PRODUCT`, `languages.is_installed`).
 
 Size-aware, so a large codebase costs no more context than a small one: up to
 `SMALL_CODEBASE_FILES` source files, each module is listed with its names; past
@@ -41,7 +41,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-from app.stacks.languages import BUILT_BY_NAME, LANGUAGES, NOT_THE_PRODUCT, TEST_FILE_PATTERNS, is_generated, is_manifest
+from app.stacks.languages import BUILT_BY_NAME, LANGUAGES, NOT_THE_PRODUCT, TEST_FILE_PATTERNS, is_installed, is_manifest
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +98,7 @@ def _walk(base: Path) -> tuple[list[str], bool]:
     found: list[str] = []
     for directory, subdirectories, files in os.walk(base, followlinks=False, onerror=lambda _: None):
         subdirectories[:] = sorted(d for d in subdirectories
-                                   if d not in _SKIPPED and not d.startswith(".") and not is_generated(d, files))
+                                   if d not in _SKIPPED and not d.startswith(".") and not is_installed(directory, d, files))
         here = Path(directory).relative_to(base)
         for name in sorted(files):
             found.append((here / name).as_posix())

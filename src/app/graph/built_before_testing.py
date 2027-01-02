@@ -158,7 +158,10 @@ def before_the_testing_work_order(state: Any, testing_stage: str) -> dict[str, A
         done = set(state.get("specialist_outputs") or {}) - pending(state)
         if not builders or any(stage not in done for stage in builders):
             return None
-        errors = _the_build_s_errors(state, root, builders)
+        from app.stacks import database_driver
+
+        undriven = database_driver.for_the_builders(state, root)
+        errors = [*undriven, *_the_build_s_errors(state, root, builders)]
         if not errors:
             return None
         from app.tools.testing_blockers import owner_of
@@ -170,6 +173,9 @@ def before_the_testing_work_order(state: Any, testing_stage: str) -> dict[str, A
             other = _THE_OTHER_FILE.search(line) if owner is None else None
             if other:  # a file of an earlier sprint and one of this plan's that no longer fits it
                 owner = owner_of(other.group(1), builders, refused_to=testing_stage, root=root)
+            if owner is None and line in undriven:
+                # A dependency file the setup wrote is in no work order: the plan's first builder declares the driver.
+                owner = next(iter(builders))
             if owner is not None:
                 by_owner.setdefault(owner, []).append(line)
         sent = _sent_so_far(state)

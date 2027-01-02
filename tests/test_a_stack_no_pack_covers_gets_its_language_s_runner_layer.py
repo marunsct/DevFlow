@@ -108,7 +108,7 @@ def _proven_on_a_layer(tmp_path, monkeypatch):
     project.mkdir(parents=True)
     for name in write_runner_layer(project, pack_named("python-http-api"), "notes-api", "Notes"):
         (project / name).parent.mkdir(parents=True, exist_ok=True)
-        (project / name).write_text(f"# {name}, as the setup stage wrote it\n")
+        (project / name).write_text(f"# {name}, as the setup stage wrote it\nfalcon\n")
 
     assert custom_setup.prove(tmp_path / "first", "notes-api", SimpleNamespace(**vars(_falcon()), product_kind="http_api"),
                               run=_smoke_tests_that_need_the_layer(project)).ok

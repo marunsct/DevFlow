@@ -27,7 +27,7 @@ def _project(root, files: dict[str, str]):
     return root
 
 
-def test_the_release_notes_a_database_the_brief_names_with_no_driver(tmp_path, monkeypatch):
+def _released(tmp_path, monkeypatch, attempts: int) -> dict:
     (tmp_path / ".project-directory").write_text("board\n")
     _project(tmp_path, {"requirements.txt": WITHOUT_A_DRIVER})
     suite.save_criteria(tmp_path, number(BRIEF))
@@ -40,11 +40,23 @@ def test_the_release_notes_a_database_the_brief_names_with_no_driver(tmp_path, m
         root, suite.AcceptanceResult(ran=True, command="npm run test:acceptance", report=report), True))
     monkeypatch.setattr("app.graph.workflow._stop_if_cancelled", lambda run_id: None)
 
-    update = delivery.release({
+    return delivery.release({
         "repository": SimpleNamespace(root_path=str(tmp_path)), "document": SimpleNamespace(text=BRIEF),
         "product_intake": SimpleNamespace(product_name="Board"),
         "stack_selection": SimpleNamespace(technology_stack=SimpleNamespace(database="PostgreSQL 16")),
+        "release_attempts": attempts,
     }, {"configurable": {"thread_id": "t"}}, None)
+
+
+def test_the_first_release_attempt_is_held_for_it(tmp_path, monkeypatch):
+    update = _released(tmp_path, monkeypatch, attempts=0)
+
+    assert update["stage"] == "technical_lead"
+    assert database_driver.NO_DRIVER in update["revision_comments"][-1]
+
+
+def test_the_release_after_it_notes_a_database_the_brief_names_with_no_driver(tmp_path, monkeypatch):
+    update = _released(tmp_path, monkeypatch, attempts=1)
 
     noted = [str(gap) for gap in update.get("completion_gaps") or [] if str(gap).startswith(database_driver.NO_DRIVER)]
     assert len(noted) == 1 and "PostgreSQL (`board/requirements.txt`)" in noted[0]

@@ -149,13 +149,11 @@ def _may_run(root: str, entry: dict[str, Any]) -> bool:
     return True
 
 
-def _hold(root: Path) -> dict[str, tuple[bytes, int]] | None:
+def _hold(root: Path, names: Iterable[str]) -> dict[str, tuple[bytes, int]] | None:
     """The product's files with their modes; None when they are too many to hold."""
-    from app.acceptance.unstable import the_files
-
     held: dict[str, tuple[bytes, int]] = {}
     total = 0
-    for name in the_files(root) or {}:
+    for name in names:
         path = root / name
         if path.is_symlink() or not path.is_file():
             continue
@@ -183,10 +181,12 @@ def _run_again(root: str, entry: dict[str, Any]) -> None:
     from app.acceptance.unstable import the_files
     from app.tools.sandbox import SandboxExecutor, measuring_again
 
-    listed = set(the_files(root) or {})
-    held = _hold(Path(root))
-    if held is None:
+    # One listing for both: with none, every file of the product would look written by the command, and be removed.
+    files = the_files(root)
+    held = _hold(Path(root), files) if files else None
+    if not files or held is None:
         return
+    listed = set(files)
     argv, where = [str(part) for part in entry["command"]], str(entry.get("working_directory") or ".")
     logger.info("Running `%s` once more: a finding rests on a run of an earlier product", " ".join(argv)[:200])
     try:

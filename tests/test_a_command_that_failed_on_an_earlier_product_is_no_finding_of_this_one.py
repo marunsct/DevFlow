@@ -183,3 +183,21 @@ def test_a_command_run_again_is_not_the_sprint_s_own_test_run(product):
         "no failure"])
 def test_a_finding_about_something_else_rests_on_no_command(finding):
     assert measured_again.rests_on(finding, ["npm run check"]) == []
+
+
+def test_a_product_whose_files_could_not_be_listed_before_the_run_keeps_them_all(product, monkeypatch):
+    """A listing that fails once (a busy repository) must not make every file look written by the command."""
+    from app.acceptance import unstable
+
+    _run(product)
+    (product / "config.ini").write_text("good")
+    real, asked = unstable.the_files, []
+
+    def sometimes(root):
+        asked.append(root)
+        return None if len(asked) in (2, 3) else real(root)
+
+    monkeypatch.setattr(unstable, "the_files", sometimes)
+    measured_again.measure(product, [FINDING])
+
+    assert sorted(real(product)) == ["README.md", "config.ini", "scripts/check.py"]

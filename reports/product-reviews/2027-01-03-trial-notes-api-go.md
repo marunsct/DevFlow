@@ -29,9 +29,9 @@ note is honest and does not touch the verdict.
 - The release was held once for a review finding, and a second plan followed (15:33 to 16:22 UTC, 49 minutes). It put right the order of two refusals
   (404 before 400 on an unknown id) and brought in the 404 that the unit test then refused. Hidden and quality tests were not measured before it,
   so what it was worth is not known.
-- Each locked-suite run is followed by a 30 s start of the product that is ended at its limit. Nine of them stand in the last half hour's record,
-  about four and a half minutes. To look at: whether the start needs the whole 30 s once the product has answered.
+- Each green locked-suite run is followed by a 30 s start of the product, ended at its limit: 15 times in this run, 7.5 minutes. Two remedies are
+  built and off until measured (`OWN_START_ENDS_WHEN_IT_LISTENS`, `OWN_START_REUSED_ON_UNCHANGED_CODE`).
 
 ## Features to improve
 
-- LF.2618. T6 in the plan: the 30 s start after every suite run.
+- LF.2618. T6 in the plan: the two switches for the 30 s start, to decide with the next queue.

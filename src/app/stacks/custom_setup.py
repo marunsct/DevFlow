@@ -1415,6 +1415,57 @@ def _of_this_kind(paths: Sequence[Path], kind: str) -> list[Path]:
     return [path for path in paths if wanted and _kind_of_entry(path) == wanted and _kept_with_placeholders(path)]
 
 
+#: First words of a stack's framework that name no package: the runtime itself, or that there is none.
+_NO_FRAMEWORK = frozenset({"", "none", "no", "stdlib", "plain", "pure", "vanilla", "native", "built", "standard",
+                           "browser", "custom", "a", "the"})
+
+
+def uses_its_framework(entry: dict[str, Any], stack: Any) -> bool:
+    """Whether a library entry that holds an application uses the stack's framework, in code or a manifest; True when
+    the stack has none, and for an entry of runner configuration alone, which serves nothing.
+
+    Measured (M2.24): a setup of a service on its language's own HTTP server was picked for a stack with a framework,
+    proved - it starts and answers - and was kept again under that framework's name. 16 entries of the library held the
+    stub of one product so, and every later service on the framework started from it: none of 21 locked tests passed in
+    three rounds of one run, whose report advised deleting the real application. Comments do not count: the stub's own
+    say which framework it does without.
+    """
+    from app.stacks.framework_names import core
+
+    files = entry.get("files")
+    try:
+        declaration = json.loads(entry["declaration"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not isinstance(files, dict) or not isinstance(declaration, dict):
+        return False
+    smoke = set(declaration.get("smoke_files") or ())
+    if not the_product_s_own_code([name for name in files if name not in smoke], declaration):
+        return True
+    wanted = core(str(getattr(stack, "framework", "") or ""))
+    first = re.split(r"[^a-z0-9.#+]+", wanted)[0]
+    known = _first_of(_FRAMEWORKS, wanted)
+    if known == "stdlib" or (not known and (first in _NO_FRAMEWORK or first == _first_of(_LANGUAGES, wanted)
+                                            or _first_of(_LANGUAGES, first))):
+        return True
+    names = dict(_FRAMEWORKS).get(known, ()) or (first,)
+    text = "\n".join("\n".join(_code_of(str(content))) for content in files.values()).lower()
+    return any(name in text for name in names)
+
+
+def _for_this_framework(paths: Sequence[Path], stack: Any) -> list[Path]:
+    """The library entries whose files use the stack's framework (`uses_its_framework`)."""
+    kept = []
+    for path in paths:
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict) and uses_its_framework(entry, stack):
+            kept.append(path)
+    return kept
+
+
 def _entry_for(stack: Any, kind: str = "") -> Path | None:
     """The library file for this stack: its exact wording, else the newest entry of the same language, framework and runner.
 
@@ -1422,18 +1473,19 @@ def _entry_for(stack: Any, kind: str = "") -> Path | None:
     """
     directory = library_directory()
     exact = directory / f"{library_key(stack)}.json"
-    if exact.is_file() and _of_this_kind([exact], kind):
+    if exact.is_file() and _for_this_framework(_of_this_kind([exact], kind), stack):
         return exact
     wanted = canonical_key(stack)
     if not wanted or not directory.is_dir():
         return None
     entries = [(path, canonical_key_of(path.stem)) for path in directory.glob("*.json")]
-    matches = _of_this_kind([path for path, key in entries if key == wanted], kind)
+    matches = _for_this_framework(_of_this_kind([path for path, key in entries if key == wanted], kind), stack)
     if not matches:
         # An old entry's file name was cut at 120 characters, often before its runner: language and framework alone
         # then decide, and the proof the caller runs rejects a wrong runner.
         language, framework, _runner = wanted.split("|")
-        matches = _of_this_kind([path for path, key in entries if key == f"{language}|{framework}|none"], kind)
+        matches = _for_this_framework(
+            _of_this_kind([path for path, key in entries if key == f"{language}|{framework}|none"], kind), stack)
     return max(matches, key=lambda path: path.stat().st_mtime, default=None)
 
 
@@ -1568,6 +1620,9 @@ def remember(stack: Any, replayable: dict[str, Any], project: str = "", brief: s
     entry = library_entry(replayable, project, brief)
     if entry is None:
         return
+    if not uses_its_framework(entry, stack):
+        logger.warning("The proven setup is not kept for later runs: its application does not use this stack's framework")
+        return
     try:
         directory = library_directory()
         directory.mkdir(parents=True, exist_ok=True)
@@ -1593,8 +1648,8 @@ def _chosen_by(model: Any, stack: Any, kind: str = "") -> Path | None:
     proof the caller runs on the replayed files, which no agent is asked to read.
     """
     try:
-        entries = _of_this_kind(
-            sorted(library_directory().glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True), kind)[:12]
+        entries = _for_this_framework(_of_this_kind(
+            sorted(library_directory().glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True), kind), stack)[:12]
         if not entries or model is None:
             return None
         lines = []

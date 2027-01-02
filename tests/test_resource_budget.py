@@ -147,9 +147,10 @@ def test_unknown_fields_describe_as_unknown_not_zero():
 
 
 def test_the_sandbox_checks_headroom_before_it_launches(tmp_path, monkeypatch):
-    """A container with almost no memory free (the host's cgroup, read here as a stand-in) launches nothing."""
+    """A container with almost no memory free (the host's cgroup, read here as a stand-in) launches nothing in it."""
     from app.tools import sandbox
 
+    monkeypatch.setenv("SANDBOX_EXECUTION_MODE", "in-container")
     monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
     monkeypatch.setattr("app.tools.resources.read_resource_state", lambda: _state(limit=8 * GiB, in_use=8 * GiB - 64 * 1024**2))
     launched = []

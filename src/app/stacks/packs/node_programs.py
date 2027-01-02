@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from app.stacks import StackPack
 from app.stacks.packs import _javascript as js
+from app.stacks.packs import _typescript as ts
 from app.stacks.packs import _sandbox as sandbox
 
 TYPESCRIPT = "~6.0.2"
@@ -271,6 +272,7 @@ def _pack(kind: str, typescript: bool) -> StackPack:
         files=files,
         install=js.INSTALL,
         unit_test=js.UNIT_TEST,
+        **(ts.checked_by(ts.TSC) if typescript else {}),
         acceptance_test=js.ACCEPTANCE_TEST,
         unit_report="test-results/unit.xml",
         acceptance_report="test-results/acceptance.xml",

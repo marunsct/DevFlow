@@ -11,7 +11,8 @@ by hand.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 from app.stacks import ReleaseFamily, StackPack
 from app.stacks.packs import _javascript as js
@@ -262,6 +263,8 @@ def service_pack(
     design_facts: tuple[str, ...] = (),
     relative_import_extension: str = "",
     typecheck: tuple[str, ...] = (),
+    type_errors: Callable[[str], Sequence[tuple[str, int, int, str]]] | None = None,
+    other_side: Callable[[Any, str, int], Sequence[tuple[str, str]]] | None = None,
     list_routes: tuple[str, ...] = (),
     known_errors: Mapping[str, str] | None = None,
     required_signatures: Mapping[str, tuple[tuple[str, str], ...]] | None = None,
@@ -329,6 +332,8 @@ def service_pack(
         design_facts=design_facts,
         relative_import_extension=relative_import_extension,
         typecheck=typecheck,
+        type_errors=type_errors,
+        other_side=other_side,
         smoke_files={smoke_unit[0]: smoke_unit[1], "acceptance/scaffold-smoke.spec.js": SMOKE_ACCEPTANCE},
         guide=f"{guide}\n{DATA_GUIDE}",
         data_store=DATA_GUIDE,

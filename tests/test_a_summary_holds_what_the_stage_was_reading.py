@@ -303,3 +303,19 @@ def test_a_scratch_script_the_stage_wrote_is_not_held_in_place_of_what_it_read(t
 
     assert held_named_in(after) == (C, D)
     assert f"=== {scratch} (numbered" not in after
+
+
+def test_a_file_read_and_held_only_as_its_definitions_is_held_whole_after_the_summary(tmp_path, monkeypatch):
+    """Measured on a large product: a testing stage's ten summaries each left no file whole. The files its work order
+    named were held as the definitions it reaches, and went on being so after it had read them."""
+    monkeypatch.setenv("DEFINITIONS_BEFORE_FILES", "on")
+    monkeypatch.setenv("SLICED_MEMORY", "on")
+    _a_product_past_its_room(tmp_path)
+    opening = HumanMessage(content="Test " + ", ".join(f"`{name}`" for name in (A, B, C, D, E)), id="opening")
+    with _Visit(tmp_path, "specialist_testing_1", tmp_path) as visit:
+        first = _first_message(visit.call([opening]))
+        conversation = [opening, *_read(0, C, tmp_path), *_read(1, C, tmp_path), *_read(2, C, tmp_path)]
+        after = _first_message(visit.call(visit.summarised(conversation + _later())))
+
+    assert "held as the definitions" in first, "the arrangement"
+    assert f"=== {C} (numbered lines) ===" in after

@@ -40,6 +40,7 @@ AUTHOR_EMAIL = "workflow@localhost"
 #: product.
 _IGNORED = """\
 .agent-home/
+~/
 .harness/
 node_modules/
 __pycache__/
@@ -237,7 +238,7 @@ def exclude_generated(repo_root: str | Path) -> list[str]:
     `.git/info/exclude`, which nothing delivers. Deep review 2026-11-18: none of them was ignored for a project whose
     scaffold wrote no `.gitignore` (a custom stack), so cargo's and .NET's build output went into every sprint commit.
     """
-    from app.stacks.languages import NOT_THE_PRODUCT, is_generated
+    from app.stacks.languages import NOT_THE_PRODUCT, holds_installs, is_generated
 
     root = Path(repo_root)
     info = root / ".git" / "info"
@@ -248,9 +249,11 @@ def exclude_generated(repo_root: str | Path) -> list[str]:
         here = Path(directory)
         kept = []
         for name in sorted(folders):
+            if name == "~":  # a home a program could not find; the scaffold's own `.gitignore` seldom names it
+                found.append("/" + (here / name).relative_to(root).as_posix() + "/")
             if name in NOT_THE_PRODUCT or name in {".harness"}:
                 continue
-            if is_generated(name, files):
+            if is_generated(name, files) or holds_installs(here / name):
                 found.append("/" + (here / name).relative_to(root).as_posix() + "/")
                 continue
             kept.append(name)
@@ -469,14 +472,17 @@ SNAPSHOT_REFS = "refs/harness/stages/"
 #: them for commits: a rewound run must not keep the decisions or the locked
 #: suite of the stages it went back before.
 _NOT_SNAPSHOTTED = (
-    "node_modules", ".venv", "venv", ".agent-home", "__pycache__", "dist", "build", "target",
+    "node_modules", ".venv", "venv", ".agent-home", "~", "__pycache__", "dist", "build", "target",
     ".next", ".gradle", "test-results", "playwright-report", "blob-report", "coverage",
     ".nyc_output", "htmlcov", ".turbo", ".parcel-cache", ".vite", ".cache", ".pytest_cache",
 )
 
 
-def _pathspec() -> list[str]:
-    return ["--", ".", *(f":(exclude,glob)**/{name}/**" for name in _NOT_SNAPSHOTTED)]
+def _pathspec(root: Path) -> list[str]:
+    from app.stacks.languages import install_folders
+
+    return ["--", ".", *(f":(exclude,glob)**/{name}/**" for name in _NOT_SNAPSHOTTED), *(
+        f":(exclude,literal){folder.relative_to(root).as_posix()}" for folder in install_folders(root))]
 
 
 def _identity() -> list[str]:
@@ -499,7 +505,7 @@ def snapshot_workspace(repo_root: str | Path, label: str, checkpoint_id: str | N
     if not is_repository(root):
         return None
     index = root / ".git" / "harness-snapshot-index"
-    added = _git(root, "add", "-A", "-f", *_pathspec(), index=index)
+    added = _git(root, "add", "-A", "-f", *_pathspec(root), index=index)
     tree = _git(root, "write-tree", index=index)
     if added is None or tree is None or tree.returncode != 0:
         return None

@@ -267,12 +267,12 @@ def in_the_project(root: str | Path, *, most_files: int = 40) -> list[tuple[str,
     """`pins` of the manifests under `root`, skipping the folders a tool fills."""
     import os
 
-    from app.tools.repository import INSTALLED_DIRECTORIES
+    from app.stacks.languages import is_installed
 
     base = Path(root)
     files: dict[str, str] = {}
     for directory, folders, names in os.walk(base):
-        folders[:] = [f for f in folders if f not in INSTALLED_DIRECTORIES and not f.startswith(".")]
+        folders[:] = [f for f in folders if not f.startswith(".") and not is_installed(directory, f)]
         for name in names:
             if name in MANIFEST_NAMES or name.endswith(".csproj"):
                 path = Path(directory, name)

@@ -35,7 +35,7 @@ from typing import Any, Iterable
 
 from app.analysis.name_references import add_uses
 from app.analysis.parsed_definitions import Parsed, loads, read, read_cached, row_for
-from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT, is_generated
+from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT, is_installed
 from app.switches import declare_switch, is_on
 
 logger = logging.getLogger(__name__)
@@ -89,7 +89,7 @@ def _sources(project: Path) -> list[tuple[Path, str]]:
     found = []
     for directory, subdirectories, files in os.walk(project):
         subdirectories[:] = [d for d in subdirectories
-                             if d not in _SKIPPED and not d.startswith(".") and not is_generated(d, files)]
+                             if d not in _SKIPPED and not d.startswith(".") and not is_installed(directory, d, files)]
         for name in files:
             family = family_of(name)
             if family in FAMILIES or name.endswith(_ELSEWHERE_SUFFIXES):

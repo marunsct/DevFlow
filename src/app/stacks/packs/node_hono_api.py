@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.stacks.packs import _javascript as js
+from app.stacks.packs import _typescript as ts
 from app.stacks.packs._hono import HONO_KNOWN_ERRORS
 from app.stacks.packs._service import FACTORY_GUIDE, runs_what_it_built, service_pack
 from app.stacks.packs import _sandbox as sandbox
@@ -155,6 +156,7 @@ PACK = service_pack(
     },
     install=(),
     unit_test=js.UNIT_TEST,
+    **ts.checked_by(ts.TSC),
     unit_report="test-results/unit.xml",
     unit_dir="test",
     unit_pattern="*.spec.ts",

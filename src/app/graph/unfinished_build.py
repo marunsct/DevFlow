@@ -39,6 +39,8 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, Sequence
 
+from app.stacks.languages import BUILT_BY_NAME, NOT_THE_PRODUCT
+
 logger = logging.getLogger(__name__)
 
 #: `builders_sent_back` entries: which of the two checks has acted in this attempt.
@@ -59,8 +61,8 @@ NOT_BUILT_SHARE = 0.5
 MOST_FILES = 3000
 MOST_BYTES = 300_000
 
-_SKIPPED_FOLDERS = ("node_modules", ".git", ".harness", ".venv", "venv", "__pycache__", "dist", "build", "target",
-                    "vendor", "coverage")
+#: Installed packages by any name, and a toolchain's own output, are left out by the walk itself (`files_under`).
+_SKIPPED_FOLDERS = NOT_THE_PRODUCT | BUILT_BY_NAME | {".harness", "target", "vendor", "coverage"}
 
 #: One answer a handler gives: what follows `return`, or what a response call is handed.
 _A_RETURN = re.compile(r"(?m)\breturn[ \t]+([^\n;]+)")

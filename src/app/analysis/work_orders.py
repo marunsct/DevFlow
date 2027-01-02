@@ -1124,10 +1124,16 @@ def brief_for(task: Any) -> str:
 
 
 def contract_for_testing(task: Any, tasks: Sequence[Any]) -> str:
-    """For the testing task: every other work order's interfaces and test cases."""
+    """For the testing task: every other work order's interfaces and test cases, each given once.
+
+    Measured (M2.41): one backend order split into eleven parts carried all 29 cases in each part, so the contract of
+    one testing order took about 380,000 characters, past its stage's whole window, and its memory was left room for
+    no file it was working on: it read the same files again after each of ten summaries.
+    """
     if _role(task) != _TESTING:
         return ""
     blocks: list[str] = []
+    given: set[str] = set()
     for index, other in enumerate(tasks or (), 1):
         if other is task or _role(other) in (_TESTING, *_NOT_CODE):
             continue
@@ -1135,10 +1141,13 @@ def contract_for_testing(task: Any, tasks: Sequence[Any]) -> str:
         cases = [str(c) for c in getattr(other, "test_cases", None) or [] if str(c).strip()]
         if not interfaces and not cases:
             continue
-        lines = [f"{_label(index, other)}:"]
-        lines += [f"  interface: {i}" for i in interfaces]
-        lines += [f"  case: {c}" for c in cases]
-        blocks.append("\n".join(lines))
+        promised = [f"  interface: {i}" for i in interfaces] + [f"  case: {c}" for c in cases]
+        new = [line for line in dict.fromkeys(promised) if line not in given]
+        given.update(new)
+        repeated = len(set(promised)) - len(new)
+        if repeated:
+            new.append(f"  and {repeated} given above with an earlier work order")
+        blocks.append("\n".join([f"{_label(index, other)}:", *new]))
     contract = (
         "--- The contract you are testing ---\n"
         "The other work orders in this milestone promise these interfaces and these "

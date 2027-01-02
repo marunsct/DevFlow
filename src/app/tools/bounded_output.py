@@ -18,6 +18,7 @@ different.
 from __future__ import annotations
 
 import hashlib
+import os
 import subprocess
 import threading
 from collections import deque
@@ -141,4 +142,43 @@ def run_bounded(argv: list[str], *, timeout: float | None = None, **popen_option
     return subprocess.CompletedProcess(argv, process.returncode, kept["stdout"].text(), kept["stderr"].text())
 
 
-__all__ = ["HeadAndTail", "MOST_CAPTURED_CHARACTERS_PER_STREAM", "read_into", "run_bounded"]
+def run_through_bounded_pipes(argv: list[str], timeout: float | None = None) -> "subprocess.CompletedProcess[str]":
+    """`subprocess.run(argv, capture_output=True, text=True)` for a command's container client, its output kept to
+    `HeadAndTail`'s bound as it arrives: each stream is a pipe read here in pieces, never by `subprocess.run` whole.
+
+    `subprocess.TimeoutExpired` carries the output so far, as it does there.
+    """
+    kept: list[HeadAndTail] = []
+    ends: list[int] = []
+    readers: list[threading.Thread] = []
+    for _stream in range(2):
+        reading, writing = os.pipe()
+        ends.append(writing)
+        kept.append(HeadAndTail())
+        readers.append(threading.Thread(
+            target=read_into, args=(os.fdopen(reading, encoding="utf-8", errors="replace"), kept[-1]), daemon=True))
+        readers[-1].start()
+
+    def what_it_printed() -> tuple[str, str]:
+        while ends:
+            os.close(ends.pop())
+        for reader in readers:
+            reader.join(timeout=5)
+        return kept[0].text(), kept[1].text()
+
+    try:
+        done = subprocess.run(argv, stdout=ends[0], stderr=ends[1], timeout=timeout)  # noqa: S603 - argv list, no shell
+    except subprocess.TimeoutExpired as expired:
+        stdout, stderr = what_it_printed()
+        raise subprocess.TimeoutExpired(
+            argv, expired.timeout, output=stdout if expired.stdout is None else expired.stdout,
+            stderr=stderr if expired.stderr is None else expired.stderr) from None
+    finally:
+        printed = what_it_printed()
+    return subprocess.CompletedProcess(
+        argv, done.returncode, printed[0] if done.stdout is None else done.stdout,
+        printed[1] if done.stderr is None else done.stderr)
+
+
+__all__ = ["HeadAndTail", "MOST_CAPTURED_CHARACTERS_PER_STREAM", "read_into", "run_bounded",
+           "run_through_bounded_pipes"]

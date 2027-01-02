@@ -33,7 +33,10 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +181,8 @@ class ResourceState:
 
 
 def _reclaimable_cache() -> int:
-    """File pages in this cgroup the kernel can drop under pressure (not dirty, not being written); 0 when unread."""
+    """File pages in this cgroup the kernel can drop under pressure (not dirty, not being written), and the slab memory
+    it can take back (names and inodes of files read); 0 when unread."""
     stat = f"{_CGROUP_V2}/memory.stat"
     active, inactive = _read_field(stat, "active_file"), _read_field(stat, "inactive_file")
     if active is None and inactive is None:
@@ -187,7 +191,8 @@ def _reclaimable_cache() -> int:
         pinned = (_read_field(stat, "total_dirty") or 0) + (_read_field(stat, "total_writeback") or 0)
     else:
         pinned = (_read_field(stat, "file_dirty") or 0) + (_read_field(stat, "file_writeback") or 0)
-    return max(0, (active or 0) + (inactive or 0) - pinned)
+    slab = _read_field(stat, "slab_reclaimable") or 0
+    return max(0, (active or 0) + (inactive or 0) - pinned) + slab
 
 
 def read_resource_state() -> ResourceState:
@@ -253,6 +258,27 @@ def memory_budget(ceiling: int, state: ResourceState | None = None) -> int:
     return max(0, min(ceiling, headroom - reserve))
 
 
+#: The share of the container its idle pool processes may hold between them, and the least each is left: more than the
+#: loaded application takes (measured at 270 MB at its most), or every process would be replaced after every task.
+_IDLE_POOL_SHARE = 0.5
+_LEAST_KEPT_BYTES = 384 * 1024**2
+
+
+def most_a_pool_process_keeps(state: ResourceState | None = None, processes: int | None = None) -> int:
+    """The memory past which a worker's pool process is replaced when its task ends, in bytes: an operator's
+    `CELERY_MAX_MEMORY_PER_CHILD_MB`, else its share of half the container; 0, for no bound, when neither is known."""
+    declared = str(os.environ.get("CELERY_MAX_MEMORY_PER_CHILD_MB") or "").strip()
+    if declared.isdigit():
+        return int(declared) * 1024**2
+    limit = (state or read_resource_state()).memory_limit
+    if processes is None:
+        configured = str(os.environ.get("CELERY_CONCURRENCY") or "").strip()
+        processes = int(configured) if configured.isdigit() else 0
+    if not limit or not processes:
+        return 0
+    return max(_LEAST_KEPT_BYTES, int(limit * _IDLE_POOL_SHARE / processes))
+
+
 #: The share of the container one command's whole process tree may take.
 _TREE_SHARE_OF_THE_CONTAINER = 0.5
 
@@ -303,6 +329,80 @@ def enough_headroom(ceiling: int, state: ResourceState | None = None) -> tuple[b
     )
 
 
+# --- a command that runs in a container of its own ------------------------------------------------------------------
+#
+# Such a command has a limit of its own, and this container holds only the client that started it: what must have room is
+# the machine. Measured: commands were refused for the worker's own memory while the machine had gigabytes free (M2.39);
+# and a container allowed 4 GB on a machine with 2 GB free never met its limit, so the kernel, not the limit, chose what
+# to kill, and killed another run's tests (M2.17).
+
+#: Left free on the machine for everything that is not a command: its services, and the kernel.
+_MACHINE_RESERVE_BYTES = 512 * 1024**2
+#: What each other command running now may still grow by, as a share of the per-process limit an operator sets.
+_GROWTH_SHARE = 0.25
+#: How long a command waits for the machine to have room before it is refused, and how often it looks.
+ROOM_WAIT_SECONDS = 30.0
+ROOM_LOOK_SECONDS = 2.0
+
+
+def read_machine_state() -> ResourceState:
+    """The machine's memory as its kernel reports it: every container on it reads the same numbers. Unknown as None."""
+    total, available = _total_system_memory(), _available_system_memory()
+    used = total - available if total is not None and available is not None else None
+    return ResourceState(total, used, None, 0, usable_cpus(), None)
+
+
+def commands_running(proc: str | Path = "/proc") -> int:
+    """How many commands this harness has running in containers of their own, by their waiting clients; 0 when unread."""
+    found = 0
+    try:
+        for entry in Path(proc).iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                argv = (entry / "cmdline").read_bytes().split(b"\0")
+            except OSError:
+                continue  # it ended while we looked
+            if b"run" in argv[1:2] and any(part.startswith(b"sandbox-") for part in argv):
+                found += 1
+    except OSError:
+        return 0
+    return found
+
+
+def container_limit(need: int, ceiling: int, others: int, state: ResourceState) -> int:
+    """The memory limit for one command's container: what it needs, held to what the machine can give it now.
+
+    `ceiling` is the operator's limit for one process, and the least a container gets: below it ordinary work fails.
+    """
+    if state.headroom is None:
+        return need
+    spare = state.headroom - _MACHINE_RESERVE_BYTES - int(others * ceiling * _GROWTH_SHARE)
+    return min(need, max(ceiling, spare))
+
+
+def wait_for_room(
+    read: Callable[[], ResourceState] | None = None, wait: float | None = None, sleep: Callable[[float], None] = time.sleep,
+) -> tuple[bool, str, ResourceState]:
+    """Whether the machine has room to start one more command, waiting briefly for it; why not; and what it had."""
+    read = read or read_machine_state
+    left = ROOM_WAIT_SECONDS if wait is None else wait
+    while True:
+        state = read()
+        if state.headroom is None or state.headroom >= _MACHINE_RESERVE_BYTES + _VIABLE_FLOOR_BYTES:
+            return True, "", state
+        if left <= 0:
+            return False, (
+                f"Not enough memory is free on the machine to start that safely ({state.describe()}), after a wait for "
+                "it. Other work is using it, not this command.\n"
+                "What helps, in order: retry when the current work has finished; run a smaller piece of it (one test "
+                "file rather than the suite)."
+            ), state
+        pause = min(left, ROOM_LOOK_SECONDS)
+        sleep(pause)
+        left -= pause
+
+
 def concurrency_environment(ceiling: int, state: ResourceState | None = None) -> dict[str, str]:
     """Environment telling child runtimes the real CPU count and heap budget.
 
@@ -340,10 +440,15 @@ def concurrency_environment(ceiling: int, state: ResourceState | None = None) ->
 
 __all__ = [
     "ResourceState",
+    "commands_running",
     "concurrency_environment",
+    "container_limit",
     "enough_headroom",
     "memory_budget",
+    "most_a_pool_process_keeps",
+    "read_machine_state",
     "read_resource_state",
     "tree_budget",
     "usable_cpus",
+    "wait_for_room",
 ]

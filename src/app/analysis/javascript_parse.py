@@ -38,6 +38,8 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from app.tools.own_tools import room_for_one
+
 logger = logging.getLogger(__name__)
 
 #: Extensions Node parses as JavaScript.
@@ -63,9 +65,11 @@ _STRIP = (
 def _without_its_types(node: str, content: str) -> str | None:
     """The JavaScript Node runs for this TypeScript, `_STRIP_FAILED` and why, or None when it cannot say."""
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            [node, "-e", _STRIP], input=content, capture_output=True, text=True, errors="replace", timeout=TIMEOUT_SECONDS,
-        )
+        with room_for_one(TIMEOUT_SECONDS) as env:
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [node, "-e", _STRIP], input=content, capture_output=True, text=True, errors="replace",
+                timeout=TIMEOUT_SECONDS, env=env,
+            )
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         return None
     return result.stdout if result.returncode == 0 else None
@@ -133,13 +137,14 @@ def _the_module_goal_also_rejects(node: str, path: Path, content: str) -> str | 
         # already names. Reporting a module-goal error would be misleading.
         return None
     try:
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            [node, "--input-type=module", "--check"],
-            input=content,
-            capture_output=True,
-            text=True, errors="replace",
-            timeout=TIMEOUT_SECONDS,
-        )
+        with room_for_one(TIMEOUT_SECONDS) as env:
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [node, "--input-type=module", "--check"],
+                input=content,
+                capture_output=True,
+                text=True, errors="replace",
+                timeout=TIMEOUT_SECONDS, env=env,
+            )
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         return None
     return None if result.returncode == 0 else f"{result.stderr}\n{result.stdout}"
@@ -193,12 +198,13 @@ def parse_error(path: Path, content: str) -> str | None:
     try:
         probe.parent.mkdir(parents=True, exist_ok=True)
         probe.write_text(content, encoding="utf-8")
-        result = subprocess.run(  # noqa: S603 - fixed argv, no shell
-            [node, "--check", str(probe)],
-            capture_output=True,
-            text=True, errors="replace",
-            timeout=TIMEOUT_SECONDS,
-        )
+        with room_for_one(TIMEOUT_SECONDS) as env:
+            result = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [node, "--check", str(probe)],
+                capture_output=True,
+                text=True, errors="replace",
+                timeout=TIMEOUT_SECONDS, env=env,
+            )
     except Exception:  # noqa: BLE001 - a check that cannot run says nothing
         logger.debug("Could not run `node --check` on %s", path, exc_info=True)
         return None

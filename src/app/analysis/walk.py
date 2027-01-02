@@ -13,7 +13,8 @@ test that passed `/` as a repository root took the full suite down with it.
 
 So the directories are pruned before they are entered, symlinked directories
 are not followed (a link back to an ancestor never ends), and a directory that
-cannot be read is skipped rather than raising.
+cannot be read is skipped rather than raising. An environment or a folder of installed
+packages is pruned whatever it is called (`languages.holds_installs`).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import os
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from app.stacks.languages import GENERATED_BESIDE, is_generated
+from app.stacks.languages import GENERATED_BESIDE, holds_installs, is_generated
 
 
 #: A toolchain's build output or installed packages, known by the manifest beside it (a name pattern): never a
@@ -47,6 +48,7 @@ def _walk(root: Path, skip: Iterable[str], skip_hidden: bool = False) -> Iterato
         subdirectories[:] = sorted(
             d for d in subdirectories
             if d not in skipped and not (skip_hidden and d.startswith(".")) and not is_build_output(d, files)
+            and not holds_installs(Path(directory, d))
         )
         yield Path(directory), subdirectories, sorted(files)
 

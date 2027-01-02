@@ -58,7 +58,8 @@ def test_the_sandbox_says_a_harness_measurement_refused_for_memory_was_not_measu
     monkeypatch.setenv("ALLOW_COMMAND_EXECUTION", "true")
     nearly_full = resources.ResourceState(memory_limit=8 * GiB, memory_in_use=int(7.9 * GiB), memory_peak=int(7.9 * GiB),
                                           oom_kills=0, cpus=2, pids_in_use=10)
-    monkeypatch.setattr(resources, "read_resource_state", lambda: nearly_full)
+    monkeypatch.setattr(resources, "read_machine_state", lambda: nearly_full)
+    monkeypatch.setattr(resources, "ROOM_WAIT_SECONDS", 0.0)
 
     answered = sandbox.SandboxExecutor.execute(["python", "-m", "pytest"], repo_root=str(tmp_path),
                                                role_name="testing_specialist", category="test", for_the_harness=True)

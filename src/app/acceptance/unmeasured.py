@@ -42,8 +42,8 @@ RECORD_FILE = f"{contract.HARNESS_DIR}/unmeasured.json"
 #: Seconds before the one retry: long enough for a neighbour's command to end and free its memory.
 RETRY_AFTER_SECONDS = 30.0
 
-#: The harness's own memory refusal (`tools.resources.enough_headroom`), for an outcome that lost its type.
-_THE_HARNESS_REFUSED = "Not enough memory is free in this container"
+#: The harness's own memory refusal (`tools.resources.enough_headroom`, `wait_for_room`), for an outcome that lost its type.
+_THE_HARNESS_REFUSED = "Not enough memory is free "
 
 #: A network that could not resolve a host's name: curl, git and cargo's wording, glibc's, and Node's.
 _NAME_RESOLUTION = re.compile(

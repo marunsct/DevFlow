@@ -454,8 +454,12 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     handed_off = not failing
     if handed_off:
+        release_docs.default_the_start_unless_a_test_breaks(root, lambda: _unit_tests_failing(root))
         release_docs.complete_the_handoff(root)
-    undocumented = [] if failing else [*release_docs.what_the_handoff_lacks(root), *release_audits.secrets_found(root)]
+    from app.stacks import database_driver
+
+    undocumented = [] if failing else [*release_docs.what_the_handoff_lacks(root), *release_audits.secrets_found(root),
+                                       *database_driver.holds_the_release_once(state, root)]
     held_for_the_handoff = bool(undocumented) and int(state.get("release_attempts") or 0) < MAX_RELEASE_ATTEMPTS
     if undocumented and int(state.get("release_attempts") or 0) < MAX_RELEASE_ATTEMPTS:
         failing = undocumented
@@ -634,8 +638,6 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     gaps.extend(stack_facts.release_gaps(root))
     # A database the brief names and the stack chose, with no driver in any dependency file (LF.2134): a note.
-    from app.stacks import database_driver
-
     gaps.extend(database_driver.release_gaps(state, root))
     # A known advisory on what ships, a runtime past its support (HK.6, `app.stacks.advisories`).
     from app.stacks import advisories

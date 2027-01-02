@@ -72,6 +72,15 @@ def check(names: list[str]) -> list[str]:
             for step in result.steps:
                 print(f"--- {step['command']} -> exit {step['exit_code']}\n{step['output'][-2500:]}", flush=True)
             continue
+        # Its type check runs here and is clean on the scaffold: one that cannot run checks nothing, in silence (M2.43).
+        if getattr(pack, "typecheck", ()):
+            from app.stacks.type_check import prove
+
+            typed, problem = prove(root, pack, "demo-app")
+            print(f"=== {name} type check: ok={typed} {problem}", flush=True)
+            if not typed:
+                failed.append(name)
+                continue
         # The pack's golden example is shown to every stage as code that compiles on the pinned versions: it must
         # compile and its unit tests pass here, on the project the scaffold just proved (deep review 2026-11-18, E4).
         if getattr(pack, "golden_example", None):

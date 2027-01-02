@@ -107,6 +107,7 @@ from app.server.workspaces import (
     WorkspaceError,
     allocate_workspace,
     delete_workspace,
+    workspace_of,
     resolve_within_workspace,
 )
 from app.tools.repository import RepositoryToolError, build_repository_context
@@ -1444,7 +1445,7 @@ def create_runs_router(
     async def delete_run(
         run_id: str, user: UserInDB = Depends(require_operator)
     ) -> dict[str, str]:
-        """Delete a terminal run and everything it owns.
+        """Delete a terminal run, or one never started, and everything it owns.
 
         Deletion cascades: uploads, workspace, checkpoints and event history all
         go, and so do the transcript, ledger, journal and stored copies - see
@@ -1453,11 +1454,19 @@ def create_runs_router(
         forever - which is also a data-retention problem, not just a disk one.
         """
         record = _require_run(runner, run_id, user)
-        if record.status not in ("completed", "failed", "cancelled"):
+        # A run whose start was refused stays `created` with nothing running for it (M2.15): moved out of that status
+        # first, in one step, so a start sent at the same moment is refused rather than run on deleted files.
+        never_started = record.status == "created" and runner.run_store.compare_and_set_status(
+            run_id, "created", "cancelled", updated_at=datetime.now(timezone.utc).isoformat()
+        )
+        if not never_started and record.status not in ("completed", "failed", "cancelled"):
             raise HTTPException(
                 status_code=409,
-                detail=f"Run {run_id} is {record.status}; only terminal runs can be deleted.",
+                detail=f"Run {run_id} is {record.status}; only a finished run, or one never started, can be deleted.",
             )
+        if never_started and not record.repo_root:
+            # Its start made the workspace before it was refused, and the row names it only once it is accepted.
+            record.repo_root = str(workspace_of(run_id, user.tenant_id) or "")
 
         # Uploads may be shared with a clone, so only remove files no other run
         # still references.

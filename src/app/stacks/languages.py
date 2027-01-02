@@ -22,6 +22,7 @@ this one; the mechanisms read it from here.
 from __future__ import annotations
 
 import fnmatch
+import os
 from pathlib import Path
 import re
 from dataclasses import dataclass, replace
@@ -1214,7 +1215,10 @@ def language(name: str) -> LanguageSupport | None:
 
 #: Folders a tool fills that belong to no one language: version control, the sandbox's own caches (HOME points into
 #: the workspace, see `sandbox._child_environment`) and infrastructure state.
-TOOL_FOLDERS = frozenset({".git", ".hg", ".svn", ".agent-home", ".terraform"})
+#: `~` is a home that could not be worked out. Measured (M2.54), in six runs: a test started the product with nothing
+#: but its own settings in the environment, no HOME and no user record to read one from, and the server made its home
+#: folder, a socket in it, under that name inside the product.
+TOOL_FOLDERS = frozenset({".git", ".hg", ".svn", ".agent-home", ".terraform", "~"})
 
 #: Folders a package manager or interpreter fills, in any language, known by name alone: never written by hand.
 INSTALLED = frozenset({name for row in LANGUAGES for name in row.installed})
@@ -1222,6 +1226,72 @@ INSTALLED = frozenset({name for row in LANGUAGES for name in row.installed})
 #: The one shared set of folders that are never the product's code, whatever the language: every listing, check and
 #: copy starts from it and adds only what its own job needs.
 NOT_THE_PRODUCT = TOOL_FOLDERS | INSTALLED
+
+#: What marks a folder as an environment or a place packages are installed into, whatever it is called: the file an
+#: environment tool writes at its root, and the record an installer leaves beside each package.
+_ENVIRONMENT_FILES = ("pyvenv.cfg", "conda-meta")
+_PACKAGE_RECORD_SUFFIX = ".dist-info"
+#: The file of that record naming every file the package put beside it.
+_PACKAGE_FILES = "RECORD"
+#: Where an environment keeps its packages, by the folder that leads there.
+_PACKAGES_INSIDE = {"lib": "python*/site-packages", "lib64": "python*/site-packages", "Lib": "site-packages"}
+
+
+def _mostly_packages(here: Path, names: list[str]) -> bool:
+    """Whether installers put most of what `here` holds there, by the records they left; a record beside the
+    product's own files (a package built in place) makes no folder of installs."""
+    records = [name for name in names if name.endswith(_PACKAGE_RECORD_SUFFIX)]
+    if not records:
+        return False
+    installed: set[str] = set()
+    for record in records:
+        try:
+            lines = (here / record / _PACKAGE_FILES).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        installed.update(line.split("/", 1)[0].split(",", 1)[0] for line in lines)
+    others = [name for name in names if name not in records]
+    return bool(installed) and 2 * sum(name in installed for name in others) >= len(others)
+
+
+def holds_installs(folder: str | Path) -> bool:
+    """Whether `folder` is an environment or holds installed packages, by what is in it rather than by its name.
+
+    Measured (M2.59): an agent made a second environment inside the project under a name no list held and deleted its
+    marker file; 506 files of it were committed, and the type check raised six defects in the packaged installer's own
+    code, which took 23 minutes. So the packages inside are looked for as well as the marker.
+    """
+    here = Path(folder)
+    try:
+        names = os.listdir(here)
+    except OSError:
+        return False
+    if any(name in _ENVIRONMENT_FILES for name in names) or _mostly_packages(here, names):
+        return True
+    return any(any((here / name).glob(_PACKAGES_INSIDE[name])) for name in names if name in _PACKAGES_INSIDE)
+
+
+def is_installed(parent: str | Path, name: str, siblings: Iterable[str] = ()) -> bool:
+    """Whether the folder `name` under `parent`, beside the files `siblings`, is a tool's and not the product's: by its
+    name, by the manifest beside it, or by what it holds. The one question every reader of a product asks."""
+    return name in NOT_THE_PRODUCT or is_generated(name, siblings) or holds_installs(Path(parent, name))
+
+
+def install_folders(root: str | Path) -> list[Path]:
+    """Each folder under `root` that only its content shows to be an environment or installed packages."""
+    found: list[Path] = []
+    for directory, folders, files in os.walk(root, onerror=lambda _: None):
+        kept = []
+        for name in sorted(folders):
+            if name in NOT_THE_PRODUCT or is_generated(name, files):
+                continue
+            if holds_installs(Path(directory, name)):
+                found.append(Path(directory, name))
+            else:
+                kept.append(name)
+        folders[:] = kept
+    return found
+
 
 #: Folders a build usually writes, skipped by name by the listings that always skipped them.
 BUILT_BY_NAME = frozenset({name for row in LANGUAGES for name in row.build_output_by_name})
@@ -1281,14 +1351,13 @@ def language_of_files(root: str | Path, most_files: int = 2000) -> LanguageSuppo
     For a workspace with no pack record (a run started from an earlier product): chosen by its executable alone, its
     `sh start.sh` ran in a bare image with no toolchain. Hidden folders and installed or built ones are not counted.
     """
-    import os
-
     counts: dict[str, int] = {}
     by_suffix = {suffix: row.name for row in LANGUAGES for suffix in row.suffixes}
     seen = 0
     for _folder, folders, files in os.walk(Path(root)):
         # Pruned before they are entered: an installed tree is the largest part of a workspace.
-        folders[:] = [f for f in folders if not f.startswith(".") and f not in NOT_THE_PRODUCT and f not in BUILT_BY_NAME]
+        folders[:] = [f for f in folders if not f.startswith(".") and f not in NOT_THE_PRODUCT and f not in BUILT_BY_NAME
+                      and not holds_installs(Path(_folder, f))]
         for file in files:
             name = by_suffix.get(Path(file).suffix.lower())
             if name:
@@ -1375,6 +1444,7 @@ VALUE_WORDS = frozenset({
 LOCKFILE_PATTERN = "|".join(re.escape(name) for name in LOCKFILES)
 
 __all__ = [
+    "holds_installs", "install_folders", "is_installed",
     "BUILT_BY_NAME", "GENERATED_BESIDE", "Gap", "INSTALLED", "LANGUAGES", "LOCKFILES", "LOCKFILE_PATTERN",
     "LanguageSupport", "MANIFESTS", "NOT_THE_PRODUCT", "TEST_FILE_PATTERNS", "TOOL_FOLDERS", "TreeReading",
     "helper_readings_by_suffix", "image_for_executable", "readings_before_the_lock_by_suffix",

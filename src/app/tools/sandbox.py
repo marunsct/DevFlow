@@ -43,7 +43,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.analysis.walk import files_under
-from app.tools.bounded_output import HeadAndTail, read_into
+from app.tools.bounded_output import HeadAndTail, read_into, run_through_bounded_pipes
 from app.tools.repository import IGNORED_DIRECTORIES, NOT_SEARCHED_FOR_A_STAGE, pinned_project_directory
 from typing import Any, Callable, Dict, Iterable, Iterator, Mapping, Sequence
 
@@ -1137,7 +1137,7 @@ def _usable_cpus() -> int:
     return usable_cpus()
 
 
-def _concurrency_environment() -> Dict[str, str]:
+def _concurrency_environment(container: int | None = None) -> Dict[str, str]:
     """Environment that tells child tools the real concurrency and heap budget.
 
     Per-process rlimits multiply by the number of processes, so bounding one
@@ -1146,9 +1146,19 @@ def _concurrency_environment() -> Dict[str, str]:
     the configuration allows: a container already holding a large conversation
     hands out a smaller heap than an idle one, which is the case that killed
     one run twice.
-    """
-    from app.tools.resources import concurrency_environment
 
+    `container` is the memory limit of the command's own container, in bytes: its heaps are shares of that, not of what
+    this container has left. Measured with eight runs live: the worker was nearly full, and a test runner with
+    gigabytes of its own was told to keep each heap to 256 MB (M2.39).
+    """
+    from app.tools.resources import ResourceState, concurrency_environment
+
+    if container is not None:
+        try:
+            cpus = max(1, int(float(CPU_LIMIT)))
+        except ValueError:
+            cpus = _usable_cpus()
+        return concurrency_environment(_memory_limit_bytes(), ResourceState(container, 0, None, 0, cpus, None))
     return concurrency_environment(_memory_limit_bytes())
 
 
@@ -3816,7 +3826,7 @@ def _as_the_container_sees_it(value: str, workspace: str, stand_ins: list[str]) 
 
 
 def _container_environment(
-    workspace: str, extra_env: Dict[str, str] | None, stand_ins: list[str]
+    workspace: str, extra_env: Dict[str, str] | None, stand_ins: list[str], memory: int | None = None,
 ) -> tuple[Dict[str, str], list[str]]:
     """What `_child_environment` gives a command run here, as a command's own container sees it; and its PATH's front.
 
@@ -3840,7 +3850,7 @@ def _container_environment(
     # driver failed `NativeDB._open_utf8` at start, and the product never started.
     environment["JAVA_TOOL_OPTIONS"] = f"-Djava.io.tmpdir={environment['TMPDIR']}"
     environment.update(TOOLCHAIN_ENVIRONMENT)
-    environment.update(_concurrency_environment())
+    environment.update(_concurrency_environment(memory))
     environment["ACCEPTANCE_PORT"] = str(_a_free_port())
     virtualenv = _the_project_virtualenv(workspace, follow_links=False)
     in_front = [_container_path(virtualenv, workspace) or ""] if virtualenv else []
@@ -6203,10 +6213,14 @@ class SandboxExecutor:
         # A refusal is a tool result the model can read and work around; an OOM
         # kill takes the worker with it, and a run whose worker is gone has no
         # process left to write an error. One run ended that way twice.
-        from app.tools.resources import enough_headroom, read_resource_state
+        # A command in a container of its own is asked of the machine, which holds it, not of this container (M2.39).
+        from app.tools import resources
 
-        state = read_resource_state()
-        viable, why = enough_headroom(_memory_limit_bytes(), state)
+        if execution_mode() == IN_CONTAINER_MODE:
+            state = resources.read_resource_state()
+            viable, why = resources.enough_headroom(_memory_limit_bytes(), state)
+        else:
+            viable, why, state = resources.wait_for_room()
         if not viable:
             logger.warning(
                 "refusing %s: %s", argv[0], state.describe(),
@@ -6236,13 +6250,16 @@ class SandboxExecutor:
             return {"error": str(exc)}
         container = f"sandbox-{uuid.uuid4().hex[:12]}"
         network = _a_network_for(category, workspace)
+        # Held to what the machine can give it, so a command that grows without end meets its own limit (M2.17).
+        needs = _process_memory(workspace)
+        memory = resources.container_limit(needs, _memory_limit_bytes(), resources.commands_running(), state)
 
         docker_cmd = [
             docker, "run", "--rm",
             "--name", container,
             "--network", network,
-            "--memory", f"{_process_memory(workspace) // 1024**2}m",
-            "--memory-swap", f"{_process_memory(workspace) // 1024**2}m",   # equal to --memory disables swap
+            "--memory", f"{memory // 1024**2}m",
+            "--memory-swap", f"{memory // 1024**2}m",   # equal to --memory disables swap
             "--cpus", CPU_LIMIT,
             "--pids-limit", PIDS_LIMIT,
             "--cap-drop", "ALL",
@@ -6266,7 +6283,7 @@ class SandboxExecutor:
         stand_ins: list[str] = []
         environment, in_front = _container_environment(
             workspace, {**_the_acceptance_start_s_environment(workspace, category), **fresh_data, **(extra_env or {})},
-            stand_ins)
+            stand_ins, memory)
         if network != "none":
             # Through the egress proxy when the operator set one (plan U2): the network then has no other way out.
             environment.update(fetching_proxy_environment(environment))
@@ -6280,7 +6297,9 @@ class SandboxExecutor:
             extra={"sandbox_container": container},
         )
         try:
-            result = subprocess.run(docker_cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
+            # Its output is kept to a bound as it arrives (M2.5): read whole, a command that prints without end grew
+            # this process, which is outside every limit the command has.
+            result = run_through_bounded_pipes(docker_cmd, timeout=timeout)
         except subprocess.TimeoutExpired as expired:
             subprocess.run([docker, "kill", container], capture_output=True, check=False)
             # What it printed before the limit, as the in-container path keeps it (LF.1641). Measured on a service
@@ -6309,11 +6328,43 @@ class SandboxExecutor:
             # needed was never installed, which is the product's (`acceptance.unmeasured.why`).
             "network": network,
         }
+        finished.update(_ended_for_its_memory(result, memory, needs))
         # A key of its own: the notes later steps add replace an earlier "note".
         unhonoured = _a_pin_the_image_does_not_carry(workspace)
         if unhonoured:
             finished["runtime_not_used"] = unhonoured
         return _counted_whole(result.stdout, result.stderr, finished)
+
+
+#: What a process says, or its parent says of it, when it was ended for the memory it used.
+_ENDED_FOR_MEMORY = re.compile(r"\bOOMKilled\b|\bout of memory\b|^Killed\b|: Killed\b", re.I | re.M)
+
+
+def _ended_for_its_memory(result: Any, limit: int, needs: int) -> Dict[str, Any]:
+    """What a command's answer says when its container's memory limit ended it; {} when nothing shows that it did.
+
+    The limit is now met by the command that grew, so the answer must say so: an exit by signal alone reads as a crash
+    of the product. Where the limit was low for want of room on the machine, the harness's own measurement is not one.
+    """
+    try:
+        code = int(result.returncode)
+    except (TypeError, ValueError):
+        return {}
+    said = f"{_as_text(result.stdout)[-4000:]}\n{_as_text(result.stderr)[-4000:]}" if code else ""
+    if code != 137 and not (code and _ENDED_FOR_MEMORY.search(said)):
+        return {}
+    why = (f"The command was ended for the memory its processes used: together they may use {limit // 1024**2} MB here. "
+           "A test runner usually reaches this by starting one worker per CPU, each loading the whole project, "
+           "or by a test that grows a structure without end. Run it in one process, or one test file at a time.")
+    answer: Dict[str, Any] = {"memory": why}
+    if code == 137:
+        answer["error"] = why
+        if running_for_the_harness() and limit < min(needs, 2 * _memory_limit_bytes()):
+            from app.acceptance.unmeasured import UNMEASURED
+
+            answer[UNMEASURED] = (f"the machine had room for only {limit // 1024**2} MB of the {needs // 1024**2} MB "
+                                  "this command may need, and it was ended there")
+    return answer
 
 
 #: A command container older than this has outlived every command's timeout: nothing waits for it any more.

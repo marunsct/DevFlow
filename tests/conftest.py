@@ -170,6 +170,7 @@ def the_host_s_free_memory_is_not_the_test_s(request, monkeypatch):
         return dataclasses.replace(read(), memory_limit=None, memory_in_use=None, memory_peak=None)
 
     monkeypatch.setattr(resources, "read_resource_state", undetermined)
+    monkeypatch.setattr(resources, "read_machine_state", undetermined)
     yield
 
 

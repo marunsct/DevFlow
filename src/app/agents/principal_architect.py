@@ -37,6 +37,7 @@ from app.tools.docs import docs_tools
 from app.tools.web_search import web_tools
 from app.tools.mcp_tools import tools_for as mcp_tools_for
 from app.tools.package_registry import lookup_tools
+from app.stacks.database_driver import BUILT_THOUGH_NOT_TESTED_HERE
 from app.state import RepositoryContext
 
 logger = logging.getLogger(__name__)
@@ -667,6 +668,7 @@ Responsibilities:
   stated once and agree everywhere: a builder copies both the configuration
   and the files, and where the two disagree the build fails.
 {ONE_SOURCE_FOR_LIMITS}
+- {BUILT_THOUGH_NOT_TESTED_HERE}
 
 {SCOPE_DISCIPLINE}
 

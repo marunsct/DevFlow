@@ -28,6 +28,7 @@ from typing import Any
 MOST_BYTES = 300 * 1024 * 1024
 #: Folders left out wherever they are: dependencies and build caches a person installs or rebuilds.
 _LEFT_OUT = frozenset({
+    "~",  # a home a program could not find, made in the product (`languages.TOOL_FOLDERS`)
     "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "target",
     "test-results", "playwright-report", "blob-report", "coverage", ".nyc_output", "htmlcov", ".turbo",
     ".parcel-cache", ".vite", ".cache",
@@ -104,6 +105,8 @@ def files_of(repo_root: str | Path) -> list[str]:
     Left out: the harness's own files, dependency folders and caches, what git ignores, a folder a build or an
     install fills beside its project file, and compiled executables in a `bin/` folder.
     """
+    from app.stacks.languages import holds_installs
+
     root = Path(repo_root)
     ignored = _ignored(root)
     ignored_files = {name for name in ignored if not name.endswith("/")}
@@ -115,7 +118,7 @@ def files_of(repo_root: str | Path) -> list[str]:
         kept = []
         for name in folders:
             relative, path = relative_here / name, here / name
-            if path.is_symlink() or not _shipped(relative) or _filled_by_a_build(path):
+            if path.is_symlink() or not _shipped(relative) or _filled_by_a_build(path) or holds_installs(path):
                 continue
             if ignored_folders and (relative.as_posix() + "/").startswith(ignored_folders):
                 continue

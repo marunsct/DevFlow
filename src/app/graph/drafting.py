@@ -24,6 +24,8 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 from typing import Any, Callable, Collection
 
+from app.graph import draft_fragment
+
 logger = logging.getLogger(__name__)
 
 #: The longest reply one file's draft may take, in tokens; the agent loop builds a file that needs more.
@@ -716,7 +718,7 @@ def _repaired_where_the_compiler_says(
 
 
 #: Words of a refused write that name the content, not the path: drafted once more with them.
-CONTENT_REFUSALS = ("language service is sure of", "cannot parse this file")
+CONTENT_REFUSALS = ("language service is sure of", "cannot parse this file", draft_fragment.WOULD_LOSE)
 
 
 #: What a work order promises in its `interfaces`, in the words the lead writes them: `export function makeThing(...)`,
@@ -843,6 +845,30 @@ def _holding_the_pinned_releases(write: Write) -> Write:
     return written
 
 
+def _refusing_a_fragment(write: Write, root: Path, tasks: list[Any]) -> Write:
+    """`write`, refusing a draft that would lose most of a file that was there before the drafting, unasked
+    (`draft_fragment`). The scaffold's own stubs may become anything."""
+    from app.stacks.scaffold import files_still_as_the_scaffold_wrote_them
+
+    asked = {str(path): str(getattr(task, "task_description", "") or "") for task in tasks
+             for path in (getattr(task, "files", None) or [])}
+    stubs = files_still_as_the_scaffold_wrote_them(root)
+    before: dict[str, str] = {}
+    for path in asked.keys() - stubs:
+        try:
+            before[path] = (root / path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError, ValueError):
+            continue
+
+    def written(repo_root: str, path: str, content: str) -> Any:
+        said = draft_fragment.sent_back(path, before.get(path, ""), content, asked.get(path, ""))
+        if said:
+            raise ValueError(said)
+        return write(repo_root, path, content)
+
+    return written
+
+
 def draft_work_orders(
     tasks: list[Any],
     specification: Any,
@@ -873,8 +899,8 @@ def draft_work_orders(
         def write(root: str, path: str, content: str) -> Any:
             return write_approved_artifact(root, path, content)
 
-    write = _holding_the_pinned_releases(write)
     root = Path(repo_root)
+    write = _refusing_a_fragment(_holding_the_pinned_releases(write), root, tasks)
     from app.tools.repository import is_secret_path
 
     # A credential-shaped path (`.env.example`) is one no stage may write: the

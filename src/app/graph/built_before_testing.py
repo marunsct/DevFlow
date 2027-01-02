@@ -43,10 +43,15 @@ HEADING = "The product does not build"
 OPENING = ("Every builder of this plan has handed over, and before its unit tests are written the harness built the "
            "product. The build reports these errors in your files:")
 CLOSING = ("Correct each one in your own files so that the product builds, then check it as your work order says. "
+           "Where two files disagree, read both and change yours to fit the other as it is. "
            "Where an error comes from another file, say which one and why in your report and leave that file as it is.")
 
 _TESTING_WORK_ORDER = "specialist_testing_"
 _THE_FILE = re.compile(r"^\s*-\s*In\s+`([^`]+)`")
+#: The place an error line opens with: two checks that report the same place say it once.
+_THE_PLACE = re.compile(r"^\s*-\s*In\s+`[^`]+` line \d+")
+#: The other file of an error where two disagree (`type_check.as_line`).
+_THE_OTHER_FILE = re.compile(r"is defined in `([^`]+)`")
 
 
 def _stage(task: Any, index: int) -> str:
@@ -77,9 +82,13 @@ def _the_build_s_errors(state: Any, root: str, builders: dict[str, Any]) -> list
     found = _diagnostics_in_files_touched(
         state, {"messages": []}, SimpleNamespace(changed_files=files), "build_check", most=MOST_DIAGNOSTICS_FOR_A_PASS)
     try:
-        from app.graph.builder_facts import compiler_lines
+        from app.stacks import type_check
 
-        found += [line for line in compiler_lines(root, files) if line not in found]
+        typed = [type_check.as_line(root, fault) for fault in type_check.faults(root) or []
+                 if fault.file in files or fault.other in files]
+        # The type check's word first where both report one place: it names the other file too.
+        places = {match.group(0) for match in map(_THE_PLACE.match, typed) if match}
+        found = typed + [line for line in found if not ((at := _THE_PLACE.match(line)) and at.group(0) in places)]
     except Exception:  # noqa: BLE001 - the checks above stand
         logger.debug("Could not run the pack's type check before the testing work order", exc_info=True)
     kept = []
@@ -149,7 +158,10 @@ def before_the_testing_work_order(state: Any, testing_stage: str) -> dict[str, A
         done = set(state.get("specialist_outputs") or {}) - pending(state)
         if not builders or any(stage not in done for stage in builders):
             return None
-        errors = _the_build_s_errors(state, root, builders)
+        from app.stacks import database_driver
+
+        undriven = database_driver.for_the_builders(state, root)
+        errors = [*undriven, *_the_build_s_errors(state, root, builders)]
         if not errors:
             return None
         from app.tools.testing_blockers import owner_of
@@ -158,6 +170,12 @@ def before_the_testing_work_order(state: Any, testing_stage: str) -> dict[str, A
         for line in errors:
             match = _THE_FILE.match(line)
             owner = owner_of(match.group(1), builders, refused_to=testing_stage, root=root) if match else None
+            other = _THE_OTHER_FILE.search(line) if owner is None else None
+            if other:  # a file of an earlier sprint and one of this plan's that no longer fits it
+                owner = owner_of(other.group(1), builders, refused_to=testing_stage, root=root)
+            if owner is None and line in undriven:
+                # A dependency file the setup wrote is in no work order: the plan's first builder declares the driver.
+                owner = next(iter(builders))
             if owner is not None:
                 by_owner.setdefault(owner, []).append(line)
         sent = _sent_so_far(state)

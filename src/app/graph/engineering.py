@@ -208,9 +208,17 @@ def still_underlined(root: str, description: str) -> bool:
     try:
         from app.analysis import dependency_drift
         from app.analysis import compiler_check
+        from app.analysis.integration_checks import still_references_what_is_missing
         from app.analysis.language_service import underlined_any
+        from app.stacks import type_check
         from app.tools.repository import pinned_project_directory
 
+        unfitting = type_check.still_raised(root, description)
+        if unfitting is not None:
+            return unfitting
+        missing = still_references_what_is_missing(root, description)
+        if missing is not None:
+            return missing
         pinned = pinned_project_directory(Path(root))
         project = Path(root) / pinned if pinned else None
         left = dependency_drift.still_undeclared(project or Path(root), str(description or ""))
@@ -260,8 +268,16 @@ def no_longer_underlined(root: str, description: str) -> str:
     """
     try:
         from app.analysis import dependency_drift
+        from app.analysis.integration_checks import still_references_what_is_missing
+        from app.stacks import type_check
         from app.tools.repository import pinned_project_directory
 
+        unfitting = type_check.still_raised(root, description)
+        if unfitting is not None:
+            return "" if unfitting else "The type check no longer reports what it named."
+        missing = still_references_what_is_missing(root, description)
+        if missing is not None:
+            return "" if missing else "No page references the missing file it named any more, or the file is there."
         pinned = pinned_project_directory(Path(root))
         left = dependency_drift.still_undeclared(Path(root) / pinned if pinned else Path(root), str(description or ""))
         if left is not None:
@@ -397,6 +413,7 @@ def underlined_in_the_batch(state: Any, root: str, since: str) -> list[Any]:
                 evidence=[_cause.a_compiler_error(relative, f.get("line"), f.get("code") or "", message) for f in where],
             ))
     defects.extend(_what_the_compiler_says(state, root, since, pinned or ""))
+    defects.extend(_files_that_do_not_fit(state, root, ci.changed_since(root, since)))
     # The bundled manifest-drift defect rides after the cap: it is one defect
     # however many imports it names, and truncating it would hide the root
     # cause behind its symptoms (Initiative K.4).
@@ -516,6 +533,36 @@ def _what_the_compiler_says(state: Any, root: str, since: str, project: str) -> 
             owner=_owner_of(state, ""),
             kind=_cause.COMPILE_ERROR,
             evidence=[_cause.a_compiler_error(relative, line, finding.get("code") or "", message)],
+        ))
+    return defects
+
+
+def _files_that_do_not_fit(state: Any, root: str, changed: Sequence[str]) -> list[Any]:
+    """A defect for each two product files the pack's type check says do not fit together, with both files (M2.43).
+
+    Measured: the fixers of a failing page test were sent the screen alone, four times, while the fault was in what the
+    page's shell hands it. Every such pair is raised, one an earlier batch left too, once this one changed some code.
+    """
+    from app.agents.specialists import ReportedDefect
+    from app.stacks import type_check
+
+    defects = []
+    for pair in type_check.seams(root) if changed else []:
+        first = pair[0]
+        declared = type_check.what_it_declares(root, first)
+        defects.append(ReportedDefect(
+            description=type_check.description(pair),
+            severity="major",
+            reproduction_steps=f"Run the project's type check and read {first.file} line {first.line} beside {first.other}.",
+            expected_behavior="What one file hands the other is what the other takes: the same names, and every one it "
+                              "needs. Read both files, then change the side that departs from the specification."
+                              + (f" `{first.other}` declares: {declared}" if declared else ""),
+            actual_behavior="; ".join(f"{f.file} line {f.line}: {f.message}"
+                                      for f in pair[:type_check.MOST_ERRORS_A_DEFECT]),
+            affected_files=[first.file, first.other],
+            owner=owner_of_the_file(state, first.file),
+            kind=_cause.COMPILE_ERROR,
+            evidence=[_cause.a_compiler_error(f.file, f.line, str(f.code), f.message) for f in pair],
         ))
     return defects
 

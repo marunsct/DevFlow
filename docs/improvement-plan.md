@@ -539,7 +539,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   helped to make the product "not deliverable". A field the specification says the server sets or ignores is not probed
   for bad values; a 2xx answer that does not hold the sent value is no finding.
 
-- M2.49 A test a fixer showed to be impossible was never judged. medium-2 whole, 12:51 JST 01-02: the clerk test orders one
+- M2.49 A test a fixer showed to be impossible was never judged (shipped so: 20/20 but "not deliverable"). medium-2 whole, 12:51 JST 01-02: the clerk test orders one
   unit of a product, then expects the product to be exactly as before, stock included (10 expected, 9 found). The fixer
   quoted the line and changed nothing, and the log said "the QA lead judges it first". The dispute at 12:54 was shown
   six other failing tests, its most at once, and ruled none wrong, so the test stays locked and the sprint cannot be green.
@@ -600,6 +600,26 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   output, before the milestone review; and when a contract line's output contradicts a passing locked test of the same
   command and input, the contract line is corrected and the product is not blamed. Review:
   `reports/product-reviews/2027-01-02-m2-splitbill-cli-fourth.md`.
+- M2.58 The check "a test reads `PORT`, which only the server is given" reads the suite's own server script as a test
+  (web-todo, arm line 140). The suite's configuration starts `node e2e/serve.mjs`, and that file is right to read `PORT`.
+  The finding sent a locked suite back to its author twice, 14:59 to 16:02 JST on 01-02, before any fixer saw the
+  product's real failures (6 of 12 tests). Once in the decisions kept from this Measure run. Fix: the check reads only
+  files the runner collects as tests and what they import, never the file the suite's configuration starts; and a
+  finding that names the same line after a repair does not send the suite back again.
+- M2.59 A virtual environment an agent made inside the project was taken for product code (wordstats-cli, arm line 143:
+  `.venv-probe`, 506 files and 191,198 lines committed). The language service reported six defects in the packaged
+  installer's own code; fixing them took 23 minutes, 15:31 to 15:54 JST, until a fixer said the folder is not the product's
+  and removed it. Fix: a folder that holds an environment or installed packages is known by its content (`pyvenv.cfg`, or
+  the stack pack's list), not by the name `.venv`; it is never committed, listed to a model or checked. The agent had
+  deleted only `pyvenv.cfg`, so a folder that is mostly installed packages counts as well. One shared list for every reader
+  (`unfinished_build`, `language_service` and `dependency_drift` each have their own).
+- M2.60 The suite's dry run against a stand-in calls a correct test broken (medium-2 whole, 09:22 to 10:55 JST 01-02, 93
+  minutes, two repairs). The stand-in answers every request alike. A test of two orders at once looks for the refused one,
+  finds none and stops with a TypeError in the test's helper; the harness says "it fails the same way on every product".
+  The author first added an assertion, which the dry run also stubs, then code that exists only for the dry run. Fix: a
+  TypeError on a value looked up among the product's answers (`find`, `filter`, an index) is not the test's own fault; such a
+  line is noted, not sent back, and judged by the first real run. Count how many dry-run findings in this Measure run were of
+  this kind. Review: `reports/product-reviews/2027-01-02-m2-medium-2-whole-third.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

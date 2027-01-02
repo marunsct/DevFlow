@@ -41,6 +41,9 @@ def verdict_of(record: dict) -> str:
 
 def outcome(record: dict) -> str:
     """What a started run came to: failed, delivered, held or unfinished."""
+    if (record.get("part") or {}).get("goes_on"):
+        # One part of a brief built in parts, with the next built on it: the chain's last part is its outcome.
+        return UNFINISHED
     status = status_of(record)
     if status in _ENDED_FAILED or str(record.get("outcome") or "") in _ENDED_FAILED:
         return FAILED

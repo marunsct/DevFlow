@@ -8,10 +8,13 @@ still the benchmark's own brief and a different brief is not.
 
     python brief_match.py <run brief> <benchmark brief>      ("-" reads standard input)
     -> "yes 0.998" or "no 0.412"
+    python brief_match.py --first-run <run>      (a chain's plan on standard input)
+    -> the run started from the whole brief a chained part is cut from
 """
 from __future__ import annotations
 
 import difflib
+import json
 import sys
 from pathlib import Path
 
@@ -51,7 +54,23 @@ def benchmark_of(text: str, benchmarks: str | Path) -> str:
     return best if best_ratio >= SAME_AT_LEAST else ""
 
 
-if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--benchmark-of":
+def first_run_of(plan: str, run: str) -> str:
+    """The run started from the whole brief, for a run that builds a part of a brief cut into parts (`plan`, the text of
+    its workspace's chain plan); the run itself for any other, or when the plan does not say.
+
+    Measured on a chain: part 2's own brief, one part's text and the interface it is handed, was most like a different
+    benchmark's brief (0.24), and its product was scored against that benchmark's hidden tests.
+    """
+    try:
+        runs = [str(part.get("run_id") or "") for part in json.loads(plan)["parts"]]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return run
+    return runs[0] if run in runs and runs[0] else run
+
+
+if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--first-run":
+    print(first_run_of(sys.stdin.read(), sys.argv[2]))
+elif __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--benchmark-of":
     print(benchmark_of(sys.stdin.read(), sys.argv[2]))
 elif __name__ == "__main__" and len(sys.argv) == 3:
     texts = [sys.stdin.read() if path == "-" else open(path, encoding="utf-8", errors="replace").read() for path in sys.argv[1:]]

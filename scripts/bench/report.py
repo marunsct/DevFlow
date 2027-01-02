@@ -63,7 +63,7 @@ def summarise(results: list[dict]) -> dict[str, dict]:
     table: dict[str, dict] = defaultdict(lambda: {
         "scored": 0, "finished": 0, "perfect": 0, "false_acceptances": 0, "unknown": 0, "scores": [],
         "brief_mismatch": 0, "ratings": [], "silent_losses": 0, "false_alarms": 0,
-        "failed_with_full_marks": 0, "capability_lost_under_delivered": 0, "silent_losses_named": 0, "rig_fixed": 0,
+        "failed_with_full_marks": 0, "capability_lost_under_delivered": 0, "silent_losses_named": 0, "rig_fixed": 0, "parts": 0,
         **{f"_{key}": [] for key in MINUTES},
     })
     for result in results:
@@ -76,6 +76,10 @@ def summarise(results: list[dict]) -> dict[str, dict]:
         if result.get("unscored"):
             # The hidden tests never ran (a broken runner): no score at all,
             # not a 0 that reads as a product that failed every test.
+            continue
+        if (result.get("part") or {}).get("goes_on"):
+            # A part another part was built on: the chain's last part carries the chain's score.
+            row["parts"] += 1
             continue
         status = (result.get("harness") or {}).get("status", "unknown")
         row["scored"] += 1

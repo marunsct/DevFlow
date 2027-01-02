@@ -112,13 +112,14 @@ SHOWN_AT_MOST = 5
 #: The file in the workspace root that holds every note, shown or not.
 ALL_NOTES = "DELIVERY-NOTES-ALL.md"
 #: The kinds, in the order they are shown.
-RUN_FAILED, CUT_OR_KNOWN_DEFECT, PROOF_NOT_MADE, OTHER_FACT, READ_OR_JUDGED = range(5)
+RUN_FAILED, CUT_OR_KNOWN_DEFECT, PROOF_NOT_MADE, OTHER_FACT, READ_OR_JUDGED, OF_AN_EARLIER_PRODUCT = range(6)
 KIND_NAMES = {
     RUN_FAILED: "A run of the product failed",
     CUT_OR_KNOWN_DEFECT: "Cut from the scope, or a known defect",
     PROOF_NOT_MADE: "A proof that was not made",
     OTHER_FACT: "Other facts about the product",
     READ_OR_JUDGED: "Read from documents or judged by a review, not shown by a run",
+    OF_AN_EARLIER_PRODUCT: "Said earlier, not checked again: no part of the verdict",
 }
 #: Notes about documents or a reviewer's judgement: the specification, the plan, the suite's review, an escalation.
 _READ_OR_JUDGED = re.compile("|".join((
@@ -149,6 +150,8 @@ def kind_of(note: str, blocking: bool = False) -> int:
     text = str(note or "").lstrip()
     if blocking or completion_verdict.is_blocking(text):
         return RUN_FAILED
+    if text.startswith(completion_verdict.SAID_EARLIER):
+        return OF_AN_EARLIER_PRODUCT
     if completion_verdict.is_a_cut(text) or completion_verdict.is_a_known_defect(text):
         return CUT_OR_KNOWN_DEFECT
     if completion_verdict.is_a_unit_shortfall(text):
@@ -175,7 +178,7 @@ def capped(notes: list[str] | None, blocking: list[str] | None = None,
     by a review is never shown: no run backs it (the escalation notes were measured false). No line is lost: shown and
     filed together are every note, each once. Pure."""
     ranked = _ranked(notes, blocking)
-    shown = [line for kind, line in ranked if kind != READ_OR_JUDGED][:most]
+    shown = [line for kind, line in ranked if kind < READ_OR_JUDGED][:most]
     taken = set(shown)
     return {"shown": shown, "filed": [line for _, line in ranked if line not in taken]}
 

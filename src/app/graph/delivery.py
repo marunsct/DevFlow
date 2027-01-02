@@ -674,10 +674,12 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     # run that carried them read as plain "completed" (Initiative AE).
     # A finding a decision settled is not open, and is stated as settled.
     settled, left_open = _settled_and_open([str(issue) for issue in state.get("known_issues") or []])
-    # Read against the product as it ships: a finding whose quoted code a later pass took out is not open (LF.2105).
-    from app.graph.review_after_escalation import still_in_the_product
+    # Read against the product as it ships: one said of an earlier product is printed apart (LF.2105, LF.2587).
+    from app.graph import said_earlier
 
-    left_open = still_in_the_product(root, left_open)
+    shipped = said_earlier.AtRelease(root)
+    gaps.extend(said for issue in left_open if (said := shipped.sentence(issue)) != issue)
+    left_open = [issue for issue in left_open if shipped.sentence(issue) == issue]
     gaps.extend(settled)
     # Linked to the decision that accepted them (HR2.G.8), so the release says who accepted what.
     accepted_at = _accepted_at_an_escalation({**state, **update})
@@ -691,7 +693,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
         + (f"{_how_the_suite_passes(suite.last_result(root) or {})}: " if green_at_release and _AN_UNFINISHED_SPRINT.search(issue) else "") + issue
         for issue in left_open
     )
-    gaps.extend(_findings_recorded_as_risks(state))
+    gaps.extend(_findings_recorded_as_risks(state, shipped))
     # A review finding still open at the end that a filter moved below its severity, or that says the product destroys
     # stored data: named at the severity it was raised at (`app.graph.open_findings_at_release`).
     from app.graph import open_findings_at_release
@@ -849,7 +851,9 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     may_not_work, to_know = completion_verdict.split(gaps)
     cut = [gap for gap in to_know if completion_verdict.is_a_cut(gap)]
     known_defects = [gap for gap in to_know if completion_verdict.is_a_known_defect(gap)]
-    to_know = [gap for gap in to_know if not completion_verdict.is_a_cut(gap) and gap not in known_defects]
+    earlier = [gap for gap in to_know if gap.startswith(completion_verdict.SAID_EARLIER)]
+    to_know = [gap for gap in to_know
+               if not completion_verdict.is_a_cut(gap) and gap not in known_defects and gap not in earlier]
     record_decision(
         state, update, point="release",
         question="Is the product ready to release?",
@@ -864,6 +868,8 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                + "\n".join(f"- {gap}" for gap in known_defects) if known_defects else "")
             + ("\nShips with scope cuts, criteria with no proof:\n" + "\n".join(f"- {gap}" for gap in cut) if cut else "")
             + ("\nShips with notes for the reader:\n" + "\n".join(f"- {note}" for note in to_know) if to_know else "")
+            + (f"\nSaid earlier, of a product changed since (this one is {fingerprint(root)[:8]}); no part of the verdict:\n"
+               + "\n".join(f"- {line}" for line in earlier) if earlier else "")
             # Notes, not gaps: what a text check suspected of a locked test that passes.
             + ("\nNoted, not a gap:\n" + "\n".join(f"- {note[:400]}" for note in notes) if (notes := suite.notes_kept(root)) else "")
         ),
@@ -937,14 +943,21 @@ def _settled_and_open(issues: list[str]) -> tuple[list[str], list[str]]:
     return settled, [issue for issue in issues if issue not in settled]
 
 
-def _findings_recorded_as_risks(state: Any) -> list[str]:
-    """One gap per milestone review whose findings were recorded as risks, not fixed."""
+def _findings_recorded_as_risks(state: Any, shipped: Any = None) -> list[str]:
+    """One gap per milestone review whose findings were recorded as risks, not fixed; each finding said of an earlier
+    product than `shipped` (`said_earlier.AtRelease`) a line of its own."""
     gaps = []
     for record in state.get("decisions") or []:
         if not isinstance(record, dict) or record.get("decision") != RECORDED_AS_RISKS:
             continue
         rationale = str(record.get("rationale") or "")
         findings = rationale.split("\n", 1)[1] if "\n" in rationale else rationale
+        if shipped is not None:
+            read = [(line, shipped.sentence(line)) for line in findings.splitlines() if line.strip()]
+            gaps.extend(" ".join(said.split())[:600] for line, said in read if said != line)
+            findings = "\n".join(line for line, said in read if said == line)
+            if len(read) and not findings.strip():
+                continue
         # The gap is cut below, and the verdict reads its severity: the worst findings go first.
         findings = "\n".join(sorted(findings.splitlines(), key=lambda line: "[blocking]" not in line.lower()))
         gaps.append(

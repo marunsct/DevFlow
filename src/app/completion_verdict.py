@@ -31,6 +31,10 @@ import re
 #: The start of a gap saying a design review finding has a decision. It is not left open.
 SETTLED_DESIGN_FINDING = "Design review finding settled by "
 
+#: The start of a sentence said of an earlier product than the one that ships, and not shown again on this one
+#: (`app.graph.said_earlier`, LF.2586): printed for the reader, and it cannot change the verdict.
+SAID_EARLIER = "Said earlier, not checked again"
+
 #: The start of a known issue for a code review's major finding still open after a sprint accepted at an escalation
 #: had its one fix pass (PQ.4, `app.graph.review_after_escalation`), and of one that fix pass changed the code for.
 OPEN_REVIEW_FINDING = "A code review's major finding is still open after the escalation:"
@@ -95,6 +99,7 @@ _NOTES = re.compile(
         # About the suite's own strength or history. The suite ran again at release and passed.
         r"\d+ locked test\(s\) were reclassified under dispute",  # a criterion left with no test is deferred, and blocks
         r"The suite was locked with this still open:",
+        re.escape(SAID_EARLIER) + r"\b",
         r"The locked suite did not notice the product changed:",
         r"No test holds the product to a behaviour a deliberate change showed:",
         # A locked test a dispute ruled wrong, left out of the CI file or still in it (LF.2108): about the test, not
@@ -306,6 +311,6 @@ def split(gaps: list[str] | None) -> tuple[list[str], list[str]]:
 
 
 __all__ = ["DELIVERED", "DELIVERED_WITH_CUTS", "DELIVERED_WITH_KNOWN_DEFECTS", "NOT_DELIVERABLE", "OPEN_REVIEW_FINDING",
-           "REVIEW_FINDING_GIVEN_A_FIX", "REVIEW_FINDING_ON_TESTS", "SETTLED_DESIGN_FINDING", "is_a_cut", "is_a_known_defect",
+           "REVIEW_FINDING_GIVEN_A_FIX", "REVIEW_FINDING_ON_TESTS", "SAID_EARLIER", "SETTLED_DESIGN_FINDING", "is_a_cut", "is_a_known_defect",
            "is_a_unit_shortfall", "is_blocking", "split",
            "verdict"]

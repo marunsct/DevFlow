@@ -5,9 +5,9 @@ the block below is written by `loop.sh state`. The map of all documents is `docs
 `docs/improvement-plan.md`; how the product works is `docs/PRODUCT.md`; how to run and test it is `docs/HANDOVER.md`;
 decisions in force are `docs/owner-decisions.md`; old information is found through `docs/ARCHIVE.md`.
 <!-- state:generated -->
-**As of:** 01-03 00:51 JST (written by `loop.sh state`). Harness 141e8f55 committed; b26e831f deployed (not the same).
-**Live, and stopped in the last day:** run-e7eb0368 running at specialist_testing_1; run-859901e8 running at specialist_testing_8; run-de0ad4f7 running at security_review; run-bbdba09b running at acceptance_author_4; run-70891a9b running at acceptance_author_0; run-60358bce running at acceptance_review_3
-**Last scored:** run-e5d52053 web-todo-react 10/10 (completed, handoff 1.0; scored 01-03 00:51 JST); run-f3c8ae32 notes-api-change 14/14 (completed, mixed, 79 active min (44 paced, 35 waited on the model), handoff 0.875; scored 01-03 00:23 JST); run-c6018e58 wordstats-cli 8/8 (completed, mixed, 72 active min (37 paced, 35 waited on the model), handoff 1.0; scored 01-03 00:22 JST).
+**As of:** 01-03 01:13 JST (written by `loop.sh state`). Harness dfdbfbce committed; dfdbfbce deployed.
+**Live, and stopped in the last day:** run-e7eb0368 running at ci_gate; run-70891a9b running at specialist_testing_4; run-bbdba09b running at specialist_testing_4; run-859901e8 running at defect_remediation; run-60358bce running at acceptance_review_5; run-1fce6187 failed at failed
+**Last scored:** run-de0ad4f7 tasks-api-change 15/15 (completed, mixed, 111 active min (62 paced, 49 waited on the model), handoff 0.875; scored 01-03 01:06 JST); run-e5d52053 web-todo-react 10/10 (completed, mixed, 89 active min (55 paced, 34 waited on the model), handoff 1.0; scored 01-03 00:51 JST); run-f3c8ae32 notes-api-change 14/14 (completed, mixed, 79 active min (44 paced, 35 waited on the model), handoff 0.875; scored 01-03 00:23 JST).
 <!-- /state:generated -->
 
 ## Live now
@@ -16,11 +16,11 @@ decisions in force are `docs/owner-decisions.md`; old information is found throu
 |---|---|
 | Phase | Release candidate `rc-rc9` at 967cdd06, cut 2026-12-05 12:56 JST (fixes to LF.2086). |
 | Models | Last scored run on `Qwen4 35B A3B GSQ-RCO` at `host.docker.internal:2001`; the server named itself `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf`. |
-| Harness | 141e8f55 committed; b26e831f deployed (not the same); the fix log's latest row LF.2610. |
-| Runs | 6 live: run-e7eb0368 running at specialist_testing_1; run-859901e8 running at specialist_testing_8; run-de0ad4f7 running at security_review; run-bbdba09b running at acceptance_author_4; run-70891a9b running at acceptance_author_0; run-60358bce running at acceptance_review_3. |
+| Harness | dfdbfbce committed; dfdbfbce deployed; the fix log's latest row LF.2611. |
+| Runs | 6 live: run-e7eb0368 running at ci_gate; run-70891a9b running at specialist_testing_4; run-bbdba09b running at specialist_testing_4; run-859901e8 running at defect_remediation; run-60358bce running at acceptance_review_5; run-1fce6187 failed at failed. |
 | Switches | 56 fixes built in (always on); 118 optional switches in 23 groups, 54 on by default (`docs/measuring.md`, `loop.sh measuring`); none past its review day. |
 | Operations | At most 10 runs at once (the worker's `MAX_CONCURRENT_RUNS`). |
-| Suites | `suite` green on b26e831f (clean tree, 2027-01-02 23:29 JST); `suite-production` green on b26e831f (clean tree, 2027-01-02 23:33 JST). |
+| Suites | `suite` green on dfdbfbce (clean tree, 2027-01-03 00:59 JST); `suite-production` green on dfdbfbce (clean tree, 2027-01-03 01:04 JST). |
 <!-- /live:generated -->
 
 Kept by hand (the table above is written by `loop.sh state`):
@@ -60,17 +60,19 @@ runs only when the owner starts them. Everything under measurement: `docs/improv
 
 ## The last three runs (12-16, Batch 9 on 4782c9e4, hidden / quality; local model)
 Earlier runs: `reports/batches/2026-12-13-batch-1.md`, `reports/audits/2026-11-30-measure-batch.md`, `reports/product-reviews/`.
-- **Batch 9 (14 scored, all full hidden marks, 13 delivered):** pantry-api 9 10/10 (quality 5/6: an invalid best-before date accepted, silent), tasks-api 11 10/10 (handoff 0.875: README named no setting, LF.2261), wordstats-cli 8/8 falsely held (usage synopsis `FILE` vs `file`, LF.2262), notes-api-php 4, notes-api-go 16, notes-api-ruby, textkit-lib, openhours-lib 4 all delivered; notes-api-java 16 FAILED (a Boot 4.0.0 pom with Boot 3 starter names: no jar).
+- **Batch 9 (14 scored, all full hidden marks, 13 delivered):** details in `reports/product-reviews/`; one failure, notes-api-java 16 (a pom with the wrong starter names).
 - Every local family has scored full hidden marks; the open risks are the release gate and the medium brief (`reports/reviews/2026-12-16-fable-launch-readiness-review.md`).
 
 ## Next actions
-**01-02 23:38 JST: b26e831f is live**: the order of work of the deep review, R1-R10 (LF.2570-LF.2606), on top of the Fix batch and its five
+**01-03 01:09 JST: dfdbfbcec is live**: file-saving, edge-probe and schema-reading fixes (LF.2607-LF.2611) on top of b26e831f
+(01-02 23:38), the order of work of the deep review, R1-R10 (LF.2570-LF.2606), on top of the Fix batch and its five
 review fixes (8e2ff8c3, 22:54). Both suites green. Always on: honest release sentences, one fix for a failing unit test, cached tokens on the
 run card, `loop.sh replay-check`, chains that go on by measurement. Off until measured: `GREEN_PRODUCT_IN_ONE_PASS`,
 `LOCKED_TEST_JUDGED_AT_ITS_FIRST_FAILURE`, `SPECIFICATION_REVISED_BY_EDITS`, `SUITE_REVIEW_ENDS_WHEN_NOTHING_CLOSES`.
 - **Trial runs** (names "TRIAL <brief>", no held-out brief): medium-2 whole, notes-api-change, web-todo-react, tasks-api-change, wordstats-cli,
   notes-api-go (all `mixed_versions`: started on 8e2ff8c3, resumed on b26e831f), then on b26e831f medium-1 chained and fullstack-bookmarks;
-  notes-api-falcon at the first free place. Watch lists: `docs/improvement-plan.md` ("To watch ...", two lists). Score and review each.
+  notes-api-falcon. All five still live are mixed since 01:09. Scored: wordstats-cli 8/8, notes-api-change 14/14, web-todo-react 10/10
+  (its "known defect" is false, LF.2613), tasks-api-change 15/15. Next bundle, on `fix-batch`: LF.2612-LF.2616. Watch lists: `docs/improvement-plan.md` ("To watch ...", two lists). Score and review each.
 - **Then** the next Measure run: two groups crossed, 39 briefs x 4, one frozen version (plan, end of the order of work).
 - **Measure run 2 is over** (12-30 13:06 to 01-02 21:57, one version 5c8656ca; `reports/batches/2027-01-02-measure-run-2.md`): 156 small runs, 151
   with every hidden test, 4 real silent losses, one run with nothing delivered; of 149 fully right runs only 77 "delivered".

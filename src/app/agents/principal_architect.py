@@ -25,6 +25,7 @@ from app.acceptance.case_names import with_test_names_as_identifiers
 from app.acceptance.contract_lines import ContractEntry, rendered
 
 from app.agents.brief_over_spec import WHAT_THE_BRIEF_STATES
+from app.agents.brief_read_as_written import EXAMPLES_OPEN_A_LIST, NAMES_IN_ORDER, PAST_A_LIMIT_OF_YOUR_OWN
 from app.agents.scope_discipline import SCOPE_DISCIPLINE
 from app.agents.project_layout import PROJECT_LAYOUT
 from app.agents.testability import TESTABILITY_RULE
@@ -650,6 +651,8 @@ Responsibilities:
   answer is the array of them itself. A wrapper around it is a name the brief
   never gave, which whoever reads the brief cannot know.
 - {A_GROUP_IN_ITS_NORMAL_FORM}
+- {EXAMPLES_OPEN_A_LIST}
+- {NAMES_IN_ORDER}
 - {WHAT_THE_BRIEF_STATES} Where the brief says one output
   replaces another ("instead", "only", "rather than"), that mode prints
   nothing else.
@@ -668,6 +671,7 @@ Responsibilities:
   stated once and agree everywhere: a builder copies both the configuration
   and the files, and where the two disagree the build fails.
 {ONE_SOURCE_FOR_LIMITS}
+- {PAST_A_LIMIT_OF_YOUR_OWN}
 
 {SCOPE_DISCIPLINE}
 

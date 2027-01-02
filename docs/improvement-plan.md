@@ -253,6 +253,12 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Also csvsum-cli (arm line 99): locked with the reviewer's remark that no product can pass the AC-2 test, and the right
   value in the same remark; the dispute made that one-word change 35 minutes later, after a failed attempt. When the
   last review calls a test impossible, correct or drop it before the lock.
+  Another case: medium-1 whole. The specification has two forms, sign in and create account, with a link between them. Every
+  page test fills in the fields as the page opens and presses the button it needs, once. The button of the form not shown
+  only switches forms, so the tests pass only with both buttons on one form. Fixers turned round which form opens first:
+  the sign-in test then passed and the register tests failed. At 10:07 JST on 01-02, 10 of the 11 failing tests stop
+  there, and two disputes called none wrong. Check: when a suite's page tests start from the same page and need different
+  first steps, hold them to what the specification says is shown on opening.
 - M2.22 A suite that can never reach the service gets locked. tasks-api-change (arm line 75) changes an existing product,
   so no stack pack is chosen and the model writes `acceptance/conftest.py` itself. This one "never starts a process" and
   expects the service to be listening already; nothing starts it. All 38 tests fail with connection refused, at the lock
@@ -461,6 +467,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   concerns. General rule: a defect at a seam between two files goes to a fixer with both. Likely worth hidden marks.
   The second sprint's build left the seam as it was: at 09:30 JST all 12 failing tests of 67 stopped at that step. The fix
   at 09:35 changed the shell too, and the type check is clean after it.
+  The same step then failed for another reason (M2.21, medium-1 case), so not all of these tests are this fault's cost.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

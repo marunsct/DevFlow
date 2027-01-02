@@ -152,6 +152,11 @@ def _review_the_milestone(state: WorkflowGraphState, config: RunnableConfig, ctx
     request = with_the_conditions(request, state)
     request["messages"][-1]["content"] += _fixes_a_review_must_not_undo(state)
     request["messages"][-1]["content"] += _the_code_review_s_advice(state)
+    # The README's own examples, run and compared; once a review, as the suite is measured.
+    if not state.get("pending_inner_thread_id"):
+        from app.acceptance.readme_examples import told_to_the_review
+
+        request["messages"][-1]["content"] += told_to_the_review(state["repository"].root_path)
     # Each blocking or major finding asked for the check that shows it (plan item 3, off until measured).
     request = findings_on_a_check.with_checks_asked(request)
     # The contract the code is held to, whole: a service that drifted from

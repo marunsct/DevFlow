@@ -1003,6 +1003,21 @@ def _how_its_kind_is_used(kind: str, language: str) -> tuple[str, ...]:
                  if pack.kind == kind and pack.language == language and pack.how_it_is_used), ())
 
 
+def _as_it_exists(setup: dict[str, Any], pack: StackPack) -> StackPack:
+    """`pack` without what its runners' own layout says about the code, when the setup is a product's that existed before
+    the run (`app.stacks.existing_project`): where its entry is and how its modules are reached are the product's."""
+    if not setup.get("existing"):
+        return pack
+    import dataclasses
+
+    return dataclasses.replace(
+        pack, title=f"the existing {setup.get('language') or ''} product, as it is".replace("  ", " "), entrypoint="",
+        stack=dict(setup.get("stack") or {}), entrypoints=(), wired_by_imports=False, framework_files={}, required_exports={}, required_signatures={},
+        design_facts=(), proven_code={}, golden_example={}, release_files={}, guide=str(setup.get("guide") or ""),
+        acceptance_guide=str(setup.get("acceptance_guide") or "") or pack.acceptance_guide,
+    )
+
+
 def pack_from(record: dict[str, Any]) -> StackPack | None:
     """The pack a proven setup's contract describes, or None if it is not one."""
     setup = record.get("setup")
@@ -1020,7 +1035,7 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
             from app.stacks import pack_named
 
             base = pack_named(layer)
-            return dataclasses.replace(
+            return _as_it_exists(setup, dataclasses.replace(
                 base,
                 name=PROVEN_SETUP,
                 title=f"Proven setup for {setup.get('stack_line') or 'this stack'} on the {base.title} runners",
@@ -1052,8 +1067,8 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
                 # measured, the Python pack's Dockerfile runs `uvicorn ...` for a Falcon product. Better none.
                 release_files={path: text for path, text in base.release_files.items()
                                if not any(word in text.lower() for word in base.frameworks)},
-            )
-        return StackPack(
+            ))
+        return _as_it_exists(setup, StackPack(
             name=PROVEN_SETUP,
             title=f"Proven setup for {setup.get('stack_line') or 'this stack'}",
             kind=kind,
@@ -1080,7 +1095,7 @@ def pack_from(record: dict[str, Any]) -> StackPack | None:
             production_build=tuple(setup.get("build") or ()),
             proven_code=_proven_code_with_what_was_kept(setup),
             how_it_is_used=_how_its_kind_is_used(kind, str(setup.get("language") or "")),
-        )
+        ))
     except (KeyError, TypeError):
         logger.debug("Unreadable proven setup in the contract", exc_info=True)
         return None

@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 #: `repository.HARNESS_DIRECTORIES`) and kept out of the run's git history.
 HARNESS_DIR = ".harness"
 CONTRACT_FILE = f"{HARNESS_DIR}/stack-pack.json"
+#: In the record: its acceptance command is the one the suite itself declared, which stays the one that counts.
+SUITE_DECLARED = "suite_declared"
 #: The project's dependency manifests as last installed. See `install_if_the_manifests_changed`.
 INSTALLED_FILE = f"{HARNESS_DIR}/installed.json"
 
@@ -281,6 +283,14 @@ def _what_the_installer_said_went_wrong(said: str) -> str:
     return "\n".join(dict.fromkeys(stated[-6:]))[:500]
 
 
+def install_commands(record: dict[str, Any] | None, folder: str | Path) -> list[list[str]]:
+    """The project's install, and for a project recorded as it was found (`app.stacks.existing_project`) the install of
+    each manifest it holds by now: a manifest a stage adds later is installed like one that was there."""
+    commands = [[str(part) for part in argv] for argv in (record or {}).get("install") or []]
+    when = (record or {}).get("install_with") or {}
+    return commands + [[str(part) for part in argv] for name, argv in when.items() if (Path(folder) / name).is_file()]
+
+
 def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) -> list[str]:
     """Install the project's dependencies again when a manifest changed since the last install. Never raises.
 
@@ -293,7 +303,7 @@ def install_if_the_manifests_changed(repo_root: str | Path, runner: Any = None) 
     """
     try:
         record = read(repo_root)
-        commands = [list(argv) for argv in (record or {}).get("install") or []]
+        commands = install_commands(record, Path(repo_root) / str((record or {}).get("project") or ""))
         if record is None or not commands:
             return []
         project = str(record.get("project") or "")
@@ -456,7 +466,23 @@ def the_pack(repo_root: str | Path | None) -> tuple[StackPack, dict[str, Any]] |
         from app.stacks.stated_releases import applied
 
         pack = applied(pack, record["releases"])
+    if record.get("install_with"):
+        import dataclasses
+
+        folder = Path(str(repo_root)) / str(record.get("project") or "")
+        pack = dataclasses.replace(pack, install=tuple(tuple(argv) for argv in install_commands(record, folder)))
     return pack, record
+
+
+def runs_the_suite(pack: StackPack, record: dict[str, Any]) -> bool:
+    """Whether this project's setup says how the acceptance suite runs. Not when the project was there before the run and
+    only its unit command was proven: the suite then declares its own (`suite.DECLARED_COMMAND_FILE`)."""
+    return not record.get(SUITE_DECLARED) and bool(record.get("acceptance_test") or pack.acceptance_test)
+
+
+def found_as_it_is(record: dict[str, Any] | None) -> bool:
+    """Whether the record describes a project nobody's setup laid out (`app.stacks.existing_project`)."""
+    return bool(((record or {}).get("setup") or {}).get("existing"))
 
 
 def scaffolded(record: dict[str, Any] | None) -> bool:
@@ -951,16 +977,18 @@ def describe(repo_root: str | Path | None, *, with_reference_code: bool = True) 
         Path(str(repo_root)) / project, project, record.get("install") or [])) if part)
     return (
         "--- Project setup (already done; the harness owns it) ---\n"
-        f"`{project}/` was scaffolded as: {pack.title}. Its tests already run.\n"
-        f"- Unit tests: `{project}/{pack.unit_dir}/`, files named {_the_unit_test_names(pack)}; "
+        + (f"`{project}/` is {pack.title}: it was here before this run and is built on as it is.\n"
+           if found_as_it_is(record) else
+           f"`{project}/` was scaffolded as: {pack.title}. Its tests already run.\n")
+        + f"- Unit tests: `{PurePosixPath(project, pack.unit_dir)}/`, files named {_the_unit_test_names(pack)}; "
         f"run with `{shown(record.get('unit_test'))}` in `{project}/`.\n"
         f"- Acceptance tests: `{project}/{pack.acceptance_dir}/` belongs to QA and is locked; "
         "nothing else may change it. The harness runs it and reports which criteria pass."
         + _whose_runner(shown(record.get("acceptance_test")))
         + "\n"
-        f"- Kept by the harness: {kept}. They are test setup, not the product: do not change them, "
-        "test them, execute them on their own or build on them - one run's stage wrote a unit test "
-        "that started the harness's server and hung for five minutes. "
+        + (f"- Kept by the harness: {kept}. They are test setup, not the product: do not change them, "
+           "test them, execute them on their own or build on them - one run's stage wrote a unit test "
+           "that started the harness's server and hung for five minutes. " if kept else "- ")
         # The scripts apart from the files (deep review 2026-11-25, item 7): one prohibition named both, beside a
         # defect's "Run `npm run test:acceptance`" in 80 messages - and running the scripts is how the tests run.
         + (f"The manifest scripts {scripts} are kept too: do not change them. Running them is how the "

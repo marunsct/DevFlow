@@ -277,17 +277,26 @@ def scaffold(state: Any, config: RunnableConfig, ctx: Context) -> dict[str, Any]
         # Not a pack around it either: a pack's kept files are put back over the
         # product's own, and its scaffold refuses a project with a manifest,
         # which stops the run as an unproven setup.
+        # What the harness measures on it is recorded all the same: with no record every unit run was off (M2.37).
+        from app.stacks import custom_setup, existing_project, product_kind, scaffold_pins
+
+        brief = getattr(state.get("document"), "text", "") or ""
+        set_up = existing_project.set_up(
+            root, seeded_project, kind=product_kind(_stack(state), brief),
+            language=custom_setup._the_language(_stack(state)), pack=pack,
+            title=str(getattr(state.get("product_intake"), "product_name", "") or "").strip(),
+        )
+        scaffold_pins.keep(root, brief)
         update = {
-            "stack_pack": None,
-            "scaffold_result": {"ok": True, "pack": None, "project": seeded_project, "problem": ""},
+            "stack_pack": set_up.pack or None,
+            "scaffold_result": {"ok": True, "pack": set_up.pack or None, "project": seeded_project, "problem": ""},
         }
         _decide(
             state, update, point="scaffold", question="How is the project set up?",
             options=["built on as it is", "a new setup"], decision="built on as it is",
-            rationale=f"`{seeded_project}/` holds the seeded product, with its code. The acceptance suite declares "
-            "its own command, and no unit command is recorded for the unit gate.",
+            rationale=f"`{seeded_project}/` holds the seeded product, with its code: {set_up.said}.",
         )
-        logger.info("%s/ holds the seeded product; it is built on as it is", seeded_project)
+        logger.info("%s/ holds the seeded product; it is built on as it is: %s", seeded_project, set_up.said)
         return _handing_on(**update, stage="acceptance_author")
     if pack is not None and not already_done:
         from app.stacks.scaffold import scaffold as scaffold_pack
@@ -383,9 +392,11 @@ def _the_seeded_project_built_on_as_it_is(state: Any, root: str) -> str | None:
     """The pinned project, when it is a seeded product no setup has started on; None otherwise."""
     from app.acceptance.regression_contract import seeded
     from app.graph.workflow import _the_stage_that_paused
-    from app.stacks import contract, custom_setup
+    from app.stacks import contract, custom_setup, existing_project
     from app.tools.repository import pinned_project_directory
 
+    if seeded(root) and not state.get("scaffold_result") and existing_project.built_on(root):
+        return existing_project.built_on(root)
     project = pinned_project_directory(Path(root))
     if not project or not seeded(root) or state.get("scaffold_result") or contract.read(root) is not None:
         return None

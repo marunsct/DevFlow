@@ -232,7 +232,9 @@ def test_no_pack_is_laid_over_a_seeded_product(tmp_path, files):
     workspace = _seeded(tmp_path, files, git=False)
     pin_the_directory_the_product_names(workspace, NAME)
 
-    with mock.patch("app.stacks.scaffold.scaffold"):
+    # Nothing installs here, so no command is proven on it.
+    with mock.patch("app.stacks.scaffold.scaffold"), mock.patch(
+            "app.stacks.scaffold.sandbox_runner", return_value=lambda *_: {"returncode": "1"}):
         done = _scaffold_node(workspace, "python-http-api")
 
     assert done["stage"] == "acceptance_author" and done["stack_pack"] is None

@@ -207,9 +207,10 @@ def write_evidence(state: Any, sprint_number: int, goal: str, heading: str = "")
 
 def _clear_the_run_s_own_data(root: str) -> None:
     """Empty the data folders the run's own starts filled, as at the first clearing (HR2.PR.11). Never raises."""
-    from app.stacks import release_audits
+    from app.stacks import release_audits, run_created
     from app.tools.repository import PROJECT_MARKER
 
+    run_created.remove(root)
     try:
         marker = Path(root) / PROJECT_MARKER
         if marker.is_file():
@@ -535,6 +536,15 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
                 logger.info("Left out of the release the data the run's own tests wrote: %s", ", ".join(emptied))
     except OSError:
         logger.debug("Could not check the product's data folders", exc_info=True)
+    # And what the run left that no ignore file names, in a product that was there before it (M2.22).
+    from app.stacks import run_created
+
+    left_by_the_run = run_created.remove(root)
+    if left_by_the_run:
+        logger.info("Left out of the release what the run made by running it: %s", ", ".join(left_by_the_run[:20]))
+        from app.tools.version_control import commit_all
+
+        commit_all(root, "Release: files the run made by running the product left out")
     deferred = suite.deferred(root)
     # What this release knows it did not prove, so no record of the run can
     # read as a plain success: the gaps ride the run record
@@ -582,9 +592,14 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     gaps.extend(advisories.release_gaps(root))
     set_aside_noted = unit_test_quarantine.release_note(root)
     gaps.extend(set_aside_noted)
-    unit_gap = _no_unit_tests_ran(root)
+    from app.stacks import existing_project
+
+    unit_gap = existing_project.gap(root) or _no_unit_tests_ran(root)
     if unit_gap:
         gaps.append(unit_gap)
+    not_removed = run_created.gap(root)
+    if not_removed:
+        gaps.append(not_removed)
     scaffolded = state.get("scaffold_result") or {}
     if scaffolded and not scaffolded.get("ok"):
         gaps.append(
@@ -1176,5 +1191,7 @@ def _a_unit_test_file_exists(project: Any, pack: Any) -> bool:
     # the unit directory never runs (`StackPack.unit_mirrors`).
     folder = project / (str(mirrors[1]).strip("/") if len(mirrors) == 2 else unit_dir)
     # A pack whose unit tests sit beside the code (`unit_dir="."`) names the
-    # whole project here, `node_modules` and all.
-    return folder.is_dir() and any(True for _ in files_under(folder, ("node_modules",), pattern))
+    # whole project here, `node_modules` and all - and the acceptance suite, whose files are not unit tests.
+    suite = Path(project) / (str(getattr(pack, "acceptance_dir", "") or "") or "acceptance")
+    return folder.is_dir() and any(
+        suite not in path.parents for path in files_under(folder, ("node_modules", ".venv", "venv"), pattern))

@@ -177,7 +177,7 @@ def write(repo_root: str | Path) -> ReleaseFiles:
 
         record = found[1] if found else (contract.read(repo_root) or {})
         made_runnable = make_runnable_what_the_readme_runs(repo_root, str(record.get("project") or ""))
-        if found is None:
+        if found is None or contract.found_as_it_is(found[1]):
             if made_runnable:
                 from app.tools.version_control import commit_all
 

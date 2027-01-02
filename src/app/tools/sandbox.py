@@ -2981,7 +2981,7 @@ def _how_to_serve_the_page_instead(repo_root: str) -> str:
         record = the_contract(repo_root)
     except Exception:  # noqa: BLE001 - no contract, no pack-specific answer
         record = None
-    if record:
+    if record and record.get("acceptance_test"):
         command = " ".join(str(part) for part in record.get("acceptance_test") or [])
         project = record.get("project") or "the project directory"
         evidence = record.get("evidence_dir") or ""

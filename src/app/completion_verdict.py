@@ -68,8 +68,11 @@ _README_START_NOT_READ = (
 #: runs it held in the last two batches lost nothing - the product used a word the specification did not (`Remove` for
 #: `delete`). A check that predicts a lost test no more often than chance is named to the reader, not a block.
 _BRIEF_REQUIREMENT_NEVER_BUILT = r"The last sprint was accepted, but the brief has a requirement this run never built"
+#: The product counted at release against a limit the brief states (`app.analysis.size_limit_at_release`, M2.28).
+_OVER_THE_BRIEF_S_SIZE = r"At release the product is over the brief's limit on its size: "
 _KNOWN_DEFECT = re.compile(_AT_AN_ESCALATION + re.escape(OPEN_REVIEW_FINDING) + "|" + "|".join(_GATING_FINDING_OPEN)
                            + "|" + _INTERFACE_CONTRACT_NOT_KEPT + "|" + "|".join(_README_START_NOT_READ)
+                           + "|" + _OVER_THE_BRIEF_S_SIZE
                            + "|" + _AT_AN_ESCALATION + _BRIEF_REQUIREMENT_NEVER_BUILT, re.S)
 #: The product's own unit tests short of a full run at release (LF.2153): set aside, marked skipped, failing, not
 #: compiling, or none collected while test files exist. Each is a note - none predicted a lost hidden test - but a run

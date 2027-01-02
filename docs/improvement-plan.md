@@ -538,6 +538,18 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   Fix: a test a fixer declares impossible, with the line, is first among those shown; the dispute's record says which
   declared tests it did not reach, and those are shown next.
 
+- M2.50 The check that finds "the specification says opposite things" still reports agreement as conflict. In this Measure run 61
+  of 147 completed runs hand over 159 such lines (counted 01-02 13:45 JST). The seven of notes-api-rust were read: no quoted
+  pair disagrees. The fix log has at least eight fixes of single wordings (LF.1633, 1679, 2028, 2190, 2196, 2201, 2212,
+  2310). Review the design instead: the pattern match only proposes a pair; one short model call is shown both full
+  statements and must write the two results one input would give; only a pair with two different results is a finding,
+  and only such a finding reaches the design review or the delivery. Replay it on the stored 159 before building: if
+  it confirms almost none, remove the check.
+- M2.51 The delivery said "every locked test passes at release" with two of 92 failing (textkit-lib): the failing tests belong
+  to a deferred criterion, which the count leaves out. The line is in 25 completed runs; how many are untrue is not
+  counted. Fix: say it only when no locked test fails, else "every locked test of the criteria not deferred passes",
+  with the number that fail. Review of both: `2027-01-02-m2-textkit-lib-notes-api-rust-fourth.md`.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

@@ -5277,7 +5277,11 @@ def reads_of_what_the_test_does_not_have(repo_root: str | Path) -> list[str]:
         return []
     root = Path(repo_root)
     problems: list[str] = []
-    for path in suite_files(repo_root):
+    from app.acceptance.files_tests_run import files_tests_run
+
+    # Never the server script the suite's configuration starts: that one is right to read `PORT` (LF.2479).
+    for path in files_tests_run(root, suite_files(repo_root), lambda text: bool(_A_TEST_STARTS.search(text)),
+                                _files_they_import):
         if path.suffix.lower() not in (".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"):
             continue
         try:
@@ -7561,6 +7565,9 @@ NOTES_FILE = f"{contract.HARNESS_DIR}/suite-notes.json"
 #: How a note opens.
 NOT_ACTED_ON = "Read in a locked test's text and not acted on, because the test named does not fail in the last measurement"
 
+#: How the note opens of a finding the suite was reopened for once and that stands after the repair (LF.2479).
+REOPENED_ONCE = "Read in a locked test's text and not acted on again, because it stood after the suite was repaired for it"
+
 
 def _the_tests_at(repo_root: str | Path, finding: str) -> list[str]:
     """The titles of the tests a finding points at, by the file and lines it names, or by its own `name`; [] for none."""
@@ -7609,6 +7616,7 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
         reading = getattr(found, "read_from_text", None)
         if reading is None or not is_locked(repo_root):
             return list(found)
+        from app.acceptance.check_findings import has_reopened_the_suite
         report = getattr(result, "report", None)
         tests = list(getattr(report, "tests", None) or ())
         nothing_measured = str(getattr(result, "problem", "") or "").startswith(PRODUCT_DID_NOT_START)
@@ -7620,13 +7628,18 @@ def findings_that_reopen(repo_root: str | Path, result: Any, found: Sequence[str
         kept: list[str] = []
         notes: list[str] = []
         for finding in found:
+            if finding in reading and has_reopened_the_suite(repo_root, finding):
+                # It was sent, repaired for and locked again once: a test it names that still fails is for a dispute.
+                notes.append(f"{REOPENED_ONCE}: {finding}")
+                continue
             titles = _the_tests_at(repo_root, finding) if finding in reading else []
             if not titles or any(_fails(title, failing) for title in titles):
                 kept.append(finding)
             else:
                 notes.append(f"{NOT_ACTED_ON}: {finding}")
         if notes:
-            logger.warning("%d finding(s) read in the locked tests' text left as notes: the tests they name do not fail", len(notes))
+            logger.warning("%d finding(s) read in the locked tests' text left as notes: the tests they name do not fail, "
+                           "or the suite was reopened for them before", len(notes))
             _keep_notes(repo_root, notes)
         return kept
     except Exception:  # noqa: BLE001 - as before: every finding acts

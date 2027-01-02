@@ -3541,6 +3541,9 @@ def reopen_the_suite_for(
         affects=sorted({tag for item in broken for tag in tags_in(item) if tag.startswith("AC-")}),
     )
     logger.warning("Reopening the locked suite: %d test(s) cannot pass", len(broken))
+    from app.acceptance import check_findings
+
+    check_findings.reopened_on(_root(state), broken)
     try:
         from app.acceptance import suite as _suite
         from app.acceptance import suite_repair

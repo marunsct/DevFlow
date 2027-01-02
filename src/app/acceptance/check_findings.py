@@ -239,6 +239,46 @@ def the_last_visit_wrote_nothing(root: str | Path) -> bool:
     return isinstance(last, dict) and last.get("visit_wrote") is False
 
 
+#: The findings a locked suite was reopened for, by `_key` and the first thing each names (its file, or its test).
+REOPENED_ON_FILE = ".harness/check-findings-reopened.json"
+
+
+def _what_it_is_about(root: str | Path, text: Any) -> str:
+    named = re.search(r"`([^`]+)`", str(text))
+    return f"{_key(root, '', str(text))}|{named.group(1) if named else ''}"
+
+
+def _reopened_on(root: str | Path) -> list[str]:
+    try:
+        kept = json.loads((Path(root) / REOPENED_ON_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [str(key) for key in kept] if isinstance(kept, list) else []
+
+
+def reopened_on(root: str | Path, texts: Sequence[Any]) -> None:
+    """Record the findings a locked suite is reopened for, so that one which stands unchanged after the repair does not
+    reopen it again (`has_reopened_the_suite`). Never raises."""
+    try:
+        path = Path(root) / REOPENED_ON_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(sorted({*_reopened_on(root), *(_what_it_is_about(root, text) for text in texts)})),
+                        encoding="utf-8")
+    except Exception:  # noqa: BLE001 - the suite is reopened either way
+        logger.debug("Could not record what the suite is reopened for", exc_info=True)
+
+
+def has_reopened_the_suite(root: str | Path, text: Any) -> bool:
+    """Whether this finding - its wording, its file and the tests it points at - reopened the locked suite before.
+
+    Measured on one run (LF.2479): a false finding about one line reopened a locked suite, outlived the repair, was
+    given to the QA lead as suspected, who said it did not hold, and reopened the suite again at the next round."""
+    try:
+        return _what_it_is_about(root, text) in _reopened_on(root)
+    except Exception:  # noqa: BLE001 - then it acts, as before
+        return False
+
+
 def forgotten(root: str | Path) -> None:
     """At the lock: the next review compares with nothing, so a reopened suite's findings go to its writers first."""
     try:

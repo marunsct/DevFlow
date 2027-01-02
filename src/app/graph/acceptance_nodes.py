@@ -3548,13 +3548,12 @@ def reopen_the_suite_for(
         affects=sorted({tag for item in broken for tag in tags_in(item) if tag.startswith("AC-")}),
     )
     logger.warning("Reopening the locked suite: %d test(s) cannot pass", len(broken))
-    from app.acceptance import check_findings
-
-    check_findings.reopened_on(_root(state), broken)
     try:
+        from app.acceptance import check_findings
         from app.acceptance import suite as _suite
         from app.acceptance import suite_repair
 
+        check_findings.reopened_on(state["repository"].root_path, broken)
         # What sent them: a check's finding can be run again when the repair comes back, a dispute's ruling cannot.
         _suite.repairing(state["repository"].root_path, [name for item in broken for name in _which_tests(state, item)],
                          on=suite_repair.ON_A_JUDGEMENT if reclassifying else suite_repair.ON_THE_CHECKS)

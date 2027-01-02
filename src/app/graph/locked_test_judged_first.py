@@ -205,14 +205,16 @@ def _links(root: str | Path | None) -> list[dict[str, Any]]:
     return [entry for entry in _read(root).get("links") or [] if isinstance(entry, dict)]
 
 
-def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], tests: Iterable[Any]) -> list[str]:
+def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], tests: Iterable[Any],
+                        also: Mapping[str, str] | None = None) -> list[str]:
     """Keep as contested each locked test of `tests` (their names) that a line the suite is locked with open names as
     asserting a result the brief never gives - the reading against the brief's line, confirmed in the texts
     (`suite_against_the_brief.NEVER_GIVES`) - with that line; the set of the last lock replaces the one before. So is a
     test whose every criterion id a line says is no criterion of the product (LF.2481): no criterion says its
     expectation is right, so the brief is asked before a fixer bends the product to it. Measured on one run: such a
-    test typed a good title, expected the refusal of an empty one, and was locked with that line open. The titles kept.
-    Never raises (LF.2430)."""
+    test typed a good title, expected the refusal of an empty one, and was locked with that line open. `also` is
+    {title: line} of the tests contested for another reason (`suite_review_ends.contested`). The titles kept. Never
+    raises (LF.2430)."""
     try:
         from app.acceptance.expected_values_blind import SAID as WORKED_OUT_BLIND
         from app.acceptance.suite_against_the_brief import NEVER_GIVES, SAID
@@ -224,7 +226,7 @@ def contest_at_the_lock(root: str | Path | None, open_problems: Iterable[Any], t
                  if (SAID in str(line) or WORKED_OUT_BLIND in str(line)) and NEVER_GIVES in str(line)]
         contested = {title_of(name): line[:MOST_EVIDENCE_CHARS] for name in tests or () for line in lines
                      if title_of(name) and names_the_test(line, name)}
-        contested = {**_of_no_criterion(open_problems, tests), **contested}
+        contested = {**(also or {}), **_of_no_criterion(open_problems, tests), **contested}
         data = _read(root)
         if contested or data.get("contested_at_the_lock"):
             data["contested_at_the_lock"] = contested

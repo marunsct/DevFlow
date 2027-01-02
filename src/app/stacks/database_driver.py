@@ -170,9 +170,8 @@ def the_repair(missing: list[tuple[str, tuple[str, ...]]]) -> str:
 
 #: The rule the architect is given (`principal_architect`) and the repair repeats.
 BUILT_THOUGH_NOT_TESTED_HERE = (
-    "What the brief asks for and this environment cannot test - a database server, an outside service - is still "
-    "specified and built, its dependency included; `testing` names it as not tested here and says how the user can "
-    "check it. It is never left out because it cannot run here.")
+    "What the brief asks for and this environment cannot test (a database server, an outside service) is still "
+    "specified and built, its dependency included; `testing` says it is not tested here and how the user can check it.")
 
 
 def for_the_builders(state: Any, root: str | Path) -> list[str]:

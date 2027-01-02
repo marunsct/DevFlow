@@ -620,8 +620,9 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   finds none and stops with a TypeError in the test's helper; the harness says "it fails the same way on every product".
   The author first added an assertion, which the dry run also stubs, then code that exists only for the dry run. Fix: a
   TypeError on a value looked up among the product's answers (`find`, `filter`, an index) is not the test's own fault; such a
-  line is noted, not sent back, and judged by the first real run. Count how many dry-run findings in this Measure run were of
-  this kind. Review: `reports/product-reviews/2027-01-02-m2-medium-2-whole-third.md`.
+  line is noted, not sent back, and judged by the first real run. Counted 01-02 18:12 JST: 6
+  locked suites sent back by the dry run in 5 runs, 3 of them (2 medium-2 runs) for the two-orders-at-once test; the other 3
+  are to be read. By cause, all suites sent back in this Measure run: dispute 97, other checks 11, dry run 6, `PORT` 2. Review: `reports/product-reviews/2027-01-02-m2-medium-2-whole-third.md`.
 - M2.61 Locked tests that contradict the specification's own text bend a right product (fullstack-reading-list, arm line 134:
   **8/10, a silent loss**; its three earlier runs 10/10). The contract fixes the region's text as `Finished: N` and the first build
   showed it. Seven lines of the locked suite demand the bare number, so a fixer removed the word, and the page shows a lone

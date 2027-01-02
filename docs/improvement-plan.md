@@ -387,6 +387,7 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   spent on it. Skip a sentence or list whose heading says deferred, not built or out of scope.
   Review: `reports/product-reviews/2027-01-02-m2-notes-api-csharp-second.md`.
   Also notes-api-ruby (9/9): "adds a rate limit", from the list after "Defers, per the intake".
+  Third and fourth: notes-api-go (arm line 119) and polls-api (arm line 126), the same rate-limit line in both reports.
 - M2.36 A defect from the acceptance suite stays open after the whole suite passes. web-todo-react (10/10): "12 acceptance
   tests stop at a shared step" went to a fixer after the suite had passed 14 of 14, came back "unverified", and counted
   as open when the sprint was planned again. Close such a defect when the tests it names pass, before any fixer is sent.

@@ -813,6 +813,22 @@ def capped(seconds: int):
         _A_CAP.reset(token)
 
 
+#: Set while the harness runs a recorded command once more (`app.graph.measured_again`). Its ledger entry says so: it is
+#: never read as the sprint's own test run.
+_MEASURING_AGAIN: contextvars.ContextVar[bool] = contextvars.ContextVar("measuring_again", default=False)
+
+
+@contextmanager
+def measuring_again(seconds: int):
+    """Every command run inside this block is recorded as `measured_again` and held to at most `seconds`."""
+    token = _MEASURING_AGAIN.set(True)
+    try:
+        with capped(seconds):
+            yield
+    finally:
+        _MEASURING_AGAIN.reset(token)
+
+
 #: Seconds one acceptance file's run is given beyond its suite's wait for the server.
 PROBE_AFTER_THE_SERVER_WAIT_SECONDS = 15
 
@@ -4555,6 +4571,16 @@ def _record_execution(
             # (`_MEMORY_PEAK_OF_THE_COMMAND`), so a worker killed for memory
             # has a record naming the command that grew.
             entry["memory_peak_mb"] = round(memory_peak_bytes / 1024**2, 1)
+        again = _MEASURING_AGAIN.get()
+        if again:
+            entry["measured_again"] = True
+        if again or entry["returncode"] is not None or held_to_its_time_limit(result):
+            # The product it ran on, so a later reader knows whether it speaks of the product as it is now (LF.2613).
+            from app.acceptance.unstable import code_fingerprint
+
+            product = code_fingerprint(repo_root)
+            if product:
+                entry["product"] = product
         if earlier:
             # A repeat answered from an earlier result, not run: what the audit counts as time saved.
             entry["reused_from"] = earlier.get("at")
@@ -5588,10 +5614,24 @@ def _note_about_running_this_again(
         "something is still wrong."
     )
 
+#: The heading of the commands whose last run was on an earlier product, and how a reader is told to take them.
+NOT_RUN_SINCE = "Last run before the product changed, and not run since (each outcome is of that earlier product):"
+HOW_TO_READ_NOT_RUN_SINCE = (
+    "These say how the product stood then, not how it stands now, whether they passed or failed. Do not report one of "
+    "these failures as a defect of the product as it is, unless the files you read show it is still there. That one "
+    "has not run since is no finding either."
+)
+
+
 def _outcome_of(entry: dict) -> str:
     """How one ledger entry ended, in the words the digest uses."""
     code = entry.get("returncode")
     return "OK" if code == 0 else (f"exit {code}" if code is not None else "refused")
+
+
+def ran_on_an_earlier_product(entry: dict, product: str) -> bool:
+    """Whether a ledger entry is known to have run before the product became `product`; False when either is unknown."""
+    return bool(product and entry.get("product") and entry["product"] != product)
 
 
 def summarise_executions(repo_root: str) -> str:
@@ -5616,6 +5656,11 @@ def summarise_executions(repo_root: str) -> str:
 
     A command that failed and later succeeded has been fixed, and the failures
     are the record of fixing it. That is what the tail now says.
+
+    A command whose last run was on an earlier product is listed apart, pass or
+    fail (LF.2613): measured on a right product, a type check that failed, was
+    repaired and was never run again was read here as failing now, and shipped
+    as a known defect.
     """
     entries = read_execution_ledger(repo_root)
     if not entries:
@@ -5628,12 +5673,18 @@ def summarise_executions(repo_root: str) -> str:
 
     # Latest wins, insertion order kept, so the list reads in the order the
     # commands were first tried rather than alphabetically.
-    latest: dict[str, str] = {}
+    from app.acceptance.unstable import code_fingerprint
+
+    product = code_fingerprint(repo_root)
+    latest: dict[str, dict] = {}
     for entry in entries:
         argv = " ".join(str(part) for part in entry.get("command") or [])
         if argv:
-            latest[argv] = _outcome_of(entry)
-    standing = "\n".join(f"- {argv} -> {outcome}" for argv, outcome in latest.items())
+            latest[argv] = entry
+    now, then = [], []
+    for argv, entry in latest.items():
+        (then if ran_on_an_earlier_product(entry, product) else now).append(f"- {argv} -> {_outcome_of(entry)}")
+    standing = "\n".join(now) or "- (none: the product changed after every one of them)"
 
     return (
         f"{len(entries)} command(s) executed, {passed} succeeded:\n"
@@ -5644,6 +5695,7 @@ def summarise_executions(repo_root: str) -> str:
         "command that failed earlier and succeeded later has been fixed, and "
         "those failures are the record of fixing it, not evidence against the "
         "product. Only a command whose most recent run failed is still failing."
+        + (f"\n\n{NOT_RUN_SINCE}\n" + "\n".join(then) + f"\n\n{HOW_TO_READ_NOT_RUN_SINCE}" if then else "")
     )
 
 

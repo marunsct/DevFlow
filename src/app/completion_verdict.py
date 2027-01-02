@@ -36,6 +36,11 @@ SETTLED_DESIGN_FINDING = "Design review finding settled by "
 #: The start of a sentence said of an earlier product than the one that ships, and not shown again on this one
 #: (`app.graph.said_earlier`, LF.2586): printed for the reader, and it cannot change the verdict.
 SAID_EARLIER = "Said earlier, not checked again"
+#: The same for a finding that a command fails, once that command was run on the product as it ships and passed
+#: (`app.graph.measured_again`, LF.2614).
+ANSWERED_BY_A_RUN = "Said earlier, answered by a run since"
+#: What either kind of line starts with.
+OF_AN_EARLIER_PRODUCT = (SAID_EARLIER, ANSWERED_BY_A_RUN)
 
 #: The start of a known issue for a code review's major finding still open after a sprint accepted at an escalation
 #: had its one fix pass (PQ.4, `app.graph.review_after_escalation`), and of one that fix pass changed the code for.
@@ -105,6 +110,7 @@ _NOTES = re.compile(
         r"\d+ locked test\(s\) were reclassified under dispute",  # a criterion left with no test is deferred, and blocks
         r"The suite was locked with this still open:",
         re.escape(SAID_EARLIER) + r"\b",
+        re.escape(ANSWERED_BY_A_RUN) + r"\b",
         r"The locked suite did not notice the product changed:",
         r"No test holds the product to a behaviour a deliberate change showed:",
         # A locked test a dispute ruled wrong, left out of the CI file or still in it (LF.2108): about the test, not

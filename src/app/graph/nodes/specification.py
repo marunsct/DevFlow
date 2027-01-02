@@ -147,6 +147,7 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             + _the_scaffold_s_layout(state)
 
     update = None
+    how_revised, by_edits = "", False
     # Fast delivery revises in place: only the sections the review's
     # changes touch are rewritten. See `specification_parts.revised_in_place`.
     # No model named means the deployment's own, as the parts writer below
@@ -160,12 +161,19 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
         _fast_delivery() and required_changes and previous_specification is not None
         and hasattr(previous_specification, "model_dump") and isinstance(revision_model, BaseChatModel)
     ):
+        from app.graph import specification_edits
         from app.graph.specification_parts import revised_in_place
 
-        revised = revised_in_place(
-            previous_specification, "\n".join(f"- {change}" for change in required_changes),
-            revision_model, parts_context(),
-        )
+        changes = "\n".join(f"- {change}" for change in required_changes)
+        revised = None
+        # A review's findings are settled by edits; a repair that names its own section is written as before (LF.2604).
+        if specification_edits.enabled() and _the_review_s_findings_are_open(state):
+            revised, how_revised = specification_edits.revised_by_edits(
+                previous_specification, changes, revision_model, parts_context(),
+                of_the_brief=[criterion.id for criterion in _the_numbered_criteria(state)])
+            by_edits = revised is not None
+        if revised is None:
+            revised = revised_in_place(previous_specification, changes, revision_model, parts_context())
         if revised is not None:
             update = {"technical_specification": revised, "stage": "architecture_review"}
     if update is None:
@@ -249,6 +257,10 @@ def principal_architect_node(state: WorkflowGraphState, config: RunnableConfig, 
             update["technical_specification"], state.get("specialist_advice"), _the_files_the_harness_keeps(state),
         )
     if not _hand_back(update, "technical_specification"):
+        if how_revised:
+            from app.graph import specification_edits
+
+            specification_edits.record_the_revision(state, update, by_edits, how_revised)
         # Consumed: the revision request above already delivered them, so
         # a later rerun must not re-apply stale comments.
         update["revision_comments"] = []
@@ -726,6 +738,15 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
             "/".join(sorted(_GATING_SEVERITIES)),
         )
 
+    from app.graph import specification_edits
+
+    # None of the gating findings is held as product-breaking: kept as notes for the builders, not revised for (LF.2603).
+    built_with_notes = specification_edits.after_a_review(state, update, review, blocking)
+    if built_with_notes:
+        # Approved with its findings still in it, so its conditions are carried on and its document names them all.
+        review = review.model_copy(update={"status": "approved"})
+        update["architecture_review"] = review
+        _record_document(state, "docs/architecture_review.md", render_architecture_review(review))
     if review.status == "approved" or (review.findings and not blocking):
         from app.decisions import record_decision
 
@@ -735,7 +756,10 @@ def _architecture_review(state: WorkflowGraphState, config: RunnableConfig, ctx:
             options=["approve", "send it back to the architect"],
             decision="approve",
             rationale=(
-                "The architecture reviewer approved it."
+                f"None of the review's {len(blocking)} gating finding(s) is held as product-breaking: the "
+                "specification is built from as it is, and they are kept as notes for the builders."
+                if built_with_notes
+                else "The architecture reviewer approved it."
                 if review.status == "approved"
                 else f"Approved with {len(review.findings)} finding(s), none of them blocking."
             ),

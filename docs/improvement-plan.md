@@ -110,7 +110,6 @@ To watch on the first runs with them:
 - T1 Built: a file written twice in one reply (LF.2608), an unfenced document and a correction beside its file (LF.2609).
 - T2 Built smaller: the edge probe asks each id route with `²` (LF.2610). The reader that tries any request a review names is left out (3 of 300 runs).
 - T3 An exact value the specification gives for a term the brief defines (a word pattern) is checked against the brief's own words.
-- T4 wordstats-cli's quality tests: a leading apostrophe and Windows line ends (before the next Measure run starts, never during it).
 - T5 A product whose error handler answers an unexpected failure with a plain 400 and writes nothing to its log hides the cause from every
   fixer (medium-2: 17 tests on one 400, two fixes beside the cause). To check first: how many stored products do it, and what it cost.
 - T6 After each green locked-suite run the product's own start is held for its whole 30 s limit: 1 to 35 times a run over the last 13 runs with a

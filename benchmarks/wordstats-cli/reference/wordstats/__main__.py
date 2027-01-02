@@ -13,8 +13,10 @@ def main(argv=None):
     parser.add_argument("--top", type=int)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    # Every character counts, so a line end is read as it is written, never translated.
+    sys.stdin.reconfigure(newline="")
     try:
-        text = sys.stdin.read() if args.file == "-" else open(args.file, encoding="utf-8").read()
+        text = sys.stdin.read() if args.file == "-" else open(args.file, encoding="utf-8", newline="").read()
     except OSError as error:
         print(f"wordstats: {error}", file=sys.stderr)
         return 2

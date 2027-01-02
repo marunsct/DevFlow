@@ -41,6 +41,18 @@ def test_apostrophes_stay_inside_a_word_and_punctuation_splits(tmp_path):
     assert json.loads(done.stdout)["words"] == 5
 
 
+def test_an_apostrophe_at_either_end_belongs_to_its_word(tmp_path):
+    done = run("--top", "3", _file(tmp_path, "'tis dogs' 'tis"))
+    assert done.stdout.strip().splitlines() == ["'tis 2", "dogs' 1"]
+
+
+def test_windows_line_ends_are_characters_too(tmp_path):
+    path = tmp_path / "windows.txt"
+    path.write_bytes(b"a\r\nb\r\n")
+    done = run(str(path))
+    assert done.stdout.split("\n")[:3] == ["words: 2", "lines: 2", "characters: 6"]
+
+
 def test_top_counts_words_in_lower_case_and_orders_ties_alphabetically(tmp_path):
     done = run("--top", "3", "--json", _file(tmp_path, "b a B c A b"))
     assert json.loads(done.stdout)["top"] == [{"word": "b", "count": 3}, {"word": "a", "count": 2},

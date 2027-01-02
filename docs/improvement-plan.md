@@ -637,6 +637,15 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   removes text the contract fixes is not accepted, the test goes to the dispute; (4) an open deviation from the contract that
   a person sees on the page counts as a known defect in the verdict. Same family as M2.42. Review:
   `reports/product-reviews/2027-01-02-m2-fullstack-reading-list-fourth.md`.
+- M2.62 Single words read out of their sentence hold a specification or a sprint (dupes-cli, arm line 149, 10/10; three such
+  findings, about 36 of its 158 minutes). (1) "The specification never mentions a capability" took `conveys` from a success
+  measure; 30 of the 71 workspaces kept have this finding, for words such as `usable`, `largest`, `laptop`. (2) The last check
+  before the end read "a family archive" as an action the user must have, and the out-of-scope list as its deferral: a further plan, then
+  an escalation, and the product shipped "with known defects" it does not have (9 of 71 have a finding of this check, not all
+  false). (3) The size shown to people with one decimal was called "output a program reads", twice (39 of 71; this check also
+  finds real losses). Fix: (1) and (2) count a word only where it is an action of a user or the program; (3) a value the
+  specification gives for people to read, beside an exact one for programs, is no finding. Review:
+  `reports/product-reviews/2027-01-02-m2-dupes-cli-fourth.md`.
 
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers

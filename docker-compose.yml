@@ -134,6 +134,10 @@ x-app-env: &app-env
   WORK_ORDERS_PROVED_BEFORE_THE_REVIEW: ${WORK_ORDERS_PROVED_BEFORE_THE_REVIEW:-off}
   # LF.2571: a green product's review findings go to one fixer each, not to a new plan or a hold (off until measured).
   GREEN_PRODUCT_IN_ONE_PASS: ${GREEN_PRODUCT_IN_ONE_PASS:-off}
+  # LF.2577: a failing locked test is judged at the first test run after a build, before any fixer (off until measured).
+  LOCKED_TEST_JUDGED_AT_ITS_FIRST_FAILURE: ${LOCKED_TEST_JUDGED_AT_ITS_FIRST_FAILURE:-off}
+  # LF.2579: the suite's review ends at a round that closed none of the points open before it (off until measured).
+  SUITE_REVIEW_ENDS_WHEN_NOTHING_CLOSES: ${SUITE_REVIEW_ENDS_WHEN_NOTHING_CLOSES:-off}
   # LF.1395: in thorough delivery a red test round takes the harness's own round (off until measured).
   MEASURED_ROUND_WHEN_RED: ${MEASURED_ROUND_WHEN_RED:-off}
   # LF.1406: fix stages keep the files they were reading after a summary (off until measured).

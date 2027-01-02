@@ -516,6 +516,16 @@ rows exist, a new arm queue (LF.2338 as an arm is the owner's), 62 (not small).
   interface commands at release with the same writable folders the locked suite had, and report a refusal by the sandbox
   (a read-only or full disk) as not checked, never as a defect.
 
+- M2.48 The harness asks for two things that cannot both hold, again (LF.2305 was an instruction only, and was not followed).
+  notes-api-ruby, open at 12:40 JST 01-02: the specification says a `body` that is not text "is stored as "" ... never
+  refused -> 201", and a unit test holds it. The edge check wants it refused, because the note's `body` is a string. Each
+  fix undoes the last (fixed, left open, fixed, left open). All 12 locked tests have passed since 11:35, and the sprint
+  has been planned again twice over this one finding. The brief states no rule for it. In this Measure run ten runs
+  have a finding of this kind; how many of them contradict their specification is not counted yet.
+  Fix, in code: before the suite locks, compare each criterion that accepts a value of the wrong type with what the edge
+  check will ask, and send the line back once. If it stays, the check follows the specification and the finding is
+  a note. Same rule for any harness check: a finding that contradicts a stated criterion never holds a sprint.
+
 ### 3.00 The combined plan of 12-22 (owner approved 12-22; building now, then a one-week freeze)
 Plan: `reports/plans/2026-12-22-combined-improvement-plan.md`. Eleven worktree bundles started 12-22 evening, fix-log numbers
 reserved LF.2341-LF.2357: (a) sandbox safety U2-U4, U6, plus product previews through the body-checking broker (LF.2341-2344,

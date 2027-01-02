@@ -34,7 +34,11 @@ SEED_INSTRUCTIONS: dict[str, str] = {
         "- Execution: Run code locally via standard entrypoints (e.g., `python -m pytest` for testing).\n"
         "- Text files a person gives the product: open them with `encoding=\"utf-8-sig\"` (and `newline=\"\"` for "
         "the `csv` module), which reads a file with or without a byte order mark at its start as the same text; "
-        "`encoding=\"utf-8\"` keeps the mark as the first character."
+        "`encoding=\"utf-8\"` keeps the mark as the first character.\n"
+        "- Serving a web framework's application: run it with a server made for its interface - `waitress` or "
+        "`gunicorn` for a WSGI application, `uvicorn` for an ASGI one - and declare that server as a dependency. "
+        "The classes of `http.server` speak neither interface: an application handed to one of them as its handler "
+        "fails on every request."
     ),
     "react": (
         "You are working with React.\n"

@@ -80,3 +80,30 @@ def test_a_later_lock_with_no_such_line_open_lifts_the_contest(tmp_path, monkeyp
     locked_test_judged_first.contest_at_the_lock(tmp_path, [], suite.test_bodies(tmp_path))
 
     assert locked_test_judged_first.contested_at_the_lock(tmp_path, MEASURED) == ""
+
+
+NO_CRITERION = ["`[AC-10] a refused title stays typed in` names AC-10, which is not a criterion of this product."]
+
+
+def test_a_test_of_no_criterion_of_the_product_is_locked_contested_and_others_are_not(tmp_path):
+    names = ["[AC-10] a refused title stays typed in", "[AC-1] [AC-10] an added title is listed",
+             "[AC-1] the list is kept after a reload", "the page opens without an error"]
+
+    locked_test_judged_first.contest_at_the_lock(tmp_path, NO_CRITERION, names)
+
+    contested = [name for name in names if locked_test_judged_first.contested_at_the_lock(tmp_path, name)]
+    assert contested == names[:1]
+
+
+def test_a_test_of_no_criterion_goes_to_the_judge_before_the_first_fixer(tmp_path, monkeypatch):
+    update = _locked_with_the_line_open(tmp_path, monkeypatch, {"contradictions": [], "unpinned": []})
+    locked_test_judged_first.contest_at_the_lock(
+        tmp_path, [f"`{TEST}` names AC-1, which is not a criterion of this product.",
+                   f"`{TEST}` names AC-6, which is not a criterion of this product."], suite.test_bodies(tmp_path))
+    _its_test_fails(tmp_path)
+
+    sent, seen = _the_first_fix(tmp_path, update, monkeypatch)
+
+    assert sent.get("stage") == "acceptance_dispute" and "agent" not in seen.events
+    assert "no criterion of this product" in sent["dispute_reason"]
+    assert not BANNED.search(sent["dispute_reason"])

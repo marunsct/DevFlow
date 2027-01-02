@@ -44,6 +44,12 @@ NOT_STARTED = (
     "fix, in their own stages, and is no fault of the tests. This repair is only about the findings named below."
 )
 
+#: Said after what the tests share: a fault there is the agent loop's, which may change it, not this reply's.
+IN_WHAT_THEY_SHARE = (
+    "This reply can change a test's own code only. When what is wrong is in the text the tests share - a helper, a "
+    "table of inputs - and not in the test, leave that test out of the reply: it is then corrected there, once, for "
+    "every test that reads it."
+)
 SYSTEM = (
     "You correct automated tests of a software product. You reply with the complete replacement of each test you "
     "change, each under its title, and nothing else."
@@ -137,14 +143,17 @@ def _results(root: str | Path) -> list[dict[str, Any]]:
 def request_for(root: str | Path, targets: list[tuple[Placed, str, str]], siblings: list[tuple[Placed, str]],
                 files: dict[str, str], *, reference: str = "", reason: str = "") -> str:
     """What one call is asked: `targets` as (test, the checks' finding, its failure message), and the `siblings`."""
+    from app.acceptance import suite_parts
     from app.graph.acceptance_nodes import REPAIR_RULE
 
+    read = {path: suite_parts.read(files[path]) for path in {test.path for test, *_ in [*targets, *siblings]}}
+
     def block_of(test: Placed) -> str:
-        return (_tests_in(files[test.path]) or ("", {}))[1].get(test.title, "").rstrip() + "\n"
+        return read[test.path][1].get(test.title, "").rstrip() + "\n"
 
     paths = sorted({test.path for test, _, _ in targets} | {test.path for test, _ in siblings})
     heads = "\n\n".join(
-        f"--- The start of `{path}`, before its first test ---\n{((_tests_in(files[path]) or ('', {}))[0])[:MOST_HEAD_CHARACTERS]}"
+        f"--- What the tests of `{path}` share: its text outside them ---\n{read[path][0][:MOST_HEAD_CHARACTERS]}"
         for path in paths
     )
     from app.acceptance.suite import failed_because_the_product_did_not_start as did_not_start
@@ -178,10 +187,10 @@ def request_for(root: str | Path, targets: list[tuple[Placed, str, str]], siblin
          "code - the same wrong step, written the same way - correct it in this reply too, in the same way. If it "
          "fails for the product's behaviour, leave it out.\n\n" + "\n\n".join(same)) if same else "",
         heads,
+        IN_WHAT_THEY_SHARE if heads else "",
         reference.strip(),
         "Reply with one section for each test you change: a line `### ` and the test's title exactly as above, then "
-        "the complete corrected test in one fenced code block, from its first line to its last line as shown "
-        "(including whatever follows it in the block, unchanged). Keep the title, keep what the test checks, and "
+        "the complete corrected test in one fenced code block, from its first line to its last line as shown. Keep the title, keep what the test checks, and "
         "change only the code that is wrong.",
     ) if part)
 
@@ -215,24 +224,27 @@ def blocks_in(reply: str) -> dict[str, str]:
 def spliced(text: str, title: str, block: str) -> str | None:
     """`text` with the test `title` replaced by `block`, or None when the result would not still be this suite's file.
 
-    The text before the first test, the tests by title and the assertions are held: a replacement that loses a
-    check, renames a test or drops what surrounds the tests is not a repair of the one test.
+    What the tests share, the tests by title and the assertions are held: a replacement that loses a check, renames a
+    test or changes what stands outside the tests is not a repair of the one test. Only the test's own code is
+    replaced: what stands between it and the next test - the next one's decorators, a helper, a table - is not the
+    reply's to keep or lose (LF.2467).
     """
-    from app.acceptance import suite
+    from app.acceptance import suite, suite_parts
 
-    read = _tests_in(text)
-    if read is None or title not in read[1] or not block.strip():
+    if _tests_in(text) is None or not block.strip():
         return None
-    head, tests = read
+    shared, tests = suite_parts.read(text)
+    if title not in tests or text.count(tests[title]) != 1:
+        return None
     # The blank lines that separate it from the next test are the file's, not the reply's.
-    block = block.rstrip() + tests[title][len(tests[title].rstrip()):]
-    after = _tests_in(head + "".join(block if name == title else body for name, body in tests.items()))
-    if after is None or after[0] != head or list(after[1]) != list(tests) or title not in after[1]:
+    result = text.replace(tests[title], block.rstrip() + tests[title][len(tests[title].rstrip()):], 1)
+    after_shared, after = suite_parts.read(result)
+    if after_shared != shared or list(after) != list(tests):
         return None
-    had, has = suite._assertions_in(tests[title]), suite._assertions_in(after[1][title])
+    had, has = suite._assertions_in(tests[title]), suite._assertions_in(after[title])
     if has < 1 or has < had * suite.LEAST_ASSERTIONS_KEPT:
         return None
-    return head + "".join(after[1].values())
+    return result
 
 
 def repair(

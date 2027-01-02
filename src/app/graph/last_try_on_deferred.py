@@ -62,7 +62,11 @@ def try_them(
         deferred = suite.deferred(root)
         tested = {tag for _shown, name in suite.declared_tests(root) for tag in junit.tags_in(name)}
         texts = {criterion.id: criterion.text for criterion in suite.criteria(root)}
-        chosen = [c for c in deferred if c in tested and c in texts][:MOST_CRITERIA]
+        # Not one whose every failing test was ruled wrong: passing it would bend the product to that test (LF.2470).
+        from app.graph import ruled_wrong
+
+        chosen = [c for c in deferred if c in tested and c in texts
+                  and not ruled_wrong.only_such_tests_fail(root, [c])][:MOST_CRITERIA]
         if not chosen:
             return []
         run_suite = run_suite or (lambda: suite.run(root, save=False))

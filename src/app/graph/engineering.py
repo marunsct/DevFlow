@@ -1251,7 +1251,10 @@ def after_a_fix(
         logger.warning("Kept %s unjudged: the harness could not measure it (%s)", stage_name, not_measured[:200])
         ci.commit(root, f"Fix, not measured: {description[:50]}")
         return []
-    lost = ci.regressions(before, after)
+    from app.graph import ruled_wrong
+
+    # A locked test a dispute ruled wrong is nothing to break (LF.2470).
+    lost = ruled_wrong.still_counted(root, ci.regressions(before, after))
     broken = _broken_tests(lost, before, after)
     broke_the_install = what_the_fix_did_to_the_install(root, base) or manifests_the_fix_left_unreadable(root, base)
     if broke_the_install:

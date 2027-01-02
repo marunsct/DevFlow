@@ -152,7 +152,7 @@ def _names_only_later_criteria_quote(repo_root: str | Path, later: set[str]) -> 
 
 def _declared_with_bodies(repo_root: str | Path) -> list[tuple[str, str, str]]:
     """(file, test title, the test's text up to the next declaration) for every locked test."""
-    from app.acceptance import suite
+    from app.acceptance import suite, suite_parts
 
     root = Path(repo_root)
     found: list[tuple[str, str, str]] = []
@@ -163,7 +163,7 @@ def _declared_with_bodies(repo_root: str | Path) -> list[tuple[str, str, str]]:
             continue
         shown = path.relative_to(root).as_posix()
         marks = sorted(
-            [(m.start(), m.group(2)) for m in suite._TITLED.finditer(text)]
+            [(m.start(), suite_parts.said(m.group(2))) for m in suite._TITLED.finditer(text)]
             + [(m.start(), m.group(1)) for m in suite._NAMED.finditer(text)]
         )
         for index, (begins, title) in enumerate(marks):

@@ -725,6 +725,11 @@ def _fix_one(state: Any, config: RunnableConfig, defect_index: int, ctx: GraphCo
     judged_first = locked_test_judged_first.before_the_fixer(state, cycle, defect_index)
     if judged_first is not None:
         return judged_first
+    # Nor is the product changed to pass a locked test ruled wrong that stays locked (LF.2470).
+    from app.graph import ruled_wrong
+
+    if ruled_wrong.left_alone(state, cycle, defect_index, stage_name):
+        return {"defect_cursor": defect_index + 1}
     # A defect that has spent its calls across attempts is not fixed again
     # (plan AY step 4, off until measured).
     from app.graph import defect_budget
@@ -1165,7 +1170,12 @@ def _the_next_fix_batch(state: Any, config: RunnableConfig, ctx: GraphContext) -
     # alone (plan AY step 4): the batch never asked, and sent it on.
     from app.graph import defect_budget
 
+    from app.graph import ruled_wrong
+
     for index in list(candidates):
+        # The product is not changed to pass a locked test ruled wrong that stays locked (LF.2470).
+        if ruled_wrong.left_alone(state, cycle, index, name(index)):
+            return _with_tried(state, {}, name(index))
         spent_out = defect_budget.spent_out(cycle, index, state["repository"].root_path)
         if spent_out:
             from app.observability import defect_ledger

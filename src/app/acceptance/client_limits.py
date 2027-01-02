@@ -387,12 +387,12 @@ def _under_an_identity_of_its_own(body: str) -> bool:
 
 def _tests_in(path: Path, text: str) -> list[tuple[str, str]]:
     """(name, code) of each test in a suite file: a spec's title, or a Python test function's name."""
-    from app.acceptance import suite
+    from app.acceptance import suite, suite_parts
 
     if path.suffix.lower() == ".py":
         return [(match.group(1), match.group(0)) for match in suite._A_PYTHON_TEST_BODY.finditer(text)]
     starts = list(suite._A_TEST_STARTS.finditer(text))
-    return [(match.group(2).strip(), text[match.start():starts[index + 1].start() if index + 1 < len(starts)
+    return [(suite_parts.said(match.group(2)).strip(), text[match.start():starts[index + 1].start() if index + 1 < len(starts)
                                            else len(text)]) for index, match in enumerate(starts)]
 
 

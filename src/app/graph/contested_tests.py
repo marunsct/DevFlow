@@ -283,8 +283,11 @@ class _Run:
 
 def _the_file_of(test: str, files: dict[Path, str]) -> Path | None:
     """The one suite file holding both the quoted code and the test's own title, or None."""
+    from app.acceptance import suite_parts
+
     short = re.sub(r"\[[^\]]*\]$", "", _short(test)).strip()
-    holding = [path for path, text in files.items() if short and short in text]
+    # A title's quotes are escaped in the source and not in the runner's name for it (LF.2466).
+    holding = [path for path, text in files.items() if short and short in suite_parts.said(text)]
     return holding[0] if len(holding) == 1 else None
 
 

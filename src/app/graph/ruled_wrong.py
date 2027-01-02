@@ -1,0 +1,108 @@
+"""A locked test ruled wrong that stays locked is no reason to change the product, nor to put a fix back (LF.2470).
+
+Past its cap a dispute's ruling leaves the test as it is, and its criterion is deferred (`suite.tests_ruled_wrong`).
+Measured on one run: four minutes after such a ruling the same round went on to the defect raised before it, and the
+fixer made the product drop records it is meant to count, because the test expected them gone. The code review found the
+loss; its fix was put back for breaking the test that had been ruled wrong, and the product shipped with it.
+
+So such a test is asked of nobody: a defect whose every failing locked test is ruled wrong goes to no product fixer and
+gets no last try before release, and a fix that breaks only such tests has broken nothing. Every other locked test
+keeps its full weight. Never raises.
+"""
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Any, Iterable
+
+logger = logging.getLogger(__name__)
+
+_LOCKED = "acceptance: "
+#: In the ledger, for a defect left alone.
+LEFT = "every locked test it fails was ruled wrong by the dispute and stays locked: the product is not changed to pass it"
+
+
+def is_ruled_wrong(root: str | Path, name: Any, ruled: Iterable[str] | None = None) -> bool:
+    """Whether the locked test measured as `name` was ruled wrong and stays locked."""
+    from app.acceptance import suite
+    from app.acceptance.repair_outcome import its_own_name
+
+    measured = str(name or "").removeprefix(_LOCKED)
+    last = measured.rsplit(" › ", 1)[-1].rsplit("::", 1)[-1].strip()
+    for title in suite.tests_ruled_wrong(root) if ruled is None else ruled:
+        title = str(title).rsplit(" › ", 1)[-1].rsplit("::", 1)[-1].strip()
+        # A ruling on one case of a parametrized test is about that case; one on the test is about them all.
+        if last == title or (its_own_name(title) == title and its_own_name(last) == title):
+            return True
+    return False
+
+
+def still_counted(root: str | Path, broken: list[str]) -> list[str]:
+    """`broken` (what a fix broke, as the fix guard names it) without the locked tests ruled wrong."""
+    try:
+        from app.acceptance import suite
+
+        ruled = suite.tests_ruled_wrong(root)
+        if not ruled:
+            return broken
+        kept = [item for item in broken if not (str(item).startswith(_LOCKED) and is_ruled_wrong(root, item, ruled))]
+        if len(kept) < len(broken):
+            logger.warning("Not counted against the fix, a dispute having ruled them wrong: %s",
+                           "; ".join(item for item in broken if item not in kept))
+        return kept
+    except Exception:  # noqa: BLE001 - every test counts, as before
+        logger.debug("Could not read the locked tests ruled wrong", exc_info=True)
+        return broken
+
+
+def only_such_tests_fail(root: str | Path, criteria: Iterable[str]) -> bool:
+    """Whether `criteria` have failing locked tests in the last measurement and each of them was ruled wrong."""
+    try:
+        from app.acceptance import suite
+
+        ruled = suite.tests_ruled_wrong(root)
+        entries = (suite.last_result(root) or {}).get("criteria") or {}
+        failing = [str(test.get("name") or "") for criterion in criteria
+                   for test in (entries.get(criterion) or {}).get("tests") or [] if test.get("outcome") == "failed"]
+        return bool(ruled and failing) and all(is_ruled_wrong(root, name, ruled) for name in failing)
+    except Exception:  # noqa: BLE001 - the fixer is sent, as before
+        logger.debug("Could not read whether a defect's tests were ruled wrong", exc_info=True)
+        return False
+
+
+def _only_from_the_suite(defect: Any) -> bool:
+    """Whether the locked suite's failing criteria alone raised `defect`. A review's finding on the same criterion, or a
+    probe's merged with it, is about the product: measured, the review found what the fix for the wrong test had lost."""
+    from app.graph.fresh_evidence import _A_CRITERION_S_DEFECT
+    from app.graph.rewritten_fixes import _WITH_A_FAILING_CRITERION
+    from app.graph.workflow import SAME_PROBLEM_ELSEWHERE
+
+    own, _, merged = str(getattr(defect, "description", "") or "").partition(SAME_PROBLEM_ELSEWHERE)
+    raised = _A_CRITERION_S_DEFECT.match(own)
+    others = [line for line in merged.splitlines() if line.strip()]
+    return bool(raised) and not own[raised.end():].strip() and all(map(_WITH_A_FAILING_CRITERION.match, others))
+
+
+def left_alone(state: Any, cycle: Any, index: int, stage: str) -> bool:
+    """Whether defect `index` is passed over, in the ledger with why: the locked suite alone raised it, and each test
+    its criteria fail was ruled wrong. Measured: the ruling came in the middle of a round, and only a new round sets such defects aside."""
+    try:
+        from app.acceptance.junit import tags_in
+        from app.observability import defect_ledger
+
+        defect = cycle.defects[index]
+        text = " ".join(str(getattr(defect, field, "") or "") for field in ("description", "actual_behavior"))
+        criteria = [tag for tag in tags_in(text) if tag.startswith("AC-")]
+        if (not criteria or state.get("pending_inner_thread_id") or not _only_from_the_suite(defect)
+                or not only_such_tests_fail(state["repository"].root_path, criteria)):
+            return False
+        defect_ledger.note("left open", stage, defect=defect, round_=state.get("test_round", 0), index=index,
+                           sprint=state.get("current_sprint_index", 0), detail=LEFT)
+        logger.warning("Defect '%s' goes to no fixer: %s", str(defect.description)[:80], LEFT)
+        return True
+    except Exception:  # noqa: BLE001 - the fixer is sent, as before
+        logger.debug("Could not leave a defect alone", exc_info=True)
+        return False
+
+
+__all__ = ["LEFT", "is_ruled_wrong", "left_alone", "only_such_tests_fail", "still_counted"]

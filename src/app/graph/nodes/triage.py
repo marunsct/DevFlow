@@ -621,12 +621,6 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
     from app.graph import unfinished_build
 
     to_builders = unfinished_build.at_a_round(state, measured)
-    # The attempt's last two fix rounds closed no defect and changed no check: the sprint's fixing ends here, with no
-    # further fix round and no new plan (LF.2440, `FIXING_ENDS_WHEN_TWO_ROUNDS_CLOSE_NOTHING`, off until measured).
-    from app.graph import fixing_that_closes_nothing
-
-    fixing_ends = fixing_that_closes_nothing.ends_the_sprint_s_fixing(
-        state["repository"].root_path, cycle, attempt=_this_attempt(state), test_round=test_round, checks=check_states)
     try:
         cycle = record_test_run(
             cycle,
@@ -674,9 +668,7 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
                 "pending_decision": None,
             },
             spent,
-            "exhausted remediation attempts" + (
-                f"; {fixing_that_closes_nothing.note(spent, state, f'test_round_{test_round}')}" if fixing_ends else ""),
-            replan=not fixing_ends,
+            "exhausted remediation attempts",
         )
 
     base_update: dict[str, Any] = {
@@ -703,15 +695,8 @@ def test_and_triage_node(state: WorkflowGraphState, config: RunnableConfig, ctx:
 
     if cycle.escalated:
         return _replan_or_escalate(
-            state, base_update, cycle, "exhausted remediation attempts" + (
-                f"; {fixing_that_closes_nothing.note(cycle, state, f'test_round_{test_round}')}" if fixing_ends else ""),
-            replan=not fixing_ends,
+            state, base_update, cycle, "exhausted remediation attempts",
         )
-
-    if fixing_ends and any(defect.status == "open" for defect in cycle.defects):
-        return _replan_or_escalate(state, base_update, cycle,
-                                   fixing_that_closes_nothing.note(cycle, state, f"test_round_{test_round}"),
-                                   replan=False)
 
     if any(defect.status == "open" for defect in cycle.defects):
         # The fix round before closed nothing and the product is as the round before measured it: another round
@@ -775,13 +760,8 @@ def _replan_or_escalate(
     base_update: dict[str, Any],
     cycle: Any,
     why: str,
-    *,
-    replan: bool = True,
 ) -> dict[str, Any]:
     """Hand a failed sprint back to be planned again, but only so often.
-
-    `replan` False: the sprint is not planned again whatever the end-of-attempt decision would have done; it may still
-    settle, or have its best attempt put back, and otherwise goes where a stopped sprint goes (LF.2440).
 
     `baf753d` changed both of these paths from `stage="failed"` to
     `stage="technical_lead"`, so a sprint that exhausts its remediation
@@ -826,8 +806,6 @@ def _replan_or_escalate(
     best_history = decision.best_history
     if decision.outcome != end_of_attempt.REPLAN:
         why = f"{why}; {decision.why}"
-        revision_count = MAX_MILESTONE_REVISIONS + 1
-    elif not replan:
         revision_count = MAX_MILESTONE_REVISIONS + 1
     # Every defect still open ends its story here: the ledger had it
     # raised and nothing after, which reads like a round cut short.

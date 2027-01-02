@@ -83,8 +83,10 @@ def test_the_fixer_is_told_the_command_what_it_printed_and_what_is_wanted_in_no_
 README = "# App\n\nStart it:\n\n```sh\nsh run.sh\n```\n"
 
 
-@pytest.mark.parametrize(("switch", "stage"), [("on", "complete"), ("off", "technical_lead")])
-def test_a_release_whose_replay_the_one_fixer_repairs_goes_out_without_a_new_plan(tmp_path, monkeypatch, switch,
+@pytest.mark.parametrize(("name", "switch", "stage"), [
+    ("RELEASE_HOLD_ONE_FIXER", "on", "complete"), ("RELEASE_HOLD_ONE_FIXER", "off", "technical_lead"),
+    ("GREEN_PRODUCT_IN_ONE_PASS", "on", "complete")])
+def test_a_release_whose_replay_the_one_fixer_repairs_goes_out_without_a_new_plan(tmp_path, monkeypatch, name, switch,
                                                                                    stage):
     """The model and the sandbox are stood in for: the model writes the README's start line, the replay reads it."""
     from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -94,7 +96,7 @@ def test_a_release_whose_replay_the_one_fixer_repairs_goes_out_without_a_new_pla
     from app.graph import delivery
     from app.tools.version_control import initialise_repository
 
-    monkeypatch.setenv("RELEASE_HOLD_ONE_FIXER", switch)
+    monkeypatch.setenv(name, switch)
     (tmp_path / ".project-directory").write_text("app")
     (tmp_path / "app").mkdir()
     readme = tmp_path / "app" / "README.md"

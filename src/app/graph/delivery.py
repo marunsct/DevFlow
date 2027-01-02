@@ -354,6 +354,9 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.acceptance.mutation import restore_an_interrupted_probe
 
     restore_an_interrupted_probe(root)
+    from app.graph import one_pass_when_green
+
+    one_pass_when_green.put_back_a_fix_cut_short(root)
     # The release answers for every criterion, whatever sprint the run left from: every run of the suite from here
     # takes the whole of it, and nothing reads "not yet due" (LF.1265).
     from app.acceptance import sprint_scope
@@ -498,6 +501,11 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
 
     held_for = [] if failing or int(state.get("release_attempts") or 0) >= MAX_RELEASE_ATTEMPTS else (
         open_findings_at_release.to_hold_for(state, root))
+    # With `GREEN_PRODUCT_IN_ONE_PASS`: each such finding has one fixer, here if not at the milestone, and no hold.
+    one_pass = one_pass_when_green.in_place_of_the_hold({**state, **update}, ctx) if held_for else None
+    if one_pass is not None:
+        update.update(one_pass)
+        state, held_for = {**state, **one_pass}, []
     if held_for:
         text = open_findings_at_release.HELD_SAID + ":\n" + "\n".join(f"- {line}" for line in held_for)
         logger.warning("Release held back once for %d review finding(s) of a gating severity still open", len(held_for))
@@ -694,6 +702,7 @@ def release(state: Any, config: RunnableConfig, ctx: Any) -> dict[str, Any]:
     from app.graph import open_findings_at_release
 
     gaps.extend(open_findings_at_release.at_release({**state, **update}, root))
+    gaps.extend(one_pass_when_green.at_release({**state, **update}))
     # A reviewer's gating finding no check confirmed, made a note at its gate (L6): named, never dropped.
     from app.graph import confirmed_findings
 

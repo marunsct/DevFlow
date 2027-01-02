@@ -144,7 +144,9 @@ def lines_with_no_test(repo_root: str | Path, lines: Sequence[str] = ()) -> list
                     and not any(c.kind == "page" for c in checks)]
         lowered = whole.lower()
         missing += [c for c in checks if c.kind == "page" and c.name.lower() not in lowered]
+        # A line that runs the suite itself is proven by the harness's run of it: a test of it starts the suite (LF.2484).
         missing += [c for c in checks if c.kind == "command"
+                    and not interface_contract._runs_the_locked_suite(c.command, Path(repo_root))  # noqa: SLF001
                     and (word := _command_word(c.command)) and word.lower() not in lowered]
         return list(dict.fromkeys(c.line for c in missing))
     except Exception:  # noqa: BLE001 - a check that cannot run sends nothing back

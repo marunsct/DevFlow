@@ -7,7 +7,8 @@ Each was locked on a measured run and found again only after a build, by a fix r
 - records narrowed by a text none of the values the test writes holds (LF.2482);
 - a wait for a word the text the item was found by already holds, so the wait is over before the step before it has
   done anything (LF.2482);
-- a form sent without the one field a create refuses to go without (LF.2482).
+- a form sent without the one field a create refuses to go without (LF.2482);
+- a test for a criterion about the suite itself that starts the suite again (LF.2484, `about_the_suite`).
 
 A finding sends the suite back once: the same one about the same test is never raised again, whatever the repair left.
 Nothing is raised on a suite that was locked before - a failing test of it goes to the dispute, which has a
@@ -130,6 +131,13 @@ def findings(root: str | Path, specification: str) -> dict[str, list[str]]:
                     found.setdefault(check, []).append(
                         f"`{path}` line{'(s)' if len(lines) > 1 else ''} {', '.join(map(str, lines))} (`{title.rstrip(chr(92))}`) "
                         f"{what}. {ABOUT_THE_TEST}")
+        from app.acceptance import about_the_suite
+
+        for name, what in about_the_suite.findings(base):
+            key = f"tests_that_run_their_own_suite|{name}"
+            if key not in raised:
+                new.append(key)
+                found.setdefault("tests_that_run_their_own_suite", []).append(what)
         if new:
             (base / RAISED).parent.mkdir(parents=True, exist_ok=True)
             (base / RAISED).write_text(json.dumps(sorted(raised | set(new)), indent=1) + "\n", encoding="utf-8")

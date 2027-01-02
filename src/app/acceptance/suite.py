@@ -388,11 +388,17 @@ def findings_about_the_suite(findings: list[str]) -> list[str]:
     ]
 
 def coverage(repo_root: str | Path) -> dict[str, list[str]]:
-    """Each criterion and change-request id, with the names of the tests that carry it."""
+    """Each criterion and change-request id, with the names of the tests that carry it; a criterion about the suite
+    itself is carried by the harness's own run of any suite that has a test (LF.2484)."""
+    from app.acceptance import about_the_suite
+
     covered: dict[str, list[str]] = {}
     for _, name in declared_tests(repo_root):
         for tag in junit.tags_in(name):
             covered.setdefault(tag, []).append(name)
+    for criterion in criteria(repo_root) if covered else ():
+        if criterion.id not in covered and about_the_suite.is_about_the_suite(criterion.text):
+            covered[criterion.id] = [about_the_suite.PROVEN_BY]
     return covered
 
 
@@ -2201,9 +2207,20 @@ def _judged(repo_root: str | Path, result: AcceptanceResult, save: bool) -> Acce
     waiting = sprint_scope.waiting_tests(repo_root)
     # A criterion a later sprint delivers is neither failing nor untested: its tests are not run until then (LF.1265).
     later = set(sprint_scope.not_yet_due(repo_root))
+    # A criterion about the suite itself is judged by this run of it, whatever a test of it that starts the suite
+    # again says (LF.2484).
+    from app.acceptance import about_the_suite
+
+    own_runs = about_the_suite.tests_that_run_their_own_suite(repo_root)
+    finished = [test.outcome for test in result.report.tests if test.outcome in ("passed", "failed")]
 
     def judge(item_id: str, text: str) -> CriterionResult:
         tests = by_tag.get(item_id, [])
+        if item_id not in excused and item_id not in later and all(
+                any(name in test.name for name in own_runs) for test in tests) and (
+                shown := about_the_suite.proof(text, finished.count("passed"), finished.count("failed"),
+                                               result.exit_code)):
+            return CriterionResult(id=item_id, text=text, status="passed", tests=[shown])
         # A criterion about the whole interface whose every test needs a later sprint's work is not due yet
         # (`CROSS_CUTTING_CRITERIA_BY_SPRINT`): it is due a sprint at a time, for what each sprint has built.
         not_built_yet = False
